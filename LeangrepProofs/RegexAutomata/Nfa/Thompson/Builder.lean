@@ -1491,4 +1491,1034 @@ theorem Frag.loopBack {lm : LookMatcher} {hay : ByteArray} {hs : Nat} {A F : Arr
 
 end Builder
 
+/-- The NFA state that a builder state `st` that `build` keeps (one without a `goto`) becomes, with
+every successor renumbered by `rm`. -/
+def Builder.State.Corr (rm : Array StateID) : Builder.State → Thompson.State → Prop
+  | .empty _, _ => False
+  | .byteRange tr, st' => st' = .byteRange { tr with next := rm[tr.next.asUsize]! }
+  | .sparse ts, st' =>
+      (ts.size = 0 ∧ st' = .fail) ∨
+      (ts.size = 1 ∧ st' = .byteRange { ts[0]! with next := rm[ts[0]!.next.asUsize]! }) ∨
+      (2 ≤ ts.size ∧ st' = .sparse ⟨ts.map fun t => { t with next := rm[t.next.asUsize]! }⟩)
+  | .look l n, st' => st' = .look l rm[n.asUsize]!
+  | .captureStart pid g n, st' => ∃ slot, st' = .capture rm[n.asUsize]! pid g slot
+  | .captureEnd pid g n, st' => ∃ slot, st' = .capture rm[n.asUsize]! pid g slot
+  | .union alts, st' =>
+      (alts.size = 0 ∧ st' = .fail) ∨
+      (alts.size = 2 ∧ st' = .binaryUnion rm[alts[0]!.asUsize]! rm[alts[1]!.asUsize]!) ∨
+      (3 ≤ alts.size ∧ st' = .union (alts.map fun x => rm[x.asUsize]!))
+  | .unionReverse alts, st' =>
+      (alts.size = 0 ∧ st' = .fail) ∨
+      (alts.size = 2 ∧ st' = .binaryUnion rm[alts[1]!.asUsize]! rm[alts[0]!.asUsize]!) ∨
+      (3 ≤ alts.size ∧ st' = .union (alts.reverse.map fun x => rm[x.asUsize]!))
+  | .fail, st' => st' = .fail
+  | .match pid, st' => st' = .match pid
+
+/-- Every edge of a builder's states goes to a state of the array. -/
+def Builder.Closed (sts : Array Builder.State) : Prop :=
+  ∀ (sid : Nat) (st : Builder.State), sts[sid]? = some st → ∀ n ∈ st.succs, n.asUsize < sts.size
+
+/-- `z` is reached from `x` through `goto` states: `empty` and unions of one alternate. -/
+inductive Builder.GotoPath (sts : Array Builder.State) : StateID → StateID → Prop
+  | refl (x : StateID) : Builder.GotoPath sts x x
+  | step (x y z : StateID) (h : (sts[x.asUsize]?).bind Builder.State.goto = some y)
+      (h2 : Builder.GotoPath sts y z) : Builder.GotoPath sts x z
+
+/-- Every chain of `goto` states ends, at a state of the array that has no `goto`. `build` follows each
+chain with a `repeat` loop: all that `h : build … = .ok _` gives of such a loop is its one-step
+unfolding (`Lean.Loop.forIn_eq_of_monadTail`), not that it stops, so this is a hypothesis of `build_shape`;
+`compileStarts_spec` (P20.13t) proves it of the compiler's builders. -/
+def Builder.GotoEnds (sts : Array Builder.State) : Prop :=
+  ∀ x : StateID, x.asUsize < sts.size →
+    ∃ z, Builder.GotoPath sts x z ∧ z.asUsize < sts.size ∧ (sts[z.asUsize]?).bind Builder.State.goto = none
+
+namespace Builder
+
+theorem StateID.ext_asUsize' {x y : StateID} (h : x.asUsize = y.asUsize) : x = y := by
+  obtain ⟨⟨x⟩⟩ := x; obtain ⟨⟨y⟩⟩ := y
+  simp only [StateID.asUsize, SmallIndex.asUsize] at h
+  have := UInt32.toNat_inj.1 h
+  subst this; rfl
+
+theorem arr_get_set_eq {α : Type} [Inhabited α] (a : Array α) (i : Nat) (v : α) (h : i < a.size) :
+    (a.set! i v)[i]! = v := by
+  simp [Array.set!_eq_setIfInBounds, h]
+theorem arr_get_set_ne {α : Type} [Inhabited α] (a : Array α) (i j : Nat) (v : α) (h : i ≠ j) :
+    (a.set! i v)[j]! = a[j]! := by
+  simp [Array.set!_eq_setIfInBounds, getElem!_def, h]
+
+theorem mem_rng (N i : Nat) : i ∈ [:N] ↔ i < N := by
+  constructor
+  · intro h; exact h.2.1
+  · intro h; exact ⟨Nat.zero_le _, h, Nat.mod_one _⟩
+/-- A `for` loop over `[:N]` in `Except` that never exits early keeps an invariant. -/
+theorem forIn'_range_inv {α ε : Type} (N : Nat) (F : (i : Nat) → i ∈ [:N] → α → Except ε (ForInStep α))
+    (P : Nat → α → Prop)
+    (hstep : ∀ i (hi : i ∈ [:N]) a, P i a → ∃ a', F i hi a = .ok (.yield a') ∧ P (i + 1) a')
+    (a0 a' : α) (h0 : P 0 a0) (h : forIn' [:N] a0 F = .ok a') : P N a' := by
+  rw [Std.Legacy.Range.forIn'_eq_forIn'_range'] at h
+  have key : ∀ (m k : Nat) (l : List Nat) (hl : l = List.range' k m)
+      (G : (i : Nat) → i ∈ l → α → Except ε (ForInStep α))
+      (hG : ∀ i (hi : i ∈ l) a, P i a → ∃ a', G i hi a = .ok (.yield a') ∧ P (i + 1) a')
+      (a : α), P k a → forIn' l a G = .ok a' → P (k + m) a' := by
+    intro m
+    induction m with
+    | zero =>
+      intro k l hl G hG a hP h
+      subst hl
+      simp only [List.range'] at h
+      injection h with h
+      subst h; exact hP
+    | succ m ih =>
+      intro k l hl G hG a hP h
+      have hl' : l = k :: List.range' (k + 1) m := by rw [hl, List.range'_succ]
+      subst hl'
+      rw [List.forIn'_cons] at h
+      obtain ⟨a1, hf, hP1⟩ := hG k (List.mem_cons_self) a hP
+      rw [hf] at h
+      simp only [bind, Except.bind] at h
+      have := ih (k + 1) _ rfl _ (fun i hi b hb => hG i (List.mem_cons_of_mem _ hi) b hb) a1 hP1 h
+      rw [show k + (m + 1) = k + 1 + m by omega]; exact this
+  have := key N 0 _ (by simp [Std.Legacy.Range.size]) _
+    (fun i hi a hP => hstep i (Std.Legacy.Range.mem_of_mem_range' hi) a hP) a0 h0 h
+  simpa using this
+
+/-- A `for` loop over a list in `Except` that never exits early keeps an invariant that records
+the prefix of the list already done. -/
+theorem forIn_list_inv {α β ε : Type} (L : List α) (f : α → β → Except ε (ForInStep β))
+    (P : List α → β → Prop)
+    (hstep : ∀ pre x l b, pre ++ x :: l = L → P pre b → ∃ b', f x b = .ok (.yield b') ∧ P (pre ++ [x]) b')
+    (b0 b' : β) (h0 : P [] b0) (h : forIn L b0 f = .ok b') : P L b' := by
+  have key : ∀ (l pre : List α) (b : β), pre ++ l = L → P pre b → forIn l b f = .ok b' → P L b' := by
+    intro l
+    induction l with
+    | nil =>
+      intro pre b hl hP h
+      simp only [List.forIn_nil] at h
+      injection h with h
+      subst h; simp only [List.append_nil] at hl; subst hl; exact hP
+    | cons x l ih =>
+      intro pre b hl hP h
+      rw [List.forIn_cons] at h
+      obtain ⟨b1, hf, hP1⟩ := hstep pre x l b hl hP
+      rw [hf] at h
+      simp only [bind, Except.bind] at h
+      exact ih (pre ++ [x]) b1 (by simpa using hl) hP1 h
+  exact key L [] b0 (by simp) h0 h
+
+/-- `NFA.add` changes only `byteClassSet`, `lookSetAny`, `hasCapture`, and pushes the state, which
+is numbered by the old size. -/
+theorem nfa_add_spec (self : NFA) (st : Thompson.State) :
+    ∃ bcs lsa hc, (self.add st).1 = 
+        { self with byteClassSet := bcs, lookSetAny := lsa, hasCapture := hc, states := self.states.push st } ∧
+      (self.add st).2 = StateID.must self.states.size := by
+  unfold NFA.add
+  cases st <;> exact ⟨_, _, _, rfl, rfl⟩
+
+/-- A state ID made by `StateID.must` below the limit has the value it was made from. -/
+theorem stateID_must_asUsize {n : Nat} (h : n < StateID.LIMIT) : (StateID.must n).asUsize = n := by
+  have hn : StateID.new n = .ok ⟨SmallIndex.newUnchecked n⟩ := by
+    unfold StateID.new SmallIndex.new
+    have : n ≤ SmallIndex.MAX.val.toNat := by
+      have h2 : StateID.LIMIT = SmallIndex.MAX.val.toNat + 1 := rfl
+      omega
+    simp [this, SmallIndex.newUnchecked]
+  unfold StateID.must
+  rw [hn]
+  exact StateID.new_asUsize hn
+
+/-- How many of the first `j` states `build` keeps (those without a `goto`). -/
+def keptBefore (S : Array Builder.State) (j : Nat) : Nat :=
+  ((S.toList.take j).filter fun st => st.goto.isNone).length
+
+theorem keptBefore_zero (S : Array Builder.State) : keptBefore S 0 = 0 := by
+  simp [keptBefore]
+
+theorem keptBefore_succ {S : Array Builder.State} {j : Nat} {st : Builder.State}
+    (hst : S[j]? = some st) :
+    keptBefore S (j + 1) = keptBefore S j + if st.goto.isNone then 1 else 0 := by
+  unfold keptBefore
+  rw [List.take_add_one]
+  have : S.toList[j]? = some st := by simpa using hst
+  rw [this]
+  simp only [Option.toList_some, List.filter_append, List.length_append]
+  by_cases hg : st.goto = none <;> simp [hg]
+
+theorem keptBefore_mono {S : Array Builder.State} {j j' : Nat} (hj : j ≤ j') (hj' : j' ≤ S.size) :
+    keptBefore S j ≤ keptBefore S j' := by
+  obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le hj
+  induction d with
+  | zero => exact Nat.le_refl _
+  | succ d ih =>
+    have h1 : S[j + d]? = some (S[j + d]'(by omega)) := by simp [show j + d < S.size by omega]
+    have h2 := keptBefore_succ h1
+    have := ih (by omega) (by omega)
+    rw [← Nat.add_assoc]
+    split at h2 <;> omega
+
+theorem keptBefore_size (S : Array Builder.State) :
+    keptBefore S S.size = (S.toList.filter fun st => st.goto.isNone).length := by
+  unfold keptBefore
+  rw [List.take_of_length_le (by simp)]
+
+theorem keptBefore_lt {S : Array Builder.State} {x y : Nat} {st : Builder.State}
+    (hst : S[x]? = some st) (hg : st.goto = none) (hxy : x < y) (hy : y ≤ S.size) :
+    keptBefore S x < keptBefore S y := by
+  have h1 := keptBefore_succ hst
+  have h2 := keptBefore_mono (S := S) (j := x + 1) (j' := y) hxy hy
+  simp only [hg, Option.isNone_none, ite_true] at h1
+  omega
+
+theorem keptBefore_surj {S : Array Builder.State} :
+    ∀ j, j ≤ S.size → ∀ k, k < keptBefore S j →
+      ∃ sid st, sid < j ∧ S[sid]? = some st ∧ st.goto = none ∧ keptBefore S sid = k := by
+  intro j
+  induction j with
+  | zero => intro _ k hk; rw [keptBefore_zero] at hk; omega
+  | succ j ih =>
+    intro hj k hk
+    have h1 : S[j]? = some (S[j]'(by omega)) := by simp [show j < S.size by omega]
+    have h2 := keptBefore_succ h1
+    by_cases hg : (S[j]'(by omega)).goto = none
+    · simp only [hg, Option.isNone_none, ite_true] at h2
+      by_cases hkj : k < keptBefore S j
+      · obtain ⟨sid, st, h3, h4, h5, h6⟩ := ih (by omega) k hkj
+        exact ⟨sid, st, by omega, h4, h5, h6⟩
+      · exact ⟨j, _, by omega, h1, hg, by omega⟩
+    · have h3 : keptBefore S (j + 1) = keptBefore S j := by
+        rw [h2]
+        cases hq : (S[j]'(by omega)).goto with
+        | none => exact absurd hq hg
+        | some _ => simp
+      obtain ⟨sid, st, h4, h5, h6, h7⟩ := ih (by omega) k (by omega)
+      exact ⟨sid, st, by omega, h5, h6, h7⟩
+
+/-- The invariant of `build`'s first loop after `j` states (`n` is the NFA the loop starts from). -/
+structure BuildLoop1 (S : Array Builder.State) (n : NFA) (j : Nat) (nfa : NFA)
+    (em : Array (Nat × StateID)) (rm : Array StateID) : Prop where
+  agree : ∃ bcs lsa hc sts, nfa = { n with byteClassSet := bcs, lookSetAny := lsa, hasCapture := hc, states := sts }
+  size : nfa.states.size = keptBefore S j
+  pushed : ∀ sid st, sid < j → S[sid]? = some st → st.goto = none →
+    ∃ ps, nfa.states[keptBefore S sid]? = some ps ∧ ∀ rm' : Array StateID, st.Corr rm' (ps.remap rm')
+  rmsize : rm.size = S.size
+  rmval : ∀ sid st, sid < j → S[sid]? = some st → st.goto = none →
+    rm[sid]! = StateID.must (keptBefore S sid)
+  emp1 : ∀ e ∈ em, ∃ st, S[e.1]? = some st ∧ st.goto = some e.2 ∧ e.1 < j
+  emp2 : ∀ sid st nx, sid < j → S[sid]? = some st → st.goto = some nx → (sid, nx) ∈ em
+
+theorem BuildLoop1.step_kept {S : Array Builder.State} {n nfa : NFA} {j : Nat}
+    {em : Array (Nat × StateID)} {rm : Array StateID} (h : BuildLoop1 S n j nfa em rm)
+    {st : Builder.State} (hst : S[j]? = some st) (hg : st.goto = none) (ps : Thompson.State)
+    (hps : ∀ rm' : Array StateID, st.Corr rm' (ps.remap rm')) :
+    BuildLoop1 S n (j + 1) (nfa.add ps).1 em (rm.set! j (nfa.add ps).2) := by
+  obtain ⟨bcs, lsa, hc, sts, hn⟩ := h.agree
+  obtain ⟨b2, l2, c2, h1, h2⟩ := nfa_add_spec nfa ps
+  have hj : j < S.size := by
+    have := (Array.getElem?_eq_some_iff.1 hst).1; exact this
+  have hk := keptBefore_succ hst
+  simp only [hg, Option.isNone_none, ite_true] at hk
+  have hsize : (nfa.add ps).1.states.size = keptBefore S (j + 1) := by
+    rw [h1]; simp [h.size, hk]
+  refine ⟨⟨b2, l2, c2, nfa.states.push ps, ?_⟩, hsize, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [h1, hn]
+  · intro sid st' hsid hst' hg'
+    by_cases hlt : sid < j
+    · obtain ⟨ps', hps', hc'⟩ := h.pushed sid st' hlt hst' hg'
+      refine ⟨ps', ?_, hc'⟩
+      rw [h1]
+      simp only []
+      have hlt' : keptBefore S sid < nfa.states.size := by
+        have := keptBefore_lt hst' hg' hlt (by omega)
+        rw [h.size]; exact this
+      rw [Array.getElem?_push_lt hlt']
+      rw [Array.getElem?_eq_getElem hlt'] at hps'
+      exact hps'
+    · have : sid = j := by omega
+      subst this
+      have : st' = st := by rw [hst] at hst'; exact (Option.some.inj hst').symm
+      subst this
+      refine ⟨ps, ?_, hps⟩
+      rw [h1]
+      simp only []
+      rw [Array.getElem?_push]; simp [h.size]
+  · rw [Array.size_set!]; exact h.rmsize
+  · intro sid st' hsid hst' hg'
+    by_cases hlt : sid < j
+    · rw [arr_get_set_ne _ _ _ _ (by omega)]
+      exact h.rmval sid st' hlt hst' hg'
+    · have : sid = j := by omega
+      subst this
+      rw [arr_get_set_eq _ _ _ (by rw [h.rmsize]; exact hj), h2, h.size]
+  · intro e he
+    obtain ⟨st', h3, h4, h5⟩ := h.emp1 e he
+    exact ⟨st', h3, h4, by omega⟩
+  · intro sid st' nx hsid hst' hg'
+    by_cases hlt : sid < j
+    · exact h.emp2 sid st' nx hlt hst' hg'
+    · have : sid = j := by omega
+      subst this
+      rw [hst] at hst'
+      have := Option.some.inj hst'
+      subst this
+      rw [hg] at hg'; cases hg'
+
+theorem BuildLoop1.step_goto {S : Array Builder.State} {n nfa : NFA} {j : Nat}
+    {em : Array (Nat × StateID)} {rm : Array StateID} (h : BuildLoop1 S n j nfa em rm)
+    {st : Builder.State} (hst : S[j]? = some st) {nx : StateID} (hg : st.goto = some nx)
+    (v : StateID) :
+    BuildLoop1 S n (j + 1) nfa (em.push (j, nx)) (rm.set! j v) := by
+  have hk := keptBefore_succ hst
+  simp only [hg, Option.isNone_some] at hk
+  simp only [Bool.false_eq_true, ite_false, Nat.add_zero] at hk
+  refine ⟨h.agree, by rw [h.size, hk], ?_, by rw [Array.size_set!]; exact h.rmsize, ?_, ?_, ?_⟩
+  · intro sid st' hsid hst' hg'
+    have hlt : sid < j := by
+      by_cases hlt : sid < j
+      · exact hlt
+      · have : sid = j := by omega
+        subst this
+        rw [hst] at hst'
+        have := Option.some.inj hst'
+        subst this
+        rw [hg] at hg'; cases hg'
+    exact h.pushed sid st' hlt hst' hg'
+  · intro sid st' hsid hst' hg'
+    have hlt : sid < j := by
+      by_cases hlt : sid < j
+      · exact hlt
+      · have : sid = j := by omega
+        subst this
+        rw [hst] at hst'
+        have := Option.some.inj hst'
+        subst this
+        rw [hg] at hg'; cases hg'
+    rw [arr_get_set_ne _ _ _ _ (by omega)]
+    exact h.rmval sid st' hlt hst' hg'
+  · intro e he
+    rw [Array.mem_push] at he
+    rcases he with he | he
+    · obtain ⟨st', h3, h4, h5⟩ := h.emp1 e he
+      exact ⟨st', h3, h4, by omega⟩
+    · subst he
+      exact ⟨st, hst, hg, by omega⟩
+  · intro sid st' nx' hsid hst' hg'
+    rw [Array.mem_push]
+    by_cases hlt : sid < j
+    · exact Or.inl (h.emp2 sid st' nx' hlt hst' hg')
+    · have : sid = j := by omega
+      subst this
+      rw [hst] at hst'
+      have := Option.some.inj hst'
+      subst this
+      rw [hg] at hg'
+      have := Option.some.inj hg'
+      subst this
+      exact Or.inr rfl
+
+theorem GotoPath.goto_none {S : Array Builder.State} {x z : StateID} (hp : GotoPath S x z)
+    (hx : (S[x.asUsize]?).bind Builder.State.goto = none) : z = x := by
+  cases hp with
+  | refl => rfl
+  | step _ y _ h _ => rw [hx] at h; cases h
+
+theorem GotoPath.unique {S : Array Builder.State} {x z z' : StateID} (hp : GotoPath S x z)
+    (hz : (S[z.asUsize]?).bind Builder.State.goto = none) (hp' : GotoPath S x z')
+    (hz' : (S[z'.asUsize]?).bind Builder.State.goto = none) : z = z' := by
+  induction hp with
+  | refl => exact (hp'.goto_none hz).symm
+  | step x y z h hp ih =>
+    cases hp' with
+    | refl => rw [hz'] at h; cases h
+    | step _ y' _ h' hp'' =>
+      rw [h] at h'
+      have := Option.some.inj h'
+      subst this
+      exact ih hz hp'' 
+
+theorem GotoPath.lt {S : Array Builder.State} {x z : StateID} (hp : GotoPath S x z)
+    (hz : z.asUsize < S.size) : x.asUsize < S.size := by
+  cases hp with
+  | refl => exact hz
+  | step _ y _ h _ =>
+    cases hq : S[x.asUsize]? with
+    | none => rw [hq] at h; cases h
+    | some st => exact (Array.getElem?_eq_some_iff.1 hq).1
+
+theorem GotoPath.trans {S : Array Builder.State} {x y z : StateID} (h1 : GotoPath S x y)
+    (h2 : GotoPath S y z) : GotoPath S x z := by
+  induction h1 with
+  | refl => exact h2
+  | step x y' z' h hp ih => exact GotoPath.step x y' z h (ih h2)
+
+theorem bang_goto {S : Array Builder.State} {x : StateID} (hx : x.asUsize < S.size) :
+    S[x.asUsize]!.goto = (S[x.asUsize]?).bind Builder.State.goto := by
+  simp [hx]
+
+/-- The first `repeat` of `build`'s second loop finds the end of a chain of `goto` states. -/
+theorem chain_find_eq {ε : Type} {S : Array Builder.State} {x z : StateID} (hp : GotoPath S x z)
+    (hz : z.asUsize < S.size) (hn : (S[z.asUsize]?).bind Builder.State.goto = none)
+    (f : Unit → StateID → Except ε (ForInStep StateID))
+    (hy : ∀ (nn nx : StateID), nn.asUsize < S.size → (S[nn.asUsize]?).bind Builder.State.goto = some nx →
+      f () nn = .ok (.yield nx))
+    (hd : ∀ nn : StateID, nn.asUsize < S.size → (S[nn.asUsize]?).bind Builder.State.goto = none →
+      f () nn = .ok (.done nn)) :
+    forIn (m := Except ε) Lean.Loop.mk x f = .ok z := by
+  induction hp with
+  | refl =>
+    simp only [ForIn.forIn]
+    rw [Lean.Loop.forIn_eq_of_monadTail, hd _ hz hn]
+    rfl
+  | step x y z' h hp ih =>
+    have hx := GotoPath.lt (GotoPath.step x y z' h hp) hz
+    simp only [ForIn.forIn]
+    rw [Lean.Loop.forIn_eq_of_monadTail, hy _ _ hx h]
+    exact ih hz hn
+
+
+/-- The chain of `goto` states from `cur` to the end `z` of its chain, `z` itself left out. -/
+def OnChain (S : Array Builder.State) (cur z : StateID) (i : Nat) : Prop :=
+  ∃ y : StateID, GotoPath S cur y ∧ GotoPath S y z ∧ y ≠ z ∧ y.asUsize = i
+
+/-- The second `repeat` of `build`'s second loop writes the chain's end into each state of the chain. -/
+theorem chain_write_eq {ε : Type} {S : Array Builder.State} {cur z : StateID} (hp : GotoPath S cur z)
+    (f : Unit → Array StateID × Array Bool × StateID → Except ε (ForInStep (Array StateID × Array Bool × StateID)))
+    (hz : z.asUsize < S.size)
+    (hn : (S[z.asUsize]?).bind Builder.State.goto = none)
+    (hy : ∀ (rm : Array StateID) (rd : Array Bool) (nn nx : StateID), nn.asUsize < S.size →
+      (S[nn.asUsize]?).bind Builder.State.goto = some nx →
+      f () (rm, rd, nn) = .ok (.yield (rm.set! nn.asUsize rm[z.asUsize]!, rd.set! nn.asUsize true, nx)))
+    (hd : ∀ (rm : Array StateID) (rd : Array Bool) (nn : StateID), nn.asUsize < S.size →
+      (S[nn.asUsize]?).bind Builder.State.goto = none → f () (rm, rd, nn) = .ok (.done (rm, rd, nn)))
+    (rm : Array StateID) (rd : Array Bool) (hrm : rm.size = S.size) (hrd : rd.size = S.size) :
+      ∃ r : Array StateID × Array Bool × StateID,
+        forIn (m := Except ε) Lean.Loop.mk (rm, rd, cur) f = .ok r ∧
+        r.2.2 = z ∧ r.1.size = S.size ∧ r.2.1.size = S.size ∧
+        (∀ i, OnChain S cur z i → r.1[i]! = rm[z.asUsize]! ∧ r.2.1[i]! = true) ∧
+        (∀ i, ¬ OnChain S cur z i → r.1[i]! = rm[i]! ∧ r.2.1[i]! = rd[i]!) := by
+  induction hp generalizing rm rd with
+  | refl z =>
+    refine ⟨(rm, rd, z), ?_, rfl, hrm, hrd, ?_, fun i _ => ⟨rfl, rfl⟩⟩
+    · simp only [ForIn.forIn]
+      rw [Lean.Loop.forIn_eq_of_monadTail, hd _ _ _ hz hn]
+      rfl
+    · rintro i ⟨y, h1, h2, h3, h4⟩
+      exact absurd (h1.goto_none hn) (fun h => h3 (h ▸ h2.goto_none (by rw [h]; exact hn) ▸ rfl))
+  | step x y z' h hp ih =>
+    have hx := GotoPath.lt (GotoPath.step x y z' h hp) hz
+    have hne : x.asUsize ≠ z'.asUsize := by
+      intro he
+      have := StateID.ext_asUsize' he
+      subst this
+      rw [hn] at h; cases h
+    obtain ⟨r, hr, hr1, hr2, hr3, hr4, hr5⟩ :=
+      ih hz hn hy (rm.set! x.asUsize rm[z'.asUsize]!) (rd.set! x.asUsize true)
+        (by rw [Array.size_set!]; exact hrm) (by rw [Array.size_set!]; exact hrd)
+    refine ⟨r, ?_, hr1, hr2, hr3, ?_, ?_⟩
+    · simp only [ForIn.forIn]
+      rw [Lean.Loop.forIn_eq_of_monadTail, hy _ _ _ _ hx h]
+      exact hr
+    · intro i hi
+      have hz' : (rm.set! x.asUsize rm[z'.asUsize]!)[z'.asUsize]! = rm[z'.asUsize]! :=
+        arr_get_set_ne _ _ _ _ hne
+      by_cases hc : OnChain S y z' i
+      · obtain ⟨a, b⟩ := hr4 i hc
+        exact ⟨by rw [a, hz'], b⟩
+      · obtain ⟨a, b⟩ := hr5 i hc
+        obtain ⟨w, hw1, hw2, hw3, hw4⟩ := hi
+        have hix : i = x.asUsize := by
+          cases hw1 with
+          | refl => exact hw4.symm
+          | step _ y' _ h' hp' =>
+            rw [h] at h'
+            have := Option.some.inj h'
+            subst this
+            exact absurd ⟨w, hp', hw2, hw3, hw4⟩ hc
+        subst hix
+        refine ⟨?_, ?_⟩
+        · rw [a, arr_get_set_eq _ _ _ (by rw [hrm]; exact hx)]
+        · rw [b, arr_get_set_eq _ _ _ (by rw [hrd]; exact hx)]
+    · intro i hi
+      have hne' : i ≠ x.asUsize := fun he => hi ⟨x, GotoPath.refl x, GotoPath.step x y z' h hp, 
+        fun hxz => hne (by rw [hxz]), he.symm⟩
+      have hnc : ¬ OnChain S y z' i := fun ⟨w, hw1, hw2, hw3, hw4⟩ =>
+        hi ⟨w, GotoPath.step x y w h hw1, hw2, hw3, hw4⟩
+      obtain ⟨a, b⟩ := hr5 i hnc
+      exact ⟨by rw [a, arr_get_set_ne _ _ _ _ (Ne.symm hne')],
+        by rw [b, arr_get_set_ne _ _ _ _ (Ne.symm hne')]⟩
+
+theorem OnChain.goto_some {S : Array Builder.State} {cur z : StateID} {i : Nat}
+    (h : OnChain S cur z i) : ∀ st : Builder.State, S[i]? = some st → st.goto ≠ none := by
+  obtain ⟨y, h1, h2, h3, h4⟩ := h
+  intro st hst hg
+  subst h4
+  cases h2 with
+  | refl => exact h3 rfl
+  | step _ w _ hw _ => rw [hst] at hw; simp [hg] at hw
+
+/-- The invariant of `build`'s second loop after the elements `pre` of `empties` (`rm0` is the
+renumbering the first loop leaves). -/
+structure BuildLoop2 (S : Array Builder.State) (rm0 : Array StateID) (pre : List (Nat × StateID))
+    (rm : Array StateID) (rd : Array Bool) : Prop where
+  rmsize : rm.size = S.size
+  rdsize : rd.size = S.size
+  kept : ∀ (sid : Nat) (st : Builder.State), S[sid]? = some st → st.goto = none → rm[sid]! = rm0[sid]!
+  done : ∀ x : StateID, x.asUsize < S.size → rd[x.asUsize]! = true →
+    ∃ z, GotoPath S x z ∧ z.asUsize < S.size ∧ (S[z.asUsize]?).bind Builder.State.goto = none ∧
+      rm[x.asUsize]! = rm0[z.asUsize]!
+  proc : ∀ e ∈ pre, rd[e.1]! = true
+
+theorem BuildLoop2.step_skip {S : Array Builder.State} {rm0 : Array StateID} {pre : List (Nat × StateID)}
+    {rm : Array StateID} {rd : Array Bool} (h : BuildLoop2 S rm0 pre rm rd) (e : Nat × StateID)
+    (he : rd[e.1]! = true) : BuildLoop2 S rm0 (pre ++ [e]) rm rd :=
+  ⟨h.rmsize, h.rdsize, h.kept, h.done, fun e' he' => by
+    rw [List.mem_append] at he'
+    rcases he' with he' | he'
+    · exact h.proc e' he'
+    · simp only [List.mem_singleton] at he'; subst he'; exact he⟩
+
+theorem BuildLoop2.step_run {S : Array Builder.State} {rm0 : Array StateID} {pre : List (Nat × StateID)}
+    {rm rm' : Array StateID} {rd rd' : Array Bool} (h : BuildLoop2 S rm0 pre rm rd)
+    {e : Nat} {nx z : StateID} {st : Builder.State} (hst : S[e]? = some st) (hg : st.goto = some nx)
+    (hp : GotoPath S nx z) (hz : z.asUsize < S.size)
+    (hn : (S[z.asUsize]?).bind Builder.State.goto = none)
+    (hr1 : rm'.size = S.size) (hr2 : rd'.size = S.size)
+    (hA : ∀ i, OnChain S nx z i →
+      rm'[i]! = (rm.set! e rm[z.asUsize]!)[z.asUsize]! ∧ rd'[i]! = true)
+    (hB : ∀ i, ¬ OnChain S nx z i →
+      rm'[i]! = (rm.set! e rm[z.asUsize]!)[i]! ∧ rd'[i]! = (rd.set! e true)[i]!) :
+    BuildLoop2 S rm0 (pre ++ [(e, nx)]) rm' rd' := by
+  have he : e < S.size := (Array.getElem?_eq_some_iff.1 hst).1
+  have hbind : (S[e]?).bind Builder.State.goto = some nx := by rw [hst]; exact hg
+  -- the end state `z` is kept
+  obtain ⟨stz, hstz, hgz⟩ : ∃ stz : Builder.State, S[z.asUsize]? = some stz ∧ stz.goto = none := by
+    cases hq : S[z.asUsize]? with
+    | none => exact absurd (by rw [hq]; rfl : (S[z.asUsize]?).bind Builder.State.goto = none) (by
+        have := (Array.getElem?_eq_some_iff.2 ⟨hz, rfl⟩ : S[z.asUsize]? = some S[z.asUsize])
+        rw [hq] at this; cases this)
+    | some q => rw [hq] at hn; exact ⟨q, rfl, hn⟩
+  have hez : e ≠ z.asUsize := by
+    intro h'; subst h'; rw [hstz] at hst; cases hst; rw [hgz] at hg; cases hg
+  have hrmz : rm[z.asUsize]! = rm0[z.asUsize]! := h.kept _ stz hstz hgz
+  have hz1 : (rm.set! e rm[z.asUsize]!)[z.asUsize]! = rm0[z.asUsize]! := by
+    rw [arr_get_set_ne _ _ _ _ hez, hrmz]
+  refine ⟨hr1, hr2, ?_, ?_, ?_⟩
+  · intro sid st' hs hgn
+    have hse : e ≠ sid := by
+      intro h'; subst h'; rw [hst] at hs; cases hs; rw [hg] at hgn; cases hgn
+    have hnc : ¬ OnChain S nx z sid := fun hc => hc.goto_some st' hs hgn
+    rw [(hB sid hnc).1, arr_get_set_ne _ _ _ _ hse]
+    exact h.kept sid st' hs hgn
+  · intro x hx hrd'
+    by_cases hc : OnChain S nx z x.asUsize
+    · obtain ⟨y, h1, h2, h3, h4⟩ := hc
+      have := StateID.ext_asUsize' h4
+      subst this
+      exact ⟨z, h2, hz, hn, by rw [(hA y.asUsize ⟨y, h1, h2, h3, rfl⟩).1, hz1]⟩
+    · obtain ⟨b1, b2⟩ := hB x.asUsize hc
+      by_cases hxe : e = x.asUsize
+      · subst hxe
+        refine ⟨z, GotoPath.step x nx z hbind hp, hz, hn, ?_⟩
+        rw [b1, arr_get_set_eq _ _ _ (by rw [h.rmsize]; exact he), hrmz]
+      · rw [b2, arr_get_set_ne _ _ _ _ hxe] at hrd'
+        obtain ⟨z', hp', hz'', hn', hv⟩ := h.done x hx hrd'
+        exact ⟨z', hp', hz'', hn', by rw [b1, arr_get_set_ne _ _ _ _ hxe, hv]⟩
+  · intro e' he'
+    rw [List.mem_append] at he'
+    have hold : e'.1 = e ∨ rd[e'.1]! = true := by
+      rcases he' with he' | he'
+      · exact Or.inr (h.proc e' he')
+      · simp only [List.mem_singleton] at he'; subst he'; exact Or.inl rfl
+    by_cases hc : OnChain S nx z e'.1
+    · exact (hA e'.1 hc).2
+    · obtain ⟨b1, b2⟩ := hB e'.1 hc
+      rw [b2]
+      by_cases hee : e = e'.1
+      · rw [← hee, arr_get_set_eq _ _ _ (by rw [h.rdsize]; exact he)]
+      · rw [arr_get_set_ne _ _ _ _ hee]
+        rcases hold with h' | h'
+        · exact absurd h'.symm hee
+        · exact h'
+
+theorem pk_byteRange (tr : Transition) :
+    ∀ rm' : Array StateID, (Builder.State.byteRange tr).Corr rm' ((Thompson.State.byteRange tr).remap rm') := by
+  intro rm'; simp [Builder.State.Corr, Thompson.State.remap]
+theorem pk_sparse0 (ts : Array Transition) (h : ts.size = 0) :
+    ∀ rm' : Array StateID, (Builder.State.sparse ts).Corr rm' (Thompson.State.fail.remap rm') := by
+  intro rm'; simp [Builder.State.Corr, Thompson.State.remap, h]
+theorem pk_sparse1 (ts : Array Transition) (h : ts.size = 1) :
+    ∀ rm' : Array StateID, (Builder.State.sparse ts).Corr rm' ((Thompson.State.byteRange ts[0]!).remap rm') := by
+  intro rm'; simp [Builder.State.Corr, Thompson.State.remap, h]
+theorem pk_sparse2 (ts : Array Transition) (h : 2 ≤ ts.size) :
+    ∀ rm' : Array StateID, (Builder.State.sparse ts).Corr rm' ((Thompson.State.sparse ⟨ts⟩).remap rm') := by
+  intro rm'; simp [Builder.State.Corr, Thompson.State.remap]; omega
+theorem pk_look (l : Look) (n : StateID) :
+    ∀ rm' : Array StateID, (Builder.State.look l n).Corr rm' ((Thompson.State.look l n).remap rm') := by
+  intro rm'; simp [Builder.State.Corr, Thompson.State.remap]
+theorem pk_captureStart (pid : PatternID) (g : SmallIndex) (n : StateID) (slot : SmallIndex) :
+    ∀ rm' : Array StateID, (Builder.State.captureStart pid g n).Corr rm' ((Thompson.State.capture n pid g slot).remap rm') := by
+  intro rm'; simp [Builder.State.Corr, Thompson.State.remap]
+theorem pk_captureEnd (pid : PatternID) (g : SmallIndex) (n : StateID) (slot : SmallIndex) :
+    ∀ rm' : Array StateID, (Builder.State.captureEnd pid g n).Corr rm' ((Thompson.State.capture n pid g slot).remap rm') := by
+  intro rm'; simp [Builder.State.Corr, Thompson.State.remap]
+theorem pk_union0 (alts : Array StateID) (h : alts.size = 0) :
+    ∀ rm' : Array StateID, (Builder.State.union alts).Corr rm' (Thompson.State.fail.remap rm') := by
+  intro rm'; simp [Builder.State.Corr, Thompson.State.remap, h]
+theorem pk_union2 (alts : Array StateID) (h : alts.size = 2) (a0 a1 : StateID) (h0 : alts[0]! = a0)
+    (h1 : alts[1]! = a1) :
+    ∀ rm' : Array StateID, (Builder.State.union alts).Corr rm' ((Thompson.State.binaryUnion a0 a1).remap rm') := by
+  subst h0; subst h1
+  intro rm'; simp [Builder.State.Corr, Thompson.State.remap, h]
+theorem pk_union3 (alts : Array StateID) (h : 3 ≤ alts.size) :
+    ∀ rm' : Array StateID, (Builder.State.union alts).Corr rm' ((Thompson.State.union alts).remap rm') := by
+  intro rm'; simp [Builder.State.Corr, Thompson.State.remap]; omega
+theorem pk_unionR0 (alts : Array StateID) (h : alts.size = 0) :
+    ∀ rm' : Array StateID, (Builder.State.unionReverse alts).Corr rm' (Thompson.State.fail.remap rm') := by
+  intro rm'; simp [Builder.State.Corr, Thompson.State.remap, h]
+theorem pk_unionR2 (alts : Array StateID) (h : alts.size = 2) (a0 a1 : StateID) (h0 : alts[0]! = a0)
+    (h1 : alts[1]! = a1) :
+    ∀ rm' : Array StateID, (Builder.State.unionReverse alts).Corr rm' ((Thompson.State.binaryUnion a1 a0).remap rm') := by
+  subst h0; subst h1
+  intro rm'; simp [Builder.State.Corr, Thompson.State.remap, h]
+theorem pk_unionR3 (alts : Array StateID) (h : 3 ≤ alts.size) :
+    ∀ rm' : Array StateID, (Builder.State.unionReverse alts).Corr rm' ((Thompson.State.union alts.reverse).remap rm') := by
+  intro rm'; simp [Builder.State.Corr, Thompson.State.remap]; omega
+theorem pk_fail :
+    ∀ rm' : Array StateID, (Builder.State.fail).Corr rm' (Thompson.State.fail.remap rm') := by
+  intro rm'; simp [Builder.State.Corr, Thompson.State.remap]
+theorem pk_match (pid : PatternID) :
+    ∀ rm' : Array StateID, (Builder.State.match pid).Corr rm' ((Thompson.State.match pid).remap rm') := by
+  intro rm'; simp [Builder.State.Corr, Thompson.State.remap]
+
+theorem intoNfa_form (self : NFA) :
+    ∃ bc he ls, self.intoNfa = { self with byteClasses := bc, hasEmpty := he, lookSetPrefixAny := ls } := by
+  unfold NFA.intoNfa
+  exact ⟨_, _, _, rfl⟩
+
+theorem setCaptures_form {self n : NFA} {caps : Array (Array (Option String))}
+    (h : self.setCaptures caps = .ok n) : ∃ gi, n = { self with groupInfo := gi } := by
+  unfold NFA.setCaptures at h
+  simp only [bind, Except.bind, pure, Except.pure] at h
+  split at h
+  · cases h
+  · rename_i gi _
+    cases h
+    exact ⟨gi, rfl⟩
+
+theorem goto_union_one (alts : Array StateID) (h : alts.size = 1) :
+    (Builder.State.union alts).goto = some alts[0] := by
+  show (if h : alts.size = 1 then some alts[0] else none) = _
+  simp [h]
+theorem goto_union_ne (alts : Array StateID) (h : alts.size ≠ 1) :
+    (Builder.State.union alts).goto = none := by
+  show (if h : alts.size = 1 then some alts[0] else none) = _
+  simp [h]
+theorem goto_unionReverse_one (alts : Array StateID) (h : alts.size = 1) :
+    (Builder.State.unionReverse alts).goto = some alts[0] := by
+  show (if h : alts.size = 1 then some alts[0] else none) = _
+  simp [h]
+theorem goto_unionReverse_ne (alts : Array StateID) (h : alts.size ≠ 1) :
+    (Builder.State.unionReverse alts).goto = none := by
+  show (if h : alts.size = 1 then some alts[0] else none) = _
+  simp [h]
+
+theorem keptBefore_le (S : Array Builder.State) (j : Nat) : keptBefore S j ≤ j := by
+  unfold keptBefore
+  calc _ ≤ (S.toList.take j).length := List.length_filter_le _ _
+    _ ≤ j := by rw [List.length_take]; exact Nat.min_le_left _ _
+
+theorem goto_mem_succs {st : Builder.State} {nx : StateID} (h : st.goto = some nx) : nx ∈ st.succs := by
+  cases st with
+  | empty next => simp [Builder.State.goto] at h; subst h; simp [Builder.State.succs]
+  | union alts =>
+    by_cases h1 : alts.size = 1
+    · rw [goto_union_one alts h1] at h
+      cases h
+      simp only [Builder.State.succs, Array.mem_toList_iff]
+      exact Array.getElem_mem _
+    · rw [goto_union_ne alts h1] at h; cases h
+  | unionReverse alts =>
+    by_cases h1 : alts.size = 1
+    · rw [goto_unionReverse_one alts h1] at h
+      cases h
+      simp only [Builder.State.succs, Array.mem_toList_iff]
+      exact Array.getElem_mem _
+    · rw [goto_unionReverse_ne alts h1] at h; cases h
+  | _ => simp [Builder.State.goto] at h
+
+theorem stateID_newUnchecked_asUsize {k : Nat} (h : k < StateID.LIMIT) :
+    (StateID.newUnchecked k).asUsize = k := by
+  have : k < 2 ^ 32 := by
+    have h2 : StateID.LIMIT = SmallIndex.MAX.val.toNat + 1 := rfl
+    have : SmallIndex.MAX.val.toNat = 0x7FFF_FFFE := by decide
+    omega
+  simp [StateID.newUnchecked, SmallIndex.newUnchecked, StateID.asUsize, SmallIndex.asUsize,
+    Nat.mod_eq_of_lt this]
+
+theorem chain_write_spec {ε : Type} {S : Array Builder.State} {cur z : StateID} (hp : GotoPath S cur z)
+    (f : Unit → Array StateID × Array Bool × StateID → Except ε (ForInStep (Array StateID × Array Bool × StateID)))
+    (hz : z.asUsize < S.size)
+    (hn : (S[z.asUsize]?).bind Builder.State.goto = none)
+    (hy : ∀ (rm : Array StateID) (rd : Array Bool) (nn nx : StateID), nn.asUsize < S.size →
+      (S[nn.asUsize]?).bind Builder.State.goto = some nx →
+      f () (rm, rd, nn) = .ok (.yield (rm.set! nn.asUsize rm[z.asUsize]!, rd.set! nn.asUsize true, nx)))
+    (hd : ∀ (rm : Array StateID) (rd : Array Bool) (nn : StateID), nn.asUsize < S.size →
+      (S[nn.asUsize]?).bind Builder.State.goto = none → f () (rm, rd, nn) = .ok (.done (rm, rd, nn)))
+    (rm : Array StateID) (rd : Array Bool) (hrm : rm.size = S.size) (hrd : rd.size = S.size)
+    (r : Array StateID × Array Bool × StateID)
+    (h : forIn (m := Except ε) Lean.Loop.mk (rm, rd, cur) f = .ok r) :
+    r.1.size = S.size ∧ r.2.1.size = S.size ∧
+      (∀ i, OnChain S cur z i → r.1[i]! = rm[z.asUsize]! ∧ r.2.1[i]! = true) ∧
+      (∀ i, ¬ OnChain S cur z i → r.1[i]! = rm[i]! ∧ r.2.1[i]! = rd[i]!) := by
+  obtain ⟨r', hr', _, h1, h2, h3, h4⟩ := chain_write_eq hp f hz hn hy hd rm rd hrm hrd
+  rw [hr'] at h
+  injection h with h
+  subst h
+  exact ⟨h1, h2, h3, h4⟩
+
+theorem chain_write_noerr {ε : Type} {S : Array Builder.State} {cur z : StateID} (hp : GotoPath S cur z)
+    (f : Unit → Array StateID × Array Bool × StateID → Except ε (ForInStep (Array StateID × Array Bool × StateID)))
+    (hz : z.asUsize < S.size)
+    (hn : (S[z.asUsize]?).bind Builder.State.goto = none)
+    (hy : ∀ (rm : Array StateID) (rd : Array Bool) (nn nx : StateID), nn.asUsize < S.size →
+      (S[nn.asUsize]?).bind Builder.State.goto = some nx →
+      f () (rm, rd, nn) = .ok (.yield (rm.set! nn.asUsize rm[z.asUsize]!, rd.set! nn.asUsize true, nx)))
+    (hd : ∀ (rm : Array StateID) (rd : Array Bool) (nn : StateID), nn.asUsize < S.size →
+      (S[nn.asUsize]?).bind Builder.State.goto = none → f () (rm, rd, nn) = .ok (.done (rm, rd, nn)))
+    (rm : Array StateID) (rd : Array Bool) (hrm : rm.size = S.size) (hrd : rd.size = S.size)
+    (err : ε) (h : forIn (m := Except ε) Lean.Loop.mk (rm, rd, cur) f = .error err) : False := by
+  obtain ⟨r', hr', _⟩ := chain_write_eq hp f hz hn hy hd rm rd hrm hrd
+  rw [hr'] at h
+  cases h
+
+theorem shape_tail (S : Array Builder.State) (hcl : Builder.Closed S)
+    (hsz : S.size ≤ StateID.LIMIT) (n nfa1 : NFA) (em : Array (Nat × StateID))
+    (rm0 rm : Array StateID) (rd : Array Bool) (hL1 : BuildLoop1 S n S.size nfa1 em rm0)
+    (hL2 : BuildLoop2 S rm0 em.toList rm rd) :
+    (∀ (sid : Nat) (st : Builder.State), S[sid]? = some st →
+          match st.goto with
+          | some n => rm[sid]! = rm[n.asUsize]!
+          | none => ∃ st', (rm[sid]!).asUsize < (nfa1.states.map (·.remap rm)).size ∧
+              (nfa1.states.map (·.remap rm))[(rm[sid]!).asUsize]? = some st' ∧ st.Corr rm st') ∧
+    (∀ k, k < (nfa1.states.map (·.remap rm)).size → ∃ (sid : Nat) (st : Builder.State) (st' : Thompson.State),
+          S[sid]? = some st ∧ st.goto = none ∧ (rm[sid]!).asUsize = k ∧
+            (nfa1.states.map (·.remap rm))[k]? = some st' ∧ st.Corr rm st') ∧
+    (∀ x y : Nat, ∀ sx sy : Builder.State, S[x]? = some sx → S[y]? = some sy →
+          sx.goto = none → sy.goto = none → rm[x]! = rm[y]! → x = y) := by
+  -- the number a kept state gets
+  have hval : ∀ (sid : Nat) (st : Builder.State), S[sid]? = some st → st.goto = none →
+      rm[sid]! = StateID.must (keptBefore S sid) ∧ (rm[sid]!).asUsize = keptBefore S sid ∧
+      keptBefore S sid < nfa1.states.size := by
+    intro sid st hs hg
+    have hlt : sid < S.size := (Array.getElem?_eq_some_iff.1 hs).1
+    have h1 : rm[sid]! = StateID.must (keptBefore S sid) := by
+      rw [hL2.kept sid st hs hg]; exact hL1.rmval sid st hlt hs hg
+    have h2 : keptBefore S sid < nfa1.states.size := by
+      rw [hL1.size]; exact keptBefore_lt hs hg hlt (Nat.le_refl _)
+    refine ⟨h1, ?_, h2⟩
+    rw [h1]
+    exact stateID_must_asUsize (by have := keptBefore_le S sid; omega)
+  refine ⟨?_, ?_, ?_⟩
+  · intro sid st hs
+    have hlt : sid < S.size := (Array.getElem?_eq_some_iff.1 hs).1
+    cases hg : st.goto with
+    | none =>
+      simp only []
+      obtain ⟨h1, h2, h3⟩ := hval sid st hs hg
+      obtain ⟨ps, hps, hc⟩ := hL1.pushed sid st hlt hs hg
+      refine ⟨ps.remap rm, ?_, ?_, hc rm⟩
+      · rw [h2, Array.size_map]; exact h3
+      · rw [h2, Array.getElem?_map, hps]; rfl
+    | some nx =>
+      simp only []
+      -- sid is a goto state: it was remapped
+      have hmem : (sid, nx) ∈ em.toList := by
+        rw [Array.mem_toList_iff]; exact hL1.emp2 sid st nx hlt hs hg
+      have hrd := hL2.proc _ hmem
+      have hx : (StateID.newUnchecked sid).asUsize = sid := stateID_newUnchecked_asUsize (by omega)
+      obtain ⟨z, hp, hz, hn, hv⟩ := hL2.done (StateID.newUnchecked sid) (by rw [hx]; exact hlt)
+        (by rw [hx]; exact hrd)
+      rw [hx] at hv
+      have hnxlt : nx.asUsize < S.size := hcl sid st hs nx (goto_mem_succs hg)
+      have hpn : GotoPath S nx z := by
+        cases hp with
+        | refl => rw [hx, hs] at hn; simp [hg] at hn
+        | step _ y _ h hp' =>
+          rw [hx, hs] at h
+          simp only [Option.bind_some, hg] at h
+          have := Option.some.inj h
+          subst this; exact hp'
+      rw [hv]
+      obtain ⟨stn, hstn⟩ : ∃ stn : Builder.State, S[nx.asUsize]? = some stn :=
+        ⟨_, Array.getElem?_eq_getElem hnxlt⟩
+      cases hgn : stn.goto with
+      | none =>
+        have hgn2 : (S[nx.asUsize]?).bind Builder.State.goto = none := by rw [hstn]; exact hgn
+        have hzn : z = nx := hpn.goto_none hgn2
+        rw [hzn]
+        exact (hL2.kept _ stn hstn hgn).symm
+      | some m =>
+        have hmem' : (nx.asUsize, m) ∈ em.toList := by
+          rw [Array.mem_toList_iff]; exact hL1.emp2 nx.asUsize stn m hnxlt hstn hgn
+        have hrd' := hL2.proc _ hmem'
+        obtain ⟨z', hp', hz', hn', hv'⟩ := hL2.done nx hnxlt hrd'
+        have hzz := hpn.unique hn hp' hn'
+        rw [hv', hzz]
+  · intro k hk
+    rw [Array.size_map, hL1.size] at hk
+    obtain ⟨sid, st, hlt, hs, hg, hk'⟩ := keptBefore_surj S.size (Nat.le_refl _) k hk
+    obtain ⟨h1, h2, h3⟩ := hval sid st hs hg
+    obtain ⟨ps, hps, hc⟩ := hL1.pushed sid st hlt hs hg
+    refine ⟨sid, st, ps.remap rm, hs, hg, by rw [h2, hk'], ?_, hc rm⟩
+    rw [← hk', Array.getElem?_map, hps]; rfl
+  · intro x y sx sy hx hy hgx hgy hxy
+    obtain ⟨h1, h2, h3⟩ := hval x sx hx hgx
+    obtain ⟨h1', h2', h3'⟩ := hval y sy hy hgy
+    have hkk : keptBefore S x = keptBefore S y := by rw [← h2, ← h2', hxy]
+    have hxl : x < S.size := (Array.getElem?_eq_some_iff.1 hx).1
+    have hyl : y < S.size := (Array.getElem?_eq_some_iff.1 hy).1
+    rcases Nat.lt_trichotomy x y with hlt | heq | hlt
+    · have := keptBefore_lt hx hgx hlt (Nat.le_of_lt hyl); omega
+    · exact heq
+    · have := keptBefore_lt hy hgy hlt (Nat.le_of_lt hxl); omega
+
+end Builder
+
+/-- What `Builder.build` does, as a renumbering `rm` of the builder's states: the first loop makes one NFA state
+for each state that has no `goto` (`empty` and a union of one alternate have one), in order; the second
+makes each `goto` state, and each state of a chain of them, take the number of the first state after the
+chain. `rm` is one-to-one on the states that are kept. -/
+theorem Builder.build_shape (b : Builder) (a u : StateID) (nfa : NFA) (h : b.build a u = .ok nfa)
+    (hcl : Builder.Closed b.states) (hge : Builder.GotoEnds b.states)
+    (hsz : b.states.size ≤ StateID.LIMIT) :
+    ∃ rm : Array StateID, rm.size = b.states.size ∧
+      nfa.startAnchored = rm[a.asUsize]! ∧ nfa.startUnanchored = rm[u.asUsize]! ∧
+      nfa.startPatterns = b.startPatterns.map (fun x => rm[x.asUsize]!) ∧
+      nfa.lookMatcher = b.lookMatcher ∧ nfa.utf8 = b.utf8 ∧ nfa.reverse = b.reverse ∧
+      nfa.states.size = (b.states.toList.filter fun st => st.goto.isNone).length ∧
+      (∀ (sid : Nat) (st : Builder.State), b.states[sid]? = some st →
+        match st.goto with
+        | some n => rm[sid]! = rm[n.asUsize]!
+        | none => ∃ st', (rm[sid]!).asUsize < nfa.states.size ∧
+            nfa.states[(rm[sid]!).asUsize]? = some st' ∧ st.Corr rm st') ∧
+      (∀ k, k < nfa.states.size → ∃ (sid : Nat) (st : Builder.State) (st' : Thompson.State),
+        b.states[sid]? = some st ∧ st.goto = none ∧ (rm[sid]!).asUsize = k ∧
+          nfa.states[k]? = some st' ∧ st.Corr rm st') ∧
+      (∀ x y : Nat, ∀ sx sy : Builder.State, b.states[x]? = some sx → b.states[y]? = some sy →
+        sx.goto = none → sy.goto = none → rm[x]! = rm[y]! → x = y) := by
+  unfold Builder.build at h
+  simp only [bind, Except.bind, pure, Except.pure] at h
+  split at h
+  · rename_i hpat
+    exfalso
+    split at h
+    · cases h
+    · rename_i v hv
+      simp [panicWithPosWithDecl, panic, panicCore] at hv
+  · rename_i hpat
+    split at h
+    · rename_i n hn
+      split at h
+      · cases h
+      · rename_i v hv
+        split at h
+        · cases h
+        · rename_i v2 hv2
+          injection h with h
+          obtain ⟨gi, hn'⟩ := Builder.setCaptures_form hn
+          have hn1 : n.states = #[] := by rw [hn']; rfl
+          have hn2 : n.startAnchored = a := by rw [hn']; rfl
+          have hn3 : n.startUnanchored = u := by rw [hn']; rfl
+          have hn4 : n.startPatterns = b.startPatterns := by rw [hn']; rfl
+          have hn5 : n.utf8 = b.utf8 := by rw [hn']; rfl
+          have hn6 : n.reverse = b.reverse := by rw [hn']; rfl
+          have hn7 : n.lookMatcher = b.lookMatcher := by rw [hn']; rfl
+          have L1v : Builder.BuildLoop1 b.states n b.states.size v.1 v.2.1 v.2.2 := by
+            refine Builder.forIn'_range_inv b.states.size _ (fun i a => Builder.BuildLoop1 b.states n i a.1 a.2.1 a.2.2) ?_ _ _ ?_ hv
+            · intro i hi s hP
+              obtain ⟨nfa1, em, rm⟩ := s
+              have hi' : i < b.states.size := (Builder.mem_rng _ _).1 hi
+              simp only []
+              split
+              · rename_i nx heq
+                have hst : b.states[i]? = some (Builder.State.empty nx) := by
+                  rw [Array.getElem?_eq_getElem hi', heq]
+                exact ⟨_, rfl, hP.step_goto hst rfl _⟩
+              · rename_i trans heq
+                have hst : b.states[i]? = some (Builder.State.byteRange trans) := by
+                  rw [Array.getElem?_eq_getElem hi', heq]
+                exact ⟨_, rfl, hP.step_kept hst rfl _ (Builder.pk_byteRange trans)⟩
+              · rename_i ts heq
+                have hst : b.states[i]? = some (Builder.State.sparse ts) := by
+                  rw [Array.getElem?_eq_getElem hi', heq]
+                split
+                · rename_i h0
+                  exact ⟨_, rfl, hP.step_kept hst rfl _ (Builder.pk_sparse0 ts h0)⟩
+                · rename_i h1
+                  exact ⟨_, rfl, hP.step_kept hst rfl _ (Builder.pk_sparse1 ts h1)⟩
+                · rename_i hx0 hx1
+                  have h2 : 2 ≤ ts.size := by
+                    by_cases a0 : ts.size = 0
+                    · exact absurd a0 hx0
+                    · by_cases a1 : ts.size = 1
+                      · exact absurd a1 hx1
+                      · omega
+                  exact ⟨_, rfl, hP.step_kept hst rfl _ (Builder.pk_sparse2 ts h2)⟩
+              · rename_i lk nx heq
+                have hst : b.states[i]? = some (Builder.State.look lk nx) := by
+                  rw [Array.getElem?_eq_getElem hi', heq]
+                exact ⟨_, rfl, hP.step_kept hst rfl _ (Builder.pk_look lk nx)⟩
+              · rename_i pid g nx heq
+                have hst : b.states[i]? = some (Builder.State.captureStart pid g nx) := by
+                  rw [Array.getElem?_eq_getElem hi', heq]
+                exact ⟨_, rfl, hP.step_kept hst rfl _ (Builder.pk_captureStart pid g nx _)⟩
+              · rename_i pid g nx heq
+                have hst : b.states[i]? = some (Builder.State.captureEnd pid g nx) := by
+                  rw [Array.getElem?_eq_getElem hi', heq]
+                exact ⟨_, rfl, hP.step_kept hst rfl _ (Builder.pk_captureEnd pid g nx _)⟩
+              · rename_i alts heq
+                have hst : b.states[i]? = some (Builder.State.union alts) := by
+                  rw [Array.getElem?_eq_getElem hi', heq]
+                split
+                · rename_i h0
+                  have hg : (Builder.State.union alts).goto = none := by
+                    exact Builder.goto_union_ne alts (by omega)
+                  exact ⟨_, rfl, hP.step_kept hst hg _ (Builder.pk_union0 alts h0)⟩
+                · rename_i h0
+                  split
+                  · rename_i h1
+                    have hg : (Builder.State.union alts).goto = some alts[0] := by
+                      exact Builder.goto_union_one alts h1
+                    exact ⟨_, rfl, hP.step_goto hst hg _⟩
+                  · rename_i h1
+                    have hg : (Builder.State.union alts).goto = none := by
+                      exact Builder.goto_union_ne alts h1
+                    split
+                    · rename_i h2
+                      exact ⟨_, rfl, hP.step_kept hst hg _ (Builder.pk_union2 alts h2 _ _ (by simp [h2]) (by simp [h2]))⟩
+                    · rename_i h2
+                      exact ⟨_, rfl, hP.step_kept hst hg _ (Builder.pk_union3 alts (by omega))⟩
+              · rename_i alts heq
+                have hst : b.states[i]? = some (Builder.State.unionReverse alts) := by
+                  rw [Array.getElem?_eq_getElem hi', heq]
+                split
+                · rename_i h0
+                  have hg : (Builder.State.unionReverse alts).goto = none := by
+                    exact Builder.goto_unionReverse_ne alts (by omega)
+                  exact ⟨_, rfl, hP.step_kept hst hg _ (Builder.pk_unionR0 alts h0)⟩
+                · rename_i h0
+                  split
+                  · rename_i h1
+                    have hg : (Builder.State.unionReverse alts).goto = some alts[0] := by
+                      exact Builder.goto_unionReverse_one alts h1
+                    exact ⟨_, rfl, hP.step_goto hst hg _⟩
+                  · rename_i h1
+                    have hg : (Builder.State.unionReverse alts).goto = none := by
+                      exact Builder.goto_unionReverse_ne alts h1
+                    split
+                    · rename_i h2
+                      exact ⟨_, rfl, hP.step_kept hst hg _ (Builder.pk_unionR2 alts h2 _ _ (by simp [h2]) (by simp [h2]))⟩
+                    · rename_i h2
+                      exact ⟨_, rfl, hP.step_kept hst hg _ (Builder.pk_unionR3 alts (by omega))⟩
+              · rename_i heq
+                have hst : b.states[i]? = some Builder.State.fail := by
+                  rw [Array.getElem?_eq_getElem hi', heq]
+                exact ⟨_, rfl, hP.step_kept hst rfl _ Builder.pk_fail⟩
+              · rename_i pid heq
+                have hst : b.states[i]? = some (Builder.State.match pid) := by
+                  rw [Array.getElem?_eq_getElem hi', heq]
+                exact ⟨_, rfl, hP.step_kept hst rfl _ (Builder.pk_match pid)⟩
+            · show Builder.BuildLoop1 b.states n 0 n #[] (Array.replicate b.states.size StateID.ZERO)
+              refine ⟨⟨n.byteClassSet, n.lookSetAny, n.hasCapture, n.states, rfl⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
+              · rw [hn1, Builder.keptBefore_zero]; rfl
+              · intro sid st hsid; omega
+              · simp
+              · intro sid st hsid; omega
+              · intro e he; simp at he
+              · intro sid st nx hsid; omega
+          have L2v : Builder.BuildLoop2 b.states v.2.2 v.2.1.toList v2.1 v2.2 := by
+            rw [← Array.forIn_toList] at hv2
+            refine Builder.forIn_list_inv v.2.1.toList _ (fun pre s => Builder.BuildLoop2 b.states v.2.2 pre s.1 s.2) ?_ _ _ ?_ hv2
+            · intro pre x l s hl hP
+              obtain ⟨rm, rd⟩ := s
+              have hx : x ∈ v.2.1 := by
+                rw [← Array.mem_toList_iff, ← hl]; simp
+              obtain ⟨st, hst, hg, hxlt⟩ := L1v.emp1 x hx
+              simp only []
+              split
+              · rename_i hrd
+                exact ⟨_, rfl, hP.step_skip x hrd⟩
+              · rename_i hrd
+                have hnxlt : x.2.asUsize < b.states.size := hcl x.1 st hst x.2 (Builder.goto_mem_succs hg)
+                obtain ⟨z0, hp0, hz0, hn0⟩ := hge x.2 hnxlt
+                split
+                · rename_i err heq
+                  rw [Builder.chain_find_eq hp0 hz0 hn0 _ ?_ ?_] at heq
+                  · cases heq
+                  · intro nn nx hnn hg; simp only [Builder.bang_goto hnn, hg]
+                  · intro nn hnn hg; simp only [Builder.bang_goto hnn, hg]
+                · rename_i z heq
+                  rw [Builder.chain_find_eq hp0 hz0 hn0 _ ?_ ?_] at heq
+                  · injection heq with heq
+                    subst heq
+                    split
+                    · rename_i err heq2
+                      refine (Builder.chain_write_noerr hp0 _ hz0 hn0 (fun rm rd nn nx hnn hg => ?_)
+                        (fun rm rd nn hnn hg => ?_) _ _ ?_ ?_ err heq2).elim
+                      · simp only [Builder.bang_goto hnn, hg]
+                      · simp only [Builder.bang_goto hnn, hg]
+                      · rw [Array.size_set!]; exact hP.rmsize
+                      · rw [Array.size_set!]; exact hP.rdsize
+                    · rename_i r heq2
+                      have key := Builder.chain_write_spec hp0 _ hz0 hn0 (fun rm rd nn nx hnn hg => ?_)
+                        (fun rm rd nn hnn hg => ?_) _ _ ?_ ?_ r heq2
+                      · obtain ⟨hr1, hr2, hA, hB⟩ := key
+                        exact ⟨_, rfl, Builder.BuildLoop2.step_run hP hst hg hp0 hz0 hn0 hr1 hr2 hA hB⟩
+                      · simp only [Builder.bang_goto hnn, hg]
+                      · simp only [Builder.bang_goto hnn, hg]
+                      · rw [Array.size_set!]; exact hP.rmsize
+                      · rw [Array.size_set!]; exact hP.rdsize
+                  · intro nn nx hnn hg; simp only [Builder.bang_goto hnn, hg]
+                  · intro nn hnn hg; simp only [Builder.bang_goto hnn, hg]
+            · show Builder.BuildLoop2 b.states v.2.2 [] v.2.2 (Array.replicate b.states.size false)
+              exact ⟨L1v.rmsize, by simp, fun _ _ _ _ => rfl, fun x hx hrd => by by_cases hi : x.asUsize < b.states.size <;> simp [hi] at hrd, fun e he => by simp at he⟩
+          obtain ⟨bc, he, ls, hI⟩ := Builder.intoNfa_form (v.fst.remap v2.fst)
+          obtain ⟨bcs, lsa, hc, sts, hv1⟩ := L1v.agree
+          have hst : nfa.states = v.fst.states.map (·.remap v2.fst) := by
+            rw [← h, hI]; rfl
+          have hvA : v.fst.startAnchored = a := by rw [hv1]; exact hn2
+          have hvU : v.fst.startUnanchored = u := by rw [hv1]; exact hn3
+          have hvP : v.fst.startPatterns = b.startPatterns := by rw [hv1]; exact hn4
+          have hvu : v.fst.utf8 = b.utf8 := by rw [hv1]; exact hn5
+          have hvr : v.fst.reverse = b.reverse := by rw [hv1]; exact hn6
+          have hvl : v.fst.lookMatcher = b.lookMatcher := by rw [hv1]; exact hn7
+          have tail := Builder.shape_tail b.states hcl hsz n v.fst v.snd.fst v.snd.snd v2.fst v2.snd L1v L2v
+          refine ⟨v2.fst, L2v.rmsize, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+          · rw [← h, hI]
+            show v2.fst[v.fst.startAnchored.asUsize]! = _
+            rw [hvA]
+          · rw [← h, hI]
+            show v2.fst[v.fst.startUnanchored.asUsize]! = _
+            rw [hvU]
+          · rw [← h, hI]
+            show v.fst.startPatterns.map (fun x => v2.fst[x.asUsize]!) = _
+            rw [hvP]
+          · rw [← h, hI]
+            show v.fst.lookMatcher = _
+            exact hvl
+          · rw [← h, hI]
+            show v.fst.utf8 = _
+            exact hvu
+          · rw [← h, hI]
+            show v.fst.reverse = _
+            exact hvr
+          · rw [hst, Array.size_map, L1v.size, Builder.keptBefore_size]
+          · rw [hst]; exact tail.1
+          · rw [hst]; exact tail.2.1
+          · exact tail.2.2
+    · cases h
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Builder.build_shape' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Builder.build_shape
+
 end Leangrep.RegexAutomata.Nfa.Thompson

@@ -20176,3 +20176,39 @@ Next: P20.13o.
 Stubs: none added or removed. Performance notes: none.
 
 Next: P20.13p.
+
+## Session 332: 2026-11-28: P20.13p: A1: `Builder.build`: the renumbering
+
+- **Started from** `d2fa641ca1a8a5b9f497233a48faef16f8ce6fd5` (session 331), branch `semaraugusto/phase20`.
+- **Done.** `LeangrepProofs/RegexAutomata/Nfa/Thompson/Builder.lean`: the four printed definitions (`Builder.State.Corr`, `Builder.Closed`, `Builder.GotoPath`, `Builder.GotoEnds`) and the theorem `Builder.build_shape`
+  (with `hsz`, A-47), as printed, with an axiom guard (`[propext, Classical.choice, Quot.sound]`), appended at the end of the module (after `end Builder`). `verify-printed.py PLAN.md P20.13p` on `Builder.lean` +
+  `Compiler.lean` + `LiteralTrie.lean` concatenated: 1 block, 5 pieces ok, 0 bad (`EV/verify-printed.txt`). Nothing earlier in the module changed (`git diff` has no removed line); no `Leangrep/`, `Tests/` or
+  `scripts/` file changed. lean-regex: the task's "How" names no lean-regex file, so no citation.
+- **Proof route.** `build` unfolds (`unfold`, `simp only [bind, Except.bind]`, then `split at h` on the `patternId` test, `setCaptures`, and the two loops) to `forIn' [:N]` over the builder's states, then a `forIn` over the
+  `empties` array whose body holds two `repeat` loops; every body is `Except.ok`, so each loop is an induction with an invariant. First loop: `forIn'_range_inv` with `BuildLoop1 S n j nfa em rm`: `nfa` agrees with the
+  starting NFA outside `byteClassSet`, `lookSetAny`, `hasCapture`, `states` (`nfa_add_spec`); `nfa.states.size = keptBefore S j` (`keptBefore`: the states without a `goto` among the first `j`); the `keptBefore S sid`-th
+  NFA state of a kept `sid` is a `ps` with `∀ rm', st.Corr rm' (ps.remap rm')` (`pk_*`: one lemma per kind of state and size case); `rm[sid]! = StateID.must (keptBefore S sid)`; `em` holds exactly the `(sid, next)` of the
+  `goto` states (`BuildLoop1.step_kept`, `step_goto`). Second loop: `forIn_list_inv` with `BuildLoop2 S rm0 pre rm rd` (kept states keep `rm0`'s value; every `rd`-marked `x` has a `GotoPath` to an end `z` with
+  `rm[x]! = rm0[z]!`; every processed `empties` element is marked): the first `repeat` is `chain_find_eq` (induction on `GotoPath`, which `hge` makes finite: the loop's only equation is one unfolding step,
+  `Lean.Loop.forIn_eq_of_monadTail`), the second `chain_write_eq` (writes `rm[z]!` and `true` at exactly the states of `OnChain`, the chain before `z`, `chain_write_spec`, `chain_write_noerr`), the round is
+  `BuildLoop2.step_run`/`step_skip`. The loops' bodies are not retyped: each lemma takes the loop function `f` with its two equations (`hy`, `hd`), and `rw [chain_find_eq … _ ?_ ?_] at heq` or `chain_write_spec … heq`
+  unifies `f` with the loop in `h`. The result is `intoNfa` (`intoNfa_form`: only `byteClasses`, `hasEmpty`, `lookSetPrefixAny`) of `NFA.remap`; `shape_tail` gives the last three conjuncts (a kept state's number is
+  `keptBefore S sid`, `< StateID.LIMIT` by `hsz`: `stateID_must_asUsize`; a `goto` state is marked, so `rm[sid]! = rm[n]!` by `GotoPath.unique`; one-to-one by `keptBefore_lt`; onto by `keptBefore_surj`).
+- **Helper lemmas** (all in `Builder.lean`, namespace `Builder` unless noted, after `GotoEnds`): `StateID.ext_asUsize'`, `arr_get_set_eq`, `arr_get_set_ne`, `mem_rng`, `forIn'_range_inv`, `forIn_list_inv`, `nfa_add_spec`,
+  `stateID_must_asUsize`, `keptBefore`, `keptBefore_zero`, `keptBefore_succ`, `keptBefore_mono`, `keptBefore_size`, `keptBefore_lt`, `keptBefore_surj`, `BuildLoop1`, `BuildLoop1.step_kept`, `BuildLoop1.step_goto`,
+  `GotoPath.goto_none`, `GotoPath.unique`, `GotoPath.lt`, `GotoPath.trans`, `bang_goto`, `chain_find_eq`, `OnChain`, `chain_write_eq`, `OnChain.goto_some`, `BuildLoop2`, `BuildLoop2.step_skip`, `BuildLoop2.step_run`,
+  `pk_byteRange`, `pk_sparse0`, `pk_sparse1`, `pk_sparse2`, `pk_look`, `pk_captureStart`, `pk_captureEnd`, `pk_union0`, `pk_union2`, `pk_union3`, `pk_unionR0`, `pk_unionR2`, `pk_unionR3`, `pk_fail`, `pk_match`,
+  `intoNfa_form`, `setCaptures_form`, `goto_union_one`, `goto_union_ne`, `goto_unionReverse_one`, `goto_unionReverse_ne`, `keptBefore_le`, `goto_mem_succs`, `stateID_newUnchecked_asUsize`, `chain_write_spec`,
+  `chain_write_noerr`, `shape_tail`. (`BuildLoop1`/`BuildLoop2` are not called `L1`/`L2` so no later module of the namespace meets a short name.)
+- **Run first** (`EV/runfirst.txt`, before any proof): `regex-spec: 141 passed, 0 failed, 0 skipped` (the check `Builder.build_shape` among them).
+- **Port definitions changed:** none. `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` prints `9`. `PORT_MAP.md`: a P20.13p clause on the `nfa/thompson/builder.rs` row; status unchanged.
+- **Counts before and after** (`EV/four-*`, `four-counts.txt`): `lake build` 475 jobs both; `lake test` 76 summary lines, 733,014 passed, 0 failed, 25,968 skipped, exit 0 both (`regex-spec: 141 passed, 0 failed,
+  0 skipped`); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`; all four exit 0.
+- **Binary.** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before and after (`sha-before.txt`, `four-sha.txt`); `leangrep_test`
+  `a8350aeb1b589589def80d8325ff656306da4101611f73a8e31d56cb3671d577` (unchanged).
+- **Evidence:** `.lake/p20/P20.13p/` (`runfirst.txt`, `four.sh`, `four-*`, `verify-printed.txt`, `extract.py`, `printed.lean`, `Dev1.lean` to `Dev11.lean` and the piece files the development used; session 298's
+  `done.txt`, `lint.txt`, `Scratch.lean` kept).
+
+Stubs: none added or removed. Performance notes: none.
+
+Next: P20.13q.
