@@ -20293,3 +20293,19 @@ removed. Performance notes: none. Next: P20.17c2's part 2 (P20.17c9 to P20.17c12
 - Stubs: none added or removed. Performance notes: none.
 
 Next: the answer to Q-58 (and the other open questions: Q-51, Q-54 to Q-57), then the Rep tasks of P20.17c2's part 2 (`next_threads`, `next_record`, `next_rep`), by a session that can edit `Rep` if N1 is taken; in the meantime the proofs of P20.17c9 to P20.17c15 can start, in the order c9, c10, c11, c12, c13, c14, c15 (c9, c10, c11 and c15 are independent of each other), then P20.17d, P20.17e to P20.17g (after PR-42), P20.17h to P20.17o.
+
+## Session 337: 2026-11-29: P20.17c9: A6: `closureFold_blocks` and `recomp_blocks`: `recomp` is blocks of closures (split from P20.17c)
+
+- **Started from** commit `0142f37c4d0a37c84fe7c380c8b96919cccc4cce`.
+- **Proved** (`LeangrepProofs/RegexAutomata/Util/Determinize.lean`, appended after `next_look`, in a new section with the task's `namespace`/`open` lines): `closureFold_blocks` and `recomp_blocks` exactly as printed (`verify-printed.py`: ok, 2 pieces), each with the axiom guard `[propext, Classical.choice, Quot.sound]`. No `PRIMARY_SPEC` (the count stays 9). No lean-regex file is followed (no citation).
+- **Helpers:** `closureFold_blocks_list` (induction on the list: one `epsilonClosure_spec` step is `Blocks.cons`), `Blocks.sub` (`V0` is in the result), `Blocks.root_mem` (every root is in the result: in `V` already or `EpsReachL.refl`), `insertFold_members` (the insert fold of a duplicate-free list below the capacity, disjoint from the set, has the set's members followed by the list).
+- **How it goes.** `closureFold_blocks`: `Array.foldl_toList` and the list lemma. `recomp_blocks`: `State.Ok` gives `ids`; `insertFold_members` from `SparseSet.new` gives the first set's members = `ids` = `S.decode.ids`; the first two branches of `recomp` are the first disjunct; the third is `closureFold_blocks` with `set1.iter` (`SparseSet.iter_toList`) and `closureFold_congr`'s `Wf` conjunct for `Nodup` and the bound.
+- **Run first** (`.lake/p20/P20.17c9/runfirst.txt`, before any proof): `regex-spec: 174 passed, 0 failed, 0 skipped`.
+- **Port definitions changed:** none.
+- **Counts before and after** (`four-counts.txt`; all four exits 0): `lake build` 475 jobs; `lake test` 76 summary lines, 733,047 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. Unchanged. `grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` = 9.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`).
+- **PORT_MAP.md:** a clause on the `util/determinize/` row naming `closureFold_blocks` and `recomp_blocks`; status unchanged.
+- **Evidence:** `.lake/p20/P20.17c9/`: `runfirst.txt`, `four-*`, `four.sh`, `Scratch.lean` (the working proof).
+- Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17c10 (PLAN.md order); P20.17h, P20.17d and P20.18 wait as before; Q-58 (PR-43) waits for the user.

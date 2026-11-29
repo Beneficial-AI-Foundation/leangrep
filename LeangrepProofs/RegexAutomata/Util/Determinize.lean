@@ -4100,3 +4100,166 @@ theorem next_look (nfa : NFA) (kind : MatchKind) (input : Input) (k : Nat) (S : 
 #print axioms next_look
 
 end Leangrep.RegexAutomata.Util.Determinize
+namespace Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+open Leangrep.RegexSyntax.Hir (LookSet)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+
+/-! ## P20.17c9 (A6): `closureFold_blocks` and `recomp_blocks` -/
+
+theorem closureFold_blocks_list (nfa : NFA) (lookHave : LookSet) (hwf : nfa.WF)
+    (hsz : nfa.states.size ≤ StateID.LIMIT) :
+    ∀ (l : List StateID) (stack : Stack) (set : SparseSet), set.Wf nfa.states.size → stack.items = #[] →
+    (∀ x ∈ l, x.asUsize < nfa.states.size) →
+    Blocks nfa lookHave l (SparseSet.members set)
+      (SparseSet.members
+        (l.foldl (fun (p : Stack × SparseSet) id => epsilonClosure nfa id lookHave p.1 p.2) (stack, set)).2) := by
+  intro l
+  induction l with
+  | nil => intro stack set _ _ _; exact Blocks.nil _
+  | cons x l ih =>
+    intro stack set h1 h2 h3
+    obtain ⟨a1, a2, new, hm, hr, hc⟩ :=
+      epsilonClosure_spec nfa lookHave stack set x hwf hsz h1 h2 (h3 x (by simp))
+    have := ih (epsilonClosure nfa x lookHave stack set).1 (epsilonClosure nfa x lookHave stack set).2 a1 a2
+      (fun y hy => h3 y (by simp [hy]))
+    rw [hm] at this
+    exact Blocks.cons x l _ new _ hr (fun y hy z hz => by rw [← hm]; exact hc y hy z hz) this
+
+theorem closureFold_blocks (nfa : NFA) (lookHave : LookSet) (ids : Array StateID) (stack : Stack) (set : SparseSet)
+    (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hset : set.Wf nfa.states.size)
+    (hstack : stack.items = #[]) (hids : ∀ x ∈ ids.toList, x.asUsize < nfa.states.size) :
+    Blocks nfa lookHave ids.toList (SparseSet.members set)
+      (SparseSet.members
+        (ids.foldl (fun (p : Stack × SparseSet) id => epsilonClosure nfa id lookHave p.1 p.2) (stack, set)).2) := by
+  have := closureFold_blocks_list nfa lookHave hwf hsz ids.toList stack set hset hstack hids
+  simpa [← Array.foldl_toList] using this
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.closureFold_blocks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms closureFold_blocks
+
+theorem Blocks.sub {nfa : NFA} {lh : LookSet} {rs V0 W : List StateID} (h : Blocks nfa lh rs V0 W) :
+    ∀ x ∈ V0, x ∈ W := by
+  induction h with
+  | nil V => intro x hx; exact hx
+  | cons r rs V new W hnew hcl t ih => intro x hx; exact ih x (List.mem_append_left _ hx)
+
+theorem Blocks.root_mem {nfa : NFA} {lh : LookSet} {rs V0 W : List StateID} (h : Blocks nfa lh rs V0 W) :
+    ∀ r ∈ rs, r ∈ W := by
+  induction h with
+  | nil V => intro r hr; cases hr
+  | cons r rs V new W hnew hcl t ih =>
+    intro x hx
+    rcases List.mem_cons.mp hx with rfl | hx
+    · by_cases hv : x ∈ V
+      · exact t.sub x (List.mem_append_left _ hv)
+      · exact t.sub x (List.mem_append_right _ ((hnew x).mpr (.refl x hv)))
+    · exact ih x hx
+
+theorem insertFold_members (cap : Nat) (hcap : cap ≤ StateID.LIMIT) : ∀ (l : List StateID) (s : SparseSet),
+    s.Wf cap → l.Nodup → (∀ x ∈ l, x.asUsize < cap) → (∀ x ∈ l, x ∉ SparseSet.members s) →
+    (l.foldl (fun s x => (s.insert x).1) s).Wf cap ∧
+      SparseSet.members (l.foldl (fun s x => (s.insert x).1) s) = SparseSet.members s ++ l := by
+  intro l
+  induction l with
+  | nil => intro s h _ _ _; exact ⟨h, by simp⟩
+  | cons x l ih =>
+    intro s h hnd hlt hdis
+    have hxm : x ∉ SparseSet.members s := hdis x (by simp)
+    have hc : s.contains x = false := by
+      cases hc : s.contains x
+      · rfl
+      · exact absurd ((SparseSet.contains_iff h x).mp hc) hxm
+    obtain ⟨a1, a2⟩ := SparseSet.add_wf h hcap (hlt x (by simp)) hxm
+    have hnd' := List.nodup_cons.mp hnd
+    have := ih (s.insert x).1 (by rw [insert_new _ _ hc]; exact a1) hnd'.2 (fun y hy => hlt y (by simp [hy]))
+      (by
+        intro y hy
+        rw [insert_new _ _ hc, a2]
+        simp only [List.mem_append, List.mem_singleton, not_or]
+        exact ⟨hdis y (by simp [hy]), fun e => hnd'.1 (e ▸ hy)⟩)
+    simp only [List.foldl_cons]
+    rw [insert_new _ _ hc] at this ⊢
+    rw [this.2, a2]
+    exact ⟨this.1, by simp⟩
+
+theorem recomp_blocks (nfa : NFA) (S : State) (u : Alphabet.Unit) (hwf : nfa.WF)
+    (hsz : nfa.states.size ≤ StateID.LIMIT) (hS : S.Ok nfa) :
+    (recomp nfa S u).Nodup ∧ (∀ x ∈ recomp nfa S u, x.asUsize < nfa.states.size) ∧
+      (∀ x ∈ S.decode.ids, x ∈ recomp nfa S u) ∧
+      ((recomp nfa S u = S.decode.ids ∧
+          (S.lookNeed.isEmpty = true ∨ ((lookAfter nfa S u).subtract S.lookHave |>.intersect S.lookNeed).isEmpty = true)) ∨
+        (S.lookNeed.isEmpty = false ∧
+          ((lookAfter nfa S u).subtract S.lookHave |>.intersect S.lookNeed).isEmpty = false ∧
+          Blocks nfa (lookAfter nfa S u) S.decode.ids [] (recomp nfa S u))) := by
+  have hnew := (SparseSet.resize_wf ({ len := 0, dense := #[], sparse := #[] } : SparseSet) nfa.states.size hsz)
+  have hN : (SparseSet.new nfa.states.size).Wf nfa.states.size := hnew.1
+  have hNm : SparseSet.members (SparseSet.new nfa.states.size) = [] := hnew.2
+  obtain ⟨b, ids, hb1, hb2, hb3, hb4, hb5, hb6, hb7⟩ := hS
+  have hdec : S.iterNfaStateIds.toList = ids := by
+    have := State.decode_ids_addNfaStateIds b ids hb1 hb2 (fun x hx => Nat.lt_of_lt_of_le (hb3 x hx) hsz)
+    rw [← hb6] at this
+    exact this
+  have hdec' : S.decode.ids = ids := hdec
+  have hI := insertFold_members nfa.states.size hsz ids (SparseSet.new nfa.states.size) hN hb4 hb3
+    (by rw [hNm]; simp)
+  rw [hNm, List.nil_append] at hI
+  have hI' : (S.iterNfaStateIds.foldl (fun s x => (s.insert x).1) (SparseSet.new nfa.states.size)) =
+      ids.foldl (fun s x => (s.insert x).1) (SparseSet.new nfa.states.size) := by
+    rw [← hdec, Array.foldl_toList]
+  rw [← hI'] at hI
+  obtain ⟨hIw, hIm⟩ := hI
+  have hrec1 : S.lookNeed.isEmpty = true → recomp nfa S u = ids := by
+    intro h1
+    unfold recomp
+    simp only [h1, ite_true]
+    exact hIm
+  have hrec2 : S.lookNeed.isEmpty = false →
+      ((lookAfter nfa S u).subtract S.lookHave |>.intersect S.lookNeed).isEmpty = true → recomp nfa S u = ids := by
+    intro h1 h2
+    unfold recomp
+    simp only [h1, Bool.false_eq_true, ite_false, h2, ite_true]
+    exact hIm
+  by_cases h1 : S.lookNeed.isEmpty = true
+  · have e := hrec1 h1
+    rw [e, hdec']
+    exact ⟨hb4, hb3, fun x hx => hx, Or.inl ⟨rfl, Or.inl h1⟩⟩
+  · have h1' : S.lookNeed.isEmpty = false := by simpa using h1
+    by_cases h2 : ((lookAfter nfa S u).subtract S.lookHave |>.intersect S.lookNeed).isEmpty = true
+    · have e := hrec2 h1' h2
+      rw [e, hdec']
+      exact ⟨hb4, hb3, fun x hx => hx, Or.inl ⟨rfl, Or.inr h2⟩⟩
+    · have h2' : ((lookAfter nfa S u).subtract S.lookHave |>.intersect S.lookNeed).isEmpty = false := by
+        simpa using h2
+      have hlt : ∀ x ∈ (SparseSet.iter (S.iterNfaStateIds.foldl (fun s x => (s.insert x).1)
+          (SparseSet.new nfa.states.size))).toList, x.asUsize < nfa.states.size := by
+        intro x hx
+        rw [SparseSet.iter_toList _ _ hIw, hIm] at hx
+        exact hb3 x hx
+      have hbl := closureFold_blocks nfa (lookAfter nfa S u) (SparseSet.iter (S.iterNfaStateIds.foldl
+        (fun s x => (s.insert x).1) (SparseSet.new nfa.states.size))) {} (SparseSet.new nfa.states.size) hwf hsz hN
+        rfl hlt
+      obtain ⟨c1, c2, c3, c4⟩ := closureFold_congr nfa (lookAfter nfa S u) (SparseSet.iter (S.iterNfaStateIds.foldl
+        (fun s x => (s.insert x).1) (SparseSet.new nfa.states.size))) {} {} (SparseSet.new nfa.states.size)
+        (SparseSet.new nfa.states.size) hwf hsz hN hN rfl rfl rfl hlt
+      have e : recomp nfa S u = SparseSet.members
+          ((SparseSet.iter (S.iterNfaStateIds.foldl (fun s x => (s.insert x).1) (SparseSet.new nfa.states.size))).foldl
+            (fun (p : Stack × SparseSet) id => epsilonClosure nfa id (lookAfter nfa S u) p.1 p.2)
+            ({}, SparseSet.new nfa.states.size)).2 := by
+        unfold recomp
+        simp only [h1', Bool.false_eq_true, ite_false, h2', ite_false]
+      rw [SparseSet.iter_toList _ _ hIw, hIm, hNm] at hbl
+      rw [← e] at hbl
+      have hnd : (recomp nfa S u).Nodup := by rw [e]; exact c1.nodup
+      have hlt2 : ∀ x ∈ recomp nfa S u, x.asUsize < nfa.states.size := by
+        rw [e]; exact fun x hx => c1.lt hx
+      rw [hdec']
+      exact ⟨hnd, hlt2, hbl.root_mem, Or.inr ⟨h1', h2', hbl⟩⟩
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.recomp_blocks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms recomp_blocks
+
+end Leangrep.RegexAutomata.Util.Determinize
