@@ -20341,3 +20341,19 @@ Next: P20.17c11 (PLAN.md order); P20.17h, P20.17d and P20.18 wait as before; Q-5
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17c12 (PLAN.md order); P20.17h, P20.17d and P20.18 wait as before; Q-58 (PR-43) waits for the user.
+
+## Session 340: 2026-11-29: P20.17c12: A6: `epsilonClosure_last`: the closure of a union with a leaf alternative ends with that leaf (split from P20.17c)
+
+- **Started from** commit `00ee594344ae5267a26cc53e5707cb8a8a0b53c6`.
+- **Proved** (`LeangrepProofs/RegexAutomata/Util/Determinize.lean`, appended after `path_not_prefix`): `epsilonClosure_last` exactly as printed (`verify-printed.py`: ok), with the axiom guard `[propext, Classical.choice, Quot.sound]`. No `PRIMARY_SPEC`; `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs` still prints 9 lines. No lean-regex file followed (the invariant is the task's own; `ClosureInvL` is used only through `epsilonClosure_spec`).
+- **Helpers:** `loop_step` (one turn of a `forIn` over `Loop` in `Id`), `ecInner_done` and `ecInner_yield` (what `ecInner` is when `ecIn` stops or goes on), `LastR` (in the old members, `sid`, or reached from `a` avoiding both), `LastInvS` (the stack is `Yr ++ [p]` read top first with `Yr` in `LastR` and below the state count; the members are the old ones, `sid`, then `X0` in `LastR`; the set is `Wf`), `LastR.succ`, `ecIn_last`, `ecInner_last`, `ecOuter_last`.
+- **How it goes.** `hnr`, `hpnew` and `p ≠ sid` (`sid` is an epsilon state, `p` is not) make every `LastR` state differ from `p`, so a state inserted or pushed (a successor of a new member, hence `LastR` by `LastR.succ`) is never `p`: `p` stays at the bottom of the stack. `ecIn_last` is the step lemma (cases on the state, as `ecIn_spec`), `ecInner_last` and `ecOuter_last` the two loops by `loop_inv`, with the measures of `ecInner_spec` and `ecOuter_spec`. When `Yr` is empty the outer loop pops `p`, `ecIn` inserts it and stops (`p` is no epsilon state), and the next turn ends the loop. The main proof runs the first turn by hand (`sid` is inserted, `p` pushed, `a` in hand) and hands the rest to `ecOuter_last`; the reach clause comes from `epsilonClosure_spec` (`new = sid :: X ++ [p]`).
+- **Run first** (`.lake/p20/P20.17c12/runfirst.txt`, before any proof): `regex-spec: 174 passed, 0 failed, 0 skipped` (the suite prints only the summary: 0 failed means `Determinize.epsilonClosure_last` passed).
+- **Port definitions changed:** none.
+- **Counts before and after** (`four-counts.txt`; all four exits 0): `lake build` 475 jobs; `lake test` 76 summary lines, 733,047 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. Same as before.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`).
+- **PORT_MAP.md:** a clause on the `util/determinize/` row naming `epsilonClosure_last`; status unchanged.
+- **Evidence:** `.lake/p20/P20.17c12/`: `runfirst.txt`, `four-*`, `four.sh`, `Scratch.lean` (the working proof), `h1.lean`, `h2.lean`, `proof.txt`, `stmt.txt`.
+- Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17c13 (PLAN.md order); P20.17h, P20.17d and P20.18 wait as before; Q-58 (PR-43) waits for the user.
