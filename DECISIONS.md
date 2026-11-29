@@ -3149,7 +3149,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-59.
+the answer.` Numbering continues from Q-60.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -3183,6 +3183,7 @@ the answer.` Numbering continues from Q-59.
 - **Q-56 (PR-41; PLAN.md P20.13q, P20.13t).** `Builder.build_spec`'s last conjunct is false for a builder of more than 2^32 start patterns, because `PatternID.newUnchecked` wraps (PR-41). Take option A (recommended: `hpn : b.startPatterns.size ≤ PatternID.LIMIT` in `build_spec`, and P20.13t proves `Compiler.compileStarts_patterns`), option B (the conjunct for `k < PatternID.LIMIT` only), or another form?
 - **Q-57 (PR-42; PLAN.md P20.17g, P20.17i).** `Cache.Ok` admits the quit ID on a byte that is not a quit byte, so P20.17g's `DFA.nextState_spec` is false as printed and P20.17i's `trans_res` is not provable (PR-42). Take option A (recommended: `trans_ok`'s third disjunct says the entry is not the quit ID), option B, or another form?
 - **Q-58 (PR-43; PLAN.md P20.17c).** `next_rep` is false as printed with A-47's `Rep`, for a state that holds the prefix loop state after a recorded match (PR-43). Take option N1 (recommended: a last field `noprefix` of `Rep`: with an unanchored prefix and `mat.isSome`, `nfa.prefixState ∉ recomp nfa S (unitAt input.haystack k)`), option N2 (a hypothesis on `next_rep` only), or another form?
+- **Q-59 (PR-44; PLAN.md P20.17c15).** `behindLook_sound` is false as printed for an NFA whose `lookSetAny` does not summarize its look states (PR-44). Take option A (recommended: `(hsum : nfa.LookSummary)` in `behindLook_sound`), option B (a hypothesis on the Unicode half-start look states only), or another form?
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
@@ -4682,3 +4683,37 @@ prefix state at all (the roots are targets of the states before the match; no no
   (`recomp` adds the loop state), so `FwdInv.noprefix` would have to be strengthened to `recomp` or to `isPrefixState`, and its preservation proved separately in P20.17i. More work, the same truth. Not recommended.
 
 Until Q-58 is answered the tasks that state `Rep` pieces of `next_rep` (P20.17c2's part 2, items `next_threads`, `next_record` and the assembly) and P20.17c wait; the tasks whose statements do not mention `Rep` do not. Found by session 336 (P20.17c2's part 2).
+
+### PR-44 P20.17c15's `behindLook_sound` is false as printed: nothing ties `lookSetAny` to the look states (2026-11-29, session 343, status: proposed, Q-59)
+
+**What is false.** `behindLook_sound` (PLAN.md P20.17c15, printed there): for every `NFA` with `nfa.reverse = false`, `input.haystackStart ≤ k`, `k < input.haystack.size` and `hq`
+(`nfa.lookSetAny.containsWordUnicode = true → input.haystack[k]! < 0x80`), every look state `q` with look `l` whose look `behindLook nfa input.haystack[k]!` holds has `l` true at `k + 1`.
+`behindLook` is gated by the summary field `lookSetAny`, and `hq` is gated by the same field, but nothing in the statement says the summary holds the look of every look state.
+
+**Counterexample** (`.lake/p20/P20.17c15/Counter.lean`, `Counter.out`, run with `lake env lean`; the coordinator re-ran it). `nfaU` is the compiler's NFA of `\b{start-half}a`
+and `nfaA` the compiler's NFA of `(?-u:\b{start-half})a`; `nfaX := { nfaU with lookSetAny := nfaA.lookSetAny }`, an NFA the compiler would not build. Haystack `"éa"` = `[195, 169, 97]`,
+`k = 1` (`hay[1]! = 0xA9`, the end of `é`, not a word byte). Every hypothesis holds: `hrev` (`nfaX.reverse = false`), `hhs` (`0 ≤ 1`), `hk` (`1 < 3`), and `hq` is vacuous
+(`nfaX.lookSetAny.containsWordUnicode = false`, `containsWord = true`). The NFA's one look state has the look `wordStartHalfUnicode`. `behindLook nfaX 0xA9` holds it (the byte is no word byte
+and `containsWord` is true, so it inserts both half-start looks) and `nfaX.lookMatcher.matches .wordStartHalfUnicode hay 2 0` is `false` (the character before position 2 is `é`, a word character).
+Output: `("Leangrep.RegexSyntax.Hir.Look.wordStartHalfUnicode", true, false)`.
+
+**Why.** The statement quantifies over any `NFA` and never says that `lookSetAny` holds the look of every look state (`NFA.LookSummary`). The compiler's NFAs have it (`NFA.add` maintains it: P20.17d proves it),
+so for them a `wordStartHalfUnicode` look state puts `containsWordUnicode` in `lookSetAny` and `hq` then gives an ASCII byte; the other seven looks `behindLook` can hold (`startLF`, `startCRLF`,
+`wordStartHalfAscii` and the half-start Unicode one when the byte is ASCII) need no summary. Only the Unicode half-start look, when `lookSetAny` has an ASCII word look and no Unicode one, breaks it. Not a bug of the port.
+
+**Options.**
+- **A (recommended): `(hsum : nfa.LookSummary)` in `behindLook_sound`**, after `hrev`:
+  ```lean
+  theorem behindLook_sound (nfa : NFA) (input : Input) (k : Nat) (hsum : nfa.LookSummary) (hrev : nfa.reverse = false)
+      (hhs : input.haystackStart ≤ k) (hk : k < input.haystack.size)
+      (hq : nfa.lookSetAny.containsWordUnicode = true → input.haystack[k]! < 0x80) :
+      ∀ q l n, nfa.state q = .look l n → (behindLook nfa input.haystack[k]!).contains l = true →
+        nfa.lookMatcher.matches l input.haystack (k + 1) input.haystackStart = true
+  ```
+  (typechecked as a statement; the proof is the case split of the "How", with `hsum` used only for the two Unicode half-start cases). `epsStep_agree` (P20.17c15) already has `hsum`, and `look_step` (P20.17b1) has it; the task that assembles
+  `next_rep` takes `hsum` among `next_rep`'s hypotheses (PLAN.md P20.17c2), so it supplies it. **What changes:** one binder in P20.17c15's statement block and its adversarial-inputs line (an NFA with a
+  `lookSetAny` that does not summarize its look states: now excluded by `hsum`); P20.17c15b (the split part that holds this theorem). Nothing in the port.
+- **B: a hypothesis on the look states only**, e.g. `(hu : ∀ q n, nfa.state q = .look .wordStartHalfUnicode n → nfa.lookSetAny.containsWordUnicode = true)`: weaker than `LookSummary`, but it names one look and
+  the assembly would prove it from `hsum` anyway. Not recommended.
+
+Until Q-59 is answered P20.17c15b waits; P20.17c15a (`epsReachL_sound`, `epsStep_agree`) does not. Found by session 343 (P20.17c15).

@@ -20389,3 +20389,13 @@ Next: P20.17c14 (PLAN.md order); P20.17h, P20.17d and P20.18 wait as before; Q-5
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17c15 (PLAN.md order); P20.17h, P20.17d and P20.18 wait as before; Q-58 (PR-43) waits for the user.
+
+## Session 343: 2026-11-29: P20.17c15: `behindLook_sound` is false as printed (PR-44); `epsReachL_sound`, `epsStep_agree`
+
+- **Started from** commit `891c98da163d58dc785e5659cb6a096bec6b5e7f`.
+- **Run first** (`.lake/p20/P20.17c15/runfirst.txt`, before any proof): `regex-spec: 174 passed, 0 failed, 0 skipped`, exit 0.
+- **Finding (PR-44, Q-59).** `behindLook_sound` is false as printed: nothing ties `lookSetAny` to the NFA's look states. `behindLook` and `hq` both read `lookSetAny`; an NFA with an ASCII word look in `lookSetAny`
+  and no Unicode one (so `hq` is vacuous) and a `wordStartHalfUnicode` look state makes `behindLook` hold that look on the non-word byte `0xA9` while the matcher at `k + 1` says false. The input: the compiler's NFA of
+  `\b{start-half}a` with `lookSetAny` replaced by the one of `(?-u:\b{start-half})a`, haystack `"éa"`, `k = 1`: `("...wordStartHalfUnicode", behindLook true, matches false)`. Evidence: `.lake/p20/P20.17c15/Counter.lean`,
+  `Counter.out`, `ask-behindLook.md`; the repair proposed (option A: `(hsum : nfa.LookSummary)`, typechecked in `OptA.lean`) is in DECISIONS.md PR-44; the question is Q-59. Nothing in the port. The task is split next
+  (the coordinator's instruction): P20.17c15a `epsReachL_sound`, `epsStep_agree`; P20.17c15b `behindLook_sound` (waits for Q-59).
