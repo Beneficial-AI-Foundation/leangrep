@@ -7720,3 +7720,342 @@ theorem stepTargets_iff (nfa : NFA) (hay : ByteArray) (hs k : Nat) (b : UInt8) (
 #guard_msgs in
 #print axioms stepTargets_iff
 end Leangrep.RegexAutomata.Util.Determinize
+namespace Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+open Leangrep.RegexSyntax.Hir (LookSet)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+
+/-! ## P20.17c17: `next_stage1` (session 374) -/
+
+/-- The start of the thread of `th` that holds `q`; `k + 1` for a state no thread holds (the prefix's loop state). -/
+def tagOf (th : List (StateID × Nat)) (k : Nat) (q : StateID) : Nat :=
+  ((th.find? (fun t => t.1 == q)).map (·.2)).getD (k + 1)
+
+theorem tagOf_of_mem (th : List (StateID × Nat)) (k : Nat) (hnd : (th.map (·.1)).Nodup) (q : StateID) (s : Nat)
+    (h : (q, s) ∈ th) : tagOf th k q = s := by
+  induction th with
+  | nil => cases h
+  | cons x xs ih =>
+    have hnd' := List.nodup_cons.mp hnd
+    unfold tagOf
+    simp only [List.find?_cons]
+    by_cases hx : x.1 == q
+    · have hxq : x.1 = q := (stateID_beq_iff _ _).mp hx
+      rcases List.mem_cons.mp h with he | h
+      · subst he; simp [hx]
+      · exfalso
+        apply hnd'.1
+        show x.1 ∈ xs.map (·.1)
+        rw [hxq]
+        exact List.mem_map.mpr ⟨(q, s), h, rfl⟩
+    · have hx' : (x.1 == q) = false := by simpa using hx
+      rcases List.mem_cons.mp h with he | h
+      · subst he; exact absurd (by simp [stateID_beq_iff]) hx
+      · simp only [hx']
+        exact ih hnd'.2 h
+
+theorem tagOf_of_not_mem (th : List (StateID × Nat)) (k : Nat) (q : StateID) (h : q ∉ th.map (·.1)) :
+    tagOf th k q = k + 1 := by
+  unfold tagOf
+  have : th.find? (fun t => t.1 == q) = none := by
+    rw [List.find?_eq_none]
+    intro x hx hq
+    exact h (List.mem_map.mpr ⟨x, hx, (stateID_beq_iff _ _).mp hq⟩)
+  simp [this]
+
+/-- `takeWhile` commutes with `filter` when what `filter` drops never stops `takeWhile`. -/
+theorem takeWhile_filter_comm {α : Type} (p F : α → Bool) (hpF : ∀ x, p x = false → F x = true) :
+    ∀ l : List α, (l.filter F).takeWhile p = (l.takeWhile p).filter F := by
+  intro l
+  induction l with
+  | nil => rfl
+  | cons x xs ih =>
+    by_cases hF : F x = true
+    · by_cases hp : p x = true
+      · simp [hF, hp, ih]
+      · have hp' : p x = false := by simpa using hp
+        simp [hF, hp']
+    · have hF' : F x = false := by simpa using hF
+      have hp : p x = true := by
+        cases hpx : p x
+        · have := hpF x hpx; simp_all
+        · rfl
+      simp [hF', hp, ih]
+
+/-- A state with a byte target is a byte range or sparse state: no capture state, and, when the NFA has an unanchored
+prefix, a state `F` keeps (neither a prefix state nor a capture state) or the prefix's loop state. -/
+theorem stepTargets_cls (nfa : NFA) (u : Alphabet.Unit) (q y : StateID) (hpre : nfa.PrefixShape)
+    (h : y ∈ stepTargets nfa u q) :
+    nfa.isCaptureState q = false ∧
+      ((!nfa.isPrefixState q && !nfa.isCaptureState q) = true ∨
+        (q = nfa.prefixState ∧ nfa.startAnchored ≠ nfa.startUnanchored)) := by
+  have hnc : nfa.isCaptureState q = false := by
+    unfold stepTargets at h
+    unfold NFA.isCaptureState
+    split at h <;> simp_all
+  refine ⟨hnc, ?_⟩
+  by_cases hne : nfa.startAnchored = nfa.startUnanchored
+  · left
+    have hb : (nfa.startAnchored != nfa.startUnanchored) = false := by
+      have : (nfa.startAnchored == nfa.startUnanchored) = true := (stateID_beq_iff _ _).mpr hne
+      simp [bne, this]
+    have : nfa.isPrefixState q = false := by simp [NFA.isPrefixState, hb]
+    simp [this, hnc]
+  · by_cases hp : nfa.isPrefixState q = true
+    · right
+      refine ⟨?_, hne⟩
+      have hp' := hp
+      simp only [NFA.isPrefixState, bne, Bool.not_eq_true', Bool.and_eq_true, Bool.or_eq_true,
+        stateID_beq_iff] at hp'
+      rcases hp'.2 with rfl | e
+      · exfalso
+        have := (hpre hne).1
+        unfold stepTargets at h
+        rw [this] at h
+        simp at h
+      · exact e
+    · left
+      have : nfa.isPrefixState q = false := by simpa using hp
+      simp [this, hnc]
+
+
+/-- With an unanchored prefix, the loop state is a prefix state. -/
+theorem isPrefixState_prefixState (nfa : NFA) (hne : nfa.startAnchored ≠ nfa.startUnanchored) :
+    nfa.isPrefixState nfa.prefixState = true := by
+  have hb : (nfa.startAnchored != nfa.startUnanchored) = true := by
+    simp only [bne, Bool.not_eq_true', stateID_beq_false_iff]
+    exact hne
+  have hq : (nfa.prefixState == nfa.prefixState) = true := (stateID_beq_iff _ _).mpr rfl
+  simp [NFA.isPrefixState, hb, hq]
+
+/-- Nothing comes after the last element of a list without duplicates. -/
+theorem last_not_before {α : Type} (R : List α) (a c : α) (hR : R.Nodup) (hl : R.getLast? = some a)
+    (h : [a, c].Sublist R) : False := by
+  obtain ⟨ys, rfl⟩ := List.getLast?_eq_some_iff.mp hl
+  have hnd := List.nodup_append.mp hR
+  have hay : a ∉ ys := fun m => hnd.2.2 a m a (by simp) rfl
+  obtain ⟨l1, l2, he, h1, h2⟩ := List.sublist_append_iff.mp h
+  rcases l1 with _ | ⟨x1, _ | ⟨x2, l1⟩⟩
+  · -- l2 = [a, c] <+ [a]
+    have := h2.length_le
+    simp at he; subst he; simp at this
+  · simp only [List.nil_append, List.cons_append] at he
+    have hx1 : x1 = a := by simpa using congrArg List.head? he |>.symm
+    subst hx1
+    exact hay (h1.subset (by simp))
+  · simp only [List.cons_append] at he
+    have hx1 : x1 = a := by simpa using congrArg List.head? he |>.symm
+    subst hx1
+    exact hay (h1.subset (by simp))
+
+theorem tags_sorted (nfa : NFA) (k : Nat) (b : UInt8) (R : List StateID) (th : List (StateID × Nat))
+    (hpre : nfa.PrefixShape) (hR : R.Nodup)
+    (hids : R.filter (fun q => !nfa.isPrefixState q && !nfa.isCaptureState q) = th.map (·.1))
+    (hthr : th.Pairwise (fun a c => a.2 ≤ c.2)) (hle : ∀ t ∈ th, t.2 ≤ k)
+    (hlast : nfa.startAnchored ≠ nfa.startUnanchored → nfa.prefixState ∈ R →
+      R.getLast? = some nfa.prefixState) :
+    ((R.takeWhile (fun q => !nfa.isMatchState q)).flatMap
+      (fun q => (stepTargets nfa (.u8 b) q).map (fun r => (r, tagOf th k q)))).Pairwise
+        (fun a c => a.2 ≤ c.2) := by
+  have hnd : (th.map (·.1)).Nodup := by rw [← hids]; exact hR.filter _
+  rw [List.pairwise_flatMap]
+  constructor
+  · intro a _
+    exact List.pairwise_map.mpr (List.pairwise_of_forall (fun _ _ => Nat.le_refl _))
+  · rw [List.pairwise_iff_forall_sublist]
+    intro a c hsub x hx y hy
+    obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hx
+    obtain ⟨r', hr', rfl⟩ := List.mem_map.mp hy
+    show tagOf th k a ≤ tagOf th k c
+    have hsR : [a, c].Sublist R := hsub.trans (List.takeWhile_sublist _)
+    have haR : a ∈ R := hsR.subset (by simp)
+    have hcR : c ∈ R := hsR.subset (by simp)
+    obtain ⟨-, hca⟩ := stepTargets_cls nfa _ a r hpre hr
+    obtain ⟨-, hcc⟩ := stepTargets_cls nfa _ c r' hpre hr'
+    -- a state of `th`
+    have mem_th : ∀ q, q ∈ R → (!nfa.isPrefixState q && !nfa.isCaptureState q) = true → q ∈ th.map (·.1) := by
+      intro q hq hF
+      rw [← hids]; exact List.mem_filter.mpr ⟨hq, hF⟩
+    have not_th : ∀ q, nfa.isPrefixState q = true → q ∉ th.map (·.1) := by
+      intro q hq m
+      rw [← hids] at m
+      have := (List.mem_filter.mp m).2
+      simp [hq] at this
+    rcases hca with hFa | ⟨rfl, hne⟩
+    · obtain ⟨⟨pa, spa⟩, hpa, hpa1⟩ := List.mem_map.mp (mem_th a haR hFa)
+      simp only at hpa1; subst hpa1
+      rw [tagOf_of_mem th k hnd _ _ hpa]
+      rcases hcc with hFc | ⟨rfl, hne⟩
+      · have hs2 : [pa, c].Sublist (th.map (·.1)) := by
+          rw [← hids]
+          have := hsR.filter (fun q => !nfa.isPrefixState q && !nfa.isCaptureState q)
+          simpa [hFa, hFc] using this
+        obtain ⟨l', hl', he⟩ := List.sublist_map_iff.mp hs2
+        rcases l' with _ | ⟨p1, _ | ⟨p2, _ | ⟨p3, l⟩⟩⟩ <;> simp at he
+        obtain ⟨he1, he2⟩ := he
+        subst he1; subst he2
+        have hp1 : (p1.1, p1.2) ∈ th := hl'.subset (by simp)
+        have hp2 : (p2.1, p2.2) ∈ th := hl'.subset (by simp)
+        rw [tagOf_of_mem th k hnd _ _ hp2]
+        have hpw : ∀ {a c : StateID × Nat}, [a, c].Sublist th → a.2 ≤ c.2 := List.pairwise_iff_forall_sublist.mp hthr
+        have := @hpw p1 p2 (by simpa using hl')
+        have e : p1.2 = spa := by
+          have := tagOf_of_mem th k hnd _ _ hp1
+          rw [tagOf_of_mem th k hnd _ _ hpa] at this
+          exact this.symm
+        omega
+      · have hpc := isPrefixState_prefixState nfa hne
+        rw [tagOf_of_not_mem th k _ (not_th _ hpc)]
+        have := hle _ hpa
+        simp only at this
+        omega
+    · exfalso
+      exact last_not_before R _ c hR (hlast hne haR) hsR
+
+/-- A match state is neither a prefix state nor a capture state (so `takeWhile` before the first match state commutes
+with the filter that drops the prefix and capture states). -/
+theorem matchState_F (nfa : NFA) (hpre : nfa.PrefixShape) (q : StateID) (h : nfa.isMatchState q = true) :
+    (!nfa.isPrefixState q && !nfa.isCaptureState q) = true := by
+  have hq : ∃ p, nfa.state q = .match p := by
+    unfold NFA.isMatchState at h
+    split at h <;> simp_all
+  obtain ⟨p, hp⟩ := hq
+  have hnc : nfa.isCaptureState q = false := by simp [NFA.isCaptureState, hp]
+  have hnp : nfa.isPrefixState q = false := by
+    by_cases hne : nfa.startAnchored = nfa.startUnanchored
+    · have hb : (nfa.startAnchored != nfa.startUnanchored) = false := by
+        have : (nfa.startAnchored == nfa.startUnanchored) = true := (stateID_beq_iff _ _).mpr hne
+        simp [bne, this]
+      simp [NFA.isPrefixState, hb]
+    · have := hpre hne
+      rw [isPrefixState_false_iff nfa q hne]
+      constructor
+      · rintro rfl; rw [this.1] at hp; cases hp
+      · rintro rfl; rw [this.2.1] at hp; cases hp
+  simp [hnp, hnc]
+
+open Leangrep.RegexAutomata.Nfa.Thompson in
+/-- The loop state reads any byte and goes to the unanchored start: its only target. -/
+theorem loop_targets (nfa : NFA) (b : UInt8) (hpre : nfa.PrefixShape) (hne : nfa.startAnchored ≠ nfa.startUnanchored)
+    (y : StateID) : y ∈ stepTargets nfa (.u8 b) nfa.prefixState ↔ y = nfa.startUnanchored := by
+  have := (hpre hne).2.1
+  unfold stepTargets
+  rw [this]
+  have hm : (Transition.matchesUnit ⟨0, 255, nfa.startUnanchored⟩ (.u8 b)) = true := by
+    simp [Transition.matchesUnit, Transition.matchesByte, Alphabet.Unit.asU8]
+    rw [UInt8.le_iff_toNat_le]; have := b.toNat_lt; simp; omega
+  simp [hm]
+
+theorem next_stage1 (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Bool) (k : Nat) (S : State)
+    (mat : Option HalfMatch) (th : List (StateID × Nat)) (rs : Option Nat) (b : UInt8) (s1 s2 : SparseSet)
+    (stack : Stack) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape)
+    (hkind : kind = .leftmostFirst) (hrev : nfa.reverse = false) (hv : input.Valid) (hk : k < input.end)
+    (hb : input.haystack[k]! = b) (hs1 : s1.Wf nfa.states.size) (hs2 : s2.Wf nfa.states.size) (hs2e : s2.len = 0)
+    (hstack : stack.items = #[]) (hmem : SparseSet.members s1 = recomp nfa S (unitAt input.haystack k))
+    (hrep : Rep nfa input anch k S mat th rs) :
+    ∃ Wt : List (StateID × Nat),
+      Wt.map (·.1) = SparseSet.members (nextTail nfa kind (.u8 b) StateBuilderEmpty.new s1 s2 stack).2.1.set2 ∧
+      Wt.Pairwise (fun a c => a.2 ≤ c.2) ∧
+      (∀ t ∈ Wt,
+        (∃ q y, (q, t.2) ∈ th.takeWhile (fun t => !nfa.isMatchState t.1) ∧
+          NFA.Step nfa input.haystack input.haystackStart (q, k) (y, k + 1) ∧
+          nfa.EpsReachL (behindLook nfa b) (fun _ => False) y t.1) ∨
+        (t.2 = k + 1 ∧ LoopStepped nfa (recomp nfa S (unitAt input.haystack k)) ∧
+          nfa.EpsReachL (behindLook nfa b) (fun _ => False) nfa.startUnanchored t.1)) ∧
+      (∀ t ∈ th.takeWhile (fun t => !nfa.isMatchState t.1), ∀ y,
+        NFA.Step nfa input.haystack input.haystackStart (t.1, k) (y, k + 1) →
+        ∀ x, nfa.EpsReachL (behindLook nfa b) (fun _ => False) y x → ∃ τ, (x, τ) ∈ Wt ∧ τ ≤ t.2) ∧
+      (LoopStepped nfa (recomp nfa S (unitAt input.haystack k)) →
+        ∀ x, nfa.EpsReachL (behindLook nfa b) (fun _ => False) nfa.startUnanchored x →
+          ∃ τ, (x, τ) ∈ Wt ∧ τ ≤ k + 1) := by
+  obtain ⟨hnd, -, -, -⟩ := recomp_blocks nfa S (unitAt input.haystack k) hwf hsz hrep.ok
+  have hblk := nextTail_blocks nfa kind b s1 s2 stack hwf hsz hkind hrev hs1 hs2 hstack
+  have hm2 : SparseSet.members s2 = [] := by simp [SparseSet.members, hs2e]
+  rw [hmem, hm2] at hblk
+  generalize SparseSet.members (nextTail nfa kind (.u8 b) StateBuilderEmpty.new s1 s2 stack).2.1.set2 = W at hblk ⊢
+  generalize hR : recomp nfa S (unitAt input.haystack k) = R at hnd hblk hrep ⊢
+  have hids := hrep.ids
+  rw [hR] at hids
+  have hlast := hrep.prefix_last
+  rw [hR] at hlast
+  have hksz : k < input.haystack.size := Nat.lt_of_lt_of_le hk hv.end_le
+  have hle : ∀ t ∈ th, t.2 ≤ k := fun t ht => (hrep.threads.2 t ht).2.1
+  have hthd : (th.map (·.1)).Nodup := by rw [← hids]; exact hnd.filter _
+  have hsiff := fun q y => stepTargets_iff nfa input.haystack input.haystackStart k b q y hwf hksz hb
+  -- the tagged roots
+  have hsorted := tags_sorted nfa k b R th hpre hnd hids hrep.threads.1 hle hlast
+  have hrtmap : ((R.takeWhile (fun q => !nfa.isMatchState q)).flatMap
+      (fun q => (stepTargets nfa (.u8 b) q).map (fun r => (r, tagOf th k q)))).map (·.1) =
+      (R.takeWhile (fun q => !nfa.isMatchState q)).flatMap (stepTargets nfa (.u8 b)) := by
+    rw [List.map_flatMap]
+    congr 1
+    funext q
+    simp [Function.comp_def]
+  generalize hrt : (R.takeWhile (fun q => !nfa.isMatchState q)).flatMap
+      (fun q => (stepTargets nfa (.u8 b) q).map (fun r => (r, tagOf th k q))) = rt at hsorted hrtmap
+  rw [← hrtmap] at hblk
+  obtain ⟨Wt, h1, h2, h3, -, h5⟩ := blocks_tag nfa (behindLook nfa b) rt W hsorted hblk
+  have hrtmem : ∀ q y, q ∈ R.takeWhile (fun q => !nfa.isMatchState q) → y ∈ stepTargets nfa (.u8 b) q →
+      (y, tagOf th k q) ∈ rt := by
+    intro q y hq hy
+    rw [← hrt]
+    exact List.mem_flatMap.mpr ⟨q, hq, List.mem_map.mpr ⟨y, hy, rfl⟩⟩
+  -- the stepped threads
+  have hT : (th.takeWhile (fun t => !nfa.isMatchState t.1)).map (·.1) =
+      (R.takeWhile (fun q => !nfa.isMatchState q)).filter (fun q => !nfa.isPrefixState q && !nfa.isCaptureState q) := by
+    have := List.takeWhile_map (f := fun t : StateID × Nat => t.1) (p := fun q => !nfa.isMatchState q) (l := th)
+    rw [← hids] at this
+    rw [takeWhile_filter_comm _ _ (fun x hx => matchState_F nfa hpre x (by simpa using hx))] at this
+    exact this.symm
+  have hstep : ∀ q s, (q, s) ∈ th.takeWhile (fun t => !nfa.isMatchState t.1) →
+      q ∈ R.takeWhile (fun q => !nfa.isMatchState q) ∧ tagOf th k q = s := by
+    intro q s hs
+    have hm : q ∈ (th.takeWhile (fun t => !nfa.isMatchState t.1)).map (·.1) := List.mem_map.mpr ⟨(q, s), hs, rfl⟩
+    rw [hT] at hm
+    exact ⟨(List.mem_filter.mp hm).1, tagOf_of_mem th k hthd q s ((List.takeWhile_sublist _).subset hs)⟩
+  have hloopTag : ∀ hne : nfa.startAnchored ≠ nfa.startUnanchored, tagOf th k nfa.prefixState = k + 1 := by
+    intro hne
+    apply tagOf_of_not_mem
+    intro m
+    rw [← hids] at m
+    have := (List.mem_filter.mp m).2
+    simp [isPrefixState_prefixState nfa hne] at this
+  refine ⟨Wt, h1, h2, ?_, ?_, ?_⟩
+  · intro t ht
+    obtain ⟨r, hr, hre⟩ := h3 t ht
+    rw [← hrt] at hr
+    obtain ⟨q, hq, hm⟩ := List.mem_flatMap.mp hr
+    obtain ⟨r', hr', e⟩ := List.mem_map.mp hm
+    have e1 : r' = r := congrArg Prod.fst e
+    have e2 : tagOf th k q = t.2 := congrArg Prod.snd e
+    subst e1
+    obtain ⟨-, hca⟩ := stepTargets_cls nfa _ q r' hpre hr'
+    rcases hca with hF | ⟨rfl, hne⟩
+    · left
+      have hm : q ∈ (th.takeWhile (fun t => !nfa.isMatchState t.1)).map (·.1) := by
+        rw [hT]; exact List.mem_filter.mpr ⟨hq, hF⟩
+      obtain ⟨⟨q', s⟩, hs, hq'⟩ := List.mem_map.mp hm
+      have hq'' : q' = q := hq'
+      rw [hq''] at hs
+      have := (hstep _ _ hs).2
+      refine ⟨q, r', ?_, (hsiff q r').mp hr', hre⟩
+      rw [← e2, this]; exact hs
+    · right
+      have hy := (loop_targets nfa b hpre hne r').mp hr'
+      subst hy
+      exact ⟨by rw [← e2, hloopTag hne], ⟨hne, hq⟩, hre⟩
+  · intro t ht y hst x hx
+    obtain ⟨hq, hts⟩ := hstep t.1 t.2 ht
+    obtain ⟨τ, hτ, hle'⟩ := h5 (y, tagOf th k t.1) (hrtmem t.1 y hq ((hsiff t.1 y).mpr hst)) x hx
+    exact ⟨τ, hτ, hts ▸ hle'⟩
+  · rintro ⟨hne, hq⟩ x hx
+    have hy := (loop_targets nfa b hpre hne nfa.startUnanchored).mpr rfl
+    obtain ⟨τ, hτ, hle'⟩ := h5 _ (hrtmem _ _ hq hy) x hx
+    exact ⟨τ, hτ, by rw [hloopTag hne] at hle'; exact hle'⟩
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.next_stage1' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms next_stage1
+
+end Leangrep.RegexAutomata.Util.Determinize

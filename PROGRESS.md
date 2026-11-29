@@ -21069,3 +21069,19 @@ Next: by PLAN.md's rule, the first unblocked `[ ]` task: P20.17c18 and P20.17c19
 - Stubs: none added or removed. Performance notes: none.
 
 Next: by PLAN.md's rule the first unblocked `[ ]` task: P20.17c17, then P20.17c18 to P20.17c21 (c18 and c19 after c17), P20.17c22, P20.17c23.
+
+## Session 374: 2026-11-29: P20.17c17: A6: the thread blocks tagged: `next_stage1` (split from P20.17c)
+
+- **Started from** commit `c3652b679fea4e010f684f233b348d13cdf2b0c5`, branch `semaraugusto/phase20`.
+- **Run first** (`.lake/p20/P20.17c17/runfirst.txt`, `date -Is` first line): `regex-spec: 186 passed, 0 failed, 0 skipped`, exit 0 (`0 failed`: the check `Determinize.next_stage1` passed).
+- **Proved** (`LeangrepProofs/RegexAutomata/Util/Determinize.lean`, appended at the end in a new section with the task's `namespace`/`open` lines): `next_stage1`, axiom guard `[propext, Classical.choice, Quot.sound]`. No `PRIMARY_SPEC`; no lean-regex file followed (the model is `PikeVM.nexts_spec`'s shape, P20.15). `verify-printed.py PLAN.md P20.17c17` on the module: `ok`, `blocks 1 bad 0`.
+- **How.** `nextTail_blocks` with `hmem` and `members s2 = []`; the roots tagged by `tagOf th k q` (the start of the thread of `th` that holds `q`, `k + 1` for the loop state, which no thread holds); `tags_sorted` shows the tagged roots sorted (states of `th` come in `R` in `th`'s order by `Rep.ids` and `Rep.threads`; the loop state is last by `Rep.prefix_last`, tag `k + 1` above every start); `blocks_tag` gives `Wt` and the covers; provenance from `stepTargets_cls` (a state with a byte target is a state `Rep.ids` keeps, or the loop state) and `stepTargets_iff`; the stepped threads are `(R.takeWhile …).filter F` (`takeWhile_filter_comm`, `matchState_F`).
+- **Helper lemmas:** `tagOf` (def), `tagOf_of_mem`, `tagOf_of_not_mem`, `takeWhile_filter_comm`, `stepTargets_cls`, `isPrefixState_prefixState`, `last_not_before`, `tags_sorted`, `matchState_F`, `loop_targets`.
+- **Port definitions changed:** none. No file of `Leangrep/`, `Tests/` or `scripts/` changed. PLAN.md: P20.17c17 is `[x]`.
+- **Counts before and after** (`four-counts.txt`; all four exits 0): `lake build` 475 jobs (475); `lake test` 76 summary lines, 733,059 passed, 0 failed, 25,968 skipped (same); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before and after (`four-sha.txt`). `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` prints 11.
+- **PORT_MAP.md:** the `util/determinize/` row's P20.17 note gets a P20.17c17 (session 374) clause naming `next_stage1` and its helpers; status unchanged.
+- **Evidence:** `.lake/p20/P20.17c17/`: `runfirst.txt`, `four-*`, `four.sh`, `Scratch.lean` (the proof as first checked), `modbuild.txt`.
+- Stubs: none added or removed. Performance notes: none.
+
+Next: by PLAN.md's rule the first unblocked `[ ]` task: P20.17c18 (after c17), then P20.17c19 to P20.17c23.
