@@ -57,8 +57,8 @@ def Cache.IdOk (dfa : DFA) (c : Cache) (j : LazyStateID) : Prop :=
 * `map_sound`: an ID `statesToId` gives names a row holding that state (the map may lack a state: only soundness);
 * `dead_mapped`: the dead state is mapped to the dead ID;
 * `trans_ok`: a known transition of a state that is not a sentinel is the quit ID of a class of quit bytes, or an ID
-  whose state is what `next` gives from the source on some unit of the class (the first one the search met: two
-  bytes of a class can differ outside `State.Equiv`);
+  that is not the quit ID (A-48, PR-42) whose state is what `next` gives from the source on some unit of the class
+  (the first one the search met: two bytes of a class can differ outside `State.Equiv`);
 * `quit_ok`: a quit byte's transition from a state that is not a sentinel is the quit ID (`pushState` sets it, and a
   known transition is never computed again);
 * `starts_ok`: every start table entry is unknown or an ID of the cache, and one for the unanchored (anchored)
@@ -80,7 +80,7 @@ structure Cache.Ok (dfa : DFA) (c : Cache) : Prop where
     (c.trans[i * dfa.stride + cls]!).isUnknown = true ∨
     (c.trans[i * dfa.stride + cls]! = dfa.quitId ∧
       ∃ b : UInt8, dfa.quitset.contains b = true ∧ (dfa.classes.get b).toNat = cls) ∨
-    (Cache.IdOk dfa c (c.trans[i * dfa.stride + cls]!) ∧
+    ((c.trans[i * dfa.stride + cls]!).isQuit = false ∧ Cache.IdOk dfa c (c.trans[i * dfa.stride + cls]!) ∧
       ∃ u : Util.Alphabet.Unit, dfa.classes.getByUnit u = cls ∧
         (∀ b, u = .u8 b → dfa.quitset.contains b = false) ∧
         dfa.getCachedState c (c.trans[i * dfa.stride + cls]!) =

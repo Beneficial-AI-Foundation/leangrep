@@ -709,6 +709,10 @@ structure Rep (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S : State) (m
   place `ids` removes, so that the thread list `next` makes is sorted by start (PLAN.md P20.17c, A-47, PR-38). -/
   prefix_last : nfa.startAnchored ≠ nfa.startUnanchored → nfa.prefixState ∈ recomp nfa S (unitAt input.haystack k) →
     (recomp nfa S (unitAt input.haystack k)).getLast? = some nfa.prefixState
+  /-- After a recorded match, with an unanchored prefix, `recomp` does not hold the prefix's loop state (PLAN.md
+  P20.17c, A-48, PR-43): the real DFA never has it there, since a match state breaks `next`'s loop before it. -/
+  noprefix : nfa.startAnchored ≠ nfa.startUnanchored → mat.isSome = true →
+    nfa.prefixState ∉ recomp nfa S (unitAt input.haystack k)
 
 /-! ## Definitions for the tasks P20.17e to P20.17g: start states, byte classes, the cache (session 310) -/
 
@@ -7399,7 +7403,8 @@ theorem rep_equiv (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S T : Sta
         rw [← lookAfter_congr nfa S T _ _ l hl (hH l hl) hfw hhc (Or.inl rfl)]
         exact hrep.look hne l hl
       accounted := hrep.accounted
-      prefix_last := fun h1 h2 => by rw [← hr] at h2 ⊢; exact hrep.prefix_last h1 h2 }
+      prefix_last := fun h1 h2 => by rw [← hr] at h2 ⊢; exact hrep.prefix_last h1 h2
+      noprefix := fun h1 h2 => by rw [← hr]; exact hrep.noprefix h1 h2 }
 
 /-- info: 'Leangrep.RegexAutomata.Util.Determinize.rep_equiv' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

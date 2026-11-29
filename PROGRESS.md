@@ -20627,3 +20627,48 @@ constructors, `find_start_ge` with its header). `StmtsA48a.lean` (`mkstmts.py`: 
 Stubs: none added or removed. Performance notes: none.
 
 Next: the second A-48 session (Q-57 to Q-61: block A6, the two compiled modules and the two decidable forms); then the tasks in file order from P20.13q (its text is now final).
+
+## Session 353: 2026-11-29: A-48 applied to Q-57 to Q-61 (PR-42 to PR-46)
+
+The second of the two sessions that apply A-48 (the user's "recommended approach for all" to Q-54 to Q-61; session 352 applied Q-54 to Q-56). Started from `f3b52d5803f5c837b0fe1ab16ad02d5061cfae85`. A worker of the Phase 20 run
+(worktree `phase20`, branch `semaraugusto/phase20`). No port change: `leangrep` is the same binary.
+
+**Applied, item by item.**
+1. **PR-42 (Q-57) option A, `Cache.Ok`.** `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`: `trans_ok`'s third disjunct starts with `(c.trans[i * dfa.stride + cls]!).isQuit = false ∧` before `Cache.IdOk …`; the doc line of `trans_ok` says so.
+   Nothing else in the file changed; the module and every theorem after it compile (`lake build LeangrepProofs`, 188 jobs). `Tests/RegexSpec.lean`: `cacheOkB` has `!t.isQuit &&` in the third disjunct. PLAN.md: the `Cache.Ok` bullet of P20.17g's "Definitions" names the
+   clause; the "Q-57 answered" lines of P20.17g and P20.17i replaced by the session 353 lines. Evidence `CacheOkQuit.lean` (a copy of session 335's, re-run): `cacheOkB` on the cache with the quit ID set now returns `"trans_ok i=5 cls=2"` (it returned `""`).
+2. **PR-43 (Q-58) option N1, `Rep`.** `Util/Determinize.lean`: the last field `noprefix : nfa.startAnchored ≠ nfa.startUnanchored → mat.isSome = true → nfa.prefixState ∉ recomp nfa S (unitAt input.haystack k)` of `structure Rep`, with a doc comment; the proof
+   of `rep_equiv` has one more line (`noprefix := fun h1 h2 => by rw [← hr]; exact hrep.noprefix h1 h2`); nothing else in the file changed (`Determinize.diff`). The module compiles from scratch (`lake env lean`, 197 s, exit 0, no error: `Determinize.out`);
+   `nextTail_match_state` and `nextTail_match_option` did **not** break, so no name was repaired. Every theorem keeps its name, statement and axiom guard. `Tests/RegexSpec.lean`: `repB` has the case `"noprefix"` after `"prefix_last"`.
+   PLAN.md: P20.17c's `Rep` bullet has the field (and "and, last," moved from `prefix_last` to `noprefix`), the "How" of `next_rep` PR-43's clause; P20.17c2, P20.17e ("How": vacuous, `mat = none`), P20.17f ("How": moves over unchanged), P20.17f5 and
+   P20.17e3 ("the twelve fields") have their lines; the "Q-58 answered" line of P20.17c replaced. Evidence `Weird2.lean` (a copy of session 336's, re-run against the new `repB`): the state `[1]` with the recorded match now returns `"noprefix"` at `k = 2`
+   (it returned `""`); `Enum3.lean` (re-run): 0 failures in all 16 NFAs, as recorded.
+3. **PR-44 (Q-59) option A.** P20.17c15's statement block: `behindLook_sound` takes `(hsum : nfa.LookSummary)` after `k`, `epsStep_agree` `(hsz : nfa.states.size ≤ StateID.LIMIT)` after `hS`, as PR-44 prints them; the adversarial-inputs line has the two
+   inputs that break them (`lookSetAny` that does not summarize the look states; an NFA of more than 2^31 states). One more edit of that task's "How", not in the brief, to keep the text true: "the direct proof needs no `hsum`" became "uses `hsum` only for the
+   Unicode half-start look" (PR-44: `hsum` is used only for the Unicode half-start cases). P20.17c15b's "Q-59 answered" line replaced.
+4. **PR-45 (Q-60) option A.** P20.17e's statement block: `(hse : input.start ≤ input.end)` directly after `hv` in `start_look` and `startBuilder_rep`; the sentence of the "Hypotheses" paragraph that names `hv` names `hse` and where the loop task gets it;
+   P20.17o's "How" says `hse` is the `else` branch of `findFwd`'s `isDone` test; the "Q-60 answered" lines of P20.17e2 and P20.17e3 replaced.
+5. **PR-46 (Q-61) option A.** P20.17f's statement block: `(hsz : nfa.states.size ≤ StateID.LIMIT)` directly after `hwf` in `next_scratch`; P20.17f3's "Q-61 answered" line replaced.
+6. **P20.19's "Done when"** names `Choice.find_start_ge` (a consequence of PR-39 option X, applied in session 352).
+
+**Exact and checked.** `blocks.diff` (every Lean block of PLAN.md before and after): exactly the five lines of items 3 to 5 (`behindLook_sound`, `epsStep_agree` (two lines), `start_look`, `startBuilder_rep`, `next_scratch` (two lines)); the `Rep` and `Cache.Ok` texts are prose.
+`StmtsA48b.lean` (`mkstmts.py`: every block of P20.17a to P20.17o, each in its own `namespace Stmts`, then P20.18 and P20.19 with the context of `StmtsReal.lean`, on `import LeangrepProofs`) with `StmtsA48b.out`: exit 0, 87 theorems, 87 `declaration uses sorry`
+warnings, nothing else. `verify-printed.py` for P20.17a, b, c, c3 to c15, e, f (Determinize.lean, then Dfa.lean for P20.17f) and P20.17h (Dfa.lean), `verify-printed-before.txt` (PLAN.md and modules of the start commit) and `verify-printed-after.txt`: identical except
+the text of the `MISSING` line of `behindLook_sound` (not yet proved: missing before and after); P20.17b's `look_step` out of order and P20.17c's `next_rep` missing, as before, the rest ok.
+
+**Check counts, before and after** (a temporary `dbgTrace` in `report`, removed again; `counts-before-raw.txt`, `counts-after-raw.txt`, `cb.txt`/`ca.txt` sorted; `diff` empty): all 175 checks have the same count before and after, 0 wrong each, floors unchanged. Among them the checks
+named for the two structures and their users: `Determinize.Rep` 44,202 and 44,202; `Determinize.next_rep` 34,002 and 34,002; `Determinize.startBuilder_rep` 27,530 and 27,530; `Determinize.rep_equiv` 94,256 and 94,256; `Cache.Ok` 44,418 and 44,418; `Cache.new_ok` 14,806 and 14,806;
+`Cache.search_ok` 14,806 and 14,806; `DFA.nextState_spec` 30,581 and 30,581; `DFA.startState_spec` 29,612 and 29,612; `DFA.nextEoiState_spec` 14,702 and 14,702; the loop's checks (`FwdInv` and the rest of P20.17h to P20.17o) likewise. `regex-spec`: 175 passed, 0 failed, 0 skipped before and after.
+
+**Checks and time.** Run first (`runfirst.txt`): `regex-spec: 175 passed, 0 failed, 0 skipped`, 106 s (`lake test -- regex-spec`, build up to date). After (`time-after.txt`): `regex-spec: 175 passed, 0 failed, 0 skipped`, 107 s; limit 110 s.
+
+**Counts, before and after** (the four commands, `four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 475 jobs both; `lake test` 76 summary lines, 733,048 passed, 0 failed, 25,968 skipped, exit 0 (unchanged); `difftest-selftest: 26 passed, 0 failed`;
+`difftest: 2903 passed, 0 failed`; `lint: ok`; `-- PRIMARY_SPEC (` lines: 9. `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`); `leangrep_test` `21d4a7dde5c8ff17581d8496e1cff6914b707175ee8bde8796f0c205c266b03d`.
+
+**Changed:** `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` (the clause), `LeangrepProofs/RegexAutomata/Util/Determinize.lean` (the field, the line of `rep_equiv`), `Tests/RegexSpec.lean` (`cacheOkB`, `repB`), `PLAN.md`, `PROGRESS.md`, `PORT_MAP.md` (a note on the `util/determinize/` row and
+the `hybrid/dfa.rs` row; statuses unchanged). `DECISIONS.md` unchanged.
+**Evidence:** `.lake/p20/A48b/` (`runfirst.txt`, `applyplan.py`, `PLAN.before.md`, `blocks.before`/`.after`/`.diff`, `Determinize.diff`, `Determinize.out`, `counts-*-raw.txt`, `CacheOkQuit.lean`/`.out`, `Weird2.lean`/`.out`, `Enum3.lean`/`.out`, `mkstmts.py`,
+`StmtsA48b.lean`/`.out`, `verify-printed-*.txt`, `four-*`, `time-after.txt`, `RegexSpec.orig.lean`/`RegexSpec.new.lean`).
+Stubs: none added or removed. Performance notes: none.
+
+Next: the tasks in file order from P20.13q (its text is final); P20.17c2's part 3 (the tasks that state `Rep`: `next_threads`, `next_record`, the assembly of `next_rep`), P20.17c15b, P20.17e2, P20.17e3, P20.17f3, P20.17g and P20.17i are unblocked by the answers.

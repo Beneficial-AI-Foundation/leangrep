@@ -1737,7 +1737,8 @@ def repB (g : PGhost) (anch : Bool) (k : Nat) (S : Util.Determinize.State) (mat 
   if !(g.ms.all fun (_, s, e) => !(e < k) || rs.any (· ≤ s)) then "accounted" else
   let L := recompT nfa S (unitAtT hay k)
   if !(nfa.startAnchored == nfa.startUnanchored || !L.contains (prefixStateT nfa) ||
-      L.getLast? == some (prefixStateT nfa)) then "prefix_last" else ""
+      L.getLast? == some (prefixStateT nfa)) then "prefix_last" else
+  if !(nfa.startAnchored == nfa.startUnanchored || !mat.isSome || !L.contains (prefixStateT nfa)) then "noprefix" else ""
 
 /-- The look-arounds that hold at `pos` (the look matcher's own answer). -/
 def lookTrueB (nfa : NFA) (hay : ByteArray) (hs pos : Nat) : Hir.LookSet :=
@@ -2512,7 +2513,7 @@ def cacheOkB (dfa : Hybrid.DFA) (c : Hybrid.Cache) : String := Id.run do
       let t := c.trans[i * stride + cls]!
       let ok := t.isUnknown ||
         (t == dfa.quitId && (List.range 256).any fun b => dfa.quitset.contains b.toUInt8 && (dfa.classes.get b.toUInt8).toNat == cls) ||
-        (idOkB dfa c t && ((List.range 256).any fun b => (dfa.classes.get b.toUInt8).toNat == cls && !dfa.quitset.contains b.toUInt8 &&
+        (!t.isQuit && idOkB dfa c t && ((List.range 256).any fun b => (dfa.classes.get b.toUInt8).toNat == cls && !dfa.quitset.contains b.toUInt8 &&
             stEq (dfa.getCachedState c t) (succStateT nfa kind c.states[i]! (.u8 b.toUInt8))) ||
           (cls == alen - 1 && stEq (dfa.getCachedState c t) (succStateT nfa kind c.states[i]! (.eoi cls.toUInt16))))
       if !ok then return s!"trans_ok i={i} cls={cls}"
