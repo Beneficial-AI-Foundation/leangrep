@@ -10288,4 +10288,135 @@ theorem Compiler.compileStarts_patterns (comp : Compiler) (exprs : Array Hir)
 #guard_msgs in
 #print axioms Compiler.compileStarts_patterns
 
+-- ===== P20.14: `compile_spec` =====
+
+theorem Compiler.run'_ok {β : Type} {m : BuilderM β} {s : Builder} {x : β}
+    (h : StateT.run' m s = .ok x) : ∃ s', m s = .ok (x, s') := by
+  simp only [StateT.run'] at h
+  cases hm : m s with
+  | error e => rw [hm] at h; cases h
+  | ok p =>
+    rcases p with ⟨y, s'⟩
+    rw [hm] at h
+    cases h
+    exact ⟨s', rfl⟩
+
+theorem Compiler.modify_ok {f : Builder → Builder} {s s1 : Builder} {u : Unit}
+    (h : (modify f : BuilderM Unit) s = .ok (u, s1)) : s1 = f s := by
+  injection h with h; injection h with _ h; exact h.symm
+
+theorem Compiler.compile_ok_decomp (comp : Compiler) (hirs : Array Hir) (nfa : NFA)
+    (hok : comp.compile hirs = .ok nfa) (hrev : comp.config.getReverse = false) :
+    ∃ (a u : StateID) (b : Builder),
+      comp.compileStarts hirs
+        ((Builder.new.clear.setUtf8 comp.config.getUtf8).setReverse false
+          |>.setLookMatcher comp.config.getLookMatcher) = .ok ((a, u), b) ∧
+      b.build a u = .ok nfa := by
+  rw [Compiler.compile_eq] at hok
+  by_cases h1 : hirs.size > PatternID.LIMIT
+  · simp only [h1, ↓reduceIte] at hok; cases hok
+  · simp only [h1, hrev, Bool.false_and, Bool.false_eq_true, ↓reduceIte] at hok
+    obtain ⟨s', hs'⟩ := Compiler.run'_ok hok
+    rw [Compiler.bind_ok] at hs'
+    obtain ⟨_, s1, h1, h2⟩ := hs'
+    rw [Compiler.bind_ok] at h2
+    obtain ⟨⟨a, u⟩, s2, h3, h4⟩ := h2
+    have hs1 := Compiler.modify_ok h1
+    subst hs1
+    refine ⟨a, u, s2, h3, ?_⟩
+    simp only [Builder.buildM] at h4
+    cases hb : s2.build a u with
+    | error e => rw [hb] at h4; cases h4
+    | ok n => rw [hb] at h4; injection h4 with h4; injection h4 with h4 _; rw [h4]
+
+-- PRIMARY_SPEC (A1): the forward Thompson NFA accepts exactly what its HIRs match.
+theorem Compiler.compile_spec (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (nfa : NFA)
+    (hok : comp.compile hirs = .ok nfa) (hrev : comp.config.getReverse = false)
+    (hpre : comp.config.getUnanchoredPrefix = true) :
+    nfa.WF ∧ nfa.patternLen = hirs.size ∧ nfa.lookMatcher = comp.config.getLookMatcher ∧
+      nfa.utf8 = comp.config.getUtf8 ∧
+      (∀ (hay : ByteArray) (hs pid s e : Nat) (hp : pid < hirs.size),
+        (∃ sid, nfa.startPattern (PatternID.newUnchecked pid) = some sid ∧
+            NFA.AcceptsFrom nfa hay hs sid (PatternID.newUnchecked pid) s e) ↔
+          Matches nfa.lookMatcher hay hs hirs[pid] s e) ∧
+      (∀ (hay : ByteArray) (hs s e : Nat) (pid : PatternID),
+        NFA.AcceptsFrom nfa hay hs nfa.startAnchored pid s e ↔
+          ∃ hp : pid.asUsize < hirs.size, Matches nfa.lookMatcher hay hs hirs[pid.asUsize] s e) ∧
+      (∀ (hay : ByteArray) (hs s0 e : Nat) (pid : PatternID), hs ≤ s0 →
+        (NFA.AcceptsFrom nfa hay hs nfa.startUnanchored pid s0 e ↔
+          ∃ hp : pid.asUsize < hirs.size, ∃ s, s0 ≤ s ∧ (s = s0 ∨ s ≤ hay.size) ∧ Matches nfa.lookMatcher hay hs hirs[pid.asUsize] s e)) ∧
+      (nfa.startAnchored = nfa.startUnanchored → ∀ (hay : ByteArray) (hs s e : Nat) (pid : PatternID),
+        NFA.AcceptsFrom nfa hay hs nfa.startAnchored pid s e → s = hs) := by
+  obtain ⟨a, u, b, hcs, hbuild⟩ := Compiler.compile_ok_decomp comp hirs nfa hok hrev
+  have hb0 : ((Builder.new.clear.setUtf8 comp.config.getUtf8).setReverse false
+        |>.setLookMatcher comp.config.getLookMatcher).states = #[] ∧
+      ((Builder.new.clear.setUtf8 comp.config.getUtf8).setReverse false
+        |>.setLookMatcher comp.config.getLookMatcher).startPatterns = #[] ∧
+      ((Builder.new.clear.setUtf8 comp.config.getUtf8).setReverse false
+        |>.setLookMatcher comp.config.getLookMatcher).patternId = none ∧
+      ((Builder.new.clear.setUtf8 comp.config.getUtf8).setReverse false
+        |>.setLookMatcher comp.config.getLookMatcher).reverse = false := ⟨rfl, rfl, rfl, rfl⟩
+  obtain ⟨hcl, hge, hss, ha, hu, -, hsp', hsp, hlm, hutf, -, hA, hU, hP, hlast⟩ :=
+    Compiler.compileStarts_spec comp hirs hwf hrev hpre hb0 hcs
+  have hsz : b.states.size ≤ StateID.LIMIT :=
+    Compiler.compileStarts_size comp hirs hwf hrev rfl (Nat.zero_le _) hcs
+  have hpn : b.startPatterns.size ≤ PatternID.LIMIT :=
+    Compiler.compileStarts_patterns comp hirs hwf hrev rfl (Nat.zero_le _) hcs
+  obtain ⟨hwfN, hpl, hAn, hUn, hPn⟩ :=
+    Builder.build_spec b a u nfa hbuild hcl hge hsz hpn hss ha hu hsp
+  obtain ⟨rm, -, hSA, hSU, -, hL, hUt, -, -, hgo, honto, hinj⟩ :=
+    Builder.build_shape b a u nfa hbuild hcl hge hsz
+  have hsh : Builder.Shaped b.states nfa rm := by
+    refine ⟨?_, ?_, honto⟩
+    · intro sid n st hst hg
+      have := hgo sid st hst
+      rw [hg] at this
+      exact this
+    · intro sid st hst hg
+      have := hgo sid st hst
+      rw [hg] at this
+      exact this
+  have hLM : nfa.lookMatcher = comp.config.getLookMatcher := hL.trans hlm
+  refine ⟨hwfN, ?_, hLM, hUt.trans hutf, ?_, ?_, ?_, ?_⟩
+  · rw [hpl]; simp [Builder.patternLen, hsp']
+  · intro hay hs pid s e hp
+    have hk : pid < b.startPatterns.size := by rw [hsp']; exact hp
+    obtain ⟨sid, hsid, hacc⟩ := hPn pid hk
+    rw [hLM]
+    constructor
+    · rintro ⟨sid', hsid', hac⟩
+      rw [hsid] at hsid'
+      cases hsid'
+      have := (hacc hay hs _ s e).1 hac
+      rw [hlm] at this
+      have := (hP pid hk _ hay hs _ s e).1 this
+      obtain ⟨-, hp', hm⟩ := this
+      exact hm
+    · intro hm
+      refine ⟨sid, hsid, (hacc hay hs _ s e).2 ?_⟩
+      rw [hlm]
+      exact (hP pid hk _ hay hs _ s e).2 ⟨rfl, hp, hm⟩
+  · intro hay hs s e pid
+    rw [hLM, hAn hay hs pid s e, hlm]
+    exact hA _ hay hs pid s e
+  · intro hay hs s0 e pid hle
+    rw [hLM, hUn hay hs pid s0 e, hlm]
+    exact hU _ hay hs pid s0 e hle
+  · intro heq hay hs s e pid hac
+    rcases hlast with ⟨-, hall⟩ | ⟨⟨x, y, hxy⟩, hne⟩
+    · rw [hAn hay hs pid s e] at hac
+      exact hall _ hay hs pid s e hac
+    · exfalso
+      obtain ⟨z, hz, hzl, hzn⟩ := hge a ha
+      obtain ⟨sz, hsz'⟩ : ∃ sz, b.states[z.asUsize]? = some sz := ⟨_, Array.getElem?_eq_getElem hzl⟩
+      rw [hsz'] at hzn
+      have hsu : (Builder.State.unionReverse #[x, y]).goto = none := by simp [Builder.State.goto]
+      have h1 : rm[z.asUsize]! = rm[u.asUsize]! := by
+        rw [← hsh.gotoPath_eq hz, ← hSA, heq, hSU]
+      exact hne z hz (hinj _ _ sz _ hsz' hxy hzn hsu h1)
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.compile_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Compiler.compile_spec
+
 end Leangrep.RegexAutomata.Nfa.Thompson

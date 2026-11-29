@@ -20986,3 +20986,20 @@ Next: P20.13t4 (`compileStarts_size` and `compileStarts_patterns`: `Builder.Leav
 Stubs: none added or removed. Performance notes: none.
 
 Next: P20.14 (`compile_spec`), as PLAN.md's rule says (it reads `compileStarts_size` and `compileStarts_patterns` through `compile_eq`).
+
+
+## Session 369: 2026-11-29: P20.14: A1, the closing task: `compile_spec`
+
+- **Started from** `06edba9fcbb3e33e6c5bcebdfe57be887909507b` (session 368), branch `semaraugusto/phase20`. A worker of the Phase 20 run. P20.14 is done, and so is block A1.
+- **Run first** (`.lake/p20/P20.14/runfirst.txt`, first line `date -Is`, taken before any proof): `regex-spec: 178 passed, 0 failed, 0 skipped` (the suite prints only the summary; `compile_spec/pattern`, `/anchored`, `/unanchored`, `/startsAnchored` and `NFA.WF` are among the 178, none is named as failing).
+- **Proved** (with the printed statement and its `-- PRIMARY_SPEC (A1): ...` line, no `sorry`, `Compiler.lean`, end, section "P20.14"): `Compiler.compile_spec`, axiom guard `[propext, Classical.choice, Quot.sound]`. `verify-printed.py PLAN.md P20.14` on Builder.lean + Compiler.lean concatenated: 1 block, 1 piece ok, 0 bad (`verify-printed.txt`).
+- **Helper lemmas** (none printed, all in `Compiler.lean` just above the theorem): `Compiler.run'_ok` (`StateT.run' m s = .ok x` gives a final builder), `Compiler.modify_ok`, `Compiler.compile_ok_decomp` (a successful `compile` of a forward configuration is a successful `compileStarts` from the cleared, configured builder `((Builder.new.clear.setUtf8 …).setReverse false).setLookMatcher …`, then a successful `Builder.build` of its two starts; by `compile_eq`, with the two guards of `compile` false by `hrev` and the size test).
+- **Proof route.** `compile_ok_decomp`; `compileStarts_spec` from the cleared builder (`hb0` by `rfl`); `compileStarts_size` and `compileStarts_patterns` from it with `0 ≤ LIMIT` (A-49: its own `hwf` and `hrev`); `Builder.build_spec` gives `nfa.WF`, `patternLen`, and the three start conjuncts on the builder's `Accepts`; `Builder.build_shape` gives `nfa.lookMatcher`, `nfa.utf8` and the one-to-one renumbering. The language conjuncts are `build_spec`'s equivalences chained with `compileStarts_spec`'s (the lookMatcher is instantiated at `b.lookMatcher`, which is `comp.config.getLookMatcher`). The per-pattern conjunct reads `pid.asUsize = k` back through `newUnchecked`. The last conjunct (`StartsAnchored`) has two cases of `compileStarts_spec`'s last disjunct: `u` an `empty` state leading to `a` (every match starts at `hs`, read from `build_spec`'s anchored equivalence), or `u` a two-alternate `unionReverse` that no `goto` chain from `a` ends at, in which case `rm[a] ≠ rm[u]` (`Shaped.gotoPath_eq` and `build_shape`'s injectivity on kept states), contradicting `startAnchored = startUnanchored`.
+- **Port definitions changed:** none. `PRIMARY_SPEC` count: `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` prints `10`. No file under `Leangrep/`, `Tests/` or `scripts/` changed. Lean-regex: the task names no file, none cited. `PORT_MAP.md`: a P20.14 clause on the `compiler.rs` row; status unchanged. `PLAN.md`: P20.14 marker `[x]`.
+- **Counts before and after** (`.lake/p20/P20.14/four-*`, all four exits 0, `four-counts.txt`): before (the brief): `lake build` 475 jobs; `lake test` 76 summary lines, 733,051 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. After: the same (`lake test` includes `regex-spec: 178 passed, 0 failed, 0 skipped`).
+- **Binary.** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`).
+- **Evidence:** `.lake/p20/P20.14/` (`runfirst.txt`, `S1.lean` the helpers, `Work.lean` the helpers and the theorem as a scratch that compiles alone, `proof.txt`, `stmt_full.txt`, `four.sh`, `four-*`, `verify-printed.txt`).
+
+Stubs: none added or removed. Performance notes: none.
+
+Next: P20.16 (`PikeVM.search_spec`), the next task `[ ]` in PLAN.md's file order (P20.15 and its sub-tasks a to g are `[x]`).

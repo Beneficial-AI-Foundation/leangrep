@@ -23813,7 +23813,7 @@ index 3f1d6d2..879b19b 100644
 - Done when: the two theorems compile with an axiom guard each (as printed, or as the answer to Q-62 prints them); `verify-printed.py` finds them; the four commands pass; then P20.13t's marker becomes `[x]` once P20.13t1 to P20.13t4 are `[x]`.
 - Session 368: done (`Compiler.compileStarts_size` and `Compiler.compileStarts_patterns` at the end of `Compiler.lean`; `Builder.SizeW`, `Builder.PatW` with `Builder.Leaves.size`/`Leaves.pat` at the end of `Builder.lean`, as instances of the P20.13t3b framework).
 
-### P20.14 `[ ]` A1, the closing task: `compile_spec`
+### P20.14 `[x]` A1, the closing task: `compile_spec`
 
 - Depends on: P20.13 and the tasks it writes.
 - Session 323: Q-47 answered by A-47 (PR-32 option A): the unanchored conjunct bounds the start.
