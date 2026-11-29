@@ -20325,3 +20325,19 @@ Next: P20.17c10 (PLAN.md order); P20.17h, P20.17d and P20.18 wait as before; Q-5
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17c11 (PLAN.md order); P20.17h, P20.17d and P20.18 wait as before; Q-58 (PR-43) waits for the user.
+
+## Session 339: 2026-11-29: P20.17c11: A6: the prefix facts: `prefix_closure`, `prefix_avoid`, `path_not_prefix` (split from P20.17c)
+
+- **Started from** commit `73755e50ad2b8ef1f7ffafede511e5e6e96c564e`.
+- **Proved** (`LeangrepProofs/RegexAutomata/Util/Determinize.lean`, appended after `blocks_tag`): `prefix_closure`, `prefix_avoid` and `path_not_prefix` exactly as printed (`verify-printed.py`: ok), each with the axiom guard `[propext, Classical.choice, Quot.sound]`. No `PRIMARY_SPEC`; `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs` still prints 9 lines. No lean-regex file followed.
+- **Helpers:** `epsStepL_of_not_isEpsilon` (no `EpsStepL` step from a state with no epsilon moves), `epsStepL_mem_succs` and `step_mem_succs` (an `EpsStepL` step, a `NFA.Step`, goes to a member of `State.succs`), `stateID_beq_iff` and `stateID_beq_false_iff` (`StateID`'s derived `BEq` is equality: it has no `LawfulBEq` instance), `isPrefixState_false_iff` (with `hne`, not a prefix state means `≠ startUnanchored ∧ ≠ prefixState`), `succ_not_prefix` (what `PrefixShape`'s last clause gives), `prefix_avoid_aux` and `path_not_prefix_aux` (the inductions over `EpsReachL` and `NFA.Path`, with the range and no-prefix hypotheses on the start carried).
+- **How it goes.** `prefix_closure`: cases on the chain; the first step of a `binaryUnion` goes to `a` (third disjunct) or to `p`, whose chain is `refl` since `p` has no `EpsStepL` step. The two others: induction carrying `a < size` (`WF.succs_lt`) and `isPrefixState a = false`; each step's target is a successor, and `PrefixShape`'s last clause makes it no prefix state.
+- **Run first** (`.lake/p20/P20.17c11/runfirst.txt`, before any proof): `regex-spec: 174 passed, 0 failed, 0 skipped` (the suite prints only the summary: 0 failed means `Determinize.prefix_closure`, `Determinize.prefix_avoid` and `Determinize.path_not_prefix` passed).
+- **Port definitions changed:** none.
+- **Counts before and after** (`four-counts.txt`; all four exits 0): `lake build` 475 jobs; `lake test` 76 summary lines, 733,047 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. Same as before.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`).
+- **PORT_MAP.md:** a clause on the `util/determinize/` row naming the three theorems; status unchanged.
+- **Evidence:** `.lake/p20/P20.17c11/`: `runfirst.txt`, `four-*`, `four.sh`, `Scratch.lean` (the working proof), `helpers.lean`, `proofs.py`.
+- Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17c12 (PLAN.md order); P20.17h, P20.17d and P20.18 wait as before; Q-58 (PR-43) waits for the user.

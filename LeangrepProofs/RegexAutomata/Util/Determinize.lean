@@ -4415,4 +4415,129 @@ theorem blocks_tag (nfa : NFA) (lh : LookSet) (rt : List (StateID × Nat)) (V : 
 #guard_msgs in
 #print axioms blocks_tag
 
+/-- A state with no epsilon moves has no `EpsStepL` step. -/
+theorem epsStepL_of_not_isEpsilon (nfa : NFA) (lh : LookSet) (p b : StateID)
+    (hp : (nfa.state p).isEpsilon = false) : ¬ nfa.EpsStepL lh p b := by
+  intro h
+  unfold NFA.EpsStepL at h
+  split at h <;> simp_all [Leangrep.RegexAutomata.Nfa.Thompson.State.isEpsilon]
+
+/-- An `EpsStepL` step goes to one of the state's successors. -/
+theorem epsStepL_mem_succs (nfa : NFA) (lh : LookSet) (a b : StateID)
+    (h : nfa.EpsStepL lh a b) : b ∈ (nfa.state a).succs := by
+  unfold NFA.EpsStepL at h
+  split at h <;> simp_all [Leangrep.RegexAutomata.Nfa.Thompson.State.succs]
+
+/-- A `NFA.Step` goes to one of the state's successors. -/
+theorem step_mem_succs (nfa : NFA) (hay : ByteArray) (hs : Nat) (a b : StateID) (i j : Nat)
+    (h : NFA.Step nfa hay hs (a, i) (b, j)) : b ∈ (nfa.state a).succs := by
+  cases h <;> simp_all [Leangrep.RegexAutomata.Nfa.Thompson.State.succs]
+  all_goals first | exact ⟨_, ‹_›, rfl⟩ | skip
+
+/-- `StateID`'s derived `BEq` is equality. -/
+theorem stateID_beq_iff (p q : StateID) : (p == q) = true ↔ p = q := by
+  constructor
+  · intro h
+    cases p with | mk i => cases q with | mk j => cases i with | mk a => cases j with | mk b =>
+    have h' : (a == b) = true := h
+    have := beq_iff_eq.mp h'
+    subst this
+    rfl
+  · rintro rfl
+    cases p with | mk i => cases i with | mk a =>
+    show (a == a) = true
+    simp
+
+theorem stateID_beq_false_iff (p q : StateID) : (p == q) = false ↔ p ≠ q := by
+  rw [Bool.eq_false_iff]
+  exact not_congr (stateID_beq_iff p q)
+
+/-- With two start states, a prefix state is one of the two. -/
+theorem isPrefixState_false_iff (nfa : NFA) (q : StateID) (hne : nfa.startAnchored ≠ nfa.startUnanchored) :
+    nfa.isPrefixState q = false ↔ q ≠ nfa.startUnanchored ∧ q ≠ nfa.prefixState := by
+  have hb : (nfa.startAnchored != nfa.startUnanchored) = true := by
+    simp only [bne, Bool.not_eq_true', stateID_beq_false_iff]
+    exact hne
+  unfold NFA.isPrefixState
+  rw [hb]
+  simp only [Bool.true_and, Bool.or_eq_false_iff, stateID_beq_false_iff]
+
+/-- What `PrefixShape` gives: a successor of a state that is no prefix state is no prefix state. -/
+theorem succ_not_prefix (nfa : NFA) (a n : StateID) (hpre : nfa.PrefixShape)
+    (hne : nfa.startAnchored ≠ nfa.startUnanchored) (ha : a.asUsize < nfa.states.size)
+    (hnp : nfa.isPrefixState a = false) (hn : n ∈ (nfa.state a).succs) :
+    nfa.isPrefixState n = false := by
+  have h1 := (isPrefixState_false_iff nfa a hne).mp hnp
+  exact (isPrefixState_false_iff nfa n hne).mpr ((hpre hne).2.2.2.2 a ha h1.1 h1.2 n hn)
+
+/-- `prefix_avoid` along the chain. -/
+theorem prefix_avoid_aux (nfa : NFA) (lh : LookSet) (S : StateID → Prop) (a x : StateID) (hwf : nfa.WF)
+    (hpre : nfa.PrefixShape) (hne : nfa.startAnchored ≠ nfa.startUnanchored)
+    (h : nfa.EpsReachL lh S a x) :
+    a.asUsize < nfa.states.size → nfa.isPrefixState a = false → nfa.isPrefixState x = false := by
+  induction h with
+  | refl a ha => exact fun _ hp => hp
+  | step a b c ha hst t ih =>
+    intro hlt hnp
+    have hb := epsStepL_mem_succs nfa _ a b hst
+    exact ih (hwf.succs_lt a hlt b hb) (succ_not_prefix nfa a b hpre hne hlt hnp hb)
+
+/-- `path_not_prefix` along the path. -/
+theorem path_not_prefix_aux (nfa : NFA) (hay : ByteArray) (hs : Nat) (x y : StateID × Nat) (hwf : nfa.WF)
+    (hpre : nfa.PrefixShape) (hne : nfa.startAnchored ≠ nfa.startUnanchored)
+    (h : NFA.Path nfa hay hs x y) :
+    x.1.asUsize < nfa.states.size → nfa.isPrefixState x.1 = false → nfa.isPrefixState y.1 = false := by
+  induction h with
+  | refl x => exact fun _ hp => hp
+  | step x y z h1 h2 ih =>
+    intro hlt hnp
+    obtain ⟨a, i⟩ := x
+    obtain ⟨b, j⟩ := y
+    have hb := step_mem_succs nfa hay hs a b i j h1
+    exact ih (hwf.succs_lt a hlt b hb) (succ_not_prefix nfa a b hpre hne hlt hnp hb)
+
+
+theorem prefix_closure (nfa : NFA) (lh : LookSet) (S : StateID → Prop) (sid a p x : StateID)
+    (hsid : nfa.state sid = .binaryUnion a p) (hp : (nfa.state p).isEpsilon = false)
+    (h : nfa.EpsReachL lh S sid x) : x = sid ∨ x = p ∨ nfa.EpsReachL lh S a x := by
+  cases h with
+  | refl _ _ => exact Or.inl rfl
+  | step _ b _ _ hst t =>
+    have hb : b = a ∨ b = p := by
+      unfold NFA.EpsStepL at hst
+      rw [hsid] at hst
+      exact hst
+    rcases hb with hb | hb
+    · subst hb
+      exact Or.inr (Or.inr t)
+    · subst hb
+      cases t with
+      | refl _ _ => exact Or.inr (Or.inl rfl)
+      | step _ b' _ _ h2 _ => exact absurd h2 (epsStepL_of_not_isEpsilon nfa lh _ b' hp)
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.prefix_closure' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms prefix_closure
+
+theorem prefix_avoid (nfa : NFA) (lh : LookSet) (S : StateID → Prop) (a x : StateID) (hwf : nfa.WF)
+    (hpre : nfa.PrefixShape) (hne : nfa.startAnchored ≠ nfa.startUnanchored)
+    (ha : a.asUsize < nfa.states.size) (hnp : nfa.isPrefixState a = false)
+    (h : nfa.EpsReachL lh S a x) : nfa.isPrefixState x = false := by
+  exact prefix_avoid_aux nfa lh S a x hwf hpre hne h ha hnp
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.prefix_avoid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms prefix_avoid
+
+theorem path_not_prefix (nfa : NFA) (hay : ByteArray) (hs s pos : Nat) (q : StateID) (hwf : nfa.WF)
+    (hpre : nfa.PrefixShape) (hne : nfa.startAnchored ≠ nfa.startUnanchored)
+    (h : NFA.Path nfa hay hs (nfa.startAnchored, s) (q, pos)) : nfa.isPrefixState q = false := by
+  have h0 : nfa.isPrefixState nfa.startAnchored = false :=
+    (isPrefixState_false_iff nfa _ hne).mpr ⟨hne, (hpre hne).2.2.1⟩
+  exact path_not_prefix_aux nfa hay hs _ _ hwf hpre hne h hwf.anchored_lt h0
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.path_not_prefix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms path_not_prefix
+
 end Leangrep.RegexAutomata.Util.Determinize
