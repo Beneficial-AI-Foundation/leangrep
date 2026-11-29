@@ -3323,4 +3323,518 @@ theorem Builder.addSpec_size {st : Builder.State} {s s' : Builder} {id : StateID
 #guard_msgs in
 #print axioms Builder.addSpec_size
 
+
+-- ===== P20.13t2: the goto-chain invariant =====
+
+/-- `x` reaches `z` through `goto` states that all lie in `P` (every state of the path but `z` has a `goto`,
+and `z` is in `P` too): the path of `Builder.GotoPath` kept inside a region. -/
+inductive Builder.GotoPathIn (sts : Array Builder.State) (P : StateID → Prop) : StateID → StateID → Prop
+  | refl (x : StateID) (hx : P x) : Builder.GotoPathIn sts P x x
+  | step (x y z : StateID) (hx : P x) (h : (sts[x.asUsize]?).bind Builder.State.goto = some y)
+      (h2 : Builder.GotoPathIn sts P y z) : Builder.GotoPathIn sts P x z
+
+/-- The `goto` chains of the states `lo ≤ u < hi` of `sts` end inside that range or leave it: from every state of
+the range, a path of `goto` steps through the range reaches a state with no `goto`, or one whose `goto` goes out of
+the range. (`Builder.GotoEnds` for the whole array is the case `lo = 0`, `hi = sts.size` and `Builder.Closed`:
+`Builder.GotoEnds_of_ends`.) `goto` is a function, so a state that reaches such an end is on no cycle. -/
+def Builder.GotoEndsIn (sts : Array Builder.State) (lo hi : Nat) : Prop :=
+  ∀ x : StateID, Builder.InRange lo hi x → ∃ z, Builder.GotoPathIn sts (Builder.InRange lo hi) x z ∧
+    ((sts[z.asUsize]?).bind Builder.State.goto = none ∨
+      ∃ y, (sts[z.asUsize]?).bind Builder.State.goto = some y ∧ ¬ Builder.InRange lo hi y)
+
+/-- The `goto` invariant of a fragment `r` that pushed the states `lo ≤ u < hi`: once its `end` is patched to any
+state `t` outside the range (a later fragment, or the union a loop goes back to), the chains of `goto` states end
+inside the range or leave it. A one-alternate union is a `goto` state until it is patched again, so this is the
+form that composes: `Builder.Frag.append`'s two ranges, a loop's union, `cAltIter`'s `end`. -/
+def Builder.GotoFrag (sts : Array Builder.State) (r : ThompsonRef) (lo hi : Nat) : Prop :=
+  ∀ t : StateID, ¬ Builder.InRange lo hi t → Builder.GotoEndsIn (Builder.patchAt sts r.end t) lo hi
+
+namespace Builder
+
+theorem GotoPathIn.mono {sts : Array Builder.State} {P Q : StateID → Prop} (hPQ : ∀ x, P x → Q x)
+    {x z : StateID} (h : GotoPathIn sts P x z) : GotoPathIn sts Q x z := by
+  induction h with
+  | refl x hx => exact .refl x (hPQ x hx)
+  | step x y z hx h h2 ih => exact .step x y z (hPQ x hx) h ih
+
+theorem GotoPathIn.mem_right {sts : Array Builder.State} {P : StateID → Prop} {x z : StateID}
+    (h : GotoPathIn sts P x z) : P z := by
+  induction h with
+  | refl x hx => exact hx
+  | step x y z hx h h2 ih => exact ih
+
+theorem GotoPathIn.mem_left {sts : Array Builder.State} {P : StateID → Prop} {x z : StateID}
+    (h : GotoPathIn sts P x z) : P x := by
+  cases h with
+  | refl x hx => exact hx
+  | step x y z hx h h2 => exact hx
+
+theorem GotoPathIn.trans {sts : Array Builder.State} {P : StateID → Prop} {x y z : StateID}
+    (h1 : GotoPathIn sts P x y) (h2 : GotoPathIn sts P y z) : GotoPathIn sts P x z := by
+  induction h1 with
+  | refl x hx => exact h2
+  | step x a y hx h h' ih => exact .step x a z hx h (ih h2)
+
+/-- A path reads only the states of its region. -/
+theorem GotoPathIn.congr {sts sts2 : Array Builder.State} {P : StateID → Prop}
+    (hag : ∀ x, P x → sts2[x.asUsize]? = sts[x.asUsize]?) {x z : StateID}
+    (h : GotoPathIn sts P x z) : GotoPathIn sts2 P x z := by
+  induction h with
+  | refl x hx => exact .refl x hx
+  | step x y z hx h h2 ih => exact .step x y z hx (by rw [hag x hx]; exact h) ih
+
+theorem GotoPath_of_in {sts : Array Builder.State} {P : StateID → Prop} {x z : StateID}
+    (h : GotoPathIn sts P x z) : GotoPath sts x z := by
+  induction h with
+  | refl x hx => exact .refl x
+  | step x y z hx h h2 ih => exact .step x y z h ih
+
+/-- The `goto` successor of a state (`none`: no `goto`, or no such state). -/
+abbrev gotoAt (W : Array Builder.State) (u : StateID) : Option StateID :=
+  (W[u.asUsize]?).bind Builder.State.goto
+
+/-- The chain from `x` ends inside the range, or leaves it. -/
+def GotoReach (W : Array Builder.State) (lo hi : Nat) (x : StateID) : Prop :=
+  ∃ z, GotoPathIn W (InRange lo hi) x z ∧
+    (gotoAt W z = none ∨ ∃ y, gotoAt W z = some y ∧ ¬ InRange lo hi y)
+
+theorem GotoEndsIn_iff {W : Array Builder.State} {lo hi : Nat} :
+    GotoEndsIn W lo hi ↔ ∀ x, InRange lo hi x → GotoReach W lo hi x := Iff.rfl
+
+theorem GotoReach.ofNone {W : Array Builder.State} {lo hi : Nat} {x : StateID} (hx : InRange lo hi x)
+    (h : gotoAt W x = none) : GotoReach W lo hi x := ⟨x, .refl x hx, Or.inl h⟩
+
+theorem GotoReach.ofLeave {W : Array Builder.State} {lo hi : Nat} {x y : StateID} (hx : InRange lo hi x)
+    (h : gotoAt W x = some y) (hy : ¬ InRange lo hi y) : GotoReach W lo hi x :=
+  ⟨x, .refl x hx, Or.inr ⟨y, h, hy⟩⟩
+
+theorem GotoReach.next {W : Array Builder.State} {lo hi : Nat} {x y : StateID} (hx : InRange lo hi x)
+    (h : gotoAt W x = some y) (hy : InRange lo hi y → GotoReach W lo hi y) : GotoReach W lo hi x := by
+  by_cases hyr : InRange lo hi y
+  · obtain ⟨z, hp, hz⟩ := hy hyr
+    exact ⟨z, .step x y z hx h hp, hz⟩
+  · exact GotoReach.ofLeave hx h hyr
+
+/-- A sub range inside a bigger range: its chains, run in an array that agrees with the one the sub range's
+invariant is about, end inside the bigger range or leave it, provided every `goto` out of the sub range
+leaves the bigger range or reaches a state whose chain does (`hout`). -/
+theorem GotoEndsIn.lift {W W' : Array Builder.State} {a b lo hi : Nat}
+    (hab : lo ≤ a ∧ b ≤ hi) (hE : GotoEndsIn W' a b) (hag : ∀ u, a ≤ u → u < b → W[u]? = W'[u]?)
+    (hout : ∀ (z y : StateID), InRange a b z → gotoAt W z = some y → ¬ InRange a b y →
+      ¬ InRange lo hi y ∨ GotoReach W lo hi y) :
+    ∀ x, InRange a b x → GotoReach W lo hi x := by
+  intro x hx
+  obtain ⟨z, hp, hz⟩ := hE x hx
+  have hzr : InRange a b z := hp.mem_right
+  have hp' : GotoPathIn W (InRange a b) x z :=
+    hp.congr (fun y hy => hag y.asUsize hy.1 hy.2)
+  have hsub : ∀ y, InRange a b y → InRange lo hi y := fun y hy => ⟨by have := hy.1; have := hab.1; omega,
+    by have := hy.2; have := hab.2; omega⟩
+  have hpw := hp'.mono hsub
+  have hgz : W[z.asUsize]? = W'[z.asUsize]? := hag _ hzr.1 hzr.2
+  rcases hz with hz | ⟨y, hy, hny⟩
+  · exact ⟨z, hpw, Or.inl (by unfold gotoAt; rw [hgz]; exact hz)⟩
+  · have hy' : gotoAt W z = some y := by unfold gotoAt; rw [hgz]; exact hy
+    rcases hout z y hzr hy' hny with h | h
+    · exact ⟨z, hpw, Or.inr ⟨y, hy', h⟩⟩
+    · obtain ⟨z2, hp2, hz2⟩ := h
+      have hyr : InRange lo hi y := by
+        have := hp2.mem_left
+        exact this
+      exact ⟨z2, hpw.trans (.step z y z2 (hsub z hzr) hy' hp2), hz2⟩
+
+/-- `GotoEndsIn.lift` for a fragment whose every edge out of the sub range goes to its exit `X`. -/
+theorem GotoEndsIn.liftX {W W' : Array Builder.State} {a b lo hi : Nat} {X : StateID}
+    (hab : lo ≤ a ∧ b ≤ hi) (hE : GotoEndsIn W' a b) (hag : ∀ u, a ≤ u → u < b → W[u]? = W'[u]?)
+    (hcl : ∀ u, a ≤ u → u < b → ∀ st, W[u]? = some st → ∀ n ∈ st.succs, InRange a b n ∨ n = X)
+    (hX : InRange lo hi X → GotoReach W lo hi X) :
+    ∀ x, InRange a b x → GotoReach W lo hi x := by
+  refine GotoEndsIn.lift hab hE hag ?_
+  intro z y hz hy hny
+  obtain ⟨st, hst, hgs⟩ := Option.bind_eq_some_iff.1 hy
+  have hyX : y = X := by
+    rcases hcl z.asUsize hz.1 hz.2 st hst y (goto_mem_succs hgs) with h | h
+    · exact absurd h hny
+    · exact h
+  subst hyX
+  by_cases hXr : InRange lo hi y
+  · exact Or.inr (hX hXr)
+  · exact Or.inl hXr
+
+/-- `goto` of the state at index `u`. -/
+abbrev gotoN (W : Array Builder.State) (u : Nat) : Option StateID := (W[u]?).bind Builder.State.goto
+
+/-- Patching leaves a state with no `goto`, or one whose `goto` is the target. -/
+theorem patchState_goto (t : StateID) (st : Builder.State) :
+    (patchState t st).goto = none ∨ (patchState t st).goto = some t := by
+  cases st with
+  | union alts =>
+    by_cases h : alts.size = 0
+    · right
+      show (Builder.State.union (alts.push t)).goto = _
+      rw [goto_union_one _ (by simp [h])]
+      have : alts = #[] := Array.eq_empty_of_size_eq_zero h
+      subst this; simp
+    · left
+      show (Builder.State.union (alts.push t)).goto = _
+      rw [goto_union_ne _ (by rw [Array.size_push]; omega)]
+  | unionReverse alts =>
+    by_cases h : alts.size = 0
+    · right
+      show (Builder.State.unionReverse (alts.push t)).goto = _
+      rw [goto_unionReverse_one _ (by simp [h])]
+      have : alts = #[] := Array.eq_empty_of_size_eq_zero h
+      subst this; simp
+    · left
+      show (Builder.State.unionReverse (alts.push t)).goto = _
+      rw [goto_unionReverse_ne _ (by rw [Array.size_push]; omega)]
+  | empty _ => right; rfl
+  | _ => left; rfl
+
+/-- A fragment all of whose states but its `end` have no `goto`: the `goto` chains are the one step of the `end`. -/
+theorem GotoFrag.of_shape {W : Array Builder.State} {r : ThompsonRef} {lo hi : Nat}
+    (hshape : ∀ u, lo ≤ u → u < hi → u ≠ r.end.asUsize → gotoN W u = none) : GotoFrag W r lo hi := by
+  intro t ht x hx
+  by_cases hxe : x.asUsize = r.end.asUsize
+  · have hg : gotoAt (patchAt W r.end t) x = ((W[x.asUsize]?).map (patchState t)).bind Builder.State.goto := by
+      unfold gotoAt
+      rw [patchAt_getElem?, hxe]; simp
+    rcases hW : W[x.asUsize]? with _ | st
+    · exact GotoReach.ofNone hx (by rw [hg, hW]; rfl)
+    · rcases patchState_goto t st with h | h
+      · exact GotoReach.ofNone hx (by rw [hg, hW]; exact h)
+      · exact GotoReach.ofLeave hx (by rw [hg, hW]; exact h) ht
+  · refine GotoReach.ofNone hx ?_
+    unfold gotoAt
+    rw [patchAt_getElem?]
+    simp only [show r.end.asUsize ≠ x.asUsize from fun h => hxe h.symm, ite_false]
+    exact hshape x.asUsize hx.1 hx.2 hxe
+
+
+/-- Two fragments one after the other (`Builder.Frag.append`): the second one's chains end in its range or leave
+to `t`, the first's end in its range or continue into the second's. `hcl2` is the second fragment's `closed`. -/
+theorem GotoFrag.append {A B : Array Builder.State} {r1 r2 : ThompsonRef} {lo m hi : Nat}
+    (h1 : GotoFrag A r1 lo m) (h2 : GotoFrag B r2 m hi) (hlm : lo ≤ m)
+    (e1 : InRange lo m r1.end) (e2 : InRange m hi r2.end) (s2 : InRange m hi r2.start)
+    (hcl2 : ∀ (t : StateID) (u : Nat), m ≤ u → u < hi → ∀ st, (patchAt B r2.end t)[u]? = some st →
+      ∀ n ∈ st.succs, InRange m hi n ∨ n = t)
+    (hag : ∀ u, lo ≤ u → u < m → B[u]? = A[u]?) :
+    GotoFrag (patchAt B r1.end r2.start) ⟨r1.start, r2.end⟩ lo hi := by
+  intro t ht
+  show GotoEndsIn (patchAt (patchAt B r1.end r2.start) r2.end t) lo hi
+  obtain ⟨W, hW⟩ : ∃ W, W = patchAt (patchAt B r1.end r2.start) r2.end t := ⟨_, rfl⟩
+  rw [← hW]
+  have ht2 : ¬ InRange m hi t := fun h => ht ⟨by have := h.1; omega, h.2⟩
+  have hne1 : ∀ u, m ≤ u → r1.end.asUsize ≠ u := fun u hu => by have := e1.2; omega
+  have hne2 : ∀ u, u < m → r2.end.asUsize ≠ u := fun u hu => by have := e2.1; omega
+  -- range 2
+  have hR2 : ∀ x, InRange m hi x → GotoReach W lo hi x := by
+    refine GotoEndsIn.lift (W' := patchAt B r2.end t) ⟨hlm, Nat.le_refl _⟩ (h2 t ht2) ?_ ?_
+    · intro u hu1 hu2
+      rw [hW]
+      simp only [patchAt_getElem?, show ¬ (r1.end.asUsize = u) from hne1 u hu1, ite_false]
+    · intro z y hz hy hny
+      obtain ⟨st, hst, hgs⟩ := Option.bind_eq_some_iff.1 hy
+      have hst' : (patchAt B r2.end t)[z.asUsize]? = some st := by
+        rw [hW] at hst
+        simp only [patchAt_getElem?, show ¬ (r1.end.asUsize = z.asUsize) from hne1 _ hz.1, ite_false] at hst ⊢
+        exact hst
+      rcases hcl2 t z.asUsize hz.1 hz.2 st hst' y (goto_mem_succs hgs) with h | h
+      · exact absurd h hny
+      · subst h; exact Or.inl ht
+  -- range 1
+  intro x hx
+  by_cases hx2 : InRange m hi x
+  · exact hR2 x hx2
+  · have hx1 : InRange lo m x := by
+      refine ⟨hx.1, ?_⟩
+      have := hx.2; have := e2.1; have := e2.2; unfold InRange at hx2; omega
+    refine GotoEndsIn.lift (W' := patchAt A r1.end r2.start) ⟨Nat.le_refl _, by have := e2.1; have := e2.2; omega⟩
+      (h1 r2.start (fun h => by have := h.2; have := s2.1; omega)) ?_ ?_ x hx1
+    · intro u hu1 hu2
+      rw [hW]
+      simp only [patchAt_getElem?, show ¬ (r2.end.asUsize = u) from hne2 u hu2, ite_false, hag u hu1 hu2]
+    · intro z y hz hy hny
+      by_cases hyr : InRange lo hi y
+      · right
+        apply hR2
+        refine ⟨?_, hyr.2⟩
+        have := hyr.1; unfold InRange at hny; omega
+      · left; exact hyr
+
+
+/-- What a fragment's compilation promises about the states, without the language of `Builder.Compiled`: the
+states below were kept, the builder kept its direction, and the range holds the fragment (`Builder.Frag`'s
+fields but `sem`). -/
+structure Skel (s s' : Builder) (r : ThompsonRef) : Prop where
+  grows : s.states.size ≤ s'.states.size
+  frame : ∀ u, u < s.states.size → s'.states[u]? = s.states[u]?
+  reverse_eq : s'.reverse = s.reverse
+  start_mem : InRange s.states.size s'.states.size r.start
+  end_mem : InRange s.states.size s'.states.size r.end
+  end_not_sparse : ∀ ts, s'.states[r.end.asUsize]? ≠ some (.sparse ts)
+  closed : ∀ (t : StateID) (u : Nat), s.states.size ≤ u → u < s'.states.size → ∀ st,
+    (patchAt s'.states r.end t)[u]? = some st → ∀ n ∈ st.succs,
+      InRange s.states.size s'.states.size n ∨ n = t
+
+theorem Skel.of_compiled {lm : LookMatcher} {hay : ByteArray} {hs : Nat} {R : Nat → Nat → Prop}
+    {s s' : Builder} {r : ThompsonRef} (h : Compiled lm hay hs R s s' r) : Skel s s' r :=
+  ⟨h.grows, h.frame, h.reverse_eq, h.frag.start_mem, h.frag.end_mem, h.frag.end_not_sparse, h.frag.closed⟩
+
+
+/-- The array's state at `u` is a union (forward or reverse) with exactly `k` alternates. -/
+def UnionN (W : Array Builder.State) (u k : Nat) : Prop :=
+  (∃ alts : Array StateID, W[u]? = some (.union alts) ∧ alts.size = k) ∨
+  (∃ alts : Array StateID, W[u]? = some (.unionReverse alts) ∧ alts.size = k)
+
+theorem UnionN.of_union {W : Array Builder.State} {u : Nat} {alts : Array StateID}
+    (h : W[u]? = some (.union alts)) : UnionN W u alts.size := Or.inl ⟨alts, h, rfl⟩
+
+theorem UnionN.of_unionReverse {W : Array Builder.State} {u : Nat} {alts : Array StateID}
+    (h : W[u]? = some (.unionReverse alts)) : UnionN W u alts.size := Or.inr ⟨alts, h, rfl⟩
+
+theorem UnionN.congr {W W2 : Array Builder.State} {u k : Nat} (h : UnionN W u k)
+    (hag : W2[u]? = W[u]?) : UnionN W2 u k := by
+  rcases h with ⟨a, h, hk⟩ | ⟨a, h, hk⟩
+  · exact Or.inl ⟨a, by rw [hag]; exact h, hk⟩
+  · exact Or.inr ⟨a, by rw [hag]; exact h, hk⟩
+
+theorem UnionN.patch_self {W : Array Builder.State} {f : StateID} {k : Nat} (h : UnionN W f.asUsize k)
+    (t : StateID) : UnionN (patchAt W f t) f.asUsize (k + 1) := by
+  rcases h with ⟨a, h, hk⟩ | ⟨a, h, hk⟩
+  · exact Or.inl ⟨a.push t, by rw [patchAt_getElem?]; simp [h, patchState], by simp [hk]⟩
+  · exact Or.inr ⟨a.push t, by rw [patchAt_getElem?]; simp [h, patchState], by simp [hk]⟩
+
+theorem UnionN.patch_ne {W : Array Builder.State} {f : StateID} {u k : Nat} (h : UnionN W u k)
+    (hne : f.asUsize ≠ u) (t : StateID) : UnionN (patchAt W f t) u k :=
+  h.congr (patchAt_getElem? W f t u ▸ by simp [hne])
+
+theorem UnionN.goto_none {W : Array Builder.State} {u k : Nat} (h : UnionN W u k) (hk : k ≠ 1) :
+    gotoN W u = none := by
+  rcases h with ⟨a, h, hk'⟩ | ⟨a, h, hk'⟩
+  · unfold gotoN; rw [h]; exact goto_union_ne a (by omega)
+  · unfold gotoN; rw [h]; exact goto_unionReverse_ne a (by omega)
+
+
+/-- The states of a fragment inside a bigger range `[lo, hi)`: they reach, in an array `W` that agrees with the
+fragment's own array with its `end` patched to `X`, if `X` does. -/
+theorem body_reach {W : Array Builder.State} {sa sb : Builder} {cr : ThompsonRef} {lo hi : Nat} {X : StateID}
+    (hC : Skel sa sb cr) (hG : GotoFrag sb.states cr sa.states.size sb.states.size)
+    (hX : ¬ InRange sa.states.size sb.states.size X)
+    (hag : ∀ u, sa.states.size ≤ u → u < sb.states.size → W[u]? = (patchAt sb.states cr.end X)[u]?)
+    (hab : lo ≤ sa.states.size ∧ sb.states.size ≤ hi) (hXr : InRange lo hi X → GotoReach W lo hi X) :
+    ∀ x, InRange sa.states.size sb.states.size x → GotoReach W lo hi x := by
+  refine GotoEndsIn.liftX (X := X) hab (hG X hX) hag ?_ hXr
+  intro u hu1 hu2 st hst n hn
+  rw [hag u hu1 hu2] at hst
+  exact hC.closed X u hu1 hu2 st hst n hn
+
+
+theorem push_lt_aux {W : Array Builder.State} {x : Builder.State} {u : Nat} (h : u < W.size) :
+    (W.push x)[u]? = W[u]? := by
+  simp [Array.getElem?_push, Nat.ne_of_lt h]
+
+theorem UnionN.push_lt {W : Array Builder.State} {u k : Nat} (h : UnionN W u k) (hu : u < W.size)
+    (x : Builder.State) : UnionN (W.push x) u k := h.congr (push_lt_aux hu)
+
+/-- A fresh empty union (forward or reverse) pushed at the end. -/
+theorem UnionN.push_new {W W' : Array Builder.State}
+    (h : W' = W.push (.union #[]) ∨ W' = W.push (.unionReverse #[])) :
+    UnionN W' W.size 0 := by
+  rcases h with h | h <;> subst h
+  · exact Or.inl ⟨#[], by simp, rfl⟩
+  · exact Or.inr ⟨#[], by simp, rfl⟩
+
+
+theorem GotoEndsIn.congr {W W' : Array Builder.State} {lo hi : Nat} (h : GotoEndsIn W lo hi)
+    (hag : ∀ u, lo ≤ u → u < hi → W'[u]? = W[u]?) : GotoEndsIn W' lo hi :=
+  GotoEndsIn.lift (a := lo) (b := hi) ⟨Nat.le_refl _, Nat.le_refl _⟩ h hag (fun _ _ _ _ hny => Or.inl hny)
+
+/-- A fragment's invariant reads only the states of its range. -/
+theorem GotoFrag.congr {W W' : Array Builder.State} {r : ThompsonRef} {lo hi : Nat} (h : GotoFrag W r lo hi)
+    (hag : ∀ u, lo ≤ u → u < hi → W'[u]? = W[u]?) : GotoFrag W' r lo hi := by
+  intro t ht
+  refine (h t ht).congr ?_
+  intro u hu1 hu2
+  simp only [patchAt_getElem?, hag u hu1 hu2]
+
+/-- A fragment's edges (with its `end` patched to `t`) stay in its range, go to `t`, or go to the state `E`. -/
+def GCl (E : StateID) (sts : Array Builder.State) (r : ThompsonRef) (lo hi : Nat) : Prop :=
+  ∀ (t : StateID) (u : Nat), lo ≤ u → u < hi → ∀ st, (patchAt sts r.end t)[u]? = some st →
+    ∀ n ∈ st.succs, InRange lo hi n ∨ n = t ∨ n = E
+
+theorem GCl.congr {W W' : Array Builder.State} {E : StateID} {r : ThompsonRef} {lo hi : Nat}
+    (h : GCl E W r lo hi) (hag : ∀ u, lo ≤ u → u < hi → W'[u]? = W[u]?) : GCl E W' r lo hi := by
+  intro t u hu1 hu2 st hst n hn
+  refine h t u hu1 hu2 st ?_ n hn
+  simpa only [patchAt_getElem?, hag u hu1 hu2] using hst
+
+theorem Skel.gcl {s s' : Builder} {r : ThompsonRef} (h : Skel s s' r) (E : StateID) :
+    GCl E s'.states r s.states.size s'.states.size := by
+  intro t u hu1 hu2 st hst n hn
+  rcases h.closed t u hu1 hu2 st hst n hn with h | h
+  · exact Or.inl h
+  · exact Or.inr (Or.inl h)
+
+/-- `Builder.GotoFrag.append` for fragments whose edges may also go to states below `b ≤ lo`
+(`cBounded`'s shared `empty`, `cAltIter`'s `ZERO`), and its edge invariant. -/
+theorem GotoFrag.append2 {A B : Array Builder.State} {r1 r2 : ThompsonRef} {lo m hi : Nat} {E : StateID}
+    (h1 : GotoFrag A r1 lo m) (hc1 : GCl E A r1 lo m) (h2 : GotoFrag B r2 m hi) (hc2 : GCl E B r2 m hi)
+    (hlm : lo ≤ m) (hE : ¬ InRange lo hi E)
+    (e1 : InRange lo m r1.end) (e2 : InRange m hi r2.end) (s2 : InRange m hi r2.start)
+    (hag : ∀ u, lo ≤ u → u < m → B[u]? = A[u]?) :
+    GotoFrag (patchAt B r1.end r2.start) ⟨r1.start, r2.end⟩ lo hi ∧
+      GCl E (patchAt B r1.end r2.start) ⟨r1.start, r2.end⟩ lo hi := by
+  have hne1 : ∀ u, m ≤ u → r1.end.asUsize ≠ u := fun u hu => by have := e1.2; omega
+  have hne2 : ∀ u, u < m → r2.end.asUsize ≠ u := fun u hu => by have := e2.1; omega
+  have agree1 : ∀ (t : StateID) u, lo ≤ u → u < m →
+      (patchAt (patchAt B r1.end r2.start) r2.end t)[u]? = (patchAt A r1.end r2.start)[u]? := by
+    intro t u hu1 hu2
+    simp only [patchAt_getElem?, show ¬ (r2.end.asUsize = u) from hne2 u hu2, ite_false, hag u hu1 hu2]
+  have agree2 : ∀ (t : StateID) u, m ≤ u → u < hi →
+      (patchAt (patchAt B r1.end r2.start) r2.end t)[u]? = (patchAt B r2.end t)[u]? := by
+    intro t u hu1 hu2
+    simp only [patchAt_getElem?, show ¬ (r1.end.asUsize = u) from hne1 u hu1, ite_false]
+  constructor
+  · intro t ht
+    show GotoEndsIn (patchAt (patchAt B r1.end r2.start) r2.end t) lo hi
+    obtain ⟨W, hW⟩ : ∃ W, W = patchAt (patchAt B r1.end r2.start) r2.end t := ⟨_, rfl⟩
+    rw [← hW]
+    have ht2 : ¬ InRange m hi t := fun h => ht ⟨by have := h.1; omega, h.2⟩
+    have hR2 : ∀ x, InRange m hi x → GotoReach W lo hi x := by
+      refine GotoEndsIn.lift (W' := patchAt B r2.end t) ⟨hlm, Nat.le_refl _⟩ (h2 t ht2) ?_ ?_
+      · intro u hu1 hu2; rw [hW]; exact agree2 t u hu1 hu2
+      · intro z y hz hy hny
+        obtain ⟨st, hst, hgs⟩ := Option.bind_eq_some_iff.1 hy
+        have hst' : (patchAt B r2.end t)[z.asUsize]? = some st := by
+          rw [← agree2 t z.asUsize hz.1 hz.2, ← hW]; exact hst
+        rcases hc2 t z.asUsize hz.1 hz.2 st hst' y (goto_mem_succs hgs) with h | h | h
+        · exact absurd h hny
+        · subst h; exact Or.inl ht
+        · subst h; exact Or.inl hE
+    intro x hx
+    by_cases hx2 : InRange m hi x
+    · exact hR2 x hx2
+    · have hx1 : InRange lo m x := by
+        refine ⟨hx.1, ?_⟩
+        have := hx.2; have := e2.1; have := e2.2; unfold InRange at hx2; omega
+      refine GotoEndsIn.lift (W' := patchAt A r1.end r2.start)
+        ⟨Nat.le_refl _, by have := e2.1; have := e2.2; omega⟩
+        (h1 r2.start (fun h => by have := h.2; have := s2.1; omega)) ?_ ?_ x hx1
+      · intro u hu1 hu2; rw [hW]; exact agree1 t u hu1 hu2
+      · intro z y hz hy hny
+        by_cases hyr : InRange lo hi y
+        · right
+          apply hR2
+          refine ⟨?_, hyr.2⟩
+          have := hyr.1; unfold InRange at hny; omega
+        · left; exact hyr
+  · intro t u hu1 hu2 st hst n hn
+    by_cases hum : u < m
+    · rw [agree1 t u hu1 hum] at hst
+      rcases hc1 r2.start u hu1 hum st hst n hn with h | h | h
+      · exact Or.inl ⟨h.1, by have := h.2; have := e2.1; have := e2.2; omega⟩
+      · exact Or.inl (h ▸ ⟨by have := s2.1; omega, s2.2⟩)
+      · exact Or.inr (Or.inr h)
+    · rw [agree2 t u (by omega) hu2] at hst
+      rcases hc2 t u (by omega) hu2 st hst n hn with h | h | h
+      · exact Or.inl ⟨by have := h.1; omega, h.2⟩
+      · exact Or.inr (Or.inl h)
+      · exact Or.inr (Or.inr h)
+
+
+theorem ifPos {c : Prop} [Decidable c] {α : Type} {x y : α} (h : c) : (if c then x else y) = x := by simp [h]
+theorem ifNeg {c : Prop} [Decidable c] {α : Type} {x y : α} (h : ¬ c) : (if c then x else y) = y := by simp [h]
+
+
+/-- A state that no patch turns into a `goto` state, and that has none itself. -/
+def State.Leaf : Builder.State → Prop
+  | .empty _ | .union _ | .unionReverse _ => False
+  | _ => True
+
+theorem State.Leaf.goto {st : Builder.State} (h : st.Leaf) : st.goto = none := by
+  cases st <;> simp_all [State.Leaf, Builder.State.goto]
+
+theorem State.Leaf.patchState {st : Builder.State} (h : st.Leaf) (t : StateID) : (patchState t st).Leaf := by
+  cases st <;> simp_all [State.Leaf, Builder.patchState]
+
+/-- The array's state at `u` is a `Leaf` state. -/
+def LeafAt (W : Array Builder.State) (u : Nat) : Prop := ∃ st, W[u]? = some st ∧ st.Leaf
+
+theorem LeafAt.goto_none {W : Array Builder.State} {u : Nat} (h : LeafAt W u) : gotoN W u = none := by
+  obtain ⟨st, h1, h2⟩ := h
+  unfold gotoN; rw [h1]; exact h2.goto
+
+theorem LeafAt.congr {W W2 : Array Builder.State} {u : Nat} (h : LeafAt W u) (hag : W2[u]? = W[u]?) :
+    LeafAt W2 u := by
+  obtain ⟨st, h1, h2⟩ := h
+  exact ⟨st, by rw [hag]; exact h1, h2⟩
+
+theorem LeafAt.patchAt {W : Array Builder.State} {u : Nat} (h : LeafAt W u) (f t : StateID) :
+    LeafAt (Builder.patchAt W f t) u := by
+  obtain ⟨st, h1, h2⟩ := h
+  by_cases hf : f.asUsize = u
+  · exact ⟨_, by rw [Builder.patchAt_getElem?, ifPos hf, h1]; rfl, h2.patchState t⟩
+  · exact ⟨st, by rw [Builder.patchAt_getElem?, ifNeg hf, h1], h2⟩
+
+
+/-- `GCl` with the escape given by a predicate. -/
+def GClP (Esc : StateID → Prop) (sts : Array Builder.State) (r : ThompsonRef) (lo hi : Nat) : Prop :=
+  ∀ (t : StateID) (u : Nat), lo ≤ u → u < hi → ∀ st, (patchAt sts r.end t)[u]? = some st →
+    ∀ n ∈ st.succs, InRange lo hi n ∨ n = t ∨ Esc n
+
+theorem Skel.gclP {s s' : Builder} {r : ThompsonRef} (h : Skel s s' r) (Esc : StateID → Prop) :
+    GClP Esc s'.states r s.states.size s'.states.size := by
+  intro t u hu1 hu2 st hst n hn
+  rcases h.closed t u hu1 hu2 st hst n hn with h | h
+  · exact Or.inl h
+  · exact Or.inr (Or.inl h)
+
+/-- The promise of a member of an alternation: the states below were kept, the range holds the fragment, its
+`goto` invariant, and its edges stay in it, go to its `end`'s target or are `Esc`. -/
+structure MemP (Esc : StateID → Prop) (s s' : Builder) (r : ThompsonRef) : Prop where
+  grows : s.states.size ≤ s'.states.size
+  frame : ∀ u, u < s.states.size → s'.states[u]? = s.states[u]?
+  reverse_eq : s'.reverse = s.reverse
+  start_mem : InRange s.states.size s'.states.size r.start
+  end_mem : InRange s.states.size s'.states.size r.end
+  goto : GotoFrag s'.states r s.states.size s'.states.size
+  gcl : GClP Esc s'.states r s.states.size s'.states.size
+
+theorem MemP.of_skel {Esc : StateID → Prop} {s s' : Builder} {r : ThompsonRef} (h : Skel s s' r)
+    (hg : GotoFrag s'.states r s.states.size s'.states.size) : MemP Esc s s' r :=
+  ⟨h.grows, h.frame, h.reverse_eq, h.start_mem, h.end_mem, hg, h.gclP Esc⟩
+
+
+/-- Two patches elsewhere leave the state at `u` alone. -/
+theorem patch2_ne {W : Array Builder.State} {f1 f2 t1 t2 : StateID} {u : Nat} (h1 : f1.asUsize ≠ u)
+    (h2 : f2.asUsize ≠ u) : (patchAt (patchAt W f1 t1) f2 t2)[u]? = W[u]? := by
+  simp only [patchAt_getElem?, ifNeg h1, ifNeg h2]
+
+end Builder
+
+/-- A builder whose `goto` chains all end inside the array and whose edges stay in it has `Builder.GotoEnds`: the
+hypothesis `build_shape` and `build_spec` take (P20.13p, P20.13q), from the chains of the whole array. -/
+theorem Builder.GotoEnds_of_ends {sts : Array Builder.State} (hcl : Builder.Closed sts)
+    (h : Builder.GotoEndsIn sts 0 sts.size) : Builder.GotoEnds sts := by
+  intro x hx
+  obtain ⟨z, hp, hz⟩ := h x ⟨Nat.zero_le _, hx⟩
+  have hzr := hp.mem_right
+  refine ⟨z, Builder.GotoPath_of_in hp, hzr.2, ?_⟩
+  rcases hz with hz | ⟨y, hy, hny⟩
+  · exact hz
+  · exfalso
+    apply hny
+    refine ⟨Nat.zero_le _, ?_⟩
+    cases hq : sts[z.asUsize]? with
+    | none => rw [hq] at hy; simp at hy
+    | some st =>
+      rw [hq] at hy
+      exact hcl z.asUsize st hq y (Builder.goto_mem_succs hy)
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Builder.GotoEnds_of_ends' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Builder.GotoEnds_of_ends
+
+
 end Leangrep.RegexAutomata.Nfa.Thompson
