@@ -25048,7 +25048,7 @@ index 3f1d6d2..274a274 100644
 - **Evidence**: `.lake/p20/P20.17c2/p2/` (session 336: the directory is `p2/` because session 315's `runfirst.txt` and `four-*` files are at the top of `.lake/p20/P20.17c2/`): `Stmts-c2p2.lean` and `Stmts-c2p2.out` (every statement block of P20.17a to P20.17c15 typechecked, only `declaration uses 'sorry'` warnings, one per theorem), `AdvC2p2.lean` and `AdvC2p2.out` (the adversarial inputs, run with `lake env lean`), `tests-p2.diff` (`git diff` of `Tests/RegexSpec.lean`: the checks as added), `floors.txt` (the counts the floors come from), `runfirst.txt`, `time-before.txt`, `time-after.txt`, `genplan.py` (the first version of this text: the evidence and timing lines were corrected by hand afterwards), `ask-rep2.md`, `Weird2.lean` and `Enum2.lean`/`Enum3.lean` (PR-43).
 - Done when: `recomp_last` compiles with the printed statement (up to `:= by`) and an axiom guard; the four commands pass.
 
-### P20.17c15 `[~]` A6: the look facts: `epsReachL_sound`, `behindLook_sound`, `epsStep_agree` (split from P20.17c)
+### P20.17c15 `[x]` A6: the look facts: `epsReachL_sound`, `behindLook_sound`, `epsStep_agree` (split from P20.17c)
 
 - Split from P20.17c in session 336 (P20.17c2, part 2). Depends on: P20.15 (`NFA.EpsReach`, `epsStep_iff`), P20.17c (`NFA.EpsReachL`, `LookOk`, `NFA.LookSummary`, `behindLook`, `lookAfter`), P20.17b1 (`look_step`'s helpers `before_k1`, `contains_insert_dec`, `contains_ite_ls`, `contains_empty`), P20.17a (`State.Ok`). None of the statements of this task mentions `Rep`: they hold under either answer to Q-58 (PR-43). 
 - **What it says.** Session 315 said a thread's closure under the builder's look facts has paths, and needed "a monotone form of `epsStepL_iff`": `epsReachL_sound` (a chain under look facts that all hold at `pos` is a chain of the NFA's own epsilon steps: one direction of `epsReachL_iff`, which needs both). `behindLook_sound`: the facts `next` gives a state reached on the byte `hay[k]` (`behindLook`) all hold at `k + 1` (for the NFA's look states; with a Unicode word look the byte must be ASCII, `hq`: the DFA's quit set), so the closures taken with them have true epsilon paths at `k + 1` (the stepped threads' paths). `epsStep_agree`: for a state `S` with `LookOk` at `k` whose needed look-arounds do not grow with the unit (the second branch of `recomp`), the DFA's step from a stored state with the state's own facts is the true one: `EpsStepL S.lookHave x y ↔ EpsStep … k x y`: so the stored set is closed under the true steps up to captures (`Rep.closed`) with no re-closure. The third branch needs only `lookOk_hlook` (not a theorem: `LookOk` with `hsum` and a non-empty `lookNeed` is exactly `epsReachL_iff`'s `hlook` for `lookAfter`, in two lines of the Rep task's proof).
@@ -25088,6 +25088,7 @@ index 3f1d6d2..274a274 100644
 - **Evidence**: `.lake/p20/P20.17c2/p2/` (session 336: the directory is `p2/` because session 315's `runfirst.txt` and `four-*` files are at the top of `.lake/p20/P20.17c2/`): `Stmts-c2p2.lean` and `Stmts-c2p2.out` (every statement block of P20.17a to P20.17c15 typechecked, only `declaration uses 'sorry'` warnings, one per theorem), `AdvC2p2.lean` and `AdvC2p2.out` (the adversarial inputs, run with `lake env lean`), `tests-p2.diff` (`git diff` of `Tests/RegexSpec.lean`: the checks as added), `floors.txt` (the counts the floors come from), `runfirst.txt`, `time-before.txt`, `time-after.txt`, `genplan.py` (the first version of this text: the evidence and timing lines were corrected by hand afterwards), `ask-rep2.md`, `Weird2.lean` and `Enum2.lean`/`Enum3.lean` (PR-43).
 - Done when: `epsReachL_sound`, `behindLook_sound` and `epsStep_agree` compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass.
 - Session 343: split (Phase 13 rule 7) into P20.17c15a (`epsReachL_sound`, done) and P20.17c15b (`behindLook_sound` and `epsStep_agree`, waits for Q-59: as printed they lack `hsum` and `hsz`, PR-44); P20.17c15 is done when both are.
+- Session 372: P20.17c15b is done (`behindLook_sound` and `epsStep_agree` proved with `hsum` and `hsz`, A-48); P20.17c15 is `[x]`.
 
 ### P20.17c15a `[x]` A6: `epsReachL_sound` (split from P20.17c15)
 
@@ -25095,7 +25096,7 @@ index 3f1d6d2..274a274 100644
 - Done when: it compiles with P20.17c15's printed statement and an axiom guard; the four commands pass.
 - Session 343: done.
 
-### P20.17c15b `[ ]` A6: `behindLook_sound` and `epsStep_agree` (split from P20.17c15)
+### P20.17c15b `[x]` A6: `behindLook_sound` and `epsStep_agree` (split from P20.17c15)
 
 - Split from P20.17c15 in session 343 (Phase 13 rule 7). The theorems `behindLook_sound` and `epsStep_agree` of P20.17c15's statement block.
 - Session 353: Q-59 answered by A-48 (PR-44 option A): the two statements in P20.17c15's block take `hsum` and `hsz`.

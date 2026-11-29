@@ -7469,3 +7469,123 @@ structure StepOf (nfa : NFA) (input : Input) (k : Nat) (R : List StateID) (th th
     nfa.isCaptureState x = false → ∃ s', (x, s') ∈ th' ∧ s' ≤ k + 1
 
 end Leangrep.RegexAutomata.Util.Determinize
+
+/-! ## `behindLook_sound` and `epsStep_agree` (P20.17c15b): the look facts `next` gives, and the DFA's step from a stored state
+
+`behindLook_sound`: a direct proof by cases on the four looks `behindLook` can hold (`hsum` ties the Unicode half-start
+look to `containsWordUnicode`, so that `hq` gives an ASCII byte, A-48). `epsStep_agree`: a look state `x` of the state's
+ids has its look in `lookNeed` (`State.Ok`) and in `lookSetAny` (`hsum`), `LookOk` says what `lookAfter` holds is what the
+matcher says, and `hng` with `lookAfter_mono` says it is what `lookHave` holds. -/
+
+namespace Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+open Leangrep.RegexSyntax.Hir (LookSet)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+
+theorem behindLook_sound (nfa : NFA) (input : Input) (k : Nat) (hsum : nfa.LookSummary) (hrev : nfa.reverse = false)
+    (hhs : input.haystackStart ≤ k) (hk : k < input.haystack.size)
+    (hq : nfa.lookSetAny.containsWordUnicode = true → input.haystack[k]! < 0x80) :
+    ∀ q l n, nfa.state q = .look l n → (behindLook nfa input.haystack[k]!).contains l = true →
+      nfa.lookMatcher.matches l input.haystack (k + 1) input.haystackStart = true := by
+  intro q l n hq' hb
+  have hl := hsum q l n hq'
+  have hb0 : input.haystack[k]! = input.haystack[k] := by simp [getElem!_pos, hk]
+  have hcu : l = .wordStartHalfUnicode → nfa.lookSetAny.containsWordUnicode = true := by
+    intro h; subst h; simp [LookSet.containsWordUnicode, hl]
+  have hst : input.haystackStart < k + 1 := by omega
+  simp only [behindLook, NFA.isReverse, hrev, contains_ite_ls, contains_insert_dec, contains_empty] at hb
+  unfold LookMatcher.«matches»
+  rw [hb0] at hb hq
+  have hk1 : k + 1 - 1 = k := by omega
+  have hne : (k + 1 == input.haystackStart) = false := by simp; omega
+  cases l <;> simp_all [LookMatcher.isStartLf, LookMatcher.isStartCrlf, LookMatcher.isStart,
+    LookMatcher.isWordStartHalfAscii, LookMatcher.isWordStartHalfUnicode, LookMatcher.getLineTerminator, getElem!_pos]
+  · split at hb <;> simp_all
+  · rw [before_k1 _ _ _ hhs hk hq]; simp_all
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.behindLook_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms behindLook_sound
+
+theorem u32_ne_zero_iff (x : UInt32) : x ≠ 0 ↔ ∃ j, j < 32 ∧ x.toBitVec.getLsbD j = true := by
+  constructor
+  · intro h
+    refine Classical.byContradiction fun hc => ?_
+    apply h
+    apply UInt32.eq_of_toBitVec_eq
+    apply BitVec.eq_of_getLsbD_eq
+    intro j hj
+    have h1 : x.toBitVec.getLsbD j = false := Bool.eq_false_iff.mpr (fun h => hc ⟨j, hj, h⟩)
+    rw [h1]; simp
+  · rintro ⟨j, hj, h⟩ h0
+    subst h0
+    exact absurd h (by simp)
+
+theorem u32_and_ne_zero_iff (x m : UInt32) : x &&& m ≠ 0 ↔ ∃ j, j < 32 ∧ x.toBitVec.getLsbD j = true ∧ m.toBitVec.getLsbD j = true := by
+  rw [u32_ne_zero_iff]
+  simp [UInt32.toBitVec_and, BitVec.getLsbD_and]
+
+theorem u32_sub_inter (a b c m : UInt32) (hm : ∀ j, j < 32 → ∀ k, k < 32 → m.toBitVec.getLsbD j = true → m.toBitVec.getLsbD k = true → j = k)
+    (h : a &&& ~~~b &&& c = 0) (ha : a &&& m ≠ 0) (hc : c &&& m ≠ 0) : b &&& m ≠ 0 := by
+  rw [u32_and_ne_zero_iff] at ha hc ⊢
+  obtain ⟨j, hj, haj, hmj⟩ := ha
+  obtain ⟨k, hk, hck, hmk⟩ := hc
+  have := hm j hj k hk hmj hmk
+  subst this
+  refine ⟨j, hj, ?_, hmj⟩
+  refine Classical.byContradiction fun hb => ?_
+  have hj' : j < 32 := hj
+  have h2 : (a &&& ~~~b &&& c).toBitVec.getLsbD j = true := by
+    simp [UInt32.toBitVec_and, haj, hck, hj]
+    simpa [BitVec.getLsbD_eq_getElem hj'] using hb
+  rw [h] at h2
+  simp at h2
+
+theorem contains_subtract_intersect (a b c : LookSet) (l : RegexSyntax.Hir.Look)
+    (h : ((a.subtract b).intersect c).isEmpty = true) :
+    a.contains l = true → c.contains l = true → b.contains l = true := by
+  simp only [LookSet.subtract, LookSet.intersect, LookSet.isEmpty, LookSet.contains] at *
+  simp only [beq_iff_eq] at h
+  have := u32_sub_inter a.bits b.bits c.bits l.asRepr (by cases l <;> decide) h
+  simpa using this
+
+theorem isEmpty_false_of_contains (s : LookSet) (l : RegexSyntax.Hir.Look) (h : s.contains l = true) :
+    s.isEmpty = false := by
+  simp only [LookSet.isEmpty, LookSet.contains] at *
+  cases hb : s.bits == 0
+  · rfl
+  · simp only [beq_iff_eq] at hb
+    simp [hb] at h
+
+theorem epsStep_agree (nfa : NFA) (input : Input) (k : Nat) (S : State) (x y : StateID)
+    (hS : S.Ok nfa) (hsz : nfa.states.size ≤ StateID.LIMIT) (hsum : nfa.LookSummary) (hlook : LookOk nfa input k S)
+    (hx : x ∈ S.decode.ids)
+    (hng : ((lookAfter nfa S (unitAt input.haystack k)).subtract S.lookHave |>.intersect S.lookNeed).isEmpty = true) :
+    nfa.EpsStepL S.lookHave x y ↔ nfa.EpsStep input.haystack input.haystackStart k x y := by
+  have key : ∀ l n, nfa.state x = .look l n →
+      (S.lookHave.contains l = true ↔ nfa.lookMatcher.matches l input.haystack k input.haystackStart = true) := by
+    intro l n hst
+    obtain ⟨b, ids, hb1, hb2, hb3, hb4, hb5, hb6, hb7⟩ := hS
+    have hdec : S.decode.ids = ids := by
+      have := State.decode_ids_addNfaStateIds b ids hb1 hb2 (fun x hx => Nat.lt_of_lt_of_le (hb3 x hx) hsz)
+      rw [← hb6] at this
+      exact this
+    rw [hdec] at hx
+    have hN : S.lookNeed.contains l = true := (hb7 l).mpr ⟨x, hx, n, hst⟩
+    have hl := hsum x l n hst
+    have hL := hlook (isEmpty_false_of_contains _ l hN) l hl
+    rw [← hL]
+    exact ⟨lookAfter_mono nfa S _ l, fun h => contains_subtract_intersect _ _ _ l hng h hN⟩
+  rw [NFA.epsStep_iff]
+  unfold NFA.EpsStepL
+  cases hst : nfa.state x with
+  | look l next => simp only [key l next hst]
+  | _ => rfl
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.epsStep_agree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms epsStep_agree
+
+end Leangrep.RegexAutomata.Util.Determinize
