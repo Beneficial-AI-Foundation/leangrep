@@ -1,4 +1,5 @@
 import Leangrep.RegexAutomata.Hybrid.Dfa
+import Leangrep.RegexAutomata.Hybrid.Search
 import LeangrepProofs.RegexAutomata.Nfa.Thompson.Compiler
 import LeangrepProofs.RegexAutomata.Util.Determinize
 
@@ -111,5 +112,113 @@ def Cache.Pres (dfa : DFA) (c c' : Cache) : Prop := Cache.Ok dfa c' ∧ c'.progr
 name states with `P`, so do those of `c'`. -/
 def Cache.Keeps (dfa : DFA) (c c' : Cache) : Prop :=
   ∀ P : Util.Determinize.State → Prop, Cache.StartTagged dfa c P → Cache.StartTagged dfa c' P
+
+/-! ## Definitions for the loop tasks P20.17h to P20.17n (session 334) -/
+
+open Leangrep.RegexAutomata (PatternID MatchKind)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkips)
+
+/-- What the forward search must answer (the second conjunct of `DFA.trySearchFwd_spec`): the end of a match that
+starts where the leftmost matches start (when the search is not `earliest`), and a match exists exactly when one is
+returned. -/
+def FwdPost (nfa : NFA) (input : Input) (m : Option HalfMatch) : Prop :=
+  (input.earliest = false → nfa.HalfSpec input m) ∧ (m.isSome = true ↔ ∃ pid s e, nfa.InputMatch input pid s e)
+
+/-- A start state of an unanchored search, whatever the look-behind: the `P` of `Cache.StartTagged` that the loop
+uses (PLAN.md P20.17h; DECISIONS.md A-47, PR-37 option A). -/
+def DFA.UStart (dfa : DFA) (S : State) : Prop :=
+  ∃ st, S = startState0 dfa.nfa dfa.nfa.startUnanchored st
+
+/-- What `DFA.nextState` gives for the state `S` on the byte `b` (the last conjunct of `DFA.nextState_spec`), and
+what a known entry of the table gives (`trans_res`): an ID of the cache, the quit ID for a quit byte, else a state
+`next` makes on some byte of `b`'s class that is no quit byte. -/
+def NextRes (dfa : DFA) (c : Cache) (S : State) (b : UInt8) (j : LazyStateID) : Prop :=
+  Cache.IdOk dfa c j ∧ (dfa.quitset.contains b = true → j.isQuit = true) ∧
+    (dfa.quitset.contains b = false → j.isQuit = false ∧ j.isUnknown = false ∧
+      ∃ b' : UInt8, dfa.classes.get b' = dfa.classes.get b ∧ dfa.quitset.contains b' = false ∧
+        dfa.getCachedState c j = succState dfa.nfa dfa.config.getMatchKind S (.u8 b'))
+
+/-- What the loop keeps from one position to the next: at `k`, in the state `sid` of the cache `c`, with `mat` the
+match recorded so far. The cache is `Cache.Ok` with a search in progress and every start tag meaning an unanchored
+start state; `sid` is a row of the cache that is no sentinel (the dead ID is allowed: an always-anchored NFA's start
+state can be empty). For a valid unanchored input (only then does `Rep` mean anything): unless the byte at `k` is a
+quit byte (the next transition then errors) the state is `Rep` at `k`; and after a match the state is no start
+state, and, with an unanchored prefix, does not hold the prefix's loop state (the match drops it; a start state holds it: the
+jump to the prefilter's next candidate is never taken then, PR-37). -/
+structure FwdInv (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid : LazyStateID) (k : Nat)
+    (mat : Option HalfMatch) : Prop where
+  cache : Cache.Ok dfa c
+  tags : Cache.StartTagged dfa c dfa.UStart
+  prog : c.progress.isSome = true
+  id : Cache.IdOk dfa c sid ∧ (3 ≤ sid.asUsizeUntagged / dfa.stride ∨ sid = dfa.deadId)
+  rep : input.Valid ∧ input.anchored = .no →
+    (k < input.haystack.size → dfa.quitset.contains input.haystack[k]! = false) →
+      ∃ th rs, Rep dfa.nfa input anch k (dfa.getCachedState c sid) mat th rs
+  nostart : input.Valid ∧ input.anchored = .no → mat.isSome = true →
+    ¬ dfa.UStart (dfa.getCachedState c sid)
+  noprefix : input.Valid ∧ input.anchored = .no → anch = false → mat.isSome = true →
+    dfa.nfa.prefixState ∉ (dfa.getCachedState c sid).decode.ids
+
+/-- The state of the loop between the transition at `k` and `fwdAfter`'s action on its tag: `sid` is what the
+transition gave (an ID of the cache that is not unknown), `mat` the match recorded before it. Unless `sid` is the
+quit ID: the state is `Rep` at `k + 1` with the match the transition records (the exclusive end `k`), unless the
+byte at `k + 1` is a quit byte, and a match or a recorded match means no start state and no prefix loop state (as `FwdInv`). -/
+structure FwdMid (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid : LazyStateID) (k : Nat)
+    (mat : Option HalfMatch) : Prop where
+  cache : Cache.Ok dfa c
+  tags : Cache.StartTagged dfa c dfa.UStart
+  prog : c.progress.isSome = true
+  id : Cache.IdOk dfa c sid ∧ sid.isUnknown = false ∧
+    (3 ≤ sid.asUsizeUntagged / dfa.stride ∨ sid = dfa.deadId ∨ sid = dfa.quitId)
+  rep : input.Valid ∧ input.anchored = .no → sid.isQuit = false →
+    (k + 1 < input.haystack.size → dfa.quitset.contains input.haystack[k + 1]! = false) →
+      ∃ th rs, Rep dfa.nfa input anch (k + 1) (dfa.getCachedState c sid)
+        (if sid.isMatch then some (HalfMatch.new (dfa.matchPattern c sid 0) k) else mat) th rs
+  nostart : input.Valid ∧ input.anchored = .no → sid.isQuit = false → (sid.isMatch = true ∨ mat.isSome = true) →
+    ¬ dfa.UStart (dfa.getCachedState c sid)
+  noprefix : input.Valid ∧ input.anchored = .no → sid.isQuit = false → anch = false →
+    (sid.isMatch = true ∨ mat.isSome = true) → dfa.nfa.prefixState ∉ (dfa.getCachedState c sid).decode.ids
+
+/-- What a finished operation leaves of the cache: `Cache.Ok` and every start tag meaning an unanchored start state
+(`Cache.Pres` without the search in progress, which `searchFinish` ends). -/
+def FwdOut (dfa : DFA) (c' : Cache) : Prop := Cache.Ok dfa c' ∧ Cache.StartTagged dfa c' dfa.UStart
+
+/-- What a forward search needs of the DFA and its NFA, whatever the input: they are what the compiler and the
+builder make (the hypotheses of P20.17d to P20.17g, which P20.18 gets from `hcomp` and `hok`). `hpid` says a match
+state that a search reaches names a pattern the DFA has (`DFA.matchPattern` is `ZERO` for one pattern); `hquit`
+that the quit set holds 0x80 to 0xFF when the NFA has a Unicode word look (`buildFromNfa_quit`). -/
+structure FwdNfa (dfa : DFA) : Prop where
+  hdfa : dfa.Wf
+  hwf : dfa.nfa.WF
+  hsz : dfa.nfa.states.size ≤ StateID.LIMIT
+  hpre : dfa.nfa.PrefixShape
+  hsum : dfa.nfa.LookSummary
+  hpl : dfa.nfa.PrefixLooks
+  hbyte : dfa.nfa.ByteSummary
+  hrev : dfa.nfa.reverse = false
+  hkind : dfa.config.getMatchKind = .leftmostFirst
+  hsa : dfa.nfa.StartsAnchored
+  hpid : ∀ (hay : ByteArray) (hs : Nat) (pid : PatternID) (s e : Nat),
+    NFA.AcceptsFrom dfa.nfa hay hs dfa.nfa.startAnchored pid s e → pid.asUsize < dfa.patternLen
+  hquit : dfa.nfa.lookSetAny.containsWordUnicode = true → ∀ b : UInt8, 0x80 ≤ b → dfa.quitset.contains b = true
+
+/-- What the answer's claim needs of the input and the prefilter: the input is valid and unanchored, and the
+prefilter meets `PrefilterSkips` and stays inside the span (P20.18's `hskip`; `prefilter_find_le`). -/
+structure FwdIn (dfa : DFA) (input : Input) (pre : Option Util.Prefilter) : Prop where
+  hv : input.Valid
+  hno : input.anchored = .no
+  hskip : ∀ p, pre = some p → PrefilterSkips p input (dfa.nfa.Starts input)
+  hle : ∀ p, pre = some p → ∀ pos sp, input.start ≤ pos → pos ≤ input.end →
+    p.find input.haystack ⟨pos, input.end⟩ = some sp → sp.start ≤ input.end
+
+/-- `fwdLoop` is right from position `k ≤ input.end`, for every state it can be in there: it leaves the cache
+`FwdOut`, and (for the input `FwdIn` describes) every answer it gives is `FwdPost`. `anch`, `earliest` and `univ` are
+what `findFwdImp` computes. -/
+def FwdLoopOk (dfa : DFA) (input : Input) (anch : Bool) (pre : Option Util.Prefilter) (earliest univ : Bool)
+    (k : Nat) : Prop :=
+  k ≤ input.end → ∀ (c : Cache) (sid : LazyStateID) (mat : Option HalfMatch), FwdInv dfa input anch c sid k mat →
+    FwdOut dfa ((Search.fwdLoop dfa input pre earliest univ k sid mat).runOn c).2 ∧
+      (FwdIn dfa input pre → ∀ m, ((Search.fwdLoop dfa input pre earliest univ k sid mat).runOn c).1 = .ok m →
+        FwdPost dfa.nfa input m)
 
 end Leangrep.RegexAutomata.Hybrid

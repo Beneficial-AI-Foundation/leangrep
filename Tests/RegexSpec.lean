@@ -2779,12 +2779,298 @@ def cacheTests (tests : Array RegexTest) : TestM Unit := do
 
 end dfaCacheDrv
 
+section dfaLoop
+open Nfa.Thompson
+
+/-- `DFA.UStart` in decidable form: the state is the start state of the unanchored NFA start in some configuration. -/
+def uStartB (dfa : Hybrid.DFA) (S : DSt) : Bool :=
+  (List.range Util.Start.Start.len).any fun i => match Util.Start.Start.fromUsize i with
+    | some st => stEq S (startState0T dfa.nfa dfa.nfa.startUnanchored st)
+    | none => false
+
+/-- `FwdPost` in decidable form against the matches `ms` of the spec. -/
+def postB (input : Input) (ms : Array (Nat × Nat × Nat)) (m : Option HalfMatch) : Bool :=
+  (input.earliest || halfOk ms m) && (m.isSome == !ms.isEmpty)
+
+/-- `FwdOut`: `Cache.Ok` and every start tag naming an unanchored start state. -/
+def outB (dfa : Hybrid.DFA) (c : Hybrid.Cache) : Bool :=
+  cacheOkB dfa c == "" && startTaggedB dfa c (uStartB dfa)
+
+/-- `NextRes` in decidable form. -/
+def nextResB (dfa : Hybrid.DFA) (c : Hybrid.Cache) (S : DSt) (b : UInt8) (j : Hybrid.LazyStateID) : Bool :=
+  let quitB := dfa.quitset.contains b
+  idOkB dfa c j && (!quitB || j.isQuit) &&
+    (quitB || (!j.isQuit && !j.isUnknown && (List.range 256).any fun b' =>
+      dfa.classes.get b'.toUInt8 == dfa.classes.get b && !dfa.quitset.contains b'.toUInt8 &&
+        stEq (stOf dfa c j) (succStateT dfa.nfa dfa.config.getMatchKind S (.u8 b'.toUInt8))))
+
+/-- `PrefilterSkips` in decidable form (the first), and whether `find` stays inside the span (the second). -/
+def skipsOkB (pre : Util.Prefilter) (input : Input) (starts : List Nat) : Bool × Bool := Id.run do
+  let mut ok := true
+  let mut inside := true
+  for pos in [input.start:input.end + 1] do
+    match pre.find input.haystack ⟨pos, input.end⟩ with
+    | none => if starts.any (pos ≤ ·) then ok := false
+    | some sp =>
+      if !(pos ≤ sp.start) then ok := false
+      if starts.any fun p => pos ≤ p && p < sp.start then ok := false
+      if sp.start > input.end then inside := false
+  return (ok, inside)
+
+def loopNames : Array String := #["rep_post_dead", "rep_post_some", "nextState_dead", "trans_res", "step_rep",
+  "step_nostart", "compile_matchPids", "scanFwd_spec", "prefilter_find_le", "ustart_fresh", "jump_none",
+  "jump_rep", "final_flag", "eoiFwd_spec", "fwdAfter_spec", "fwdLoop_spec", "fwd_spec", "fwdOut_new",
+  "findFwdImp_spec", "trySearchFwd_inv", "ustart_prefix"]
+def loopFloors : Array Nat := #[2009, 2868, 1495, 3198, 4275, 4275, 1501, 2177, 193, 287, 169, 104, 5684, 1281, 5323, 6807, 2990, 1501, 4503, 4503, 2240]
+
+/-- The thread list of a state at `k`, each with its smallest start (as `repB` builds it). -/
+def thOf (g : PGhost) (S : DSt) (k : Nat) : List (StateID × Nat) :=
+  ((recompT g.nfa S (unitAtT g.input.haystack k)).filter fun q => !isPrefixT g.nfa q && !isCapSt g.nfa q).map
+    fun q => (q, (g.minStart q k).getD 0)
+
+/-- The prefilter's jump at a start-tagged state at `k` (`p0 ≤ k ≤ p0 + 1`: `p0` is where `find` starts), as
+`fwdAfter` and `findFwdImp` take it: `ustart_fresh`, `jump_none`, `jump_rep` (the new state is the same one when no
+look-around can come before the first byte, else the one `prefilterRestart` makes). -/
+def jumpChecks (dfa : Hybrid.DFA) (g : PGhost) (ms : Array (Nat × Nat × Nat)) (pre : Util.Prefilter) (p0 k : Nat)
+    (S : DSt) (tl : Array Tally) (what : String) : Array Tally := Id.run do
+  let mut tl := tl
+  let nfa := dfa.nfa
+  let input := g.input
+  let hay := input.haystack
+  let anch := nfa.isAlwaysStartAnchored
+  if repB g anch k S none none != "" then return tl
+  let th := thOf g S k
+  tl := tl.modify 9 (·.add (th.all fun t => g.path k t.1 k) s!"{what} k={k}")
+  match pre.find hay ⟨p0, input.end⟩ with
+  | none => tl := tl.modify 10 (·.add (postB input ms none) s!"{what} p0={p0} k={k}")
+  | some span =>
+    if k ≤ span.start && span.start ≤ input.end && asciiAtB nfa hay input.haystackStart span.start then
+      let st2 := startOfLBT nfa (Util.Start.Config.fromInputForward (input.setStart span.start)).lookBehind
+      let S2r := startState0T nfa nfa.startUnanchored st2
+      let okSame := !nfa.lookSetPrefixAny.isEmpty || repB g anch span.start S none none == ""
+      let okRestart := repB g anch span.start S2r none none == ""
+      tl := tl.modify 11 (·.add (okSame && okRestart) s!"{what} p0={p0} k={k} span.start={span.start} {repB g anch span.start S2r none none}")
+  return tl
+
+/-- The loop's statements on one search, run by hand a transition at a time (as `dfaRepTrace`), with the real
+`fwdLoop`, `fwdAfter`, `eoiFwd`, `scanFwd`, `findFwdImp` and `trySearchFwd` run at every other position from the
+state the walk is in. -/
+def loopTrace (dfa : Hybrid.DFA) (ms : Array (Nat × Nat × Nat)) (input : Input) (tl : Array Tally) (what : String) :
+    Array Tally := Id.run do
+  let mut tl := tl
+  let nfa := dfa.nfa
+  let kind := dfa.config.getMatchKind
+  let hay := input.haystack
+  let pre := dfa.config.getPrefilter
+  let g := PGhost.new nfa input
+  let anch := nfa.isAlwaysStartAnchored
+  let univ := nfa.lookSetPrefixAny.isEmpty
+  let starts := ms.toList.map (·.2.1)
+  let (skOk, inside) := match pre with
+    | none => (true, true)
+    | some p => skipsOkB p input starts
+  let claim := skOk && inside
+  let cache0 := Hybrid.Cache.new dfa
+  tl := tl.modify 17 (·.add (outB dfa cache0) what)
+  tl := tl.modify 6 (·.add (g.ms.all fun (pid, _, _) => decide (pid < dfa.patternLen)) what)
+  if let some p := pre then
+    tl := tl.modify 8 (·.add ((List.range' input.start (input.end + 1 - input.start)).all fun pos =>
+      match p.find hay ⟨pos, input.end⟩ with
+      | some sp => decide (sp.start ≤ input.end)
+      | none => true) what)
+  -- the entry points, on a new cache and on one an earlier search used
+  if input.start ≤ input.end then
+    let cUsed := ((dfa.trySearchFwd (Input.new "ab a\nb".toUTF8)).runOn cache0).2
+    for (cn, c) in [("new", cache0), ("used", cUsed)] do
+      for early in [false, true] do
+        if cn == "used" && early then continue
+        let inp := input.setEarliest early
+        let (r1, c1) := (Hybrid.Search.findFwdImp dfa input pre early).runOn c
+        tl := tl.modify 18 (·.add (outB dfa c1 && (match r1 with
+          | .ok m => !claim || postB inp ms m
+          | .error _ => true)) s!"{what} {cn} early={early}")
+        let (r2, c2) := (dfa.trySearchFwd inp).runOn c
+        tl := tl.modify 19 (·.add (outB dfa c2 && (match r2 with
+          | .ok m => !claim || postB inp ms m
+          | .error _ => true)) s!"{what} {cn} early={early}")
+  -- the walk
+  let (r0, c0) := (dfa.startStateForward input).runOn cache0
+  let .ok sid0 := r0 | return tl
+  let mut cache := ((Hybrid.Cache.searchStart input.start).run c0).2
+  let mut sid := sid0
+  let mut mat : Option HalfMatch := none
+  let mut rs : Option Nat := none
+  let mut k := input.start
+  let mut fin := false
+  let (rd, cd) := (dfa.nextState dfa.deadId (hay[input.start]?.getD 0)).runOn cache
+  tl := tl.modify 2 (·.add ((match rd with | .ok j => j == dfa.deadId | .error _ => false) &&
+    cd.trans == cache.trans && cd.states.size == cache.states.size) what)
+  if let some p := pre then
+    if skOk && uStartB dfa (stOf dfa cache sid) then
+      tl := jumpChecks dfa g ms p input.start input.start (stOf dfa cache sid) tl s!"{what} first"
+  while !fin do
+    let S := stOf dfa cache sid
+    let quitHere := decide (k < hay.size) && dfa.quitset.contains hay[k]!
+    let heavy := (k - input.start) % 2 == 0
+    let repE := if quitHere then "" else repB g anch k S mat rs
+    let invOk := repE == "" && idOkB dfa cache sid &&
+      (decide (3 ≤ sid.asUsizeUntagged / dfa.stride) || sid == dfa.deadId) &&
+      (!mat.isSome || !uStartB dfa S) && cache.progress.isSome && (!heavy || outB dfa cache) &&
+      (anch || !mat.isSome || !(S.iterNfaStateIds.toList.contains (prefixStateT nfa)))
+    if !invOk then
+      tl := tl.modify 4 (·.add false s!"{what} k={k} the invariant is not met: {repE}")
+      fin := true; continue
+    -- ustart_prefix: an unanchored start state holds the prefix's loop state
+    if !anch && uStartB dfa S then
+      tl := tl.modify 20 (·.add (S.iterNfaStateIds.toList.contains (prefixStateT nfa)) s!"{what} k={k}")
+    -- the exits that need no transition
+    if stEq S Util.Determinize.State.dead && repE == "" && !quitHere then
+      tl := tl.modify 0 (·.add (postB input ms mat) s!"{what} k={k}")
+    if mat.isSome && repE == "" then
+      tl := tl.modify 1 (·.add (!ms.isEmpty) s!"{what} k={k}")
+    -- final_flag
+    if !quitHere && repE == "" then
+      let first? := (thOf g S k).find? fun t => isMatchSt nfa t.1
+      let T := succStateT nfa kind S (unitAtT hay k)
+      let okF := T.isMatch == first?.isSome && (match first? with
+        | some t => match nfa.state t.1 with
+          | .match pid => (T.matchPattern 0).asUsize == pid.asUsize
+          | _ => true
+        | none => true)
+      let mates := if k < hay.size then (classMates dfa hay[k]!).filter (fun b' => byteEquivB nfa b' hay[k]!) else []
+      let okM := mates.all fun b' => (succStateT nfa kind S (.u8 b')).isMatch == first?.isSome
+      tl := tl.modify 12 (·.add (okF && okM) s!"{what} k={k}")
+    -- fwdLoop_spec (and fwd_spec at the start): the real loop from here
+    if heavy then
+      for early in [false, true] do
+        let inp := input.setEarliest early
+        let (rl, cl) := (Hybrid.Search.fwdLoop dfa input pre early univ k sid mat).runOn cache
+        let okL := outB dfa cl && (match rl with
+          | .ok m => !claim || postB inp ms m
+          | .error _ => true)
+        tl := tl.modify 15 (·.add okL s!"{what} k={k} early={early}")
+        if k == input.start then tl := tl.modify 16 (·.add okL s!"{what} early={early}")
+    if k ≥ input.end then
+      let (re, ce) := (Hybrid.Search.eoiFwd dfa input sid mat).runOn cache
+      tl := tl.modify 13 (·.add (presOkB dfa cache ce == "" && keepsB dfa cache ce && (match re with
+        | .ok x => postB input ms x.2
+        | .error _ => true)) s!"{what} eoi")
+      fin := true; continue
+    -- scanFwd_spec
+    if !sid.isTagged then
+      let r := Hybrid.Search.scanFwd dfa cache hay input.end k sid
+      let S1 := stOf dfa cache r.prev
+      let q1 := decide (r.pos < hay.size) && dfa.quitset.contains hay[r.pos]!
+      let repS := if q1 then "" else repB g anch r.pos S1 mat rs
+      let okS := decide (k ≤ r.pos) && decide (r.pos ≤ input.end) && repS == "" &&
+        (if !r.stopped then r.pos == input.end && r.next == r.prev
+         else decide (r.pos < input.end) && !r.prev.isTagged && r.next.isTagged &&
+           (decide (3 ≤ r.prev.asUsizeUntagged / dfa.stride) && idOkB dfa cache r.prev) &&
+           (r.next.isUnknown || nextResB dfa cache S1 hay[r.pos]! r.next))
+      tl := tl.modify 7 (·.add okS s!"{what} k={k} {repS}")
+    let b := hay[k]!
+    let (r, c1) := (dfa.nextState sid b).runOn cache
+    let .ok j := r | fin := true; continue
+    if decide (3 ≤ sid.asUsizeUntagged / dfa.stride) then
+      let ent := c1.trans[sid.asUsizeUntagged + (dfa.classes.get b).toNat]!
+      tl := tl.modify 3 (·.add (ent.isUnknown || nextResB dfa c1 S b ent) s!"{what} k={k}")
+    let nr := nextResB dfa c1 S b j
+    let mut mat' := mat
+    let mut rs' := rs
+    if j.isMatch then
+      mat' := some (HalfMatch.new (dfa.matchPattern c1 j 0) k)
+      rs' := ((thOf g S k).find? fun t => isMatchSt nfa t.1).map (·.2)
+    let S' := stOf dfa c1 j
+    let q1 := decide (k + 1 < hay.size) && dfa.quitset.contains hay[k + 1]!
+    let repE' := if quitHere || q1 || j.isQuit then "" else repB g anch (k + 1) S' mat' rs'
+    if !quitHere && !q1 then
+      tl := tl.modify 4 (·.add (nr && repE' == "") s!"{what} k={k} {repE'}")
+      tl := tl.modify 5 (·.add ((!(j.isMatch || mat.isSome) || !uStartB dfa S') &&
+        (anch || !(j.isMatch || mat.isSome) || !(S'.iterNfaStateIds.toList.contains (prefixStateT nfa)))) s!"{what} k={k}")
+    -- fwdAfter_spec: the real `fwdAfter` from the state the transition gave
+    let midOk := nr && idOkB dfa c1 j && !j.isUnknown && repE' == "" &&
+      (decide (3 ≤ j.asUsizeUntagged / dfa.stride) || j == dfa.deadId || j == dfa.quitId) &&
+      (!(j.isMatch || mat.isSome) || j.isQuit || !uStartB dfa S') && (!heavy || outB dfa c1) &&
+      (anch || !(j.isMatch || mat.isSome) || j.isQuit || !(S'.iterNfaStateIds.toList.contains (prefixStateT nfa)))
+    if heavy && midOk then
+      if h : k < input.end then
+        for early in [false, true] do
+          let inp := input.setEarliest early
+          let (ra, ca) := (Hybrid.Search.fwdAfter dfa input pre early univ k j mat h).runOn c1
+          tl := tl.modify 14 (·.add (outB dfa ca && (match ra with
+            | .ok m => !claim || postB inp ms m
+            | .error _ => true)) s!"{what} k={k} early={early}")
+    -- the jump, at a start-tagged state
+    if let some p := pre then
+      if skOk && j.isStart && mat.isNone && !j.isQuit && repE' == "" then
+        tl := jumpChecks dfa g ms p k (k + 1) S' tl s!"{what} k={k}"
+    if j.isQuit then fin := true; continue
+    mat := mat'; rs := rs'
+    cache := c1; sid := j; k := k + 1
+  return tl
+
+/-- Random cases: a pattern (half of them behind `\A`), a haystack and a byte-set prefilter, with every start state
+tagged (`specializeStartStates`), so that the prefilter's jump is taken. -/
+def loopRandom (n : Nat) (tl : Array Tally) : Array Tally := Id.run do
+  let mut tl := tl
+  let mut st := 12345
+  for _ in [0:n] do
+    let (st1, pat0) := genPat st 3
+    let (st2, h) := genHay st1
+    let (st3, a) := rnd st2 3
+    let (st4, m) := rnd st3 64
+    st := st4
+    let pat := if a == 0 then "\\A(?:" ++ pat0 ++ ")" else pat0
+    let bs := [97, 98, 10, 32, 95, 0xC3].zip (List.range 6) |>.filter (fun (_, i) => (m / (2 ^ i)) % 2 == 1) |>.map (·.1)
+    let pf : Util.Prefilter := { pre := .byteSet (ByteArray.mk ((List.range 256).map fun i =>
+      if bs.contains i.toUInt8 then (1 : UInt8) else 0).toArray), isFast := true, maxNeedleLen := 1 }
+    let cfg : Hybrid.Config := { pre := some (some pf), specializeStartStates := some true }
+    let .ok dfa := ((Hybrid.Builder.new.configure cfg).syntax { utf8 := false }
+        |>.thompson' { utf8 := some false }).buildMany #[pat] | continue
+    let b := Meta.Regex.builder |>.configure { matchKind := .leftmostFirst, utf8Empty := false, hybrid := true }
+      |>.syntax { utf8 := false }
+    let hirsE : Except String (Array Hir) := #[pat].mapM fun p => do
+      let ast ← (RegexSyntax.Ast.parse b.ast p).mapError (fun _ => "parse")
+      (b.hir.build.translate p ast).mapError (fun _ => "translate")
+    let .ok hirs := hirsE | continue
+    let input := Input.new h
+    let ms := specMatches {} hirs input
+    tl := loopTrace dfa ms input tl s!"random {repr pat} {repr h.toList} pre={bs}"
+  return tl
+
+/-- The checks of P20.17h to P20.17o. -/
+def loopTests (tests : Array RegexTest) : TestM Unit := do
+  let mut tl : Array Tally := Array.replicate loopNames.size {}
+  let mut idx := 0
+  for t in tests do
+    if t.matchKind != .leftmostFirst || t.searchKind == .overlapping || t.haystack.size > 8 then continue
+    idx := idx + 1
+    if idx % 4 != 0 then continue
+    let some hirs := hirsOf t | continue
+    let b := Meta.Regex.builder
+      |>.configure { matchKind := .leftmostFirst, utf8Empty := false, lineTerminator := t.lineTerminator, hybrid := true }
+      |>.syntax { caseInsensitive := t.caseInsensitive, unicode := t.unicode, utf8 := t.utf8, lineTerminator := t.lineTerminator }
+    let .ok re := b.buildMany t.regexes | continue
+    let .core core := re.strat | continue
+    let some h := core.hybrid | continue
+    let input0 := createInput t
+    if input0.anchored != .no || !(input0.start ≤ input0.end && input0.end ≤ t.haystack.size) then continue
+    let lm := ({} : LookMatcher).setLineTerminator t.lineTerminator
+    for inp in [input0, { input0 with haystackStart := input0.start }] do
+      tl := loopTrace h.forward (specMatches lm hirs inp) inp tl s!"{t.fullName} {repr t.regexes} hs={inp.haystackStart}"
+  tl := loopRandom 120 tl
+  for i in [0:loopNames.size] do
+    report loopNames[i]! (tl[i]?.getD {}) (loopFloors[i]?.getD 0)
+
+end dfaLoop
+
 def run : TestM Unit := do
   let tests ← corpus
   halfNofailTests tests
   pikeInvTests tests
   dfaTests tests
   cacheTests tests
+  loopTests tests
   engineTests tests
   wfTests tests
   matcherTests
