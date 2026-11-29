@@ -23553,7 +23553,7 @@ index 3f1d6d2..879b19b 100644
 - **Evidence**: The statements were typechecked with `.lake/p20/P20.13/mkstmts.py` (it extracts every ```lean block of P20.13b to P20.13t from this file in order, dedents it, wraps it in the module's imports, `namespace` and `open` lines, and writes `.lake/p20/P20.13/Stmts.lean`; `lake env lean` on it prints only `declaration uses 'sorry'` warnings: `Stmts.out`).
 - Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard (a definition or structure printed above is in its module as printed: `verify-printed.py`); the four commands pass.
 
-### P20.13t `[~]` A1: `compileStarts`: the prefix, the patterns, the start states
+### P20.13t `[x]` A1: `compileStarts`: the prefix, the patterns, the start states
 
 - Split from P20.13 (its item 3) in session 287. Depends on: P20.13g, P20.13r, P20.13s, P20.3 (`props_sound`).
 - **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
@@ -23625,6 +23625,7 @@ index 3f1d6d2..879b19b 100644
 - **Evidence**: The statements were typechecked with `.lake/p20/P20.13/mkstmts.py` (it extracts every ```lean block of P20.13b to P20.13t from this file in order, dedents it, wraps it in the module's imports, `namespace` and `open` lines, and writes `.lake/p20/P20.13/Stmts.lean`; `lake env lean` on it prints only `declaration uses 'sorry'` warnings: `Stmts.out`).
 - Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard (a definition or structure printed above is in its module as printed: `verify-printed.py`); the four commands pass.
 - Session 360: split (Phase 13 rule 7) into P20.13t1 (`Builder.addSpec_size`, done), P20.13t2 (the goto-chain invariant), P20.13t3 (`compileStarts_spec`) and P20.13t4 (`compileStarts_size`, `compileStarts_patterns`: waits for Q-62), below; P20.13t is done when all four are.
+- Session 368: P20.13t4 is done, so P20.13t is done (`Compiler.compileStarts_size` and `Compiler.compileStarts_patterns`, `Compiler.lean`).
 
 ### P20.13t1 `[x]` A1: `Builder.addSpec_size` (split from P20.13t)
 
@@ -23804,12 +23805,13 @@ index 3f1d6d2..879b19b 100644
 - Done when: `compileStarts_spec` compiles as printed with an axiom guard; the four commands pass; then P20.13t3's marker becomes `[x]`.
 - Session 367: done (`Compiler.compileStarts_spec` and its helpers at the end of `Compiler.lean`, section "P20.13t3c").
 
-### P20.13t4 `[ ]` A1: `compileStarts_size` and `compileStarts_patterns` (split from P20.13t)
+### P20.13t4 `[x]` A1: `compileStarts_size` and `compileStarts_patterns` (split from P20.13t)
 
 - Split from P20.13t in session 360 (Phase 13 rule 7). Depends on: P20.13t1, P20.13r2. The theorems `Compiler.compileStarts_size` and `Compiler.compileStarts_patterns` of P20.13t's statement block, at the end of `Compiler.lean`, as printed there **or, if Q-62 is answered B, as the user's answer prints them** (DECISIONS.md PR-47).
 - Session 363: Q-62 answered by A-49 (PR-47 option B): the two theorems take `hwf`, `hrevc` and `hrev`; their proof is session 357's forward framework with the size and pattern-count relations.
 - **How.** The statements are PR-47's option B (A-49): P20.13t's block prints them with `hwf`, `hrevc` and `hrev : b0.reverse = false` added, and session 357's forward framework proves them with the size and pattern-count relations. `Builder.RT` and the combinators of `PresBy P` are generic; state `SizeW s s' := s.states.size ≤ StateID.LIMIT → s'.states.size ≤ StateID.LIMIT` and `PatW s s' := s.startPatterns.size ≤ PatternID.LIMIT → s'.startPatterns.size ≤ PatternID.LIMIT`, both reflexive and transitive (`RT`), and each fragment function's lemma is the unfolding of its `_pre` lemma of session 357 with `SizeW`/`PatW` (the `pres` tactic's leaf list gets the new leaves: `Builder.addSpec_size` (P20.13t1) for every adder, `patch_ok` for `patch`, and for `PatW` that every adder, `patch`, `finishPattern` and the fragment functions keep `startPatterns`, which `Pres` already says through `Builder.Pre`; `compileStarts_patterns` needs `PatW` only of `startPattern`, whose `PatternID.new` check is `PatternID.new_eq`'s). `compileStarts`: `setSizeLimit` keeps `states`, the prefix and `cAltIter (exprs.map compilePattern)`, `patch`. A cheaper route for `compileStarts_patterns`: `Builder.Pre` already gives `startPatterns` unchanged across every fragment (`c_pre`, `cCap_pre`), so only `compilePattern`'s `startPattern` and `cAltIter` over the members need an induction on the members run so far.
 - Done when: the two theorems compile with an axiom guard each (as printed, or as the answer to Q-62 prints them); `verify-printed.py` finds them; the four commands pass; then P20.13t's marker becomes `[x]` once P20.13t1 to P20.13t4 are `[x]`.
+- Session 368: done (`Compiler.compileStarts_size` and `Compiler.compileStarts_patterns` at the end of `Compiler.lean`; `Builder.SizeW`, `Builder.PatW` with `Builder.Leaves.size`/`Leaves.pat` at the end of `Builder.lean`, as instances of the P20.13t3b framework).
 
 ### P20.14 `[ ]` A1, the closing task: `compile_spec`
 

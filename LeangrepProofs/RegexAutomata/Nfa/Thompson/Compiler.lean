@@ -10217,4 +10217,75 @@ theorem Compiler.compileStarts_spec (comp : Compiler) (exprs : Array Hir)
 #guard_msgs in
 #print axioms Compiler.compileStarts_spec
 
+-- ===== P20.13t4: `compileStarts_size` and `compileStarts_patterns` =====
+
+theorem Compiler.CLeaves.size : Compiler.CLeaves Builder.SizeW where
+  toLeaves := Builder.Leaves.size
+  isReverse := by
+    intro s a s' h
+    rw [Compiler.isReverse_run] at h
+    injection h with h; injection h with _ h2
+    rw [← h2]; exact Builder.SizeW.refl _
+  revBranch := by
+    intro α A B hB s a s' h hs
+    rw [Compiler.bind_ok] at h
+    obtain ⟨b, s1, h1, h2⟩ := h
+    rw [Compiler.isReverse_run] at h1
+    injection h1 with h1; injection h1 with hb h1'
+    have hb' : b = false := by rw [← hb]; exact hs
+    subst hb'
+    subst h1'
+    simpa using hB s a s' h2 hs
+
+theorem Compiler.CLeaves.pat : Compiler.CLeaves Builder.PatW where
+  toLeaves := Builder.Leaves.pat
+  isReverse := by
+    intro s a s' h
+    rw [Compiler.isReverse_run] at h
+    injection h with h; injection h with _ h2
+    rw [← h2]; exact Builder.PatW.refl _
+  revBranch := by
+    intro α A B hB s a s' h hs
+    rw [Compiler.bind_ok] at h
+    obtain ⟨b, s1, h1, h2⟩ := h
+    rw [Compiler.isReverse_run] at h1
+    injection h1 with h1; injection h1 with hb h1'
+    have hb' : b = false := by rw [← hb]; exact hs
+    subst hb'
+    subst h1'
+    simpa using hB s a s' h2 hs
+
+/-- A `compileStarts` that succeeds from a builder of at most `StateID.LIMIT` states leaves one of at most
+`StateID.LIMIT`: every state it pushes goes through `Builder.add`. `compile` (P20.13r) runs it from the cleared
+builder (no states), so the builder it hands to `Builder.build` meets `hsz` of `build_shape` (P20.13p) and
+`build_spec` (P20.13q): this is where PR-35's bound is discharged. -/
+theorem Compiler.compileStarts_size (comp : Compiler) (exprs : Array Hir)
+    (hwf : ∀ h ∈ exprs.toList, h.WF) (hrevc : comp.config.getReverse = false)
+    {b0 b : Builder} {a u : StateID} (hrev : b0.reverse = false)
+    (hb0 : b0.states.size ≤ StateID.LIMIT) (h : comp.compileStarts exprs b0 = .ok ((a, u), b)) :
+    b.states.size ≤ StateID.LIMIT := by
+  exact (Compiler.compileStarts_G Compiler.CLeaves.size comp hrevc exprs hwf b0 (a, u) b h hrev).1 hb0
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.compileStarts_size' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms Compiler.compileStarts_size
+
+/-- A `compileStarts` that succeeds from a builder of at most `PatternID.LIMIT` start patterns leaves one of at most
+`PatternID.LIMIT`: every start pattern it pushes goes through `Builder.startPattern`, which checks `PatternID.new` first
+(PR-41). -/
+theorem Compiler.compileStarts_patterns (comp : Compiler) (exprs : Array Hir)
+    (hwf : ∀ h ∈ exprs.toList, h.WF) (hrevc : comp.config.getReverse = false)
+    {b0 b : Builder} {a u : StateID} (hrev : b0.reverse = false)
+    (hb0 : b0.startPatterns.size ≤ PatternID.LIMIT) (h : comp.compileStarts exprs b0 = .ok ((a, u), b)) :
+    b.startPatterns.size ≤ PatternID.LIMIT := by
+  exact (Compiler.compileStarts_G Compiler.CLeaves.pat comp hrevc exprs hwf b0 (a, u) b h hrev).1 hb0
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.compileStarts_patterns' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms Compiler.compileStarts_patterns
+
 end Leangrep.RegexAutomata.Nfa.Thompson

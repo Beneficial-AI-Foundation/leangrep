@@ -4004,4 +4004,238 @@ theorem Leaves.utf : Leaves UtfF where
 
 end Builder
 
+-- ===== P20.13t4: the size and pattern-count relations (instances of `Builder.Leaves`) =====
+
+/-- A successful `PatternID.new n` means `n + 1 ≤ PatternID.LIMIT` (`PatternID.LIMIT = PatternID.MAX + 1`). -/
+theorem _root_.Leangrep.RegexAutomata.PatternID.new_le {n : Nat} {pid : PatternID}
+    (h : PatternID.new n = .ok pid) : n + 1 ≤ PatternID.LIMIT := by
+  unfold PatternID.new at h
+  split at h
+  · rename_i i hi
+    unfold SmallIndex.new at hi
+    split at hi
+    · rename_i hle
+      show n + 1 ≤ SmallIndex.MAX.val.toNat + 1
+      omega
+    · cases hi
+  · cases h
+
+namespace Builder
+
+/-- A run from a forward builder keeps the direction, and a builder of at most `StateID.LIMIT` states stays so.
+(`reverse = false` is in the relation, as in `UtfF`, so that `Compiler.CLeaves`' `revBranch` holds.) -/
+def SizeW (s s' : Builder) : Prop :=
+  s.reverse = false → (s.states.size ≤ StateID.LIMIT → s'.states.size ≤ StateID.LIMIT) ∧ s'.reverse = false
+
+/-- A run from a forward builder keeps the direction, and a builder of at most `PatternID.LIMIT` start patterns
+stays so. -/
+def PatW (s s' : Builder) : Prop :=
+  s.reverse = false →
+    (s.startPatterns.size ≤ PatternID.LIMIT → s'.startPatterns.size ≤ PatternID.LIMIT) ∧ s'.reverse = false
+
+theorem SizeW.refl (s : Builder) : SizeW s s := fun hs => ⟨fun h => h, hs⟩
+
+theorem SizeW.trans {a b c : Builder} (h1 : SizeW a b) (h2 : SizeW b c) : SizeW a c := fun ha =>
+  ⟨fun h => (h2 (h1 ha).2).1 ((h1 ha).1 h), (h2 (h1 ha).2).2⟩
+
+theorem RT_SizeW : RT SizeW := ⟨SizeW.refl, SizeW.trans⟩
+
+theorem PatW.refl (s : Builder) : PatW s s := fun hs => ⟨fun h => h, hs⟩
+
+theorem PatW.trans {a b c : Builder} (h1 : PatW a b) (h2 : PatW b c) : PatW a c := fun ha =>
+  ⟨fun h => (h2 (h1 ha).2).1 ((h1 ha).1 h), (h2 (h1 ha).2).2⟩
+
+theorem RT_PatW : RT PatW := ⟨PatW.refl, PatW.trans⟩
+
+/-- A step that leaves `states` and `reverse` as they were. -/
+theorem SizeW.of {s s' : Builder} (h1 : s'.states.size = s.states.size) (h2 : s'.reverse = s.reverse) :
+    SizeW s s' :=
+  fun hs => ⟨fun h => h1 ▸ h, h2.trans hs⟩
+
+/-- A step that leaves `startPatterns` and `reverse` as they were. -/
+theorem PatW.of {s s' : Builder} (h1 : s'.startPatterns.size = s.startPatterns.size)
+    (h2 : s'.reverse = s.reverse) : PatW s s' :=
+  fun hs => ⟨fun h => h1 ▸ h, h2.trans hs⟩
+
+theorem addSpec_sizeW {st : Builder.State} : PresBy SizeW (addSpec st) := by
+  intro s id s' h
+  have h1 := Builder.addSpec_size h
+  have h2 := (Builder.addSpec_ok h).2.2.1
+  exact fun hs => ⟨fun _ => h1, h2.trans hs⟩
+
+theorem addSpec_patW {st : Builder.State} : PresBy PatW (addSpec st) := by
+  intro s id s' h
+  unfold addSpec at h
+  simp only [Bind.bind, Except.bind, pure, Except.pure] at h
+  split at h
+  · split at h <;> first
+      | (cases h; done)
+      | (injection h with h; injection h with _ h2; subst h2; exact PatW.of rfl rfl)
+  · cases h
+
+theorem patch_sizeW (f t : StateID) : PresBy SizeW (Builder.patch f t) := by
+  intro s a s2 h
+  unfold Builder.patch at h
+  dsimp only at h
+  split at h
+  all_goals simp only [Bind.bind, Except.bind, pure, Except.pure] at h
+  all_goals (repeat' (split at h))
+  all_goals first
+    | (cases h; done)
+    | (injection h with h; injection h with _ h2; rw [← h2]; exact SizeW.of (by simp) rfl)
+
+theorem patch_patW (f t : StateID) : PresBy PatW (Builder.patch f t) := by
+  intro s a s2 h
+  unfold Builder.patch at h
+  dsimp only at h
+  split at h
+  all_goals simp only [Bind.bind, Except.bind, pure, Except.pure] at h
+  all_goals (repeat' (split at h))
+  all_goals first
+    | (cases h; done)
+    | (injection h with h; injection h with _ h2; rw [← h2]; exact PatW.of rfl rfl)
+
+theorem addCaptureStart_sizeW (next : StateID) (gi : UInt32) (name : Option String) :
+    PresBy SizeW (Builder.addCaptureStart next gi name) := by
+  intro s id s' h
+  unfold Builder.addCaptureStart at h
+  simp only [Bind.bind, Except.bind, pure, Except.pure] at h
+  split at h <;> (repeat' split at h) <;>
+    first
+      | (cases h; done)
+      | (have h2 := addSpec_sizeW (st := _) _ _ _ h
+         exact SizeW.trans (SizeW.of rfl rfl) h2)
+
+theorem addCaptureEnd_sizeW (next : StateID) (gi : UInt32) :
+    PresBy SizeW (Builder.addCaptureEnd next gi) := by
+  intro s id s' h
+  unfold Builder.addCaptureEnd at h
+  simp only [Bind.bind, Except.bind, pure, Except.pure] at h
+  split at h <;> (repeat' split at h) <;>
+    first
+      | (cases h; done)
+      | (have h2 := addSpec_sizeW (st := _) _ _ _ h
+         exact SizeW.trans (SizeW.of rfl rfl) h2)
+
+theorem addCaptureStart_patW (next : StateID) (gi : UInt32) (name : Option String) :
+    PresBy PatW (Builder.addCaptureStart next gi name) := by
+  intro s id s' h
+  unfold Builder.addCaptureStart at h
+  simp only [Bind.bind, Except.bind, pure, Except.pure] at h
+  split at h <;> (repeat' split at h) <;>
+    first
+      | (cases h; done)
+      | (have h2 := addSpec_patW (st := _) _ _ _ h
+         exact PatW.trans (PatW.of rfl rfl) h2)
+
+theorem addCaptureEnd_patW (next : StateID) (gi : UInt32) :
+    PresBy PatW (Builder.addCaptureEnd next gi) := by
+  intro s id s' h
+  unfold Builder.addCaptureEnd at h
+  simp only [Bind.bind, Except.bind, pure, Except.pure] at h
+  split at h <;> (repeat' split at h) <;>
+    first
+      | (cases h; done)
+      | (have h2 := addSpec_patW (st := _) _ _ _ h
+         exact PatW.trans (PatW.of rfl rfl) h2)
+
+theorem startPattern_sizeW : PresBy SizeW Builder.startPattern := by
+  intro s pid s' h
+  unfold Builder.startPattern at h
+  simp only [Bind.bind, Except.bind, pure, Except.pure] at h
+  split at h <;> (repeat' split at h) <;>
+    first
+      | (cases h; done)
+      | (injection h with h; injection h with _ h2; rw [← h2]; exact SizeW.of rfl rfl)
+
+/-- `startPattern` checks `PatternID.new self.startPatterns.size` before it pushes, so a success leaves at most
+`PatternID.LIMIT` start patterns (PR-41). -/
+theorem startPattern_patW : PresBy PatW Builder.startPattern := by
+  intro s pid s' h
+  unfold Builder.startPattern at h
+  simp only [Bind.bind, Except.bind, pure, Except.pure] at h
+  split at h <;> (repeat' split at h) <;>
+    first
+      | (cases h; done)
+      | (rename_i hb; simp [throw, throwThe, MonadExceptOf.throw] at hb; done)
+      | (rename_i hp
+         injection h with h; injection h with _ h2; rw [← h2]
+         exact fun hs => ⟨fun _ => by simpa using PatternID.new_le hp, hs⟩)
+
+theorem finishPattern_sizeW (x : StateID) : PresBy SizeW (Builder.finishPattern x) := by
+  intro s pid s' h
+  unfold Builder.finishPattern at h
+  simp only [pure, Except.pure] at h
+  injection h with h; injection h with _ h2; rw [← h2]; exact SizeW.of rfl rfl
+
+theorem finishPattern_patW (x : StateID) : PresBy PatW (Builder.finishPattern x) := by
+  intro s pid s' h
+  unfold Builder.finishPattern at h
+  simp only [pure, Except.pure] at h
+  injection h with h; injection h with _ h2; rw [← h2]; exact PatW.of (by simp) rfl
+
+theorem addMatch_sizeW : PresBy SizeW Builder.addMatch := by
+  intro s m s' h
+  have e : Builder.addMatch s = addSpec (.match s.currentPatternId) s := rfl
+  rw [e] at h
+  exact addSpec_sizeW s m s' h
+
+theorem addMatch_patW : PresBy PatW Builder.addMatch := by
+  intro s m s' h
+  have e : Builder.addMatch s = addSpec (.match s.currentPatternId) s := rfl
+  rw [e] at h
+  exact addSpec_patW s m s' h
+
+theorem setSizeLimit_sizeW (l : Option Nat) : PresBy SizeW (Builder.setSizeLimit l) := by
+  intro s w s' h
+  unfold Builder.setSizeLimit at h
+  simp only [Bind.bind, Except.bind, pure, Except.pure] at h
+  split at h
+  · cases h
+  · injection h with h; injection h with _ h2; rw [← h2]; exact SizeW.of rfl rfl
+
+theorem setSizeLimit_patW (l : Option Nat) : PresBy PatW (Builder.setSizeLimit l) := by
+  intro s w s' h
+  unfold Builder.setSizeLimit at h
+  simp only [Bind.bind, Except.bind, pure, Except.pure] at h
+  split at h
+  · cases h
+  · injection h with h; injection h with _ h2; rw [← h2]; exact PatW.of rfl rfl
+
+theorem Leaves.size : Leaves SizeW where
+  rt := RT_SizeW
+  addEmpty := addSpec_sizeW
+  addFail := addSpec_sizeW
+  addRange _ := addSpec_sizeW
+  addLook _ _ := addSpec_sizeW
+  addUnion _ := addSpec_sizeW
+  addUnionReverse _ := addSpec_sizeW
+  addSparse _ := addSpec_sizeW
+  addCaptureStart := addCaptureStart_sizeW
+  addCaptureEnd := addCaptureEnd_sizeW
+  patch := patch_sizeW
+  startPattern := startPattern_sizeW
+  finishPattern := finishPattern_sizeW
+  addMatch := addMatch_sizeW
+  setSizeLimit := setSizeLimit_sizeW
+
+theorem Leaves.pat : Leaves PatW where
+  rt := RT_PatW
+  addEmpty := addSpec_patW
+  addFail := addSpec_patW
+  addRange _ := addSpec_patW
+  addLook _ _ := addSpec_patW
+  addUnion _ := addSpec_patW
+  addUnionReverse _ := addSpec_patW
+  addSparse _ := addSpec_patW
+  addCaptureStart := addCaptureStart_patW
+  addCaptureEnd := addCaptureEnd_patW
+  patch := patch_patW
+  startPattern := startPattern_patW
+  finishPattern := finishPattern_patW
+  addMatch := addMatch_patW
+  setSizeLimit := setSizeLimit_patW
+
+end Builder
+
 end Leangrep.RegexAutomata.Nfa.Thompson
