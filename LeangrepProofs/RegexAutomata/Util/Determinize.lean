@@ -7379,4 +7379,30 @@ theorem next_class (nfa : NFA) (kind : MatchKind) (S : State) (a b : UInt8) (hwf
 #guard_msgs in
 #print axioms next_class
 
+theorem rep_equiv (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S T : State) (mat : Option HalfMatch)
+    (th : List (StateID × Nat)) (rs : Option Nat) (hsum : nfa.LookSummary) (hrev : nfa.reverse = false)
+    (hT : T.Ok nfa) (heq : State.Equiv nfa S T) (hrep : Rep nfa input anch k S mat th rs) :
+    Rep nfa input anch k T mat th rs := by
+  have hr := recomp_equiv nfa S T (unitAt input.haystack k) hsum hrep.ok hT heq
+  exact
+    { pos_range := hrep.pos_range
+      ok := hT
+      ids := by rw [← hr]; exact hrep.ids
+      alive := fun h1 h2 => by rw [← heq.1]; exact hrep.alive h1 h2
+      threads := hrep.threads
+      closed := hrep.closed
+      record := hrep.record
+      covers := hrep.covers
+      look := fun hne l hl => by
+        rw [← heq.2.2.2.1] at hne
+        obtain ⟨hfw, hhc, hH⟩ := heq.2.2.2.2 hne
+        rw [← lookAfter_congr nfa S T _ _ l hl (hH l hl) hfw hhc (Or.inl rfl)]
+        exact hrep.look hne l hl
+      accounted := hrep.accounted
+      prefix_last := fun h1 h2 => by rw [← hr] at h2 ⊢; exact hrep.prefix_last h1 h2 }
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.rep_equiv' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms rep_equiv
+
 end Leangrep.RegexAutomata.Util.Determinize

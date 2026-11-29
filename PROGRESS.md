@@ -20545,3 +20545,21 @@ Next: P20.17f4 (`next_class`) then P20.17f5 (`rep_equiv`); P20.17f3 (`next_scrat
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17f5 (`rep_equiv`; uses `recomp_equiv`, `lookAfter_congr`); P20.17f3 (`next_scratch`) waits for Q-61 (with P20.17c15b, P20.17e2, P20.17e3, P20.17h, P20.17d and P20.18).
+
+## Session 349: 2026-11-29: P20.17f5: A6: `rep_equiv` (split from P20.17f)
+
+- **Started from** commit `1bb1028aaaa48fc96809f952ade7d643507b7e78`.
+- **Proved:** `rep_equiv` (as printed in P20.17f's first block), in `LeangrepProofs/RegexAutomata/Util/Determinize.lean`, appended after `next_class`'s guard (nothing inserted before session 313's `nextTail`). Axiom guard: `propext`, `Classical.choice`, `Quot.sound`. No `PRIMARY_SPEC`, no lean-regex citation (the task names no lean-regex file).
+- **Helper lemmas:** none new. The proof uses `recomp_equiv` (P20.17f4) and `lookAfter_congr` (session 348's `recomp_equiv` machinery).
+- **The proof:** `have hr := recomp_equiv nfa S T (unitAt input.haystack k) hsum hrep.ok hT heq`, then the `Rep` is built with **named structure-instance notation** (`{ pos_range := .., ok := .., ids := .., alive := .., threads := .., closed := .., record := .., covers := .., look := .., accounted := .., prefix_last := .. }`), one field per line. `ids` and `prefix_last`: `rw [← hr]` and the field of `hrep`; `alive`: `rw [← heq.1]` (`State.Equiv`'s equal `decode.ids`); `look`: `lookNeed` is equal, so the emptiness hypothesis moves to `S`, and for each look `l` of `lookSetAny` `lookAfter_congr` (same unit, the two flags and `lookHave` on `l` from `heq`) rewrites `lookAfter nfa T u` into `lookAfter nfa S u`; `pos_range`, `threads`, `closed`, `record`, `covers`, `accounted`: `hrep`'s own. **Where a Q-58 field goes:** if Q-58's answer adds `noprefix` to `Rep`, it is one more line in this structure instance, `noprefix := ..`, proved as `prefix_last` is: `rw [← hr]` (it reads `recomp nfa S u`, equal for `T`) then the field of `hrep`.
+- **Port definitions changed:** none. No file of `Leangrep/`, `Tests/` or `scripts/` changed.
+- **Run first** (`.lake/p20/P20.17f5/runfirst.txt`): `regex-spec: 174 passed, 0 failed, 0 skipped`.
+- **Counts before and after** (`four-counts.txt`; all four exits 0): `lake build` 475 jobs; `lake test` 76 summary lines, 733,047 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. Same as before. `-- PRIMARY_SPEC (` lines: 9.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`); `leangrep_test` `2d52f57b…2e61` after.
+- **PORT_MAP.md:** a clause on the `util/determinize/` row; status unchanged.
+- **Evidence:** `.lake/p20/P20.17f5/`: `runfirst.txt`, `four-*`, `four.sh`, `sha-before.txt`, `Scratch.lean` (the proof checked against the built module), `time-before.txt`, `time-after.txt`.
+- **P20.17f stays `[~]`:** P20.17f3 (`next_scratch`) waits for Q-61.
+- Stubs: none added or removed.
+- **Performance notes:** `lake env lean LeangrepProofs/RegexAutomata/Util/Determinize.lean` took 180.06 s before this task and 181.77 s after (`time-before.txt`, `time-after.txt`; `rep_equiv` itself is cheap). Session 348 recorded the slow declarations (`lookGrowD_eq`, about 25 s; `next_head_gen`, about 12 s); no further profiling was done.
+
+Next: P20.17g and the tasks after it by PLAN.md's rule (P20.17f3 `next_scratch` waits for Q-61, with P20.17c15b, P20.17e2, P20.17e3, P20.17h, P20.17d and P20.18).
