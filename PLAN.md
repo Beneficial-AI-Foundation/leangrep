@@ -24207,6 +24207,7 @@ index 3f1d6d2..274a274 100644
 
 - Split from P20.17 in session 309 (its items 2 and 3). Depends on: P20.15 (`PikeVM.epsilonClosure_spec`'s shape: `NFA.EpsReach`, `ClosureInv`, `Frame`), P20.17a and P20.17b. Takes `NFA.PrefixShape` and `NFA.LookSummary` as hypotheses until P20.17d proves them of a compiled NFA.
 - Session 324: Q-53 answered by A-47 (PR-38 option A): `Rep` has the field `prefix_last`; `next_rep` stands as printed.
+- Waits for the user's answer to Q-58 (PR-43): `next_rep` as printed is false for a state that holds the prefix loop state after a recorded match.
 - **Definitions** (compiled in the module in session 309; `LeangrepProofs/RegexAutomata/Util/Determinize.lean`):
   - `recomp nfa S u`: the NFA states `next` holds in `set1` before it steps them: the state's own IDs in order, or, when a look-around the state needs became true with `u` (`lookAfter`), the closure (`epsilonClosure`, the port's) of each of them again, in order, with the grown `lookHave`. Copied from the first half of `next`.
   - `NFA.EpsStepL nfa lookHave a b` and `NFA.EpsReachL`: `NFA.EpsStep` and `NFA.EpsReach` with a look state passed when `lookHave` holds its assertion (the DFA's closure), not when the look matcher says so.

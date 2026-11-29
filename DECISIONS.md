@@ -3149,7 +3149,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-58.
+the answer.` Numbering continues from Q-59.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -3182,6 +3182,7 @@ the answer.` Numbering continues from Q-58.
 - **Q-55 (PR-40; PLAN.md P20.18).** P20.18's hypothesis `hun` is false past the haystack's end for a pattern that matches the empty string, so P20.19 cannot supply it (PR-40). Take option A (recommended: PR-32's bound in `hun`), option B (`e ≤ hay.size →`), or another form?
 - **Q-56 (PR-41; PLAN.md P20.13q, P20.13t).** `Builder.build_spec`'s last conjunct is false for a builder of more than 2^32 start patterns, because `PatternID.newUnchecked` wraps (PR-41). Take option A (recommended: `hpn : b.startPatterns.size ≤ PatternID.LIMIT` in `build_spec`, and P20.13t proves `Compiler.compileStarts_patterns`), option B (the conjunct for `k < PatternID.LIMIT` only), or another form?
 - **Q-57 (PR-42; PLAN.md P20.17g, P20.17i).** `Cache.Ok` admits the quit ID on a byte that is not a quit byte, so P20.17g's `DFA.nextState_spec` is false as printed and P20.17i's `trans_res` is not provable (PR-42). Take option A (recommended: `trans_ok`'s third disjunct says the entry is not the quit ID), option B, or another form?
+- **Q-58 (PR-43; PLAN.md P20.17c).** `next_rep` is false as printed with A-47's `Rep`, for a state that holds the prefix loop state after a recorded match (PR-43). Take option N1 (recommended: a last field `noprefix` of `Rep`: with an unanchored prefix and `mat.isSome`, `nfa.prefixState ∉ recomp nfa S (unitAt input.haystack k)`), option N2 (a hypothesis on `next_rep` only), or another form?
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
@@ -4637,3 +4638,47 @@ a transition it computes is the ID of the computed state: the dead ID for the de
 
 Until Q-57 is answered P20.17g (`nextState_spec`) and P20.17i's `trans_res` wait. Found by session 334, which did not stop for it
 (Phase 13 rule 2 asks a session to stop); the coordinator wrote it up.
+
+### PR-43 `Rep` does not say the prefix loop state is gone after a match: P20.17c's `next_rep` is false as printed with A-47's `Rep` (2026-11-28, session 336, status: proposed, Q-58)
+
+**What is false.** `next_rep` (PLAN.md P20.17c, printed there) with `Rep` as A-47 left it (the field `prefix_last` added, nothing else). `Rep` lets a state `S` hold the
+prefix's loop state (`nfa.prefixState`) after a match has been recorded (`mat ≠ none`): `alive` is only "no match yet means the loop state is in `S`", and `ids` filters the prefix
+states out. From such an `S`, `next` steps the loop state (it reads any byte), which appends the closure of the unanchored start with the start `k + 1`; the recorded match's start `r`
+is then smaller than that start, and `Rep.record` (`∀ t ∈ th, t.2 ≤ r`) fails for every thread list. Session 315's enumeration (PR-38) took `mat = none` only, and so did not see it.
+
+**Counterexample** (`.lake/p20/P20.17c2/p2/Weird2.lean`, `Weird2.out`, run with `lake env lean`; the coordinator re-ran it). The hand NFA `prefix-by-hand` of `Tests/RegexSpec.lean`
+(`nfaWfB`, `prefixShapeB`, `lookSummaryB` true; `startAnchored` 2, `startUnanchored` 0): 0 `binaryUnion 2 1`, 1 `byteRange 0..255 -> 0` (the loop state), 2 `byteRange 'a' -> 3`,
+3 `match`. Haystack `aba`, `k = 2`, `anch = false`, leftmost-first. `S` is the state with ids `[1]` (the loop state alone; `[0, 1]` gives the same), `mat = some (HalfMatch.new 0 1)`,
+`rs = some 0`, `th = []`. `repB` at `k = 2` is `""` (`Rep` holds: `ids` filters state 1 out, `alive` is vacuous, `record` is the match `[0, 1)` of `a` with `1 < 2` and no thread, `covers`
+and `accounted` hold through `rs`, `prefix_last` holds: `recomp` is `[1]`). `next` on `a` gives the ids `[0, 2, 1]`, not a match state, so `mat' = mat` and `rs' = rs`, and `repB` at
+`k + 1 = 3` is `"record"`: state 2 can only have the start 3 (a path from `startAnchored` to `(2, 3)` is the empty path from `(2, 3)`: state 2 is not reachable from any smaller
+position's byte step), and `record` needs every thread's start `≤ 0`. No `th'` and `rs'` make `Rep` hold, so `∃ th' rs', Rep …` is false while every hypothesis of `next_rep` holds (`hv`,
+`hno`, `hsa` (two starts: vacuous), `hanch`, `hk`, `hq`, `hs1`, `hs2`, `hstack`, `hrep`). The compiler's NFA of `a` (`Enum2.lean`'s configuration: `whichCaptures := none`, `utf8 := false`: four states, the same ids `[1]` and `[0, 1]`, ids `[0, 2, 1]` after the step) fails the same way on `aba` and on `aab` at `k = 2` (`Enum2.out`).
+
+**How wide** (`Enum2.lean`, `Enum2.out`; `.lake/p20/P20.17c2/p2/`). Every ordered list of up to 3 distinct non-capture states of the 8 hand NFAs and of the compiled `a`, `ab`, `a|b`, `a*b`,
+`(?:a|b)c`, `^a`, `\ba`, `a$`, on short haystacks, every `k`, and `mat` ranging over none and over every match `(pid, s, e)` of the haystack with `e < k` (`rs = some s`), with `Rep` at `k`
+(`repB` `""`): the failures of `Rep` at `k + 1` are 4 for each of `prefix-by-hand`, `prefix-look-capture`, `a`, `a|b` and `\ba` and none for the other 11, and **every failure has `mat ≠ none` and
+the loop state in `recomp nfa S u`** (`matNone=0`, `prefixOut=0` in every row). With `mat = none` no failure: PR-38's field `prefix_last` is enough there.
+
+**The real DFA.** It never has the loop state after a match: a match state breaks `next`'s loop before the loop state (`prefix_last`: it is last in `recomp`), so the state `next` makes has no
+prefix state at all (the roots are targets of the states before the match; no non-prefix state leads to a prefix state, `PrefixShape`), and every later state descends from it. Session 334 wrote this as
+`FwdInv.noprefix` (P20.17h: `mat.isSome → nfa.prefixState ∉ S.decode.ids`, for `anch = false`) and said `Rep` does not say it. It is a gap in `Rep`, not a port bug.
+
+**Options.**
+- **N1 (recommended): a field of `Rep`, as A-47 did for PR-38.** `next_rep` stands as printed. The last field of `structure Rep`:
+  ```lean
+  noprefix : nfa.startAnchored ≠ nfa.startUnanchored → mat.isSome = true →
+    nfa.prefixState ∉ recomp nfa S (unitAt input.haystack k)
+  ```
+  with a doc comment ("after a recorded match, with an unanchored prefix, `recomp` does not hold the prefix's loop state"). `recomp`, not `S.decode.ids`, on purpose: a state with `startUnanchored` in its ids and a look
+  that became true re-closes to the loop state. Checked (`Enum3.lean`, `Enum3.out`: the same enumeration, only the states with `Rep` and the field at `k`, and the field also required at `k + 1`): **0 failures** in all 16 NFAs.
+  **What changes:** `structure Rep` and its doc comment in `LeangrepProofs/RegexAutomata/Util/Determinize.lean` (one field at the end; the module must be recompiled and `nextTail_match_state` and `nextTail_match_option` checked, as in session 324);
+  `repB` in `Tests/RegexSpec.lean` (the case `"noprefix"`, like `"prefix_last"`; every check that calls it keeps its count and floor, since the DFA never builds such a state: a count before and after, as session 324 did); P20.17c's `Rep` bullet and the
+  "How" of `next_rep` (one clause: with a recorded match the loop state is not in `recomp`, so no root is a prefix root and the new state has no prefix state, hence the field at `k + 1`). **P20.17e `startBuilder_rep`:** the start state's `mat` is `none`, the field is vacuous (a clause in its "How"). **P20.17f `rep_equiv`:** `State.Equiv` gives
+  `recomp nfa T u = recomp nfa S' u`, so the field moves over unchanged (a clause in its "How"). **P20.17i `step_rep`:** takes `next_rep`; the printed statements are unchanged; `FwdInv.rep` now carries the field, which makes `FwdInv.noprefix` (about `decode.ids`) a
+  consequence for the loop state when `mat.isSome` (`decode.ids ⊆ recomp`); it can stay as printed. P20.17h to P20.17o: no printed statement changes. Nothing in the port.
+- **N2: a hypothesis on `next_rep` only** (PR-38's option C): `(hnp : nfa.startAnchored ≠ nfa.startUnanchored → mat.isSome = true → nfa.prefixState ∉ recomp nfa S (unitAt input.haystack k))`. `Rep` is untouched, but `next_rep`'s conclusion then
+  does not give the field back at `k + 1`, so `step_rep` has to prove `hnp` at every step from `FwdInv.noprefix`, which says `prefixState ∉ S.decode.ids` and not `∉ recomp`: the two differ for a state that holds `startUnanchored` and re-closes
+  (`recomp` adds the loop state), so `FwdInv.noprefix` would have to be strengthened to `recomp` or to `isPrefixState`, and its preservation proved separately in P20.17i. More work, the same truth. Not recommended.
+
+Until Q-58 is answered the tasks that state `Rep` pieces of `next_rep` (P20.17c2's part 2, items `next_threads`, `next_record` and the assembly) and P20.17c wait; the tasks whose statements do not mention `Rep` do not. Found by session 336 (P20.17c2's part 2).
