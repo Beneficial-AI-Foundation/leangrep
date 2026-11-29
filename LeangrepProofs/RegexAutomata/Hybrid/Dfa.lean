@@ -684,3 +684,138 @@ theorem buildFromNfa_quit (cfg : Config) (nfa : NFA) (dfa : DFA)
 #print axioms buildFromNfa_quit
 
 end Leangrep.RegexAutomata.Hybrid
+
+/-! ## P20.17h: the exits that make no transition: `rep_post_dead`, `rep_post_some` (session 350)
+
+`State.dead` has no NFA states and no look-around to need (`dead_ids`, `dead_lookNeed`), so `recomp` of it is empty
+and `Rep.ids` leaves no thread (`recomp_dead`). With no thread, `Rep.covers` and `Rep.accounted` say every match is
+accounted for by the recorded one (`rep_dead_acc`, the argument of `PikeVM.LoopInv.acc_of_empty`; the path of a match
+that is still to come at `k` is cut at its last non-capture state at `k`, `match_cut`), so the record is the answer.
+No lean-regex theorem is followed. -/
+namespace Leangrep.RegexAutomata.Hybrid
+open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkips)
+open Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+
+theorem dead_wf : StateBuilderEmpty.new.intoMatches.Wf := by
+  unfold StateBuilderMatches.Wf
+  refine ⟨by decide +kernel, fun _ => by decide +kernel, fun h => absurd h (by decide +kernel)⟩
+
+theorem dead_closed : StateBuilderEmpty.new.intoMatches.intoNfa.Closed ∧
+    StateBuilderEmpty.new.intoMatches.intoNfa.prevNfaStateId = StateID.ZERO :=
+  StateBuilderMatches.intoNfa_closed _ dead_wf (by decide +kernel)
+
+/-- The dead state holds no NFA state. -/
+theorem dead_ids : State.dead.decode.ids = [] :=
+  State.decode_ids_addNfaStateIds _ [] dead_closed.1 dead_closed.2 (fun x hx => absurd hx (by simp))
+
+/-- The dead state needs no look-around. -/
+theorem dead_lookNeed : State.dead.lookNeed.isEmpty = true := by decide +kernel
+
+theorem sparseSet_members_new (cap : Nat) : Util.SparseSet.members (Util.SparseSet.new cap) = [] := by
+  unfold Util.SparseSet.new Util.SparseSet.resize
+  split
+  · simp [Util.SparseSet.members]
+  · have : (default : Util.SparseSet).len = 0 := rfl
+    simp [Util.SparseSet.members, this]
+
+/-- `recomp` of the dead state is empty, for every unit. -/
+theorem recomp_dead (nfa : NFA) (u : Leangrep.RegexAutomata.Util.Alphabet.Unit) : recomp nfa State.dead u = [] := by
+  have h1 : State.dead.iterNfaStateIds = #[] := Array.toList_eq_nil_iff.mp dead_ids
+  unfold recomp
+  simp [h1, dead_lookNeed, sparseSet_members_new]
+
+/-- A match that is still to come at `k` (`s ≤ k ≤ e`) passes `k` at a non-capture state from which a match is
+still reachable: the match state itself when `e = k`, else the source of the byte move that leaves position `k`. -/
+theorem match_cut (nfa : NFA) (input : Input) (pid : PatternID) (s e k : Nat) (hs : s ≤ k) (hk : k ≤ e)
+    (he : e ≤ input.end)
+    (hacc : NFA.AcceptsFrom nfa input.haystack input.haystackStart nfa.startAnchored pid s e) :
+    ∃ q, nfa.isCaptureState q = false ∧
+      NFA.Path nfa input.haystack input.haystackStart (nfa.startAnchored, s) (q, k) ∧ nfa.Useful input q k := by
+  obtain ⟨m, hpath, hm⟩ := hacc
+  by_cases hke : k = e
+  · subst hke
+    refine ⟨m, ?_, hpath, pid, k, he, m, .refl _, hm⟩
+    simp [NFA.isCaptureState, hm]
+  · obtain ⟨q1, p1, p2⟩ := NFA.Path.split_at hpath (Nat.le_succ_of_le hs) (show k + 1 ≤ e by omega)
+    obtain ⟨q0, t, p3, hst, hr⟩ := NFA.Path.byte_split p1 hs
+    refine ⟨q0, ?_, p3, NFA.Useful.of_step ⟨pid, e, he, m, p2, hm⟩ hst hr⟩
+    rcases NFA.Step.succ_cases hst with ⟨tr, b, h, _⟩ | ⟨sp, tr, b, h, _⟩ <;> simp [NFA.isCaptureState, h]
+
+/-- In the dead state every match of the search is accounted for by the recorded match's start. -/
+theorem rep_dead_acc (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (mat : Option HalfMatch)
+    (th : List (StateID × Nat)) (rs : Option Nat) (hsa : nfa.StartsAnchored)
+    (hanch : anch = nfa.isAlwaysStartAnchored) (hv : input.Valid) (hno : input.anchored = .no)
+    (hrep : Rep nfa input anch k State.dead mat th rs) :
+    ∀ pid s e, nfa.InputMatch input pid s e → ∃ r, rs = some r ∧ r ≤ s := by
+  have hth : th = [] := by
+    have h := hrep.ids
+    rw [recomp_dead] at h
+    exact List.map_eq_nil_iff.mp h.symm
+  intro pid s e hm
+  have hrange := hrep.pos_range
+  by_cases h1 : e < k
+  · exact hrep.accounted pid s e hm h1
+  · have hanch' := NFA.anch_start hv hno hsa hanch hm
+    by_cases h2 : k < s
+    · rcases hrep.record with ⟨hm0, hrs⟩ | ⟨r, p, e0, hm0, hrs, hmr, hlt, _⟩
+      · exfalso
+        by_cases ha : anch = true
+        · have := hanch' ha
+          omega
+        · have ha' : anch = false := by simpa using ha
+          have := hrep.alive ha' hm0
+          rw [dead_ids] at this
+          simp at this
+      · exact ⟨r, hrs, by have := hmr.start_le; omega⟩
+    · obtain ⟨hs1, hend, hacc⟩ := hm
+      rw [hno] at hacc
+      obtain ⟨q, hq, p1, hu⟩ := match_cut nfa input pid s e k (by omega) (by omega) hend hacc
+      rcases hrep.covers s q hs1 (by omega) hanch' hq p1 hu with ⟨s', hmem, _⟩ | h
+      · subst hth
+        simp at hmem
+      · exact h
+
+theorem rep_post_dead (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (mat : Option HalfMatch)
+    (th : List (StateID × Nat)) (rs : Option Nat) (hsa : nfa.StartsAnchored)
+    (hanch : anch = nfa.isAlwaysStartAnchored) (hv : input.Valid) (hno : input.anchored = .no)
+    (hrep : Rep nfa input anch k State.dead mat th rs) : FwdPost nfa input mat := by
+  have hacc := rep_dead_acc nfa input anch k mat th rs hsa hanch hv hno hrep
+  rcases hrep.record with ⟨hm0, hrs⟩ | ⟨r, p, e0, hm0, hrs, hmr, hlt, _⟩
+  · subst hm0
+    have hnone : ∀ pid s e, ¬ nfa.InputMatch input pid s e := by
+      intro pid s e h
+      obtain ⟨r, hr, _⟩ := hacc pid s e h
+      rw [hrs] at hr
+      cases hr
+    refine ⟨fun _ => by simpa [NFA.HalfSpec] using hnone, ?_⟩
+    simp only [Option.isSome_none, Bool.false_eq_true, false_iff]
+    rintro ⟨pid, s, e, h⟩
+    exact hnone pid s e h
+  · subst hm0
+    refine ⟨fun _ => ⟨r, hmr, fun pid s' e' h => ?_⟩, ?_⟩
+    · obtain ⟨r', hr', hle⟩ := hacc pid s' e' h
+      rw [hrs] at hr'
+      cases hr'
+      exact hle
+    · simp only [Option.isSome_some, true_iff]
+      exact ⟨p, r, e0, hmr⟩
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.rep_post_dead' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms rep_post_dead
+
+theorem rep_post_some (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S : State) (mat : Option HalfMatch)
+    (th : List (StateID × Nat)) (rs : Option Nat) (hrep : Rep nfa input anch k S mat th rs)
+    (hm : mat.isSome = true) : ∃ pid s e, nfa.InputMatch input pid s e := by
+  rcases hrep.record with ⟨hm0, _⟩ | ⟨r, p, e0, _, _, hmr, _⟩
+  · subst hm0
+    simp at hm
+  · exact ⟨p, r, e0, hmr⟩
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.rep_post_some' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms rep_post_some
+
+end Leangrep.RegexAutomata.Hybrid

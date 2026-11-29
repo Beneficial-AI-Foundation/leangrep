@@ -20563,3 +20563,19 @@ Next: P20.17f5 (`rep_equiv`; uses `recomp_equiv`, `lookAfter_congr`); P20.17f3 (
 - **Performance notes:** `lake env lean LeangrepProofs/RegexAutomata/Util/Determinize.lean` took 180.06 s before this task and 181.77 s after (`time-before.txt`, `time-after.txt`; `rep_equiv` itself is cheap). Session 348 recorded the slow declarations (`lookGrowD_eq`, about 25 s; `next_head_gen`, about 12 s); no further profiling was done.
 
 Next: P20.17g and the tasks after it by PLAN.md's rule (P20.17f3 `next_scratch` waits for Q-61, with P20.17c15b, P20.17e2, P20.17e3, P20.17h, P20.17d and P20.18).
+
+## Session 350: 2026-11-29: P20.17h: A6: the loop's invariant `FwdInv` and the exits that make no transition: `rep_post_dead`, `rep_post_some`
+
+- **Started from** commit `4fc02533e09c380f4c8e706c39acfb4d14b12c7f`.
+- **Proved:** `rep_post_dead` and `rep_post_some` (as printed), in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, in a new `namespace` block with the task's `lean-header` opens appended after everything in the module (the definitions of session 334 and P20.17f1's theorems are unchanged). Axiom guards: `propext`, `Classical.choice`, `Quot.sound` for both. No `PRIMARY_SPEC`; lean-regex: none (no file followed).
+- **Helper lemmas:** `dead_wf`, `dead_closed`, `dead_ids` (`State.dead.decode.ids = []`), `dead_lookNeed`, `sparseSet_members_new`, `recomp_dead` (`recomp nfa State.dead u = []`, with no `hsz`: `SparseSet.new` of a capacity above the limit panics to the empty default, whose members are `[]` too), `match_cut` (a match still to come at `k` passes `k` at a non-capture state from which a match is reachable: the match state if `e = k`, else the source of the byte move out of `k`, by `Path.split_at`, `Path.byte_split`, `Useful.of_step`, `Step.succ_cases`), `rep_dead_acc` (in the dead state every match is accounted for by `rs`: `Rep.accounted` for `e < k`, `Rep.covers` with `th = []` for `s ≤ k ≤ e`, and for `k < s` the record or `Rep.alive` with `dead_ids` and `NFA.anch_start`).
+- **The proofs** only read `Rep` (fields `ids`, `pos_range`, `alive`, `record`, `covers`, `accounted`); nothing builds a `Rep` or a `Cache.Ok`, so Q-57's added clause and Q-58's `noprefix` field change nothing in them. `rep_post_some` is `Rep.record`'s `InputMatch`. `FwdInv`/`FwdMid` and the other definitions are as session 334 compiled them (no theorem about them in this task).
+- **Port definitions changed:** none. No file of `Leangrep/`, `Tests/` or `scripts/` changed.
+- **Run first** (`.lake/p20/P20.17h/runfirst.txt`): `regex-spec: 174 passed, 0 failed, 0 skipped`. (Order note: the proofs were written and compiled with the single-module build before this run, because they turned out short; the run was made before the four commands and any later change. The suite does not depend on `LeangrepProofs`.)
+- **Counts before and after** (`four-counts.txt`; all four exits 0): same as before: `lake build` 475 jobs; `lake test` 76 summary lines, 733,047 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. `-- PRIMARY_SPEC (` lines: 9.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`).
+- **PORT_MAP.md:** a clause on the `hybrid/dfa.rs` row; status unchanged.
+- **Evidence:** `.lake/p20/P20.17h/`: `runfirst.txt`, `four-*`, `four.sh`, `sha-before.txt`, `S1.lean` (scratch for the dead-state facts), `append.lean` (the block appended), `Dfa.orig.lean` (the module before).
+- Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17i (one transition: `nextState_dead`, `trans_res`, `step_rep`, `step_nostart`, `compile_matchPids`) and the other loop tasks by PLAN.md's rule (several wait on open questions).
