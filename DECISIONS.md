@@ -2439,6 +2439,19 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   - Statuses: Q-54 to Q-61 answered here and off the list. PR-39 "accepted (A-48), option X"; PR-43 "accepted (A-48), option N1";
     PR-40, PR-41, PR-42, PR-44, PR-45, PR-46 "accepted (A-48), option A". Open questions: Q-19, Q-42 and Q-43; numbering continues
     from Q-62.
+- **A-49 (Q-62; PR-47; PLAN.md P20.13t, P20.13t4, P20.14, P20.17d, P20.18, P20.19; 2026-11-29, the coordinator of the Phase 20
+  run, in the dedicated worktree `phase20`).** The coordinator put Q-62 to the user when session 360 wrote it. The user's answer: "you
+  may go with the recommendation".
+  - **The answer.** PR-47's option B: `Compiler.compileStarts_size` and `Compiler.compileStarts_patterns` (P20.13t) take
+    `(hwf : ∀ h ∈ exprs.toList, h.WF)`, `(hrevc : comp.config.getReverse = false)` and `(hrev : b0.reverse = false)`, and P20.17d's
+    `compile_size` takes `(hwf : ∀ h ∈ hirs.toList, h.WF)` and `(hrevc : comp.config.getReverse = false)`, as PR-47 prints them; P20.18's
+    `DFA.trySearchFwd_spec` gains `(hwfh : ∀ h ∈ hirs.toList, h.WF)` and `(hrevc : comp.config.getReverse = false)` (PR-47: its only user,
+    P20.19, has them). Nothing in the port changes.
+  - **How it is applied.** One session, a fresh worker checked by the coordinator: it writes the three blocks and P20.18's two binders
+    into PLAN.md exactly, typechecks them, adjusts the text that says where the consumers get the bounds (P20.14, P20.19), and replaces
+    each "Q-62 answered (A-49)" line by a session line.
+  - Statuses: Q-62 answered here and off the list. PR-47 "accepted (A-49), option B". Open questions: Q-19, Q-42 and Q-43; numbering
+    continues from Q-63.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -3206,11 +3219,10 @@ the answer.` Numbering continues from Q-63.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
-- **Q-62 (PR-47; PLAN.md P20.13t, P20.17d, P20.18).** `compileStarts_size`, `compileStarts_patterns` and P20.17d's `compile_size` are stated for every compiler and HIR, which needs a proof over every compiler function in both directions (the reverse suffix-cache loop broke the kernel in session 357). Add `hwf`, `hrevc` and `b0.reverse = false` to them (B, recommended; P20.18's block gains `hwf` on `hirs` and `hrevc` too), or keep them and build the unconditional framework (A, one session or more)? P20.13t4 and P20.17d's `compile_size` wait for the answer.
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
-Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-45 and Q-46 as A-46 (their text is this file at commit `e780601`); Q-47 to Q-53 as A-47 (their text is this file at commit `c837517`); Q-54 to Q-61 as A-48 (their text is this file at commit `aeb44c4`); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
+Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-45 and Q-46 as A-46 (their text is this file at commit `e780601`); Q-47 to Q-53 as A-47 (their text is this file at commit `c837517`); Q-54 to Q-61 as A-48 (their text is this file at commit `aeb44c4`); Q-62 as A-49 (its text is PR-47's); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
 their text is this file at commit `7f4ce99`, and PR-21, PR-22, PR-23, PR-26 and PR-27 hold the measurements behind five of them.)
 
 ### Proposals
@@ -4813,7 +4825,7 @@ Take a well-formed NFA of more than `StateID.LIMIT` states (e.g. `Array.replicat
 
 Until Q-61 is answered P20.17f3 (`next_scratch`) waits; P20.17f2 (`next_ok`), P20.17f4 (`next_class`) and P20.17f5 (`rep_equiv`) do not use it. Found by session 346 (P20.17f).
 
-### PR-47 `compileStarts_size` and `compileStarts_patterns` (P20.13t) are stated for every compiler and HIR: no proof route without hypotheses (2026-11-29, session 360, status: proposed, Q-62)
+### PR-47 `compileStarts_size` and `compileStarts_patterns` (P20.13t) are stated for every compiler and HIR: no proof route without hypotheses (2026-11-29, session 360, status: accepted, A-49, option B)
 
 **What is wrong.** `Compiler.compileStarts_size` and `Compiler.compileStarts_patterns` (PLAN.md P20.13t, A-47 and A-48) are true, but they are stated for every `comp : Compiler`, every `exprs : Array Hir` (no `WF`) and every `b0` (no `b0.reverse = false`); P20.17d's `compile_size` likewise. A proof needs an induction over every compiler function, in both directions and on HIRs that are not `WF`: `c` on every `Hir`, `cConcat`, `cRepetition`, `cAltIter`, `Utf8Compiler` including the reverse branch of `cUnicodeClass` (`cUnicodeClassReverseWithSuffix`, whose loop holds `Utf8SuffixMap.hash`/`get`/`set`: session 357 hit the kernel's `deep recursion detected` there and made the framework forward-only, `Builder.PreF`), and `LiteralTrie.compile` on tries that are not well formed (`compile_sub` and `compile_pre` take `WF`). Session 357's framework (`Builder.Pres`, `PresBy`, `PreF`, `RT_F`: the combinators are generic in a reflexive transitive relation `P`, but `Pres` is `PresBy PreF`, and every `_pre` lemma of the compiler (`c_pre`, `cAltSlice_pre`, `LiteralTrie.compile_pre`) takes `hwf` and `hrevc`) therefore proves the printed statements only with those hypotheses added.
 

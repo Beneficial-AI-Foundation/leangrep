@@ -20849,3 +20849,12 @@ Next: P20.13t2 (the goto-chain invariant); P20.13t3 after it; P20.13t4 waits for
 Stubs: none added or removed. Performance notes: none.
 
 Next: P20.13t2b; P20.13t3 after it (it needs `Builder.GotoEnds_of_ends`, now available, and `cAltIter_goto`, `compilePattern_goto`, `unanchoredPrefix_goto`); P20.13t4 waits for Q-62.
+
+## Session 362: 2026-11-29: the user's answer to Q-62 recorded (A-49)
+
+The coordinator of the Phase 20 run put Q-62 (PR-47, written by session 360) to the user. The user's answer: "you may go with the
+recommendation". Recorded as A-49 in DECISIONS.md: Q-62 off the open list, PR-47 accepted with option B (the two size theorems of
+P20.13t and P20.17d's `compile_size` take `hwf` and `hrevc`, the first two also `hrev`; P20.18 gains `hwfh` and `hrevc`). In PLAN.md the
+"Waits for the user's answer to Q-62" line(s) (1) now say the question is answered and the task waits for the change of its
+text. One session applies it. Markdown only: no code, test or proof changed. Stubs: none added or removed. Performance notes: none.
+Next: the A-49 session, then P20.13t2b.
