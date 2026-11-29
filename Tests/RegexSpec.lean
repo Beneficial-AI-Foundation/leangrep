@@ -998,8 +998,8 @@ def buildNames : Array String := #["compile_eq", "compileStarts_spec/closed", "c
   "compileStarts_spec/unanchored", "compileStarts_spec/patterns", "compileStarts_spec/starts",
   "Builder.build_shape", "Builder.build_spec/wf", "Builder.build_spec/anchored",
   "Builder.build_spec/unanchored", "Builder.build_spec/patterns", "Compiler.compilePattern_accepting",
-  "Compiler.cAltIter_accepting", "compileStarts_size", "compileStarts_patterns"]
-def buildFloors : Array Nat := #[4730, 4730, 64500, 64500, 64500, 54000, 4730, 4730, 64500, 64500, 64500, 70200, 69300, 4730, 4730]
+  "Compiler.cAltIter_accepting", "compileStarts_size", "compileStarts_patterns", "Compiler.cCap_pre"]
+def buildFloors : Array Nat := #[4730, 4730, 64500, 64500, 64500, 54000, 4730, 4730, 64500, 64500, 64500, 70200, 69300, 4730, 4730, 5600]
 
 /-- `Builder.GotoEnds` in decidable form. -/
 def gotoEndsB (sts : Array Builder.State) : Bool :=
@@ -1113,6 +1113,16 @@ def buildChecks (ts : Array Tally) (comp : Compiler) (lm : LookMatcher) (hay : B
       closedIn b2.states lo hi && hi ≤ b2.states.size && lo ≤ r.start.asUsize && r.start.asUsize < hi &&
       sparseSortedB b2.states
     ts := ts.modify 11 fun t => t.add hdr what
+    -- cCap_pre: `cCap 0 none e` from the builder `startPattern` leaves keeps the frame and adds no `match` state
+    if let some (_, b1) := runB Builder.startPattern cur then
+      match runB (comp.cCap 0 none hirs[k]!) b1 with
+      | some (_, b3) =>
+        ts := ts.modify 15 fun t => t.add (b3.patternId == b1.patternId && b3.startPatterns == b1.startPatterns &&
+          (List.range b3.states.size).all fun u => match b3.states[u]? with
+            | some (Builder.State.match pid) => b1.states[u]? == some (Builder.State.match pid)
+            | _ => true) what
+      | none => ts := ts.modify 15 (·.add false what)
+    else ts := ts.modify 15 (·.add false what)
     for hs in (if hay.size / 2 == 0 then [0] else [0, hay.size / 2]) do
       for s in [hs:top] do
         let rr := breach lm b2.states hay hs r.start s

@@ -23401,7 +23401,7 @@ index 3f1d6d2..879b19b 100644
 - **Evidence**: The statements were typechecked with `.lake/p20/P20.13/mkstmts.py` (it extracts every ```lean block of P20.13b to P20.13t from this file in order, dedents it, wraps it in the module's imports, `namespace` and `open` lines, and writes `.lake/p20/P20.13/Stmts.lean`; `lake env lean` on it prints only `declaration uses 'sorry'` warnings: `Stmts.out`).
 - Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard (a definition or structure printed above is in its module as printed: `verify-printed.py`); the four commands pass.
 
-### P20.13r `[ ]` A1: `compile`'s pattern fragment: `compile_eq`, `compilePattern_accepting`
+### P20.13r `[~]` A1: `compile`'s pattern fragment: `compile_eq`, `compilePattern_accepting`
 
 - Split from P20.13 (its item 3) in session 287. Depends on: P20.13c (`cCap_hir`), P20.13q (`Builder.Accepts`).
 - **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` (the `Builder.Accepting` structure goes in `Builder.lean`, with `Builder.Accepts` of P20.13q) (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
@@ -23476,6 +23476,50 @@ index 3f1d6d2..879b19b 100644
 - **Run first**: `lake test -- regex-spec`: `compile_eq` (4,979 checks, floor 4,730); `Compiler.compilePattern_accepting` (73,915 checks, floor 70,200). Each count is of the decidable form of the statement (`Tests/RegexSpec.lean`, section `builderChecks`: `breach` mirrors `Builder.Step`; a fragment is run from a fresh builder, a `fail` sink is patched after its `end`, and the positions the sink is reached at are compared with `matchEndsB`); `0 wrong` was seen in session 287. Positions run from the window start to one past the end of the haystack, except for HIRs with a look-around (the look-around of the port reads the byte at the position: a panic past the end); the states of every fragment are also checked sorted (`sparseSortedB`: the `SparseSorted` half of `CompiledS`). `lake test -- regex-spec` took 36 to 45 s with its build after these checks (25 s before).
 - **Evidence**: The statements were typechecked with `.lake/p20/P20.13/mkstmts.py` (it extracts every ```lean block of P20.13b to P20.13t from this file in order, dedents it, wraps it in the module's imports, `namespace` and `open` lines, and writes `.lake/p20/P20.13/Stmts.lean`; `lake env lean` on it prints only `declaration uses 'sorry'` warnings: `Stmts.out`).
 - Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard (a definition or structure printed above is in its module as printed: `verify-printed.py`); the four commands pass.
+- Sessions 355 and 356: split (Phase 13 rule 7) into P20.13r1 (`Builder.Accepting`, `compile_eq`, done), P20.13r2 (`Builder.Pre`, `Compiler.cCap_pre`: the compiler keeps the pattern frame and adds no match state) and P20.13r3 (`compilePattern_accepting`), below; P20.13r is done when all three are.
+
+### P20.13r1 `[x]` A1: `Builder.Accepting` and `compile_eq` (split from P20.13r)
+
+- Split from P20.13r in sessions 355 and 356 (Phase 13 rule 7). The definitions `Compiler.compilePattern` and `Compiler.compileStarts`, the structure `Builder.Accepting` and the theorem `Compiler.compile_eq` of P20.13r's statement block, exactly as printed there (`Builder.Accepting` at the end of `Builder.lean`, the rest at the end of `Compiler.lean`), with the helper `ite_bind'` (`bind` through an `if` on a `Bool`).
+- Done when: they compile as printed (`verify-printed.py PLAN.md P20.13r` finds `Builder.Accepting` and `compile_eq` once; `compilePattern_accepting` is P20.13r3's) with an axiom guard on `compile_eq`; the four commands pass.
+- Session 356: done.
+
+### P20.13r2 `[ ]` A1: `Builder.Pre` and `Compiler.cCap_pre`: the compiler keeps the pattern frame and adds no match state (split from P20.13r)
+
+- Split from P20.13r in sessions 355 and 356 (Phase 13 rule 7). Depends on: P20.13b to P20.13o (every compiler function: `cEmpty`, `cRange`, `cLook`, `cConcat`, `cRepetition`, `cAltIter`, `cAltSlice`, `cUnicodeClass`, `cLiteral`, the `Utf8Compiler` and `c`), P20.13n (`LiteralTrie.compile_sub`: the literal trie's loop), P20.13r1 (`compilePattern`).
+- **What it says, and why it is a task.** `compilePattern_accepting` (P20.13r3) needs that `cCap 0 none e` keeps what `startPattern` set (`patternId`, `startPatterns`) and pushes no `match` state: then `addMatch`'s `match pid` is the only `match` state its pattern reaches. `Frag`/`Compiled` do not give it. Session 355's counter-model: a union with one extra alternate to a `match` state (a state outside the target `t` of every patch, so `Frag.closed` and `Frag.sem`, which only follow paths to `t`, do not see it) is not excluded by them; only the text of the compiler excludes it, so the lemma is a property of the code (`Pres` below).
+- **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Builder.lean` (`Builder.Pre`, at the end) and `Compiler.lean` (`Compiler.cCap_pre`, at the end) (every block is pasted as printed, after removing the list indentation):
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Nfa.Thompson
+  open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+  open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+  ```
+  ```lean
+  /-- A run of the compiler from `s` to `s'` keeps the pattern frame: `patternId` and `startPatterns` are the
+  same, and no `match` state is new (every `match` state of `s'` was already in `s`, at the same place). -/
+  def Builder.Pre (s s' : Builder) : Prop :=
+    s'.patternId = s.patternId ∧ s'.startPatterns = s.startPatterns ∧
+      ∀ (u : Nat) (pid : PatternID), s'.states[u]? = some (Builder.State.match pid) →
+        s.states[u]? = some (Builder.State.match pid)
+  ```
+  ```lean
+  /-- `cCap 0 none e` (the pattern's fragment inside `compilePattern`) keeps the pattern frame and adds no
+  `match` state, for every well formed HIR, in a forward builder under a forward configuration. -/
+  theorem Compiler.cCap_pre (comp : Compiler) (e : Hir) (hwf : e.WF)
+      (hrevc : comp.config.getReverse = false) {s s' : Builder} {r : ThompsonRef}
+      (hrev : s.reverse = false) (h : comp.cCap 0 none e s = .ok (r, s')) : Builder.Pre s s' := by
+    sorry
+  ```
+- **How** (session 355's route, `.lake/p20/P20.13r/SPLIT-PROPOSAL.md`; 500 to 800 lines). Define `Pres (m : BuilderM α) : Prop` (every successful run of `m` from `s` to `s'` has `Builder.Pre s s'`; `Builder.Pre` is reflexive and transitive: a lemma each). Close it under `bind`, `pure`, `ite`/`dite`, `forIn` (the loops of `Utf8Compiler`, `cConcat`, `cRepetition` and `LiteralTrie.compile`) and the primitives (`Builder.add`, `addRange`, `addUnion`, `patch`, `addEmpty`, ...: they push a non-`match` state or patch one: `patchState` leaves a `match` alone, as `patch_fields` in `W3head.lean` for the frame). Then one lemma per compiler function, with the recursive call (`comp.c` on the sub-HIR) as a hypothesis `Pres`, in the order of P20.13b to P20.13o. `Utf8Compiler.compileFrom` loops until `uncompiled` is empty: induction on its size (the measure of its termination proof). `LiteralTrie.compile` is a copy of `LiteralTrie.compile_sub` (P20.13n: the loop with `closeChunk`, `jpClose`, `loopBody`) with one more conjunct, `Pre S S1` (`Pres closeChunk`, `Pres jpClose`, `Pres loopBody` on the standalone definitions of the port). `c_pre` (`c` for every well formed HIR) is the induction on `Hir.WF` as `c_hir` (`Compiler.c_hir`, P20.13o) with `Pres (comp.c sub)` as the hypothesis for the sub-HIRs; `cCap_pre` is its capture arm (`cCap 0 none e`: `cCap` pushes `captureStart`/`captureEnd` states around `c e`). **P20.13t can reuse the framework** for `compileStarts_size` and `compileStarts_patterns` (`hsz`, `hpn`: every state goes through `Builder.add`, the size stays under `StateID.LIMIT`): state the combinators for a general `P : Builder → Builder → Prop` that is reflexive and transitive (`Pre`, and `fun s s' => s.states.size ≤ LIMIT → s'.states.size ≤ LIMIT`), so that one closure proof serves both; if that makes this task too big, split it again (`P20.13r2a` the framework and the leaf functions, `P20.13r2b` the rest) and say so in PROGRESS.md.
+- **Run first**: `lake test -- regex-spec`: `Compiler.cCap_pre` (5,943 checks, floor 5,600; session 356). The count is of the decidable form of the statement (`Tests/RegexSpec.lean`, `buildChecks`: for every pattern of the corpus `compilePattern_accepting` runs on, `cCap 0 none e` from the builder `startPattern` leaves: `patternId` and `startPatterns` the same, and every `match` state of the result is, at the same index, a state of the builder it started from); `0 wrong` was seen.
+- **Adversarial inputs**: the counter-model, in decidable form: a builder `s'` that is a run of `cCap` from `s` with one more `match` state pushed and one union state given it as an extra alternate; `Builder.Pre s s'` (decidable, as in the check above) is false of it, while the closedness of its states and what `Frag.sem` reads are unchanged. Check it in a scratch file when writing the proof of the closure lemmas: the proof must use the compiler's text, not `Frag`.
+- Done when: `Builder.Pre` and `Compiler.cCap_pre` compile as printed with an axiom guard on `cCap_pre`; the four commands pass.
+
+### P20.13r3 `[ ]` A1: `compilePattern_accepting` (split from P20.13r)
+
+- Split from P20.13r in sessions 355 and 356 (Phase 13 rule 7). Depends on: P20.13r1 and P20.13r2. The theorem `Compiler.compilePattern_accepting` of P20.13r's statement block, exactly as printed there (`Builder.Accepting` and `compilePattern` are P20.13r1's).
+- **How.** Session 355's scratch proof, `.lake/p20/P20.13r/W3head.lean` (the helpers `PatternID.new_eq`, `Builder.startPattern_ok`, `Builder.finishPattern_ok`, `Builder.addMatch_ok`, `Builder.patch_fields`, `set!_push`, `path_stuck`, `path_to_stuck`, `path_in_range`, `patchState_eq_match`) and `W3main.lean` (the theorem), which typechecks modulo `Compiler.cCap_pre` (P20.13r2): paste both after `cCap_pre` in `Compiler.lean`, replace the deprecated `if_pos`/`if_neg` rewrites that warn, add the axiom guard. The route is P20.13r's "How": `startPattern` (pushes `ZERO`, sets `patternId`), `cCap_hir` (P20.13c) for `Matches e`, `addMatch`, `patch` (`patch_ok`), `finishPattern` (sets `startPatterns[pid]`), `Accepting.sem` through `path_to_stuck` (the match state has no moves) and `Frag.sem` with `t := m`.
+- Done when: `compilePattern_accepting` compiles as printed with an axiom guard; the four commands pass; then P20.13r's marker becomes `[x]`.
 
 ### P20.13s `[ ]` A1: `cAltIter` over pattern fragments
 

@@ -20704,3 +20704,37 @@ Next: the tasks in file order from P20.13q (its text is final); P20.17c2's part 
 Stubs: none added or removed. Performance notes: none.
 
 Next: P20.13r.
+
+## Session 356: 2026-11-29: P20.13r, part 1 (sessions 355 and 356: P20.13r1); P20.13r split (the frame lemma)
+
+- **Started from** `ac38eb500aad1620f6e5dd122b1d90fab34fb503` (session 354), branch `semaraugusto/phase20`.
+- **Session 355** (no commit, no PROGRESS entry, scratch only, `.lake/p20/P20.13r/`) proved `compile_eq` and `compilePattern_accepting` in scratch files. The second needs a lemma no task gave:
+  `Compiler.cCap_pre` (compiling a pattern, `cCap 0 none e`, keeps `patternId` and `startPatterns` and pushes no `match` state: `Frag`/`Compiled` do not say it, because they follow only the paths to a patch's
+  target `t`, so a union with an extra alternate to a `match` state is not excluded by them). It is a helper (Phase 13 rule 1), 500 to 800 lines; the coordinator approved a split (Phase 13 rule 7).
+- **Committed (P20.13r1).** `Builder.lean`: `Builder.Accepting`, as printed, at the end. `Compiler.lean`, at the end: `Compiler.compilePattern` and `Compiler.compileStarts` (the printed definitions, `compile_eq`
+  needs `compileStarts`), the helper `ite_bind'`, and `Compiler.compile_eq`, as printed, with its axiom guard (`[propext, Classical.choice, Quot.sound]`). `verify-printed.py PLAN.md P20.13r` on the modules
+  concatenated `Compiler`, `Builder` (the order of the definitions): the two definitions, `compile_eq` and `Builder.Accepting` ok, `compilePattern_accepting` MISSING (P20.13r3). No deprecated rewrite
+  warns in the new text (`compile_eq`'s proof has no `if_pos`/`if_neg`). Nothing earlier in either module changed.
+- **Test.** `Tests/RegexSpec.lean`: the check `Compiler.cCap_pre` (index 15 of `buildNames`): for every pattern of the corpus `compilePattern_accepting` runs on, `cCap 0 none e` from the builder `startPattern` leaves
+  has `patternId` and `startPatterns` unchanged and every `match` state of the result at the same index in the builder it started from: 5,943 checks, floor 5,600 (95% rounded down to the hundred), 0 wrong.
+  Every existing floor kept. `lake test -- regex-spec` took 106 s with its build already done (the plan expects under 110 s; a before-time was not taken).
+- **PLAN.md.** P20.13r `[~]`; three sections after it: P20.13r1 `[x]` (this), P20.13r2 `[ ]` (`Builder.Pre`, `Compiler.cCap_pre`, with the printed statements, typechecked with `sorry`: `EV/StmtsR2.lean`, `EV/StmtsR2.out`
+  only `declaration uses 'sorry'`), P20.13r3 `[ ]` (`compilePattern_accepting`).
+- **Route for P20.13r2** (for a worker with no other memory; also `.lake/p20/P20.13r/SPLIT-PROPOSAL.md`): `Pres m` (every successful run of `m` has `Builder.Pre`), `Pre` reflexive and transitive; closure under
+  `bind`, `pure`, `ite`, `forIn`; one lemma per compiler function with the recursive call as the hypothesis; `Utf8Compiler.compileFrom` by the size of `uncompiled`; `LiteralTrie.compile` a copy of
+  `LiteralTrie.compile_sub` (session 354's and P20.13n's frame) with the extra conjunct `Pre S S1` (`Pres closeChunk`, `jpClose`, `loopBody`); `c_pre` by induction on `Hir.WF` as `c_hir`; `cCap_pre` is its capture
+  arm. Write the combinators for a general reflexive transitive `P : Builder → Builder → Prop`: P20.13t's `compileStarts_size` (`hsz`) is the same framework with `P := size ≤ LIMIT → size ≤ LIMIT`.
+- **Route for P20.13r3:** paste `W3head.lean` and `W3main.lean` (`.lake/p20/P20.13r/`) after `cCap_pre` in `Compiler.lean`: helpers `PatternID.new_eq`, `Builder.startPattern_ok`, `Builder.finishPattern_ok`,
+  `Builder.addMatch_ok`, `Builder.patch_fields`, `set!_push`, `path_stuck`, `path_to_stuck`, `path_in_range`, `patchState_eq_match`, then the theorem; they typecheck modulo `cCap_pre`. Replace the deprecated
+  `if_pos`/`if_neg` rewrites (a warning, not an error). `S2.lean` and `S3.lean` hold the first versions of the frame helpers. Scratch files, all in `.lake/p20/P20.13r/`: `T1.lean`, `W1.lean` (`compile_eq`),
+  `W3head.lean`, `W3main.lean`, `W3.lean`, `defs.lean`, `printed.lean`, `extract.py`.
+- **Port definitions changed:** none. `PRIMARY_SPEC` count 9. `PORT_MAP.md`: a P20.13r1 clause on the `nfa/thompson/compiler.rs` row; status unchanged.
+- **Counts before and after** (`EV/four-*`, `four-counts.txt`, all four exits 0): `lake build` 475 jobs both; `lake test` 76 summary lines, 733,048 passed before and 733,049 after (`regex-spec: 175` before, `176`
+  after), 0 failed, 25,968 skipped, exit 0; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`.
+- **Run first** (`EV/runfirst.txt`, taken in session 355 before any change; the tests were unchanged since): `regex-spec: 175 passed, 0 failed, 0 skipped`. After: `EV/runfirst-after.txt`, `regex-spec: 176 passed, 0 failed, 0 skipped`.
+- **Binary.** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`EV/four-sha.txt`); `leangrep_test` changed (a new test check).
+- **Evidence:** `.lake/p20/P20.13r/s356/` (`four.sh`, `four-*`, `StmtsR2.lean`, `.out`, `runcCap.txt`, `ins.py`, `plan.py`, `concat*.lean`); session 355's files in `.lake/p20/P20.13r/` kept.
+
+Stubs: none added or removed. Performance notes: none.
+
+Next: P20.13r2 (P20.13s depends on P20.13r, so it waits for P20.13r3).

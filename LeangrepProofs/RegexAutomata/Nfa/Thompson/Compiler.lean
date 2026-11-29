@@ -4853,4 +4853,57 @@ theorem Compiler.c_hir (comp : Compiler) (lm : LookMatcher) (hay : ByteArray) (h
 #guard_msgs in
 #print axioms Compiler.c_hir
 
+/-- The compilation of one pattern, as the closure in `Compiler.compile` writes it. -/
+def Compiler.compilePattern (self : Compiler) (e : Hir) : BuilderM ThompsonRef := do
+  let _ ← Builder.startPattern
+  let one ← self.cCap 0 none e
+  let matchStateId ← Builder.addMatch
+  Builder.patch one.end matchStateId
+  let _ ← Builder.finishPattern one.start
+  return { start := one.start, «end» := matchStateId }
+
+/-- The part of `Compiler.compile` before `Builder.buildM`: the unanchored prefix (or an `empty` state if every
+pattern is anchored), the alternation of the patterns, and the two start states handed to `build`. -/
+def Compiler.compileStarts (self : Compiler) (exprs : Array Hir) : BuilderM (StateID × StateID) := do
+  Builder.setSizeLimit self.config.getNfaSizeLimit
+  let reverse := self.config.getReverse
+  let allAnchored := exprs.all fun e =>
+    if reverse then e.properties.lookSetSuffix.contains .end
+    else e.properties.lookSetPrefix.contains .start
+  let anchored := !self.config.getUnanchoredPrefix || allAnchored
+  let unanchoredPrefix ← if anchored then Compiler.cEmpty
+    else self.cAtLeast (Hir.dot .anyByte) false 0
+  let compiled ← Compiler.cAltIter (exprs.map self.compilePattern)
+  Builder.patch unanchoredPrefix.end compiled.start
+  return (compiled.start, unanchoredPrefix.start)
+
+/-- `bind` through an `if` on a `Bool`. -/
+theorem ite_bind' {α β : Type} (c : Bool) (x y : BuilderM α) (f : α → BuilderM β) :
+    ((if c then x else y) >>= f) = if c then x >>= f else y >>= f := by cases c <;> rfl
+
+/-- `compile` is the guards, the clearing and configuring of the builder, `compileStarts`, then `build`. -/
+theorem Compiler.compile_eq (self : Compiler) (exprs : Array Hir) :
+    self.compile exprs =
+      (if exprs.size > PatternID.LIMIT then throw (BuildError.tooManyPatterns exprs.size)
+       else if self.config.getReverse && self.config.getWhichCaptures.isAny then
+         throw BuildError.unsupportedCaptures
+       else
+         ((do
+            modify fun b => b.clear.setUtf8 self.config.getUtf8 |>.setReverse self.config.getReverse
+              |>.setLookMatcher self.config.getLookMatcher
+            let (a, u) ← self.compileStarts exprs
+            Builder.buildM a u : BuilderM NFA).run' Builder.new)) := by
+  unfold Compiler.compile
+  by_cases h1 : exprs.size > PatternID.LIMIT
+  · simp only [h1, ↓reduceIte]; rfl
+  · by_cases h2 : self.config.getReverse && self.config.getWhichCaptures.isAny
+    · simp only [h1, h2, ↓reduceIte]; rfl
+    · simp only [h1, h2, Bool.false_eq_true, ↓reduceIte]
+      simp only [Compiler.compileStarts, bind_assoc, pure_bind, ite_bind']
+      rfl
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.compile_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Compiler.compile_eq
+
 end Leangrep.RegexAutomata.Nfa.Thompson

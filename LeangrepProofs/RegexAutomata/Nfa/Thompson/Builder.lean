@@ -3091,4 +3091,16 @@ theorem Builder.build_spec (b : Builder) (a u : StateID) (nfa : NFA) (h : b.buil
 #guard_msgs in
 #print axioms Builder.build_spec
 
+/-- A pattern's fragment: the states `lo ≤ u < hi` have edges only inside (the unpatched `empty` state of
+an alternation's end, which nothing reaches, has `ZERO`), and what any array that agrees with `sts`
+on them accepts from `r.start` is `R`. -/
+structure Builder.Accepting (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (sts : Array Builder.State)
+    (r : ThompsonRef) (lo hi : Nat) (R : PatternID → Nat → Nat → Prop) : Prop where
+  hi_le : hi ≤ sts.size
+  start_mem : lo ≤ r.start.asUsize ∧ r.start.asUsize < hi
+  closed : ∀ (u : Nat) (st : Builder.State), lo ≤ u → u < hi → sts[u]? = some st →
+    ∀ n ∈ st.succs, (lo ≤ n.asUsize ∧ n.asUsize < hi) ∨ n.asUsize = 0
+  sem : ∀ sts' : Array Builder.State, (∀ u, lo ≤ u → u < hi → sts'[u]? = sts[u]?) →
+    ∀ (pid : PatternID) (s e : Nat), Builder.Accepts lm hay hs sts' r.start pid s e ↔ R pid s e
+
 end Leangrep.RegexAutomata.Nfa.Thompson
