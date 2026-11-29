@@ -20672,3 +20672,35 @@ the `hybrid/dfa.rs` row; statuses unchanged). `DECISIONS.md` unchanged.
 Stubs: none added or removed. Performance notes: none.
 
 Next: the tasks in file order from P20.13q (its text is final); P20.17c2's part 3 (the tasks that state `Rep`: `next_threads`, `next_record`, the assembly of `next_rep`), P20.17c15b, P20.17e2, P20.17e3, P20.17f3, P20.17g and P20.17i are unblocked by the answers.
+
+## Session 354: 2026-11-29: P20.13q: A1: `Builder.build` keeps the paths, and `NFA.WF`
+
+- **Started from** `5ecc32780b9b2d8b775b3c1a71a81c3539437485` (session 353), branch `semaraugusto/phase20`.
+- **Done.** `LeangrepProofs/RegexAutomata/Nfa/Thompson/Builder.lean`: the printed definition `Builder.Accepts` and the theorem `Builder.build_spec` (with `hpn`, A-48), as printed, with an axiom guard
+  (`[propext, Classical.choice, Quot.sound]`), appended at the end of the module after `build_shape` (`verify-printed.py PLAN.md P20.13q` on `Builder.lean` + `Compiler.lean` + `LiteralTrie.lean`
+  concatenated: 1 block, 2 pieces ok, 0 bad). Nothing earlier in the module changed (`git diff` of `Builder.lean` has only added lines); no `Leangrep/`, `Tests/` or `scripts/` file changed. `lake build` stays at 475 jobs.
+- **Proof route** (the plan of session 333, followed). A move is split from the state it is made in: `Builder.State.Mv` and `Thompson.State.Mv` are what one move does from a builder state and from an NFA state, and
+  `Builder.step_iff`, `nfa_step_iff` say `Step` is "the state at `z` is `st` and `st.Mv`". Then `Builder.corr_mv`: for `st.Corr rm st'`, `st'.Mv … y` iff some builder move to `v` has `rm[v]! = y` (one case per kind of
+  state: `byteRange`; `sparse` of 0, 1, 2 or more; `look`; the captures; `union` and `unionReverse` of 0, 2, 3 or more), `goto_mv` (a state with a `goto` moves only to it, without reading), `corr_match`, `corr_succs`,
+  `corr_sparse`. `Builder.Shaped S nfa rm` packs `build_shape`'s `rm` conjuncts (`hgoto`, `hkept`, `onto`). `Shaped.gotoPath_eq` and `Shaped.rm_lt` (every state's number is below the NFA's size, by `GotoEnds`),
+  `gotoPath_path` (a `goto` chain is a builder path), `Shaped.back` (induction on the builder `Path`: it is an NFA path from the renumbered state to a renumbered match state), `Shaped.fwd` (induction on the NFA
+  `Path`, generalised over the builder state `x` with `rm[x]! = y`: first the chain from `x` to its end `z`, then `corr_mv` backwards gives the builder state `v`), and `Shaped.accepts_iff` (`AcceptsFrom` from `rm[x]!`
+  iff `Accepts` from `x`). `build_spec` is the destructured `build_shape` and these: `NFA.WF` field by field (`succs_lt` by `onto` + `corr_succs` + `Closed` + `rm_lt`; `sparse_sorted` by `corr_sparse` + `SparseSorted`,
+  and a state out of range is the default `.byteRange`, not `.sparse`), the two start conjuncts by `accepts_iff`, the patterns conjunct by `patternID_newUnchecked_asUsize` (below `PatternID.LIMIT` by `hpn`) and
+  `Array.getElem?_map`. The proof has no first-arrival cut and no loop (the induction is over the path itself), so no lean-regex theorem is followed: no `After lean-regex's` citation was written beyond the
+  module header's.
+- **Helper lemmas** (all in `Builder.lean`, namespace `Builder` unless noted): `Builder.State.Mv`, `step_iff`, `Thompson.State.Mv` (top level of the file's namespace), `nfa_step_iff` (same), `arrToList0`, `arrToList1`,
+  `arrToList2`, `corr_mv`, `goto_mv`, `mv_mem_succs`, `corr_match`, `corr_match'`, `corr_succs`, `corr_sparse`, `patternID_newUnchecked_asUsize`, `Path.trans'`, `Shaped` (structure), `nfa_state_eq`,
+  `Shaped.gotoPath_eq`, `Shaped.rm_lt`, `gotoPath_path`, `Shaped.back`, `Shaped.fwd`, `Shaped.accepts_iff`.
+- **Run first** (`EV/runfirst.txt`, before any proof): `regex-spec: 175 passed, 0 failed, 0 skipped` (the checks `Builder.build_spec/wf`, `/anchored`, `/unanchored`, `/patterns` among them, each 0 failed).
+- **Port definitions changed:** none. `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` prints `9`. `PORT_MAP.md`: a P20.13q clause on the `nfa/thompson/builder.rs` row; status unchanged.
+- **Counts before and after** (`EV/four-*`, `four-counts.txt`, all four exits 0): `lake build` 475 jobs both; `lake test` 76 summary lines, 733,048 passed, 0 failed, 25,968 skipped, exit 0 both
+  (`regex-spec: 175 passed, 0 failed, 0 skipped`); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`.
+- **Binary.** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`); `leangrep_test`
+  `21d4a7dde5c8ff17581d8496e1cff6914b707175ee8bde8796f0c205c266b03d` (unchanged).
+- **Evidence:** `.lake/p20/P20.13q/s354/` (`runfirst.txt`, `four.sh`, `four-*`, `sha-before.txt`, `concat.lean`, `printed.lean`, and the development pieces `p0.lean` to `p4d.lean`, `append.lean`, `mk.sh`);
+  session 333's files in `.lake/p20/P20.13q/` kept.
+
+Stubs: none added or removed. Performance notes: none.
+
+Next: P20.13r.

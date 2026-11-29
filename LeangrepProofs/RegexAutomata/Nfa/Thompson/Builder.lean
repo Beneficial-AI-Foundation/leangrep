@@ -2521,4 +2521,574 @@ theorem Builder.build_shape (b : Builder) (a u : StateID) (nfa : NFA) (h : b.bui
 #guard_msgs in
 #print axioms Builder.build_shape
 
+namespace Builder
+
+/-- What one move of a thread does from a builder state, apart from where the state is. -/
+def State.Mv (lm : LookMatcher) (hay : ByteArray) (hs : Nat) : Builder.State → Nat → StateID → Nat → Prop
+  | .empty next, i, v, j => v = next ∧ j = i
+  | .byteRange t, i, v, j => ∃ b, BytesAt hay i [b] ∧ (t.start ≤ b ∧ b ≤ t.end) ∧ v = t.next ∧ j = i + 1
+  | .sparse ts, i, v, j => ∃ t ∈ ts.toList, ∃ b, BytesAt hay i [b] ∧ (t.start ≤ b ∧ b ≤ t.end) ∧ v = t.next ∧ j = i + 1
+  | .look l n, i, v, j => lm.matches l hay i hs = true ∧ v = n ∧ j = i
+  | .captureStart _ _ n, i, v, j => v = n ∧ j = i
+  | .captureEnd _ _ n, i, v, j => v = n ∧ j = i
+  | .union alts, i, v, j => v ∈ alts.toList ∧ j = i
+  | .unionReverse alts, i, v, j => v ∈ alts.toList ∧ j = i
+  | .fail, _, _, _ => False
+  | .match _, _, _, _ => False
+
+theorem step_iff {lm : LookMatcher} {hay : ByteArray} {hs : Nat} {sts : Array Builder.State}
+    {z v : StateID} {i j : Nat} :
+    Step lm hay hs sts (z, i) (v, j) ↔ ∃ st, sts[z.asUsize]? = some st ∧ st.Mv lm hay hs i v j := by
+  constructor
+  · intro h
+    cases h with
+    | empty _ next _ h => exact ⟨_, h, rfl, rfl⟩
+    | byteRange _ t _ b h hb hr => exact ⟨_, h, b, hb, hr, rfl, rfl⟩
+    | sparse _ ts t _ b h ht hb hr => exact ⟨_, h, t, ht, b, hb, hr, rfl, rfl⟩
+    | look _ l next _ h hl => exact ⟨_, h, hl, rfl, rfl⟩
+    | captureStart _ _ _ next _ h => exact ⟨_, h, rfl, rfl⟩
+    | captureEnd _ _ _ next _ h => exact ⟨_, h, rfl, rfl⟩
+    | union _ alts next _ h hn => exact ⟨_, h, hn, rfl⟩
+    | unionReverse _ alts next _ h hn => exact ⟨_, h, hn, rfl⟩
+  · rintro ⟨st, hst, hm⟩
+    cases st with
+    | empty n => obtain ⟨rfl, rfl⟩ := hm; exact .empty _ _ _ hst
+    | byteRange t => obtain ⟨b, hb, hr, rfl, rfl⟩ := hm; exact .byteRange _ t _ b hst hb hr
+    | sparse ts => obtain ⟨t, ht, b, hb, hr, rfl, rfl⟩ := hm; exact .sparse _ ts t _ b hst ht hb hr
+    | look l n => obtain ⟨hl, rfl, rfl⟩ := hm; exact .look _ l _ _ hst hl
+    | captureStart pid g n => obtain ⟨rfl, rfl⟩ := hm; exact .captureStart _ pid g _ _ hst
+    | captureEnd pid g n => obtain ⟨rfl, rfl⟩ := hm; exact .captureEnd _ pid g _ _ hst
+    | union alts => obtain ⟨hn, rfl⟩ := hm; exact .union _ alts _ _ hst hn
+    | unionReverse alts => obtain ⟨hn, rfl⟩ := hm; exact .unionReverse _ alts _ _ hst hn
+    | fail => exact hm.elim
+    | «match» _ => exact hm.elim
+
+end Builder
+
+/-- What one move of a thread does from an NFA state. -/
+def State.Mv (lm : LookMatcher) (hay : ByteArray) (hs : Nat) : State → Nat → StateID → Nat → Prop
+  | .byteRange t, i, v, j => ∃ b, BytesAt hay i [b] ∧ (t.start ≤ b ∧ b ≤ t.end) ∧ v = t.next ∧ j = i + 1
+  | .sparse st, i, v, j => ∃ t ∈ st.transitions.toList, ∃ b, BytesAt hay i [b] ∧ (t.start ≤ b ∧ b ≤ t.end) ∧ v = t.next ∧ j = i + 1
+  | .look l n, i, v, j => lm.matches l hay i hs = true ∧ v = n ∧ j = i
+  | .union alts, i, v, j => v ∈ alts.toList ∧ j = i
+  | .binaryUnion a b, i, v, j => (v = a ∨ v = b) ∧ j = i
+  | .capture n _ _ _, i, v, j => v = n ∧ j = i
+  | .fail, _, _, _ => False
+  | .match _, _, _, _ => False
+
+theorem nfa_step_iff {nfa : NFA} {hay : ByteArray} {hs : Nat} {z v : StateID} {i j : Nat} :
+    NFA.Step nfa hay hs (z, i) (v, j) ↔ (nfa.state z).Mv nfa.lookMatcher hay hs i v j := by
+  constructor
+  · intro h
+    cases h with
+    | byteRange _ t _ b h hb hr => rw [h]; exact ⟨b, hb, hr, rfl, rfl⟩
+    | sparse _ st t _ b h ht hb hr => rw [h]; exact ⟨t, ht, b, hb, hr, rfl, rfl⟩
+    | look _ l next _ h hl => rw [h]; exact ⟨hl, rfl, rfl⟩
+    | union _ alts next _ h hn => rw [h]; exact ⟨hn, rfl⟩
+    | binaryUnion1 _ a b _ h => rw [h]; exact ⟨.inl rfl, rfl⟩
+    | binaryUnion2 _ a b _ h => rw [h]; exact ⟨.inr rfl, rfl⟩
+    | capture _ next _ _ _ _ h => rw [h]; exact ⟨rfl, rfl⟩
+  · intro hm
+    generalize hst : nfa.state z = st at hm
+    cases st with
+    | byteRange t => obtain ⟨b, hb, hr, rfl, rfl⟩ := hm; exact .byteRange _ t _ b hst hb hr
+    | sparse s => obtain ⟨t, ht, b, hb, hr, rfl, rfl⟩ := hm; exact .sparse _ s t _ b hst ht hb hr
+    | look l n => obtain ⟨hl, rfl, rfl⟩ := hm; exact .look _ l _ _ hst hl
+    | union alts => obtain ⟨hn, rfl⟩ := hm; exact .union _ alts _ _ hst hn
+    | binaryUnion a b =>
+      obtain ⟨h1 | h1, rfl⟩ := hm
+      · subst h1; exact .binaryUnion1 _ _ b _ hst
+      · subst h1; exact .binaryUnion2 _ a _ _ hst
+    | capture n pid g slot => obtain ⟨rfl, rfl⟩ := hm; exact .capture _ _ pid g slot _ hst
+    | fail => exact hm.elim
+    | «match» _ => exact hm.elim
+
+
+namespace Builder
+theorem arrToList2 {α : Type} [Inhabited α] (a : Array α) (h : a.size = 2) : a.toList = [a[0]!, a[1]!] := by
+  obtain ⟨l⟩ := a
+  simp at h
+  match l, h with
+  | [x, y], _ => rfl
+
+theorem arrToList1 {α : Type} [Inhabited α] (a : Array α) (h : a.size = 1) : a.toList = [a[0]!] := by
+  obtain ⟨l⟩ := a
+  simp at h
+  match l, h with
+  | [x], _ => rfl
+
+theorem arrToList0 {α : Type} (a : Array α) (h : a.size = 0) : a.toList = [] := by
+  obtain ⟨l⟩ := a
+  simp at h
+  simp [h]
+
+
+end Builder
+
+namespace Builder
+
+/-- A kept builder state and the NFA state it becomes move alike, up to the renumbering `rm`. -/
+theorem corr_mv {rm : Array StateID} {st : Builder.State} {st' : Thompson.State} (hc : st.Corr rm st')
+    (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (i : Nat) (y : StateID) (j : Nat) :
+    st'.Mv lm hay hs i y j ↔ ∃ v, st.Mv lm hay hs i v j ∧ rm[v.asUsize]! = y := by
+  cases st with
+  | empty n => exact hc.elim
+  | byteRange tr =>
+    subst hc
+    constructor
+    · rintro ⟨b, hb, hr, rfl, rfl⟩; exact ⟨tr.next, ⟨b, hb, hr, rfl, rfl⟩, rfl⟩
+    · rintro ⟨v, ⟨b, hb, hr, rfl, rfl⟩, rfl⟩; exact ⟨b, hb, hr, rfl, rfl⟩
+  | sparse ts =>
+    rcases hc with ⟨h0, rfl⟩ | ⟨h1, rfl⟩ | ⟨h2, rfl⟩
+    · simp only [Thompson.State.Mv, Builder.State.Mv, arrToList0 ts h0]
+      simp
+    · simp only [Thompson.State.Mv, Builder.State.Mv, arrToList1 ts h1]
+      constructor
+      · rintro ⟨b, hb, hr, rfl, rfl⟩; exact ⟨_, ⟨_, List.mem_singleton_self _, b, hb, hr, rfl, rfl⟩, rfl⟩
+      · rintro ⟨v, ⟨t, ht, b, hb, hr, rfl, rfl⟩, rfl⟩
+        rw [List.mem_singleton] at ht; subst ht
+        exact ⟨b, hb, hr, rfl, rfl⟩
+    · simp only [Thompson.State.Mv, Builder.State.Mv, Array.toList_map, List.mem_map]
+      constructor
+      · rintro ⟨_, ⟨t, ht, rfl⟩, b, hb, hr, rfl, rfl⟩; exact ⟨t.next, ⟨t, ht, b, hb, hr, rfl, rfl⟩, rfl⟩
+      · rintro ⟨v, ⟨t, ht, b, hb, hr, rfl, rfl⟩, rfl⟩; exact ⟨_, ⟨t, ht, rfl⟩, b, hb, hr, rfl, rfl⟩
+  | look l n =>
+    subst hc
+    constructor
+    · rintro ⟨hl, rfl, rfl⟩; exact ⟨n, ⟨hl, rfl, rfl⟩, rfl⟩
+    · rintro ⟨v, ⟨hl, rfl, rfl⟩, rfl⟩; exact ⟨hl, rfl, rfl⟩
+  | captureStart pid g n =>
+    obtain ⟨slot, rfl⟩ := hc
+    constructor
+    · rintro ⟨rfl, rfl⟩; exact ⟨n, ⟨rfl, rfl⟩, rfl⟩
+    · rintro ⟨v, ⟨rfl, rfl⟩, rfl⟩; exact ⟨rfl, rfl⟩
+  | captureEnd pid g n =>
+    obtain ⟨slot, rfl⟩ := hc
+    constructor
+    · rintro ⟨rfl, rfl⟩; exact ⟨n, ⟨rfl, rfl⟩, rfl⟩
+    · rintro ⟨v, ⟨rfl, rfl⟩, rfl⟩; exact ⟨rfl, rfl⟩
+  | union alts =>
+    rcases hc with ⟨h0, rfl⟩ | ⟨h2, rfl⟩ | ⟨h3, rfl⟩
+    · simp only [Thompson.State.Mv, Builder.State.Mv, arrToList0 alts h0]; simp
+    · simp only [Thompson.State.Mv, Builder.State.Mv, arrToList2 alts h2]
+      constructor
+      · rintro ⟨h | h, rfl⟩
+        · exact ⟨_, ⟨by simp, rfl⟩, h.symm⟩
+        · exact ⟨_, ⟨by simp, rfl⟩, h.symm⟩
+      · rintro ⟨v, ⟨hv, rfl⟩, rfl⟩
+        simp at hv
+        rcases hv with rfl | rfl <;> simp
+    · simp only [Thompson.State.Mv, Builder.State.Mv, Array.toList_map, List.mem_map]
+      constructor
+      · rintro ⟨⟨x, hx, rfl⟩, rfl⟩; exact ⟨x, ⟨hx, rfl⟩, rfl⟩
+      · rintro ⟨v, ⟨hv, rfl⟩, rfl⟩; exact ⟨⟨v, hv, rfl⟩, rfl⟩
+  | unionReverse alts =>
+    rcases hc with ⟨h0, rfl⟩ | ⟨h2, rfl⟩ | ⟨h3, rfl⟩
+    · simp only [Thompson.State.Mv, Builder.State.Mv, arrToList0 alts h0]; simp
+    · simp only [Thompson.State.Mv, Builder.State.Mv, arrToList2 alts h2]
+      constructor
+      · rintro ⟨h | h, rfl⟩
+        · exact ⟨_, ⟨by simp, rfl⟩, h.symm⟩
+        · exact ⟨_, ⟨by simp, rfl⟩, h.symm⟩
+      · rintro ⟨v, ⟨hv, rfl⟩, rfl⟩
+        simp at hv
+        rcases hv with rfl | rfl <;> simp
+    · simp only [Thompson.State.Mv, Builder.State.Mv, Array.toList_map, Array.toList_reverse, List.mem_map, List.mem_reverse]
+      constructor
+      · rintro ⟨⟨x, hx, rfl⟩, rfl⟩; exact ⟨x, ⟨hx, rfl⟩, rfl⟩
+      · rintro ⟨v, ⟨hv, rfl⟩, rfl⟩; exact ⟨⟨v, hv, rfl⟩, rfl⟩
+  | fail =>
+    subst hc
+    simp [Thompson.State.Mv, Builder.State.Mv]
+  | «match» pid =>
+    subst hc
+    simp [Thompson.State.Mv, Builder.State.Mv]
+
+end Builder
+
+namespace Builder
+
+theorem goto_mv {st : Builder.State} {n : StateID} (hg : st.goto = some n) (lm : LookMatcher)
+    (hay : ByteArray) (hs : Nat) (i : Nat) (v : StateID) (j : Nat) :
+    st.Mv lm hay hs i v j ↔ v = n ∧ j = i := by
+  cases st with
+  | empty nx =>
+    simp only [Builder.State.goto, Option.some.injEq] at hg
+    subst hg; rfl
+  | union alts =>
+    simp only [Builder.State.goto] at hg
+    split at hg
+    · rename_i h1
+      simp only [Option.some.injEq] at hg
+      subst hg
+      simp only [Builder.State.Mv, arrToList1 alts h1, List.mem_singleton]
+      simp [h1]
+    · cases hg
+  | unionReverse alts =>
+    simp only [Builder.State.goto] at hg
+    split at hg
+    · rename_i h1
+      simp only [Option.some.injEq] at hg
+      subst hg
+      simp only [Builder.State.Mv, arrToList1 alts h1, List.mem_singleton]
+      simp [h1]
+    · cases hg
+  | byteRange _ | sparse _ | look _ _ | captureStart _ _ _ | captureEnd _ _ _ | fail | «match» _ =>
+    simp [Builder.State.goto] at hg
+
+theorem mv_mem_succs {lm : LookMatcher} {hay : ByteArray} {hs : Nat} {st : Builder.State} {i j : Nat}
+    {v : StateID} (h : st.Mv lm hay hs i v j) : v ∈ st.succs := by
+  cases st with
+  | empty n => obtain ⟨rfl, _⟩ := h; simp [Builder.State.succs]
+  | byteRange t => obtain ⟨b, _, _, rfl, _⟩ := h; simp [Builder.State.succs]
+  | sparse ts =>
+    obtain ⟨t, ht, b, _, _, rfl, _⟩ := h
+    simp only [Builder.State.succs, List.mem_map]
+    exact ⟨t, ht, rfl⟩
+  | look l n => obtain ⟨_, rfl, _⟩ := h; simp [Builder.State.succs]
+  | captureStart _ _ n => obtain ⟨rfl, _⟩ := h; simp [Builder.State.succs]
+  | captureEnd _ _ n => obtain ⟨rfl, _⟩ := h; simp [Builder.State.succs]
+  | union alts => exact h.1
+  | unionReverse alts => exact h.1
+  | fail => exact h.elim
+  | «match» _ => exact h.elim
+
+theorem corr_match {rm : Array StateID} {st : Builder.State} {pid : PatternID}
+    (hc : st.Corr rm (.match pid)) : st = .match pid := by
+  cases st with
+  | empty n => exact hc.elim
+  | byteRange tr => cases hc
+  | sparse ts => rcases hc with ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, h⟩ <;> cases h
+  | look l n => cases hc
+  | captureStart pid g n => obtain ⟨slot, h⟩ := hc; cases h
+  | captureEnd pid g n => obtain ⟨slot, h⟩ := hc; cases h
+  | union alts => rcases hc with ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, h⟩ <;> cases h
+  | unionReverse alts => rcases hc with ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, h⟩ <;> cases h
+  | fail => cases hc
+  | «match» p => cases hc; rfl
+
+theorem corr_match' {rm : Array StateID} {pid : PatternID} {st' : Thompson.State}
+    (hc : (Builder.State.match pid).Corr rm st') : st' = .match pid := hc
+
+theorem corr_succs {rm : Array StateID} {st : Builder.State} {st' : Thompson.State}
+    (hc : st.Corr rm st') : ∀ n ∈ st'.succs, ∃ n0 ∈ st.succs, rm[n0.asUsize]! = n := by
+  intro n hn
+  cases st with
+  | empty n => exact hc.elim
+  | byteRange tr =>
+    subst hc
+    simp only [Thompson.State.succs, List.mem_singleton] at hn
+    subst hn; exact ⟨tr.next, by simp [Builder.State.succs], rfl⟩
+  | sparse ts =>
+    rcases hc with ⟨h0, rfl⟩ | ⟨h1, rfl⟩ | ⟨h2, rfl⟩
+    · simp [Thompson.State.succs] at hn
+    · simp only [Thompson.State.succs, List.mem_singleton] at hn
+      subst hn
+      refine ⟨ts[0]!.next, ?_, rfl⟩
+      simp only [Builder.State.succs, arrToList1 ts h1]
+      simp
+    · simp only [Thompson.State.succs, Array.toList_map, List.map_map, List.mem_map] at hn
+      obtain ⟨t, ht, rfl⟩ := hn
+      exact ⟨t.next, by simp only [Builder.State.succs, List.mem_map]; exact ⟨t, ht, rfl⟩, rfl⟩
+  | look l n0 =>
+    subst hc
+    simp only [Thompson.State.succs, List.mem_singleton] at hn
+    subst hn; exact ⟨n0, by simp [Builder.State.succs], rfl⟩
+  | captureStart pid g n0 =>
+    obtain ⟨slot, rfl⟩ := hc
+    simp only [Thompson.State.succs, List.mem_singleton] at hn
+    subst hn; exact ⟨n0, by simp [Builder.State.succs], rfl⟩
+  | captureEnd pid g n0 =>
+    obtain ⟨slot, rfl⟩ := hc
+    simp only [Thompson.State.succs, List.mem_singleton] at hn
+    subst hn; exact ⟨n0, by simp [Builder.State.succs], rfl⟩
+  | union alts =>
+    rcases hc with ⟨h0, rfl⟩ | ⟨h2, rfl⟩ | ⟨h3, rfl⟩
+    · simp [Thompson.State.succs] at hn
+    · simp only [Thompson.State.succs, List.mem_cons, List.not_mem_nil, or_false] at hn
+      simp only [Builder.State.succs, arrToList2 alts h2]
+      rcases hn with rfl | rfl
+      · exact ⟨alts[0]!, by simp, rfl⟩
+      · exact ⟨alts[1]!, by simp, rfl⟩
+    · simp only [Thompson.State.succs, Array.toList_map, List.mem_map] at hn
+      obtain ⟨x, hx, rfl⟩ := hn
+      exact ⟨x, by simpa [Builder.State.succs] using hx, rfl⟩
+  | unionReverse alts =>
+    rcases hc with ⟨h0, rfl⟩ | ⟨h2, rfl⟩ | ⟨h3, rfl⟩
+    · simp [Thompson.State.succs] at hn
+    · simp only [Thompson.State.succs, List.mem_cons, List.not_mem_nil, or_false] at hn
+      simp only [Builder.State.succs, arrToList2 alts h2]
+      rcases hn with rfl | rfl
+      · exact ⟨alts[1]!, by simp, rfl⟩
+      · exact ⟨alts[0]!, by simp, rfl⟩
+    · simp only [Thompson.State.succs, Array.toList_map, Array.toList_reverse, List.mem_map, List.mem_reverse] at hn
+      obtain ⟨x, hx, rfl⟩ := hn
+      exact ⟨x, by simpa [Builder.State.succs] using hx, rfl⟩
+  | fail => subst hc; simp [Thompson.State.succs] at hn
+  | «match» pid => subst hc; simp [Thompson.State.succs] at hn
+
+theorem corr_sparse {rm : Array StateID} {st : Builder.State} {s : SparseTransitions}
+    (hc : st.Corr rm (.sparse s)) :
+    ∃ ts, st = .sparse ts ∧
+      s.transitions.toList = ts.toList.map fun t => { t with next := rm[t.next.asUsize]! } := by
+  cases st with
+  | empty n => exact hc.elim
+  | byteRange tr => cases hc
+  | sparse ts =>
+    rcases hc with ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, h⟩
+    · cases h
+    · cases h
+    · cases h; exact ⟨ts, rfl, by simp⟩
+  | look l n => cases hc
+  | captureStart pid g n => obtain ⟨slot, h⟩ := hc; cases h
+  | captureEnd pid g n => obtain ⟨slot, h⟩ := hc; cases h
+  | union alts => rcases hc with ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, h⟩ <;> cases h
+  | unionReverse alts => rcases hc with ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, h⟩ <;> cases h
+  | fail => cases hc
+  | «match» p => cases hc
+
+end Builder
+
+namespace Builder
+
+theorem patternID_newUnchecked_asUsize {k : Nat} (h : k < PatternID.LIMIT) :
+    (PatternID.newUnchecked k).asUsize = k := by
+  have : k < 2 ^ 32 := by
+    have h2 : PatternID.LIMIT = SmallIndex.MAX.val.toNat + 1 := rfl
+    have : SmallIndex.MAX.val.toNat = 0x7FFF_FFFE := by decide
+    omega
+  simp [PatternID.newUnchecked, SmallIndex.newUnchecked, PatternID.asUsize, SmallIndex.asUsize,
+    Nat.mod_eq_of_lt this]
+
+theorem Path.trans' {lm : LookMatcher} {hay : ByteArray} {hs : Nat} {sts : Array Builder.State}
+    {x y z : StateID × Nat} (h1 : Path lm hay hs sts x y) (h2 : Path lm hay hs sts y z) :
+    Path lm hay hs sts x z := by
+  induction h1 with
+  | refl => exact h2
+  | step x y' z' h hp ih => exact .step _ _ _ h (ih h2)
+
+/-- What `build_shape` says of the renumbering `rm`, in the form the path lemmas use. -/
+structure Shaped (S : Array Builder.State) (nfa : NFA) (rm : Array StateID) : Prop where
+  hgoto : ∀ (sid : Nat) (n : StateID) (st : Builder.State), S[sid]? = some st → st.goto = some n →
+    rm[sid]! = rm[n.asUsize]!
+  hkept : ∀ (sid : Nat) (st : Builder.State), S[sid]? = some st → st.goto = none →
+    ∃ st', (rm[sid]!).asUsize < nfa.states.size ∧ nfa.states[(rm[sid]!).asUsize]? = some st' ∧
+      st.Corr rm st'
+  onto : ∀ k, k < nfa.states.size → ∃ (sid : Nat) (st : Builder.State) (st' : Thompson.State),
+    S[sid]? = some st ∧ st.goto = none ∧ (rm[sid]!).asUsize = k ∧
+      nfa.states[k]? = some st' ∧ st.Corr rm st'
+
+theorem nfa_state_eq {nfa : NFA} {y : StateID} {st' : Thompson.State}
+    (h : nfa.states[y.asUsize]? = some st') : nfa.state y = st' := by
+  have hlt := (Array.getElem?_eq_some_iff.1 h).1
+  simp only [NFA.state, getElem!_pos, hlt]
+  exact (Array.getElem?_eq_some_iff.1 h).2
+
+theorem Shaped.gotoPath_eq {S : Array Builder.State} {nfa : NFA} {rm : Array StateID}
+    (hsh : Shaped S nfa rm) {x z : StateID} (hp : GotoPath S x z) : rm[x.asUsize]! = rm[z.asUsize]! := by
+  induction hp with
+  | refl => rfl
+  | step x y z h _ ih =>
+    cases hx : S[x.asUsize]? with
+    | none => rw [hx] at h; cases h
+    | some st =>
+      rw [hx] at h
+      exact (hsh.hgoto _ _ st hx h).trans ih
+
+theorem Shaped.rm_lt {S : Array Builder.State} {nfa : NFA} {rm : Array StateID}
+    (hsh : Shaped S nfa rm) (hge : GotoEnds S) {x : StateID} (hx : x.asUsize < S.size) :
+    (rm[x.asUsize]!).asUsize < nfa.states.size := by
+  obtain ⟨z, hp, hz, hn⟩ := hge x hx
+  rw [hsh.gotoPath_eq hp]
+  obtain ⟨st, hst⟩ : ∃ st, S[z.asUsize]? = some st := ⟨_, Array.getElem?_eq_getElem hz⟩
+  rw [hst] at hn
+  exact (hsh.hkept _ st hst hn).choose_spec.1
+
+theorem gotoPath_path {lm : LookMatcher} {hay : ByteArray} {hs : Nat} {S : Array Builder.State}
+    {x z : StateID} (hp : GotoPath S x z) (i : Nat) : Path lm hay hs S (x, i) (z, i) := by
+  induction hp with
+  | refl => exact .refl _
+  | step x y z h _ ih =>
+    cases hx : S[x.asUsize]? with
+    | none => rw [hx] at h; cases h
+    | some st =>
+      rw [hx] at h
+      refine .step _ (y, i) _ ?_ ih
+      exact step_iff.2 ⟨st, hx, (goto_mv h lm hay hs i y i).2 ⟨rfl, rfl⟩⟩
+
+/-- Every builder path to a match state is an NFA path from the renumbered start. -/
+theorem Shaped.back {S : Array Builder.State} {nfa : NFA} {rm : Array StateID}
+    (hsh : Shaped S nfa rm) (hcl : Closed S) {lm : LookMatcher} (hlm : nfa.lookMatcher = lm)
+    {hay : ByteArray} {hs : Nat} {x z : StateID × Nat} (hp : Path lm hay hs S x z) {pid : PatternID}
+    (hx : x.1.asUsize < S.size) (hm : S[z.1.asUsize]? = some (.match pid)) :
+    NFA.Path nfa hay hs (rm[x.1.asUsize]!, x.2) (rm[z.1.asUsize]!, z.2) ∧
+      nfa.state rm[z.1.asUsize]! = .match pid := by
+  induction hp with
+  | refl x =>
+    refine ⟨.refl _, ?_⟩
+    obtain ⟨st', _, h2, h3⟩ := hsh.hkept x.1.asUsize _ hm rfl
+    rw [nfa_state_eq h2]
+    exact corr_match' h3
+  | step x y z h1 h2 ih =>
+    obtain ⟨x1, x2⟩ := x
+    obtain ⟨y1, y2⟩ := y
+    obtain ⟨st, hst, hmv⟩ := step_iff.1 h1
+    have hy : y1.asUsize < S.size := hcl _ st hst _ (mv_mem_succs hmv)
+    obtain ⟨ih1, ih2⟩ := ih hy hm
+    refine ⟨?_, ih2⟩
+    cases hg : st.goto with
+    | some n =>
+      obtain ⟨rfl, rfl⟩ := (goto_mv hg lm hay hs _ _ _).1 hmv
+      rw [hsh.hgoto _ _ st hst hg]
+      exact ih1
+    | none =>
+      obtain ⟨st', _, h4, h5⟩ := hsh.hkept _ st hst hg
+      refine .step _ (rm[y1.asUsize]!, y2) _ ?_ ih1
+      rw [nfa_step_iff, nfa_state_eq h4, hlm]
+      exact (corr_mv h5 lm hay hs _ _ _).2 ⟨y1, hmv, rfl⟩
+
+/-- Every NFA path to a match state from a renumbered state is a builder path from a state that
+is renumbered to it. -/
+theorem Shaped.fwd {S : Array Builder.State} {nfa : NFA} {rm : Array StateID}
+    (hsh : Shaped S nfa rm) (hcl : Closed S) (hge : GotoEnds S) {lm : LookMatcher}
+    (hlm : nfa.lookMatcher = lm) {hay : ByteArray} {hs : Nat} {y m : StateID × Nat}
+    (hp : NFA.Path nfa hay hs y m) {pid : PatternID} (hm : nfa.state m.1 = .match pid) :
+    ∀ x : StateID, x.asUsize < S.size → rm[x.asUsize]! = y.1 →
+      ∃ m', Path lm hay hs S (x, y.2) (m', m.2) ∧ S[m'.asUsize]? = some (.match pid) := by
+  induction hp with
+  | refl y =>
+    intro x hx hxy
+    obtain ⟨z, hpz, hz, hn⟩ := hge x hx
+    obtain ⟨stz, hstz⟩ : ∃ st, S[z.asUsize]? = some st := ⟨_, Array.getElem?_eq_getElem hz⟩
+    rw [hstz] at hn
+    obtain ⟨st', _, h2, h3⟩ := hsh.hkept _ stz hstz hn
+    have hxy' : rm[x.asUsize]! = y.1 := hxy
+    rw [← hxy', hsh.gotoPath_eq hpz, nfa_state_eq h2] at hm
+    rw [hm] at h3
+    exact ⟨z, gotoPath_path hpz _, by rw [hstz, corr_match h3]⟩
+  | step y y' m h1 h2 ih =>
+    intro x hx hxy
+    obtain ⟨y1, y2⟩ := y
+    obtain ⟨y1', y2'⟩ := y'
+    obtain ⟨z, hpz, hz, hn⟩ := hge x hx
+    obtain ⟨stz, hstz⟩ : ∃ st, S[z.asUsize]? = some st := ⟨_, Array.getElem?_eq_getElem hz⟩
+    rw [hstz] at hn
+    obtain ⟨st', _, h2', h3⟩ := hsh.hkept _ stz hstz hn
+    have hxy' : rm[x.asUsize]! = y1 := hxy
+    have hy : nfa.state y1 = st' := by
+      rw [← hxy', hsh.gotoPath_eq hpz]; exact nfa_state_eq h2'
+    rw [nfa_step_iff, hy, hlm] at h1
+    obtain ⟨v, hv, hvy⟩ := (corr_mv h3 lm hay hs _ _ _).1 h1
+    have hvlt : v.asUsize < S.size := hcl _ stz hstz _ (mv_mem_succs hv)
+    obtain ⟨m', hpm, hmm⟩ := ih hm v hvlt hvy
+    exact ⟨m', (gotoPath_path hpz _).trans' (.step _ (v, y2') _ (step_iff.2 ⟨stz, hstz, hv⟩) hpm), hmm⟩
+
+end Builder
+
+/-- From `u` at `s`, a path over the builder's states reaches a match state of `pid` at `e`. -/
+def Builder.Accepts (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (sts : Array Builder.State)
+    (u : StateID) (pid : PatternID) (s e : Nat) : Prop :=
+  ∃ m, Builder.Path lm hay hs sts (u, s) (m, e) ∧ sts[m.asUsize]? = some (Builder.State.match pid)
+
+namespace Builder
+
+/-- From a state that `build` renumbers, the NFA accepts what the builder accepts. -/
+theorem Shaped.accepts_iff {S : Array Builder.State} {nfa : NFA} {rm : Array StateID}
+    (hsh : Shaped S nfa rm) (hcl : Closed S) (hge : GotoEnds S) {lm : LookMatcher}
+    (hlm : nfa.lookMatcher = lm) {x : StateID} (hx : x.asUsize < S.size) (hay : ByteArray)
+    (hs : Nat) (pid : PatternID) (s e : Nat) :
+    NFA.AcceptsFrom nfa hay hs rm[x.asUsize]! pid s e ↔ Builder.Accepts lm hay hs S x pid s e := by
+  constructor
+  · rintro ⟨m', hp, hm⟩
+    exact hsh.fwd hcl hge hlm hp (y := (rm[x.asUsize]!, s)) (m := (m', e)) hm x hx rfl
+  · rintro ⟨m, hp, hm⟩
+    obtain ⟨h1, h2⟩ := hsh.back hcl hlm hp (x := (x, s)) (z := (m, e)) hx hm
+    exact ⟨_, h1, h2⟩
+
+end Builder
+
+/-- `Builder.build` keeps the paths: the built NFA accepts from its start states exactly what the builder
+accepts from the states they came from, and it is `NFA.WF`. -/
+theorem Builder.build_spec (b : Builder) (a u : StateID) (nfa : NFA) (h : b.build a u = .ok nfa)
+    (hcl : Builder.Closed b.states) (hge : Builder.GotoEnds b.states) (hsz : b.states.size ≤ StateID.LIMIT)
+    (hpn : b.startPatterns.size ≤ PatternID.LIMIT) (hss : Builder.SparseSorted b.states)
+    (ha : a.asUsize < b.states.size) (hu : u.asUsize < b.states.size)
+    (hsp : ∀ x ∈ b.startPatterns.toList, x.asUsize < b.states.size) :
+    nfa.WF ∧ nfa.patternLen = b.patternLen ∧
+      (∀ (hay : ByteArray) (hs : Nat) (pid : PatternID) (s e : Nat),
+        NFA.AcceptsFrom nfa hay hs nfa.startAnchored pid s e ↔
+          Builder.Accepts b.lookMatcher hay hs b.states a pid s e) ∧
+      (∀ (hay : ByteArray) (hs : Nat) (pid : PatternID) (s e : Nat),
+        NFA.AcceptsFrom nfa hay hs nfa.startUnanchored pid s e ↔
+          Builder.Accepts b.lookMatcher hay hs b.states u pid s e) ∧
+      (∀ (k : Nat) (hk : k < b.startPatterns.size), ∃ sid,
+        nfa.startPattern (PatternID.newUnchecked k) = some sid ∧
+        ∀ (hay : ByteArray) (hs : Nat) (pid : PatternID) (s e : Nat),
+          NFA.AcceptsFrom nfa hay hs sid pid s e ↔
+            Builder.Accepts b.lookMatcher hay hs b.states b.startPatterns[k] pid s e) := by
+  obtain ⟨rm, hrm, hA, hU, hP, hL, -, -, hsize, hgo, honto, -⟩ :=
+    Builder.build_shape b a u nfa h hcl hge hsz
+  have hsh : Builder.Shaped b.states nfa rm := by
+    refine ⟨?_, ?_, honto⟩
+    · intro sid n st hst hg
+      have := hgo sid st hst
+      rw [hg] at this
+      exact this
+    · intro sid st hst hg
+      have := hgo sid st hst
+      rw [hg] at this
+      exact this
+  have wf : nfa.WF := by
+    refine ⟨?_, ?_, ?_, ?_, ?_⟩
+    · intro sid hsid n hn
+      obtain ⟨sid0, st, st', hst, hg, -, hnst', hc⟩ := honto sid.asUsize hsid
+      rw [Builder.nfa_state_eq hnst'] at hn
+      obtain ⟨n0, hn0, rfl⟩ := Builder.corr_succs hc n hn
+      exact hsh.rm_lt hge (hcl sid0 st hst n0 hn0)
+    · rw [hA]; exact hsh.rm_lt hge ha
+    · rw [hU]; exact hsh.rm_lt hge hu
+    · intro sid hsid
+      rw [hP] at hsid
+      simp only [Array.toList_map, List.mem_map] at hsid
+      obtain ⟨x, hx, rfl⟩ := hsid
+      exact hsh.rm_lt hge (hsp x hx)
+    · intro sid st hsid
+      by_cases hlt : sid.asUsize < nfa.states.size
+      · obtain ⟨sid0, st0, st', hst, hg, -, hnst', hc⟩ := honto sid.asUsize hlt
+        rw [Builder.nfa_state_eq hnst'] at hsid
+        subst hsid
+        obtain ⟨ts, rfl, hts⟩ := Builder.corr_sparse hc
+        obtain ⟨hpw, hle⟩ := hss sid0 ts hst
+        rw [hts]
+        refine ⟨?_, ?_⟩
+        · rw [List.pairwise_map]; exact hpw
+        · intro t ht
+          rw [List.mem_map] at ht
+          obtain ⟨t0, ht0, rfl⟩ := ht
+          exact hle t0 ht0
+      · exfalso
+        have : nfa.state sid = default := by
+          simp [NFA.state, getElem!_neg, hlt]
+        rw [this] at hsid
+        cases hsid
+  refine ⟨wf, ?_, ?_, ?_, ?_⟩
+  · simp [NFA.patternLen, Builder.patternLen, hP]
+  · intro hay hs pid s e
+    rw [hA]
+    exact hsh.accepts_iff hcl hge hL ha hay hs pid s e
+  · intro hay hs pid s e
+    rw [hU]
+    exact hsh.accepts_iff hcl hge hL hu hay hs pid s e
+  · intro k hk
+    have hkl : k < PatternID.LIMIT := by omega
+    refine ⟨rm[b.startPatterns[k].asUsize]!, ?_, ?_⟩
+    · simp only [NFA.startPattern, Builder.patternID_newUnchecked_asUsize hkl, hP]
+      simp [hk]
+    · intro hay hs pid s e
+      exact hsh.accepts_iff hcl hge hL (hsp _ (Array.getElem_mem_toList ..)) hay hs pid s e
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Builder.build_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Builder.build_spec
+
 end Leangrep.RegexAutomata.Nfa.Thompson
