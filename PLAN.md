@@ -23401,7 +23401,7 @@ index 3f1d6d2..879b19b 100644
 - **Evidence**: The statements were typechecked with `.lake/p20/P20.13/mkstmts.py` (it extracts every ```lean block of P20.13b to P20.13t from this file in order, dedents it, wraps it in the module's imports, `namespace` and `open` lines, and writes `.lake/p20/P20.13/Stmts.lean`; `lake env lean` on it prints only `declaration uses 'sorry'` warnings: `Stmts.out`).
 - Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard (a definition or structure printed above is in its module as printed: `verify-printed.py`); the four commands pass.
 
-### P20.13r `[~]` A1: `compile`'s pattern fragment: `compile_eq`, `compilePattern_accepting`
+### P20.13r `[x]` A1: `compile`'s pattern fragment: `compile_eq`, `compilePattern_accepting`
 
 - Split from P20.13 (its item 3) in session 287. Depends on: P20.13c (`cCap_hir`), P20.13q (`Builder.Accepts`).
 - **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` (the `Builder.Accepting` structure goes in `Builder.lean`, with `Builder.Accepts` of P20.13q) (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
@@ -23477,6 +23477,7 @@ index 3f1d6d2..879b19b 100644
 - **Evidence**: The statements were typechecked with `.lake/p20/P20.13/mkstmts.py` (it extracts every ```lean block of P20.13b to P20.13t from this file in order, dedents it, wraps it in the module's imports, `namespace` and `open` lines, and writes `.lake/p20/P20.13/Stmts.lean`; `lake env lean` on it prints only `declaration uses 'sorry'` warnings: `Stmts.out`).
 - Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard (a definition or structure printed above is in its module as printed: `verify-printed.py`); the four commands pass.
 - Sessions 355 and 356: split (Phase 13 rule 7) into P20.13r1 (`Builder.Accepting`, `compile_eq`, done), P20.13r2 (`Builder.Pre`, `Compiler.cCap_pre`: the compiler keeps the pattern frame and adds no match state) and P20.13r3 (`compilePattern_accepting`), below; P20.13r is done when all three are.
+- Session 358: P20.13r3 is done, so all three are: P20.13r is done.
 
 ### P20.13r1 `[x]` A1: `Builder.Accepting` and `compile_eq` (split from P20.13r)
 
@@ -23515,7 +23516,7 @@ index 3f1d6d2..879b19b 100644
 - **Adversarial inputs**: the counter-model, in decidable form: a builder `s'` that is a run of `cCap` from `s` with one more `match` state pushed and one union state given it as an extra alternate; `Builder.Pre s s'` (decidable, as in the check above) is false of it, while the closedness of its states and what `Frag.sem` reads are unchanged. Check it in a scratch file when writing the proof of the closure lemmas: the proof must use the compiler's text, not `Frag`.
 - Done when: `Builder.Pre` and `Compiler.cCap_pre` compile as printed with an axiom guard on `cCap_pre`; the four commands pass.
 
-### P20.13r3 `[ ]` A1: `compilePattern_accepting` (split from P20.13r)
+### P20.13r3 `[x]` A1: `compilePattern_accepting` (split from P20.13r)
 
 - Split from P20.13r in sessions 355 and 356 (Phase 13 rule 7). Depends on: P20.13r1 and P20.13r2. The theorem `Compiler.compilePattern_accepting` of P20.13r's statement block, exactly as printed there (`Builder.Accepting` and `compilePattern` are P20.13r1's).
 - **How.** Session 355's scratch proof, `.lake/p20/P20.13r/W3head.lean` (the helpers `PatternID.new_eq`, `Builder.startPattern_ok`, `Builder.finishPattern_ok`, `Builder.addMatch_ok`, `Builder.patch_fields`, `set!_push`, `path_stuck`, `path_to_stuck`, `path_in_range`, `patchState_eq_match`) and `W3main.lean` (the theorem), which typechecks modulo `Compiler.cCap_pre` (P20.13r2): paste both after `cCap_pre` in `Compiler.lean`, replace the deprecated `if_pos`/`if_neg` rewrites that warn, add the axiom guard. The route is P20.13r's "How": `startPattern` (pushes `ZERO`, sets `patternId`), `cCap_hir` (P20.13c) for `Matches e`, `addMatch`, `patch` (`patch_ok`), `finishPattern` (sets `startPatterns[pid]`), `Accepting.sem` through `path_to_stuck` (the match state has no moves) and `Frag.sem` with `t := m`.

@@ -5273,4 +5273,295 @@ theorem Compiler.cCap_pre (comp : Compiler) (e : Hir) (hwf : e.WF)
 #guard_msgs in
 #print axioms Compiler.cCap_pre
 
+section P20_13r3
+open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+
+private theorem ifN {c : Prop} [Decidable c] {α : Type} {x y : α} (h : ¬c) : (if c then x else y) = y := by simp [h]
+private theorem ifP {c : Prop} [Decidable c] {α : Type} {x y : α} (h : c) : (if c then x else y) = x := by simp [h]
+
+theorem PatternID.new_eq {n : Nat} {pid : PatternID} (h : PatternID.new n = .ok pid) :
+    pid = PatternID.newUnchecked n ∧ pid.asUsize = n := by
+  unfold PatternID.new at h
+  split at h
+  · rename_i i hi
+    injection h with h
+    subst h
+    unfold SmallIndex.new at hi
+    split at hi
+    · rename_i hle
+      injection hi with hi
+      subst hi
+      have : n < 2 ^ 32 := by
+        have : (SmallIndex.MAX.val.toNat) = 0x7FFF_FFFE := by decide
+        omega
+      exact ⟨rfl, by simp [PatternID.asUsize, SmallIndex.asUsize, Nat.mod_eq_of_lt this]⟩
+    · cases hi
+  · cases h
+
+theorem Builder.startPattern_ok {s s1 : Builder} {pid : PatternID} (hpat : s.patternId = none)
+    (h : Builder.startPattern s = .ok (pid, s1)) :
+    pid = PatternID.newUnchecked s.startPatterns.size ∧ pid.asUsize = s.startPatterns.size ∧
+      s1 = { s with patternId := some pid, startPatterns := s.startPatterns.push .ZERO } := by
+  unfold Builder.startPattern at h
+  simp only [hpat, Option.isSome_none, Bool.false_eq_true, ↓reduceIte] at h
+  simp only [Bind.bind, Except.bind, pure, Except.pure] at h
+  split at h
+  · rename_i pid' hp
+    injection h with h
+    injection h with h1 h2
+    subst h1; subst h2
+    obtain ⟨e1, e2⟩ := PatternID.new_eq hp
+    exact ⟨e1, e2, rfl⟩
+  · cases h
+
+theorem Builder.finishPattern_ok {s s' : Builder} {pid pid' : PatternID} {x : StateID}
+    (hpat : s.patternId = some pid) (h : Builder.finishPattern x s = .ok (pid', s')) :
+    s' = { s with startPatterns := s.startPatterns.set! pid.asUsize x, patternId := none } := by
+  unfold Builder.finishPattern Builder.currentPatternId at h
+  simp only [hpat] at h
+  simp only [pure, Except.pure] at h
+  injection h with h
+  injection h with h1 h2
+  exact h2.symm
+
+theorem Builder.addMatch_ok {s s' : Builder} {m : StateID} {pid : PatternID}
+    (hpat : s.patternId = some pid) (h : Builder.addMatch s = .ok (m, s')) :
+    s'.states = s.states.push (.match pid) ∧ m.asUsize = s.states.size ∧ s'.reverse = s.reverse ∧
+      s'.lookMatcher = s.lookMatcher ∧ s'.patternId = s.patternId ∧
+      s'.startPatterns = s.startPatterns := by
+  have e : Builder.addMatch s = Builder.addSpec (.match pid) s := by
+    unfold Builder.addMatch Builder.currentPatternId; simp only [hpat]; rfl
+  rw [e] at h
+  unfold Builder.addSpec at h
+  simp only [Bind.bind, Except.bind, pure, Except.pure] at h
+  split at h
+  · rename_i id' hid
+    split at h <;> first
+      | (cases h; done)
+      | (injection h with h; injection h with h1 h2; subst h1; subst h2
+         exact ⟨rfl, StateID.new_asUsize hid, rfl, rfl, rfl, rfl⟩)
+  · cases h
+
+theorem Builder.patch_fields {f t : StateID} {s s2 : Builder} {a : Unit}
+    (h : Builder.patch f t s = .ok (a, s2)) :
+    s2.patternId = s.patternId ∧ s2.startPatterns = s.startPatterns := by
+  unfold Builder.patch at h
+  dsimp only at h
+  split at h
+  all_goals simp only [Bind.bind, Except.bind, pure, Except.pure] at h
+  all_goals (repeat' (split at h))
+  all_goals first
+    | (cases h; done)
+    | (injection h with h; injection h with _ h2; rw [← h2]; exact ⟨rfl, rfl⟩)
+
+
+theorem Array.set!_push_size' {α : Type} (a : Array α) (x y : α) : (a.push x).set! a.size y = a.push y := by
+  apply Array.ext_getElem?
+  intro i
+  simp only [Array.set!, Array.getElem?_setIfInBounds, Array.getElem?_push, Array.size_push]
+  by_cases h : i = a.size
+  · simp [h]
+  · simp [h, Ne.symm h]
+
+namespace Builder
+
+theorem path_stuck {lm : LookMatcher} {hay : ByteArray} {hs : Nat} {sts : Array Builder.State}
+    {t : StateID} {k : Nat} {pid : PatternID} (ht : sts[t.asUsize]? = some (.match pid))
+    {y : StateID × Nat} (h : Path lm hay hs sts (t, k) y) : y = (t, k) := by
+  cases h with
+  | refl => rfl
+  | step _ y' _ h1 _ =>
+    exfalso
+    cases h1 <;> simp_all
+
+theorem path_to_stuck {lm : LookMatcher} {hay : ByteArray} {hs : Nat} {sts : Array Builder.State}
+    {t : StateID} {pid : PatternID} (ht : sts[t.asUsize]? = some (.match pid))
+    {x z : StateID × Nat} (hz : z.1 = t) (hx : x.1 ≠ t) (h : Path lm hay hs sts x z) :
+    PathTo lm hay hs sts t x z.2 := by
+  induction h with
+  | refl => exact absurd hz hx
+  | step x y z h1 h2 ih =>
+    by_cases hy : y.1 = t
+    · have hy' : y = (t, y.2) := Prod.ext hy rfl
+      have := path_stuck ht (hy' ▸ h2)
+      have hz' : z = y := by rw [hy'] at this ⊢; exact this
+      subst hz'
+      have hz2 : z = (t, z.2) := Prod.ext hz rfl
+      exact .last x z.2 hx (by rw [hz2] at h1; exact h1)
+    · exact .step x y z.2 hx h1 (ih hz hy)
+
+theorem path_in_range {lm : LookMatcher} {hay : ByteArray} {hs : Nat} {sts : Array Builder.State}
+    {t : StateID} {pid : PatternID} (ht : sts[t.asUsize]? = some (.match pid)) (X : StateID → Prop)
+    (hX : ∀ u i v j, X u → Step lm hay hs sts (u, i) (v, j) → X v ∨ v = t)
+    {x y : StateID × Nat} (h : Path lm hay hs sts x y) (hx : X x.1) : X y.1 ∨ y.1 = t := by
+  induction h with
+  | refl => exact Or.inl hx
+  | step x y z h1 h2 ih =>
+    rcases hX x.1 x.2 y.1 y.2 hx h1 with hy | hy
+    · exact ih hy
+    · right
+      have hy' : y = (t, y.2) := Prod.ext hy rfl
+      have := path_stuck ht (hy' ▸ h2)
+      rw [hy'] at this
+      rw [this]
+
+end Builder
+
+theorem Builder.patchState_eq_match {t : StateID} {q : Builder.State} {p : PatternID}
+    (h : Builder.patchState t q = .match p) : q = .match p := by
+  cases q <;> simp [Builder.patchState] at h ⊢ <;> exact h
+
+/-- `compilePattern`: it starts pattern number `s.startPatterns.size`, whose match state is the returned
+`end`, whose start is recorded, and which accepts exactly what the HIR matches. -/
+theorem Compiler.compilePattern_accepting (comp : Compiler) (lm : LookMatcher) (hay : ByteArray) (hs : Nat)
+    (e : Hir) (hwf : e.WF) (hrevc : comp.config.getReverse = false) {s s' : Builder} {r : ThompsonRef}
+    (hrev : s.reverse = false) (hpat : s.patternId = none)
+    (h : comp.compilePattern e s = .ok (r, s')) :
+    s'.patternId = none ∧ s'.startPatterns = s.startPatterns.push r.start ∧
+      s.states.size ≤ s'.states.size ∧ (∀ u, u < s.states.size → s'.states[u]? = s.states[u]?) ∧
+      s'.reverse = s.reverse ∧ s'.lookMatcher = s.lookMatcher ∧
+      s'.states[r.end.asUsize]? =
+        some (Builder.State.match (PatternID.newUnchecked s.startPatterns.size)) ∧
+      Builder.Accepting lm hay hs s'.states r s.states.size s'.states.size
+        (fun pid a b => pid = PatternID.newUnchecked s.startPatterns.size ∧ Matches lm hay hs e a b) ∧
+      (Builder.SparseSorted s.states → Builder.SparseSorted s'.states) := by
+  unfold Compiler.compilePattern at h
+  rw [Compiler.bind_ok] at h
+  obtain ⟨pid, s1, h1, h⟩ := h
+  rw [Compiler.bind_ok] at h
+  obtain ⟨one, s2, h2, h⟩ := h
+  rw [Compiler.bind_ok] at h
+  obtain ⟨mid, s3, h3, h⟩ := h
+  rw [Compiler.bind_ok] at h
+  obtain ⟨u4, s4, h4, h⟩ := h
+  rw [Compiler.bind_ok] at h
+  obtain ⟨pid', s5, h5, h⟩ := h
+  rw [Compiler.pure_ok] at h
+  obtain ⟨hr, hs5⟩ := h
+  subst hr; subst hs5
+  obtain ⟨hpid, hpidsz, hs1⟩ := Builder.startPattern_ok hpat h1
+  have hs1st : s1.states = s.states := by rw [hs1]
+  have hs1rev : s1.reverse = false := by rw [hs1]; exact hrev
+  have CC := (Compiler.cCap_hir comp lm hay hs 0 none e e.properties
+    (fun a a' ra hr hrun => Compiler.c_hir comp lm hay hs hrevc e hwf hr hrun) hs1rev h2)
+  have CI : Builder.CompiledS lm hay hs (Matches lm hay hs e) s1 s2 one :=
+    CC.congr (fun a b => matches_capture_iff (cap := ⟨0, none, e⟩) (p := e.properties))
+  have PR := Compiler.cCap_pre comp e hwf hrevc hs1rev h2
+  obtain ⟨hPat2, hSP2, hMF⟩ := PR
+  have hpat2 : s2.patternId = some pid := by rw [hPat2, hs1]
+  obtain ⟨hs3st, hmid, hrev3, hlm3, hpat3, hsp3⟩ := Builder.addMatch_ok hpat2 h3
+  have hfrag := CI.1.frag
+  have hg := CI.1.grows
+  have hend := hfrag.end_mem
+  have hstart := hfrag.start_mem
+  unfold Builder.InRange at hend hstart
+  rw [hs1st] at hg hend hstart
+  have hlo : s1.states.size = s.states.size := by rw [hs1st]
+  have hns : ∀ ts, s3.states[one.end.asUsize]? ≠ some (Builder.State.sparse ts) := by
+    intro ts hc
+    rw [hs3st, Array.getElem?_push, ifN (by omega)] at hc
+    exact hfrag.end_not_sparse ts hc
+  obtain ⟨hs4st, hrev4, hlm4⟩ := Builder.patch_ok hns h4
+  obtain ⟨hpat4, hsp4⟩ := Builder.patch_fields h4
+  have hpat4' : s4.patternId = some pid := by rw [hpat4, hpat3, hpat2]
+  have hs'def := Builder.finishPattern_ok hpat4' h5
+  have hs'st : s'.states = Builder.patchAt (s2.states.push (Builder.State.match pid)) one.end mid := by
+    rw [hs'def]; simp only []; rw [hs4st, hs3st]
+  have hSP4 : s4.startPatterns = s.startPatterns.push StateID.ZERO := by
+    rw [hsp4, hsp3, hSP2, hs1]
+  have hs'sp : s'.startPatterns = s.startPatterns.push one.start := by
+    rw [hs'def]; simp only []; rw [hSP4, hpidsz]; exact Array.set!_push_size' _ _ _
+  have hsz' : s'.states.size = s2.states.size + 1 := by
+    rw [hs'st, Builder.patchAt_size]; simp
+  have hfr : ∀ u, u < s.states.size → s'.states[u]? = s.states[u]? := by
+    intro u hu
+    rw [hs'st, Builder.patchAt_getElem?, ifN (by omega), Array.getElem?_push, ifN (by omega),
+      CI.1.frame u (by omega), hs1st]
+  have hmidne : one.end.asUsize ≠ mid.asUsize := by omega
+  rw [hlo] at hfrag
+  have hrev' : s'.reverse = s.reverse := by
+    rw [hs'def]; simp only []; rw [hrev4, hrev3, CI.1.reverse_eq, hs1]
+  have hlm' : s'.lookMatcher = s.lookMatcher := by
+    rw [hs'def]; simp only []; rw [hlm4, hlm3, CI.1.lookMatcher_eq, hs1]
+  have hmatch : s'.states[mid.asUsize]? = some (Builder.State.match pid) := by
+    rw [hs'st, Builder.patchAt_getElem?, ifN hmidne, Array.getElem?_push, ifP hmid]
+  refine ⟨by rw [hs'def], hs'sp, by omega, hfr, hrev', hlm', by rw [← hpid]; exact hmatch, ?_, ?_⟩
+  · have hmid_out : ¬ Builder.InRange s.states.size s2.states.size mid := by
+      unfold Builder.InRange; omega
+    have hagr : ∀ u, u < s2.states.size →
+        s'.states[u]? = (Builder.patchAt s2.states one.end mid)[u]? := by
+      intro u hu
+      have hne : u ≠ s2.states.size := by omega
+      simp only [hs'st, Builder.patchAt_getElem?, Array.getElem?_push, hne, ↓reduceIte]
+    refine ⟨Nat.le_refl _, ⟨hstart.1, by have := hstart.2; show one.start.asUsize < s'.states.size; omega⟩, ?_, ?_⟩
+    · intro u st hlo' hhi hst n hn
+      by_cases hu : u < s2.states.size
+      · have := hfrag.closed mid u hlo' hu st (by rw [← hagr u hu]; exact hst) n hn
+        rcases this with h | h
+        · left; unfold Builder.InRange at h; omega
+        · left; rw [h]; constructor <;> omega
+      · have hu' : u = mid.asUsize := by omega
+        rw [hu', hmatch] at hst
+        cases hst
+        simp [Builder.State.succs] at hn
+    · intro sts' hag pid0 a b
+      have hag2 : ∀ u, s.states.size ≤ u → u < s2.states.size →
+          sts'[u]? = (Builder.patchAt s2.states one.end mid)[u]? :=
+        fun u h1 h2 => by rw [hag u h1 (by omega), hagr u h2]
+      have hmst : sts'[mid.asUsize]? = some (Builder.State.match pid) := by
+        rw [hag _ (by omega) (by omega)]; exact hmatch
+      have hnm : ∀ u, s.states.size ≤ u → u < s2.states.size → ∀ p,
+          sts'[u]? ≠ some (Builder.State.match p) := by
+        intro u h1 h2 p hc
+        rw [hag2 u h1 h2, Builder.patchAt_getElem?] at hc
+        have h3' : s2.states[u]? = some (Builder.State.match p) := by
+          split at hc
+          · cases hq : s2.states[u]? with
+            | none => simp [hq] at hc
+            | some q =>
+              simp only [hq, Option.map_some, Option.some.injEq] at hc
+              rw [Builder.patchState_eq_match hc]
+          · exact hc
+        have h4' := hMF u p h3'
+        rw [hs1st] at h4'
+        have := (Array.getElem?_eq_some_iff.1 h4').1
+        omega
+      have hX : ∀ (u : StateID) (i : Nat) (v : StateID) (j : Nat), Builder.InRange s.states.size s2.states.size u →
+          Builder.Step lm hay hs sts' (u, i) (v, j) →
+          Builder.InRange s.states.size s2.states.size v ∨ v = mid := by
+        intro u i v j hu hst
+        obtain ⟨st, hst', hv⟩ := Builder.Step.succ hst
+        rw [hag2 u.asUsize hu.1 hu.2] at hst'
+        exact hfrag.closed mid u.asUsize hu.1 hu.2 st hst' v hv
+      have hne : one.start ≠ mid := fun h => by
+        have := hstart.2; rw [h] at this; omega
+      constructor
+      · rintro ⟨m', hp, hms⟩
+        rcases Builder.path_in_range hmst _ hX hp (show Builder.InRange _ _ one.start from hstart) with
+          hin | heq
+        · exact absurd hms (hnm _ hin.1 hin.2 pid0)
+        · have heq' : m' = mid := heq
+          rw [heq'] at hms hp
+          rw [hmst] at hms
+          have hpp : pid = pid0 := by injection hms with h; injection h
+          have hPT := Builder.path_to_stuck hmst (z := (mid, b)) rfl hne hp
+          exact ⟨by rw [← hpp, hpid], (hfrag.sem mid sts' hmid_out hag2 a b).1 hPT⟩
+      · rintro ⟨hp0, hm⟩
+        have hPT := (hfrag.sem mid sts' hmid_out hag2 a b).2 hm
+        exact ⟨mid, hPT.toPath, by rw [hmst, hp0, hpid]⟩
+  · intro hsp
+    have hsp1 : Builder.SparseSorted s1.states := by rw [hs1st]; exact hsp
+    have hsp3 : Builder.SparseSorted s3.states := by
+      rw [hs3st]; exact (CI.2 hsp1).push (fun ts h => by cases h)
+    rw [hs'st]
+    exact (Builder.SparseSorted.push (CI.2 hsp1) (fun ts h => by cases h)).patchAt _ _
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.compilePattern_accepting' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms Compiler.compilePattern_accepting
+
+end P20_13r3
+
 end Leangrep.RegexAutomata.Nfa.Thompson

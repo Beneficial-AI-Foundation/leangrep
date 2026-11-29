@@ -20772,3 +20772,22 @@ Next: P20.13r2 (P20.13s depends on P20.13r, so it waits for P20.13r3).
 Stubs: none added or removed. Performance notes: none.
 
 Next: P20.13r3 (`compilePattern_accepting`: paste `W3head.lean` and `W3main.lean` after `cCap_pre`; P20.13s waits for it).
+
+## Session 358: 2026-11-29: P20.13r3: `compilePattern_accepting` (split from P20.13r)
+
+- **Started from** `8cbec73d672542751cb68a2ba23f09f3e1caa736` (session 357), branch `semaraugusto/phase20`.
+- **Proved** (printed statement, `Compiler.lean`, end, inside `section P20_13r3`): `Compiler.compilePattern_accepting`, with its axiom guard `[propext, Classical.choice, Quot.sound]`. Session 355's scratch proof
+  (`.lake/p20/P20.13r/W3head.lean`, `W3main.lean`) pasted after `cCap_pre` (now proved), unchanged except that the deprecated `if_pos`/`if_neg` rewrites became the private `ifP`/`ifN`
+  and one unused-simp-argument warning was fixed. P20.13r is done (P20.13r1, r2, r3).
+- **Helper lemmas:** `PatternID.new_eq`, `Builder.startPattern_ok`, `Builder.finishPattern_ok`, `Builder.addMatch_ok`, `Builder.patch_fields`, `Array.set!_push_size'`, `Builder.path_stuck`, `Builder.path_to_stuck`,
+  `Builder.path_in_range`, `Builder.patchState_eq_match`, `ifP`, `ifN`.
+- **Port definitions changed:** none. `PRIMARY_SPEC` count 9. `PORT_MAP.md`: a P20.13r3 clause on the `nfa/thompson/compiler.rs` row; status unchanged. No file under `Leangrep/`, `Tests/` or `scripts/` changed.
+- **Run first** (`.lake/p20/P20.13r3/runfirst.txt`): `regex-spec: 176 passed, 0 failed, 0 skipped` (`Compiler.cCap_pre` among them).
+- **Checks.** `verify-printed.py PLAN.md P20.13r` on Compiler, Builder, LiteralTrie concatenated: pieces 0 to 3 ok, `compilePattern_accepting` found but "OUT OF ORDER" (the block prints it after `Builder.Accepting`, which lives in `Builder.lean`, imported by `Compiler.lean`: no file order satisfies it). No `sorry` in `Compiler.lean`.
+- **Counts before and after** (`.lake/p20/P20.13r3/four-*`, `four-counts.txt`, all four exits 0): `lake build` 475 jobs both; `lake test` 76 summary lines, 733,049 passed, 0 failed, 25,968 skipped, exit 0 both; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`.
+- **Binary.** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`).
+- **Evidence:** `.lake/p20/P20.13r3/` (`runfirst.txt`, `mk.py`, `four.sh`, `four-*`, `concat.lean`).
+
+Stubs: none added or removed. Performance notes: none.
+
+Next: P20.13s.
