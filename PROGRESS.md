@@ -20456,3 +20456,29 @@ Next: P20.17c15b waits for Q-59; by PLAN.md's rule the next unblocked task is th
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17e2 (`start_look`), then P20.17e3 (`startBuilder_rep`); by PLAN.md's rule the next unblocked task is the first `[ ]` task after the ones that wait (P20.17c15b, P20.17h, P20.17d and P20.18 wait as before; Q-58 and Q-59 are with the user).
+
+## Session 345: 2026-11-29: P20.17e2 stopped: `start_look` is false for a start past the end (PR-45, Q-60)
+
+- **Started from** `bd1ebf90c98b781f1b51833253689f9b15d9932e` (session 344), branch `semaraugusto/phase20`. No proof written; no Lean file changed. P20.17e2 and P20.17e3 stay `[ ]` and now wait for Q-60.
+- **Run-first** (`.lake/p20/P20.17e2/runfirst.txt`, before any proof): `regex-spec: 174 passed, 0 failed, 0 skipped`, exit 0.
+- **Finding (PR-45, Q-60).** `start_look` is false as printed when `input.start > input.haystack.size`, and `startBuilder_rep` has the same gap (`Rep.pos_range` needs `input.start ≤ input.end`; session 344 had flagged it): `Input.Valid` has `end_le`, `hs_le`, `size_lt` and no
+  `start ≤ end`, and `Input.setSpan` accepts `span.start ≤ span.end + 1`. The input: the compiler's NFA of `$` (`lookSetAny` holds `.end`; `hq` vacuous), haystack `"ab"`, `haystackStart = 0`, span `⟨3, 2⟩`: `unitAt hay 3 = .eoi 0` so `lookAfter` holds `.end`, while
+  `matches .end hay 3 0 = (3 == 2) = false`; `lookOkB` is false (start 3 and 5), true for start 2 (`Counter.lean`, `Counter.out`).
+- **What the port does** (`Reach.lean`, `Reach.out`, `#eval`). It never builds a start state for such an input: `Search.findFwd` (`Hybrid/Search.lean:309`) and `findRev` (`:387`) return `none` when `input.isDone` (`span.start > span.end`); `trySearchFwd`, `Hybrid.Regex.trySearch` and `Core.search`,
+  `searchHalf`, `isMatch` reach `startStateForward` only through `findFwd`. For the DFA of `$` and spans `⟨3,2⟩`, `⟨5,2⟩`, `⟨1,0⟩`: `isDone = true`, `ok none`, the cache keeps its 3 initial states; span `⟨2,2⟩` runs. So P20.18's statement stays true; only the two start lemmas need the hypothesis.
+- **Proposal** (DECISIONS.md PR-45, Q-60): option A (recommended) `(hse : input.start ≤ input.end)` after `hv` in both statements (`OptA.lean`, `OptA.out`: both typecheck, `sorry` warnings only); P20.18 gets it from the `isDone` test. Option B (strengthen `Input.Valid`) is not recommended.
+  PLAN.md: a "Waits for ... Q-60" line under P20.17e2 and P20.17e3. Nothing in the port.
+- **Route for P20.17e2 after Q-60** (an addition to session 344's route; nothing of it is tested beyond what is said). `hse` and `hv.end_le` give `input.start ≤ input.haystack.size`, so in the case `haystackStart < start` the byte before is `hay[start-1]`, `start - 1 < size`, and `look_step`'s copy applies with `k = start - 1`.
+  (1) *`StartByteMap.get`:* `get b = custom` iff `lt ∉ {\r,\n} ∧ b = lt`; else `wordByte` iff `isWordByte b`; else `lineLF` iff `b = \n`; `lineCR` iff `b = \r`; else `nonWordByte`. Per `get b = X` the facts about `b` the flags need: `nonWordByte`: `¬isWordByte b`, `b ≠ \n`, `b ≠ \r`, `b ≠ lt`;
+  `wordByte`: `isWordByte b` (then `b ≠ lt`, as `lt ∈ {\r,\n}` is no word byte), `lineLF`: `b = \n`, `lineCR`: `b = \r`, `custom`: `b = lt`, `lt ≠ \n`, `lt ≠ \r`.
+  (2) *Flags per arm against `behindLook nfa b`* (forward NFA): `fw = containsWord && isWordByte b`, `hc = containsAnchorCrlf && b == \r` in all five arms; `lookHave.contains l` equals `behindLook`'s for every `l` in `lookSetAny` (only `startCRLF` in the `lineLF` arm differs outside `lookSetAny`: `containsAnchorLine` is true then,
+  and `startCRLF ∈ lookSetAny` makes `containsAnchorCrlf` true). A way to avoid a case split on every Boolean: lemmas `SxI_ite` (`if c then a else b` has the `if` of the flags and `lookHave`s) next to `SxI_setLH`, `SxI_setFW`, `SxI_setHC`, a closer that `refine`s the existentials by unification
+  (`∃ fw hc lh, SxI B fw hc lh ∧ spec`), then `cases l` and `simp` with `contains_ite_ls`, `contains_insert_dec`, `contains_empty` and the Booleans generalised, as `look_step` does.
+  (3) *The haystack start* (`lb = none`, `Start.text`): flags false and false, `lookHave` has `start` if `containsAnchorHaystack`, `startLF` and `startCRLF` if `containsAnchorLine`, the two half-starts if `containsWord`; `matches` at `start = haystackStart`: `isStart` true, `IsWordChar.before .. = 0`; `hl : lookSetAny.contains .start` gives
+  `containsAnchorHaystack` (it is `contains .start || contains .end`).
+  (4) *From the builder to `S`:* `startBuilder_eq`, `sls_basic`, `addNfaStates_spec` (`S.isFromWord`, `S.isHalfCrlf` are the builder's bytes `ReprSlice.isFromWord B.bytes`; `S.lookHave` is `B.toState.lookHave` when `lookNeed` is not empty).
+- **Counts:** unchanged (no code changed; `scripts/lint.sh` run before the commit). **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (`sha-before.txt`); no build was run.
+- **Evidence:** `.lake/p20/P20.17e2/`: `runfirst.txt`, `Counter.lean`/`Counter.out`, `Reach.lean`/`Reach.out`, `OptA.lean`/`OptA.out`, `ask-body.txt`, `sha-before.txt`.
+- Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17e2 and P20.17e3 wait for Q-60 (with P20.17c15b, P20.17h, P20.17d and P20.18); by PLAN.md's rule the next unblocked task is the first `[ ]` task after them.

@@ -3149,7 +3149,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-60.
+the answer.` Numbering continues from Q-61.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -3184,6 +3184,7 @@ the answer.` Numbering continues from Q-60.
 - **Q-57 (PR-42; PLAN.md P20.17g, P20.17i).** `Cache.Ok` admits the quit ID on a byte that is not a quit byte, so P20.17g's `DFA.nextState_spec` is false as printed and P20.17i's `trans_res` is not provable (PR-42). Take option A (recommended: `trans_ok`'s third disjunct says the entry is not the quit ID), option B, or another form?
 - **Q-58 (PR-43; PLAN.md P20.17c).** `next_rep` is false as printed with A-47's `Rep`, for a state that holds the prefix loop state after a recorded match (PR-43). Take option N1 (recommended: a last field `noprefix` of `Rep`: with an unanchored prefix and `mat.isSome`, `nfa.prefixState ∉ recomp nfa S (unitAt input.haystack k)`), option N2 (a hypothesis on `next_rep` only), or another form?
 - **Q-59 (PR-44; PLAN.md P20.17c15).** `behindLook_sound` is false as printed for an NFA whose `lookSetAny` does not summarize its look states, and `epsStep_agree` is unprovable without a bound on the NFA's size (PR-44). Take option A (recommended: `(hsum : nfa.LookSummary)` in `behindLook_sound` and `(hsz : nfa.states.size ≤ StateID.LIMIT)` in `epsStep_agree`), option B (a hypothesis on the Unicode half-start look states only for `behindLook_sound`, `hsz` as in A), or another form?
+- **Q-60 (PR-45; PLAN.md P20.17e2, P20.17e3).** `start_look` and `startBuilder_rep` are false as printed for an input whose start is past the haystack's end, because `Input.Valid` has no `start ≤ end` (PR-45). Take option A (recommended: `(hse : input.start ≤ input.end)` in both statements; the port returns at `isDone` before any start state, so P20.18 supplies it) or option B (add `start ≤ end` to `Input.Valid`, which every proved theorem that takes `hv` would then get; not recommended), or another form?
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
@@ -4733,3 +4734,42 @@ module (`recomp_eq_fold`, `recomp_blocks`, `recomp_last`, ...) carries `hsz`.
   the assembly would prove it from `hsum` anyway. Not recommended.
 
 Until Q-59 is answered P20.17c15b (`behindLook_sound`, `epsStep_agree`) waits; P20.17c15a (`epsReachL_sound`) does not. Found by session 343 (P20.17c15).
+
+### PR-45 `start_look` and `startBuilder_rep` (P20.17e) are false for an input whose start is past the haystack's end (2026-11-29, session 345, status: proposed, Q-60)
+
+**What is false.** Both theorems of P20.17e's statement block (PLAN.md P20.17e) that take `hv : input.Valid` and read `input.start`: `start_look` (the look facts: `LookOk nfa input input.start S` for the start state) and `startBuilder_rep` (the field
+`Rep.pos_range : input.start ≤ k ∧ k ≤ input.end` at `k = input.start` needs `input.start ≤ input.end`; PROGRESS.md session 344 had flagged it). `setLookbehindFromStart_wf`, `startBuilder_spec` and `startBuilder_universal` (P20.17e1) do not mention an input.
+
+**Counterexample** (`.lake/p20/P20.17e2/Counter.lean`, `Counter.out`, run with `lake env lean`). `nfa` is the compiler's NFA of `$` (`utf8 := some false`, no captures; `lookSetAny.bits = 2`: it holds `.end`; no Unicode word look, so `hq` is vacuous), the haystack `"ab"`
+(size 2), `haystackStart = 0`, the span `⟨3, 2⟩` (start = size + 1 = end + 1). `input.Valid` holds (`end_le : 2 ≤ 2`, `hs_le : 0 ≤ 3`, `size_lt`), `hrev`, `hwf`, `hsz`, `hsum`, `hset`, `hstack`, `hid` hold. The byte before the search is `haystack[2]! = 0` (out of range, the default).
+The start state `S` of `startBuilder` has `S.lookNeed.isEmpty = false` and `lookOkB nfa hay 0 3 S` (`Tests/RegexSpec.lean:1692`, the decidable `LookOk`) is `false` (also for start 5; true for start 2 = size). `unitAt hay 3` is `.eoi 0` (3 ≥ size), so `lookAfter` holds `.end`,
+but `LookMatcher.matches .end hay 3 0 = (3 == hay.size)` is `false`: the statement says `true ↔ false`.
+
+**Why.** `Input.Valid` (`LeangrepProofs/RegexAutomata/Nfa/Thompson/Nfa.lean:91`) has `end_le`, `hs_le`, `size_lt` and no `start ≤ end`; `Input.setSpan` (`Leangrep/RegexAutomata/Util/Search.lean:100`) accepts `span.start ≤ span.end + 1` ("a start one past the end means the search is done").
+So start = end + 1 = size + 1 is a value of a valid input; the unit at a position past the size is `.eoi`, the look matcher's `end` is exact equality with the size.
+
+**What the port does** (`.lake/p20/P20.17e2/Reach.lean`, `Reach.out`). A search with `input.start > input.end` never builds a start state: `Search.findFwd` (`Leangrep/RegexAutomata/Hybrid/Search.lean:309`) and `findRev` (`:387`) return `none` first when `input.isDone`
+(`span.start > span.end`, `Util/Search.lean:129`); `DFA.trySearchFwd` (`Search.lean:398`) reaches `startStateForward` (`initFwd`, `:67`) only through `findFwd`, and `Hybrid.Regex.trySearch` (`Hybrid/Regex.lean:114`) and `Core.search`, `searchHalf`, `isMatch`
+(`Meta/Strategy.lean:258` to `:273`) only through `trySearchFwd`; the prefilter strategy returns at `isDone` too (`Strategy.lean:371`). `#eval`: the DFA of `$`, haystack `"ab"`, spans `⟨3,2⟩`, `⟨5,2⟩`, `⟨1,0⟩`: `isDone = true`, `ok none`, the cache keeps its 3
+initial states (no start state added); span `⟨2,2⟩`: `isDone = false`, `ok (some ⟨pid 0, 2⟩)`, 5 states. So the port is right and **P20.18's statement stays true** for every input: only the two start lemmas lack the hypothesis, as they take the input without the search's guard. Nothing in the port.
+
+**Options.**
+- **A (recommended): `(hse : input.start ≤ input.end)` in `start_look` and `startBuilder_rep`, after `hv`.** One hypothesis serves both: `start_look` needs `input.start ≤ input.haystack.size` (`Nat.le_trans hse hv.end_le`: the byte before is in range, `unitAt` is `.u8` or `.eoi` exactly at the size), `startBuilder_rep` needs `input.start ≤ input.end` itself (`pos_range`).
+  P20.18's proof supplies it from the early return: `trySearchFwd_spec`'s second conjunct splits on `input.isDone` (`span.start > span.end`); when it is true, `findFwd` returns `none` before any start state (so `Inv` is kept and the answer `none` is right: an `InputMatch` has `input.start ≤ s ≤ e ≤ input.end`,
+  so none exists), and when false, `¬ (span.start > span.end)` is `hse`. Both statements typechecked with `hse` (`.lake/p20/P20.17e2/OptA.lean`, `OptA.out`: only `declaration uses sorry`):
+  ```lean
+  theorem start_look (nfa : NFA) (input : Input) (nfaStartId : StateID) (stack : Stack) (set : SparseSet)
+      (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hsum : nfa.LookSummary)
+      (hrev : nfa.reverse = false) (hv : input.Valid) (hse : input.start ≤ input.end) (hid : nfaStartId.asUsize < nfa.states.size)
+      (hset : set.Wf nfa.states.size) (hstack : stack.items = #[])
+      (hq : ...unchanged...) : LookOk nfa input input.start (startBuilder ...).1.toState
+  theorem startBuilder_rep (nfa : NFA) (input : Input) (anch : Bool) (stack : Stack) (set : SparseSet)
+      (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary)
+      (hrev : nfa.reverse = false) (hv : input.Valid) (hse : input.start ≤ input.end) (hno : input.anchored = .no) (hsa : nfa.StartsAnchored)
+      (hanch ...) (hq ...) (hset ...) (hstack ...) : ∃ th, Rep ... 
+  ```
+  **What changes:** one binder in each of the two printed statements (P20.17e's statement block, P20.17e2, P20.17e3), the sentence in P20.17e's hypotheses paragraph naming `hv`, and the later tasks that call them (P20.17h to P20.17o, P20.18: they take `hse` from the `else` branch of `findFwd`'s `isDone` test). Nothing in the port.
+- **B: strengthen `Input.Valid` with `start_le : input.start ≤ input.end`.** It would serve every theorem that takes `hv`, but `Input.Valid` is used by 18 lines of `LeangrepProofs` (`Nfa.lean`, `PikeVM.lean`, `Dfa.lean`, `Strategy.lean`) and by 13 lines of printed statements in PLAN.md (`/usr/bin/grep -c 'hv : .*Valid' PLAN.md`); it would exclude the done-state span `⟨end + 1, end⟩` that `setSpan` accepts from every theorem that takes `hv` (not checked which of them
+  cover the searches' early return), and every later proof would have to supply it. Not recommended.
+
+Until Q-60 is answered P20.17e2 (`start_look`) and P20.17e3 (`startBuilder_rep`) wait. Found by session 345 (P20.17e2); the route for `start_look` of PROGRESS.md session 344 stands (it needs only `input.start ≤ input.haystack.size` from `hse`).

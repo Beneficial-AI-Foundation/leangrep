@@ -24969,12 +24969,14 @@ index 3f1d6d2..274a274 100644
 ### P20.17e2 `[ ]` A6: `start_look` (split from P20.17e)
 
 - Split from P20.17e in session 344 (Phase 13 rule 7). Depends on: P20.17e1 and P20.17b1 (`look_step` and its helpers). The theorem `start_look` of P20.17e's statement block, exactly as printed there.
+- Waits for the user's answer to Q-60 (PR-45): the statement as printed is false for an input whose start is past the haystack's end.
 - **How.** PROGRESS.md session 344's route: (a) a copy of `look_step` with a weaker flag hypothesis (the start builder's `lookHave` differs from `behindLook` outside `lookSetAny`: `.lineLF` inserts `startCRLF` when only LF anchors exist, so `look_step` itself cannot be used), (b) the same for the haystack start (`Start.text`), (c) `StartByteMap.get` over the 256 bytes and the six flag and `lookHave` cases of `setLookbehindFromStart`.
 - Done when: `start_look` compiles with P20.17e's printed statement and an axiom guard; the four commands pass.
 
 ### P20.17e3 `[ ]` A6: `startBuilder_rep` (split from P20.17e)
 
 - Split from P20.17e in session 344 (Phase 13 rule 7). Depends on: P20.17e1, P20.17e2, P20.17c9 to P20.17c14 (`recomp_blocks`, `epsilonClosure_last`, `recomp_last`, the prefix facts), P20.15 (`PikeVM.startClosure_spec`). The theorem `startBuilder_rep` of P20.17e's statement block, exactly as printed there.
+- Waits for the user's answer to Q-60 (PR-45): the statement as printed is false for an input whose start is past the haystack's end.
 - **How.** PROGRESS.md session 344's route: the eleven fields of `Rep` (with `prefix_last`) at `input.start` from `recomp`, `PikeVM.startClosure_spec`, `PrefixShape`; build the `Rep` value with named fields, so that a field Q-58 may add (`noprefix`, vacuous here: no recorded match) is one line.
 - Done when: `startBuilder_rep` compiles with P20.17e's printed statement and an axiom guard; the four commands pass; then P20.17e's marker becomes `[x]`.
 
