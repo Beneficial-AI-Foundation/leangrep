@@ -3180,7 +3180,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-62.
+the answer.` Numbering continues from Q-63.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -3206,6 +3206,7 @@ the answer.` Numbering continues from Q-62.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
+- **Q-62 (PR-47; PLAN.md P20.13t, P20.17d, P20.18).** `compileStarts_size`, `compileStarts_patterns` and P20.17d's `compile_size` are stated for every compiler and HIR, which needs a proof over every compiler function in both directions (the reverse suffix-cache loop broke the kernel in session 357). Add `hwf`, `hrevc` and `b0.reverse = false` to them (B, recommended; P20.18's block gains `hwf` on `hirs` and `hrevc` too), or keep them and build the unconditional framework (A, one session or more)? P20.13t4 and P20.17d's `compile_size` wait for the answer.
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
@@ -4811,3 +4812,32 @@ Take a well-formed NFA of more than `StateID.LIMIT` states (e.g. `Array.replicat
 - **B: another form** (e.g. a `nfa.states.size ≤ StateID.LIMIT` clause inside `hs1`; not recommended: `SparseSet.Wf` is used by every sparse-set lemma).
 
 Until Q-61 is answered P20.17f3 (`next_scratch`) waits; P20.17f2 (`next_ok`), P20.17f4 (`next_class`) and P20.17f5 (`rep_equiv`) do not use it. Found by session 346 (P20.17f).
+
+### PR-47 `compileStarts_size` and `compileStarts_patterns` (P20.13t) are stated for every compiler and HIR: no proof route without hypotheses (2026-11-29, session 360, status: proposed, Q-62)
+
+**What is wrong.** `Compiler.compileStarts_size` and `Compiler.compileStarts_patterns` (PLAN.md P20.13t, A-47 and A-48) are true, but they are stated for every `comp : Compiler`, every `exprs : Array Hir` (no `WF`) and every `b0` (no `b0.reverse = false`); P20.17d's `compile_size` likewise. A proof needs an induction over every compiler function, in both directions and on HIRs that are not `WF`: `c` on every `Hir`, `cConcat`, `cRepetition`, `cAltIter`, `Utf8Compiler` including the reverse branch of `cUnicodeClass` (`cUnicodeClassReverseWithSuffix`, whose loop holds `Utf8SuffixMap.hash`/`get`/`set`: session 357 hit the kernel's `deep recursion detected` there and made the framework forward-only, `Builder.PreF`), and `LiteralTrie.compile` on tries that are not well formed (`compile_sub` and `compile_pre` take `WF`). Session 357's framework (`Builder.Pres`, `PresBy`, `PreF`, `RT_F`: the combinators are generic in a reflexive transitive relation `P`, but `Pres` is `PresBy PreF`, and every `_pre` lemma of the compiler (`c_pre`, `cAltSlice_pre`, `LiteralTrie.compile_pre`) takes `hwf` and `hrevc`) therefore proves the printed statements only with those hypotheses added.
+
+**Options.**
+- **A: keep the statements.** Build the unconditional framework: the size relation (`s.states.size ≤ StateID.LIMIT → s'.states.size ≤ StateID.LIMIT`) and the pattern-count relation proved for `c` on every `Hir`, forward or reverse, `Utf8Compiler` with the reverse suffix cache, `LiteralTrie.compile` on any trie. Estimate: one session or more; the risk is the reverse loop (the abstract-cache-operations route of session 357 is untried).
+- **B (recommended): add the hypotheses the forward framework needs.** The three statements below, typechecked (`.lake/p20/P20.13t/OptB.lean`, `OptB.out`: only `declaration uses sorry`):
+  ```lean
+  theorem Compiler.compileStarts_size (comp : Compiler) (exprs : Array Hir)
+      (hwf : ∀ h ∈ exprs.toList, h.WF) (hrevc : comp.config.getReverse = false)
+      {b0 b : Builder} {a u : StateID} (hrev : b0.reverse = false)
+      (hb0 : b0.states.size ≤ StateID.LIMIT) (h : comp.compileStarts exprs b0 = .ok ((a, u), b)) :
+      b.states.size ≤ StateID.LIMIT
+
+  theorem Compiler.compileStarts_patterns (comp : Compiler) (exprs : Array Hir)
+      (hwf : ∀ h ∈ exprs.toList, h.WF) (hrevc : comp.config.getReverse = false)
+      {b0 b : Builder} {a u : StateID} (hrev : b0.reverse = false)
+      (hb0 : b0.startPatterns.size ≤ PatternID.LIMIT) (h : comp.compileStarts exprs b0 = .ok ((a, u), b)) :
+      b.startPatterns.size ≤ PatternID.LIMIT
+
+  theorem compile_size (comp : Compiler) (hirs : Array RegexSyntax.Hir)
+      (hwf : ∀ h ∈ hirs.toList, h.WF) (hrevc : comp.config.getReverse = false) (nfa : NFA)
+      (hcomp : comp.compile hirs = .ok nfa) : nfa.states.size ≤ StateID.LIMIT
+  ```
+  Consumers (`grep compile_size compileStarts_size compileStarts_patterns PLAN.md`): P20.14 (`compile_spec`) reads `compileStarts_size` and `compileStarts_patterns` through `compile_eq` from the cleared builder (`Builder.new.clear` is forward after `setReverse` of `config.getReverse = false`); it has `hwf` and `hrev : comp.config.getReverse = false`. P20.19 (`Regex.searchHalfWith_spec`, `isMatchWith_spec`) has `hwf : ∀ h ∈ hirs.toList, h.WF` and builds a forward `Core` NFA, so it has both. P20.16 (`PikeVM.search_spec`) takes `hsz` as a hypothesis and is unchanged; P20.19 supplies it from `compile_size` with its `hwf`. P20.17d's other four theorems already need `hwf` and `hrevc` (they read `compileStarts_spec`, which has them), so its block takes `hwf`/`hrevc` anyway. **P20.18 does not have them**: `DFA.trySearchFwd_spec` takes `hcomp : comp.compile hirs = .ok nfa` and `hrev : nfa.reverse = false` but no `hwf` on `hirs`; under B its statement gains `(hwfh : ∀ h ∈ hirs.toList, h.WF)` and `(hrevc : comp.config.getReverse = false)` (or a lemma `nfa.reverse = comp.config.getReverse`, from `compile_eq` and `build_shape`, with which `hrev` gives `hrevc`); P20.19, its only user, has `hwf`. What changes: one binder group in each of the three blocks above (P20.13t4, P20.17d), two in P20.18's block, nothing in the port.
+- **C: another form** (e.g. split the bound off `compile` itself with a runtime check; not recommended: a port change for a bound `Builder.add` already checks).
+
+Until Q-62 is answered P20.13t4 (these two theorems) waits; P20.13t1 (`Builder.addSpec_size`), P20.13t2 (the goto-chain invariant) and P20.13t3 (`compileStarts_spec`) do not use them. P20.17d's `compile_size` and P20.14's use of the two bounds wait with it. Found by session 360 (P20.13t).

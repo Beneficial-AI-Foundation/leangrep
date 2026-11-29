@@ -20807,3 +20807,10 @@ Next: P20.13s.
 Stubs: none added or removed. Performance notes: none.
 
 Next: P20.13t.
+
+## Session 360: 2026-11-29: P20.13t (in progress)
+
+- **Started from** `49f5b170e319410b556823880090cd41a07ad2bd` (session 359), branch `semaraugusto/phase20`.
+- **Finding 1 (PR-47, Q-62).** `Compiler.compileStarts_size` and `Compiler.compileStarts_patterns` (and P20.17d's `compile_size`) are stated for every compiler and HIR; session 357's framework is forward-only and takes `WF`. DECISIONS.md PR-47 has the options (A keep and build the unconditional framework, B add `hwf`, `hrevc`, `b0.reverse = false`, recommended) and the consumers; Q-62 asks. P20.13t4 waits.
+- **Run first** (`.lake/p20/P20.13t/runfirst.txt`): `regex-spec: 176 passed, 0 failed, 0 skipped`.
+- **Evidence:** `.lake/p20/P20.13t/`.
