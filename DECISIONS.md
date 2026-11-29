@@ -2408,6 +2408,37 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     part 2), on the corrected statements.
   - Statuses: Q-47 to Q-53 answered here and off the list. PR-32 to PR-38 "accepted (A-47), option A". Open questions: Q-19, Q-42 and
     Q-43; numbering continues from Q-54.
+- **A-48 (Q-54 to Q-61; PR-39 to PR-46; PLAN.md P20.13q, P20.13t, P20.14, P20.16, P20.17c, P20.17c15, P20.17e, P20.17f,
+  P20.17g, P20.17i, P20.18, P20.19; 2026-11-29, the coordinator of the Phase 20 run, in the dedicated worktree `phase20`).** The
+  coordinator put each question to the user as it was written (sessions 323 to 346). The user's answer: "lets go with the
+  recommended approach for all the open questions".
+  - **The answers.** The recommended option of each proposal, as its text in this file gives it:
+    - **Q-54 (PR-39), option X.** `PikeVM.search_spec` (P20.16) takes `hsz` and `hmono` with the bound `hay.size < USize.size`, and
+      its conjuncts 2 and 3 take `input.haystack.size < USize.size`; P20.19's `CacheOf` constructors `searchHalf`, `isMatch`, `search`
+      and `searchSlots` take `(hsz : input.haystack.size < USize.size)` (with A-47's `hno`); P20.19 prints `Choice.find_start_ge`.
+    - **Q-55 (PR-40), option A.** P20.18's `hun` bounds the start: `∃ s, s0 ≤ s ∧ (s = s0 ∨ s ≤ hay.size) ∧ NFA.AcceptsFrom …`.
+    - **Q-56 (PR-41), option A.** `Builder.build_spec` (P20.13q) takes `(hpn : b.startPatterns.size ≤ PatternID.LIMIT)` after `hsz`;
+      P20.13t prints `Compiler.compileStarts_patterns`.
+    - **Q-57 (PR-42), option A.** `Cache.Ok`'s `trans_ok` third disjunct also says the entry is not the quit ID.
+    - **Q-58 (PR-43), option N1.** `Rep` gets the last field `noprefix` (after a recorded match, with an unanchored prefix, `recomp`
+      does not hold the prefix's loop state); `next_rep` stands as printed.
+    - **Q-59 (PR-44), option A.** `behindLook_sound` takes `(hsum : nfa.LookSummary)` after `k`, `epsStep_agree` takes
+      `(hsz : nfa.states.size ≤ StateID.LIMIT)` after `hS`.
+    - **Q-60 (PR-45), option A.** `start_look` and `startBuilder_rep` take `(hse : input.start ≤ input.end)` after `hv`.
+    - **Q-61 (PR-46), option A.** `next_scratch` takes `(hsz : nfa.states.size ≤ StateID.LIMIT)` after `hwf`.
+  - **What the answers carry with them** (named in the proposals): edits of two compiled proof modules (`Cache.Ok` in
+    `Hybrid/Dfa.lean`; the field of `Rep` in `Util/Determinize.lean`, and the one added line in the proof of `rep_equiv`, P20.17f5,
+    which builds a `Rep` with named fields); the decidable forms in `Tests/RegexSpec.lean` (`cacheOkB`, `repB`) and a new check
+    `compileStarts_patterns`; the printed statements of tasks not proved (P20.13q, P20.13t, P20.16, P20.17c15, P20.17e, P20.17f,
+    P20.18, P20.19) and the text of P20.14, P20.17c, P20.17e, P20.17f, P20.17g and P20.17i. Nothing in the port changes: `leangrep`
+    stays the same binary.
+  - **How they are applied.** As A-47's: two sessions, each a fresh worker checked by the coordinator before the next task. The
+    first applies Q-54 to Q-56 (P20.13q, P20.13t, P20.14, P20.16, P20.18, P20.19: printed text and one check), the second Q-57 to
+    Q-61 (block A6: the two modules, the two decidable forms, the printed text). Each replaces a task's line "Q-n answered (A-48)
+    ..." by a session line once its text is changed; a task whose text is not yet changed waits.
+  - Statuses: Q-54 to Q-61 answered here and off the list. PR-39 "accepted (A-48), option X"; PR-43 "accepted (A-48), option N1";
+    PR-40, PR-41, PR-42, PR-44, PR-45, PR-46 "accepted (A-48), option A". Open questions: Q-19, Q-42 and Q-43; numbering continues
+    from Q-62.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -3175,21 +3206,10 @@ the answer.` Numbering continues from Q-62.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
-- **Q-54 (PR-39; PLAN.md P20.16, P20.19).** A-47 took PR-36's `hmono` for every haystack, but a prefilter `Choice.new` builds returns a start
-  before the span's when the haystack has more than 2^64 bytes (`Memchr.findByte`'s `toUSize` wraps), so P20.19 cannot discharge it: add the bound
-  `hay.size < USize.size` to `hmono` and to conjuncts 2 and 3 of `PikeVM.search_spec`, and to the four `Regex.CacheOf` constructors (X, recommended),
-  or keep the text as worded and give up conjuncts 2 and 3 for P20.19 (Y)? P20.16 and P20.19 wait on the answer.
-- **Q-55 (PR-40; PLAN.md P20.18).** P20.18's hypothesis `hun` is false past the haystack's end for a pattern that matches the empty string, so P20.19 cannot supply it (PR-40). Take option A (recommended: PR-32's bound in `hun`), option B (`e ≤ hay.size →`), or another form?
-- **Q-56 (PR-41; PLAN.md P20.13q, P20.13t).** `Builder.build_spec`'s last conjunct is false for a builder of more than 2^32 start patterns, because `PatternID.newUnchecked` wraps (PR-41). Take option A (recommended: `hpn : b.startPatterns.size ≤ PatternID.LIMIT` in `build_spec`, and P20.13t proves `Compiler.compileStarts_patterns`), option B (the conjunct for `k < PatternID.LIMIT` only), or another form?
-- **Q-57 (PR-42; PLAN.md P20.17g, P20.17i).** `Cache.Ok` admits the quit ID on a byte that is not a quit byte, so P20.17g's `DFA.nextState_spec` is false as printed and P20.17i's `trans_res` is not provable (PR-42). Take option A (recommended: `trans_ok`'s third disjunct says the entry is not the quit ID), option B, or another form?
-- **Q-58 (PR-43; PLAN.md P20.17c).** `next_rep` is false as printed with A-47's `Rep`, for a state that holds the prefix loop state after a recorded match (PR-43). Take option N1 (recommended: a last field `noprefix` of `Rep`: with an unanchored prefix and `mat.isSome`, `nfa.prefixState ∉ recomp nfa S (unitAt input.haystack k)`), option N2 (a hypothesis on `next_rep` only), or another form?
-- **Q-59 (PR-44; PLAN.md P20.17c15).** `behindLook_sound` is false as printed for an NFA whose `lookSetAny` does not summarize its look states, and `epsStep_agree` is unprovable without a bound on the NFA's size (PR-44). Take option A (recommended: `(hsum : nfa.LookSummary)` in `behindLook_sound` and `(hsz : nfa.states.size ≤ StateID.LIMIT)` in `epsStep_agree`), option B (a hypothesis on the Unicode half-start look states only for `behindLook_sound`, `hsz` as in A), or another form?
-- **Q-60 (PR-45; PLAN.md P20.17e2, P20.17e3).** `start_look` and `startBuilder_rep` are false as printed for an input whose start is past the haystack's end, because `Input.Valid` has no `start ≤ end` (PR-45). Take option A (recommended: `(hse : input.start ≤ input.end)` in both statements; the port returns at `isDone` before any start state, so P20.18 supplies it) or option B (add `start ≤ end` to `Input.Valid`, which every proved theorem that takes `hv` would then get; not recommended), or another form?
-- **Q-61 (PR-46; PLAN.md P20.17f, P20.17f3).** `next_scratch` is false as printed for an NFA of more than `StateID.LIMIT` states because it has no `hsz` while `succState`'s fresh `SparseSets.new nfa.states.size` is then the empty default set (PR-46). Take option A (recommended: `(hsz : nfa.states.size ≤ StateID.LIMIT)` after `hwf`, as `next_ok` has it; P20.18's users get it from P20.17d's `compile_*`) or another form? P20.17f3 (`next_scratch`) waits for the answer.
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
-Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-45 and Q-46 as A-46 (their text is this file at commit `e780601`); Q-47 to Q-53 as A-47 (their text is this file at commit `c837517`); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
+Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-45 and Q-46 as A-46 (their text is this file at commit `e780601`); Q-47 to Q-53 as A-47 (their text is this file at commit `c837517`); Q-54 to Q-61 as A-48 (their text is this file at commit `aeb44c4`); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
 their text is this file at commit `7f4ce99`, and PR-21, PR-22, PR-23, PR-26 and PR-27 hold the measurements behind five of them.)
 
 ### Proposals
@@ -4467,7 +4487,7 @@ Until Q-52 is answered P20.18 waits. P20.17's tasks that do not depend on it (th
 
 Until Q-53 is answered, P20.17c (`next_rep`, and the tasks of P20.17c2 whose statements mention `Rep`), P20.17e and P20.17f wait; P20.17c2 writes the tasks whose statements do not depend on `Rep` (the congruence of `epsilonClosure`, the head of `next`, the step loop of `nextTail`).
 
-### PR-39 PR-36's `hmono` (A-47) holds only for haystacks below `USize.size`: P20.19 cannot discharge it as worded (2026-11-28, session 323, status: proposed, Q-54)
+### PR-39 PR-36's `hmono` (A-47) holds only for haystacks below `USize.size`: P20.19 cannot discharge it as worded (2026-11-28, session 323, status: accepted, A-48, option X)
 
 **What A-47 took.** PR-36 option A: `PikeVM.search_spec` (P20.16) takes `(hsz : nfa.states.size ≤ StateID.LIMIT)` and, for its conjuncts 2 and 3,
 `(hmono : ∀ pre, cfg.getPrefilter = some pre → ∀ hay span sp, pre.find hay span = some sp → span.start ≤ sp.start)`, for **every** `hay`; P20.19 was to
@@ -4527,7 +4547,7 @@ does every real haystack, so every cache rg's searches make is still within `Cac
 the proofs of P20.15's tasks that carry `hmono` get the bound as one more hypothesis. *Y*: P20.19's "How" only, and the loss above. Nothing in the port in either.
 Until Q-54 is answered P20.16 and P20.19 wait: their statements are not changed yet, so PR-36's option A is applied once, after this answer.
 
-### PR-40 P20.18's hypothesis `hun` is false past the haystack's end for a pattern that matches the empty string: P20.19 cannot supply it (2026-11-28, session 325, status: proposed, Q-55)
+### PR-40 P20.18's hypothesis `hun` is false past the haystack's end for a pattern that matches the empty string: P20.19 cannot supply it (2026-11-28, session 325, status: accepted, A-48, option A)
 
 **What is wrong.** PLAN.md P20.18 prints `DFA.trySearchFwd_spec` with the hypothesis
 `(hun : ∀ (hay : ByteArray) (hs s0 e : Nat) (pid : PatternID), hs ≤ s0 → (NFA.AcceptsFrom nfa hay hs nfa.startUnanchored pid s0 e ↔ ∃ s, s0 ≤ s ∧ NFA.AcceptsFrom nfa hay hs nfa.startAnchored pid s e))`.
@@ -4562,7 +4582,7 @@ every capture), the empty haystack, `hs = s0 = 0`, `e = 1`, `pid = 0`.
 Nothing in the port; no check changes (no `regex-spec` check runs `hun` past the end). Until Q-55 is answered P20.18 waits (it waits for
 P20.17's tasks as well).
 
-### PR-41 `Builder.build_spec` (P20.13q) is false for a builder of more than 2^32 start patterns (2026-11-28, session 333, status: proposed, Q-56)
+### PR-41 `Builder.build_spec` (P20.13q) is false for a builder of more than 2^32 start patterns (2026-11-28, session 333, status: accepted, A-48, option A)
 
 **What is false.** PLAN.md P20.13q prints `Builder.build_spec`. Its last conjunct says: for every `k < b.startPatterns.size` there is `sid` with
 `nfa.startPattern (PatternID.newUnchecked k) = some sid` and `∀ hay hs pid s e, NFA.AcceptsFrom nfa hay hs sid pid s e ↔ Builder.Accepts b.lookMatcher hay hs b.states b.startPatterns[k] pid s e`.
@@ -4607,7 +4627,7 @@ reads `hpn` from `compileStarts_patterns` through `compile_eq` (a clause in its 
 (`/usr/bin/grep -n build_spec PLAN.md`: only P20.13q, P20.13t and the summary lines 22767 and 23294). Option B: P20.13q's last conjunct, and P20.13t and P20.14 as in A. Nothing in the port. Until Q-56 is answered P20.13q waits
 (P20.13r to P20.13t do not depend on its proof, only on its statement's `Builder.Accepts`; P20.14 waits for all of them).
 
-### PR-42 `Cache.Ok` admits the quit ID on a byte that is not a quit byte: P20.17g's `DFA.nextState_spec` is false as printed (2026-11-28, session 335, status: proposed, Q-57)
+### PR-42 `Cache.Ok` admits the quit ID on a byte that is not a quit byte: P20.17g's `DFA.nextState_spec` is false as printed (2026-11-28, session 335, status: accepted, A-48, option A)
 
 **What is false.** `Cache.Ok` (PLAN.md P20.17g's "Definitions"; compiled in session 310 in
 `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`) says of a known table entry of a row past the sentinels (`trans_ok`) that it is
@@ -4642,7 +4662,7 @@ a transition it computes is the ID of the computed state: the dead ID for the de
 Until Q-57 is answered P20.17g (`nextState_spec`) and P20.17i's `trans_res` wait. Found by session 334, which did not stop for it
 (Phase 13 rule 2 asks a session to stop); the coordinator wrote it up.
 
-### PR-43 `Rep` does not say the prefix loop state is gone after a match: P20.17c's `next_rep` is false as printed with A-47's `Rep` (2026-11-28, session 336, status: proposed, Q-58)
+### PR-43 `Rep` does not say the prefix loop state is gone after a match: P20.17c's `next_rep` is false as printed with A-47's `Rep` (2026-11-28, session 336, status: accepted, A-48, option N1)
 
 **What is false.** `next_rep` (PLAN.md P20.17c, printed there) with `Rep` as A-47 left it (the field `prefix_last` added, nothing else). `Rep` lets a state `S` hold the
 prefix's loop state (`nfa.prefixState`) after a match has been recorded (`mat ≠ none`): `alive` is only "no match yet means the loop state is in `S`", and `ids` filters the prefix
@@ -4686,7 +4706,7 @@ prefix state at all (the roots are targets of the states before the match; no no
 
 Until Q-58 is answered the tasks that state `Rep` pieces of `next_rep` (P20.17c2's part 2, items `next_threads`, `next_record` and the assembly) and P20.17c wait; the tasks whose statements do not mention `Rep` do not. Found by session 336 (P20.17c2's part 2).
 
-### PR-44 P20.17c15's `behindLook_sound` and `epsStep_agree` lack a hypothesis each: `lookSetAny` is not tied to the look states, and the NFA's size is not bounded (2026-11-29, session 343, status: proposed, Q-59)
+### PR-44 P20.17c15's `behindLook_sound` and `epsStep_agree` lack a hypothesis each: `lookSetAny` is not tied to the look states, and the NFA's size is not bounded (2026-11-29, session 343, status: accepted, A-48, option A)
 
 **First finding: what is false.** `behindLook_sound` (PLAN.md P20.17c15, printed there): for every `NFA` with `nfa.reverse = false`, `input.haystackStart ≤ k`, `k < input.haystack.size` and `hq`
 (`nfa.lookSetAny.containsWordUnicode = true → input.haystack[k]! < 0x80`), every look state `q` with look `l` whose look `behindLook nfa input.haystack[k]!` holds has `l` true at `k + 1`.
@@ -4736,7 +4756,7 @@ module (`recomp_eq_fold`, `recomp_blocks`, `recomp_last`, ...) carries `hsz`.
 
 Until Q-59 is answered P20.17c15b (`behindLook_sound`, `epsStep_agree`) waits; P20.17c15a (`epsReachL_sound`) does not. Found by session 343 (P20.17c15).
 
-### PR-45 `start_look` and `startBuilder_rep` (P20.17e) are false for an input whose start is past the haystack's end (2026-11-29, session 345, status: proposed, Q-60)
+### PR-45 `start_look` and `startBuilder_rep` (P20.17e) are false for an input whose start is past the haystack's end (2026-11-29, session 345, status: accepted, A-48, option A)
 
 **What is false.** Both theorems of P20.17e's statement block (PLAN.md P20.17e) that take `hv : input.Valid` and read `input.start`: `start_look` (the look facts: `LookOk nfa input input.start S` for the start state) and `startBuilder_rep` (the field
 `Rep.pos_range : input.start ≤ k ∧ k ≤ input.end` at `k = input.start` needs `input.start ≤ input.end`; PROGRESS.md session 344 had flagged it). `setLookbehindFromStart_wf`, `startBuilder_spec` and `startBuilder_universal` (P20.17e1) do not mention an input.
@@ -4775,7 +4795,7 @@ initial states (no start state added); span `⟨2,2⟩`: `isDone = false`, `ok (
 
 Until Q-60 is answered P20.17e2 (`start_look`) and P20.17e3 (`startBuilder_rep`) wait. Found by session 345 (P20.17e2); the route for `start_look` of PROGRESS.md session 344 stands (it needs only `input.start ≤ input.haystack.size` from `hse`).
 
-### PR-46 P20.17f's `next_scratch` is false for an NFA of more than `StateID.LIMIT` states: no `hsz` (2026-11-29, session 346, status: proposed, Q-61)
+### PR-46 P20.17f's `next_scratch` is false for an NFA of more than `StateID.LIMIT` states: no `hsz` (2026-11-29, session 346, status: accepted, A-48, option A)
 
 **What is false.** `next_scratch` (PLAN.md P20.17f): `(next nfa kind sparses stack S u StateBuilderEmpty.new).1.toState = succState nfa kind S u` under `hwf`, `hS`, `hs1 : sparses.set1.Wf nfa.states.size`, `hs2`, `hstack`, with no bound on `nfa.states.size`. `next_ok`, in the same block, has `hsz`; `next_scratch` does not (the hypothesis ledger of P20.17f says `hwf`, `hsz`, `hsum` are "as in P20.17e").
 

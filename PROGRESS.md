@@ -20579,3 +20579,13 @@ Next: P20.17g and the tasks after it by PLAN.md's rule (P20.17f3 `next_scratch` 
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17i (one transition: `nextState_dead`, `trans_res`, `step_rep`, `step_nostart`, `compile_matchPids`) and the other loop tasks by PLAN.md's rule (several wait on open questions).
+
+## Session 351: 2026-11-29: the user's answers to Q-54 to Q-61 recorded (A-48)
+
+The coordinator of the Phase 20 run (worktree `phase20`, branch `semaraugusto/phase20`) put Q-54 to Q-61 to the user as sessions 323
+to 346 wrote them. The user's answer: "lets go with the recommended approach for all the open questions". Recorded as A-48 in
+DECISIONS.md: Q-54 to Q-61 off the open list, PR-39 to PR-46 accepted with their recommended options (X for PR-39, N1 for PR-43, A for
+the rest). In PLAN.md each "Waits for the user's answer" line of P20.13q, P20.16, P20.17c, P20.17c15b, P20.17e2, P20.17e3, P20.17f3,
+P20.17g, P20.17i and P20.18 now says the question is answered and the task waits for the change of its text. Two sessions apply the
+answers (A-48, "How they are applied"): Q-54 to Q-56, then Q-57 to Q-61. Markdown only: no code, test or proof changed. Started from
+`aeb44c412d48518027d93e4fc31bf3ccbdf7cba7`. Stubs: none added or removed. Performance notes: none. Next: the first A-48 session.
