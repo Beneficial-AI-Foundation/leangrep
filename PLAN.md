@@ -24886,7 +24886,7 @@ index 3f1d6d2..274a274 100644
 - **Evidence**: `.lake/p20/P20.17/` (session 309): `Stmts.lean` and `Stmts.out` (the statements typechecked, only `declaration uses 'sorry'` warnings; `mkstmts.py` extracts them from this file), `Adv17.lean` and `Adv17.out` (the adversarial inputs above, run with `lake env lean`), `Defs.lean` (the definitions before they went into the module), `tracer.lean.txt` and `tracer2.lean.txt` (the checks as they were added to `Tests/RegexSpec.lean`), `runfirst-part2.txt`, `Adv18.lean` (PR-37). Session 310 (the two statements added to this task): `Stmts-part3.out` (P20.17a to P20.17g typechecked: 41 theorems, 41 `declaration uses sorry` warnings), `Adv17e.lean` and `Adv17e.out`, `Cache17.lean`.
 - Done when: the theorems above compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass.
 
-### P20.17e `[ ]` A6: the start states: `startBuilder` is `Rep` at the search's start, and `universalStart`
+### P20.17e `[~]` A6: the start states: `startBuilder` is `Rep` at the search's start, and `universalStart`
 
 - Split from P20.17 in session 310 (its item 3). Depends on: P20.17a, P20.17b and P20.17c (`State.Ok`, `LookOk`, `Rep`, `epsilonClosure_spec`, `next_flags`, `look_step`) and on the definition `State.Equiv` of P20.17f (compiled in session 310; none of P20.17f's theorems is needed). Takes `NFA.PrefixShape`, `NFA.LookSummary` and the new `NFA.PrefixLooks` as hypotheses until P20.17d proves them of a compiled NFA.
 - Session 324: Q-53 answered by A-47 (PR-38 option A): the conclusion's `Rep` has the field `prefix_last` (see "How").
@@ -24958,6 +24958,25 @@ index 3f1d6d2..274a274 100644
 - **Adversarial inputs** (`Adv17e.lean`, `Adv17e.out`; the first two break a hypothesis on purpose): the NFA `nfaNoPat` (a look state at the start and `startPatterns := #[]`: `lookSetPrefixAny` is empty though a look is reachable, `prefixLooksB` is false, and the `.text` and `.nonWordByte` start states have different lists, so `hpl` is needed for `startBuilder_universal`); an NFA with a look state and an empty `lookSetAny` (`nfaNoSum`, `lookSummaryB` false: no flag bit is ever set, so `hsum`); positions with a non-ASCII byte before or at the start and a Unicode word look (`hq`: the DFA throws on a quit byte before the search and errors on the first transition; the look matcher decodes characters, the DFA reads bytes); the span's start at the haystack's start (`Start.text`) and after a byte (`haystackStart` 0 with a span that starts later); both NFA start states for `start_look`; the 13 hand-picked patterns (custom line terminator `x` with `(?mR:^)`, `\r` as the terminator); the hand-built NFAs of P20.17c (a union loop, a look in a cycle, the prefix by hand, a capture chain). Not run: a `set` that is not `SparseSet.Wf` and a `stack` with items (the closure would insert out of range: `hset`, `hstack`), an NFA of more than `StateID.LIMIT` states (`hsz`), an anchored input (`hno`) and a reverse NFA (`hrev`).
 - **Evidence**: `.lake/p20/P20.17/` (session 310): `Stmts.lean` and `Stmts-part3.out` (the statements of P20.17a to P20.17g typechecked, only `declaration uses 'sorry'` warnings; `mkstmts.py` extracts them from this file), `Adv17e.lean` and `Adv17e.out` (the adversarial inputs above, run with `lake env lean`), `Cache17.lean` (the checks of P20.17e to P20.17g before they went into `Tests/RegexSpec.lean`, with the hand-picked patterns), `blocks3/` (the statements as drafted), `runfirst-part3.txt`.
 - Done when: the theorems above compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass.
+- Session 344: split (Phase 13 rule 7) into P20.17e1 (`setLookbehindFromStart_wf`, `startBuilder_spec`, `startBuilder_universal`, done), P20.17e2 (`start_look`) and P20.17e3 (`startBuilder_rep`), below; P20.17e is done when all three are.
+
+### P20.17e1 `[x]` A6: `setLookbehindFromStart_wf`, `startBuilder_spec`, `startBuilder_universal` (split from P20.17e)
+
+- Split from P20.17e in session 344 (Phase 13 rule 7). The three theorems of P20.17e's statement block, exactly as printed there, with their helpers (`wf_ite`, `SxI` and its setters, `sls_ex`, `sls_basic`, `startBuilder_eq`, `sparseSet_new_wf`, `loop_eq2`, `ecIn_nolook`, `ecIn_pr`, `ecInner_lookfree`, `ecOut_lookfree`, `epsilonClosure_lookfree`, `lookNeed_anStep_nolook`, `addNfaStates_lookNeed_nolook`, `equiv_of_nolook`, `uB`, `uCl`), in `LeangrepProofs/RegexAutomata/Util/Determinize.lean`.
+- Done when: the three compile with P20.17e's printed statements and axiom guards; the four commands pass.
+- Session 344: done.
+
+### P20.17e2 `[ ]` A6: `start_look` (split from P20.17e)
+
+- Split from P20.17e in session 344 (Phase 13 rule 7). Depends on: P20.17e1 and P20.17b1 (`look_step` and its helpers). The theorem `start_look` of P20.17e's statement block, exactly as printed there.
+- **How.** PROGRESS.md session 344's route: (a) a copy of `look_step` with a weaker flag hypothesis (the start builder's `lookHave` differs from `behindLook` outside `lookSetAny`: `.lineLF` inserts `startCRLF` when only LF anchors exist, so `look_step` itself cannot be used), (b) the same for the haystack start (`Start.text`), (c) `StartByteMap.get` over the 256 bytes and the six flag and `lookHave` cases of `setLookbehindFromStart`.
+- Done when: `start_look` compiles with P20.17e's printed statement and an axiom guard; the four commands pass.
+
+### P20.17e3 `[ ]` A6: `startBuilder_rep` (split from P20.17e)
+
+- Split from P20.17e in session 344 (Phase 13 rule 7). Depends on: P20.17e1, P20.17e2, P20.17c9 to P20.17c14 (`recomp_blocks`, `epsilonClosure_last`, `recomp_last`, the prefix facts), P20.15 (`PikeVM.startClosure_spec`). The theorem `startBuilder_rep` of P20.17e's statement block, exactly as printed there.
+- **How.** PROGRESS.md session 344's route: the eleven fields of `Rep` (with `prefix_last`) at `input.start` from `recomp`, `PikeVM.startClosure_spec`, `PrefixShape`; build the `Rep` value with named fields, so that a field Q-58 may add (`noprefix`, vacuous here: no recorded match) is one line.
+- Done when: `startBuilder_rep` compiles with P20.17e's printed statement and an axiom guard; the four commands pass; then P20.17e's marker becomes `[x]`.
 
 ### P20.17f `[ ]` A6: the byte classes: bytes of one class give equivalent states (`State.Equiv`), `Rep` crosses them, and the quit set
 
