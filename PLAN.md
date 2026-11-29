@@ -24250,7 +24250,7 @@ index 3f1d6d2..274a274 100644
 - **Evidence**: `Evidence`: `.lake/p20/P20.15/Adv1.lean` (hand-built NFAs the compiler would not build: a union loop, a union with no alternate, a self-loop, a failing look-around, a capture chain, one state, `a → b → c`) and the seeded and junk inputs in `pikeInvTests`; statements typechecked as in P20.15a.
 - Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard; the four commands pass. Then P20.16 can be taken once Q-51 is answered.
 
-### P20.16 `[ ]` A2, the closing task: `PikeVM.search_spec`
+### P20.16 `[x]` A2, the closing task: `PikeVM.search_spec`
 
 - Depends on: P20.15 and the tasks it writes.
 - Session 352: Q-54 answered by A-48 (PR-39 option X): the statement takes `hsz` and `hmono` with the bound `hay.size < USize.size`, and conjuncts 2 and 3 take `input.haystack.size < USize.size`.

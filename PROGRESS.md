@@ -21003,3 +21003,18 @@ Next: P20.14 (`compile_spec`), as PLAN.md's rule says (it reads `compileStarts_s
 Stubs: none added or removed. Performance notes: none.
 
 Next: P20.16 (`PikeVM.search_spec`), the next task `[ ]` in PLAN.md's file order (P20.15 and its sub-tasks a to g are `[x]`).
+
+## Session 370: 2026-11-29: P20.16: A2, the closing task: `PikeVM.search_spec`
+
+- **Started from** `10e09d648c71414f247efa9a1d6e8f4afe2173b6` (session 369), branch `semaraugusto/phase20`. Evidence: `.lake/p20/P20.16/` (`runfirst.txt`, `sha-before.txt`, `four-*.txt`, `four-*.exit`, `four-sha.txt`, `four-counts.txt`; scratch `mk.py`, `assemble.py`, `tail.lean`, `jg.txt`, `wf.txt`, `four.sh`).
+- **Proved, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean`** (after P20.15g's lemmas; the printed block with its `-- PRIMARY_SPEC (A2)` line pasted as printed, `verify-printed.py` ok, no `sorry`): `PikeVM.search_spec`, axiom guard `[propext, Classical.choice, Quot.sound]`. `-- PRIMARY_SPEC (` lines in `LeangrepProofs`: 11.
+- **`Inv` is `PikeVM.Cache.Wf vm.nfa`.** Conjunct 1: `createCache_wf`. Conjuncts 2 and 3: `searchSlots_eq` / `searchHalf_eq`, then `searchImp_inv_inp`. Conjunct 4: `searchHalf_eq` and the first half of `searchImp_half`. Conjunct 5: `isMatch_eq` and the second half of `searchImp_half` on `input.setEarliest true` (its `Valid` rebuilt from the fields; `anchored`, `Starts` and `PrefilterSkips` agree by definitional unfolding). `hok` gives `vm.nfa = nfa` and the config's `getMatchKind` and `getPrefilter` (`buildFromNfa_facts`).
+- **Why helpers re-prove P20.15f/g.** `searchImp_inv` and `searchLoop_wf` take `hmono` for every haystack, but `search_spec`'s `hmono` (A-48, PR-39 option X) holds only for `hay.size < USize.size`. The loop uses `hmono` only for `input.haystack` (in `jump_ge`), so the helpers restate it for that haystack and copy the proofs (no earlier lemma changed): they cite lean-regex's `VM/Search/Lemmas.lean` and `VM/Search/Basic.lean` as P20.15f/g do. The main theorem has no doc comment (the printed block has none), so its citation is on these helpers.
+- **Helper lemmas** (by name): `PikeVM.searchLoop.jump_ge_inp`, `PikeVM.searchLoop_wf_inp`, `PikeVM.searchImp_inv_inp`, `PikeVM.buildFromNfa_facts`.
+- **Port definitions changed:** none. `PORT_MAP.md`: a clause on the `nfa/thompson/pikevm.rs` row naming `search_spec` and `searchImp_inv_inp` (status unchanged).
+- **Counts before and after** (all exits 0): `lake build` 475 jobs; `lake test` 76 summary lines, 733,051 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. Unchanged.
+- **Run first:** `regex-spec: 178 passed, 0 failed, 0 skipped` (`runfirst.txt`; the suite prints only its summary, so `0 failed` is every named check, `PikeVM.search_spec/half`, `PikeVM.search_spec/isMatch` and `PrefilterSkips` included).
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before and after.
+- Stubs: none added or removed. Performance notes: none.
+
+Next: block A2 is done; the next task by PLAN.md's rule for the order of Phase 20 (blocks A6 and A1 follow in file order).
