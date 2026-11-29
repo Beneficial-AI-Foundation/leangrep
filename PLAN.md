@@ -23603,7 +23603,9 @@ index 3f1d6d2..879b19b 100644
   `StateID.LIMIT`: every state it pushes goes through `Builder.add`. `compile` (P20.13r) runs it from the cleared
   builder (no states), so the builder it hands to `Builder.build` meets `hsz` of `build_shape` (P20.13p) and
   `build_spec` (P20.13q): this is where PR-35's bound is discharged. -/
-  theorem Compiler.compileStarts_size (comp : Compiler) (exprs : Array Hir) {b0 b : Builder} {a u : StateID}
+  theorem Compiler.compileStarts_size (comp : Compiler) (exprs : Array Hir)
+      (hwf : ∀ h ∈ exprs.toList, h.WF) (hrevc : comp.config.getReverse = false)
+      {b0 b : Builder} {a u : StateID} (hrev : b0.reverse = false)
       (hb0 : b0.states.size ≤ StateID.LIMIT) (h : comp.compileStarts exprs b0 = .ok ((a, u), b)) :
       b.states.size ≤ StateID.LIMIT := by
     sorry
@@ -23611,7 +23613,9 @@ index 3f1d6d2..879b19b 100644
   /-- A `compileStarts` that succeeds from a builder of at most `PatternID.LIMIT` start patterns leaves one of at most
   `PatternID.LIMIT`: every start pattern it pushes goes through `Builder.startPattern`, which checks `PatternID.new` first
   (PR-41). -/
-  theorem Compiler.compileStarts_patterns (comp : Compiler) (exprs : Array Hir) {b0 b : Builder} {a u : StateID}
+  theorem Compiler.compileStarts_patterns (comp : Compiler) (exprs : Array Hir)
+      (hwf : ∀ h ∈ exprs.toList, h.WF) (hrevc : comp.config.getReverse = false)
+      {b0 b : Builder} {a u : StateID} (hrev : b0.reverse = false)
       (hb0 : b0.startPatterns.size ≤ PatternID.LIMIT) (h : comp.compileStarts exprs b0 = .ok ((a, u), b)) :
       b.startPatterns.size ≤ PatternID.LIMIT := by
     sorry
@@ -23750,8 +23754,8 @@ index 3f1d6d2..879b19b 100644
 ### P20.13t4 `[ ]` A1: `compileStarts_size` and `compileStarts_patterns` (split from P20.13t)
 
 - Split from P20.13t in session 360 (Phase 13 rule 7). Depends on: P20.13t1, P20.13r2. The theorems `Compiler.compileStarts_size` and `Compiler.compileStarts_patterns` of P20.13t's statement block, at the end of `Compiler.lean`, as printed there **or, if Q-62 is answered B, as the user's answer prints them** (DECISIONS.md PR-47).
-- Q-62 answered (A-49: option B of PR-47). Waits until an A-49 session (PROGRESS.md session 362) changes the printed statements as PR-47's option B says; that session replaces this line.
-- **How.** Under B (`hwf`, `hrevc` and `b0.reverse = false` added): session 357's framework with the size and pattern-count relations. `Builder.RT` and the combinators of `PresBy P` are generic; state `SizeW s s' := s.states.size ≤ StateID.LIMIT → s'.states.size ≤ StateID.LIMIT` and `PatW s s' := s.startPatterns.size ≤ PatternID.LIMIT → s'.startPatterns.size ≤ PatternID.LIMIT`, both reflexive and transitive (`RT`), and each fragment function's lemma is the unfolding of its `_pre` lemma of session 357 with `SizeW`/`PatW` (the `pres` tactic's leaf list gets the new leaves: `Builder.addSpec_size` (P20.13t1) for every adder, `patch_ok` for `patch`, and for `PatW` that every adder, `patch`, `finishPattern` and the fragment functions keep `startPatterns`, which `Pres` already says through `Builder.Pre`; `compileStarts_patterns` needs `PatW` only of `startPattern`, whose `PatternID.new` check is `PatternID.new_eq`'s). `compileStarts`: `setSizeLimit` keeps `states`, the prefix and `cAltIter (exprs.map compilePattern)`, `patch`. A cheaper route for `compileStarts_patterns`: `Builder.Pre` already gives `startPatterns` unchanged across every fragment (`c_pre`, `cCap_pre`), so only `compilePattern`'s `startPattern` and `cAltIter` over the members need an induction on the members run so far.
+- Session 363: Q-62 answered by A-49 (PR-47 option B): the two theorems take `hwf`, `hrevc` and `hrev`; their proof is session 357's forward framework with the size and pattern-count relations.
+- **How.** The statements are PR-47's option B (A-49): P20.13t's block prints them with `hwf`, `hrevc` and `hrev : b0.reverse = false` added, and session 357's forward framework proves them with the size and pattern-count relations. `Builder.RT` and the combinators of `PresBy P` are generic; state `SizeW s s' := s.states.size ≤ StateID.LIMIT → s'.states.size ≤ StateID.LIMIT` and `PatW s s' := s.startPatterns.size ≤ PatternID.LIMIT → s'.startPatterns.size ≤ PatternID.LIMIT`, both reflexive and transitive (`RT`), and each fragment function's lemma is the unfolding of its `_pre` lemma of session 357 with `SizeW`/`PatW` (the `pres` tactic's leaf list gets the new leaves: `Builder.addSpec_size` (P20.13t1) for every adder, `patch_ok` for `patch`, and for `PatW` that every adder, `patch`, `finishPattern` and the fragment functions keep `startPatterns`, which `Pres` already says through `Builder.Pre`; `compileStarts_patterns` needs `PatW` only of `startPattern`, whose `PatternID.new` check is `PatternID.new_eq`'s). `compileStarts`: `setSizeLimit` keeps `states`, the prefix and `cAltIter (exprs.map compilePattern)`, `patch`. A cheaper route for `compileStarts_patterns`: `Builder.Pre` already gives `startPatterns` unchanged across every fragment (`c_pre`, `cCap_pre`), so only `compilePattern`'s `startPattern` and `cAltIter` over the members need an induction on the members run so far.
 - Done when: the two theorems compile with an axiom guard each (as printed, or as the answer to Q-62 prints them); `verify-printed.py` finds them; the four commands pass; then P20.13t's marker becomes `[x]` once P20.13t1 to P20.13t4 are `[x]`.
 
 ### P20.14 `[ ]` A1, the closing task: `compile_spec`
@@ -23759,6 +23763,7 @@ index 3f1d6d2..879b19b 100644
 - Depends on: P20.13 and the tasks it writes.
 - Session 323: Q-47 answered by A-47 (PR-32 option A): the unanchored conjunct bounds the start.
 - Session 352: A-48 (PR-41 option A): the proof reads `build_spec`'s `hpn` (P20.13q) from `Compiler.compileStarts_patterns` (P20.13t) through `compile_eq` (P20.13r); the statement is unchanged.
+- Session 363: A-49 (PR-47 option B): the proof reads `compileStarts_size` and `compileStarts_patterns` (P20.13t) through `compile_eq` from the cleared builder, with its own `hwf` and `hrev` (as their `hwf` and `hrevc`; the cleared builder is forward, `reverse = false`, after `setReverse` of `config.getReverse = false`); the statement is unchanged.
 - **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean`:
   ```lean
   -- PRIMARY_SPEC (A1): the forward Thompson NFA accepts exactly what its HIRs match.
@@ -25060,7 +25065,8 @@ index 3f1d6d2..274a274 100644
       (hcomp : comp.compile hirs = .ok nfa) : nfa.PrefixShape := by
     sorry
 
-  theorem compile_size (comp : Compiler) (hirs : Array RegexSyntax.Hir) (nfa : NFA)
+  theorem compile_size (comp : Compiler) (hirs : Array RegexSyntax.Hir)
+      (hwf : ∀ h ∈ hirs.toList, h.WF) (hrevc : comp.config.getReverse = false) (nfa : NFA)
       (hcomp : comp.compile hirs = .ok nfa) : nfa.states.size ≤ StateID.LIMIT := by
     sorry
 
@@ -25072,11 +25078,12 @@ index 3f1d6d2..274a274 100644
       (hcomp : comp.compile hirs = .ok nfa) : nfa.ByteSummary := by
     sorry
   ```
-- **How.** `compile` is `compileStarts` and `Builder.build` (P20.13p to P20.13t): `build` renumbers the builder's states to the NFA's (`NFA.add` for each, which updates `lookSetAny` with `LookSet.insert`: every `Builder.State.look` becomes `State.look` and its look is inserted); the lemma is an invariant over the `add` loop ("every look state added so far has its look in `lookSetAny`"). The prefix: `compileStarts` builds the unanchored prefix as a union of the pattern alternation and the loop state (`.lake/p20/P20.17/Shape.lean`: pattern `a`: state 0 `binaryUnion (2) (1)`, state 1 `byteRange 0..255 → 0`), and no fragment's state leads to either (each fragment's targets are inside the fragment or its `end`, P20.13a's `Compiled` facts); when every pattern begins with `\A` the compiler leaves it out (`startAnchored = startUnanchored`). `compile_size`: PR-35's `Builder.build` bound, `tooManyStates` in `Builder.add`. `compile_prefixLooks`: `intoNfa` walks, from each `startId ∈ startPatterns`, every state reachable by epsilon moves (union, binary union, look, capture) with a `seen` array and collects the looks (an invariant of its `while` loop, unfolded with `Lean.Loop.forIn_eq_of_monadTail`), and `lookSetPrefixAny` is the union over the pattern starts; the unanchored start's epsilon closure is `{startUnanchored}`, `startAnchored`'s closure and the prefix's loop state (`compile_prefixShape`), and `startAnchored` is the one pattern's start or the union of the patterns' starts (`compileStarts_spec`, P20.13t), so a look state reachable from it is reachable from a pattern start (`startPatterns` after the renumbering `remap` of `Builder.build`). `compile_byteSummary`: an invariant of the `NFA.add` loop of `Builder.build`: after each state the marks of `byteClassSet` include the boundaries of every byte range and sparse transition (`setRange s e` marks `s - 1` and `e`) and the splits of `lookMatcher.addToByteset` for every look state (`lookMatcher` is the NFA's from the start of the build: `setLookMatcher` comes first; `byteClassSet` is changed by `add` only; `remap` and `intoNfa` leave it alone); then a helper about `ByteClassSet.byteClasses` (two bytes share a class iff no byte in `[min a b, max a b)` is marked: `byteClasses_eq_iff`, the same lemma as P20.17f's `byteClassesFromNfa_refines`): both bytes are inside or both outside every range (`ByteEquiv`'s first conjunct); `addToByteset` for `startLF`/`endLF` marks the line terminator, for `startCRLF`/`endCRLF` marks `\r` and `\n`, for the word looks marks every change of `isWordByte` (`decide` over the 256 bytes), `start` and `end` mark nothing and need nothing.
+- **How.** `compile` is `compileStarts` and `Builder.build` (P20.13p to P20.13t): `build` renumbers the builder's states to the NFA's (`NFA.add` for each, which updates `lookSetAny` with `LookSet.insert`: every `Builder.State.look` becomes `State.look` and its look is inserted); the lemma is an invariant over the `add` loop ("every look state added so far has its look in `lookSetAny`"). The prefix: `compileStarts` builds the unanchored prefix as a union of the pattern alternation and the loop state (`.lake/p20/P20.17/Shape.lean`: pattern `a`: state 0 `binaryUnion (2) (1)`, state 1 `byteRange 0..255 → 0`), and no fragment's state leads to either (each fragment's targets are inside the fragment or its `end`, P20.13a's `Compiled` facts); when every pattern begins with `\A` the compiler leaves it out (`startAnchored = startUnanchored`). `compile_size`: PR-35's `Builder.build` bound, `tooManyStates` in `Builder.add`, read from `Compiler.compileStarts_size` (P20.13t) through `compile_eq` with `hwf` and `hrevc` (A-49, PR-47 option B). `compile_prefixLooks`: `intoNfa` walks, from each `startId ∈ startPatterns`, every state reachable by epsilon moves (union, binary union, look, capture) with a `seen` array and collects the looks (an invariant of its `while` loop, unfolded with `Lean.Loop.forIn_eq_of_monadTail`), and `lookSetPrefixAny` is the union over the pattern starts; the unanchored start's epsilon closure is `{startUnanchored}`, `startAnchored`'s closure and the prefix's loop state (`compile_prefixShape`), and `startAnchored` is the one pattern's start or the union of the patterns' starts (`compileStarts_spec`, P20.13t), so a look state reachable from it is reachable from a pattern start (`startPatterns` after the renumbering `remap` of `Builder.build`). `compile_byteSummary`: an invariant of the `NFA.add` loop of `Builder.build`: after each state the marks of `byteClassSet` include the boundaries of every byte range and sparse transition (`setRange s e` marks `s - 1` and `e`) and the splits of `lookMatcher.addToByteset` for every look state (`lookMatcher` is the NFA's from the start of the build: `setLookMatcher` comes first; `byteClassSet` is changed by `add` only; `remap` and `intoNfa` leave it alone); then a helper about `ByteClassSet.byteClasses` (two bytes share a class iff no byte in `[min a b, max a b)` is marked: `byteClasses_eq_iff`, the same lemma as P20.17f's `byteClassesFromNfa_refines`): both bytes are inside or both outside every range (`ByteEquiv`'s first conjunct); `addToByteset` for `startLF`/`endLF` marks the line terminator, for `startCRLF`/`endCRLF` marks `\r` and `\n`, for the word looks marks every change of `isWordByte` (`decide` over the 256 bytes), `start` and `end` mark nothing and need nothing.
 - **Run first**: `lake test -- regex-spec`: `compile_prefixLooks` and `compile_byteSummary` (5,999 checks each, floor 5,690: the NFAs of the 5,978 corpus DFAs of the three below, plus the NFAs of 13 hand-picked patterns with custom line terminators and CRLF looks only and of 8 hand-built NFAs; `NFA.PrefixLooks` by the states `epsReachLB` reaches from the unanchored start passing every look, `NFA.ByteSummary` on every pair of adjacent bytes of one class, which suffices since classes are intervals), `compile_lookSummary` (5,978 checks, floor 5,670), `compile_prefixShape` (5,978 checks, floor 5,670: every corpus DFA's NFA, the Core's and the one with captures, in decidable form) and `compile_size` (5,978 checks, floor 5,670: the state count against `StateID.LIMIT`, trivially true of the corpus: the real bound is PR-35's, not run).
 - **Adversarial inputs** (`Adv17.lean`, `Adv17.out`, and `Adv17e.lean`, `Adv17e.out` for the last two statements): an NFA whose byte class set is empty (`byteSummaryB` false: all bytes in one class, `ByteEquiv a z` false), an NFA with a look state after the unanchored start and `startPatterns := #[]` (`lookSetPrefixAny` empty: `prefixLooksB` false; `nfaNoPat`), the line terminator `x` with CRLF looks only (`byteSummaryB` true: the classes need not split the line terminator then); an NFA with a look state and an empty `lookSetAny` (`lookSummaryB` false); an NFA whose unanchored start is not a union (`prefixShapeB` false); the compiler's own output for `a` and for `^a|b$` (true; control). The hand-built NFAs of P20.17c's checks meet both (they are built with `NFA.add`, and the prefix by hand has the shape).
 - **Evidence**: `.lake/p20/P20.17/` (session 309): `Stmts.lean` and `Stmts.out` (the statements typechecked, only `declaration uses 'sorry'` warnings; `mkstmts.py` extracts them from this file), `Adv17.lean` and `Adv17.out` (the adversarial inputs above, run with `lake env lean`), `Defs.lean` (the definitions before they went into the module), `tracer.lean.txt` and `tracer2.lean.txt` (the checks as they were added to `Tests/RegexSpec.lean`), `runfirst-part2.txt`, `Adv18.lean` (PR-37). Session 310 (the two statements added to this task): `Stmts-part3.out` (P20.17a to P20.17g typechecked: 41 theorems, 41 `declaration uses sorry` warnings), `Adv17e.lean` and `Adv17e.out`, `Cache17.lean`.
 - Done when: the theorems above compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass.
+- Session 363: `compile_size` takes `hwf` and `hrevc` (A-49, PR-47 option B).
 
 ### P20.17e `[~]` A6: the start states: `startBuilder` is `Rep` at the search's start, and `universalStart`
 
@@ -25757,12 +25764,14 @@ index 3f1d6d2..274a274 100644
 - Depends on: P20.17 and the tasks it writes.
 - Session 324: Q-52 answered by A-47 (PR-37 option A): `Inv` is kept by unanchored searches; the statement below is the corrected one.
 - Session 352: Q-55 answered by A-48 (PR-40 option A): `hun` bounds the start as `compile_spec`'s unanchored conjunct does.
+- Session 363: the statement takes `hwfh` and `hrevc` (A-49, PR-47 option B).
 - **Statement**, in `LeangrepProofs/RegexAutomata/Hybrid/Search.lean` (the module of P13.32's
   `scanFwdFast_eq`):
   ```lean
   -- PRIMARY_SPEC (A6): when the forward lazy DFA answers, its answer meets the NFA's specification.
   theorem DFA.trySearchFwd_spec (comp : Compiler) (hirs : Array RegexSyntax.Hir) (cfg : Config) (nfa : NFA) (dfa : DFA)
-      (hcomp : comp.compile hirs = .ok nfa) (hok : (Builder.new.configure cfg).buildFromNfa nfa = .ok dfa)
+      (hcomp : comp.compile hirs = .ok nfa) (hwfh : ∀ h ∈ hirs.toList, h.WF)
+      (hrevc : comp.config.getReverse = false) (hok : (Builder.new.configure cfg).buildFromNfa nfa = .ok dfa)
       (hwf : nfa.WF) (hsa : nfa.StartsAnchored)
       (hutf8 : nfa.utf8 = false) (hrev : nfa.reverse = false) (hkind : cfg.getMatchKind = .leftmostFirst)
       (hun : ∀ (hay : ByteArray) (hs s0 e : Nat) (pid : PatternID), hs ≤ s0 →
@@ -25851,6 +25860,7 @@ index 3f1d6d2..274a274 100644
     - `compile_spec` turns `NFA.HalfSpec` into `HalfSpec` on the HIRs, and gives the hypotheses
       (`NFA.WF`, `StartsAnchored`, `hun`). `hun` (bounded as `trySearchFwd_spec` prints it, A-48, PR-40 option A) is
       `compile_spec`'s corrected unanchored conjunct (`s = s0 ∨ s ≤ hay.size`) with its anchored one.
+    - `compile_size`'s `hwf` is this task's `hwf`, and its `hrevc` (`comp.config.getReverse = false`), like `DFA.trySearchFwd_spec`'s `hwfh` and `hrevc` (A-49, PR-47 option B), is the `Core` configuration's: `Core` builds a forward NFA.
     - `PikeVM.search_spec`'s `hsz` (`nfa.states.size ≤ StateID.LIMIT`) is P20.17d's `compile_size`. Its `hmono` (A-48, PR-39 option X: for
       `hay.size < USize.size`) is discharged by `Choice.find_start_ge` above: `htw : TwoWayAgrees` gives its `hTW`, and `Core`'s `pre` is
       `Prefilter.new`, whose `find` is the choice's (`Pre.fromAlternationLiterals`'s prefilter is a `Choice.new` too). The `hsz` of
@@ -25865,6 +25875,7 @@ index 3f1d6d2..274a274 100644
 - Done when: both theorems and `Choice.find_start_ge` compile, with axiom guards (the two theorems with their `PRIMARY_SPEC` lines); the four commands pass.
 - Session 324: `CacheOf`'s four search constructors take `hno` (A-47, PR-37 option A). Q-54 (PR-39) may add a size hypothesis to the same constructors.
 - Session 352: `CacheOf`'s four search constructors take `hsz` (A-48, PR-39 option X); `Choice.find_start_ge` printed.
+- Session 363: P20.19 supplies `compile_size`'s `hwf`/`hrevc` and `DFA.trySearchFwd_spec`'s `hwfh`/`hrevc` (A-49, PR-47 option B); the statements are unchanged.
 
 ### P20.20 `[ ]` The matcher: `buildMany_built`, `findCandidateLineWindow_spec`, `shortestMatchAt_spec`
 

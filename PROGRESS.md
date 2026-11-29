@@ -20858,3 +20858,35 @@ P20.13t and P20.17d's `compile_size` take `hwf` and `hrevc`, the first two also 
 "Waits for the user's answer to Q-62" line(s) (1) now say the question is answered and the task waits for the change of its
 text. One session applies it. Markdown only: no code, test or proof changed. Stubs: none added or removed. Performance notes: none.
 Next: the A-49 session, then P20.13t2b.
+
+## Session 363: 2026-11-29: A-49 applied to Q-62 (PR-47 option B)
+
+The session that applies the user's answer to Q-62 (A-49, session 362). Started from `109c57586c7a9556a8ae54f3224d090a92387524`. A worker of the Phase 20 run (worktree `phase20`, branch
+`semaraugusto/phase20`). Printed text in PLAN.md only: no Lean or test file, and no port change (`leangrep` is the same binary).
+
+**Applied, item by item** (`.lake/p20/A49/applyplan.py`; every replacement asserts its old text occurs once in its task's section; re-running it on `PLAN.before.md` gives `PLAN.after.md` byte for byte).
+1. **P20.13t's block**: `Compiler.compileStarts_size` and `Compiler.compileStarts_patterns` with `(hwf : ∀ h ∈ exprs.toList, h.WF) (hrevc : comp.config.getReverse = false)` and `(hrev : b0.reverse = false)`, as PR-47's
+   option B prints them (doc comments kept, `:= by sorry` as before; `pr47-check.txt`: the three statements of PR-47's block occur in PLAN.md with whitespace stripped). P20.13t4: the "Q-62 answered" line replaced by the session 363 line;
+   its "How" says the statements are PR-47's option B and the proof is session 357's forward framework with the size and pattern-count relations.
+2. **P20.17d**: `compile_size` with `(hwf : ∀ h ∈ hirs.toList, h.WF) (hrevc : comp.config.getReverse = false)` before `nfa`, as PR-47 prints it; a session 363 line; its "How" says `compile_size` is read from `compileStarts_size` through
+   `compile_eq` with `hwf` and `hrevc`.
+3. **P20.18**: `DFA.trySearchFwd_spec` takes `(hwfh : ∀ h ∈ hirs.toList, h.WF)` and `(hrevc : comp.config.getReverse = false)` directly after `hcomp` (the line broken after `hrevc`, so `hok` starts the next line); the
+   `-- PRIMARY_SPEC (A6)` line and everything else unchanged; a session 363 line. P20.18 has no sentence that says where its hypotheses come from (P20.19's "How" is that text): see item 4.
+4. **P20.14**: a session 363 line (its proof reads the two bounds through `compile_eq` with its own `hwf` and `hrev`); statement unchanged. **P20.19**: a bullet under `Core` (`compile_size`'s `hwf` is its own, the `hrevc` of `compile_size` and
+   of `trySearchFwd_spec`'s `hwfh`/`hrevc` is the `Core` configuration's: a forward NFA) and a session 363 line; statements unchanged.
+
+**Exact and checked.** `blocks.diff` (every Lean block of PLAN.md before and after): exactly the changes of items 1 to 3 (two binder groups in each of `compileStarts_size` and `compileStarts_patterns`, one in `compile_size`, two in
+`trySearchFwd_spec`), nothing else. `StmtsA49.lean` (`mkstmts.py`: P20.13t, P20.13t2 and P20.14 each in a sub-namespace of Leangrep.RegexAutomata.Nfa.Thompson, P20.17d nested in `namespace Stmts` of its own header, P20.18 and
+P20.19 with the context of `StmtsReal.lean`, on `import LeangrepProofs`) with `StmtsA49.out`: exit 0, 20 theorems, 20 `declaration uses sorry` warnings, nothing else.
+
+**Not changed, because the brief did not name it** (the text stays true or only slightly dated): P20.13t's split line ("P20.13t4 ...: waits for Q-62") and P20.13t4's "Depends on" and "Done when" ("or as the answer to Q-62 prints them");
+the "Where P20.18 gets them" sentences of P20.17e, P20.17f and P20.17o (`hsz`: `compile_size`: P20.18 now has the `hwfh` and `hrevc` it takes).
+
+**Counts.** No Lean or test file changed, so `lake build` and `lake test` do not move: `scripts/lint.sh`: `lint: ok`; `lake build`: `Build completed successfully (475 jobs).` (`lint.txt`, `build.txt`). `leangrep` sha256
+`e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`sha-after.txt`).
+
+**Changed:** `PLAN.md`, `PROGRESS.md`. `DECISIONS.md` (A-49 and PR-47 already say it), `PORT_MAP.md`, `Tests/`, `Leangrep/`, `LeangrepProofs/`: unchanged.
+**Evidence:** `.lake/p20/A49/` (`applyplan.py`, `PLAN.before.md`, `PLAN.after.md`, `blocks.py`, `blocks.before`/`.after`/`.diff`, `mkstmts.py`, `StmtsA49.lean`/`.out`, `pr47-check.txt`, `lint.txt`, `build.txt`, `sha-*.txt`).
+Stubs: none added or removed. Performance notes: none.
+
+Next: P20.13t2b (then P20.13t3, P20.13t4 and the rest in file order).
