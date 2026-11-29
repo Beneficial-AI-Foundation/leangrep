@@ -23522,7 +23522,7 @@ index 3f1d6d2..879b19b 100644
 - **How.** Session 355's scratch proof, `.lake/p20/P20.13r/W3head.lean` (the helpers `PatternID.new_eq`, `Builder.startPattern_ok`, `Builder.finishPattern_ok`, `Builder.addMatch_ok`, `Builder.patch_fields`, `set!_push`, `path_stuck`, `path_to_stuck`, `path_in_range`, `patchState_eq_match`) and `W3main.lean` (the theorem), which typechecks modulo `Compiler.cCap_pre` (P20.13r2): paste both after `cCap_pre` in `Compiler.lean`, replace the deprecated `if_pos`/`if_neg` rewrites that warn, add the axiom guard. The route is P20.13r's "How": `startPattern` (pushes `ZERO`, sets `patternId`), `cCap_hir` (P20.13c) for `Matches e`, `addMatch`, `patch` (`patch_ok`), `finishPattern` (sets `startPatterns[pid]`), `Accepting.sem` through `path_to_stuck` (the match state has no moves) and `Frag.sem` with `t := m`.
 - Done when: `compilePattern_accepting` compiles as printed with an axiom guard; the four commands pass; then P20.13r's marker becomes `[x]`.
 
-### P20.13s `[ ]` A1: `cAltIter` over pattern fragments
+### P20.13s `[x]` A1: `cAltIter` over pattern fragments
 
 - Split from P20.13 (its item 3) in session 287. Depends on: P20.13c, P20.13r.
 - **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):

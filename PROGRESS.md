@@ -20791,3 +20791,19 @@ Next: P20.13r3 (`compilePattern_accepting`: paste `W3head.lean` and `W3main.lean
 Stubs: none added or removed. Performance notes: none.
 
 Next: P20.13s.
+
+## Session 359: 2026-11-29: P20.13s: `cAltIter` over pattern fragments
+
+- **Started from** `3eb24ea14c12343bb50111340b6a9b75d13d09f3` (session 358), branch `semaraugusto/phase20`.
+- **Proved** (printed statement, `Compiler.lean`, end of file): `Compiler.cAltIter_accepting`, with its axiom guard `[propext, Classical.choice, Quot.sound]`. The route: no member is `cFail` (a state with no moves, so `Accepts` is empty); one member is the member (`Accepting.congr`); two or more run the members 0 and 1, push the union `un` and its end `en`, patch, then loop over the rest. The loop's invariant is `Compiler.AltInv` (the union's alternates are exactly the members' starts; each member has its own `Accepting` over the states it pushed, none of them `un`; the states from `s` on have edges inside, or to `0`, the `ZERO` of `en`). `Accepting.sem` of the union is then proved per member: the first move out of `un` is a `Step.union` to a member's start, and that member's own `sem` is applied to the array itself (the ranges need not be disjoint, only avoid `un`). The patch of a member's `end` (a `match` state) changes nothing.
+- **Helper lemmas:** `Builder.Accepting.congr`, `Builder.Accepting.mono`, `Builder.patchAt_match`, `Builder.patchAt_union`, `Builder.patchAt_ne`, `Builder.Step.of_union`, `Builder.reg_states`, `Compiler.AltInv` (a definition), `Compiler.AltInv.step`, `Compiler.AltInv.final` (all in `section P20_13s`, before the theorem).
+- **Port definitions changed:** none. `PRIMARY_SPEC` count 9. `PORT_MAP.md`: a P20.13s clause on the `nfa/thompson/compiler.rs` row; status unchanged. No file under `Leangrep/`, `Tests/` or `scripts/` changed. No lean-regex citation (the task names no lean-regex file).
+- **Run first** (`.lake/p20/P20.13s/runfirst.txt`): `regex-spec: 176 passed, 0 failed, 0 skipped` (`Compiler.cAltIter_accepting` among them).
+- **Checks.** `verify-printed.py PLAN.md P20.13s` on Builder, Compiler, LiteralTrie concatenated: block 0 ok, `bad 0`. No `sorry` in `Compiler.lean`.
+- **Counts before and after** (`.lake/p20/P20.13s/four-*`, `four-counts.txt`, all four exits 0): `lake build` 475 jobs both; `lake test` 76 summary lines, 733,049 passed, 0 failed, 25,968 skipped, exit 0 both; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`.
+- **Binary.** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`).
+- **Evidence:** `.lake/p20/P20.13s/` (`runfirst.txt`, `helpers.lean`, `proof.lean`, `thm.lean`, `four.sh`, `four-*`, `concat.lean`).
+
+Stubs: none added or removed. Performance notes: none.
+
+Next: P20.13t.
