@@ -8952,4 +8952,424 @@ theorem unanchoredPrefix_shape (comp : Compiler) {s s' : Builder} {r : ThompsonR
 end Compiler
 end P20_13t3
 
+-- ===== P20.13t3b: the compiler's functions for any `P` with `Compiler.CLeaves P` =====
+
+/-- `Builder.Leaves P`, and the two facts about `isReverse` the compiler's functions use: `isReverse` itself,
+and that the reverse branch of `if ← isReverse` is never taken from a forward builder. -/
+structure Compiler.CLeaves (P : Builder → Builder → Prop) : Prop extends Builder.Leaves P where
+  isReverse : Builder.PresBy P Compiler.isReverse
+  revBranch : ∀ {α : Type} {A B : BuilderM α}, Builder.PresBy P B →
+    Builder.PresBy P (Compiler.isReverse >>= fun b => if b = true then A else B)
+
+section P20_13t3b
+open Builder (PresBy)
+variable {P : Builder → Builder → Prop} (L : Compiler.CLeaves P)
+include L
+
+namespace Compiler
+
+
+theorem cEmpty_G : PresBy P cEmpty := by
+  unfold cEmpty
+  exact PresBy.bind L.rt L.addEmpty (fun _ => PresBy.pure L.rt _)
+
+theorem cFail_G : PresBy P cFail := by
+  unfold cFail
+  exact PresBy.bind L.rt L.addFail (fun _ => PresBy.pure L.rt _)
+
+theorem cRange_G (start «end» : UInt8) : PresBy P (cRange start «end») := by
+  unfold cRange
+  exact PresBy.bind L.rt (L.addRange _) (fun _ => PresBy.pure L.rt _)
+
+theorem cLook_G (look : Look) : PresBy P (cLook look) := by
+  unfold cLook
+  exact PresBy.bind L.rt L.isReverse (fun b =>
+    PresBy.bind L.rt (L.addLook _ _) (fun _ => PresBy.pure L.rt _))
+
+theorem cByteClass_G (cls : ClassBytes) : PresBy P (cByteClass cls) := by
+  unfold cByteClass
+  exact PresBy.bind L.rt L.addEmpty (fun _ =>
+    PresBy.bind L.rt (L.addSparse _) (fun _ => PresBy.pure L.rt _))
+
+end Compiler
+
+end P20_13t3b
+
+section P20_13t3b
+open Builder (PresBy)
+variable {P : Builder → Builder → Prop} (L : Compiler.CLeaves P)
+include L
+
+/-- Closes a goal `PresBy P m` for a do-block `m` built from the lemmas `PresBy P` below (a leaf the context
+or a `_pre` lemma proves, `pure`, `bind`, `if`/`match`, the `for` loops). -/
+syntax "presG" : tactic
+set_option hygiene false in
+macro_rules
+  | `(tactic| presG) => `(tactic| first
+    | with_reducible assumption
+    | with_reducible exact hit _
+    | with_reducible exact hc
+    | with_reducible exact hE _
+    | with_reducible exact PresBy.pure L.rt _
+    | with_reducible exact L.addEmpty
+    | with_reducible exact L.addFail
+    | with_reducible exact L.addRange _
+    | with_reducible exact L.addLook _ _
+    | with_reducible exact L.addUnion _
+    | with_reducible exact L.addUnionReverse _
+    | with_reducible exact L.addSparse _
+    | with_reducible exact L.addCaptureStart _ _ _
+    | with_reducible exact L.addCaptureEnd _ _
+    | with_reducible exact L.patch _ _
+    | with_reducible exact L.isReverse
+    | with_reducible exact Compiler.cEmpty_G L
+    | with_reducible exact Compiler.cFail_G L
+    | with_reducible exact Compiler.cRange_G L _ _
+    | with_reducible exact Compiler.cLook_G L _
+    | (with_reducible refine PresBy.bind L.rt ?_ (fun _ => ?_) <;> presG)
+    | (with_reducible refine PresBy.forIn_range L.rt _ _ _ _ (fun _ _ => ?_); presG)
+    | (with_reducible refine PresBy.forIn_array L.rt _ _ _ (fun _ _ _ => ?_); presG)
+    | (split <;> presG)
+    | (dsimp +zetaHave only; presG))
+
+namespace Compiler
+
+theorem cConcat_G (n : Nat) (it : Nat → BuilderM ThompsonRef) (hit : ∀ i, PresBy P (it i)) :
+    PresBy P (cConcat n it) := by
+  unfold cConcat
+  presG
+
+
+theorem cAltIter_G (it : Array (BuilderM ThompsonRef)) (hit : ∀ m ∈ it.toList, PresBy P m) :
+    PresBy P (cAltIter it) := by
+  have hg : ∀ i m, it[i]? = some m → PresBy P m := fun i m h =>
+    hit m (Array.mem_toList_iff.2 (Array.mem_of_getElem? h))
+  unfold cAltIter
+  split
+  · rename_i firstM h0
+    have := hg 0 firstM h0
+    refine PresBy.bind L.rt this (fun first => ?_)
+    split
+    · rename_i secondM h1
+      have := hg 1 secondM h1
+      refine PresBy.bind L.rt this (fun second => ?_)
+      refine PresBy.bind L.rt (L.addUnion _) (fun union => ?_)
+      refine PresBy.bind L.rt L.addEmpty (fun endId => ?_)
+      refine PresBy.bind L.rt (L.patch _ _) (fun _ => ?_)
+      refine PresBy.bind L.rt (L.patch _ _) (fun _ => ?_)
+      refine PresBy.bind L.rt (L.patch _ _) (fun _ => ?_)
+      refine PresBy.bind L.rt (L.patch _ _) (fun _ => ?_)
+      refine PresBy.bind L.rt ?_ (fun _ => PresBy.pure L.rt _)
+      refine PresBy.forIn_subarray L.rt _ _ _ (fun m hm _ => ?_)
+      have := hit m (mem_toSubarray _ _ _ _ hm)
+      presG
+    · presG
+  · presG
+
+end Compiler
+
+end P20_13t3b
+
+section P20_13t3b
+open Builder (PresBy)
+variable {P : Builder → Builder → Prop} (L : Compiler.CLeaves P)
+include L
+namespace Compiler
+
+theorem Utf8Compiler.new_G : PresBy P Utf8Compiler.new := by
+  unfold Utf8Compiler.new
+  presG
+
+theorem Utf8Compiler.compile_G (self : Utf8Compiler) (node : Array Transition) :
+    PresBy P (self.compile node) := by
+  unfold Utf8Compiler.compile
+  presG
+
+
+end Compiler
+end P20_13t3b
+
+section P20_13t3b
+open Builder (PresBy)
+variable {P : Builder → Builder → Prop} (L : Compiler.CLeaves P)
+include L
+namespace Compiler
+
+theorem Utf8Compiler.compileFrom_loop_G (k : Nat) : ∀ (n : Nat) (self : Utf8Compiler) (next : StateID),
+    self.uncompiled.size ≤ n →
+    PresBy P (forIn (m := BuilderM) Lean.Loop.mk (self, next) (Utf8Compiler.compileFromBody k)) := by
+  intro n
+  induction n with
+  | zero =>
+    intro self next hn s r s' h
+    simp only [ForIn.forIn] at h
+    rw [Lean.Loop.forIn_eq_of_monadTail, bind_ok] at h
+    obtain ⟨st, s1, h1, h2⟩ := h
+    have hc : ¬ (k + 1 < self.uncompiled.size) := by omega
+    simp only [Utf8Compiler.compileFromBody, hc, ↓reduceIte] at h1
+    rw [pure_ok] at h1
+    obtain ⟨rfl, rfl⟩ := h1
+    simp only [] at h2
+    rw [pure_ok] at h2
+    obtain ⟨rfl, rfl⟩ := h2
+    exact L.rt.refl _
+  | succ n ih =>
+    intro self next s r s' hn h
+    simp only [ForIn.forIn] at h
+    rw [Lean.Loop.forIn_eq_of_monadTail, bind_ok] at h
+    obtain ⟨st, s1, h1, h2⟩ := h
+    by_cases hc : k + 1 < self.uncompiled.size
+    · simp only [Utf8Compiler.compileFromBody, hc, ↓reduceIte] at h1
+      rw [bind_ok] at h1
+      obtain ⟨⟨id, u2⟩, s2, h3, h4⟩ := h1
+      rw [pure_ok] at h4
+      obtain ⟨rfl, rfl⟩ := h4
+      simp only [] at h2
+      have hk := Utf8Compiler.compile_keeps h3
+      have hsz : u2.uncompiled.size ≤ n := by
+        rw [hk]; simp only [Utf8Compiler.popFreeze, Array.size_pop]; omega
+      exact L.rt.trans (Utf8Compiler.compile_G L _ _ _ _ _ h3) (ih _ _ hsz _ _ _ h2)
+    · simp only [Utf8Compiler.compileFromBody, hc, ↓reduceIte] at h1
+      rw [pure_ok] at h1
+      obtain ⟨rfl, rfl⟩ := h1
+      simp only [] at h2
+      rw [pure_ok] at h2
+      obtain ⟨rfl, rfl⟩ := h2
+      exact L.rt.refl _
+
+theorem Utf8Compiler.compileFrom_G (self : Utf8Compiler) (fromIdx : Nat) :
+    PresBy P (self.compileFrom fromIdx) := by
+  unfold Utf8Compiler.compileFrom
+  refine PresBy.bind L.rt ?_ (fun _ => PresBy.pure L.rt _)
+  exact Utf8Compiler.compileFrom_loop_G L fromIdx _ _ _ (Nat.le_refl _)
+
+set_option hygiene false in
+macro_rules
+  | `(tactic| presG) => `(tactic| first
+    | with_reducible exact Utf8Compiler.new_G L
+    | with_reducible exact Utf8Compiler.compile_G L _ _
+    | with_reducible exact Utf8Compiler.compileFrom_G L _ _)
+
+theorem Utf8Compiler.add_G (self : Utf8Compiler) (ranges : Array Utf8.Utf8Range) :
+    PresBy P (self.add ranges) := by
+  unfold Utf8Compiler.add
+  presG
+
+theorem Utf8Compiler.finish_G (self : Utf8Compiler) : PresBy P self.finish := by
+  unfold Utf8Compiler.finish
+  presG
+
+set_option hygiene false in
+macro_rules
+  | `(tactic| presG) => `(tactic| first
+    | with_reducible exact Utf8Compiler.add_G L _ _
+    | with_reducible exact Utf8Compiler.finish_G L _)
+
+theorem cLiteral_G (bytes : ByteArray) : PresBy P (cLiteral bytes) := by
+  unfold cLiteral
+  exact cConcat_G L _ _ (fun _ => cRange_G L _ _)
+
+end Compiler
+end P20_13t3b
+
+section P20_13t3b
+open Builder (PresBy)
+variable {P : Builder → Builder → Prop} (L : Compiler.CLeaves P)
+include L
+namespace Compiler
+
+
+theorem cUnicodeClass_G (cls : ClassUnicode) : PresBy P (cUnicodeClass cls) := by
+  unfold cUnicodeClass
+  split
+  · presG
+  · refine L.revBranch ?_
+    presG
+
+end Compiler
+end P20_13t3b
+
+section P20_13t3b
+open Builder (PresBy)
+variable {P : Builder → Builder → Prop} (L : Compiler.CLeaves P)
+include L
+namespace Compiler
+
+set_option hygiene false in
+macro_rules
+  | `(tactic| presG) => `(tactic| first
+    | with_reducible exact cUnicodeClass_G L _
+    | with_reducible exact cLiteral_G L _
+    | with_reducible exact cByteClass_G L _
+    | with_reducible exact cConcat_G L _ _ (fun _ => by assumption))
+
+theorem cZeroOrOne_G (comp : Compiler) (expr : Hir) (greedy : Bool) (hc : PresBy P (comp.c expr)) :
+    PresBy P (comp.cZeroOrOne expr greedy) := by
+  unfold cZeroOrOne
+  presG
+
+theorem cExactly_G (comp : Compiler) (expr : Hir) (n : UInt32) (hc : PresBy P (comp.c expr)) :
+    PresBy P (comp.cExactly expr n) := by
+  unfold cExactly
+  exact cConcat_G L _ _ (fun _ => hc)
+
+theorem cBounded_G (comp : Compiler) (expr : Hir) (greedy : Bool) (min max : UInt32)
+    (hc : PresBy P (comp.c expr)) : PresBy P (comp.cBounded expr greedy min max) := by
+  have hE := cExactly_G L comp expr min hc
+  unfold cBounded
+  presG
+
+theorem cAtLeast_G (comp : Compiler) (expr : Hir) (greedy : Bool) (n : UInt32)
+    (hc : PresBy P (comp.c expr)) : PresBy P (comp.cAtLeast expr greedy n) := by
+  have hE : ∀ k, PresBy P (comp.cExactly expr k) := fun k => cExactly_G L comp expr k hc
+  unfold cAtLeast
+  presG
+
+theorem cRepetition_G (comp : Compiler) (rep : Hir.Repetition) (hc : PresBy P (comp.c rep.sub)) :
+    PresBy P (comp.cRepetition rep) := by
+  unfold cRepetition
+  split
+  · split
+    · exact cZeroOrOne_G L comp _ _ hc
+    · split
+      · exact cExactly_G L comp _ _ hc
+      · exact cBounded_G L comp _ _ _ _ hc
+  · exact cAtLeast_G L comp _ _ _ hc
+
+theorem cCap_G (comp : Compiler) (index : UInt32) (name : Option String) (expr : Hir)
+    (hc : PresBy P (comp.c expr)) : PresBy P (comp.cCap index name expr) := by
+  unfold cCap
+  presG
+
+end Compiler
+end P20_13t3b
+
+section P20_13t3b
+open Builder (PresBy)
+variable {P : Builder → Builder → Prop} (L : Compiler.CLeaves P)
+include L
+namespace Compiler
+
+theorem cAltSlice_G (comp : Compiler) (subs : Array Hir) (hrevc : comp.config.getReverse = false)
+    (hit : ∀ x ∈ subs.toList, PresBy P (comp.c x)) : PresBy P (comp.cAltSlice subs) := by
+  intro s a s' h
+  rw [cAltSlice.eq_1] at h
+  split at h
+  · refine cAltIter_G L (subs.map comp.c) (fun m hm => ?_) s a s' h
+    have hm' : m ∈ subs.toList.map comp.c := by simpa using hm
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hm'
+    exact hit x hx
+  · simp only [hrevc, Bool.false_eq_true, ↓reduceIte] at h
+    obtain ⟨t, hw, -, -, hc⟩ := trieAlt (Array.filterMap altLit subs) h
+    exact LiteralTrie.compile_G L.toLeaves t hw s a s' hc
+
+/-- `c` for every well formed HIR, by the induction of `c_hir` (P20.13o), with `PresBy P (comp.c sub)` for the
+sub-HIRs: the compiler keeps the pattern frame and adds no `match` state (from a forward builder). -/
+theorem c_G (comp : Compiler) (hrevc : comp.config.getReverse = false) (expr : Hir) (hwf : expr.WF) :
+    PresBy P (comp.c expr) := by
+  induction hwf with
+  | empty => rw [c.eq_1]; exact cEmpty_G L
+  | literal lit => rw [c.eq_2]; exact cLiteral_G L _
+  | classBytes cls hc => rw [c.eq_3]; exact cByteClass_G L _
+  | classUnicode cls hc => rw [c.eq_4]; exact cUnicodeClass_G L _
+  | look l => rw [c.eq_5]; exact cLook_G L _
+  | repetition rep hm hsub ih => rw [c.eq_6]; exact cRepetition_G L comp rep ih
+  | capture cap hsub ih =>
+    obtain ⟨index, name, sub⟩ := cap
+    rw [c.eq_7]
+    exact cCap_G L comp index name sub ih
+  | concat subs hsubs ih =>
+    rw [c.eq_8]
+    refine cConcat_G L _ _ (fun i => ?_)
+    by_cases hi : i < subs.size
+    · simp only [hi, ↓reduceDIte]
+      exact ih _ (Array.mem_toList_iff.2 (Array.getElem_mem hi))
+    · simp only [hi, ↓reduceDIte]
+      exact cEmpty_G L
+  | alternation subs hsubs ih =>
+    rw [c.eq_9]
+    exact cAltSlice_G L comp subs hrevc ih
+
+end Compiler
+end P20_13t3b
+
+section P20_13t3b
+open Builder (PresBy)
+variable {P : Builder → Builder → Prop} (L : Compiler.CLeaves P)
+include L
+namespace Compiler
+
+theorem compilePattern_G (comp : Compiler) (hrevc : comp.config.getReverse = false) (e : Hir)
+    (hwf : e.WF) : PresBy P (comp.compilePattern e) := by
+  unfold Compiler.compilePattern
+  refine PresBy.bind L.rt L.startPattern (fun _ => ?_)
+  refine PresBy.bind L.rt (cCap_G L comp 0 none e (c_G L comp hrevc e hwf)) (fun one => ?_)
+  refine PresBy.bind L.rt L.addMatch (fun _ => ?_)
+  refine PresBy.bind L.rt (L.patch _ _) (fun _ => ?_)
+  refine PresBy.bind L.rt (L.finishPattern _) (fun _ => ?_)
+  exact PresBy.pure L.rt _
+
+theorem compileStarts_G (comp : Compiler) (hrevc : comp.config.getReverse = false) (exprs : Array Hir)
+    (hwf : ∀ h ∈ exprs.toList, h.WF) : PresBy P (comp.compileStarts exprs) := by
+  have hdot : PresBy P (comp.c (Hir.dot .anyByte)) := by
+    obtain ⟨cls, -, p, hd⟩ := Compiler.dot_anyByte
+    rw [hd, Compiler.c.eq_3]
+    exact cByteClass_G L cls
+  have hall : PresBy P (cAltIter (exprs.map comp.compilePattern)) := by
+    refine cAltIter_G L _ (fun m hm => ?_)
+    have hm' : m ∈ exprs.toList.map comp.compilePattern := by simpa using hm
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hm'
+    exact compilePattern_G L comp hrevc x (hwf x hx)
+  unfold Compiler.compileStarts
+  refine PresBy.bind L.rt (L.setSizeLimit _) (fun _ => ?_)
+  dsimp +zetaHave only
+  simp only [hrevc, Bool.false_eq_true, ↓reduceIte]
+  split
+  · refine PresBy.bind L.rt (cEmpty_G L) (fun pr => ?_)
+    refine PresBy.bind L.rt hall (fun ca => ?_)
+    refine PresBy.bind L.rt (L.patch _ _) (fun _ => ?_)
+    exact PresBy.pure L.rt _
+  · refine PresBy.bind L.rt (cAtLeast_G L comp _ _ _ hdot) (fun pr => ?_)
+    refine PresBy.bind L.rt hall (fun ca => ?_)
+    refine PresBy.bind L.rt (L.patch _ _) (fun _ => ?_)
+    exact PresBy.pure L.rt _
+
+end Compiler
+end P20_13t3b
+
+theorem Compiler.CLeaves.utf : Compiler.CLeaves Builder.UtfF where
+  toLeaves := Builder.Leaves.utf
+  isReverse := by
+    intro s a s' h
+    rw [Compiler.isReverse_run] at h
+    injection h with h; injection h with _ h2
+    rw [← h2]; exact Builder.UtfF.refl _
+  revBranch := by
+    intro α A B hB s a s' h hs
+    rw [Compiler.bind_ok] at h
+    obtain ⟨b, s1, h1, h2⟩ := h
+    rw [Compiler.isReverse_run] at h1
+    injection h1 with h1; injection h1 with hb h1'
+    have hb' : b = false := by rw [← hb]; exact hs
+    subst hb'
+    subst h1'
+    simpa using hB s a s' h2 hs
+
+/-- `compileStarts` leaves the builder's `utf8` flag as it found it. No fragment lemma says it (`Builder.Compiled`
+and `Builder.Pre` keep `reverse`, `lookMatcher`, the pattern frame and the `match` states, not `utf8`; only
+`Builder.setUtf8` writes it, and the compiler never calls that), so `build_shape`'s `nfa.utf8 = b.utf8` would not give
+`compile_spec` the configured value without it. A forward builder under a forward configuration, well formed HIRs
+(`c` reads `isReverse` and the HIR's shape). -/
+theorem Compiler.compileStarts_utf8 (comp : Compiler) (exprs : Array Hir)
+    (hwf : ∀ h ∈ exprs.toList, h.WF) (hrevc : comp.config.getReverse = false)
+    {b0 b : Builder} {a u : StateID} (hrev : b0.reverse = false)
+    (h : comp.compileStarts exprs b0 = .ok ((a, u), b)) : b.utf8 = b0.utf8 := by
+  exact (Compiler.compileStarts_G Compiler.CLeaves.utf comp hrevc exprs hwf b0 (a, u) b h hrev).1
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.compileStarts_utf8' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms Compiler.compileStarts_utf8
+
 end Leangrep.RegexAutomata.Nfa.Thompson

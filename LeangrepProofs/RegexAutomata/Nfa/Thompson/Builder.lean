@@ -3876,4 +3876,132 @@ theorem GotoFrag.of_back {W : Array Builder.State} {r : ThompsonRef} {lo hi : Na
 
 end Builder
 
+-- ===== P20.13t3b: the generic framework (a relation `P` with the leaf facts) and its `utf8` instance =====
+
+namespace Builder
+
+/-- What a relation `P` on builders must satisfy for the closure lemmas of `P20.13t3b` (the same induction as
+session 357's `Pres`, for any `P`): reflexive and transitive, and true of every successful run of each
+primitive the compiler calls (`P20.13t3b` instantiates it for `utf8`; P20.13t4 for the size bounds). -/
+structure Leaves (P : Builder → Builder → Prop) : Prop where
+  rt : RT P
+  addEmpty : PresBy P Builder.addEmpty
+  addFail : PresBy P Builder.addFail
+  addRange : ∀ t, PresBy P (Builder.addRange t)
+  addLook : ∀ n l, PresBy P (Builder.addLook n l)
+  addUnion : ∀ a, PresBy P (Builder.addUnion a)
+  addUnionReverse : ∀ a, PresBy P (Builder.addUnionReverse a)
+  addSparse : ∀ ts, PresBy P (Builder.addSparse ts)
+  addCaptureStart : ∀ n gi name, PresBy P (Builder.addCaptureStart n gi name)
+  addCaptureEnd : ∀ n gi, PresBy P (Builder.addCaptureEnd n gi)
+  patch : ∀ f t, PresBy P (Builder.patch f t)
+  startPattern : PresBy P Builder.startPattern
+  finishPattern : ∀ x, PresBy P (Builder.finishPattern x)
+  addMatch : PresBy P Builder.addMatch
+  setSizeLimit : ∀ l, PresBy P (Builder.setSizeLimit l)
+
+/-- A run keeps `utf8` and the direction, from a forward builder. -/
+def UtfF (s s' : Builder) : Prop := s.reverse = false → s'.utf8 = s.utf8 ∧ s'.reverse = false
+
+theorem UtfF.refl (s : Builder) : UtfF s s := fun hs => ⟨rfl, hs⟩
+
+theorem UtfF.trans {a b c : Builder} (h1 : UtfF a b) (h2 : UtfF b c) : UtfF a c := fun ha =>
+  ⟨(h2 (h1 ha).2).1.trans (h1 ha).1, (h2 (h1 ha).2).2⟩
+
+theorem RT_UtfF : RT UtfF := ⟨UtfF.refl, UtfF.trans⟩
+
+theorem UtfF.of {s s' : Builder} (h1 : s'.utf8 = s.utf8) (h2 : s'.reverse = s.reverse) : UtfF s s' :=
+  fun hs => ⟨h1, h2.trans hs⟩
+
+theorem addSpec_utf {st : Builder.State} : PresBy UtfF (addSpec st) := by
+  intro s id s' h
+  unfold addSpec at h
+  simp only [Bind.bind, Except.bind, pure, Except.pure] at h
+  split at h
+  · split at h <;> first
+      | (cases h; done)
+      | (injection h with h; injection h with _ h2; subst h2; exact UtfF.of rfl rfl)
+  · cases h
+
+theorem patch_utf (f t : StateID) : PresBy UtfF (Builder.patch f t) := by
+  intro s a s2 h
+  unfold Builder.patch at h
+  dsimp only at h
+  split at h
+  all_goals simp only [Bind.bind, Except.bind, pure, Except.pure] at h
+  all_goals (repeat' (split at h))
+  all_goals first
+    | (cases h; done)
+    | (injection h with h; injection h with _ h2; rw [← h2]; exact UtfF.of rfl rfl)
+
+theorem addCaptureStart_utf (next : StateID) (gi : UInt32) (name : Option String) :
+    PresBy UtfF (Builder.addCaptureStart next gi name) := by
+  intro s id s' h
+  unfold Builder.addCaptureStart at h
+  simp only [Bind.bind, Except.bind, pure, Except.pure] at h
+  split at h <;> (repeat' split at h) <;>
+    first
+      | (cases h; done)
+      | (have h2 := addSpec_utf (st := _) _ _ _ h
+         exact UtfF.trans (UtfF.of rfl rfl) h2)
+
+theorem addCaptureEnd_utf (next : StateID) (gi : UInt32) :
+    PresBy UtfF (Builder.addCaptureEnd next gi) := by
+  intro s id s' h
+  unfold Builder.addCaptureEnd at h
+  simp only [Bind.bind, Except.bind, pure, Except.pure] at h
+  split at h <;> (repeat' split at h) <;>
+    first
+      | (cases h; done)
+      | (have h2 := addSpec_utf (st := _) _ _ _ h
+         exact UtfF.trans (UtfF.of rfl rfl) h2)
+
+theorem startPattern_utf : PresBy UtfF Builder.startPattern := by
+  intro s pid s' h
+  unfold Builder.startPattern at h
+  simp only [Bind.bind, Except.bind, pure, Except.pure] at h
+  split at h <;> (repeat' split at h) <;>
+    first
+      | (cases h; done)
+      | (injection h with h; injection h with _ h2; rw [← h2]; exact UtfF.of rfl rfl)
+
+theorem finishPattern_utf (x : StateID) : PresBy UtfF (Builder.finishPattern x) := by
+  intro s pid s' h
+  unfold Builder.finishPattern at h
+  simp only [pure, Except.pure] at h
+  injection h with h; injection h with _ h2; rw [← h2]; exact UtfF.of rfl rfl
+
+theorem addMatch_utf : PresBy UtfF Builder.addMatch := by
+  intro s m s' h
+  have e : Builder.addMatch s = addSpec (.match s.currentPatternId) s := rfl
+  rw [e] at h
+  exact addSpec_utf s m s' h
+
+theorem setSizeLimit_utf (l : Option Nat) : PresBy UtfF (Builder.setSizeLimit l) := by
+  intro s w s' h
+  unfold Builder.setSizeLimit at h
+  simp only [Bind.bind, Except.bind, pure, Except.pure] at h
+  split at h
+  · cases h
+  · injection h with h; injection h with _ h2; rw [← h2]; exact UtfF.of rfl rfl
+
+theorem Leaves.utf : Leaves UtfF where
+  rt := RT_UtfF
+  addEmpty := addSpec_utf
+  addFail := addSpec_utf
+  addRange _ := addSpec_utf
+  addLook _ _ := addSpec_utf
+  addUnion _ := addSpec_utf
+  addUnionReverse _ := addSpec_utf
+  addSparse _ := addSpec_utf
+  addCaptureStart := addCaptureStart_utf
+  addCaptureEnd := addCaptureEnd_utf
+  patch := patch_utf
+  startPattern := startPattern_utf
+  finishPattern := finishPattern_utf
+  addMatch := addMatch_utf
+  setSizeLimit := setSizeLimit_utf
+
+end Builder
+
 end Leangrep.RegexAutomata.Nfa.Thompson

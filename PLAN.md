@@ -23768,7 +23768,7 @@ index 3f1d6d2..879b19b 100644
 - Done when: they compile, no `sorry`; the four commands pass.
 - Session 365: done.
 
-### P20.13t3b `[ ]` A1: the utf8 frame lemma (split from P20.13t3)
+### P20.13t3b `[x]` A1: the utf8 frame lemma (split from P20.13t3)
 
 - Split from P20.13t3 in session 365 (Phase 13 rule 7). Depends on: P20.13b to P20.13o (the compiler's functions), P20.13r2 (session 357's framework `Builder.RT`, `PresBy` and its combinators, `Pres`, the `_pre` lemmas of `Compiler.lean` and `LiteralTrie.lean`, as the model), P20.13t3a.
 - **What it says.** `compileStarts_spec` has the conjunct `b.utf8 = b0.utf8`, and no lemma gives it: `Builder.Compiled`, `Builder.Pre` and `PreF` keep `reverse`, `lookMatcher`, the pattern frame and the `match` states, never `Builder.utf8`. Only `Builder.setUtf8` writes it, and the compiler never calls that, but a proof has to go through every function `compileStarts` runs, and `compilePattern` runs `cCap 0 none e` on an arbitrary well formed HIR, so that is the whole compiler. Level: `compileStarts`, because that is the one use (P20.13t3c, and through `compile_eq` P20.14's `nfa.utf8 = comp.config.getUtf8`); the proof goes through `c` (below).
