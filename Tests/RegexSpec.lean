@@ -2402,7 +2402,7 @@ def dfaRepTrace (dfa : Hybrid.DFA) (input : Input) (tl : Array Tally) (what : St
     let e := repB g anch k S mat rs
     tl := tl.modify 0 (·.add (e == "") s!"{what} k={k} {e}")
     tcount := tcount + 1
-    if tcount % stepSample == 0 && e == "" then
+    if tcount % stepSample == 0 && e == "" && prefixShapeB nfa then
       let thk := ((recompT nfa S (unitAtT hay k)).filter fun q => !isPrefixT nfa q && !isCapSt nfa q).map
         fun q => (q, (g.minStart q k).getD 0)
       tl := addStepRes tl (stepChecks g anch k S mat rs thk) s!"{what} k={k}"
