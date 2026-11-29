@@ -6767,16 +6767,19 @@ theorem forIn_list_lock {α β γ : Type} (F : α → β → Id (ForInStep β)) 
       | yield y => exact fun h' => ih x y (fun z hz => hok z (List.mem_cons_of_mem _ hz)) h'
 
 /-- The relation the lockstep loop keeps between its two states (the set, the stack, the builder): both sets valid with
-the same members, both stacks empty, both builders `MInv` (with their own `lookHave`) and equal outside bytes 1 to 8. -/
-def LKI (nfa : NFA) (lh1 lh2 : LookSet) (r1 r2 : SparseSet × Stack × StateBuilderMatches) : Prop :=
+the same members, both stacks empty, both builders `MInv` (with their own `lookHave`) and related by `R` (`Agree` for
+`next_class`: equal outside bytes 1 to 8; `Eq` for `next_scratch`). -/
+def LKI (nfa : NFA) (lh1 lh2 : LookSet) (R : StateBuilderMatches → StateBuilderMatches → Prop)
+    (r1 r2 : SparseSet × Stack × StateBuilderMatches) : Prop :=
   r1.1.Wf nfa.states.size ∧ r2.1.Wf nfa.states.size ∧ SparseSet.members r1.1 = SparseSet.members r2.1 ∧
-    r1.2.1.items = #[] ∧ r2.2.1.items = #[] ∧ MInv r1.2.2 lh1 ∧ MInv r2.2.2 lh2 ∧ Agree r1.2.2.bytes r2.2.2.bytes
+    r1.2.1.items = #[] ∧ r2.2.1.items = #[] ∧ MInv r1.2.2 lh1 ∧ MInv r2.2.2 lh2 ∧ R r1.2.2 r2.2.2
 
-theorem LKI.closure {nfa : NFA} {lh1 lh2 : LookSet} (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT)
+theorem LKI.closure {nfa : NFA} {lh1 lh2 : LookSet} {R : StateBuilderMatches → StateBuilderMatches → Prop}
+    (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT)
     (hlk : ∀ q l n, nfa.state q = .look l n → lh1.contains l = lh2.contains l)
-    {c1 c2 : SparseSet} {k1 k2 : Stack} {B1 B2 : StateBuilderMatches} (h : LKI nfa lh1 lh2 (c1, k1, B1) (c2, k2, B2))
+    {c1 c2 : SparseSet} {k1 k2 : Stack} {B1 B2 : StateBuilderMatches} (h : LKI nfa lh1 lh2 R (c1, k1, B1) (c2, k2, B2))
     (t : StateID) (ht : t.asUsize < nfa.states.size) :
-    LKI nfa lh1 lh2 ((epsilonClosure nfa t B1.lookHave k1 c1).2, (epsilonClosure nfa t B1.lookHave k1 c1).1, B1)
+    LKI nfa lh1 lh2 R ((epsilonClosure nfa t B1.lookHave k1 c1).2, (epsilonClosure nfa t B1.lookHave k1 c1).1, B1)
       ((epsilonClosure nfa t B2.lookHave k2 c2).2, (epsilonClosure nfa t B2.lookHave k2 c2).1, B2) := by
   obtain ⟨w1, w2, hm, e1, e2, m1, m2, ag⟩ := h
   dsimp only at w1 w2 hm e1 e2 m1 m2 ag
@@ -6790,25 +6793,28 @@ theorem LKI.closure {nfa : NFA} {lh1 lh2 : LookSet} (hwf : nfa.WF) (hsz : nfa.st
   exact ⟨v1, v2, epsilonClosure_congr nfa lh1 k1 k2 c1 c2 t hwf hsz w1 w2 hm e1 e2 ht, s1, s2, m1, m2, ag⟩
 
 /-- The lockstep version of the step loop (any `MatchKind`): two runs of `nextLoop` over states with the same members,
-from sets with the same members and builders equal outside bytes 1 to 8 (each `MInv` with its own `lookHave`; the two
-agree on the look of every look state), on units that move every state alike (`stepTargets`), end in sets with the same
-members and builders equal outside bytes 1 to 8. -/
+from sets with the same members and builders related by `R` (each `MInv` with its own `lookHave`; the two agree on the
+look of every look state; `R` is kept by adding the same pattern ID), on units that move every state alike
+(`stepTargets`), end in sets with the same members and builders related by `R`. `next_class` takes `R` to be `Agree`
+(equal outside bytes 1 to 8), `next_scratch` can take `Eq`. -/
 theorem nextLoop_lock (nfa : NFA) (kind : MatchKind) (u1 u2 : Alphabet.Unit) (s1 s1' s2 s2' : SparseSet)
-    (b1 b2 : StateBuilderMatches) (lh1 lh2 : LookSet) (k1 k2 : Stack) (hwf : nfa.WF)
+    (b1 b2 : StateBuilderMatches) (lh1 lh2 : LookSet) (R : StateBuilderMatches → StateBuilderMatches → Prop)
+    (k1 k2 : Stack) (hwf : nfa.WF)
     (hsz : nfa.states.size ≤ StateID.LIMIT)
     (hst : ∀ q, q.asUsize < nfa.states.size → stepTargets nfa u1 q = stepTargets nfa u2 q)
     (hlk : ∀ q l n, nfa.state q = .look l n → lh1.contains l = lh2.contains l)
-    (hb1 : MInv b1 lh1) (hb2 : MInv b2 lh2) (hag : Agree b1.bytes b2.bytes)
+    (hb1 : MInv b1 lh1) (hb2 : MInv b2 lh2) (hag : R b1 b2)
+    (hR : ∀ B B' pid, MInv B lh1 → MInv B' lh2 → R B B' → R (B.addMatchPatternId pid) (B'.addMatchPatternId pid))
     (hs1 : s1.Wf nfa.states.size) (hs1' : s1'.Wf nfa.states.size) (hm1 : SparseSet.members s1 = SparseSet.members s1')
     (hs2 : s2.Wf nfa.states.size) (hs2' : s2'.Wf nfa.states.size) (hm2 : SparseSet.members s2 = SparseSet.members s2')
     (hk1 : k1.items = #[]) (hk2 : k2.items = #[]) :
-    LKI nfa lh1 lh2 ((nextLoop nfa kind u1 s1 b1 k1 s2).2.2, (nextLoop nfa kind u1 s1 b1 k1 s2).2.1,
+    LKI nfa lh1 lh2 R ((nextLoop nfa kind u1 s1 b1 k1 s2).2.2, (nextLoop nfa kind u1 s1 b1 k1 s2).2.1,
         (nextLoop nfa kind u1 s1 b1 k1 s2).1)
       ((nextLoop nfa kind u2 s1' b2 k2 s2').2.2, (nextLoop nfa kind u2 s1' b2 k2 s2').2.1,
         (nextLoop nfa kind u2 s1' b2 k2 s2').1) := by
   simp only [nextLoop, Id.run_bind, Id.run_pure]
   rw [← Array.forIn_toList, ← Array.forIn_toList, SparseSet.iter_toList s1 _ hs1, SparseSet.iter_toList s1' _ hs1', ← hm1]
-  refine forIn_list_lock _ _ (fun x => x.asUsize < nfa.states.size) (LKI nfa lh1 lh2) ?_ (SparseSet.members s1) _ _
+  refine forIn_list_lock _ _ (fun x => x.asUsize < nfa.states.size) (LKI nfa lh1 lh2 R) ?_ (SparseSet.members s1) _ _
     (fun x hx => hs1.lt hx) ⟨hs2, hs2', hm2, hk1, hk2, hb1, hb2, hag⟩
   intro a b c hok hR
   obtain ⟨c2, stk, B⟩ := b
@@ -6827,8 +6833,7 @@ theorem nextLoop_lock (nfa : NFA) (kind : MatchKind) (u1 u2 : Alphabet.Unit) (s1
   | «match» pid =>
     have hM1 := MInv_addMatchPatternId B lh1 pid m1
     have hM2 := MInv_addMatchPatternId B' lh2 pid m2
-    have hA : Agree (B.addMatchPatternId pid).bytes (B'.addMatchPatternId pid).bytes :=
-      agree_addMatchPatternId ag m1.1.1 pid
+    have hA : R (B.addMatchPatternId pid) (B'.addMatchPatternId pid) := hR B B' pid m1 m2 ag
     by_cases hcp : kind.continuePastFirstMatch = true
     · simp only [hcp, Bool.not_true, Bool.false_eq_true, ite_false, Id.run_pure]
       exact ⟨w1, w2, hm, e1, e2, hM1, hM2, hA⟩
@@ -7196,8 +7201,9 @@ theorem nextTail_class (nfa : NFA) (kind : MatchKind) (a b : UInt8) (s1 s1' s2 s
   obtain ⟨hw2, hst2, hMI1, hsize1, -⟩ := nextLoop_valid nfa kind (.u8 a) s1 s2 (tailBuilder nfa (.u8 a) StateBuilderEmpty.new)
     lh1 k hwf hsz z1.1 (by have := z1.2.1; omega) hs1 hs2 hk
   have lock := nextLoop_lock nfa kind (.u8 a) (.u8 b) s1 s1' s2 s2' (tailBuilder nfa (.u8 a) StateBuilderEmpty.new)
-    (tailBuilder nfa (.u8 b) StateBuilderEmpty.new) lh1 lh2 k k' hwf hsz (fun q hq => stepTargets_equiv nfa a b hab q hq)
-    hlk z1.1 z2.1 (zinv_agree z1 z2) hs1 hs1' hm1 hs2 hs2' hm2 hk hk'
+    (tailBuilder nfa (.u8 b) StateBuilderEmpty.new) lh1 lh2 (fun B B' => Agree B.bytes B'.bytes) k k' hwf hsz (fun q hq => stepTargets_equiv nfa a b hab q hq)
+    hlk z1.1 z2.1 (zinv_agree z1 z2) (fun _ _ pid m1 _ h => agree_addMatchPatternId h m1.1.1 pid)
+    hs1 hs1' hm1 hs2 hs2' hm2 hk hk'
   rw [nextTail_eq, nextTail_eq, tailFinish_eq, tailFinish_eq]
   obtain ⟨l1, l2, l3, l4, l5, l6, l7, l8⟩ := lock
   dsimp only at l1 l2 l3 l4 l5 l6 l7 l8 ⊢
