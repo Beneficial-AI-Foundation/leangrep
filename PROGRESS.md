@@ -20507,3 +20507,21 @@ Next: P20.17e2 and P20.17e3 wait for Q-60 (with P20.17c15b, P20.17h, P20.17d and
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17f2 (`next_ok`), P20.17f4 (`next_class`) then P20.17f5 (`rep_equiv`); P20.17f3 (`next_scratch`) waits for Q-61 (with P20.17c15b, P20.17e2, P20.17e3, P20.17h, P20.17d and P20.18).
+
+## Session 347: 2026-11-29: P20.17f2: A6: `next_ok` (split from P20.17f)
+
+- **Started from** `28310310986bdc3c3f38c150846541ce69a8f63d` (session 346), branch `semaraugusto/phase20`. P20.17f stays `[~]` (P20.17f3, P20.17f4 and P20.17f5 are left).
+- **Run-first** (`.lake/p20/P20.17f2/runfirst.txt`, before any proof): `regex-spec: 174 passed, 0 failed, 0 skipped`, exit 0 (the `Determinize.next_ok` check is among them).
+- **Proved** (axiom guard `[propext, Classical.choice, Quot.sound]` on `nextTail_ok` and `next_ok`; no `PRIMARY_SPEC` line, the count stays 9; no lean-regex file followed; the statement exactly as printed, `verify-printed.py PLAN.md P20.17f2` ok): in `LeangrepProofs/RegexAutomata/Util/Determinize.lean` (a new `namespace` block appended after `next_eoi`, under P20.17f's header block): `next_ok`.
+  - Helpers (same module, above `next_ok`): `size_addMatchPatternId_le` (a `Wf` builder grows to at most `max 21 (size + 4)`), `StateBuilderMatches.intoNfa_closed_big` (`intoNfa_closed` with `(size - 13) / 4 < 2 ^ 32` in place of `size < 2 ^ 32`, same proof), `goOn`, `NLV`, `NLVFinal`, `NLV.final`, `NLV.skip`, `NLV.closure`, `nextLoop_valid` (the any-`kind` version of `nextLoop_spec`: result set `Wf`, stack empty, builder `MInv` with size at most `21 + 4 * (members s1).length`, and `Blocks` for the states before the first one the loop stops at (`takeWhile (goOn nfa kind)`: the whole list for `.all`)), `nextTail_ok` (the state `nextTail` makes is `State.Ok`, either kind).
+  - Route that worked: `nextLoop_valid` by `forIn_list_gen` with `NLV` (`NLInv` with `MInv` for the builder in place of `r.2.2 = b0`, and the `break` read through `kind.continuePastFirstMatch`); `nextTail_ok` as `nextTail_state` without `Shp`: `tailFinish_cases`, `FlagLike_cases`, `MInv.mfl`/`setFW`/`setHC`/`setBoth`, `intoNfa_closed_big`, `intoNfa_hdr`, `addNfaStates_spec`; `next_ok` by `next_head` with `Q := Ok` and fresh `SparseSet.new` sets (`SparseSet.resize_wf`).
+  - **A finding, not a statement change:** with `.all` the builder holds one pattern ID per match state of `members s1`, so up to `StateID.LIMIT` (`2 ^ 31 - 1`) of them: its size can pass `2 ^ 32`, and `intoNfa_closed`'s `size < 2 ^ 32` hypothesis (used by `nextTail_state` via `Shp`'s 9 or 17 bytes) is not available. The count `(size - 13) / 4` stays below `2 ^ 32`, which is all the proof used: hence `intoNfa_closed_big`. `next_ok` as printed is true.
+  - **Not done: the lockstep version** of the loop lemma (two runs with equal members of `s1` and `s2`, equal builders, same unit, equal members of the result) that P20.17f2's "How" asked to keep in reusable form for P20.17f3 (`next_scratch`, waiting for Q-61). `nextLoop_valid` is its validity half; the lockstep half is for the task that needs it (it needs `epsilonClosure_congr`/`closureFold_congr`, as session 346's route 1 says), and `NLV.skip`/`NLV.closure` are the pattern for its steps.
+- **Port definitions changed:** none. No file of `Leangrep/`, `Tests/` or `scripts/` changed.
+- **Counts before and after** (`four-counts.txt`; all four exits 0): `lake build` 475 jobs; `lake test` 76 summary lines, 733,047 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. Same as before. `-- PRIMARY_SPEC (` lines: 9.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`); `leangrep_test` `2d52f57b…2e61` after (unchanged).
+- **PORT_MAP.md:** a clause on the `util/determinize/` row; status unchanged.
+- **Evidence:** `.lake/p20/P20.17f2/`: `runfirst.txt`, `four-*`, `four.sh`, `sha-before.txt`, `S1.lean`, `S2.lean`, `S3.lean`, `Body.lean` (scratch).
+- Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17f4 (`next_class`) then P20.17f5 (`rep_equiv`); P20.17f3 (`next_scratch`) waits for Q-61 (with P20.17c15b, P20.17e2, P20.17e3, P20.17h, P20.17d and P20.18).

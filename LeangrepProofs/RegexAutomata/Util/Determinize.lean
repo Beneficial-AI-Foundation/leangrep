@@ -6014,3 +6014,273 @@ theorem next_eoi (nfa : NFA) (kind : MatchKind) (S : State) (n : UInt16) :
 #print axioms next_eoi
 
 end Leangrep.RegexAutomata.Util.Determinize
+
+/-! ## P20.17f2: `next_ok` for any `MatchKind` (session 347)
+
+`nextLoop_spec` and `nextTail_state` assume `kind = .leftmostFirst`. `next_ok` takes either kind; `.all` goes on past a
+match state and adds one pattern ID per match state. `nextLoop_valid` is `nextLoop_spec` for both kinds, with the
+validity facts only (the set `Wf`, the stack empty, the builder `MInv` with its size bounded by the number of states
+passed) and `Blocks` for the states before the first one the loop stops at. `intoNfa_closed_big` is `intoNfa_closed`
+with the bound `(size - 13) / 4 < 2 ^ 32` its proof needs: a builder of `.all` has up to `StateID.LIMIT` pattern IDs,
+which is more than `2 ^ 30` of them, so `size < 2 ^ 32` is not available. -/
+namespace Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+open Leangrep.RegexSyntax.Hir (LookSet)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+
+theorem size_addMatchPatternId_le (b : StateBuilderMatches) (pid : PatternID) (h : b.Wf) :
+    (b.addMatchPatternId pid).bytes.size ≤ max 21 (b.bytes.size + 4) := by
+  obtain ⟨h9, hf, ht⟩ := h
+  have h0 : 0 < b.bytes.size := by omega
+  unfold StateBuilderMatches.addMatchPatternId ReprVec.addMatchPatternId
+  simp only [Id.run, pure]
+  by_cases hp : ReprSlice.hasPatternIds b.bytes = true
+  · simp only [hp, Bool.not_true, Bool.false_eq_true, ite_false, size_writeU32]
+    omega
+  · have hp' : ReprSlice.hasPatternIds b.bytes = false := by simpa using hp
+    have hs := hf hp'
+    simp only [hp', Bool.not_false, ite_true]
+    have e1 : (writeU32 b.bytes 0).size = 13 := by rw [size_writeU32]; omega
+    have e2 : (ReprVec.setHasPatternIds (writeU32 b.bytes 0)).size = 13 := by rw [size_setHasPatternIds, e1]
+    by_cases hz : (pid == PatternID.ZERO) = true
+    · simp only [hz, ite_true, size_setIsMatch]; omega
+    · simp only [hz, Bool.false_eq_true, ite_false]
+      generalize ReprVec.setHasPatternIds (writeU32 b.bytes 0) = B at e2 ⊢
+      by_cases hm : ReprSlice.isMatch B = true
+      · simp only [hm, ite_true, size_writeU32, e2]; omega
+      · simp only [hm, Bool.false_eq_true, ite_false, size_writeU32, size_setIsMatch, e2]; omega
+
+theorem StateBuilderMatches.intoNfa_closed_big (b : StateBuilderMatches) (h : b.Wf)
+    (hsize : (b.bytes.size - 13) / 4 < 4294967296) :
+    b.intoNfa.Closed ∧ b.intoNfa.prevNfaStateId = StateID.ZERO := by
+  refine ⟨?_, rfl⟩
+  obtain ⟨h9, hf, ht⟩ := h
+  by_cases hp : ReprSlice.hasPatternIds b.bytes = true
+  · obtain ⟨h17, hm⟩ := ht hp
+    have e : b.intoNfa.repr = (LookSet.mk (((b.bytes.size - 13) / 4).toUInt32)).writeRepr b.bytes 9 :=
+      closeMatchPatternIds_eq _ hp
+    have hsz : b.intoNfa.repr.size = b.bytes.size := by rw [e, size_writeRepr]
+    have hh : ReprSlice.hasPatternIds b.intoNfa.repr = true := by
+      rw [e]
+      simp only [ReprSlice.hasPatternIds, getElem!_writeRepr_out (LookSet.mk (((b.bytes.size - 13) / 4).toUInt32)) b.bytes 9 (by omega) 0 (Or.inl (by omega))]
+      exact hp
+    have hr : Wire.readU32 b.intoNfa.repr 9 = ((b.bytes.size - 13) / 4).toUInt32 := by
+      have := readRepr_writeRepr (LookSet.mk (((b.bytes.size - 13) / 4).toUInt32)) b.bytes 9 (by omega)
+      rw [← e] at this
+      exact congrArg LookSet.bits this
+    have hn : (Wire.readU32 b.intoNfa.repr 9).toNat = (b.bytes.size - 13) / 4 := by
+      rw [hr, UInt32.toNat_ofNat']
+      · omega
+    refine ⟨?_, by omega, fun _ => by omega⟩
+    unfold ReprSlice.patternOffsetEnd ReprSlice.encodedPatternLen
+    simp only [hh, Bool.not_true, Bool.false_eq_true, ite_false, hn, hsz]
+    have : ((b.bytes.size - 13) / 4 == 0) = false := by simp; omega
+    simp only [this, Bool.false_eq_true, ite_false]
+    omega
+  · have hp' : ReprSlice.hasPatternIds b.bytes = false := by simpa using hp
+    have hs := hf hp'
+    have e : b.intoNfa.repr = b.bytes := by
+      simp [StateBuilderMatches.intoNfa, ReprVec.closeMatchPatternIds, Id.run, hp']
+      rfl
+    unfold StateBuilderNFA.Closed
+    rw [e]
+    refine ⟨?_, h9, fun h => by simp [hp'] at h⟩
+    simp [ReprSlice.patternOffsetEnd, ReprSlice.encodedPatternLen, hp', hs]
+/-- The states `nextLoop` goes on past: every state for `.all`, those before the first match state otherwise. -/
+def goOn (nfa : NFA) (kind : MatchKind) (q : StateID) : Bool := !(nfa.isMatchState q && !kind.continuePastFirstMatch)
+
+/-- What `nextLoop` keeps after the states `P` (every one passed the loop's `break`), for any `MatchKind`. -/
+def NLV (nfa : NFA) (kind : MatchKind) (unit : Alphabet.Unit) (lh : LookSet) (s2 : SparseSet) (P : List StateID)
+    (r : SparseSet × Stack × StateBuilderMatches) : Prop :=
+  r.1.Wf nfa.states.size ∧ r.2.1.items = #[] ∧ MInv r.2.2 lh ∧ r.2.2.bytes.size ≤ 21 + 4 * P.length ∧
+    (∀ q ∈ P, goOn nfa kind q = true) ∧
+    Blocks nfa lh (P.flatMap (stepTargets nfa unit)) (SparseSet.members s2) (SparseSet.members r.1)
+
+/-- What `nextLoop` gives for the whole list `L`. -/
+def NLVFinal (nfa : NFA) (kind : MatchKind) (unit : Alphabet.Unit) (lh : LookSet) (s2 : SparseSet) (L : List StateID)
+    (r : SparseSet × Stack × StateBuilderMatches) : Prop :=
+  r.1.Wf nfa.states.size ∧ r.2.1.items = #[] ∧ MInv r.2.2 lh ∧ r.2.2.bytes.size ≤ 21 + 4 * L.length ∧
+    Blocks nfa lh ((L.takeWhile (goOn nfa kind)).flatMap (stepTargets nfa unit))
+      (SparseSet.members s2) (SparseSet.members r.1)
+
+theorem NLV.final {nfa : NFA} {kind : MatchKind} {unit : Alphabet.Unit} {lh : LookSet} {s2 : SparseSet}
+    {P : List StateID} {r : SparseSet × Stack × StateBuilderMatches} (h : NLV nfa kind unit lh s2 P r) :
+    NLVFinal nfa kind unit lh s2 P r := by
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
+  refine ⟨h1, h2, h3, h4, ?_⟩
+  rw [takeWhile_self' _ _ h5]; exact h6
+
+theorem NLV.skip {nfa : NFA} {kind : MatchKind} {unit : Alphabet.Unit} {lh : LookSet} {s2 : SparseSet}
+    {P : List StateID} {r : SparseSet × Stack × StateBuilderMatches} (h : NLV nfa kind unit lh s2 P r) (a : StateID)
+    (hg : goOn nfa kind a = true) (ht : stepTargets nfa unit a = []) : NLV nfa kind unit lh s2 (P ++ [a]) r := by
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
+  refine ⟨h1, h2, h3, by simp only [List.length_append, List.length_singleton]; omega, ?_, ?_⟩
+  · intro q hq
+    rcases List.mem_append.mp hq with hq | hq
+    · exact h5 q hq
+    · rw [List.mem_singleton.mp hq]; exact hg
+  · rw [List.flatMap_append]; simpa [ht] using h6
+
+theorem NLV.closure {nfa : NFA} {kind : MatchKind} {unit : Alphabet.Unit} {lh : LookSet} {s2 : SparseSet}
+    {P : List StateID} (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) {c2 : SparseSet} {stk : Stack}
+    {B : StateBuilderMatches} (h : NLV nfa kind unit lh s2 P (c2, stk, B)) (a : StateID)
+    (hg : goOn nfa kind a = true) (t : StateID) (ht : stepTargets nfa unit a = [t])
+    (hlt : t.asUsize < nfa.states.size) :
+    NLV nfa kind unit lh s2 (P ++ [a])
+      ((epsilonClosure nfa t B.lookHave stk c2).2, (epsilonClosure nfa t B.lookHave stk c2).1, B) := by
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
+  dsimp only at h1 h2 h3 h4 h6
+  have hlh : B.lookHave = lh := h3.2.2.1
+  obtain ⟨w1, w2, new, hmem, hnew, hcl⟩ := epsilonClosure_spec nfa B.lookHave stk c2 t hwf hsz h1 h2 hlt
+  have hnew' : ∀ x, x ∈ new ↔ nfa.EpsReachL lh (· ∈ SparseSet.members c2) t x := by rw [← hlh]; exact hnew
+  have hcl' : ∀ x ∈ new, ∀ y, nfa.EpsStepL lh x y → y ∈ SparseSet.members (epsilonClosure nfa t B.lookHave stk c2).2 := by
+    intro x hx y hxy; exact hcl x hx y (by rw [hlh]; exact hxy)
+  refine ⟨w1, w2, h3, by dsimp only; simp only [List.length_append, List.length_singleton]; omega, ?_, ?_⟩
+  · intro q hq
+    rcases List.mem_append.mp hq with hq | hq
+    · exact h5 q hq
+    · rw [List.mem_singleton.mp hq]; exact hg
+  · rw [List.flatMap_append, hmem]
+    simp only [ht, List.flatMap_cons, List.flatMap_nil, List.append_nil]
+    refine Blocks.snoc h6 t new hnew' ?_
+    intro x hx y hxy
+    have := hcl' x hx y hxy
+    rwa [hmem] at this
+
+theorem nextLoop_valid (nfa : NFA) (kind : MatchKind) (unit : Alphabet.Unit) (s1 s2 : SparseSet)
+    (b0 : StateBuilderMatches) (lh : LookSet) (stack : Stack) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT)
+    (hb0 : MInv b0 lh) (hb0s : b0.bytes.size ≤ 21) (hs1 : s1.Wf nfa.states.size) (hs2 : s2.Wf nfa.states.size)
+    (hstack : stack.items = #[]) :
+    (nextLoop nfa kind unit s1 b0 stack s2).2.2.Wf nfa.states.size ∧
+      (nextLoop nfa kind unit s1 b0 stack s2).2.1.items = #[] ∧
+      MInv (nextLoop nfa kind unit s1 b0 stack s2).1 lh ∧
+      (nextLoop nfa kind unit s1 b0 stack s2).1.bytes.size ≤ 21 + 4 * (SparseSet.members s1).length ∧
+      Blocks nfa lh
+        (((SparseSet.members s1).takeWhile (goOn nfa kind)).flatMap (stepTargets nfa unit))
+        (SparseSet.members s2) (SparseSet.members (nextLoop nfa kind unit s1 b0 stack s2).2.2) := by
+  simp only [nextLoop, Id.run_bind, Id.run_pure]
+  rw [← Array.forIn_toList, SparseSet.iter_toList s1 _ hs1]
+  refine forIn_list_gen _ (fun x => x.asUsize < nfa.states.size) (NLV nfa kind unit lh s2)
+    (NLVFinal nfa kind unit lh s2) (fun P b h => NLV.final h) ?_ (SparseSet.members s1) []
+    (s2, stack, b0) (fun x hx => hs1.lt hx) ⟨hs2, hstack, hb0, by simpa using hb0s, nofun, ?_⟩
+  · intro P a rest b hok hI
+    obtain ⟨c2, stk, B⟩ := b
+    have hI' := hI
+    obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hI
+    dsimp only at h1 h2 h3 h4
+    have hlt : ∀ t, t ∈ (nfa.state a).succs → t.asUsize < nfa.states.size := fun t ht => hwf.succs_lt a hok t ht
+    cases hst : nfa.state a with
+    | union alts =>
+      simp only [Id.run_pure]
+      exact hI'.skip a (by simp [goOn, NFA.isMatchState, hst]) (by simp [stepTargets, hst])
+    | binaryUnion x y =>
+      simp only [Id.run_pure]
+      exact hI'.skip a (by simp [goOn, NFA.isMatchState, hst]) (by simp [stepTargets, hst])
+    | fail =>
+      simp only [Id.run_pure]
+      exact hI'.skip a (by simp [goOn, NFA.isMatchState, hst]) (by simp [stepTargets, hst])
+    | look l n =>
+      simp only [Id.run_pure]
+      exact hI'.skip a (by simp [goOn, NFA.isMatchState, hst]) (by simp [stepTargets, hst])
+    | capture n p g sl =>
+      simp only [Id.run_pure]
+      exact hI'.skip a (by simp [goOn, NFA.isMatchState, hst]) (by simp [stepTargets, hst])
+    | «match» pid =>
+      have hma : nfa.isMatchState a = true := by simp [NFA.isMatchState, hst]
+      have hM := MInv_addMatchPatternId B lh pid h3
+      have hS : (B.addMatchPatternId pid).bytes.size ≤ 21 + 4 * (P.length + 1) := by
+        have := size_addMatchPatternId_le B pid h3.1
+        omega
+      by_cases hcp : kind.continuePastFirstMatch = true
+      · simp only [hcp, Bool.not_true, Bool.false_eq_true, ite_false, Id.run_pure]
+        refine ⟨h1, h2, hM, by simpa using hS, ?_, ?_⟩
+        · intro q hq
+          rcases List.mem_append.mp hq with hq | hq
+          · exact h5 q hq
+          · rw [List.mem_singleton.mp hq]; simp [goOn, hcp]
+        · rw [List.flatMap_append]; simpa [stepTargets, hst] using h6
+      · have hcp' : kind.continuePastFirstMatch = false := by simpa using hcp
+        simp only [hcp', Bool.not_false, ite_true, Id.run_pure]
+        refine ⟨h1, h2, hM, by simp only [List.length_append, List.length_cons]; omega, ?_⟩
+        rw [takeWhile_stop _ a rest (by simp [goOn, hma, hcp']) P h5]
+        exact h6
+    | byteRange trans =>
+      simp only
+      have hg : goOn nfa kind a = true := by simp [goOn, NFA.isMatchState, hst]
+      by_cases hm : trans.matchesUnit unit = true
+      · simp only [hm, ite_true, Id.run_pure]
+        exact NLV.closure hwf hsz hI' a hg trans.next (by simp [stepTargets, hst, hm])
+          (hlt _ (by simp [hst, Nfa.Thompson.State.succs]))
+      · simp only [hm]
+        exact hI'.skip a hg (by simp [stepTargets, hst, hm])
+    | sparse sp =>
+      have hg : goOn nfa kind a = true := by simp [goOn, NFA.isMatchState, hst]
+      simp only
+      cases hmu : sp.matchesUnit unit with
+      | none =>
+        simp only [Id.run_pure]
+        exact hI'.skip a hg (by simp [stepTargets, hst, hmu])
+      | some nxt =>
+        simp only [Id.run_pure]
+        have hn : nxt.asUsize < nfa.states.size := by
+          apply hlt
+          unfold Nfa.Thompson.SparseTransitions.matchesUnit at hmu
+          obtain ⟨b, _, hb⟩ := Option.bind_eq_some_iff.mp hmu
+          obtain ⟨t, ht, e⟩ := matchesByte_mem sp b nxt hb
+          simp only [hst, Nfa.Thompson.State.succs]
+          exact List.mem_map.mpr ⟨t, ht, e⟩
+        exact NLV.closure hwf hsz hI' a hg nxt (by simp [stepTargets, hst, hmu]) hn
+  · simpa using Blocks.nil _
+
+theorem nextTail_ok (nfa : NFA) (kind : MatchKind) (unit : Alphabet.Unit) (s1 s2 : SparseSet) (stack : Stack)
+    (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hs1 : s1.Wf nfa.states.size)
+    (hs2 : s2.Wf nfa.states.size) (hstack : stack.items = #[]) :
+    (nextTail nfa kind unit StateBuilderEmpty.new s1 s2 stack).1.toState.Ok nfa := by
+  obtain ⟨lh, hz⟩ := tailBuilder_zinv nfa unit
+  obtain ⟨hw2, hst, hMI, hsize, _⟩ := nextLoop_valid nfa kind unit s1 s2 (tailBuilder nfa unit StateBuilderEmpty.new) lh
+    stack hwf hsz hz.1 (by have := hz.2.1; omega) hs1 hs2 hstack
+  have hlen : (SparseSet.members s1).length ≤ StateID.LIMIT := by
+    rw [SparseSet.length_members]; exact Nat.le_trans hs1.2.2.1 hsz
+  have hL : StateID.LIMIT = 2147483647 := by decide
+  rw [nextTail_eq]
+  generalize nextLoop nfa kind unit s1 (tailBuilder nfa unit StateBuilderEmpty.new) stack s2 = L at hw2 hst hMI hsize ⊢
+  obtain ⟨B, stk, S2⟩ := L
+  dsimp only at hw2 hst hMI hsize ⊢
+  obtain ⟨B', he, hc⟩ := tailFinish_cases nfa unit s1 B stk S2
+  rw [he]
+  have hF := FlagLike_cases B B' (by have := hMI.1.1; omega) hc
+  have hM : B'.Wf ∧ (ReprSlice.lookNeed B'.bytes).isEmpty = true := by
+    rcases hc with rfl | rfl | rfl | rfl
+    · exact ⟨hMI.mfl.1, hMI.mfl.2.1⟩
+    · exact ⟨hMI.setFW.1, hMI.setFW.2.1⟩
+    · exact ⟨hMI.setHC.1, hMI.setHC.2.1⟩
+    · exact ⟨hMI.setBoth.1, hMI.setBoth.2.1⟩
+  have hcl := StateBuilderMatches.intoNfa_closed_big B' hM.1 (by have := hF.1; omega)
+  have hneed : B'.intoNfa.lookNeed = LookSet.empty := by
+    apply lookSet_empty_of_isEmpty
+    have := (intoNfa_hdr B' hM.1).2.2.2
+    simp only [StateBuilderNFA.lookNeed]
+    rw [this]; exact hM.2
+  exact (addNfaStates_spec nfa S2 B'.intoNfa hsz hw2 hcl.1 hcl.2 hneed).1
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.nextTail_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms nextTail_ok
+
+theorem next_ok (nfa : NFA) (kind : MatchKind) (S : State) (u : Alphabet.Unit) (hwf : nfa.WF)
+    (hsz : nfa.states.size ≤ StateID.LIMIT) (hS : S.Ok nfa) :
+    (succState nfa kind S u).Ok nfa := by
+  have hnew := (SparseSet.resize_wf ({ len := 0, dense := #[], sparse := #[] } : SparseSet) nfa.states.size hsz)
+  have hN : (SparseSet.new nfa.states.size).Wf nfa.states.size := hnew.1
+  unfold succState
+  exact next_head nfa kind (SparseSets.new nfa.states.size) {} S u StateBuilderEmpty.new
+    (fun r => r.1.toState.Ok nfa) hwf hsz hS hN hN rfl
+    (fun s1 s2 stk h1 h2 _ h4 _ => nextTail_ok nfa kind u s1 s2 stk hwf hsz h1 h2 h4)
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.next_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms next_ok
+
+end Leangrep.RegexAutomata.Util.Determinize
