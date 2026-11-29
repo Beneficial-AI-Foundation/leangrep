@@ -20738,3 +20738,37 @@ Next: P20.13r.
 Stubs: none added or removed. Performance notes: none.
 
 Next: P20.13r2 (P20.13s depends on P20.13r, so it waits for P20.13r3).
+
+## Session 357: 2026-11-29: P20.13r2: `Builder.Pre` and `Compiler.cCap_pre`: the compiler keeps the pattern frame and adds no match state (split from P20.13r)
+
+- **Started from** `894ef99edd00df355d8b6898e44811154fe54fbc` (session 356), branch `semaraugusto/phase20`. A retry: the first worker of this session was lost in an Orca restart (no commit, scratch files only,
+  `.lake/p20/P20.13r2/`, kept); its `Pres` framework was reused and extended; this run's evidence is `.lake/p20/P20.13r2/retry/`.
+- **Proved** (all with the printed statements; `Builder.Pre` is printed as is):
+  - `Builder.Pre` (definition, `Builder.lean`, end) and `Compiler.cCap_pre` (`Compiler.lean`, end) with its axiom guard `[propext, Classical.choice, Quot.sound]`.
+  - `Builder.lean` (the framework, any reflexive transitive `P`, for P20.13t to reuse): `Pre.refl`, `Pre.trans`, `RT P` (reflexive and transitive), `RT_Pre`, `PreF` (`Pre` from a forward builder, and the result is forward), `PreF.refl`,
+    `PreF.trans`, `RT_F`, `PreF.of`, `PresBy P m` (every successful run of `m` has `P s s'`), `Pres := PresBy PreF`, `PresBy.pure`, `PresBy.bind`, `PresBy.forIn_list`, `forIn_array`, `forIn_subarray`, `forIn_range`, then the
+    primitives: `addSpec_pre0` (`Pre`), `addSpec_pre`, `modify_match`, `patch_pre`, `addEmpty_pre`, `addFail_pre`, `addRange_pre`, `addLook_pre`, `addUnion_pre`, `addUnionReverse_pre`, `addSparse_pre`,
+    `addCaptureStart_pre`, `addCaptureEnd_pre`.
+  - `LiteralTrie.lean` (before `compile_sub`, after it, and at the end): `jpClose_pre`, `closeChunk_pre`, `loopBody_pre`, `compile_sub_pre` (`compile_sub` with the extra conjunct `Builder.PreF S S1`, a copy with
+    the three places that build `S1` extended), `LiteralTrie.compile_pre` (a well formed trie compiles with `Pres`; guard).
+  - `Compiler.lean` (end): `isReverse_pre`, `cEmpty_pre`, `cFail_pre`, `cRange_pre`, `cLook_pre`, `cByteClass_pre`, the tactic `pres` (a `syntax`/`macro_rules` that closes `Pres m` for a do block `m`: leaves,
+    `bind`, `pure`, `split`, the loops), `cConcat_pre`, `mem_toSubarray`, `cAltIter_pre`, `Utf8Compiler.new_pre`, `compile_pre`, `compile_keeps`, `compileFrom_loop_pre` (by the size of `uncompiled`),
+    `compileFrom_pre`, `add_pre`, `finish_pre`, `cLiteral_pre`, `presBindRev`, `cUnicodeClass_pre`, `cZeroOrOne_pre`, `cExactly_pre`, `cBounded_pre`, `cAtLeast_pre`, `cRepetition_pre`, `cCap_pres`, `cAltSlice_pre`, `c_pre`
+    (induction on `Hir.WF`, as `c_hir`), `Compiler.cCap_pre` (the capture arm, `.1` of `cCap_pres`).
+- **A design change from the route** (no printed statement is affected). `Pres` is `PresBy PreF`, not `PresBy Pre`: `PreF s s' := s.reverse = false → Pre s s' ∧ s'.reverse = false`. Reason: the reverse branch
+  of `cUnicodeClass` (`cUnicodeClassReverseWithSuffix`, whose loop holds `Utf8SuffixMap.hash`/`get`/`set` under the `for`) makes Lean's kernel fail with `(kernel) deep recursion detected` on any proof or
+  statement that contains the match `cache.get key hash` under a `have` of `cache.hash key` (a theorem statement alone, with `sorry`, shows it; `dsimp`, `split`, `cases` and `exact` of an abstracted copy all hit it;
+  with the three cache operations as variables it checks). `PreF` makes the reverse branch vacuous from a forward builder (`presBindRev`: `isReverse` gives `false` when `s.reverse = false`), so that function is never
+  proved about. `Pres` still has `RT_F`, so the combinators are those of the general `P`. `cCap_pre` is `(cCap_pres ...).1`. `cUnicodeClassReverseWithSuffix` has no `Pres` lemma: if a later task needs it, the cure is
+  the abstract-operations route above.
+- **Port definitions changed:** none. `PRIMARY_SPEC` count 9. `PORT_MAP.md`: a P20.13r2 clause on the `nfa/thompson/compiler.rs` row; status unchanged. No file under `Leangrep/`, `Tests/` or `scripts/` changed.
+- **Run first** (`.lake/p20/P20.13r2/retry/runfirst.txt`, taken before any change): `regex-spec: 176 passed, 0 failed, 0 skipped` (`Compiler.cCap_pre` among them).
+- **Counts before and after** (`.lake/p20/P20.13r2/retry/four-*`): `lake build` 475 jobs both; `lake test` 76 summary lines, 733,049 passed, 0 failed, 25,968 skipped, exit 0 both; `difftest-selftest: 26 passed, 0 failed`;
+  `difftest: 2903 passed, 0 failed`; `lint: ok`.
+- **Binary.** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`).
+- **Checks.** `verify-printed.py PLAN.md P20.13r2` on Builder.lean, Compiler.lean, LiteralTrie.lean concatenated: both blocks ok; no `sorry` in the three modules.
+- **Evidence:** `.lake/p20/P20.13r2/retry/` (`runfirst.txt`, `four-*`, `FW.lean`, `CompB.lean`, `U*.lean`, `LT*.lean`, `integrate.py`, and the kernel-recursion experiments `V*`, `U1` to `U8`).
+
+Stubs: none added or removed. Performance notes: none.
+
+Next: P20.13r3 (`compilePattern_accepting`: paste `W3head.lean` and `W3main.lean` after `cCap_pre`; P20.13s waits for it).

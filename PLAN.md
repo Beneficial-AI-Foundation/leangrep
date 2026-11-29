@@ -23484,7 +23484,7 @@ index 3f1d6d2..879b19b 100644
 - Done when: they compile as printed (`verify-printed.py PLAN.md P20.13r` finds `Builder.Accepting` and `compile_eq` once; `compilePattern_accepting` is P20.13r3's) with an axiom guard on `compile_eq`; the four commands pass.
 - Session 356: done.
 
-### P20.13r2 `[ ]` A1: `Builder.Pre` and `Compiler.cCap_pre`: the compiler keeps the pattern frame and adds no match state (split from P20.13r)
+### P20.13r2 `[x]` A1: `Builder.Pre` and `Compiler.cCap_pre`: the compiler keeps the pattern frame and adds no match state (split from P20.13r)
 
 - Split from P20.13r in sessions 355 and 356 (Phase 13 rule 7). Depends on: P20.13b to P20.13o (every compiler function: `cEmpty`, `cRange`, `cLook`, `cConcat`, `cRepetition`, `cAltIter`, `cAltSlice`, `cUnicodeClass`, `cLiteral`, the `Utf8Compiler` and `c`), P20.13n (`LiteralTrie.compile_sub`: the literal trie's loop), P20.13r1 (`compilePattern`).
 - **What it says, and why it is a task.** `compilePattern_accepting` (P20.13r3) needs that `cCap 0 none e` keeps what `startPattern` set (`patternId`, `startPatterns`) and pushes no `match` state: then `addMatch`'s `match pid` is the only `match` state its pattern reaches. `Frag`/`Compiled` do not give it. Session 355's counter-model: a union with one extra alternate to a `match` state (a state outside the target `t` of every patch, so `Frag.closed` and `Frag.sem`, which only follow paths to `t`, do not see it) is not excluded by them; only the text of the compiler excludes it, so the lemma is a property of the code (`Pres` below).

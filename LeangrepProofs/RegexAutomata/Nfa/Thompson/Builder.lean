@@ -3103,4 +3103,187 @@ structure Builder.Accepting (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (sts
   sem : ∀ sts' : Array Builder.State, (∀ u, lo ≤ u → u < hi → sts'[u]? = sts[u]?) →
     ∀ (pid : PatternID) (s e : Nat), Builder.Accepts lm hay hs sts' r.start pid s e ↔ R pid s e
 
+
+/-- A run of the compiler from `s` to `s'` keeps the pattern frame: `patternId` and `startPatterns` are the
+same, and no `match` state is new (every `match` state of `s'` was already in `s`, at the same place). -/
+def Builder.Pre (s s' : Builder) : Prop :=
+  s'.patternId = s.patternId ∧ s'.startPatterns = s.startPatterns ∧
+    ∀ (u : Nat) (pid : PatternID), s'.states[u]? = some (Builder.State.match pid) →
+      s.states[u]? = some (Builder.State.match pid)
+
+namespace Builder
+
+theorem Pre.refl (s : Builder) : Pre s s := ⟨rfl, rfl, fun _ _ h => h⟩
+
+theorem Pre.trans {a b c : Builder} (h1 : Pre a b) (h2 : Pre b c) : Pre a c :=
+  ⟨h2.1.trans h1.1, h2.2.1.trans h1.2.1, fun u pid h => h1.2.2 u pid (h2.2.2 u pid h)⟩
+
+/-- A relation on builders that is reflexive and transitive: the closure lemmas below hold for any
+such `P` (`Pre` here; P20.13t's size bound is another). -/
+structure RT (P : Builder → Builder → Prop) : Prop where
+  refl : ∀ s, P s s
+  trans : ∀ {a b c : Builder}, P a b → P b c → P a c
+
+theorem RT_Pre : RT Pre := ⟨Pre.refl, Pre.trans⟩
+
+/-- `Pre`, but only from a forward builder, and the direction never changes: the compiler's reverse
+branches (which this phase does not follow) are then never reached, as `Builder.reverse` is `false`. -/
+def PreF (s s' : Builder) : Prop := s.reverse = false → Pre s s' ∧ s'.reverse = false
+
+theorem PreF.refl (s : Builder) : PreF s s := fun hs => ⟨Pre.refl s, hs⟩
+
+theorem PreF.trans {a b c : Builder} (h1 : PreF a b) (h2 : PreF b c) : PreF a c := fun ha =>
+  ⟨Pre.trans (h1 ha).1 (h2 (h1 ha).2).1, (h2 (h1 ha).2).2⟩
+
+theorem RT_F : RT PreF := ⟨PreF.refl, PreF.trans⟩
+
+theorem PreF.of {s s' : Builder} (h : Pre s s') (hr : s'.reverse = s.reverse) : PreF s s' :=
+  fun hs => ⟨h, hr.trans hs⟩
+
+/-- Every successful run of `m` from `s` to `s'` has `P s s'`. -/
+def PresBy {α : Type} (P : Builder → Builder → Prop) (m : BuilderM α) : Prop :=
+  ∀ (s : Builder) (a : α) (s' : Builder), m s = .ok (a, s') → P s s'
+
+/-- Every successful run of `m` keeps the pattern frame and adds no `match` state. -/
+abbrev Pres {α : Type} (m : BuilderM α) : Prop := PresBy PreF m
+
+theorem PresBy.pure {α : Type} {P : Builder → Builder → Prop} (hP : RT P) (a : α) :
+    PresBy P (pure a : BuilderM α) := by
+  intro s b s' h
+  simp only [Pure.pure, StateT.pure, Except.pure] at h
+  injection h with h; injection h with _ h2
+  rw [← h2]; exact hP.refl _
+
+theorem PresBy.bind {α β : Type} {P : Builder → Builder → Prop} (hP : RT P) {x : BuilderM α}
+    {f : α → BuilderM β} (hx : PresBy P x) (hf : ∀ a, PresBy P (f a)) : PresBy P (x >>= f) := by
+  intro s b s'' h
+  simp only [Bind.bind, StateT.bind, Except.bind] at h
+  cases hxs : x s with
+  | error e => rw [hxs] at h; cases h
+  | ok p =>
+    rcases p with ⟨a, s1⟩
+    rw [hxs] at h
+    exact hP.trans (hx s a s1 hxs) (hf a s1 b s'' h)
+
+theorem PresBy.forIn_list {α β : Type} {P : Builder → Builder → Prop} (hP : RT P) (L : List α)
+    (f : α → β → BuilderM (ForInStep β)) (hf : ∀ a ∈ L, ∀ b, PresBy P (f a b)) :
+    ∀ b, PresBy P (forIn L b f) := by
+  induction L with
+  | nil => intro b; rw [List.forIn_nil]; exact PresBy.pure hP b
+  | cons x l ih =>
+    intro b
+    rw [List.forIn_cons]
+    refine PresBy.bind hP (hf x (by simp) b) (fun r => ?_)
+    cases r with
+    | done b' => exact PresBy.pure hP b'
+    | yield b' => exact ih (fun a ha => hf a (by simp [ha])) b'
+
+theorem PresBy.forIn_array {α β : Type} {P : Builder → Builder → Prop} (hP : RT P) (L : Array α)
+    (b : β) (f : α → β → BuilderM (ForInStep β)) (hf : ∀ a ∈ L.toList, ∀ b, PresBy P (f a b)) :
+    PresBy P (forIn L b f) := by
+  rw [← Array.forIn_toList]; exact PresBy.forIn_list hP _ f hf b
+
+theorem PresBy.forIn_subarray {α β : Type} {P : Builder → Builder → Prop} (hP : RT P)
+    (L : Subarray α) (b : β) (f : α → β → BuilderM (ForInStep β))
+    (hf : ∀ a ∈ L.toList, ∀ b, PresBy P (f a b)) : PresBy P (forIn L b f) := by
+  rw [Subarray.forIn_eq_forIn_toList]; exact PresBy.forIn_list hP _ f hf b
+
+theorem PresBy.forIn_range {β : Type} {P : Builder → Builder → Prop} (hP : RT P) (lo hi : Nat)
+    (b : β) (f : Nat → β → BuilderM (ForInStep β)) (hf : ∀ i b, PresBy P (f i b)) :
+    PresBy P (forIn [lo:hi] b f) := by
+  rw [Std.Legacy.Range.forIn_eq_forIn_range']
+  exact PresBy.forIn_list hP _ f (fun a _ => hf a) b
+
+end Builder
+
+namespace Builder
+
+/-- A successful add of a state that is not a `match` state: the pattern frame is kept, and the only new
+state is that one. -/
+theorem addSpec_pre0 {st : Builder.State} (hst : ∀ pid, st ≠ .match pid) :
+    PresBy Pre (addSpec st) := by
+  intro s id s' h
+  obtain ⟨h1, -, -, -⟩ := addSpec_ok h
+  unfold addSpec at h
+  simp only [Bind.bind, Except.bind, pure, Except.pure] at h
+  split at h
+  · split at h <;> first
+      | (cases h; done)
+      | (injection h with h; injection h with _ h2; subst h2
+         refine ⟨rfl, rfl, fun u pid hu => ?_⟩
+         simp only [Array.getElem?_push] at hu
+         split at hu
+         · rename_i hh; exact absurd (Option.some.inj hu) (hst pid)
+         · exact hu)
+  · cases h
+
+theorem addSpec_pre {st : Builder.State} (hst : ∀ pid, st ≠ .match pid) : Pres (addSpec st) :=
+  fun s id s' h => PreF.of (addSpec_pre0 hst s id s' h) (addSpec_ok h).2.2.1
+
+theorem modify_match {F : Builder.State → Builder.State}
+    (hF : ∀ (x : Builder.State) (pid : PatternID), F x = .match pid → x = .match pid)
+    {sts : Array Builder.State} {i u : Nat} {pid : PatternID}
+    (hu : (sts.modify i F)[u]? = some (.match pid)) : sts[u]? = some (.match pid) := by
+  rw [Array.getElem?_modify] at hu
+  split at hu
+  · cases hq : sts[u]? with
+    | none => rw [hq] at hu; cases hu
+    | some x => rw [hq] at hu; simp only [Option.map_some, Option.some.injEq] at hu; rw [hF x pid hu]
+  · exact hu
+
+/-- `patch` keeps the pattern frame, and a `match` state of the result was one before (a `match` state
+is never patched, and no other state becomes one). -/
+theorem patch_pre (f t : StateID) : Pres (Builder.patch f t) := by
+  intro s a s2 h
+  unfold Builder.patch at h
+  dsimp only at h
+  split at h
+  all_goals simp only [Bind.bind, Except.bind, pure, Except.pure] at h
+  all_goals (repeat' (split at h))
+  all_goals first
+    | (cases h; done)
+    | (injection h with h; injection h with _ h2; rw [← h2]
+       refine PreF.of ⟨rfl, rfl, fun u pid hu => ?_⟩ rfl
+       exact modify_match (fun x pid hx => by cases x <;> simp_all) hu)
+
+end Builder
+
+namespace Builder
+
+theorem addEmpty_pre : Pres Builder.addEmpty := addSpec_pre (fun _ => by simp)
+theorem addFail_pre : Pres Builder.addFail := addSpec_pre (fun _ => by simp)
+theorem addRange_pre (trans : Transition) : Pres (Builder.addRange trans) :=
+  addSpec_pre (fun _ => by simp)
+theorem addLook_pre (next : StateID) (look : Look) : Pres (Builder.addLook next look) :=
+  addSpec_pre (fun _ => by simp)
+theorem addUnion_pre (alts : Array StateID) : Pres (Builder.addUnion alts) :=
+  addSpec_pre (fun _ => by simp)
+theorem addUnionReverse_pre (alts : Array StateID) : Pres (Builder.addUnionReverse alts) :=
+  addSpec_pre (fun _ => by simp)
+theorem addSparse_pre (ts : Array Transition) : Pres (Builder.addSparse ts) :=
+  addSpec_pre (fun _ => by simp)
+
+theorem addCaptureStart_pre (next : StateID) (gi : UInt32) (name : Option String) :
+    Pres (Builder.addCaptureStart next gi name) := by
+  intro s id s' h
+  unfold Builder.addCaptureStart at h
+  simp only [Bind.bind, Except.bind, pure, Except.pure] at h
+  split at h <;> (repeat' split at h) <;>
+    first
+      | (cases h; done)
+      | (have h2 := addSpec_pre (st := _) (fun _ => by simp) _ _ _ h
+         exact PreF.trans (PreF.of ⟨rfl, rfl, fun _ _ h => h⟩ rfl) h2)
+
+theorem addCaptureEnd_pre (next : StateID) (gi : UInt32) : Pres (Builder.addCaptureEnd next gi) := by
+  intro s id s' h
+  unfold Builder.addCaptureEnd at h
+  simp only [Bind.bind, Except.bind, pure, Except.pure] at h
+  split at h <;> (repeat' split at h) <;>
+    first
+      | (cases h; done)
+      | (have h2 := addSpec_pre (st := _) (fun _ => by simp) _ _ _ h
+         exact PreF.trans (PreF.of ⟨rfl, rfl, fun _ _ h => h⟩ rfl) h2)
+
+end Builder
+
 end Leangrep.RegexAutomata.Nfa.Thompson
