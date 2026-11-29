@@ -5438,3 +5438,34 @@ theorem recomp_last (nfa : NFA) (S : State) (u : Alphabet.Unit) (A X : List Stat
 #print axioms recomp_last
 
 end Leangrep.RegexAutomata.Util.Determinize
+
+namespace Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+open Leangrep.RegexSyntax.Hir (LookSet)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+
+/-! ## `epsReachL_sound` (P20.17c15a): a chain under look facts that hold is a chain of the NFA's own epsilon steps -/
+
+theorem epsReachL_sound (nfa : NFA) (hay : ByteArray) (hs pos : Nat) (lh : LookSet) (S : StateID → Prop)
+    (a b : StateID)
+    (hlook : ∀ q l n, nfa.state q = .look l n → lh.contains l = true →
+      nfa.lookMatcher.matches l hay pos hs = true)
+    (h : nfa.EpsReachL lh S a b) : nfa.EpsReach hay hs pos S a b := by
+  induction h with
+  | refl a ha => exact .refl a ha
+  | step a b c ha hab _ ih =>
+    refine .step a b c ha ?_ ih
+    rw [NFA.epsStep_iff]
+    unfold NFA.EpsStepL at hab
+    cases hst : nfa.state a with
+    | look l next =>
+      rw [hst] at hab
+      exact ⟨hlook a l next hst hab.1, hab.2⟩
+    | _ => rw [hst] at hab; exact hab
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.epsReachL_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms epsReachL_sound
+
+end Leangrep.RegexAutomata.Util.Determinize

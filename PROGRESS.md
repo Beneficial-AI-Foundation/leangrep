@@ -20399,3 +20399,18 @@ Next: P20.17c15 (PLAN.md order); P20.17h, P20.17d and P20.18 wait as before; Q-5
   `\b{start-half}a` with `lookSetAny` replaced by the one of `(?-u:\b{start-half})a`, haystack `"éa"`, `k = 1`: `("...wordStartHalfUnicode", behindLook true, matches false)`. Evidence: `.lake/p20/P20.17c15/Counter.lean`,
   `Counter.out`, `ask-behindLook.md`; the repair proposed (option A: `(hsum : nfa.LookSummary)`, typechecked in `OptA.lean`) is in DECISIONS.md PR-44; the question is Q-59. Nothing in the port. The task is split next
   (the coordinator's instruction): P20.17c15a `epsReachL_sound`, `epsStep_agree`; P20.17c15b `behindLook_sound` (waits for Q-59).
+- **Second finding (PR-44 extended, Q-59).** `epsStep_agree` has no `hsz`: `hx : x ∈ S.decode.ids` equals the builder's ids only below `StateID.LIMIT` (`State.decode_ids_addNfaStateIds`); `iterNfaStateIds` clamps a negative `Int32` sum to 0, so an id
+  at or above `StateID.LIMIT` decodes as 0 (`.lake/p20/P20.17c15/Decode.lean`, `Decode.out`: ids `[3, 2147483653]` decode to `[3, 0]`). Argued for an NFA of more than 2^31 states (as PR-35 and PR-36 were), so the statement is unprovable without
+  `(hsz : nfa.states.size ≤ StateID.LIMIT)`, which every sibling theorem of the module carries. Option A of PR-44 now adds `hsum` to `behindLook_sound` and `hsz` to `epsStep_agree` (both typechecked: `OptA.lean`); the coordinator asked for it to be
+  one question (Q-59).
+- **Split** (Phase 13 rule 7, the coordinator's text): P20.17c15 is `[~]`; P20.17c15a `[x]` holds `epsReachL_sound`; P20.17c15b `[ ]` holds `behindLook_sound` and `epsStep_agree` and waits for Q-59.
+- **Proved** (`LeangrepProofs/RegexAutomata/Util/Determinize.lean`, appended after `recomp_last`, in a new section with the task's `namespace`/`open` lines): `epsReachL_sound` exactly as printed, with the axiom guard `[propext, Classical.choice, Quot.sound]`.
+  Helper lemmas: none (induction on the chain; a step is `NFA.epsStep_iff` and, for a look state, `hlook`). Not proved: `behindLook_sound`, `epsStep_agree` (P20.17c15b, Q-59). No lean-regex file followed.
+- **Port definitions changed:** none. No file of `Leangrep/`, `Tests/` or `scripts/` changed.
+- **Counts before and after** (`four-counts.txt`; all four exits 0): `lake build` 475 jobs; `lake test` 76 summary lines, 733,047 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. Same as before.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`). `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l`: 9.
+- **PORT_MAP.md:** a clause on the `util/determinize/` row naming `epsReachL_sound`; status unchanged.
+- **Evidence:** `.lake/p20/P20.17c15/`: `runfirst.txt`, `four-*`, `four.sh`, `Counter.lean`/`Counter.out`, `Decode.lean`/`Decode.out`, `OptA.lean`, `Proof.lean`, `ask-behindLook.md`, `S3.lean` (an unused bit lemma for `contains_subtract_intersect`, not needed now).
+- Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17c15b waits for Q-59; by PLAN.md's rule the next unblocked task is the first `[ ]` task after the ones that wait (P20.17h, P20.17d, P20.18 wait as before; Q-58 and Q-59 are with the user).
