@@ -7758,6 +7758,89 @@ theorem cLiteral_goto (bytes : ByteArray) {s s' : Builder} {r : ThompsonRef} (hr
 
 end Compiler
 
+section P20_13t2b_1
+
+/-- `c` on a well formed HIR, in a forward builder under a forward configuration: the `goto` invariant of the
+fragment (the induction of `c_hir`, `c_pre`). -/
+theorem Compiler.c_goto (comp : Compiler) (hrevc : comp.config.getReverse = false) (expr : Hir) (hwf : expr.WF)
+    {s s' : Builder} {r : ThompsonRef} (hrev : s.reverse = false) (h : comp.c expr s = .ok (r, s')) :
+    Builder.GotoFrag s'.states r s.states.size s'.states.size := by
+  induction hwf generalizing s s' r with
+  | empty =>
+    rw [Compiler.c.eq_1] at h
+    exact Compiler.cEmpty_goto h
+  | literal lit =>
+    rw [Compiler.c.eq_2] at h
+    exact Compiler.cLiteral_goto _ hrev h
+  | classBytes cls hc =>
+    rw [Compiler.c.eq_3] at h
+    exact Compiler.cByteClass_goto _ h
+  | classUnicode cls hc =>
+    have hC := Compiler.c_hir comp (default : LookMatcher) ByteArray.empty 0 hrevc _ (Hir.WF.classUnicode cls hc) hrev h
+    rw [Compiler.c.eq_4] at h
+    exact Compiler.cUnicodeClass_goto cls hrev (Builder.Skel.of_compiled hC.1) h
+  | look l =>
+    rw [Compiler.c.eq_5] at h
+    exact Compiler.cLook_goto _ hrev h
+  | repetition rep hm hsub ih =>
+    rw [Compiler.c.eq_6] at h
+    exact Compiler.cRepetition_goto comp (default : LookMatcher) ByteArray.empty 0 rep (Properties.repetition rep) hm
+      (fun a a' ra hr hrun => ⟨Compiler.c_hir comp default ByteArray.empty 0 hrevc _ hsub hr hrun, ih hr hrun⟩) hrev h
+  | capture cap hsub ih =>
+    obtain ⟨index, name, sub⟩ := cap
+    rw [Compiler.c.eq_7] at h
+    exact Compiler.cCap_goto_gen comp index name sub
+      (fun a a' ra hr hrun => ⟨Builder.Skel.of_compiled
+        (Compiler.c_hir comp default ByteArray.empty 0 hrevc _ hsub hr hrun).1, ih hr hrun⟩) hrev h
+  | concat subs hsubs ih =>
+    rw [Compiler.c.eq_8] at h
+    refine Compiler.cConcat_goto subs.size _ (fun i hi a a' ra hr hrun => ?_) hrev h
+    simp only [hi, ↓reduceDIte] at hrun
+    have hmem := Array.mem_toList_iff.2 (Array.getElem_mem hi)
+    exact ⟨Builder.Skel.of_compiled (Compiler.c_hir comp default ByteArray.empty 0 hrevc _ (hsubs _ hmem) hr hrun).1,
+      ih subs[i] hmem hr hrun⟩
+  | alternation subs hsubs ih =>
+    rw [Compiler.c.eq_9] at h
+    rw [Compiler.cAltSlice.eq_1] at h
+    split at h
+    · refine Compiler.cAltIter_goto_gen (subs.map comp.c) (fun _ => False) ?_ hrev (fun y hy => hy.elim) h
+      intro i m a a' ra hm hr hrun
+      have hi : i < subs.size := by
+        have := (Array.getElem?_eq_some_iff.1 hm).1
+        simpa using this
+      have : m = comp.c subs[i] := by
+        rw [Array.getElem?_map, Array.getElem?_eq_getElem hi] at hm
+        exact (Option.some.inj hm).symm
+      subst this
+      have hmem := Array.mem_toList_iff.2 (Array.getElem_mem hi)
+      exact Builder.MemP.of_skel (Builder.Skel.of_compiled
+        (Compiler.c_hir comp default ByteArray.empty 0 hrevc _ (hsubs _ hmem) hr hrun).1) (ih subs[i] hmem hr hrun)
+    · rename_i hcond
+      simp only [hrevc, Bool.false_eq_true, ↓reduceIte] at h
+      obtain ⟨t, hw, hr, hacc, hc⟩ := Compiler.trieAlt (Array.filterMap Compiler.altLit subs) h
+      exact LiteralTrie.compile_goto t hw hc
+
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.c_goto' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Compiler.c_goto
+
+/-- `cCap 0 none e`, the pattern's fragment inside `compilePattern`: the capture arm of `c_goto`. -/
+theorem Compiler.cCap_goto (comp : Compiler) (e : Hir) (hwf : e.WF) (hrevc : comp.config.getReverse = false)
+    {s s' : Builder} {r : ThompsonRef} (hrev : s.reverse = false) (h : comp.cCap 0 none e s = .ok (r, s')) :
+    Builder.GotoFrag s'.states r s.states.size s'.states.size := by
+  exact Compiler.cCap_goto_gen comp 0 none e
+    (fun a a' ra hr hrun => ⟨Builder.Skel.of_compiled
+      (Compiler.c_hir comp (default : LookMatcher) ByteArray.empty 0 hrevc e hwf hr hrun).1,
+      Compiler.c_goto comp hrevc e hwf hr hrun⟩) hrev h
+
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cCap_goto' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Compiler.cCap_goto
+
+end P20_13t2b_1
+
 /-- The unanchored prefix `(?s-u:.)*?` (`unanchoredPrefix_compiled`, P20.13g): the same invariant. -/
 theorem Compiler.unanchoredPrefix_goto (comp : Compiler) {s s' : Builder} {r : ThompsonRef}
     (hrev : s.reverse = false) (h : comp.cAtLeast (Hir.dot .anyByte) false 0 s = .ok (r, s')) :
@@ -7778,6 +7861,466 @@ theorem Compiler.unanchoredPrefix_goto (comp : Compiler) {s s' : Builder} {r : T
 #guard_msgs in
 #print axioms Compiler.unanchoredPrefix_goto
 end P20_13t2_16
+
+
+section P20_13t2b_2
+
+/-- A pattern's compilation, whose `end` is a `match` state: the chains of its range end inside it or leave it. -/
+theorem Compiler.compilePattern_goto (comp : Compiler) (e : Hir) (hwf : e.WF)
+    (hrevc : comp.config.getReverse = false) {s s' : Builder} {r : ThompsonRef} (hrev : s.reverse = false)
+    (hpat : s.patternId = none) (h : comp.compilePattern e s = .ok (r, s')) :
+    Builder.GotoEndsIn s'.states s.states.size s'.states.size := by
+  unfold Compiler.compilePattern at h
+  rw [Compiler.bind_ok] at h
+  obtain ⟨pid, s1, h1, h⟩ := h
+  rw [Compiler.bind_ok] at h
+  obtain ⟨one, s2, h2, h⟩ := h
+  rw [Compiler.bind_ok] at h
+  obtain ⟨mid, s3, h3, h⟩ := h
+  rw [Compiler.bind_ok] at h
+  obtain ⟨u4, s4, h4, h⟩ := h
+  rw [Compiler.bind_ok] at h
+  obtain ⟨pid', s5, h5, h⟩ := h
+  rw [Compiler.pure_ok] at h
+  obtain ⟨hr, hs5⟩ := h
+  subst hr; subst hs5
+  obtain ⟨hpid, hpidsz, hs1⟩ := Builder.startPattern_ok hpat h1
+  have hs1st : s1.states = s.states := by rw [hs1]
+  have hs1rev : s1.reverse = false := by rw [hs1]; exact hrev
+  have CC := (Compiler.cCap_hir comp (default : LookMatcher) ByteArray.empty 0 0 none e e.properties
+    (fun a a' ra hr hrun => Compiler.c_hir comp default ByteArray.empty 0 hrevc e hwf hr hrun) hs1rev h2)
+  have GF := Compiler.cCap_goto comp e hwf hrevc hs1rev h2
+  obtain ⟨hPat2, hSP2, hMF⟩ := Compiler.cCap_pre comp e hwf hrevc hs1rev h2
+  have hpat2 : s2.patternId = some pid := by rw [hPat2, hs1]
+  obtain ⟨hs3st, hmid, hrev3, hlm3, hpat3, hsp3⟩ := Builder.addMatch_ok hpat2 h3
+  have hfrag := CC.1.frag
+  have hg := CC.1.grows
+  have hend := hfrag.end_mem
+  have hlo : s1.states.size = s.states.size := by rw [hs1st]
+  unfold Builder.InRange at hend
+  rw [hs1st] at hg hend
+  have hns : ∀ ts, s3.states[one.end.asUsize]? ≠ some (Builder.State.sparse ts) := by
+    intro ts hc
+    rw [hs3st, Array.getElem?_push, Builder.ifNeg (by omega)] at hc
+    exact hfrag.end_not_sparse ts hc
+  obtain ⟨hs4st, hrev4, hlm4⟩ := Builder.patch_ok hns h4
+  obtain ⟨hpat4, hsp4⟩ := Builder.patch_fields h4
+  have hpat4' : s4.patternId = some pid := by rw [hpat4, hpat3, hpat2]
+  have hs'def := Builder.finishPattern_ok hpat4' h5
+  have hs'st : s'.states = Builder.patchAt (s2.states.push (Builder.State.match pid)) one.end mid := by
+    rw [hs'def]; simp only []; rw [hs4st, hs3st]
+  have hsz' : s'.states.size = s2.states.size + 1 := by
+    rw [hs'st, Builder.patchAt_size]; simp
+  have hmidne : one.end.asUsize ≠ mid.asUsize := by omega
+  rw [hlo] at GF
+  have hmid_out : ¬ Builder.InRange s.states.size s2.states.size mid := by
+    unfold Builder.InRange; omega
+  have GE := GF mid hmid_out
+  have hmatch : s'.states[mid.asUsize]? = some (Builder.State.match pid) := by
+    rw [hs'st, Builder.patchAt_getElem?, Builder.ifNeg hmidne, Array.getElem?_push, Builder.ifPos hmid]
+  have hagr : ∀ u, u < s2.states.size →
+      s'.states[u]? = (Builder.patchAt s2.states one.end mid)[u]? := by
+    intro u hu
+    have hne : u ≠ s2.states.size := by omega
+    simp only [hs'st, Builder.patchAt_getElem?, Array.getElem?_push, hne, ↓reduceIte]
+  have hgm : ∀ y : StateID, y.asUsize = s2.states.size → Builder.gotoAt s'.states y = none := by
+    intro y hy
+    unfold Builder.gotoAt
+    rw [hy, ← hmid, hmatch]
+    rfl
+  intro x hx
+  by_cases hxm : x.asUsize = s2.states.size
+  · exact Builder.GotoReach.ofNone hx (hgm x hxm)
+  · refine Builder.GotoEndsIn.lift (W' := Builder.patchAt s2.states one.end mid) (a := s.states.size)
+      (b := s2.states.size) (lo := s.states.size) (hi := s'.states.size) ⟨Nat.le_refl _, by omega⟩ GE
+      (fun u _ h2 => hagr u h2) ?_ x ⟨hx.1, by have := hx.2; omega⟩
+    intro z y hz hy hny
+    by_cases hym : y.asUsize = s2.states.size
+    · exact Or.inr (Builder.GotoReach.ofNone ⟨by omega, by omega⟩ (hgm y hym))
+    · left
+      intro h'
+      have := h'.1
+      have := h'.2
+      have := hny
+      unfold Builder.InRange at hny
+      omega
+
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.compilePattern_goto' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms Compiler.compilePattern_goto
+
+end P20_13t2b_2
+
+
+section P20_13t2b_alt
+namespace Builder
+
+/-- A member of `cAltIter_goto`'s alternation: the states below were kept, the range holds the fragment's start,
+its `end` is a `match` state (so patching it changes nothing), the chains of its range end or leave it, and its
+edges stay in its range or are `Esc`. -/
+structure MemM (Esc : StateID → Prop) (s s' : Builder) (r : ThompsonRef) : Prop where
+  grows : s.states.size ≤ s'.states.size
+  frame : ∀ u, u < s.states.size → s'.states[u]? = s.states[u]?
+  reverse_eq : s'.reverse = s.reverse
+  start_mem : InRange s.states.size s'.states.size r.start
+  end_match : ∃ pid, s'.states[r.end.asUsize]? = some (.match pid)
+  goto : GotoEndsIn s'.states s.states.size s'.states.size
+  edges : ∀ u st, s.states.size ≤ u → u < s'.states.size → s'.states[u]? = some st →
+    ∀ n ∈ st.succs, InRange s.states.size s'.states.size n ∨ Esc n
+
+/-- Patching a `match` state leaves the array as it was. -/
+theorem patchAt_id_of_match {sts : Array Builder.State} {f t : StateID} {pid : PatternID}
+    (h : sts[f.asUsize]? = some (Builder.State.match pid)) : patchAt sts f t = sts :=
+  Array.ext_getElem? (fun u => patchAt_match h u)
+
+/-- A fragment whose `end` is a `match` state: its `goto` invariant is the chains of its range. -/
+theorem GotoFrag.of_match {W : Array Builder.State} {r : ThompsonRef} {lo hi : Nat}
+    (hm : ∃ pid, W[r.end.asUsize]? = some (Builder.State.match pid)) (h : GotoEndsIn W lo hi) :
+    GotoFrag W r lo hi := by
+  intro t _
+  obtain ⟨pid, hp⟩ := hm
+  exact h.congr (fun u _ _ => patchAt_match hp u)
+
+end Builder
+
+namespace Compiler
+
+theorem altG_stepM (Esc : StateID → Prop) (un en : StateID) (s4 s8 : Builder)
+    (hEsc : ∀ y, Esc y → y.asUsize < s4.states.size) (hen : en.asUsize < s4.states.size)
+    (hun : un.asUsize < s4.states.size) (hne : un.asUsize ≠ en.asUsize)
+    (m : BuilderM ThompsonRef)
+    (hmem : ∀ (a a' : Builder) (ra : ThompsonRef), a.reverse = false → m a = .ok (ra, a') →
+      Builder.MemM Esc a a' ra)
+    {st st' : Builder} {x : ForInStep PUnit} (hM : AltG Esc un en s4 s8 st)
+    (hf : (do
+        let compiled ← m
+        Builder.patch un compiled.start
+        Builder.patch compiled.end en
+        pure (ForInStep.yield PUnit.unit) : BuilderM (ForInStep PUnit)) st = .ok (x, st')) :
+    x = .yield PUnit.unit ∧ AltG Esc un en s4 s8 st' := by
+  obtain ⟨hle, hrev, ⟨k, hk, hUk⟩, hen', hd, hE, hF⟩ := hM
+  rw [bind_ok] at hf
+  obtain ⟨c, st2, hc, hf⟩ := hf
+  rw [bind_ok] at hf
+  obtain ⟨_, st3, hq1, hf⟩ := hf
+  rw [bind_ok] at hf
+  obtain ⟨_, st', hq2, hf⟩ := hf
+  rw [pure_ok] at hf
+  obtain ⟨hx, hst'⟩ := hf
+  subst hx; subst hst'
+  have hMem := hmem st st2 c hrev hc
+  obtain ⟨hs3, hr3, -⟩ := Builder.patch_meta hq1
+  obtain ⟨hs4, hr4, -⟩ := Builder.patch_meta hq2
+  have hF' : st'.states = Builder.patchAt (Builder.patchAt st2.states un c.start) c.end en := by
+    rw [hs4, hs3]
+  have hsz : st'.states.size = st2.states.size := by rw [hF']; simp [Builder.patchAt_size]
+  have hg := hMem.grows
+  obtain ⟨pid, hpid⟩ := hMem.end_match
+  have hunst : un.asUsize ≠ c.end.asUsize := by
+    intro heq
+    have h1 : st2.states[un.asUsize]? = st.states[un.asUsize]? := hMem.frame _ (by omega)
+    have h2 : st2.states[c.end.asUsize]? = st.states[un.asUsize]? := by rw [← heq]; exact h1
+    rw [hpid] at h2
+    rcases hUk with ⟨a, ha, _⟩ | ⟨a, ha, _⟩
+    · rw [ha] at h2; cases h2
+    · rw [ha] at h2; cases h2
+  have hPt : ∀ u, st'.states[u]? = (Builder.patchAt st2.states un c.start)[u]? := fun u => by
+    rw [hF']
+    exact Builder.patchAt_match (by rw [Builder.patchAt_getElem?, Builder.ifNeg hunst]; exact hpid) u
+  refine ⟨rfl, by omega, by rw [hr4, hr3, hMem.reverse_eq]; exact hrev, ?_, ?_, ?_, ?_, ?_⟩
+  · refine ⟨k + 1, by omega, ?_⟩
+    exact (((hUk.congr (hMem.frame _ (by omega))).patch_self c.start)).congr (hPt _)
+  · rw [hPt, Builder.patchAt_getElem?, Builder.ifNeg hne, hMem.frame _ (by omega)]
+    exact hen'
+  · intro u hu hu'
+    rw [hPt, Builder.patchAt_getElem?, Builder.ifNeg (fun h => hu' h.symm), hMem.frame _ (by omega)]
+    exact hd u hu hu'
+  · -- the chains
+    have hRm : ∀ x, Builder.InRange s4.states.size st.states.size x →
+        Builder.GotoReach st'.states s4.states.size st'.states.size x := by
+      refine Builder.GotoEndsIn.lift (W' := st.states) ⟨Nat.le_refl _, by omega⟩ hE ?_ ?_
+      · intro u hu1 hu2
+        rw [hPt, Builder.patchAt_getElem?, Builder.ifNeg (by omega), hMem.frame _ hu2]
+      · intro z y hz hy hny
+        obtain ⟨stt, hstt, hgs⟩ := Option.bind_eq_some_iff.1 hy
+        have hstt' : st.states[z.asUsize]? = some stt := by
+          rw [hPt, Builder.patchAt_getElem?, Builder.ifNeg (by have := hz.1; omega), hMem.frame _ hz.2] at hstt
+          exact hstt
+        rcases hF z.asUsize hz.1 hz.2 stt hstt' y (Builder.goto_mem_succs hgs) with h | h | h
+        · exact absurd h hny
+        · left; subst h; intro h'; have := h'.1; omega
+        · left; intro h'; have := hEsc y h; have := h'.1; omega
+    have hBl : ∀ x, Builder.InRange st.states.size st2.states.size x →
+        Builder.GotoReach st'.states s4.states.size st'.states.size x := by
+      refine Builder.GotoEndsIn.lift (W' := st2.states) (a := st.states.size)
+        (b := st2.states.size) ⟨hle, by omega⟩ hMem.goto ?_ ?_
+      · intro u hu1 hu2
+        rw [hPt, Builder.patchAt_getElem?, Builder.ifNeg (by omega)]
+      · intro z y hz hy hny
+        obtain ⟨stt, hstt, hgs⟩ := Option.bind_eq_some_iff.1 hy
+        have hstt' : st2.states[z.asUsize]? = some stt := by
+          rw [hPt, Builder.patchAt_getElem?, Builder.ifNeg (by have := hz.1; omega)] at hstt
+          exact hstt
+        rcases hMem.edges z.asUsize stt hz.1 hz.2 hstt' y (Builder.goto_mem_succs hgs) with h | h
+        · exact absurd h hny
+        · left; intro h'; have := hEsc y h; have := h'.1; omega
+    intro x hx
+    by_cases hxl : x.asUsize < st.states.size
+    · exact hRm x ⟨hx.1, hxl⟩
+    · exact hBl x ⟨by omega, by have := hx.2; omega⟩
+  · intro u hu1 hu2 stt hstt n hn
+    rw [hsz] at hu2
+    by_cases hul : u < st.states.size
+    · rw [hPt, Builder.patchAt_getElem?, Builder.ifNeg (by omega), hMem.frame _ hul] at hstt
+      rcases hF u hu1 hul stt hstt n hn with h | h | h
+      · exact Or.inl ⟨h.1, by have := h.2; omega⟩
+      · exact Or.inr (Or.inl h)
+      · exact Or.inr (Or.inr h)
+    · have hstt' : st2.states[u]? = some stt := by
+        rw [hPt, Builder.patchAt_getElem?, Builder.ifNeg (by omega)] at hstt
+        exact hstt
+      rcases hMem.edges u stt (by omega) hu2 hstt' n hn with h | h
+      · exact Or.inl ⟨by have := h.1; omega, by have := h.2; omega⟩
+      · exact Or.inr (Or.inr h)
+
+theorem cAltIter_gotoM (it : Array (BuilderM ThompsonRef)) (Esc : StateID → Prop)
+    (hit : ∀ (i : Nat) (m : BuilderM ThompsonRef) (a a' : Builder) (ra : ThompsonRef), it[i]? = some m →
+      a.reverse = false → m a = .ok (ra, a') → Builder.MemM Esc a a' ra)
+    {s s' : Builder} {r : ThompsonRef} (hrev : s.reverse = false)
+    (hEsc : ∀ y, Esc y → y.asUsize < s.states.size)
+    (h : cAltIter it s = .ok (r, s')) :
+    Builder.GotoFrag s'.states r s.states.size s'.states.size := by
+  unfold cAltIter at h
+  rcases h0 : it[0]? with _ | m0
+  · rw [h0] at h
+    simp only at h
+    exact cFail_goto h
+  rw [h0] at h
+  simp only at h
+  rw [bind_ok] at h
+  obtain ⟨first, s1, hf, h⟩ := h
+  have C0 := hit 0 m0 s s1 first h0 hrev hf
+  have hrev1 : s1.reverse = false := by rw [C0.reverse_eq]; exact hrev
+  rcases h1 : it[1]? with _ | m1
+  · rw [h1] at h
+    simp only at h
+    rw [pure_ok] at h
+    obtain ⟨hr, hs'⟩ := h
+    subst hr; subst hs'
+    exact Builder.GotoFrag.of_match C0.end_match C0.goto
+  rw [h1] at h
+  simp only at h
+  rw [bind_ok] at h
+  obtain ⟨second, s2, hs2, h⟩ := h
+  rw [bind_ok] at h
+  obtain ⟨un, s3, hu, h⟩ := h
+  rw [bind_ok] at h
+  obtain ⟨en, s4, he, h⟩ := h
+  rw [bind_ok] at h
+  obtain ⟨_, s5, hp1, h⟩ := h
+  rw [bind_ok] at h
+  obtain ⟨_, s6, hp2, h⟩ := h
+  rw [bind_ok] at h
+  obtain ⟨_, s7, hp3, h⟩ := h
+  rw [bind_ok] at h
+  obtain ⟨_, s8, hp4, h⟩ := h
+  rw [bind_ok] at h
+  obtain ⟨_, s', hloop, h⟩ := h
+  rw [pure_ok] at h
+  obtain ⟨hr, hs'⟩ := h
+  subst hr; subst hs'
+  have C1 := hit 1 m1 s1 s2 second h1 hrev1 hs2
+  have hrev2 : s2.reverse = false := by rw [C1.reverse_eq]; exact hrev1
+  rw [Builder.addUnion_eq] at hu
+  obtain ⟨hst3, hun, hrev3, -⟩ := Builder.addSpec_ok hu
+  rw [Builder.addEmpty_eq] at he
+  obtain ⟨hst4, hen, hrev4, -⟩ := Builder.addSpec_ok he
+  obtain ⟨hs5, hr5, -⟩ := Builder.patch_meta hp1
+  obtain ⟨hs6, hr6, -⟩ := Builder.patch_meta hp2
+  obtain ⟨hs7, hr7, -⟩ := Builder.patch_meta hp3
+  obtain ⟨hs8, hr8, -⟩ := Builder.patch_meta hp4
+  have hsz3 : s3.states.size = s2.states.size + 1 := by simp [hst3]
+  have hsz4 : s4.states.size = s3.states.size + 1 := by simp [hst4]
+  have hs8def : s8.states = Builder.patchAt (Builder.patchAt (Builder.patchAt (Builder.patchAt s4.states un first.start)
+      first.end en) un second.start) second.end en := by rw [hs8, hs7, hs6, hs5]
+  have hsz8 : s8.states.size = s4.states.size := by rw [hs8def]; simp [Builder.patchAt_size]
+  obtain ⟨pf, hpf⟩ := C0.end_match
+  obtain ⟨ps, hps⟩ := C1.end_match
+  have hfe : first.end.asUsize < s1.states.size := (Array.getElem?_eq_some_iff.1 hpf).1
+  have hse : second.end.asUsize < s2.states.size := (Array.getElem?_eq_some_iff.1 hps).1
+  have hfs := C0.start_mem
+  have hss := C1.start_mem
+  have hg0 := C0.grows
+  have hg1 := C1.grows
+  unfold Builder.InRange at hfs hss
+  have hs3f : ∀ u, u < s2.states.size → s3.states[u]? = s2.states[u]? := by
+    intro u hu'; rw [hst3]; exact Builder.push_lt_aux hu'
+  have hs4f : ∀ u, u < s3.states.size → s4.states[u]? = s3.states[u]? := by
+    intro u hu'; rw [hst4]; exact Builder.push_lt_aux hu'
+  have hs4g : ∀ u, u < s2.states.size → s4.states[u]? = s2.states[u]? := fun u hu' => by
+    rw [hs4f u (by omega), hs3f u hu']
+  have hA : (Builder.patchAt s4.states un first.start)[first.end.asUsize]? = some (Builder.State.match pf) := by
+    rw [Builder.patchAt_getElem?, Builder.ifNeg (by omega), hs4g _ (by omega), C1.frame _ hfe]
+    exact hpf
+  have hB : (Builder.patchAt (Builder.patchAt s4.states un first.start) un second.start)[second.end.asUsize]? =
+      some (Builder.State.match ps) := by
+    rw [Builder.patchAt_getElem?, Builder.ifNeg (by omega), Builder.patchAt_getElem?, Builder.ifNeg (by omega),
+      hs4g _ hse]
+    exact hps
+  have hs8def' : s8.states = Builder.patchAt (Builder.patchAt s4.states un first.start) un second.start := by
+    rw [hs8def, Builder.patchAt_id_of_match hA, Builder.patchAt_id_of_match hB]
+  -- the loop
+  have hbase : AltG Esc un en s4 s8 s8 := by
+    refine ⟨by omega, ?_, ⟨2, Nat.le_refl _, ?_⟩, ?_, fun u _ _ => rfl, ?_, ?_⟩
+    · rw [hr8, hr7, hr6, hr5, hrev4, hrev3, C1.reverse_eq]; exact hrev1
+    · rw [hs8def']
+      have a3 : Builder.UnionN s3.states un.asUsize 0 := by
+        rw [hun]; exact Builder.UnionN.push_new (W := s2.states) (Or.inl hst3)
+      have a4 : Builder.UnionN s4.states un.asUsize 0 := a3.congr (hs4f _ (by omega))
+      exact (a4.patch_self first.start).patch_self second.start
+    · rw [hs8def', Builder.patchAt_getElem?, Builder.ifNeg (by omega), Builder.patchAt_getElem?,
+        Builder.ifNeg (by omega), hst4, hen, Array.getElem?_push_size]
+    · intro x hx; exfalso; have := hx.1; have := hx.2; omega
+    · intro u hu1 hu2; omega
+  have hit2 : 2 ≤ it.size := by
+    have := (Array.getElem?_eq_some_iff.1 h1).1; omega
+  rw [Subarray.forIn_eq_forIn_toList, toSubarray_two it hit2] at hloop
+  have hstep : ∀ (i : Nat) (m : BuilderM ThompsonRef) (b : PUnit) (st : Builder), (it.toList.drop 2)[i]? = some m →
+      AltG Esc un en s4 s8 st → ∀ r' st', (fun (m : BuilderM ThompsonRef) (_ : PUnit) => (do
+        let compiled ← m
+        Builder.patch un compiled.start
+        Builder.patch compiled.end en
+        pure (ForInStep.yield PUnit.unit) : BuilderM (ForInStep PUnit))) m b st = .ok (r', st') →
+      ∃ b', r' = .yield b' ∧ AltG Esc un en s4 s8 st' := by
+    intro i m b st hmem hP r' st' hf'
+    have hmem' : it[2 + i]? = some m := by
+      rw [List.getElem?_drop] at hmem
+      simpa using hmem
+    obtain ⟨hx, hA⟩ := altG_stepM Esc un en s4 s8 (fun y hy => by have := hEsc y hy; omega) (by omega) (by omega)
+      (by omega) m (fun a a' ra hr hrun => hit (2 + i) m a a' ra hmem' hr hrun) hP hf'
+    exact ⟨PUnit.unit, hx, hA⟩
+  have hfin := Builder.forIn_list_ok
+    (fun (m : BuilderM ThompsonRef) (_ : PUnit) => (do
+      let compiled ← m
+      Builder.patch un compiled.start
+      Builder.patch compiled.end en
+      pure (ForInStep.yield PUnit.unit) : BuilderM (ForInStep PUnit)))
+    (fun i _ st => AltG Esc un en s4 s8 st) (it.toList.drop 2) hstep
+    (it.toList.drop 2) 0 PUnit.unit s8 _ s'
+    (fun j => by simp) hbase hloop
+  obtain ⟨hle, hrevF, ⟨k, hk, hUk⟩, hen', hd, hE, hFc⟩ := hfin
+  -- the final array
+  intro t ht
+  show Builder.GotoEndsIn (Builder.patchAt s'.states en t) s.states.size s'.states.size
+  have hUW := hUk.patch_ne (f := en) (by omega) t
+  have hEnR : Builder.GotoReach (Builder.patchAt s'.states en t) s.states.size s'.states.size en := by
+    refine Builder.GotoReach.ofLeave (y := t) ⟨by omega, by omega⟩ ?_ ht
+    unfold Builder.gotoAt
+    rw [Builder.patchAt_getElem?, Builder.ifPos rfl, hen']
+    rfl
+  have hMid : ∀ u, u < s4.states.size → u ≠ un.asUsize → s'.states[u]? = s8.states[u]? := hd
+  intro x hx
+  have hxlo := hx.1
+  have hxhi := hx.2
+  by_cases hxr : s4.states.size ≤ x.asUsize
+  · -- the later members
+    refine Builder.GotoEndsIn.lift (W' := s'.states) (a := s4.states.size) (b := s'.states.size) (lo := s.states.size)
+      ⟨by omega, Nat.le_refl _⟩ hE ?_ ?_ x ⟨hxr, hxhi⟩
+    · intro u hu1 hu2
+      rw [Builder.patchAt_getElem?, Builder.ifNeg (by omega)]
+    · intro z y hz hy hny
+      obtain ⟨stt, hstt, hgs⟩ := Option.bind_eq_some_iff.1 hy
+      have hstt' : s'.states[z.asUsize]? = some stt := by
+        rw [Builder.patchAt_getElem?, Builder.ifNeg (by have := hz.1; omega)] at hstt
+        exact hstt
+      rcases hFc z.asUsize hz.1 hz.2 stt hstt' y (Builder.goto_mem_succs hgs) with h | h | h
+      · exact absurd h hny
+      · subst h; exact Or.inr hEnR
+      · left; intro h'; have := hEsc y h; have := h'.1; omega
+  by_cases hxu : x.asUsize = un.asUsize
+  · refine Builder.GotoReach.ofNone hx ?_
+    unfold Builder.gotoAt
+    rw [hxu]
+    exact hUW.goto_none (by omega)
+  by_cases hxe : x.asUsize = en.asUsize
+  · have : x = en := Builder.StateID.ext_asUsize' hxe
+    subst this; exact hEnR
+  by_cases hx1 : x.asUsize < s1.states.size
+  · -- the first member
+    have key : ∀ u, s.states.size ≤ u → u < s1.states.size → s'.states[u]? = s1.states[u]? := by
+      intro u hu1 hu2
+      rw [hMid u (by omega) (by omega), hs8def', Builder.patchAt_getElem?, Builder.ifNeg (by omega),
+        Builder.patchAt_getElem?, Builder.ifNeg (by omega), hs4g u (by omega), C1.frame u hu2]
+    refine Builder.GotoEndsIn.lift (W' := s1.states) (a := s.states.size)
+      (b := s1.states.size) (lo := s.states.size) (hi := s'.states.size) ⟨Nat.le_refl _, by omega⟩
+      C0.goto ?_ ?_ x ⟨hxlo, hx1⟩
+    · intro u hu1 hu2
+      rw [Builder.patchAt_getElem?, Builder.ifNeg (by omega), key u hu1 hu2]
+    intro z y hz hy hny
+    obtain ⟨stt, hstt, hgs⟩ := Option.bind_eq_some_iff.1 hy
+    have hstt' : s1.states[z.asUsize]? = some stt := by
+      rw [Builder.patchAt_getElem?, Builder.ifNeg (by have := hz.2; omega), key z.asUsize hz.1 hz.2] at hstt
+      exact hstt
+    rcases C0.edges z.asUsize stt hz.1 hz.2 hstt' y (Builder.goto_mem_succs hgs) with h | h
+    · exact absurd h hny
+    · left; intro h'; have := hEsc y h; have := h'.1; omega
+  · -- the second member
+    have key : ∀ u, s1.states.size ≤ u → u < s2.states.size → s'.states[u]? = s2.states[u]? := by
+      intro u hu1 hu2
+      rw [hMid u (by omega) (by omega), hs8def', Builder.patchAt_getElem?, Builder.ifNeg (by omega),
+        Builder.patchAt_getElem?, Builder.ifNeg (by omega), hs4g u (by omega)]
+    refine Builder.GotoEndsIn.lift (W' := s2.states) (a := s1.states.size)
+      (b := s2.states.size) (lo := s.states.size) (hi := s'.states.size) ⟨by omega, by omega⟩
+      C1.goto ?_ ?_ x ⟨by omega, by omega⟩
+    · intro u hu1 hu2
+      rw [Builder.patchAt_getElem?, Builder.ifNeg (by omega), key u hu1 hu2]
+    intro z y hz hy hny
+    obtain ⟨stt, hstt, hgs⟩ := Option.bind_eq_some_iff.1 hy
+    have hstt' : s2.states[z.asUsize]? = some stt := by
+      rw [Builder.patchAt_getElem?, Builder.ifNeg (by have := hz.2; omega), key z.asUsize hz.1 hz.2] at hstt
+      exact hstt
+    rcases C1.edges z.asUsize stt hz.1 hz.2 hstt' y (Builder.goto_mem_succs hgs) with h | h
+    · exact absurd h hny
+    · left; intro h'; have := hEsc y h; have := h'.1; omega
+
+end Compiler
+end P20_13t2b_alt
+
+section P20_13t2b_3
+
+/-- `cAltIter` over fragments that end at `match` states (the patterns' alternation of `compileStarts`, after a
+prefix of at least one state): each member's chains end inside its range or leave it, its edges stay in its range
+or go to `ZERO` (state 0, outside the alternation's range because the prefix is before it), and then the
+alternation's range, with its `end` patched to any `t` outside it, has the same property: the union has at least
+two alternates, and the `end` leads out. The hypotheses are `cAltIter_accepting`'s (P20.13s), with the `goto`
+property in place of the language. -/
+theorem Compiler.cAltIter_goto (it : Array (BuilderM ThompsonRef))
+    (hit : ∀ (i : Nat) (m : BuilderM ThompsonRef) (a a' : Builder) (ra : ThompsonRef), it[i]? = some m →
+      a.reverse = false → m a = .ok (ra, a') →
+      Builder.GotoEndsIn a'.states a.states.size a'.states.size ∧
+        (∃ pid, a'.states[ra.end.asUsize]? = some (Builder.State.match pid)) ∧
+        Builder.InRange a.states.size a'.states.size ra.start ∧
+        (∀ (u : Nat) (st : Builder.State), a.states.size ≤ u → u < a'.states.size → a'.states[u]? = some st →
+          ∀ n ∈ st.succs, Builder.InRange a.states.size a'.states.size n ∨ n.asUsize = 0) ∧
+        a.states.size ≤ a'.states.size ∧ (∀ u, u < a.states.size → a'.states[u]? = a.states[u]?) ∧
+        a'.reverse = a.reverse)
+    {s s' : Builder} {r : ThompsonRef} (hrev : s.reverse = false) (hlo : 0 < s.states.size)
+    (h : Compiler.cAltIter it s = .ok (r, s')) :
+    Builder.GotoFrag s'.states r s.states.size s'.states.size := by
+  refine Compiler.cAltIter_gotoM it (fun y => y.asUsize = 0) ?_ hrev (fun y (hy : y.asUsize = 0) => by omega) h
+  intro i m a a' ra hm hr hrun
+  obtain ⟨hge, hend, hst, hed, hgr, hfr, hrv⟩ := hit i m a a' ra hm hr hrun
+  exact ⟨hgr, hfr, hrv, hst, hend, hge, hed⟩
+
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cAltIter_goto' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Compiler.cAltIter_goto
+
+end P20_13t2b_3
 
 
 end Leangrep.RegexAutomata.Nfa.Thompson

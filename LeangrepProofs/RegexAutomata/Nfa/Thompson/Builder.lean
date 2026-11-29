@@ -3837,4 +3837,43 @@ theorem Builder.GotoEnds_of_ends {sts : Array Builder.State} (hcl : Builder.Clos
 #print axioms Builder.GotoEnds_of_ends
 
 
+namespace Builder
+
+/-- A fragment whose `end` is the first state of its range and whose other states only lead to earlier states
+of the range (the shape `LiteralTrie.compile` builds: every state is pushed after the states it reads): the
+`goto` chains go down until they reach the `end`, which `patch` points at `t`, outside the range. -/
+theorem GotoFrag.of_back {W : Array Builder.State} {r : ThompsonRef} {lo hi : Nat}
+    (hr : r.end.asUsize = lo)
+    (hcl : ∀ u st, lo < u → u < hi → W[u]? = some st → ∀ n ∈ st.succs, InRange lo hi n ∧ n.asUsize < u) :
+    GotoFrag W r lo hi := by
+  intro t ht
+  have key : ∀ k : Nat, ∀ x : StateID, x.asUsize = k → InRange lo hi x →
+      GotoReach (patchAt W r.end t) lo hi x := by
+    intro k
+    induction k using Nat.strongRecOn with
+    | _ k ih =>
+    intro x hxk hx
+    by_cases hxe : x.asUsize = lo
+    · have hg : gotoAt (patchAt W r.end t) x = ((W[x.asUsize]?).map (patchState t)).bind Builder.State.goto := by
+        unfold gotoAt
+        rw [patchAt_getElem?, hr, hxe]; simp
+      rcases hW : W[x.asUsize]? with _ | st
+      · exact GotoReach.ofNone hx (by rw [hg, hW]; rfl)
+      · rcases patchState_goto t st with h | h
+        · exact GotoReach.ofNone hx (by rw [hg, hW]; exact h)
+        · exact GotoReach.ofLeave hx (by rw [hg, hW]; exact h) ht
+    · have hlt : lo < x.asUsize := by have := hx.1; omega
+      have hg : gotoAt (patchAt W r.end t) x = gotoAt W x := by
+        unfold gotoAt
+        rw [patchAt_getElem?, hr]
+        simp only [show lo ≠ x.asUsize from fun h => hxe h.symm, ite_false]
+      rcases hW : gotoAt W x with _ | y
+      · exact GotoReach.ofNone hx (by rw [hg]; exact hW)
+      · obtain ⟨st, hst, hgs⟩ := Option.bind_eq_some_iff.1 hW
+        obtain ⟨hy1, hy2⟩ := hcl x.asUsize st hlt hx.2 hst y (goto_mem_succs hgs)
+        exact GotoReach.next hx (by rw [hg]; exact hW) (fun hy => ih y.asUsize (by omega) y rfl hy)
+  exact fun x hx => key _ x rfl hx
+
+end Builder
+
 end Leangrep.RegexAutomata.Nfa.Thompson

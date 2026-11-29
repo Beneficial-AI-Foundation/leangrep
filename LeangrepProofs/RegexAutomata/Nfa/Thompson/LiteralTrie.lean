@@ -2322,4 +2322,236 @@ theorem LiteralTrie.compile_pre (t : LiteralTrie) (hwf : t.WF) : Builder.Pres t.
 #guard_msgs in
 #print axioms LiteralTrie.compile_pre
 
+namespace LiteralTrie
+section gback
+variable {t : LiteralTrie} {E : StateID} {lm : LookMatcher} {hay : ByteArray} {hs : Nat} {v : Nat}
+
+/-- Every state of the array beyond `E` leads only to earlier states (`LiteralTrie.compile` pushes a state after
+the states it reads): the `goto` chains go down to `E`. -/
+def GBack (E : StateID) (S : Array Builder.State) : Prop :=
+  ∀ u st, E.asUsize < u → S[u]? = some st → ∀ n ∈ st.succs, n.asUsize < u
+
+theorem GBack.push {S S1 : Array Builder.State} {st : Builder.State} (hb : GBack E S)
+    (hS1 : S1 = S.push st) (hsucc : ∀ n ∈ st.succs, n.asUsize < S.size) : GBack E S1 := by
+  intro u st' hu hst n hn
+  subst hS1
+  by_cases hu' : u < S.size
+  · rw [Array.getElem?_push, if_neg (by omega)] at hst
+    exact hb u st' hu hst n hn
+  · have hue : u = S.size := by
+      have := (Array.getElem?_eq_some_iff.1 hst).1
+      simp at this; omega
+    subst hue
+    rw [Array.getElem?_push, if_pos rfl] at hst
+    cases hst
+    exact hsucc n hn
+
+theorem jpClose_back {S S2 : Builder} {stack : Array Frame} {f : Frame} {r : ForInStep LoopSt}
+    (hd : FrameDone t lm hay hs E S.states v f) (hg : GBack E S.states)
+    (h : jpClose E stack f S = .ok (r, S2)) : GBack E S2.states := by
+  unfold jpClose at h
+  by_cases hlt : f.chunk + 1 < f.chunks.size
+  · simp only [hlt, ↓reduceIte] at h
+    rw [pureOk] at h
+    obtain ⟨rfl, rfl⟩ := h
+    exact hg
+  · simp only [hlt, ↓reduceIte] at h
+    rw [bindOk] at h
+    obtain ⟨start, S4, hu, hm⟩ := h
+    rw [addUnion_eq'] at hu
+    obtain ⟨hs4, -, -, -⟩ := Builder.addSpec_ok hu
+    have hg4 : GBack E S4.states := hg.push hs4 (fun n hn => (hd.union_sem.1 n (by simpa [Builder.State.succs] using hn)).2)
+    rcases hbk : stack.back? with _ | p
+    · simp only [hbk] at hm
+      rw [pureOk] at hm
+      rw [hm.2]; exact hg4
+    · simp only [hbk] at hm
+      rw [pureOk] at hm
+      rw [hm.2]; exact hg4
+
+theorem closeChunk_back (hwf : t.WF) {s0 S S2 : Builder} {stack : Array Frame} {f : Frame} {r : ForInStep LoopSt}
+    (hb : BInv s0 E S) (hf : FrameInv t lm hay hs E S.states v f) (hpos : ¬ f.pos < f.ce)
+    (hg : GBack E S.states) (h : closeChunk E stack f S = .ok (r, S2)) : GBack E S2.states := by
+  unfold closeChunk at h
+  by_cases hemp : f.sparse.isEmpty = true
+  · simp only [hemp, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
+    exact jpClose_back (hf.closeEmpty hpos hemp) hg h
+  · have hne : (!f.sparse.isEmpty) = true := by simpa using hemp
+    simp only [hne, ↓reduceIte] at h
+    by_cases h1 : (f.sparse.size == 1) = true
+    · simp only [h1, ↓reduceIte] at h
+      rw [bindOk] at h
+      obtain ⟨chunkId, S3, hadd, hjp⟩ := h
+      rw [Builder.addRange_eq] at hadd
+      obtain ⟨x, hx⟩ := arr_size_one f.sparse (by simpa using h1)
+      have hr : StReads (.byteRange f.sparse[0]!) f.sparse := by rw [hx]; exact stReads_byteRange x
+      obtain ⟨hb3, hx3, hd⟩ := closePush hwf hb hf hpos hr
+        (by rw [hx]; rfl) (fun ts h => by cases h) hadd
+      obtain ⟨hs3, -, -, -⟩ := Builder.addSpec_ok hadd
+      have hg3 : GBack E S3.states := hg.push hs3 (fun n hn =>
+        (hf.succs n (by rw [hx] at hn ⊢; exact hn)).2)
+      exact jpClose_back hd hg3 hjp
+    · simp only [h1, Bool.false_eq_true, ↓reduceIte] at h
+      rw [bindOk] at h
+      obtain ⟨chunkId, S3, hadd, hjp⟩ := h
+      rw [addSparse_eq'] at hadd
+      obtain ⟨hb3, hx3, hd⟩ := closePush hwf hb hf hpos (stReads_sparse _) rfl
+        (fun ts h => by cases h; rfl) hadd
+      obtain ⟨hs3, -, -, -⟩ := Builder.addSpec_ok hadd
+      have hg3 : GBack E S3.states := hg.push hs3 (fun n hn => (hf.succs n hn).2)
+      exact jpClose_back hd hg3 hjp
+
+end gback
+end LiteralTrie
+
+namespace LiteralTrie
+section gback2
+variable {t : LiteralTrie} {E : StateID} {lm : LookMatcher} {hay : ByteArray} {hs : Nat}
+
+/-- `compile_sub` with the conjunct `GBack`: the run keeps "every state beyond `E` leads only to earlier
+states". The loop of `compile` run from a frame at trie state `v`, as `compile_sub_pre`.
+After lean-regex's Loop.introAux (correctness/RegexCorrectness/NFA/Semantics/ProofData/Loop.lean) -/
+theorem compile_sub_back (hwf : t.WF) (s0 : Builder) :
+    ∀ (a v : Nat), t.states.size - v = a → ∀ (n : Nat) (stack : Array Frame) (S : Builder) (f : Frame),
+      (f.chunks.size - f.chunk) + (f.state.transitions.size - f.pos) = n →
+      FrameInv t lm hay hs E S.states v f → BInv s0 E S →
+      ∀ (res : LoopSt) (s' : Builder),
+        (forIn (m := BuilderM) Lean.Loop.mk ((none, stack, f) : LoopSt) (loopBody t E)) S = .ok (res, s') →
+        ∃ (S1 : Builder) (start : StateID), (GBack E S.states → GBack E S1.states) ∧ BInv s0 E S1 ∧ Ext S.states S1.states ∧
+          SemW lm hay hs E S1.states start (Accepts t v) ∧
+          (match stack.back? with
+           | none => res.1 = some ⟨start, E⟩ ∧ s' = S1
+           | some p => (forIn (m := BuilderM) Lean.Loop.mk
+               ((none, stack.pop, p.patchLast start) : LoopSt) (loopBody t E)) S1 = .ok (res, s')) := by
+  intro a
+  induction a using Nat.strongRecOn with
+  | _ a iha =>
+  intro v hva n
+  induction n using Nat.strongRecOn with
+  | _ n ihn =>
+  intro stack S f hn hf hb res s' h
+  simp only [ForIn.forIn] at h
+  rw [Lean.Loop.forIn_eq_of_monadTail, bindOk] at h
+  obtain ⟨r1, S2, hbody, hrest⟩ := h
+  obtain ⟨hb1, h0, hadj, hlast⟩ := allChunks_tiles hwf hf.state
+  obtain ⟨c, hc⟩ := hf.chunk_get
+  have hc2 : f.state.allChunks[f.chunk]? = some c := by rw [← hf.chunks]; exact hc
+  have hce := Frame.ce_eq hc
+  have hcs := Frame.cs_eq hc
+  have hcT := (hb1 _ _ hc2).2
+  have hv : v < t.states.size := by
+    have := hf.state
+    rw [Array.getElem?_eq_some_iff] at this; exact this.1
+  unfold loopBody at hbody
+  dsimp only at hbody
+  by_cases hlt : f.pos < f.ce
+  · have hlt' : f.pos < f.chunks[f.chunk]!.2 := hlt
+    simp only [hlt', ↓reduceIte] at hbody
+    obtain ⟨tr, htr⟩ : ∃ tr, f.state.transitions[f.pos]? = some tr :=
+      ⟨_, Array.getElem?_eq_getElem (by omega)⟩
+    have hmem : tr ∈ f.state.transitions.toList := mem_of_get? htr
+    obtain ⟨hnl1, hnl2⟩ := hwf.next_lt v f.state hf.state tr hmem
+    rw [bang_of_get? htr] at hbody
+    by_cases hleaf : t.states[tr.next.asUsize]!.isLeaf = true
+    · simp only [hleaf, ↓reduceIte] at hbody
+      rw [pureOk] at hbody
+      obtain ⟨rfl, h2⟩ := hbody
+      subst S2
+      simp only at hrest
+      have hfi := hf.pushEntry hlt htr (semW_leaf hwf hb.e_state hf.state hmem hleaf)
+      have hlt_n : (f.chunks.size - f.chunk) + (f.state.transitions.size - (f.pos + 1)) < n := by omega
+      exact ihn _ hlt_n stack S _ rfl hfi hb res s' hrest
+    · simp only [hleaf, Bool.false_eq_true, ↓reduceIte] at hbody
+      rw [pureOk] at hbody
+      obtain ⟨rfl, h2⟩ := hbody
+      subst S2
+      simp only at hrest
+      obtain ⟨stc, hstc⟩ : ∃ stc, t.states[tr.next.asUsize]? = some stc :=
+        ⟨_, Array.getElem?_eq_getElem hnl2⟩
+      rw [bang_of_get? hstc] at hrest
+      have hnew := FrameInv.new (lm := lm) (hay := hay) (hs := hs) (E := E) (S := S.states) hwf hstc
+      obtain ⟨S1, start, hgb1, hb1, hx1, hsem, hpost⟩ := iha (t.states.size - tr.next.asUsize) (by omega)
+        tr.next.asUsize rfl _ _ S (Frame.new stc) rfl hnew hb res s' hrest
+      simp only [Array.back?_push, Array.pop_push] at hpost
+      unfold Frame.patchLast at hpost
+      simp only [modify_push_last] at hpost
+      have hfi := (hf.mono hx1).pushEntry hlt htr hsem
+      have hlt_n : (f.chunks.size - f.chunk) + (f.state.transitions.size - (f.pos + 1)) < n := by omega
+      obtain ⟨S5, start5, hgb5, hb5, hx5, hsem5, hpost5⟩ := ihn _ hlt_n stack S1 _ rfl hfi hb1 res s' hpost
+      exact ⟨S5, start5, fun g => hgb5 (hgb1 g), hb5, hx1.trans hx5, hsem5, hpost5⟩
+  · have hlt' : ¬ f.pos < f.chunks[f.chunk]!.2 := hlt
+    simp only [hlt', ↓reduceIte] at hbody
+    have hpos : f.pos = f.ce := by have := hf.pos_le; omega
+    have hG0 : GBack E S.states → GBack E S2.states := fun g => closeChunk_back hwf hb hf hlt g hbody
+    obtain ⟨S3, f4, hb3, hx3, hd, hch, hchs, hst, hce4, hjp⟩ := closeChunk_spec hwf hb hf hlt hbody
+    rcases jpClose_spec hwf hb3 hd hjp with ⟨hlt2, rfl, h2⟩ | ⟨hnlt, S4, start, hb4, hx4, hsem, hcase⟩
+    · subst S2
+      simp only at hrest
+      have hfi := hd.nextChunk hwf hb3.e_state hlt2
+      have hp := hd.nextChunk_pos hwf hlt2
+      obtain ⟨S1, start, hgb1, hb1, hx1, hsem, hpost⟩ := ihn _ (by
+        show ((f4.nextChunk E).chunks.size - (f4.nextChunk E).chunk) +
+          ((f4.nextChunk E).state.transitions.size - (f4.nextChunk E).pos) < n
+        show (f4.chunks.size - (f4.chunk + 1)) + (f4.state.transitions.size - (f4.nextChunk E).pos) < n
+        rw [hp, hch, hchs, hst, hce4] at *
+        omega) stack S3 _ rfl hfi hb3 res s' hrest
+      exact ⟨S1, start, fun g => hgb1 (hG0 g), hb1, hx3.trans hx1, hsem, hpost⟩
+    · rcases hbk : stack.back? with _ | p
+      · simp only [hbk] at hcase ⊢
+        obtain ⟨rfl, h2⟩ := hcase
+        subst S2
+        simp only at hrest
+        rw [pureOk] at hrest
+        exact ⟨S4, start, hG0, hb4, hx3.trans hx4, hsem, by rw [hrest.1], hrest.2⟩
+      · simp only [hbk] at hcase ⊢
+        obtain ⟨rfl, h2⟩ := hcase
+        subst S2
+        simp only at hrest
+        exact ⟨S4, start, hG0, hb4, hx3.trans hx4, hsem, hrest⟩
+
+end gback2
+end LiteralTrie
+
+/-- `LiteralTrie.compile` of a well formed trie, as a fragment: every state it pushes leads only to earlier
+states, and its `end` is the first, so the `goto` chains of the range end or leave it (`Builder.GotoFrag.of_back`). -/
+theorem LiteralTrie.compile_goto (t : LiteralTrie) (hwf : t.WF) {s s' : Builder} {r : ThompsonRef}
+    (h : t.compile s = .ok (r, s')) :
+    Builder.GotoFrag s'.states r s.states.size s'.states.size := by
+  obtain ⟨E, s1, res, s2, h1, h2, h3⟩ := LiteralTrie.compile_unfold t s s' r h
+  rw [Builder.addEmpty_eq] at h1
+  obtain ⟨hs1, hid, hrev1, hlm1⟩ := Builder.addSpec_ok h1
+  have hb : LiteralTrie.BInv s E s1 := LiteralTrie.BInv.init hs1 hid hrev1 hlm1
+  obtain ⟨st0, hst0⟩ : ∃ st0, t.states[0]? = some st0 := ⟨_, Array.getElem?_eq_getElem hwf.nonempty⟩
+  rw [LiteralTrie.bang_of_get? hst0] at h2
+  have hg0 : LiteralTrie.GBack E s1.states := by
+    intro u st hu hst
+    have := (Array.getElem?_eq_some_iff.1 hst).1
+    rw [hs1] at this
+    simp at this
+    omega
+  obtain ⟨S1, start, hgb, hb1, hx1, hsem, hpost⟩ := LiteralTrie.compile_sub_back (lm := {})
+    (hay := ByteArray.empty) (hs := 0) hwf s (t.states.size - 0) 0 rfl _ #[] s1 (Frame.new st0) rfl
+    (LiteralTrie.FrameInv.new hwf hst0) hb res s2 h2
+  simp only [Array.back?_empty] at hpost
+  obtain ⟨hr, hs2⟩ := hpost
+  obtain ⟨hr1, hs3⟩ := h3 _ hr
+  subst hr1
+  subst hs3
+  subst hs2
+  have hg1 := hgb hg0
+  have hlo : s.states.size = E.asUsize := hb1.e_idx.symm
+  have hlt : E.asUsize < s'.states.size := by
+    have := hb1.e_state
+    rw [Array.getElem?_eq_some_iff] at this; exact this.1
+  refine Builder.GotoFrag.of_back hlo.symm ?_
+  intro u st hu1 hu2 hst n hn
+  rw [hlo] at hu1 ⊢
+  exact ⟨hb1.closed u st hu1 hst n hn, hg1 u st hu1 hst n hn⟩
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.LiteralTrie.compile_goto' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms LiteralTrie.compile_goto
+
 end Leangrep.RegexAutomata.Nfa.Thompson

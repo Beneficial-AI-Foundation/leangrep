@@ -23632,7 +23632,7 @@ index 3f1d6d2..879b19b 100644
 - Done when: `Builder.addSpec_size` compiles as printed with an axiom guard (`verify-printed.py PLAN.md P20.13t` finds it once; the other blocks of P20.13t are missing until P20.13t3 and P20.13t4); the four commands pass.
 - Session 360: done.
 
-### P20.13t2 `[~]` A1: the goto-chain invariant `Builder.GotoFrag`, for `c`, `cCap`, the unanchored prefix, `compilePattern` and `cAltIter` (split from P20.13t)
+### P20.13t2 `[x]` A1: the goto-chain invariant `Builder.GotoFrag`, for `c`, `cCap`, the unanchored prefix, `compilePattern` and `cAltIter` (split from P20.13t)
 
 - Split from P20.13t in session 360 (Phase 13 rule 7). Depends on: P20.13b to P20.13o (every compiler function and its `Frag`), P20.13r1 to P20.13r3 (`compilePattern`, `Builder.Accepting`), P20.13s (`cAltIter_accepting`). P20.13t3 depends on it.
 - **What it says, and why it is a task.** `compileStarts_spec`'s `Builder.GotoEnds` conjunct (needed by `build_shape` and `build_spec`, P20.13p and P20.13q): every chain of `goto` states ends. `goto` states are `empty` states and unions of exactly one alternate. Nothing proved so far speaks of them: `Builder.Frag`, `Builder.Compiled`, `Builder.Accepting` carry only where edges go (`closed`) and what is accepted (`sem`), and a cycle of `goto` states is invisible to `Accepts` (a cycle adds no path to a match), so the languages cannot give it. It is true (`gotoEndsB`, `compileStarts_spec/closed`) because of how the compiler builds loops: a loop-back edge (`cAtLeast`, `cBounded`, `cZeroOrOne`) lands on a union that has two alternates in the final array, and every other edge goes forward or leaves the fragment; but a union has one alternate between its two patches, so the invariant has to be stated for the array with the fragment's `end` already patched: `Builder.GotoFrag sts r lo hi` says that for **every** `t` outside the range the chains of `goto` states of `patchAt sts r.end t` end inside the range or leave it (`Builder.GotoEndsIn`). That form composes (the two ranges of `Frag.append`, a loop's union, `cAltIter`'s `end`) and a fragment's `end`, which leads to `t`, is what leaves. Phase-wide fact: it reads only the states of the range (`goto` of a state of the range, and that the successor is outside), so it survives later growth of the array. `Builder.GotoEnds_of_ends` is the bridge to `compileStarts_spec`'s conjunct: the whole range `0 ≤ u < size` with `Builder.Closed` (the chain cannot leave a range that holds every state). Checked by decidable form: `gotoEndsInB`, in the `regex-spec` check `Compiler.c_goto` of `Tests/RegexSpec.lean` (`buildChecks`; session 360), which has teeth (a cycle of `empty` states or of one-alternate unions fails it; checked in `.lake/p20/P20.13t/Teeth.lean`).
@@ -23732,6 +23732,7 @@ index 3f1d6d2..879b19b 100644
 - Done when: the definitions and the six theorems compile with the printed statements (up to `:= by`), each theorem with an axiom guard (only `propext`, `Classical.choice`, `Quot.sound`); `verify-printed.py` finds the printed blocks in order (the module order is Builder.lean, Compiler.lean); the four commands pass.
 
 - Session 361: split (Phase 13 rule 7) into P20.13t2a (the definitions, `GotoEnds_of_ends`, `unanchoredPrefix_goto` and the fragment lemmas of every compiler function but the literal trie's, done) and P20.13t2b (the literal trie's, `c_goto`, `cCap_goto`, `compilePattern_goto`, `cAltIter_goto`), below; P20.13t2 is done when both are.
+- Session 364: P20.13t2b done (`LiteralTrie.compile_goto`, `Compiler.c_goto`, `cCap_goto`, `compilePattern_goto`, `cAltIter_goto`); P20.13t2 is done.
 
 ### P20.13t2a `[x]` A1: the goto-chain definitions, `GotoEnds_of_ends`, `unanchoredPrefix_goto` and the fragment lemmas (split from P20.13t2)
 
@@ -23739,7 +23740,7 @@ index 3f1d6d2..879b19b 100644
 - Done when: they compile as printed with axiom guards; the four commands pass.
 - Session 361: done.
 
-### P20.13t2b `[ ]` A1: the literal trie's goto lemma, `c_goto`, `cCap_goto`, `compilePattern_goto`, `cAltIter_goto` (split from P20.13t2)
+### P20.13t2b `[x]` A1: the literal trie's goto lemma, `c_goto`, `cCap_goto`, `compilePattern_goto`, `cAltIter_goto` (split from P20.13t2)
 
 - Split from P20.13t2 in session 361 (Phase 13 rule 7). Depends on: P20.13t2a, P20.13n (`LiteralTrie.compile_sub`). The theorems `Compiler.c_goto`, `Compiler.cCap_goto`, `Compiler.compilePattern_goto`, `Compiler.cAltIter_goto` of P20.13t2's blocks, exactly as printed there.
 - **How.** PROGRESS.md session 361's route: (1) `LiteralTrie.compile` as a copy of `compile_sub` with a union-alternates shape invariant (in `LiteralTrie.lean`); (2) `c_goto` by the induction of `c_hir` from the fragment lemmas of P20.13t2a; (3) `cCap_goto`, `compilePattern_goto`; (4) `cAltIter_goto` from `cAltIter_goto_gen`, with the case where the end is an old match state (the patch is then a no-op): the printed `hit` does not say the end is in range.
