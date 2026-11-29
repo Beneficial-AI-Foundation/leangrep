@@ -5983,3 +5983,34 @@ theorem startBuilder_universal (nfa : NFA) (st1 st2 : Start) (hwf : nfa.WF)
 #print axioms startBuilder_universal
 
 end Leangrep.RegexAutomata.Util.Determinize
+
+/-! ## P20.17f: the byte classes: bytes of one class give equivalent states, and `Rep` crosses them (session 346)
+
+`next_unit_congr`: `next` reads its unit only through `isByte`, `isEoi`, `isWordByte` and `matchesUnit`, so two units
+that agree on those give one result (`next_eoi`: every payload of the end of input). -/
+namespace Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+open Leangrep.RegexSyntax.Hir (LookSet)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+
+/-- `next` reads its unit only through `isByte`, `isEoi`, `isWordByte` and `matchesUnit`. -/
+theorem next_unit_congr (nfa : NFA) (kind : MatchKind) (sparses : SparseSets) (stack : Stack) (S : State)
+    (E : StateBuilderEmpty) (u u' : Alphabet.Unit) (h1 : ∀ b, u.isByte b = u'.isByte b)
+    (h2 : u.isEoi = u'.isEoi) (h3 : u.isWordByte = u'.isWordByte)
+    (h4 : ∀ t : Leangrep.RegexAutomata.Nfa.Thompson.Transition, t.matchesUnit u = t.matchesUnit u')
+    (h5 : ∀ t : Leangrep.RegexAutomata.Nfa.Thompson.SparseTransitions, t.matchesUnit u = t.matchesUnit u') :
+    next nfa kind sparses stack S u E = next nfa kind sparses stack S u' E := by
+  simp only [next, h1, h2, h3, h4, h5]
+
+theorem next_eoi (nfa : NFA) (kind : MatchKind) (S : State) (n : UInt16) :
+    succState nfa kind S (.eoi n) = succState nfa kind S (.eoi 0) := by
+  unfold succState
+  rw [next_unit_congr nfa kind _ _ S _ (.eoi n) (.eoi 0) (fun b => rfl) rfl rfl (fun t => rfl) (fun t => rfl)]
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.next_eoi' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms next_eoi
+
+end Leangrep.RegexAutomata.Util.Determinize

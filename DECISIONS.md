@@ -3149,7 +3149,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-61.
+the answer.` Numbering continues from Q-62.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -3185,6 +3185,7 @@ the answer.` Numbering continues from Q-61.
 - **Q-58 (PR-43; PLAN.md P20.17c).** `next_rep` is false as printed with A-47's `Rep`, for a state that holds the prefix loop state after a recorded match (PR-43). Take option N1 (recommended: a last field `noprefix` of `Rep`: with an unanchored prefix and `mat.isSome`, `nfa.prefixState ∉ recomp nfa S (unitAt input.haystack k)`), option N2 (a hypothesis on `next_rep` only), or another form?
 - **Q-59 (PR-44; PLAN.md P20.17c15).** `behindLook_sound` is false as printed for an NFA whose `lookSetAny` does not summarize its look states, and `epsStep_agree` is unprovable without a bound on the NFA's size (PR-44). Take option A (recommended: `(hsum : nfa.LookSummary)` in `behindLook_sound` and `(hsz : nfa.states.size ≤ StateID.LIMIT)` in `epsStep_agree`), option B (a hypothesis on the Unicode half-start look states only for `behindLook_sound`, `hsz` as in A), or another form?
 - **Q-60 (PR-45; PLAN.md P20.17e2, P20.17e3).** `start_look` and `startBuilder_rep` are false as printed for an input whose start is past the haystack's end, because `Input.Valid` has no `start ≤ end` (PR-45). Take option A (recommended: `(hse : input.start ≤ input.end)` in both statements; the port returns at `isDone` before any start state, so P20.18 supplies it) or option B (add `start ≤ end` to `Input.Valid`, which every proved theorem that takes `hv` would then get; not recommended), or another form?
+- **Q-61 (PR-46; PLAN.md P20.17f, P20.17f3).** `next_scratch` is false as printed for an NFA of more than `StateID.LIMIT` states because it has no `hsz` while `succState`'s fresh `SparseSets.new nfa.states.size` is then the empty default set (PR-46). Take option A (recommended: `(hsz : nfa.states.size ≤ StateID.LIMIT)` after `hwf`, as `next_ok` has it; P20.18's users get it from P20.17d's `compile_*`) or another form? P20.17f3 (`next_scratch`) waits for the answer.
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
@@ -4773,3 +4774,20 @@ initial states (no start state added); span `⟨2,2⟩`: `isDone = false`, `ok (
   cover the searches' early return), and every later proof would have to supply it. Not recommended.
 
 Until Q-60 is answered P20.17e2 (`start_look`) and P20.17e3 (`startBuilder_rep`) wait. Found by session 345 (P20.17e2); the route for `start_look` of PROGRESS.md session 344 stands (it needs only `input.start ≤ input.haystack.size` from `hse`).
+
+### PR-46 P20.17f's `next_scratch` is false for an NFA of more than `StateID.LIMIT` states: no `hsz` (2026-11-29, session 346, status: proposed, Q-61)
+
+**What is false.** `next_scratch` (PLAN.md P20.17f): `(next nfa kind sparses stack S u StateBuilderEmpty.new).1.toState = succState nfa kind S u` under `hwf`, `hS`, `hs1 : sparses.set1.Wf nfa.states.size`, `hs2`, `hstack`, with no bound on `nfa.states.size`. `next_ok`, in the same block, has `hsz`; `next_scratch` does not (the hypothesis ledger of P20.17f says `hwf`, `hsz`, `hsum` are "as in P20.17e").
+
+**Counterexample** (argued, not run: the NFA is too big to build; as PR-36 Finding 1, whose two facts were run: `.lake/p20/P20.15/Evidence1.out` prints the `PANIC … sparse set capacity cannot exceed 2147483647` and capacity `0` for `SparseSet.new (StateID.LIMIT + 1)`, and the `PANIC … 0 exceeds capacity of 0` for an `add` on the default set).
+Take a well-formed NFA of more than `StateID.LIMIT` states (e.g. `Array.replicate 2147483648` states with a byte-range state among them), `S` a `State.Ok` state holding that byte-range state, any `u` that it matches, `sparses` two real valid sets of that capacity (`Wf` has no bound: `dense.size = sparse.size = cap`), `stack` empty.
+- `succState nfa kind S u` is `next` with `SparseSets.new nfa.states.size`: `SparseSet.resize` panics above the limit and returns the default set (empty arrays), so both sets have capacity 0; `set1.insert nfaId` finds the ID absent, then `add` with `0 < 0` false panics and gives the default set again; `set1` stays empty, so `next` steps nothing and the state it makes has no NFA states.
+- `next` with `sparses` (real sets of that capacity) inserts the state's IDs and steps the byte range: the new state holds the range's target. The two states differ, so the equation is false.
+
+**Why.** `NFA.WF` (`LeangrepProofs/RegexAutomata/Nfa/Thompson/Nfa.lean:35`) has no bound on `nfa.states.size`; the compiler stops above it (`tooManyStates`, PR-35), so no NFA the port builds has more states. Every lemma on `epsilonClosure`, `closureFold` and `headOf` (`epsilonClosure_congr`, `closureFold_congr`, `headOf_spec`, `next_head`) takes `hsz` for the same reason.
+
+**Options.**
+- **A (recommended): `(hsz : nfa.states.size ≤ StateID.LIMIT)` after `hwf` in `next_scratch`.** Typechecked (`.lake/p20/P20.17f/OptA.lean`, `OptA.out`: only `declaration uses sorry`). Where the users get it: as for `next_ok`, `hsz` comes from P20.17d's `compile_*` (a compiled NFA has at most `StateID.LIMIT` states), through the users of `Cache.Ok` (P20.17g, P20.17h). What changes: one binder in P20.17f's printed block (and in P20.17f3's), nothing in the port.
+- **B: another form** (e.g. a `nfa.states.size ≤ StateID.LIMIT` clause inside `hs1`; not recommended: `SparseSet.Wf` is used by every sparse-set lemma).
+
+Until Q-61 is answered P20.17f3 (`next_scratch`) waits; P20.17f2 (`next_ok`), P20.17f4 (`next_class`) and P20.17f5 (`rep_equiv`) do not use it. Found by session 346 (P20.17f).
