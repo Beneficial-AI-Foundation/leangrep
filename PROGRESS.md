@@ -20373,3 +20373,19 @@ Next: P20.17c13 (PLAN.md order); P20.17h, P20.17d and P20.18 wait as before; Q-5
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17c14 (PLAN.md order); P20.17h, P20.17d and P20.18 wait as before; Q-58 (PR-43) waits for the user.
+
+## Session 342: 2026-11-29: P20.17c14: A6: `recomp_last`: the loop state stays last when `recomp` re-closes the state (split from P20.17c)
+
+- **Started from** commit `b3812a66f037c6f417c7ea548684c4d333fbd6e3`.
+- **Proved** (`LeangrepProofs/RegexAutomata/Util/Determinize.lean`, appended after `nextTail_last`, in a new section with the task's `namespace`/`open` lines): `recomp_last` exactly as printed (`verify-printed.py`: ok, 1 piece), with the axiom guard `[propext, Classical.choice, Quot.sound]`. No `PRIMARY_SPEC`; `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs` still prints 9 lines. No lean-regex file is followed (no citation).
+- **Helpers:** `lookAfter_mono` (`lookAfter` only inserts), `epsStepL_mono` (a bigger look set takes every step a smaller one takes), `Blocks.closed` (blocks from a closed set are closed), `epsReachL_mem` (a chain from a member of a closed set stays in it), `closureFold_inv` (the closure fold keeps the set valid and the stack empty), `closure_member_noop` (the closure of a member inserts nothing), `closureFold_noop` (a fold over members changes nothing), `recomp_eq_fold` (the ids of a `State.Ok` state are below the state count and have no duplicate, and `recomp` is the closure fold over `S.decode.ids` when it re-closes: the preamble of `recomp_blocks`), `getLast?_mid`.
+- **How it goes.** `recomp_blocks` gives the two cases. First two branches: `recomp` is the ids, `getLast?_mid`. Third: `recomp_eq_fold`, then the fold over `A ++ su :: X` is the fold over `X` from the closure of `su` on the set `r1` that the fold over `A` leaves (`List.foldl_append`). `r1` has no prefix state (`Blocks.noprefix` on `A`, whose states are neither `su` nor `p`: `Nodup` of the ids); `epsilonClosure_last` (the same hypotheses as `lastQ_step`) gives the members of the closure of `su` as `... ++ [p]`. `closureFold_blocks_list` on `A ++ [su]` makes that set `Blocks`, closed (`Blocks.closed`) under `lookAfter`'s steps and holding `su` (`Blocks.root_mem`); each `x ∈ X` is reached from `su` under `S.lookHave`, whose steps `lookAfter` takes too (`epsStepL_mono`, `lookAfter_mono`), so `x` is a member (`epsReachL_mem`), and `closureFold_noop` leaves the members, so `p` stays last.
+- **Run first** (`.lake/p20/P20.17c14/runfirst.txt`, before any proof): `regex-spec: 174 passed, 0 failed, 0 skipped`, exit 0 (the suite prints only the summary: 0 failed means `Determinize.recomp_last` passed).
+- **Port definitions changed:** none.
+- **Counts before and after** (`four-counts.txt`; all four exits 0): `lake build` 475 jobs; `lake test` 76 summary lines, 733,047 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. Same as before.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`).
+- **PORT_MAP.md:** a clause on the `util/determinize/` row naming `recomp_last`; status unchanged.
+- **Evidence:** `.lake/p20/P20.17c14/`: `runfirst.txt`, `four-*`, `four.sh`, `Scratch.lean` (the working proof).
+- Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17c15 (PLAN.md order); P20.17h, P20.17d and P20.18 wait as before; Q-58 (PR-43) waits for the user.

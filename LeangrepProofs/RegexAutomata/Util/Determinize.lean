@@ -5230,3 +5230,211 @@ theorem nextTail_last (nfa : NFA) (kind : MatchKind) (b : UInt8) (s1 s2 : Sparse
 #print axioms nextTail_last
 
 end Leangrep.RegexAutomata.Util.Determinize
+namespace Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+open Leangrep.RegexSyntax.Hir (LookSet)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+
+/-! ## `recomp_last` (P20.17c14): the loop state stays last when `recomp` re-closes the state -/
+
+/-- `lookAfter` only inserts into the state's `lookHave`. -/
+theorem lookAfter_mono (nfa : NFA) (S : State) (u : Alphabet.Unit) (l : RegexSyntax.Hir.Look)
+    (h : S.lookHave.contains l = true) : (lookAfter nfa S u).contains l = true := by
+  unfold lookAfter
+  simp only [Id.run, pure, contains_ite_id, contains_insert_dec, h, Bool.true_or, ite_self]
+
+/-- A bigger look set takes every step a smaller one takes. -/
+theorem epsStepL_mono {nfa : NFA} {lh lh' : LookSet} (hm : ∀ l, lh.contains l = true → lh'.contains l = true)
+    {a b : StateID} (h : nfa.EpsStepL lh a b) : nfa.EpsStepL lh' a b := by
+  cases hs : nfa.state a <;> simp only [NFA.EpsStepL, hs] at h ⊢ <;>
+    first | exact h | exact ⟨hm _ h.1, h.2⟩
+
+theorem Blocks.closed {nfa : NFA} {lh : LookSet} {rs V0 W : List StateID} (h : Blocks nfa lh rs V0 W) :
+    (∀ x ∈ V0, ∀ y, nfa.EpsStepL lh x y → y ∈ V0) → ∀ x ∈ W, ∀ y, nfa.EpsStepL lh x y → y ∈ W := by
+  induction h with
+  | nil V => intro hc; exact hc
+  | cons r rs V new W hnew hcl t ih =>
+    intro hc
+    refine ih ?_
+    intro x hx y hy
+    rcases List.mem_append.mp hx with hx | hx
+    · exact List.mem_append_left _ (hc x hx y hy)
+    · exact hcl x hx y hy
+
+/-- A chain from a member of a closed set stays in it. -/
+theorem epsReachL_mem {nfa : NFA} {lh : LookSet} {S : StateID → Prop} {W : List StateID} {a x : StateID}
+    (h : nfa.EpsReachL lh S a x) (hc : ∀ y ∈ W, ∀ z, nfa.EpsStepL lh y z → z ∈ W) (ha : a ∈ W) : x ∈ W := by
+  induction h with
+  | refl a _ => exact ha
+  | step a b c _ hst _ ih => exact ih (hc a ha b hst)
+
+theorem closureFold_inv (nfa : NFA) (lookHave : LookSet) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) :
+    ∀ (l : List StateID) (stack : Stack) (set : SparseSet), set.Wf nfa.states.size → stack.items = #[] →
+    (∀ x ∈ l, x.asUsize < nfa.states.size) →
+    (l.foldl (fun (p : Stack × SparseSet) id => epsilonClosure nfa id lookHave p.1 p.2) (stack, set)).2.Wf
+        nfa.states.size ∧
+      (l.foldl (fun (p : Stack × SparseSet) id => epsilonClosure nfa id lookHave p.1 p.2) (stack, set)).1.items
+        = #[] := by
+  intro l
+  induction l with
+  | nil => intro stack set h1 h2 _; exact ⟨h1, h2⟩
+  | cons x l ih =>
+    intro stack set h1 h2 h3
+    obtain ⟨a1, a2, _⟩ := epsilonClosure_spec nfa lookHave stack set x hwf hsz h1 h2 (h3 x (by simp))
+    exact ih _ _ a1 a2 (fun y hy => h3 y (by simp [hy]))
+
+/-- The closure of a member inserts nothing. -/
+theorem closure_member_noop (nfa : NFA) (lookHave : LookSet) (stack : Stack) (set : SparseSet) (sid : StateID)
+    (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hset : set.Wf nfa.states.size)
+    (hstack : stack.items = #[]) (hsid : sid.asUsize < nfa.states.size) (hmem : sid ∈ SparseSet.members set) :
+    SparseSet.members (epsilonClosure nfa sid lookHave stack set).2 = SparseSet.members set ∧
+      (epsilonClosure nfa sid lookHave stack set).2.Wf nfa.states.size ∧
+      (epsilonClosure nfa sid lookHave stack set).1.items = #[] := by
+  obtain ⟨a1, a2, new, hm, hr, _⟩ := epsilonClosure_spec nfa lookHave stack set sid hwf hsz hset hstack hsid
+  have hn : new = [] := by
+    apply List.eq_nil_iff_forall_not_mem.mpr
+    intro r hr'
+    have := (hr r).mp hr'
+    cases this with
+    | refl _ ha => exact ha hmem
+    | step _ _ _ ha _ _ => exact ha hmem
+  rw [hm, hn, List.append_nil]
+  exact ⟨rfl, a1, a2⟩
+
+theorem closureFold_noop (nfa : NFA) (lookHave : LookSet) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) :
+    ∀ (X : List StateID) (stack : Stack) (set : SparseSet), set.Wf nfa.states.size → stack.items = #[] →
+    (∀ x ∈ X, x ∈ SparseSet.members set ∧ x.asUsize < nfa.states.size) →
+    SparseSet.members
+      (X.foldl (fun (p : Stack × SparseSet) id => epsilonClosure nfa id lookHave p.1 p.2) (stack, set)).2 =
+      SparseSet.members set := by
+  intro X
+  induction X with
+  | nil => intro _ _ _ _ _; rfl
+  | cons x X ih =>
+    intro stack set h1 h2 h3
+    obtain ⟨hm, a1, a2⟩ := closure_member_noop nfa lookHave stack set x hwf hsz h1 h2 (h3 x (by simp)).2
+      (h3 x (by simp)).1
+    simp only [List.foldl_cons]
+    rw [ih _ _ a1 a2 (fun y hy => by rw [hm]; exact h3 y (by simp [hy])), hm]
+
+
+/-- The ids of a good state, and `recomp` as the fold of closures when it re-closes. -/
+theorem recomp_eq_fold (nfa : NFA) (S : State) (u : Alphabet.Unit) (hsz : nfa.states.size ≤ StateID.LIMIT)
+    (hS : S.Ok nfa) :
+    S.decode.ids.Nodup ∧ (∀ x ∈ S.decode.ids, x.asUsize < nfa.states.size) ∧
+      (S.lookNeed.isEmpty = false →
+        ((lookAfter nfa S u).subtract S.lookHave |>.intersect S.lookNeed).isEmpty = false →
+        recomp nfa S u = SparseSet.members
+          ((S.decode.ids.foldl (fun (p : Stack × SparseSet) id => epsilonClosure nfa id (lookAfter nfa S u) p.1 p.2)
+            ({}, SparseSet.new nfa.states.size)).2)) := by
+  have hnew := (SparseSet.resize_wf ({ len := 0, dense := #[], sparse := #[] } : SparseSet) nfa.states.size hsz)
+  have hN : (SparseSet.new nfa.states.size).Wf nfa.states.size := hnew.1
+  have hNm : SparseSet.members (SparseSet.new nfa.states.size) = [] := hnew.2
+  obtain ⟨b, ids, hb1, hb2, hb3, hb4, hb5, hb6, hb7⟩ := hS
+  have hdec : S.iterNfaStateIds.toList = ids := by
+    have := State.decode_ids_addNfaStateIds b ids hb1 hb2 (fun x hx => Nat.lt_of_lt_of_le (hb3 x hx) hsz)
+    rw [← hb6] at this
+    exact this
+  have hdec' : S.decode.ids = ids := hdec
+  rw [hdec']
+  refine ⟨hb4, hb3, fun h1 h2 => ?_⟩
+  have hI := insertFold_members nfa.states.size hsz ids (SparseSet.new nfa.states.size) hN hb4 hb3
+    (by rw [hNm]; simp)
+  rw [hNm, List.nil_append] at hI
+  have hI' : (S.iterNfaStateIds.foldl (fun s x => (s.insert x).1) (SparseSet.new nfa.states.size)) =
+      ids.foldl (fun s x => (s.insert x).1) (SparseSet.new nfa.states.size) := by
+    rw [← hdec, Array.foldl_toList]
+  rw [← hI'] at hI
+  obtain ⟨hIw, hIm⟩ := hI
+  unfold recomp
+  simp only [h1, Bool.false_eq_true, ite_false, h2]
+  rw [← Array.foldl_toList, SparseSet.iter_toList _ _ hIw, hIm]
+
+/-- The ids split at the unanchored start. -/
+theorem getLast?_mid {α : Type} (A X : List α) (s p : α) (hX : X.getLast? = some p) :
+    (A ++ s :: X).getLast? = some p := by
+  obtain ⟨L0, hL⟩ := List.getLast?_eq_some_iff.mp hX
+  exact List.getLast?_eq_some_iff.mpr ⟨A ++ s :: L0, by rw [hL]; simp⟩
+
+theorem recomp_last (nfa : NFA) (S : State) (u : Alphabet.Unit) (A X : List StateID) (hwf : nfa.WF)
+    (hsz : nfa.states.size ≤ StateID.LIMIT) (hS : S.Ok nfa) (hpre : nfa.PrefixShape)
+    (hne : nfa.startAnchored ≠ nfa.startUnanchored)
+    (hids : S.decode.ids = A ++ nfa.startUnanchored :: X) (hX : X.getLast? = some nfa.prefixState)
+    (hreach : ∀ x ∈ X, nfa.EpsReachL S.lookHave (fun _ => False) nfa.startUnanchored x) :
+    (recomp nfa S u).getLast? = some nfa.prefixState := by
+  obtain ⟨hnd, hlt, hfold⟩ := recomp_eq_fold nfa S u hsz hS
+  obtain ⟨_, _, _, hcase⟩ := recomp_blocks nfa S u hwf hsz hS
+  rcases hcase with ⟨he, _⟩ | ⟨h1, h2, _⟩
+  · rw [he, hids]; exact getLast?_mid A X _ _ hX
+  rw [hfold h1 h2, hids]
+  rw [hids] at hnd hlt
+  obtain ⟨hsu, hpst, hap, hpsu, hrest⟩ := hpre hne
+  have hpe : (nfa.state nfa.prefixState).isEpsilon = false := by
+    rw [hpst]; rfl
+  have hpp : nfa.isPrefixState nfa.prefixState = true := by
+    cases h : nfa.isPrefixState nfa.prefixState
+    · exact absurd rfl ((isPrefixState_false_iff nfa _ hne).mp h).2
+    · rfl
+  have hsp : nfa.isPrefixState nfa.startUnanchored = true := by
+    cases h : nfa.isPrefixState nfa.startUnanchored
+    · exact absurd rfl ((isPrefixState_false_iff nfa _ hne).mp h).1
+    · rfl
+  have ha0 : nfa.isPrefixState nfa.startAnchored = false :=
+    (isPrefixState_false_iff nfa _ hne).mpr ⟨hne, hap⟩
+  have hnd' := List.nodup_append.mp hnd
+  obtain ⟨L0, hL⟩ := List.getLast?_eq_some_iff.mp hX
+  have hpX : nfa.prefixState ∈ X := by rw [hL]; simp
+  have hAlt : ∀ x ∈ A, x.asUsize < nfa.states.size := fun x hx => hlt x (List.mem_append_left _ hx)
+  have hApre : ∀ x ∈ A, nfa.isPrefixState x = false := by
+    intro x hx
+    rw [isPrefixState_false_iff nfa x hne]
+    exact ⟨fun h => hnd'.2.2 x hx _ (by simp) h, fun h => hnd'.2.2 x hx _ (List.mem_cons_of_mem _ hpX) h⟩
+  have hnew := (SparseSet.resize_wf ({ len := 0, dense := #[], sparse := #[] } : SparseSet) nfa.states.size hsz)
+  have hN : (SparseSet.new nfa.states.size).Wf nfa.states.size := hnew.1
+  have hNm : SparseSet.members (SparseSet.new nfa.states.size) = [] := hnew.2
+  generalize hlh : lookAfter nfa S u = lh at *
+  obtain ⟨r1, hr1⟩ : ∃ r1, r1 = A.foldl (fun (p : Stack × SparseSet) id => epsilonClosure nfa id lh p.1 p.2)
+    ({}, SparseSet.new nfa.states.size) := ⟨_, rfl⟩
+  obtain ⟨w1, k1⟩ := closureFold_inv nfa lh hwf hsz A {} (SparseSet.new nfa.states.size) hN rfl hAlt
+  have hb1 := closureFold_blocks_list nfa lh hwf hsz A {} (SparseSet.new nfa.states.size) hN rfl hAlt
+  rw [hNm, ← hr1] at hb1
+  rw [← hr1] at w1 k1
+  have hnp1 : ∀ x ∈ SparseSet.members r1.2, nfa.isPrefixState x = false :=
+    hb1.noprefix hwf hpre hne (by nofun) (fun r hr => ⟨hAlt r hr, hApre r hr⟩)
+  have hsl : nfa.startUnanchored.asUsize < nfa.states.size := hwf.unanchored_lt
+  have hsl' : (A ++ [nfa.startUnanchored]).foldl (fun (p : Stack × SparseSet) id => epsilonClosure nfa id lh p.1 p.2)
+      ({}, SparseSet.new nfa.states.size) = epsilonClosure nfa nfa.startUnanchored lh r1.1 r1.2 := by
+    rw [List.foldl_append, ← hr1]; rfl
+  have hb2 := closureFold_blocks_list nfa lh hwf hsz (A ++ [nfa.startUnanchored]) {} (SparseSet.new nfa.states.size)
+    hN rfl (fun x hx => by
+      rcases List.mem_append.mp hx with hx | hx
+      · exact hAlt x hx
+      · rw [List.mem_singleton.mp hx]; exact hsl)
+  rw [hNm, hsl'] at hb2
+  obtain ⟨X', hX', hXr⟩ := epsilonClosure_last nfa lh r1.1 r1.2 nfa.startUnanchored nfa.startAnchored nfa.prefixState
+    hwf hsz w1 k1 hsl hsu hpe (fun h => by have := hnp1 _ h; rw [hsp] at this; cases this)
+    (fun h => by have := hnp1 _ h; rw [hpp] at this; cases this)
+    (fun y hy hyp => by
+      have := prefix_avoid nfa lh _ _ y hwf hpre hne hwf.anchored_lt ha0 hy
+      rw [hyp, hpp] at this; cases this)
+  obtain ⟨w2, k2, _⟩ := epsilonClosure_spec nfa lh r1.1 r1.2 nfa.startUnanchored hwf hsz w1 k1 hsl
+  have hcl2 := hb2.closed (by nofun)
+  have hsu2 : nfa.startUnanchored ∈ SparseSet.members (epsilonClosure nfa nfa.startUnanchored lh r1.1 r1.2).2 :=
+    hb2.root_mem _ (by simp)
+  have hfold' : (A ++ nfa.startUnanchored :: X).foldl (fun (p : Stack × SparseSet) id => epsilonClosure nfa id lh p.1 p.2)
+      ({}, SparseSet.new nfa.states.size) =
+      X.foldl (fun (p : Stack × SparseSet) id => epsilonClosure nfa id lh p.1 p.2)
+        (epsilonClosure nfa nfa.startUnanchored lh r1.1 r1.2) := by
+    rw [← hsl', ← List.foldl_append]; simp
+  rw [hfold', closureFold_noop nfa lh hwf hsz X _ _ w2 k2]
+  · rw [hX']; exact List.getLast?_eq_some_iff.mpr ⟨_, rfl⟩
+  · intro x hx
+    refine ⟨epsReachL_mem (hreach x hx) (fun y hy z hz => hcl2 y hy z (epsStepL_mono (fun l hl => by rw [← hlh]; exact lookAfter_mono nfa S u l hl) hz)) hsu2,
+      hlt x (by simp [hx])⟩
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.recomp_last' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms recomp_last
+
+end Leangrep.RegexAutomata.Util.Determinize
