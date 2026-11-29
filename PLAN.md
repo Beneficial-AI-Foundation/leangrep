@@ -23553,7 +23553,7 @@ index 3f1d6d2..879b19b 100644
 - **Evidence**: The statements were typechecked with `.lake/p20/P20.13/mkstmts.py` (it extracts every ```lean block of P20.13b to P20.13t from this file in order, dedents it, wraps it in the module's imports, `namespace` and `open` lines, and writes `.lake/p20/P20.13/Stmts.lean`; `lake env lean` on it prints only `declaration uses 'sorry'` warnings: `Stmts.out`).
 - Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard (a definition or structure printed above is in its module as printed: `verify-printed.py`); the four commands pass.
 
-### P20.13t `[ ]` A1: `compileStarts`: the prefix, the patterns, the start states
+### P20.13t `[~]` A1: `compileStarts`: the prefix, the patterns, the start states
 
 - Split from P20.13 (its item 3) in session 287. Depends on: P20.13g, P20.13r, P20.13s, P20.3 (`props_sound`).
 - **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
@@ -23620,6 +23620,125 @@ index 3f1d6d2..879b19b 100644
 - **Run first**: `lake test -- regex-spec`: `compileStarts_spec/closed` (4,979 checks, floor 4,730); `compileStarts_spec/anchored` (67,972 checks, floor 64,500); `compileStarts_spec/unanchored` (67,972 checks, floor 64,500); `compileStarts_spec/patterns` (67,972 checks, floor 64,500); `compileStarts_spec/starts` (56,895 checks, floor 54,000); `compileStarts_patterns` (4,979 checks, floor 4,730: session 352, A-48; the same corpus as `compileStarts_size`, 95% of its count rounded down: the count of start patterns and the index of the last one against `PatternID.LIMIT` (`PatternID.new` succeeds), trivially true of the corpus: the real bound is `Builder.startPattern`'s check, not run); `compileStarts_size` (4,979 checks, floor 4,730: session 323; the builder's size and the index of its last state against `StateID.LIMIT`, trivially true of the corpus: the real bound is `Builder.add`'s check, not run). Each count is of the decidable form of the statement (`Tests/RegexSpec.lean`, section `builderChecks`: `breach` mirrors `Builder.Step`; a fragment is run from a fresh builder, a `fail` sink is patched after its `end`, and the positions the sink is reached at are compared with `matchEndsB`); `0 wrong` was seen in session 287. Positions run from the window start to one past the end of the haystack, except for HIRs with a look-around (the look-around of the port reads the byte at the position: a panic past the end); the states of every fragment are also checked sorted (`sparseSortedB`: the `SparseSorted` half of `CompiledS`). `lake test -- regex-spec` took 36 to 45 s with its build after these checks (25 s before).
 - **Evidence**: The statements were typechecked with `.lake/p20/P20.13/mkstmts.py` (it extracts every ```lean block of P20.13b to P20.13t from this file in order, dedents it, wraps it in the module's imports, `namespace` and `open` lines, and writes `.lake/p20/P20.13/Stmts.lean`; `lake env lean` on it prints only `declaration uses 'sorry'` warnings: `Stmts.out`).
 - Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard (a definition or structure printed above is in its module as printed: `verify-printed.py`); the four commands pass.
+- Session 360: split (Phase 13 rule 7) into P20.13t1 (`Builder.addSpec_size`, done), P20.13t2 (the goto-chain invariant), P20.13t3 (`compileStarts_spec`) and P20.13t4 (`compileStarts_size`, `compileStarts_patterns`: waits for Q-62), below; P20.13t is done when all four are.
+
+### P20.13t1 `[x]` A1: `Builder.addSpec_size` (split from P20.13t)
+
+- Split from P20.13t in session 360 (Phase 13 rule 7). The theorem `Builder.addSpec_size` of P20.13t's statement block, exactly as printed there, at the end of `Builder.lean`, with the helper `StateID.new_le` (a success of `StateID.new n` gives `n + 1 ≤ StateID.LIMIT`) printed just above it in the module.
+- Done when: `Builder.addSpec_size` compiles as printed with an axiom guard (`verify-printed.py PLAN.md P20.13t` finds it once; the other blocks of P20.13t are missing until P20.13t3 and P20.13t4); the four commands pass.
+- Session 360: done.
+
+### P20.13t2 `[ ]` A1: the goto-chain invariant `Builder.GotoFrag`, for `c`, `cCap`, the unanchored prefix, `compilePattern` and `cAltIter` (split from P20.13t)
+
+- Split from P20.13t in session 360 (Phase 13 rule 7). Depends on: P20.13b to P20.13o (every compiler function and its `Frag`), P20.13r1 to P20.13r3 (`compilePattern`, `Builder.Accepting`), P20.13s (`cAltIter_accepting`). P20.13t3 depends on it.
+- **What it says, and why it is a task.** `compileStarts_spec`'s `Builder.GotoEnds` conjunct (needed by `build_shape` and `build_spec`, P20.13p and P20.13q): every chain of `goto` states ends. `goto` states are `empty` states and unions of exactly one alternate. Nothing proved so far speaks of them: `Builder.Frag`, `Builder.Compiled`, `Builder.Accepting` carry only where edges go (`closed`) and what is accepted (`sem`), and a cycle of `goto` states is invisible to `Accepts` (a cycle adds no path to a match), so the languages cannot give it. It is true (`gotoEndsB`, `compileStarts_spec/closed`) because of how the compiler builds loops: a loop-back edge (`cAtLeast`, `cBounded`, `cZeroOrOne`) lands on a union that has two alternates in the final array, and every other edge goes forward or leaves the fragment; but a union has one alternate between its two patches, so the invariant has to be stated for the array with the fragment's `end` already patched: `Builder.GotoFrag sts r lo hi` says that for **every** `t` outside the range the chains of `goto` states of `patchAt sts r.end t` end inside the range or leave it (`Builder.GotoEndsIn`). That form composes (the two ranges of `Frag.append`, a loop's union, `cAltIter`'s `end`) and a fragment's `end`, which leads to `t`, is what leaves. Phase-wide fact: it reads only the states of the range (`goto` of a state of the range, and that the successor is outside), so it survives later growth of the array. `Builder.GotoEnds_of_ends` is the bridge to `compileStarts_spec`'s conjunct: the whole range `0 ≤ u < size` with `Builder.Closed` (the chain cannot leave a range that holds every state). Checked by decidable form: `gotoEndsInB`, in the `regex-spec` check `Compiler.c_goto` of `Tests/RegexSpec.lean` (`buildChecks`; session 360), which has teeth (a cycle of `empty` states or of one-alternate unions fails it; checked in `.lake/p20/P20.13t/Teeth.lean`).
+- **Statement**, `Builder.GotoPathIn`, `Builder.GotoEndsIn`, `Builder.GotoFrag` and `Builder.GotoEnds_of_ends` at the end of `LeangrepProofs/RegexAutomata/Nfa/Thompson/Builder.lean`, the other five theorems at the end of `Compiler.lean` (every block is pasted as printed, after removing the list indentation; typechecked in `.lake/p20/P20.13t/StmtsT2.lean`, `StmtsT2.out`: only `declaration uses sorry`):
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Nfa.Thompson
+  open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+  open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+  ```
+  ```lean
+  /-- `x` reaches `z` through `goto` states that all lie in `P` (every state of the path but `z` has a `goto`,
+  and `z` is in `P` too): the path of `Builder.GotoPath` kept inside a region. -/
+  inductive Builder.GotoPathIn (sts : Array Builder.State) (P : StateID → Prop) : StateID → StateID → Prop
+    | refl (x : StateID) (hx : P x) : Builder.GotoPathIn sts P x x
+    | step (x y z : StateID) (hx : P x) (h : (sts[x.asUsize]?).bind Builder.State.goto = some y)
+        (h2 : Builder.GotoPathIn sts P y z) : Builder.GotoPathIn sts P x z
+  ```
+  ```lean
+  /-- The `goto` chains of the states `lo ≤ u < hi` of `sts` end inside that range or leave it: from every state of
+  the range, a path of `goto` steps through the range reaches a state with no `goto`, or one whose `goto` goes out of
+  the range. (`Builder.GotoEnds` for the whole array is the case `lo = 0`, `hi = sts.size` and `Builder.Closed`:
+  `Builder.GotoEnds_of_ends`.) `goto` is a function, so a state that reaches such an end is on no cycle. -/
+  def Builder.GotoEndsIn (sts : Array Builder.State) (lo hi : Nat) : Prop :=
+    ∀ x : StateID, Builder.InRange lo hi x → ∃ z, Builder.GotoPathIn sts (Builder.InRange lo hi) x z ∧
+      ((sts[z.asUsize]?).bind Builder.State.goto = none ∨
+        ∃ y, (sts[z.asUsize]?).bind Builder.State.goto = some y ∧ ¬ Builder.InRange lo hi y)
+  ```
+  ```lean
+  /-- The `goto` invariant of a fragment `r` that pushed the states `lo ≤ u < hi`: once its `end` is patched to any
+  state `t` outside the range (a later fragment, or the union a loop goes back to), the chains of `goto` states end
+  inside the range or leave it. A one-alternate union is a `goto` state until it is patched again, so this is the
+  form that composes: `Builder.Frag.append`'s two ranges, a loop's union, `cAltIter`'s `end`. -/
+  def Builder.GotoFrag (sts : Array Builder.State) (r : ThompsonRef) (lo hi : Nat) : Prop :=
+    ∀ t : StateID, ¬ Builder.InRange lo hi t → Builder.GotoEndsIn (Builder.patchAt sts r.end t) lo hi
+  ```
+  ```lean
+  /-- A builder whose `goto` chains all end inside the array and whose edges stay in it has `Builder.GotoEnds`: the
+  hypothesis `build_shape` and `build_spec` take (P20.13p, P20.13q), from the chains of the whole array. -/
+  theorem Builder.GotoEnds_of_ends {sts : Array Builder.State} (hcl : Builder.Closed sts)
+      (h : Builder.GotoEndsIn sts 0 sts.size) : Builder.GotoEnds sts := by
+    sorry
+  ```
+  ```lean
+  /-- `c` on a well formed HIR, in a forward builder under a forward configuration: the `goto` invariant of the
+  fragment (the induction of `c_hir`, `c_pre`). -/
+  theorem Compiler.c_goto (comp : Compiler) (hrevc : comp.config.getReverse = false) (expr : Hir) (hwf : expr.WF)
+      {s s' : Builder} {r : ThompsonRef} (hrev : s.reverse = false) (h : comp.c expr s = .ok (r, s')) :
+      Builder.GotoFrag s'.states r s.states.size s'.states.size := by
+    sorry
+  ```
+  ```lean
+  /-- `cCap 0 none e`, the pattern's fragment inside `compilePattern`: the capture arm of `c_goto`. -/
+  theorem Compiler.cCap_goto (comp : Compiler) (e : Hir) (hwf : e.WF) (hrevc : comp.config.getReverse = false)
+      {s s' : Builder} {r : ThompsonRef} (hrev : s.reverse = false) (h : comp.cCap 0 none e s = .ok (r, s')) :
+      Builder.GotoFrag s'.states r s.states.size s'.states.size := by
+    sorry
+  ```
+  ```lean
+  /-- The unanchored prefix `(?s-u:.)*?` (`unanchoredPrefix_compiled`, P20.13g): the same invariant. -/
+  theorem Compiler.unanchoredPrefix_goto (comp : Compiler) {s s' : Builder} {r : ThompsonRef}
+      (hrev : s.reverse = false) (h : comp.cAtLeast (Hir.dot .anyByte) false 0 s = .ok (r, s')) :
+      Builder.GotoFrag s'.states r s.states.size s'.states.size := by
+    sorry
+  ```
+  ```lean
+  /-- A pattern's compilation, whose `end` is a `match` state: the chains of its range end inside it or leave it. -/
+  theorem Compiler.compilePattern_goto (comp : Compiler) (e : Hir) (hwf : e.WF)
+      (hrevc : comp.config.getReverse = false) {s s' : Builder} {r : ThompsonRef} (hrev : s.reverse = false)
+      (hpat : s.patternId = none) (h : comp.compilePattern e s = .ok (r, s')) :
+      Builder.GotoEndsIn s'.states s.states.size s'.states.size := by
+    sorry
+  ```
+  ```lean
+  /-- `cAltIter` over fragments that end at `match` states (the patterns' alternation of `compileStarts`, after a
+  prefix of at least one state): each member's chains end inside its range or leave it, its edges stay in its range
+  or go to `ZERO` (state 0, outside the alternation's range because the prefix is before it), and then the
+  alternation's range, with its `end` patched to any `t` outside it, has the same property: the union has at least
+  two alternates, and the `end` leads out. The hypotheses are `cAltIter_accepting`'s (P20.13s), with the `goto`
+  property in place of the language. -/
+  theorem Compiler.cAltIter_goto (it : Array (BuilderM ThompsonRef))
+      (hit : ∀ (i : Nat) (m : BuilderM ThompsonRef) (a a' : Builder) (ra : ThompsonRef), it[i]? = some m →
+        a.reverse = false → m a = .ok (ra, a') →
+        Builder.GotoEndsIn a'.states a.states.size a'.states.size ∧
+          (∃ pid, a'.states[ra.end.asUsize]? = some (Builder.State.match pid)) ∧
+          Builder.InRange a.states.size a'.states.size ra.start ∧
+          (∀ (u : Nat) (st : Builder.State), a.states.size ≤ u → u < a'.states.size → a'.states[u]? = some st →
+            ∀ n ∈ st.succs, Builder.InRange a.states.size a'.states.size n ∨ n.asUsize = 0) ∧
+          a.states.size ≤ a'.states.size ∧ (∀ u, u < a.states.size → a'.states[u]? = a.states[u]?) ∧
+          a'.reverse = a.reverse)
+      {s s' : Builder} {r : ThompsonRef} (hrev : s.reverse = false) (hlo : 0 < s.states.size)
+      (h : Compiler.cAltIter it s = .ok (r, s')) :
+      Builder.GotoFrag s'.states r s.states.size s'.states.size := by
+    sorry
+  ```
+- **How.** *Session 357's framework is generic in the relation it carries, but only its combinators are* (`Builder.RT P`, `PresBy P`, `PresBy.bind`, `pure`, `forIn_list`, `forIn_array`, `forIn_subarray`, `forIn_range`, in `Builder.lean`): the per-function lemmas (`c_pre`, `cAltSlice_pre`, `LiteralTrie.compile_pre`, `Utf8Compiler.*_pre`) are about `Pres := PresBy PreF` and take `hwf`/`hrevc`, and `GotoFrag` is not a relation between two builders (it depends on the fragment's result `r`), so it is **not** one more relation for it. It is used in two ways. (1) The fragment lemmas are the induction of `c_hir`/`c_pre` (strong induction on `Hir.WF`, `rw [Compiler.c.eq_n]`, one lemma per compiler function in the order of P20.13b to P20.13o), each of them reading the `Frag` the existing lemma gives (`c_hir` for the sub-HIR, with `lm := default`, `hay := ByteArray.empty`, `hs := 0`: `Frag.closed` says every edge of the range goes inside it or to `t`) and adding the goto fact. (2) The two helper loops that push states one kind at a time, `Utf8Compiler` (a `sparse` or `byteRange` state per `add`, plus the fragment's `end` `empty`) and `LiteralTrie.compile` (chunks, the `end` `empty` and one union over chunks), use a new reflexive transitive relation `NoGotoNew s s'` (every state of `s'` beyond `s.states.size` is a `sparse`, `byteRange`, `look`, `captureStart`, `captureEnd` or `fail` state, or the one `empty` the function documents) with `PresBy.bind` and the loop combinators, as `Pres` did for `match` states. Key lemmas (free helpers, in `Builder.lean` unless they name `Compiler`): `GotoPathIn.trans` and `GotoPathIn.mono` (a path in a smaller region is a path in a larger); `GotoEndsIn.mono` (only the range's states matter: as `Frag.mono`); `GotoFrag.append` (as `Frag.append`: chains of range 1 end in range 1 or leave to `r2.start` by `Frag.closed`, then continue in range 2; no edge goes back, so the ranges do not interact); the loop lemma: **a union that has two alternates is not a `goto` state**, and a path that reaches one ends there (`GotoPathIn` extends by one step to a state with no `goto`): in `cAtLeast` (all four shapes), `cBounded`, `cZeroOrOne` every union has two alternates once `r.end` is patched to `t` (the union is the `end`, or it is patched twice inside the function), and the loop-back edge `body.end → union` is the step to such a state; `cAltIter`: `un` has at least two alternates, the members' ends lead to `en`, which leads to `t`; `cCap`: `captureStart` and `captureEnd` are not `goto` states. The leaves: the only `goto` state of `cEmpty`, `cByteClass`, `cUnicodeClass` and `cLiteral`'s pieces in the range is the `end` `empty`, which `patch` points at `t`. `cAltIter_goto` for `match` members: `compilePattern_goto` first (`cCap_goto`, then `addMatch`, whose `match` end the `patch` does not change), then the alternation as above; its extra hypothesis `hlo : 0 < s.states.size` makes `ZERO` (state 0) lie outside the range, so a member's edge to `ZERO` leaves the range. If the proof does not fit one session, split by the lemmas: P20.13t2a (the definitions, `GotoEnds_of_ends`, `GotoPathIn.trans`/`mono`, `GotoFrag.append`, the leaves and `cConcat`), P20.13t2b (repetition and `cAltIter`, `cCap`), P20.13t2c (`Utf8Compiler`, `LiteralTrie`, `c_goto`, `compilePattern_goto`, `cAltIter_goto`, `unanchoredPrefix_goto`), each with its own "done when".
+- **Run first**: `lake test -- regex-spec`: `Compiler.c_goto` (52,680 checks, floor 50,046; session 360, `0 wrong`: for every node of every pattern of the corpus `comp.c`, for every pattern `cCap 0 none`, the unanchored prefix, each pattern's range after `compilePattern`, and `cAltIter` of the patterns after a one-state prefix, `gotoEndsInB` of the fragment's states with its `end` patched to a `fail` sink after the range).
+- Done when: the definitions and the six theorems compile with the printed statements (up to `:= by`), each theorem with an axiom guard (only `propext`, `Classical.choice`, `Quot.sound`); `verify-printed.py` finds the printed blocks in order (the module order is Builder.lean, Compiler.lean); the four commands pass.
+
+### P20.13t3 `[ ]` A1: `compileStarts_spec` (split from P20.13t)
+
+- Split from P20.13t in session 360 (Phase 13 rule 7). Depends on: P20.13t2, P20.13r, P20.13s, P20.13g, P20.3 (`props_sound`). The theorem `Compiler.compileStarts_spec` of P20.13t's statement block, exactly as printed there, at the end of `Compiler.lean`.
+- **How** (P20.13t's "How" above, with the `Builder.GotoEnds` conjunct from P20.13t2). `compileStarts` is `setSizeLimit`, `allAnchored`, the prefix (`cEmpty` when anchored, else `cAtLeast (Hir.dot .anyByte) false 0`), `cAltIter (exprs.map comp.compilePattern)`, `patch prefix.end compiled.start`. Conjuncts: `Closed`, `SparseSorted`, the ranges, `patternId = none`, `startPatterns.size = exprs.size`, the languages of `a`, `u` and the starts, the last disjunct: as P20.13t's "How" says (from `unanchoredPrefix_compiled`, `cAltIter_accepting` with `hit := compilePattern_accepting` for member `i` (induct on the members run so far: `startPatterns.size = i` before member `i`), `props_sound`). **`GotoEnds`**: `Builder.GotoEnds_of_ends` with `Builder.Closed` (the first conjunct) and `Builder.GotoEndsIn b.states 0 b.states.size`; the whole range is the prefix's range `[0, k)` and the alternation's `[k, size)`, `k ≥ 1`. From a state of the prefix: `GotoFrag` of the prefix (`cEmpty`: `GotoFrag` of a single `empty` state; the lazy prefix: `unanchoredPrefix_goto`) with `t := compiled.start` (outside the prefix's range, and the very patch `compileStarts` does) ends in the prefix or leaves to `compiled.start`, which is not a `goto` state (the alternation's union, which has at least two alternates, a member's `captureStart`, or `fail` for no members): the chain ends there. From a state of the alternation: `cAltIter_goto` (`hit` from `compilePattern_goto` and `compilePattern_accepting`'s `Accepting.closed`, `hlo` from `k ≥ 1`) with `t := ZERO` (the patch `patchAt sts en ZERO` is the identity on the placeholder `empty ZERO`) ends in the alternation or leaves to state 0, the prefix's first state, whose chain is the previous case. No `GotoPath`-level argument on ids is needed.
+- Done when: `compileStarts_spec` compiles as printed with an axiom guard; the four commands pass.
+
+### P20.13t4 `[ ]` A1: `compileStarts_size` and `compileStarts_patterns` (split from P20.13t)
+
+- Split from P20.13t in session 360 (Phase 13 rule 7). Depends on: P20.13t1, P20.13r2. The theorems `Compiler.compileStarts_size` and `Compiler.compileStarts_patterns` of P20.13t's statement block, at the end of `Compiler.lean`, as printed there **or, if Q-62 is answered B, as the user's answer prints them** (DECISIONS.md PR-47).
+- Waits for the user's answer to Q-62 (PR-47): as printed they need a proof over every compiler function in both directions.
+- **How.** Under B (`hwf`, `hrevc` and `b0.reverse = false` added): session 357's framework with the size and pattern-count relations. `Builder.RT` and the combinators of `PresBy P` are generic; state `SizeW s s' := s.states.size ≤ StateID.LIMIT → s'.states.size ≤ StateID.LIMIT` and `PatW s s' := s.startPatterns.size ≤ PatternID.LIMIT → s'.startPatterns.size ≤ PatternID.LIMIT`, both reflexive and transitive (`RT`), and each fragment function's lemma is the unfolding of its `_pre` lemma of session 357 with `SizeW`/`PatW` (the `pres` tactic's leaf list gets the new leaves: `Builder.addSpec_size` (P20.13t1) for every adder, `patch_ok` for `patch`, and for `PatW` that every adder, `patch`, `finishPattern` and the fragment functions keep `startPatterns`, which `Pres` already says through `Builder.Pre`; `compileStarts_patterns` needs `PatW` only of `startPattern`, whose `PatternID.new` check is `PatternID.new_eq`'s). `compileStarts`: `setSizeLimit` keeps `states`, the prefix and `cAltIter (exprs.map compilePattern)`, `patch`. A cheaper route for `compileStarts_patterns`: `Builder.Pre` already gives `startPatterns` unchanged across every fragment (`c_pre`, `cCap_pre`), so only `compilePattern`'s `startPattern` and `cAltIter` over the members need an induction on the members run so far.
+- Done when: the two theorems compile with an axiom guard each (as printed, or as the answer to Q-62 prints them); `verify-printed.py` finds them; the four commands pass; then P20.13t's marker becomes `[x]` once P20.13t1 to P20.13t4 are `[x]`.
 
 ### P20.14 `[ ]` A1, the closing task: `compile_spec`
 

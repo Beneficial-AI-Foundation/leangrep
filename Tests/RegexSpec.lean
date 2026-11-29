@@ -998,8 +998,9 @@ def buildNames : Array String := #["compile_eq", "compileStarts_spec/closed", "c
   "compileStarts_spec/unanchored", "compileStarts_spec/patterns", "compileStarts_spec/starts",
   "Builder.build_shape", "Builder.build_spec/wf", "Builder.build_spec/anchored",
   "Builder.build_spec/unanchored", "Builder.build_spec/patterns", "Compiler.compilePattern_accepting",
-  "Compiler.cAltIter_accepting", "compileStarts_size", "compileStarts_patterns", "Compiler.cCap_pre"]
-def buildFloors : Array Nat := #[4730, 4730, 64500, 64500, 64500, 54000, 4730, 4730, 64500, 64500, 64500, 70200, 69300, 4730, 4730, 5600]
+  "Compiler.cAltIter_accepting", "compileStarts_size", "compileStarts_patterns", "Compiler.cCap_pre",
+  "Compiler.c_goto"]
+def buildFloors : Array Nat := #[4730, 4730, 64500, 64500, 64500, 54000, 4730, 4730, 64500, 64500, 64500, 70200, 69300, 4730, 4730, 5600, 50046]
 
 /-- `Builder.GotoEnds` in decidable form. -/
 def gotoEndsB (sts : Array Builder.State) : Bool :=
@@ -1009,6 +1010,17 @@ def gotoEndsB (sts : Array Builder.State) : Bool :=
       match (sts[z]?).bind Builder.State.goto with
       | some n => z := n.asUsize
       | none => return true
+    return false
+
+/-- `Builder.GotoEndsIn` in decidable form: from every state of `lo ≤ u < hi` the chain of `goto` steps inside the
+range reaches a state with no `goto`, or one whose `goto` leaves the range (P20.13t2). -/
+def gotoEndsInB (sts : Array Builder.State) (lo hi : Nat) : Bool :=
+  (List.range (hi - lo)).all fun k => Id.run do
+    let mut z := lo + k
+    for _ in [0:hi - lo + 1] do
+      match (sts[z]?).bind Builder.State.goto with
+      | none => return true
+      | some n => if lo ≤ n.asUsize && n.asUsize < hi then z := n.asUsize else return true
     return false
 
 /-- Is `z` reached from `a` by `goto` steps? -/
@@ -1138,6 +1150,26 @@ def buildChecks (ts : Array Tally) (comp : Compiler) (lm : LookMatcher) (hay : B
         for pid in [0:hirs.size] do
           ts := ts.modify 12 fun t => t.add (sameSet (bMatches b2.states rr pid) (Hir.matchEndsB lm hay hs hirs[pid]! s)) s!"{what} pid={pid} hs={hs} s={s}"
   else ts := ts.modify 12 (·.add false what)
+  -- Compiler.c_goto and its siblings (P20.13t2): `GotoFrag`, the chains of `goto` states of a fragment end inside it
+  -- or leave it (a fragment run from a fresh builder, its `end` patched to a `fail` sink after the range)
+  let gotoFrag (m : BuilderM ThompsonRef) : Bool :=
+    match fragRun m with
+    | some (sts, _, _) => gotoEndsInB sts 0 (sts.size - 1)
+    | none => false
+  for h in hirs do
+    for node in h.subsAll do
+      if node.wfB then ts := ts.modify 16 fun t => t.add (gotoFrag (comp.c node)) s!"{what} c {repr node.kind}"
+    if h.wfB then ts := ts.modify 16 fun t => t.add (gotoFrag (comp.cCap 0 none h)) s!"{what} cCap"
+  ts := ts.modify 16 fun t => t.add (gotoFrag (comp.cAtLeast (Hir.dot .anyByte) false 0)) s!"{what} prefix"
+  -- compilePattern_goto: each pattern's range, and cAltIter_goto: the alternation's range after a one-state prefix
+  let mut curG := init
+  for k in [0:hirs.size] do
+    let some (_, b2) := runB (compilePatternT comp hirs[k]!) curG | break
+    ts := ts.modify 16 fun t => t.add (gotoEndsInB b2.states curG.states.size b2.states.size) s!"{what} pattern {k}"
+    curG := b2
+  if let some (_, b3) := runB (do let _ ← Builder.addFail
+                                  Compiler.cAltIter (hirs.map (compilePatternT comp)) : BuilderM ThompsonRef) init then
+    ts := ts.modify 16 fun t => t.add (gotoEndsInB b3.states 1 b3.states.size) s!"{what} cAltIter"
   return ts
 
 /-- The HIRs of a test's patterns, as the engine tests translate them. -/

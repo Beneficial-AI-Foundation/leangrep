@@ -3286,4 +3286,41 @@ theorem addCaptureEnd_pre (next : StateID) (gi : UInt32) : Pres (Builder.addCapt
 
 end Builder
 
+/-- A successful `StateID.new n` means `n + 1 ≤ StateID.LIMIT` (`StateID.LIMIT = StateID.MAX + 1`). -/
+theorem _root_.Leangrep.RegexAutomata.StateID.new_le {n : Nat} {id : StateID}
+    (h : StateID.new n = .ok id) : n + 1 ≤ StateID.LIMIT := by
+  unfold StateID.new at h
+  split at h
+  · rename_i i hi
+    unfold SmallIndex.new at hi
+    split at hi
+    · rename_i hle
+      show n + 1 ≤ SmallIndex.MAX.val.toNat + 1
+      omega
+    · cases hi
+  · cases h
+
+/-- `Builder.addSpec` (the body of `Builder.add`, which every adder of the compiler goes through; the sibling of
+`Builder.addSpec_ok`) checks `StateID.new self.states.size` before it pushes, so a success leaves at most
+`StateID.LIMIT` states (PR-35). -/
+theorem Builder.addSpec_size {st : Builder.State} {s s' : Builder} {id : StateID}
+    (h : Builder.addSpec st s = .ok (id, s')) : s'.states.size ≤ StateID.LIMIT := by
+  obtain ⟨h1, h2, -, -⟩ := Builder.addSpec_ok h
+  have hn : StateID.new s.states.size = .ok id := by
+    unfold Builder.addSpec at h
+    simp only [Bind.bind, Except.bind, pure, Except.pure] at h
+    split at h
+    · rename_i id' hid
+      split at h <;> first
+        | (cases h; done)
+        | (injection h with h; injection h with h1 h2; subst h1; exact hid)
+    · cases h
+  have := StateID.new_le hn
+  rw [h1, Array.size_push]
+  exact this
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Builder.addSpec_size' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Builder.addSpec_size
+
 end Leangrep.RegexAutomata.Nfa.Thompson

@@ -20808,9 +20808,20 @@ Stubs: none added or removed. Performance notes: none.
 
 Next: P20.13t.
 
-## Session 360: 2026-11-29: P20.13t (in progress)
+## Session 360: 2026-11-29: P20.13t1: `Builder.addSpec_size` (P20.13t split: the goto-chain invariant P20.13t2; PR-47)
 
-- **Started from** `49f5b170e319410b556823880090cd41a07ad2bd` (session 359), branch `semaraugusto/phase20`.
-- **Finding 1 (PR-47, Q-62).** `Compiler.compileStarts_size` and `Compiler.compileStarts_patterns` (and P20.17d's `compile_size`) are stated for every compiler and HIR; session 357's framework is forward-only and takes `WF`. DECISIONS.md PR-47 has the options (A keep and build the unconditional framework, B add `hwf`, `hrevc`, `b0.reverse = false`, recommended) and the consumers; Q-62 asks. P20.13t4 waits.
-- **Run first** (`.lake/p20/P20.13t/runfirst.txt`): `regex-spec: 176 passed, 0 failed, 0 skipped`.
-- **Evidence:** `.lake/p20/P20.13t/`.
+- **Started from** `49f5b170e319410b556823880090cd41a07ad2bd` (session 359); first commit `0e847d0e1bb7407e31d223efb7817b437de00f81` (PR-47, Q-62), branch `semaraugusto/phase20`. Outcome: **split** (Phase 13 rule 7).
+- **Proved** (`Builder.lean`, end): `Builder.addSpec_size` as printed, axiom guard `[propext, Quot.sound]`; helper `StateID.new_le` (a success of `StateID.new n` gives `n + 1 ≤ StateID.LIMIT`).
+- **Finding 1 (PR-47, Q-62).** `compileStarts_size`, `compileStarts_patterns` (and P20.17d's `compile_size`) are stated for every compiler and HIR; session 357's framework is forward-only and takes `WF`, and the reverse suffix-cache loop broke the kernel there. DECISIONS.md PR-47: option A (keep, build the unconditional framework), option B (recommended: add `hwf`, `hrevc`, `b0.reverse = false`; consumers P20.14, P20.19 have them, P20.16 takes `hsz`, P20.18 gains `hwf` on `hirs` and `hrevc`). Q-62 asks. P20.13t4 waits.
+- **Finding 2 (the `GotoEnds` conjunct).** Nothing proved speaks of `goto` chains: `Frag`, `Compiled`, `Accepting` carry edge ranges and languages only, and a cycle of `goto` states is invisible to `Accepts`. The invariant has to be about the array with the fragment's `end` patched (a loop's union has one alternate between its two patches): `Builder.GotoFrag`/`GotoEndsIn` (a path through the range to a state with no `goto` or whose `goto` leaves the range), checked decidably (`gotoEndsInB`). Session 357's combinators (`RT`, `PresBy`, loops) are generic in the relation, its per-function lemmas are not, and `GotoFrag` depends on the fragment's result, so it is not one more relation for it (PLAN.md P20.13t2 says how it is used).
+- **Written (no proof):** PLAN.md: P20.13t `[~]`, P20.13t1 `[x]`, P20.13t2 (the goto-chain invariant: `GotoPathIn`, `GotoEndsIn`, `GotoFrag`, `GotoEnds_of_ends`, `c_goto`, `cCap_goto`, `unanchoredPrefix_goto`, `compilePattern_goto`, `cAltIter_goto`; typechecked, `.lake/p20/P20.13t/StmtsT2.lean`, `.out`), P20.13t3 (`compileStarts_spec`), P20.13t4 (size and pattern bounds, waits for Q-62). `Tests/RegexSpec.lean`: `gotoEndsInB` and the check `Compiler.c_goto` in `buildChecks` (52,680 checks, floor 50,046, `0 wrong`; teeth: `.lake/p20/P20.13t/Teeth.lean`), so `regex-spec` has 177 checks. `PORT_MAP.md`: a P20.13t1 clause on the `compiler.rs` row.
+- **Port definitions changed:** none. `PRIMARY_SPEC` count 9. No file under `Leangrep/` or `scripts/` changed.
+- **Run first** (`.lake/p20/P20.13t/runfirst.txt`, before any change): `regex-spec: 176 passed, 0 failed, 0 skipped`.
+- **Counts before and after** (`.lake/p20/P20.13t/four-*`, `four-counts.txt`, all four exits 0): `lake build` 475 jobs both; `lake test` 76 summary lines, 733,049 passed before, 733,050 after (the new check), 0 failed, 25,968 skipped, exit 0; `regex-spec: 177 passed, 0 failed, 0 skipped`; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`.
+- **Binary.** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`).
+- **Checks.** `verify-printed.py PLAN.md P20.13t` on Builder.lean, Compiler.lean, LiteralTrie.lean concatenated: `Builder.addSpec_size` ok once, the other three pieces missing (P20.13t3, P20.13t4). No `sorry` in `Builder.lean`.
+- **Evidence:** `.lake/p20/P20.13t/` (`runfirst.txt`, `OptB.lean`, `StmtsT2.lean`, `Teeth.lean`, `four.sh`, `four-*`, `concat.lean`).
+
+Stubs: none added or removed. Performance notes: none.
+
+Next: P20.13t2 (the goto-chain invariant); P20.13t3 after it; P20.13t4 waits for Q-62.
