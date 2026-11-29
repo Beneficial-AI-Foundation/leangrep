@@ -2224,6 +2224,142 @@ def partChecks2 (dfa : Hybrid.DFA) (input : Input) (tl : Array Tally) (what : St
         tl := tailChecks nfa u (b0s ++ [tailBuilderT nfa u Util.Determinize.StateBuilderEmpty.new]) s1 s2 tl what
   return tl
 
+/-! P20.17c16 to P20.17c23 (session 371): the checks of the tasks that state `Rep`. The witness `th'` is built the way the
+proofs will build it: the tagged roots of the step loop (a stepped thread's targets with its start, the loop state's with
+`k + 1`), `tagBlocksT` under `behindLook` (stage 1: `next_stage1`), the same under `lookAfter` from the stage-1 list
+without capture states when `recomp` re-closes the state (stage 2: `next_th_grow`), then the filter. -/
+
+/-- `LoopStepped`: an unanchored prefix and its loop state among the states before the first match state. -/
+def loopSteppedB (nfa : NFA) (R : List StateID) : Bool :=
+  nfa.startAnchored != nfa.startUnanchored && (R.takeWhile fun q => !isMatchSt nfa q).contains (prefixStateT nfa)
+
+/-- The tagged roots of the step loop. -/
+def stepRootsT (nfa : NFA) (th : List (StateID × Nat)) (R : List StateID) (b : UInt8) (k1 : Nat) :
+    List (StateID × Nat) :=
+  (R.takeWhile fun q => !isMatchSt nfa q).flatMap fun q =>
+    (stepTargetsT nfa (.u8 b) q).map fun r => (r, ((th.find? (·.1 == q)).map (·.2)).getD k1)
+
+/-- `rsAfter`: the start of the first match thread, else the old one. -/
+def rsAfterT (nfa : NFA) (th : List (StateID × Nat)) (rs : Option Nat) : Option Nat :=
+  match th.find? (fun t => isMatchSt nfa t.1) with
+  | some t => some t.2
+  | none => rs
+
+/-- The checks of the tasks P20.17c16 to P20.17c22 at one transition: the state `S` (with `Rep` at `k`: `th`, `mat`, `rs`)
+read with the byte `hay[k]`, `nextTail` run on `recomp` as `next` would. The result: (slot, ok) pairs; the slots 40 to 47 are
+the checks of `dfaNames`, the slots from 100 count the branches (for the vacuity tallies of `AdvC2p3.lean`). -/
+def stepChecks (g : PGhost) (anch : Bool) (k : Nat) (S : Util.Determinize.State) (mat : Option HalfMatch)
+    (rs : Option Nat) (th : List (StateID × Nat)) : Array (Nat × Bool) := Id.run do
+  let nfa := g.nfa
+  let input := g.input
+  let hay := input.haystack
+  let hs := input.haystackStart
+  let cap := nfa.states.size
+  let k1 := k + 1
+  let mut out : Array (Nat × Bool) := #[]
+  if !(k < input.end && k < hay.size) then return out
+  let hqB := !nfa.lookSetAny.containsWordUnicode || (hay[k]! < 0x80 && (!(decide (k + 1 < hay.size)) || hay[k + 1]! < 0x80))
+  if !hqB then return out
+  let b := hay[k]!
+  let R := recompT nfa S (unitAtT hay k)
+  let ls := loopSteppedB nfa R
+  let thB := th.takeWhile fun t => !isMatchSt nfa t.1
+  let bl := behindLookT nfa b
+  let su := nfa.startUnanchored
+  let r := nextTailT nfa .leftmostFirst (.u8 b) Util.Determinize.StateBuilderEmpty.new (setOf cap R)
+    (Util.SparseSet.new cap) roomyStack
+  let W := membersB r.2.1.set2
+  let S2 := r.1.toState
+  -- c16: `stepTargets_iff`, for every state
+  out := out.push (40, ((List.range cap).all fun i =>
+    let q := StateID.newUnchecked i
+    let a := stepTargetsT nfa (.u8 b) q
+    let c := byteSuccsB nfa hay k q
+    a.all c.contains && c.all a.contains))
+  -- c17: `next_stage1`
+  let rt := stepRootsT nfa th R b k1
+  let Wt := tagBlocksT nfa bl rt W
+  let ys := (thB.flatMap fun t => byteSuccsB nfa hay k t.1).eraseDups
+  let rbl := ys.map fun y => (y, epsReachLB nfa bl [] y)
+  let rblOf := fun (y : StateID) => ((rbl.find? (·.1 == y)).map (·.2)).getD (epsReachLB nfa bl [] y)
+  let rsu := epsReachLB nfa bl [] su
+  let st1 := Wt.map (·.1) == W && (Wt.zip (Wt.drop 1)).all (fun (a, c) => a.2 ≤ c.2) &&
+    Wt.all (fun t =>
+      (thB.any fun (q, s) => s == t.2 && (byteSuccsB nfa hay k q).any fun y => (rblOf y).contains t.1) ||
+      (t.2 == k1 && ls && rsu.contains t.1)) &&
+    thB.all (fun (q, s) => (byteSuccsB nfa hay k q).all fun y =>
+      (rblOf y).all fun x => Wt.any fun (x', τ) => x' == x && τ ≤ s) &&
+    (!ls || rsu.all fun x => Wt.any fun (x', τ) => x' == x && τ ≤ k1)
+  out := out.push (41, st1)
+  -- the threads of the new state
+  let u1 := unitAtT hay k1
+  let R1 := recompT nfa S2 u1
+  let ids1 := S2.iterNfaStateIds.toList
+  let la := lookAfterT nfa S2 u1
+  let noGrow := S2.lookNeed.isEmpty || (la.subtract S2.lookHave |>.intersect S2.lookNeed).isEmpty
+  let Wnc := Wt.filter fun t => !isCapSt nfa t.1
+  let Vt := if noGrow then Wnc else tagBlocksT nfa la Wnc R1
+  let th' := Vt.filter fun t => !isPrefixT nfa t.1 && !isCapSt nfa t.1
+  let ids' := th'.map (·.1)
+  let ys1 := (thB.flatMap fun t => byteSuccsB nfa hay k t.1).eraseDups
+  let rtr := ys1.map fun y => (y, epsReachB nfa hay hs k1 [] y)
+  let rtrOf := fun (y : StateID) => ((rtr.find? (·.1 == y)).map (·.2)).getD []
+  let rsa := epsReachB nfa hay hs k1 [] nfa.startAnchored
+  let thOk := (R1.filter fun q => !isPrefixT nfa q && !isCapSt nfa q) == ids' &&
+    (!noGrow || R1 == ids1) &&
+    ((th'.zip (th'.drop 1)).all fun (a, c) => a.2 ≤ c.2) &&
+    th'.all (fun t => input.start ≤ t.2 && t.2 ≤ k1 && g.path t.2 t.1 k1) &&
+    ids'.all (fun x => (ncSuccsB nfa hay hs k1 (cap + 1) x).all ids'.contains)
+  let stepOk :=
+    th'.all (fun t => (thB.any (·.2 == t.2)) || (t.2 == k1 && ls)) &&
+    thB.all (fun (q, s) => (byteSuccsB nfa hay k q).all fun y => (rtrOf y).all fun x =>
+      isCapSt nfa x || th'.any fun (x', τ) => x' == x && τ ≤ s) &&
+    (!ls || rsa.all fun x => isCapSt nfa x || th'.any fun (x', τ) => x' == x && τ ≤ k1)
+  out := out.push (if noGrow then 42 else 43, thOk && stepOk)
+  -- c20: `next_prefix`
+  let mat' := if S2.isMatch then some (HalfMatch.new (S2.matchPattern 0) k) else mat
+  let p := prefixStateT nfa
+  out := out.push (44, (!(anch == false) || mat'.isSome || ids1.contains p) &&
+    (nfa.startAnchored == nfa.startUnanchored || !R1.contains p || R1.getLast? == some p) &&
+    (nfa.startAnchored == nfa.startUnanchored || !mat'.isSome || !R1.contains p))
+  -- c21: `rsAfter_spec`
+  let rs' := rsAfterT nfa th rs
+  let sorted := (th.zip (th.drop 1)).all fun (a, c) => a.2 ≤ c.2
+  if sorted && (rs.all fun r => th.all (·.2 ≤ r)) then
+    out := out.push (45, (rs.all fun r => rs'.any (· ≤ r)) &&
+      (th.all fun t => thB.contains t || rs'.any (· ≤ t.2)) &&
+      (match (th.find? fun t => isMatchSt nfa t.1).map (·.2) with
+        | some r' => thB.all (·.2 ≤ r')
+        | none => true))
+  -- c21: `next_covers`, c22: `next_record`
+  if stepOk then
+    out := out.push (46, (List.range' input.start (k1 + 1 - input.start)).all fun s =>
+      (anch && s != input.start) ||
+      (g.from_[s - input.start]!).all fun (q, p) =>
+        p != k1 || isCapSt nfa q || !g.useful q k1 || (th'.any fun (q', s') => q' == q && s' ≤ s) || rs'.any (· ≤ s))
+    out := out.push (47, (match mat', rs' with
+      | none, none => true
+      | some hm, some r => decide (hm.offset < k1) && th'.all (·.2 ≤ r) && input.start ≤ r && hm.offset ≤ input.end &&
+          ((g.from_[r - input.start]!).any fun (m, e) => e == hm.offset && nfa.state m == .match hm.pattern)
+      | _, _ => false) &&
+      (g.ms.all fun (_, s, e) => !(e < k1) || rs'.any (· ≤ s)))
+  -- branch counters
+  out := out.push (100, !noGrow)
+  out := out.push (101, ls)
+  out := out.push (102, S2.isMatch && mat.isSome)
+  out := out.push (103, anch)
+  out := out.push (104, S2.isMatch && nfa.startAnchored != nfa.startUnanchored && R.contains p)
+  out := out.push (105, noGrow && !S2.lookNeed.isEmpty)
+  out := out.push (106, !th'.isEmpty)
+  return out
+
+/-- Add the results of `stepChecks` to the tallies (the slots from 100 on are not tallied here). -/
+def addStepRes (tl : Array Tally) (res : Array (Nat × Bool)) (what : String) : Array Tally :=
+  res.foldl (fun tl (i, ok) => if i < 100 then tl.modify i (·.add ok what) else tl) tl
+
+/-- One transition in this many of the traced searches runs the checks of P20.17c16 to P20.17c22 (the time of the suite). -/
+def stepSample : Nat := 2
+
 /-- Names and floors of the checks of this section. -/
 def dfaNames : Array String := #["Determinize.Rep", "Determinize.next_rep", "Determinize.epsilonClosure_spec",
   "Determinize.epsReachL_iff", "Determinize.addNfaStates_spec", "StateBuilderMatches.intoNfa_closed",
@@ -2236,8 +2372,10 @@ def dfaNames : Array String := #["Determinize.Rep", "Determinize.next_rep", "Det
   "Determinize.nextLoop_spec", "Determinize.nextTail_state", "Determinize.nextTail_blocks", "Determinize.next_look",
   "Determinize.closureFold_blocks", "Determinize.recomp_blocks", "Determinize.blocks_tag", "Determinize.epsilonClosure_last",
   "Determinize.nextTail_last", "Determinize.recomp_last", "Determinize.prefix_closure", "Determinize.prefix_avoid",
-  "Determinize.path_not_prefix", "Determinize.epsReachL_sound", "Determinize.behindLook_sound", "Determinize.epsStep_agree"]
-def dfaFloors : Array Nat := #[41900, 32300, 408000, 136000, 136000, 45400, 281000, 32300, 5670, 5670, 5670, 5670, 45400, 45400, 45400, 136000, 45400, 45400, 68, 204379, 56791, 170373, 64603, 64603, 337200, 132753, 66376, 31429, 51111, 64603, 98678, 28178, 86440, 33048, 66365, 289126, 49105, 68118, 41057, 7777]
+  "Determinize.path_not_prefix", "Determinize.epsReachL_sound", "Determinize.behindLook_sound", "Determinize.epsStep_agree",
+  "Determinize.stepTargets_iff", "Determinize.next_stage1", "Determinize.next_th_same", "Determinize.next_th_grow",
+  "Determinize.next_prefix", "Determinize.rsAfter_spec", "Determinize.next_covers", "Determinize.next_record"]
+def dfaFloors : Array Nat := #[41900, 32300, 408000, 136000, 136000, 45400, 281000, 32300, 5670, 5670, 5670, 5670, 45400, 45400, 45400, 136000, 45400, 45400, 68, 204379, 56791, 170373, 64603, 64603, 337200, 132753, 66376, 31429, 51111, 64603, 98678, 28178, 86440, 33048, 66365, 289126, 49105, 68118, 41057, 7777, 13341, 13341, 12771, 570, 13341, 13341, 13341, 13341]
 
 /-- The forward lazy DFA run by hand (no prefilter, one transition at a time with the real `nextState`), a
 `Rep` check at every position, and the transition checked against `Determinize.next` run directly. -/
@@ -2257,11 +2395,17 @@ def dfaRepTrace (dfa : Hybrid.DFA) (input : Input) (tl : Array Tally) (what : St
   let mut rs : Option Nat := none
   let mut k := input.start
   let mut fin := false
+  let mut tcount := 0
   while !fin do
     if !asciiAtB nfa hay input.haystackStart k then fin := true; continue
     let S := dfa.getCachedState cache sid
     let e := repB g anch k S mat rs
     tl := tl.modify 0 (·.add (e == "") s!"{what} k={k} {e}")
+    tcount := tcount + 1
+    if tcount % stepSample == 0 && e == "" then
+      let thk := ((recompT nfa S (unitAtT hay k)).filter fun q => !isPrefixT nfa q && !isCapSt nfa q).map
+        fun q => (q, (g.minStart q k).getD 0)
+      tl := addStepRes tl (stepChecks g anch k S mat rs thk) s!"{what} k={k}"
     if k ≥ input.end then fin := true; continue
     let b := hay[k]!
     let (r, c1) := (dfa.nextState sid b).runOn cache

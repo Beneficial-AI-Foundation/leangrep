@@ -7411,3 +7411,61 @@ theorem rep_equiv (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S T : Sta
 #print axioms rep_equiv
 
 end Leangrep.RegexAutomata.Util.Determinize
+
+namespace Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+open Leangrep.RegexSyntax.Hir (LookSet)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+
+/-! ## Definitions for the tasks P20.17c16 to P20.17c23 (P20.17c2, part 3: the tasks that state `Rep`) -/
+
+/-- Inside the haystack, the unit the DFA reads at `k` is the byte there. -/
+theorem unitAt_eq (hay : ByteArray) (k : Nat) (hk : k < hay.size) : unitAt hay k = .u8 hay[k]! := by
+  simp [unitAt, hk, getElem!_pos]
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.unitAt_eq' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms unitAt_eq
+
+/-- The state `nextTail` makes on the byte `b` from the sets `s1`, `s2` and the stack (`next`'s result is `nextTail`'s on
+the sets `headOf` gives: `next_head`). -/
+abbrev tailState (nfa : NFA) (kind : MatchKind) (b : UInt8) (s1 s2 : SparseSet) (stack : Stack) : State :=
+  (nextTail nfa kind (.u8 b) StateBuilderEmpty.new s1 s2 stack).1.toState
+
+/-- The match the search has recorded after the transition to `S'` at `k`: the new one (`S'` is a match state: the match
+is seen one byte late, so it ends at `k`, with the first match pattern of `S'`), else the old one. -/
+abbrev matAfter (S' : State) (k : Nat) (mat : Option HalfMatch) : Option HalfMatch :=
+  if S'.isMatch then some (HalfMatch.new (S'.matchPattern 0) k) else mat
+
+/-- The start of the recorded match after the transition: the start of the first match thread of the stepped list `th`,
+if it has a match state, else the old one. -/
+def rsAfter (nfa : NFA) (th : List (StateID × Nat)) (rs : Option Nat) : Option Nat :=
+  match th.find? (fun t => nfa.isMatchState t.1) with
+  | some t => some t.2
+  | none => rs
+
+/-- `next` steps the prefix's loop state: there is an unanchored prefix and the loop state is among the states of `R`
+(`recomp`) before the first match state (the step loop stops at that one). -/
+def LoopStepped (nfa : NFA) (R : List StateID) : Prop :=
+  nfa.startAnchored ≠ nfa.startUnanchored ∧ nfa.prefixState ∈ R.takeWhile (fun q => !nfa.isMatchState q)
+
+/-- What the thread list `th'` of the state `next` makes owes to the list `th` of the state it steps from, at position
+`k` with `R = recomp nfa S (unitAt hay k)` (the interface of `next_th_same`, `next_th_grow`, `next_covers` and
+`next_record`, as `PikeVM.nexts_spec` gives it for the PikeVM): (`tags`) every new thread has the start of a stepped
+thread of `th` (one before the first match state), or `k + 1` when the loop state is stepped (the start closure); (`cover`)
+every state reached, without a capture state, from the target of a byte move of a stepped thread has a thread with a start
+at most that thread's; (`start`) when the loop state is stepped, every non-capture state the anchored start reaches
+at `k + 1` has a thread with a start at most `k + 1`. -/
+structure StepOf (nfa : NFA) (input : Input) (k : Nat) (R : List StateID) (th th' : List (StateID × Nat)) : Prop where
+  tags : ∀ t ∈ th', (∃ q, (q, t.2) ∈ th.takeWhile (fun t => !nfa.isMatchState t.1)) ∨
+    (t.2 = k + 1 ∧ LoopStepped nfa R)
+  cover : ∀ t ∈ th.takeWhile (fun t => !nfa.isMatchState t.1), ∀ y x,
+    NFA.Step nfa input.haystack input.haystackStart (t.1, k) (y, k + 1) →
+    nfa.EpsReach input.haystack input.haystackStart (k + 1) (fun _ => False) y x →
+    nfa.isCaptureState x = false → ∃ s', (x, s') ∈ th' ∧ s' ≤ t.2
+  start : LoopStepped nfa R → ∀ x,
+    nfa.EpsReach input.haystack input.haystackStart (k + 1) (fun _ => False) nfa.startAnchored x →
+    nfa.isCaptureState x = false → ∃ s', (x, s') ∈ th' ∧ s' ≤ k + 1
+
+end Leangrep.RegexAutomata.Util.Determinize
