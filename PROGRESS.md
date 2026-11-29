@@ -20357,3 +20357,19 @@ Next: P20.17c12 (PLAN.md order); P20.17h, P20.17d and P20.18 wait as before; Q-5
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17c13 (PLAN.md order); P20.17h, P20.17d and P20.18 wait as before; Q-58 (PR-43) waits for the user.
+
+## Session 341: 2026-11-29: P20.17c13: A6: `nextTail_last`: the step puts the prefix's loop state last in the new state (split from P20.17c)
+
+- **Started from** commit `0700738d33e45214355c021b6d97f83bbc8b4239`.
+- **Proved** (`LeangrepProofs/RegexAutomata/Util/Determinize.lean`, appended after `epsilonClosure_last`, in a new section with the task's `namespace`/`open` lines): `nextTail_last` exactly as printed (`verify-printed.py`: ok, 1 piece), with the axiom guard `[propext, Classical.choice, Quot.sound]`. No `PRIMARY_SPEC`; `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs` still prints 9 lines. No lean-regex file is followed (no citation).
+- **Helpers:** `stepTargets_succs`, `roots_noprefix`, `Blocks.noprefix`, `takeWhile_snoc_not_mem`, `forIn_list_gen2` (`forIn_list_gen` with the whole list known at each step), `LastQ` (the conclusion as a predicate on a set), `epsReachL_mono_false`, `lastQ_step` (the last iteration: `epsilonClosure_last` on the unanchored start), `nextLoop_last` (the loop on `L0 ++ [p]`: `nextLoop_spec`'s step copied into an invariant `NLInv ∧ (P = whole list → LastQ)`, using `NLInv.skip` and `NLInv.closure`; its last turn is `lastQ_step`).
+- **How it goes.** `rw [nextTail_eq]`, `tailFinish_cases`: the set is `nextLoop`'s. If the loop state is not in `takeWhile` of the first set (not in it, or a match state before it): `roots_noprefix` (no stepped state is a prefix loop state: `succ_not_prefix`; the unanchored start has no targets) and `Blocks.noprefix` (`prefix_avoid`) leave no prefix state in the new set, so the premise is false. If it is: `hl` and `Wf.nodup` give `members s1 = L0 ++ [p]`, `p ∉ L0`; `takeWhile_snoc_not_mem` gives no match state in `L0`; `nextLoop_last` gives the set as `A ++ su :: X`, with `A` the set before the last step (no prefix state, by `Blocks.noprefix`), `X` ending with `p` and the reach clause from `epsilonClosure_last` (weakened by `epsReachL_mono_false`) and one `binaryUnion` step for `p`. `hkind` is used only through `nextLoop_spec` (the first case); `nextLoop_last` needs none (a match state would be a break, and `L0 ++ [p]` has none).
+- **Run first** (`.lake/p20/P20.17c13/runfirst.txt`, before any proof): `regex-spec: 174 passed, 0 failed, 0 skipped`, exit 0 (the suite prints only the summary: 0 failed means `Determinize.nextTail_last` passed).
+- **Port definitions changed:** none.
+- **Counts before and after** (`four-counts.txt`; all four exits 0): `lake build` 475 jobs; `lake test` 76 summary lines, 733,047 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. Same as before.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`).
+- **PORT_MAP.md:** a clause on the `util/determinize/` row naming `nextTail_last`; status unchanged.
+- **Evidence:** `.lake/p20/P20.17c13/`: `runfirst.txt`, `four-*`, `four.sh`, `Scratch.lean` (the working proof), `H1.lean` to `H4.lean`, `append.lean`, `assemble.py`, `Determinize.orig` (the module before).
+- Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17c14 (PLAN.md order); P20.17h, P20.17d and P20.18 wait as before; Q-58 (PR-43) waits for the user.

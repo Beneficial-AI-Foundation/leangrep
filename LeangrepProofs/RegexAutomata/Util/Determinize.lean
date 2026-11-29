@@ -4891,3 +4891,342 @@ theorem epsilonClosure_last (nfa : NFA) (lookHave : LookSet) (stack : Stack) (se
 #print axioms epsilonClosure_last
 
 end Leangrep.RegexAutomata.Util.Determinize
+namespace Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+open Leangrep.RegexSyntax.Hir (LookSet)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+
+/-! ## `nextTail_last` (P20.17c13): the prefix's loop state is last -/
+
+/-- What `stepTargets` gives is a successor. -/
+theorem stepTargets_succs (nfa : NFA) (u : Alphabet.Unit) (q r : StateID) (h : r ∈ stepTargets nfa u q) :
+    r ∈ (nfa.state q).succs := by
+  cases hst : nfa.state q with
+  | byteRange trans =>
+    simp only [stepTargets, hst] at h
+    split at h
+    · rw [List.mem_singleton.mp h]; simp [Nfa.Thompson.State.succs]
+    · simp at h
+  | sparse sp =>
+    simp only [stepTargets, hst] at h
+    have hmu : sp.matchesUnit u = some r := by simpa using h
+    unfold Nfa.Thompson.SparseTransitions.matchesUnit at hmu
+    obtain ⟨b, _, hb⟩ := Option.bind_eq_some_iff.mp hmu
+    obtain ⟨t, ht, e⟩ := matchesByte_mem sp b r hb
+    simp only [Nfa.Thompson.State.succs]
+    exact List.mem_map.mpr ⟨t, ht, e⟩
+  | union alts => simp [stepTargets, hst] at h
+  | binaryUnion x y => simp [stepTargets, hst] at h
+  | fail => simp [stepTargets, hst] at h
+  | look l n => simp [stepTargets, hst] at h
+  | capture n p g sl => simp [stepTargets, hst] at h
+  | «match» pid => simp [stepTargets, hst] at h
+
+/-- The roots the step loop uses, from states that are no prefix loop state, are no prefix state. -/
+theorem roots_noprefix (nfa : NFA) (u : Alphabet.Unit) (hwf : nfa.WF) (hpre : nfa.PrefixShape)
+    (hne : nfa.startAnchored ≠ nfa.startUnanchored) (T : List StateID)
+    (hT : ∀ q ∈ T, q.asUsize < nfa.states.size) (hp : nfa.prefixState ∉ T) :
+    ∀ r ∈ T.flatMap (stepTargets nfa u), r.asUsize < nfa.states.size ∧ nfa.isPrefixState r = false := by
+  intro r hr
+  obtain ⟨q, hq, hrq⟩ := List.mem_flatMap.mp hr
+  have hs := stepTargets_succs nfa u q r hrq
+  have hql := hT q hq
+  refine ⟨hwf.succs_lt q hql r hs, ?_⟩
+  have hqsu : q ≠ nfa.startUnanchored := by
+    rintro rfl
+    have := (hpre hne).1
+    simp [stepTargets, this] at hrq
+  have hqp : q ≠ nfa.prefixState := by rintro rfl; exact hp hq
+  exact succ_not_prefix nfa q r hpre hne hql ((isPrefixState_false_iff nfa q hne).mpr ⟨hqsu, hqp⟩) hs
+
+/-- Blocks of roots that are no prefix states, from a set with none, hold no prefix state. -/
+theorem Blocks.noprefix {nfa : NFA} {lh : LookSet} {rs V0 V : List StateID} (h : Blocks nfa lh rs V0 V)
+    (hwf : nfa.WF) (hpre : nfa.PrefixShape) (hne : nfa.startAnchored ≠ nfa.startUnanchored) :
+    (∀ x ∈ V0, nfa.isPrefixState x = false) →
+    (∀ r ∈ rs, r.asUsize < nfa.states.size ∧ nfa.isPrefixState r = false) →
+    ∀ x ∈ V, nfa.isPrefixState x = false := by
+  induction h with
+  | nil V => intro h0 _; exact h0
+  | cons r rs V new W hnew hcl t ih =>
+    intro h0 hr
+    refine ih ?_ (fun r' hr' => hr r' (List.mem_cons_of_mem _ hr'))
+    intro x hx
+    rcases List.mem_append.mp hx with hx | hx
+    · exact h0 x hx
+    · exact prefix_avoid nfa lh _ r x hwf hpre hne (hr r (List.mem_cons_self ..)).1
+        (hr r (List.mem_cons_self ..)).2 ((hnew x).mp hx)
+
+/-- A list with a state that is a match state, then `p` (not before): `p` is not in the part before the first one. -/
+theorem takeWhile_snoc_not_mem {α : Type} (f : α → Bool) (p : α) :
+    ∀ L0 : List α, (∃ x ∈ L0, f x = false) → p ∉ L0 → p ∉ (L0 ++ [p]).takeWhile f := by
+  intro L0
+  induction L0 with
+  | nil => rintro ⟨x, hx, _⟩; cases hx
+  | cons y L0 ih =>
+    rintro ⟨x, hx, hfx⟩ hp
+    have hpy : p ≠ y := fun h => hp (h ▸ List.mem_cons_self ..)
+    have hpL : p ∉ L0 := fun h => hp (List.mem_cons_of_mem _ h)
+    by_cases hy : f y = true
+    · simp only [List.cons_append, List.takeWhile_cons, hy, ite_true, List.mem_cons, not_or]
+      refine ⟨hpy, ih ?_ hpL⟩
+      rcases List.mem_cons.mp hx with rfl | hx
+      · rw [hy] at hfx; cases hfx
+      · exact ⟨x, hx, hfx⟩
+    · simp only [Bool.not_eq_true] at hy
+      simp [hy]
+
+/-- A `forIn` over a list in `Id` that may `break`, as `forIn_list_gen`, with the whole list `L` known at each step. -/
+theorem forIn_list_gen2 {α β : Type} (F : α → β → Id (ForInStep β)) (Ok : α → Prop) (L : List α)
+    (Inv : List α → β → Prop) (Final : β → Prop)
+    (hnil : ∀ b, Inv L b → Final b)
+    (hstep : ∀ P a rest b, P ++ a :: rest = L → Ok a → Inv P b →
+      match (F a b).run with
+      | .yield b' => Inv (P ++ [a]) b'
+      | .done b' => Final b') :
+    ∀ (l P : List α) (b : β), P ++ l = L → (∀ x ∈ l, Ok x) → Inv P b → Final (forIn (m := Id) l b F) := by
+  intro l
+  induction l with
+  | nil => intro P b hL _ h; rw [List.forIn_nil]; rw [List.append_nil] at hL; subst hL; exact hnil b h
+  | cons a l ih =>
+    intro P b hL hok h
+    have := hstep P a l b hL (hok a (List.mem_cons_self ..)) h
+    rw [List.forIn_cons]
+    change Final (match F a b with | .done x => x | .yield x => forIn (m := Id) l x F)
+    revert this
+    change (match (F a b) with | .yield b' => Inv (P ++ [a]) b' | .done b' => Final b') → _
+    generalize F a b = r
+    cases r with
+    | done x => exact id
+    | yield x =>
+      intro h'
+      exact ih (P ++ [a]) x (by simpa using hL) (fun y hy => hok y (List.mem_cons_of_mem _ hy)) h'
+
+/-- The conclusion of `nextTail_last` for a set of members: the unanchored start, then a tail ending with the loop state,
+each reached from the start. -/
+def LastQ (nfa : NFA) (lh : LookSet) (S : SparseSet) : Prop :=
+  ∃ A X, SparseSet.members S = A ++ nfa.startUnanchored :: X ∧ X.getLast? = some nfa.prefixState ∧
+    ∀ x ∈ X, nfa.EpsReachL lh (fun _ => False) nfa.startUnanchored x
+
+/-- A chain avoiding a set avoids nothing. -/
+theorem epsReachL_mono_false {nfa : NFA} {lh : LookSet} {S : StateID → Prop} {a c : StateID}
+    (h : nfa.EpsReachL lh S a c) : nfa.EpsReachL lh (fun _ => False) a c := by
+  induction h with
+  | refl a _ => exact .refl a id
+  | step a b c _ hst _ ih => exact .step a b c id hst ih
+
+/-- The last step of the loop: the closure of the unanchored start, from a set with no prefix state. -/
+theorem lastQ_step (nfa : NFA) (lh : LookSet) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT)
+    (hpre : nfa.PrefixShape) (hne : nfa.startAnchored ≠ nfa.startUnanchored) (c2 : SparseSet) (stk : Stack)
+    (hc : c2.Wf nfa.states.size) (hstk : stk.items = #[])
+    (hnp : ∀ x ∈ SparseSet.members c2, nfa.isPrefixState x = false) :
+    LastQ nfa lh (epsilonClosure nfa nfa.startUnanchored lh stk c2).2 := by
+  obtain ⟨hsu, hpst, hap, hpsu, hrest⟩ := hpre hne
+  have hpe : (nfa.state nfa.prefixState).isEpsilon = false := by
+    rw [hpst]; rfl
+  have hpp : nfa.isPrefixState nfa.prefixState = true := by
+    cases h : nfa.isPrefixState nfa.prefixState
+    · exact absurd rfl ((isPrefixState_false_iff nfa _ hne).mp h).2
+    · rfl
+  have hsp : nfa.isPrefixState nfa.startUnanchored = true := by
+    cases h : nfa.isPrefixState nfa.startUnanchored
+    · exact absurd rfl ((isPrefixState_false_iff nfa _ hne).mp h).1
+    · rfl
+  have ha0 : nfa.isPrefixState nfa.startAnchored = false :=
+    (isPrefixState_false_iff nfa _ hne).mpr ⟨hne, hap⟩
+  obtain ⟨X, hX, hXr⟩ := epsilonClosure_last nfa lh stk c2 nfa.startUnanchored nfa.startAnchored nfa.prefixState hwf hsz hc
+    hstk hwf.unanchored_lt hsu hpe (fun h => by have := hnp _ h; rw [hsp] at this; cases this)
+    (fun h => by have := hnp _ h; rw [hpp] at this; cases this)
+    (fun y hy hyp => by
+      have := prefix_avoid nfa lh _ _ y hwf hpre hne hwf.anchored_lt ha0 hy
+      rw [hyp, hpp] at this; cases this)
+  refine ⟨SparseSet.members c2, X ++ [nfa.prefixState], ?_, by simp, ?_⟩
+  · rw [hX]; simp
+  · intro x hx
+    rcases List.mem_append.mp hx with hx | hx
+    · exact epsReachL_mono_false (hXr x hx)
+    · rw [List.mem_singleton.mp hx]
+      exact .step _ _ _ id (by unfold NFA.EpsStepL; rw [hsu]; exact Or.inr rfl) (.refl _ id)
+
+/-- `nextLoop` on a list `L0 ++ [p]` with no match state before `p`: the loop state's step is the last, so the new set
+ends with the closure of the unanchored start, which ends with `p`. After `nextLoop_spec`. -/
+theorem nextLoop_last (nfa : NFA) (kind : MatchKind) (unit : Alphabet.Unit) (s1 s2 : SparseSet)
+    (b0 : StateBuilderMatches) (stack : Stack) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT)
+    (hb0 : b0.Wf) (hs1 : s1.Wf nfa.states.size) (hs2 : s2.Wf nfa.states.size)
+    (hstack : stack.items = #[]) (hs2e : SparseSet.members s2 = [])
+    (hpre : nfa.PrefixShape) (hne : nfa.startAnchored ≠ nfa.startUnanchored)
+    (L0 : List StateID) (hL : SparseSet.members s1 = L0 ++ [nfa.prefixState])
+    (hL0 : ∀ x ∈ L0, nfa.isMatchState x = false)
+    (hpm : stepTargets nfa unit nfa.prefixState = [nfa.startUnanchored]) :
+    LastQ nfa b0.lookHave (nextLoop nfa kind unit s1 b0 stack s2).2.2 := by
+  obtain ⟨hsu, hpst, hap, hpsu, hrest⟩ := hpre hne
+  have hpre' : nfa.PrefixShape := fun _ => ⟨hsu, hpst, hap, hpsu, hrest⟩
+  have hpL0 : nfa.prefixState ∉ L0 := by
+    have := hs1.nodup
+    rw [hL] at this
+    intro h
+    exact (List.nodup_append.mp this).2.2 _ h _ (List.mem_singleton_self _) rfl
+  have hpnm : nfa.isMatchState nfa.prefixState = false := by simp [NFA.isMatchState, hpst]
+  have hok : ∀ x ∈ SparseSet.members s1, x.asUsize < nfa.states.size ∧ nfa.isMatchState x = false := by
+    intro x hx
+    refine ⟨hs1.lt hx, ?_⟩
+    rw [hL] at hx
+    rcases List.mem_append.mp hx with hx | hx
+    · exact hL0 x hx
+    · rw [List.mem_singleton.mp hx]; exact hpnm
+  have hsul : nfa.startUnanchored.asUsize < nfa.states.size := hwf.unanchored_lt
+  simp only [nextLoop, Id.run_bind, Id.run_pure]
+  rw [← Array.forIn_toList, SparseSet.iter_toList s1 _ hs1]
+  refine forIn_list_gen2 _ (fun x => x.asUsize < nfa.states.size ∧ nfa.isMatchState x = false) (SparseSet.members s1)
+    (fun P r => NLInv nfa unit b0 s2 P r ∧ (P = SparseSet.members s1 → LastQ nfa b0.lookHave r.1))
+    (fun r => LastQ nfa b0.lookHave r.1) (fun r h => h.2 rfl) ?_ (SparseSet.members s1) []
+    (s2, stack, b0) (by simp) hok ⟨⟨hs2, hstack, rfl, nofun, by simpa using Blocks.nil _⟩, fun h => ?_⟩
+  · intro P a rest b hPL hok' hI
+    obtain ⟨c2, stk, B⟩ := b
+    obtain ⟨hN, hQ⟩ := hI
+    have hI' := hN
+    obtain ⟨h1, h2, h3, h4, h5⟩ := hN
+    dsimp only at h1 h2 h3
+    subst h3
+    by_cases hlast : P ++ [a] = SparseSet.members s1
+    · rw [hL] at hlast
+      obtain ⟨hPe, hae⟩ := List.append_inj' hlast rfl
+      have hae' : a = nfa.prefixState := List.singleton_inj.mp hae
+      subst hae'
+      subst hPe
+      have hm : (⟨0, 255, nfa.startUnanchored⟩ : Nfa.Thompson.Transition).matchesUnit unit = true := by
+        by_cases hm : (⟨0, 255, nfa.startUnanchored⟩ : Nfa.Thompson.Transition).matchesUnit unit = true
+        · exact hm
+        · simp [stepTargets, hpst, hm] at hpm
+      simp only [hpst, hm, ite_true, Id.run_pure]
+      have hnoP : ∀ x ∈ SparseSet.members c2, nfa.isPrefixState x = false :=
+        Blocks.noprefix h5 hwf hpre' hne (by rw [hs2e]; nofun)
+          (roots_noprefix nfa unit hwf hpre' hne P (fun q hq => (hok q (by rw [hL]; exact List.mem_append_left _ hq)).1)
+            hpL0)
+      exact ⟨NLInv.closure hwf hsz hI' _ hpnm nfa.startUnanchored hpm hsul,
+        fun _ => lastQ_step nfa _ hwf hsz hpre' hne c2 stk h1 h2 hnoP⟩
+    · have hlt : ∀ t, t ∈ (nfa.state a).succs → t.asUsize < nfa.states.size := fun t ht => hwf.succs_lt a hok'.1 t ht
+      have hnm := hok'.2
+      have hQ' : ∀ (r : SparseSet × Stack × StateBuilderMatches),
+          NLInv nfa unit B (s2) (P ++ [a]) r → NLInv nfa unit B s2 (P ++ [a]) r ∧
+            (P ++ [a] = SparseSet.members s1 → LastQ nfa B.lookHave r.1) :=
+        fun r h => ⟨h, fun h' => absurd h' hlast⟩
+      cases hst : nfa.state a with
+      | union alts =>
+        simp only [Id.run_pure]
+        exact hQ' _ (hI'.skip a hnm (by simp [stepTargets, hst]))
+      | binaryUnion x y =>
+        simp only [Id.run_pure]
+        exact hQ' _ (hI'.skip a hnm (by simp [stepTargets, hst]))
+      | fail =>
+        simp only [Id.run_pure]
+        exact hQ' _ (hI'.skip a hnm (by simp [stepTargets, hst]))
+      | look l n =>
+        simp only [Id.run_pure]
+        exact hQ' _ (hI'.skip a hnm (by simp [stepTargets, hst]))
+      | capture n p g sl =>
+        simp only [Id.run_pure]
+        exact hQ' _ (hI'.skip a hnm (by simp [stepTargets, hst]))
+      | «match» pid =>
+        exfalso
+        have hma : nfa.isMatchState a = true := by simp [NFA.isMatchState, hst]
+        rw [hnm] at hma
+        cases hma
+      | byteRange trans =>
+        simp only
+        by_cases hm : trans.matchesUnit unit = true
+        · simp only [hm, ite_true, Id.run_pure]
+          exact hQ' _ (NLInv.closure hwf hsz hI' a hnm trans.next (by simp [stepTargets, hst, hm])
+            (hlt _ (by simp [hst, Nfa.Thompson.State.succs])))
+        · simp only [hm]
+          exact hQ' _ (hI'.skip a hnm (by simp [stepTargets, hst, hm]))
+      | sparse sp =>
+        simp only
+        cases hmu : sp.matchesUnit unit with
+        | none =>
+          simp only [Id.run_pure]
+          exact hQ' _ (hI'.skip a hnm (by simp [stepTargets, hst, hmu]))
+        | some nxt =>
+          simp only [Id.run_pure]
+          have hn : nxt.asUsize < nfa.states.size := by
+            apply hlt
+            unfold Nfa.Thompson.SparseTransitions.matchesUnit at hmu
+            obtain ⟨b, _, hb⟩ := Option.bind_eq_some_iff.mp hmu
+            obtain ⟨t, ht, e⟩ := matchesByte_mem sp b nxt hb
+            simp only [hst, Nfa.Thompson.State.succs]
+            exact List.mem_map.mpr ⟨t, ht, e⟩
+          exact hQ' _ (NLInv.closure hwf hsz hI' a hnm nxt (by simp [stepTargets, hst, hmu]) hn)
+  · rw [hL] at h; simp at h
+
+theorem nextTail_last (nfa : NFA) (kind : MatchKind) (b : UInt8) (s1 s2 : SparseSet) (stack : Stack)
+    (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hkind : kind = .leftmostFirst)
+    (hrev : nfa.reverse = false) (hs1 : s1.Wf nfa.states.size) (hs2 : s2.Wf nfa.states.size)
+    (hs2e : s2.len = 0) (hstack : stack.items = #[]) (hpre : nfa.PrefixShape)
+    (hne : nfa.startAnchored ≠ nfa.startUnanchored)
+    (hl : nfa.prefixState ∈ SparseSet.members s1 → (SparseSet.members s1).getLast? = some nfa.prefixState) :
+    nfa.prefixState ∈ SparseSet.members (nextTail nfa kind (.u8 b) StateBuilderEmpty.new s1 s2 stack).2.1.set2 →
+      ∃ A X, SparseSet.members (nextTail nfa kind (.u8 b) StateBuilderEmpty.new s1 s2 stack).2.1.set2 =
+          A ++ nfa.startUnanchored :: X ∧
+        X.getLast? = some nfa.prefixState ∧
+        ∀ x ∈ X, nfa.EpsReachL (behindLook nfa b) (fun _ => False) nfa.startUnanchored x := by
+  obtain ⟨hsu, hpst, hap, hpsu, hrest⟩ := hpre hne
+  have hpre' : nfa.PrefixShape := fun _ => ⟨hsu, hpst, hap, hpsu, hrest⟩
+  obtain ⟨lh, hz⟩ := tailBuilder_zinv nfa (.u8 b)
+  have hb0 := hz.1.1
+  have hlh := tailBuilder_lookHave nfa b hrev
+  have hm2 : SparseSet.members s2 = [] := by simp [SparseSet.members, hs2e]
+  have hset2 : SparseSet.members (nextTail nfa kind (.u8 b) StateBuilderEmpty.new s1 s2 stack).2.1.set2 =
+      SparseSet.members (nextLoop nfa kind (.u8 b) s1 (tailBuilder nfa (.u8 b) StateBuilderEmpty.new) stack s2).2.2 := by
+    rw [nextTail_eq]
+    generalize nextLoop nfa kind (.u8 b) s1 (tailBuilder nfa (.u8 b) StateBuilderEmpty.new) stack s2 = L
+    obtain ⟨B, stk, S2⟩ := L
+    dsimp only
+    obtain ⟨B', he, _⟩ := tailFinish_cases nfa (.u8 b) s1 B stk S2
+    rw [he]
+  rw [hset2, ← hlh]
+  obtain ⟨_, _, _, hbl⟩ := nextLoop_spec nfa kind (.u8 b) s1 s2 (tailBuilder nfa (.u8 b) StateBuilderEmpty.new) stack hwf hsz
+    hkind hb0 hs1 hs2 hstack
+  have hpp : nfa.isPrefixState nfa.prefixState = true := by
+    cases h : nfa.isPrefixState nfa.prefixState
+    · exact absurd rfl ((isPrefixState_false_iff nfa _ hne).mp h).2
+    · rfl
+  by_cases hpT : nfa.prefixState ∈ (SparseSet.members s1).takeWhile (fun q => !nfa.isMatchState q)
+  · -- the loop reaches the loop state
+    have hpL : nfa.prefixState ∈ SparseSet.members s1 := (List.takeWhile_sublist _).subset hpT
+    obtain ⟨L0, hL⟩ := List.getLast?_eq_some_iff.mp (hl hpL)
+    have hpL0 : nfa.prefixState ∉ L0 := by
+      have := hs1.nodup
+      rw [hL] at this
+      intro h
+      exact (List.nodup_append.mp this).2.2 _ h _ (List.mem_singleton_self _) rfl
+    have hall : ∀ x ∈ L0, nfa.isMatchState x = false := by
+      intro x hx
+      cases hmx : nfa.isMatchState x
+      · rfl
+      · exfalso
+        rw [hL] at hpT
+        exact takeWhile_snoc_not_mem (fun q => !nfa.isMatchState q) _ L0 ⟨x, hx, by simp [hmx]⟩ hpL0 hpT
+    have hpm : stepTargets nfa (.u8 b) nfa.prefixState = [nfa.startUnanchored] := by
+      have : (⟨0, 255, nfa.startUnanchored⟩ : Nfa.Thompson.Transition).matchesUnit (.u8 b) = true := by
+        simp [Nfa.Thompson.Transition.matchesUnit, Nfa.Thompson.Transition.matchesByte, Alphabet.Unit.asU8,
+          UInt8.le_iff_toNat_le]
+        have := UInt8.toNat_lt b
+        omega
+      simp [stepTargets, hpst, this]
+    intro _
+    exact nextLoop_last nfa kind (.u8 b) s1 s2 _ stack hwf hsz hz.1.1 hs1 hs2 hstack hm2 hpre' hne L0 hL hall hpm
+  · -- the loop state is not stepped: no prefix state in the new list
+    intro hmem
+    exfalso
+    have hnp := Blocks.noprefix hbl hwf hpre' hne (by rw [hm2]; nofun)
+      (roots_noprefix nfa (.u8 b) hwf hpre' hne _ (fun q hq => hs1.lt ((List.takeWhile_sublist _).subset hq)) hpT)
+      _ hmem
+    rw [hpp] at hnp
+    cases hnp
+
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.nextTail_last' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms nextTail_last
+
+end Leangrep.RegexAutomata.Util.Determinize
