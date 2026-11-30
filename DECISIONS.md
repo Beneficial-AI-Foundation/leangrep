@@ -3222,7 +3222,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-69.
+the answer.` Numbering continues from Q-70.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -3248,6 +3248,11 @@ the answer.` Numbering continues from Q-69.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
+- **Q-69 (PR-54; PLAN.md P20.17g2).** `Cache.Ok` lets an unknown or padding entry of the table carry any untagged part and the start bit, so
+  `Cache.Keeps` is false across an operation that adds a row (five conjuncts of P20.17g2's block): do you accept option A of PR-54 (the
+  unknown entries are `dfa.unknownId`, and a new field `pad`: the padding entries are `dfa.unknownId`; `cacheOkB` gets the same), the
+  alternative D (change `Cache.StartTagged` instead), or another repair? Recommended: A. P20.17g2c2, P20.17g2d, P20.17g2e and
+  P20.17g2f wait on the answer.
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
@@ -5014,3 +5019,37 @@ Until Q-67 is answered P20.17i3 (`compile_matchPids`) waits; `FwdNfa.hpid` is a 
 - **C: P20.18 unchanged:** for `anch = true`, `nostart` becomes "a `UStart` state's threads are all useless" (`ustart_fresh`, `hsa`, k > `input.start`), and the jump gets new lemmas with a recorded match (P20.17k's printed statements change): several sessions.
 
 Until Q-68 is answered P20.17i4 (`step_nostart`) waits; so does everything that needs `nostart` for `anch = true`. Found by session 392 (P20.17i).
+
+### PR-54 `Cache.Ok` does not constrain padding entries or the exact unknown ID: `Cache.Keeps` is not provable across an operation that adds a row (2026-11-30, session 403, status: proposed, Q-69)
+
+**What is false.** Five conjuncts of P20.17g2's block, each a form of "`Cache.StartTagged dfa c P → Cache.StartTagged dfa c' P` for every `P`, across an operation that adds a row to the table": the second conjunct of `Lazy.addBuilderState_spec` (`(∀ j, idmap j = j) → Cache.Keeps …`), the `Cache.Keeps` conjunct of `Lazy.cacheNextState_spec`, of `DFA.nextState_spec` and of `DFA.nextEoiState_spec` (each through `addBuilderState` with the identity `idmap`), and the second conjunct of `DFA.startState_spec` when `dfa.config.getSpecializeStartStates = false` (its hypothesis on `P` is then vacuous: `idmap` is the identity). The third conjunct of `addBuilderState_spec` (it assumes `P builder.toState`), `tryClearCache_spec` (the tables are rebuilt), `Cache.new_ok`, `Cache.search_ok` and every `Cache.Pres` conjunct are not affected.
+
+**Why.** `Cache.StartTagged` quantifies over every element of `c.trans.toList` and `c.starts.toList`. `Cache.Ok` constrains two kinds of those elements too little: (1) the *padding* entries of a row, positions `alphabetLen ≤ cls < stride` (`sentinels` and `trans_ok` speak only of `cls < alphabetLen`, `quit_ok` of the classes of quit bytes, `shape` of the sizes): any value passes; (2) an entry that is "unknown" (`trans_ok`'s first disjunct, `starts_ok`'s three) need only carry the unknown bit, not be `dfa.unknownId`. So a `Cache.Ok` cache may hold an entry `j0` with the unknown and start bits and the untagged part `states.size * stride`, the row the next push fills. Then `StartTagged c P` says `P (getCachedState c j0) = P (c.states[states.size]!) = P default` (an index past the array reads `default`); after the push the row holds the new state `s`, `getCachedState c' j0 = s`, and for `P := (· = default)` `StartTagged c P` holds and `StartTagged c' P` fails (`s ≠ default`).
+
+**Evidence.** `.lake/p20/P20.17g2/Eval2.lean`, `Eval2.out` (run with `lake env lean`; the coordinator confirmed it). `DFA.new "abc"` (stride 8, `alphabetLen` 6, `getSpecializeStartStates = false`), `c = Cache.new dfa` with `c.trans[7] := (newUnchecked (3 * stride)).toUnknown.toStart` (the padding of sentinel row 0; there is no row ≥ 3, so every clause of `Cache.Ok` is as before and the `sentinels` clause speaks only of `cls < 6`). `c.states[3]?` is `none`. `dfa.startState {}` runs `ok`, `states.size` goes 3 → 4, `j0` is still in the table, and `c'.states[3]! == default` is false. With `P := (· = default)`: `StartTagged c P` (the only start-tagged entry is `j0`; the starts, the map and the saver have none) holds, `StartTagged c' P` does not; `startState_spec`'s hypothesis on `P` holds because `getSpecializeStartStates = false`.
+
+**Why the port is not at fault.** Every row it adds is `Array.replicate dfa.stride dfa.unknownId` (`pushState`, `Leangrep/RegexAutomata/Hybrid/Dfa.lean` line 486), the start table starts as `Array.replicate startsLen dfa.unknownId` (`initCache`, line 506), and the only writes are `setTransition`s (line 442: the index is `from_.asUsizeUntagged + classes.getByUnit unit`) of the quit byte's class (line 490), of `classes.representatives` (`setAllTransitions`, line 448: every class below `alphabetLen`) and of `cacheNextState`'s unit (line 610: a byte's class or `classes.eoi`, below `alphabetLen`), and `setStartState` (line 453) which writes a start ID. So the cache the port builds has `dfa.unknownId` at every unknown entry and at every padding position, and the unknown ID has no start bit. `Cache.Ok` (a definition of the specification) does not say so. The cache `Eval2.lean` builds is one the port never produces.
+
+**Options.**
+- **A (recommended): three changes to `Cache.Ok`**, no printed theorem changes. The structure with them, typechecked as a definition (`.lake/p20/P20.17g2/OptA.lean`, `OptA.out`: exit 0, no message; named `Cache.Ok2` there):
+  ```lean
+  -- trans_ok, first disjunct (was `(c.trans[i * dfa.stride + cls]!).isUnknown = true`):
+  c.trans[i * dfa.stride + cls]! = dfa.unknownId ∨
+  -- starts_ok, its first clause and the first disjunct of its two others (were `j.isUnknown = true`, `(c.starts[i]!).isUnknown = true`,
+  -- `(c.starts[Start.len + i]!).isUnknown = true`):
+  starts_ok : (∀ j ∈ c.starts.toList, j = dfa.unknownId ∨ Cache.IdOk dfa c j) ∧
+    (∀ i st, i < Start.len → Start.fromUsize i = some st →
+      c.starts[i]! = dfa.unknownId ∨
+        dfa.getCachedState c c.starts[i]! = startState0 dfa.nfa dfa.nfa.startUnanchored st) ∧
+    (∀ i st, i < Start.len → Start.fromUsize i = some st →
+      c.starts[Start.len + i]! = dfa.unknownId ∨
+        dfa.getCachedState c c.starts[Start.len + i]! = startState0 dfa.nfa dfa.nfa.startAnchored st)
+  -- a new last field:
+  pad : ∀ i, i < c.states.size → ∀ cls, dfa.classes.alphabetLen ≤ cls → cls < dfa.stride →
+    c.trans[i * dfa.stride + cls]! = dfa.unknownId
+  ```
+  Then every start-tagged element of the table is a known entry of a row ≥ 3 (`trans_ok`'s third disjunct: `Cache.IdOk`, so its row is below `states.size` and `getCachedState` does not change when a row is added) or an entry of a sentinel row (`unknownId`, `deadId`, `quitId`: no start bit), every start-tagged element of the start table is `IdOk`, and `Keeps` is provable. What else changes: `cacheOkB` (`Tests/RegexSpec.lean` line 2685) gets the same clauses (`t.isUnknown` becomes `t == dfa.unknownId` in the `trans_ok` loop and in the three `starts_ok` checks, and one loop for `pad` over `[0:c.states.size]` and the classes `[alen:stride]`; the corpus runs then check them: the port satisfies them), the doc comment of `Cache.Ok` (the bullets of `trans_ok`, `starts_ok`; a bullet for `pad`). `Cache.new_ok`, `tryClearCache_spec` and the other proofs keep `pad` (a new row is `replicate stride unknownId`, and the writes are below `alphabetLen`: `cacheNextState_spec` has `hu`). By grep of `LeangrepProofs` and `Tests`, the proved theorems that read `Cache.Ok` are `nextState_dead` (`Hybrid/Dfa.lean`: it reads `hc.sentinels` only, by projection, not by position; it is unaffected) and `cacheOkB`'s consumers; no proof destructures `trans_ok` or `starts_ok` (they are not used yet), and no anonymous constructor of `Cache.Ok` exists (`pad` is last). No change to any printed theorem, to `FwdInv`/`FwdMid`/`FwdOut` (they hold `Cache.Ok`) or to P20.17h to P20.17o.
+- **D: change `Cache.StartTagged` instead**: its table clause only for the entries at `cls < alphabetLen` of the rows that are not unknown-tagged, and its start-table clause only for entries that are not unknown-tagged (`j.isUnknown = false → j.isStart = true → …`). `Cache.Ok` stays; the proofs of the five conjuncts are shorter. But `StartTagged` is read by P20.17h (`FwdOut`), P20.17k (`jump_*`) and P20.17m, P20.17n, P20.17o (the loop at a start-tagged ID: every use would cite the position and the known condition, and the loop's sid is a table entry or a start entry), and `Cache.Ok`'s two unconstrained kinds of entries stay a hole for any later statement that quantifies over the table.
+- **Not enough: "only `IdOk` entries"** (`StartTagged` over entries with `Cache.IdOk dfa c j`): the junk `j0` without the unknown bit (start bit only, untagged part `states.size * stride`) is not `IdOk` in `c` (its row is past the table) and is `IdOk` in `c'` (the new row; its match tag is clear and the new state is not a match state), so `StartTagged c P` says nothing of it and `StartTagged c' P` needs `P s`.
+
+**Touches the same definition as PR-50 and PR-51** (the fields `saver_ok`, `rows_ne_dead` and `trans_ok`'s third disjunct, already applied by session 395); this edits other clauses of `trans_ok` and `starts_ok` and adds one field. Until Q-69 is answered the five conjuncts above (P20.17g2c2, P20.17g2d, P20.17g2e and P20.17g2f of the split) wait; `Cache.new_ok`, `Cache.search_ok`, `tryClearCache_spec` and the helpers of the pieces before them do not use the changed clauses. Found by session 403 (P20.17g2).
