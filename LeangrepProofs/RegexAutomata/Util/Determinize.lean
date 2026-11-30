@@ -8059,3 +8059,257 @@ theorem next_stage1 (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Bool)
 #print axioms next_stage1
 
 end Leangrep.RegexAutomata.Util.Determinize
+
+namespace Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+open Leangrep.RegexSyntax.Hir (LookSet)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+
+/-! ## P20.17c18: `next_th_same` (session 375) -/
+
+/-- Without a look state, a look set changes nothing in an epsilon step. -/
+theorem epsStepL_nolook (nfa : NFA) (hay : ByteArray) (hs pos : Nat) (lh : LookSet) (x y : StateID)
+    (hx : ∀ l n, nfa.state x ≠ .look l n) :
+    nfa.EpsStepL lh x y ↔ nfa.EpsStep hay hs pos x y := by
+  rw [NFA.epsStep_iff]
+  unfold NFA.EpsStepL
+  cases hst : nfa.state x with
+  | look l next => exact absurd hst (hx l next)
+  | _ => exact Iff.rfl
+
+/-- A true-look chain from a member of a set closed under the true steps, on which the two kinds of step agree, is a
+chain under the look facts. -/
+theorem epsReach_toL (nfa : NFA) (hay : ByteArray) (hs pos : Nat) (lh : LookSet) (S : StateID → Prop)
+    (W : List StateID) (hcl : ∀ x ∈ W, ∀ y, nfa.EpsStep hay hs pos x y → y ∈ W)
+    (hag : ∀ x ∈ W, ∀ y, nfa.EpsStep hay hs pos x y → nfa.EpsStepL lh x y) {a c : StateID}
+    (h : nfa.EpsReach hay hs pos S a c) (ha : a ∈ W) : nfa.EpsReachL lh S a c := by
+  induction h with
+  | refl a h => exact .refl a h
+  | step a b c ha' hab _ ih => exact .step a b c ha' (hag a ha b hab) (ih (hcl a ha b hab))
+
+/-- With one start state there is no prefix state. -/
+theorem isPrefixState_of_eq (nfa : NFA) (h : nfa.startAnchored = nfa.startUnanchored) (q : StateID) :
+    nfa.isPrefixState q = false := by
+  have e : (nfa.startUnanchored == nfa.startUnanchored) = true := (stateID_beq_iff _ _).mpr rfl
+  simp [NFA.isPrefixState, h, bne, e]
+
+/-- `succ_not_prefix` without the two-starts hypothesis. -/
+theorem succ_not_prefix' (nfa : NFA) (a n : StateID) (hpre : nfa.PrefixShape) (ha : a.asUsize < nfa.states.size)
+    (hnp : nfa.isPrefixState a = false) (hn : n ∈ (nfa.state a).succs) : nfa.isPrefixState n = false := by
+  by_cases hne : nfa.startAnchored = nfa.startUnanchored
+  · exact isPrefixState_of_eq nfa hne n
+  · exact succ_not_prefix nfa a n hpre hne ha hnp hn
+
+/-- `prefix_avoid` without the two-starts hypothesis. -/
+theorem prefix_avoid' (nfa : NFA) (lh : LookSet) (S : StateID → Prop) (a x : StateID) (hwf : nfa.WF)
+    (hpre : nfa.PrefixShape) (ha : a.asUsize < nfa.states.size) (hnp : nfa.isPrefixState a = false)
+    (h : nfa.EpsReachL lh S a x) : nfa.isPrefixState x = false := by
+  by_cases hne : nfa.startAnchored = nfa.startUnanchored
+  · exact isPrefixState_of_eq nfa hne x
+  · exact prefix_avoid nfa lh S a x hwf hpre hne ha hnp h
+
+/-- What a built state says about its IDs: below the state count, and `lookNeed` holds the looks of its look states. -/
+theorem Ok_facts (nfa : NFA) (S : State) (hS : S.Ok nfa) (hsz : nfa.states.size ≤ StateID.LIMIT) :
+    (∀ x ∈ S.decode.ids, x.asUsize < nfa.states.size) ∧
+    (∀ l, S.lookNeed.contains l = true ↔ ∃ x ∈ S.decode.ids, ∃ n, nfa.state x = .look l n) := by
+  obtain ⟨b, ids, hb1, hb2, hb3, hb4, hb5, hb6, hb7⟩ := hS
+  have hdec : S.decode.ids = ids := by
+    have := State.decode_ids_addNfaStateIds b ids hb1 hb2 (fun x hx => Nat.lt_of_lt_of_le (hb3 x hx) hsz)
+    rw [← hb6] at this
+    exact this
+  rw [hdec]
+  exact ⟨hb3, hb7⟩
+
+theorem next_th_same (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Bool) (k : Nat) (S : State)
+    (mat : Option HalfMatch) (th : List (StateID × Nat)) (rs : Option Nat) (b : UInt8) (s1 s2 : SparseSet)
+    (stack : Stack) (S' : State) (hS' : S' = tailState nfa kind b s1 s2 stack) (hwf : nfa.WF)
+    (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary)
+    (hkind : kind = .leftmostFirst) (hrev : nfa.reverse = false) (hv : input.Valid) (hk : k < input.end)
+    (hb : input.haystack[k]! = b)
+    (hq : nfa.lookSetAny.containsWordUnicode = true →
+      input.haystack[k]! < 0x80 ∧ (k + 1 < input.haystack.size → input.haystack[k + 1]! < 0x80))
+    (hs1 : s1.Wf nfa.states.size) (hs2 : s2.Wf nfa.states.size) (hs2e : s2.len = 0) (hstack : stack.items = #[])
+    (hmem : SparseSet.members s1 = recomp nfa S (unitAt input.haystack k))
+    (hrep : Rep nfa input anch k S mat th rs)
+    (hcase : recomp nfa S' (unitAt input.haystack (k + 1)) = S'.decode.ids ∧
+      (S'.lookNeed.isEmpty = true ∨
+        ((lookAfter nfa S' (unitAt input.haystack (k + 1))).subtract S'.lookHave |>.intersect S'.lookNeed).isEmpty =
+          true)) :
+    ∃ th' : List (StateID × Nat),
+      (recomp nfa S' (unitAt input.haystack (k + 1))).filter
+          (fun q => !nfa.isPrefixState q && !nfa.isCaptureState q) = th'.map (·.1) ∧
+        nfa.Threads input (k + 1) th' ∧
+        nfa.EpsClosedNC input.haystack input.haystackStart (k + 1) (th'.map (·.1)) ∧
+        StepOf nfa input k (recomp nfa S (unitAt input.haystack k)) th th' := by
+  subst hb
+  have hksz : k < input.haystack.size := Nat.lt_of_lt_of_le hk hv.end_le
+  have hhs : input.haystackStart ≤ k := Nat.le_trans hv.hs_le hrep.pos_range.1
+  obtain ⟨-, hlt, -, -⟩ := recomp_blocks nfa S (unitAt input.haystack k) hwf hsz hrep.ok
+  obtain ⟨Wt, h1, h2, h3, h4, h5⟩ := next_stage1 nfa kind input anch k S mat th rs input.haystack[k]! s1 s2 stack hwf hsz
+    hpre hkind hrev hv hk rfl hs1 hs2 hs2e hstack hmem hrep
+  obtain ⟨hOk, -, -, -, hids', -, -⟩ := nextTail_state nfa kind (.u8 input.haystack[k]!) s1 s2 stack hwf hsz hkind
+    hs1 hs2 hstack
+  have hOk' : S'.Ok nfa := by rw [hS']; exact hOk
+  have hflags := nextTail_flags nfa kind input.haystack[k]! hrev s1 s2 stack
+  have hflags' : S'.lookNeed.isEmpty = false →
+      S'.isFromWord = (nfa.lookSetAny.containsWord && RegexSyntax.isWordByte input.haystack[k]!) ∧
+        S'.isHalfCrlf = (nfa.lookSetAny.containsAnchorCrlf && input.haystack[k]! == '\r'.toUInt8) ∧
+        S'.lookHave = behindLook nfa input.haystack[k]! := by
+    rw [hS']; exact hflags
+  have hlook : LookOk nfa input (k + 1) S' := look_step nfa input k S' hsum hrev hhs hksz hq hflags'
+  obtain ⟨hidlt, hneed⟩ := Ok_facts nfa S' hOk' hsz
+  have hblk := nextTail_blocks nfa kind input.haystack[k]! s1 s2 stack hwf hsz hkind hrev hs1 hs2 hstack
+  have hm2 : SparseSet.members s2 = [] := by simp [SparseSet.members, hs2e]
+  rw [hmem, hm2] at hblk
+  have hWclL := hblk.closed (fun x hx => by simp at hx)
+  have hids'' : S'.decode.ids = (SparseSet.members (nextTail nfa kind (.u8 input.haystack[k]!)
+      StateBuilderEmpty.new s1 s2 stack).2.1.set2).filter (fun q => nfa.isCaptureState q = false) := by
+    rw [hS']; exact hids'
+  generalize SparseSet.members (nextTail nfa kind (.u8 input.haystack[k]!) StateBuilderEmpty.new s1 s2 stack).2.1.set2
+    = W at h1 hWclL hids''
+  have hng : S'.lookNeed.isEmpty = false →
+      ((lookAfter nfa S' (unitAt input.haystack (k + 1))).subtract S'.lookHave |>.intersect S'.lookNeed).isEmpty =
+        true := by
+    intro h
+    rcases hcase.2 with h' | h'
+    · rw [h] at h'; exact absurd h' (by simp)
+    · exact h'
+  have hlookb : ∀ q l n, nfa.state q = .look l n → (behindLook nfa input.haystack[k]!).contains l = true →
+      nfa.lookMatcher.matches l input.haystack (k + 1) input.haystackStart = true :=
+    behindLook_sound nfa input k hsum hrev hhs hksz (fun h => (hq h).1)
+  -- on `W` the true steps are the steps under the look facts of the byte
+  have hag : ∀ x ∈ W, ∀ y, nfa.EpsStepL (behindLook nfa input.haystack[k]!) x y ↔
+      nfa.EpsStep input.haystack input.haystackStart (k + 1) x y := by
+    intro x hx y
+    by_cases hlk : ∃ l n, nfa.state x = .look l n
+    · obtain ⟨l, n, hst⟩ := hlk
+      have hcx : nfa.isCaptureState x = false := by simp [NFA.isCaptureState, hst]
+      have hxids : x ∈ S'.decode.ids := by
+        rw [hids'']; exact List.mem_filter.mpr ⟨hx, by simpa using hcx⟩
+      have hN : S'.lookNeed.contains l = true := (hneed l).mpr ⟨x, hxids, n, hst⟩
+      have hne : S'.lookNeed.isEmpty = false := isEmpty_false_of_contains _ l hN
+      have hlh := (hflags' hne).2.2
+      have := epsStep_agree nfa input (k + 1) S' x y hOk' hsz hsum hlook hxids (hng hne)
+      rw [hlh] at this
+      exact this
+    · exact epsStepL_nolook nfa input.haystack input.haystackStart (k + 1) _ x y
+        (fun l n h => hlk ⟨l, n, h⟩)
+  have hWcl : ∀ x ∈ W, ∀ y, nfa.EpsStep input.haystack input.haystackStart (k + 1) x y → y ∈ W :=
+    fun x hx y h => hWclL x hx y ((hag x hx y).mpr h)
+  have hF' : ∀ q, (!nfa.isPrefixState q && !nfa.isCaptureState q) = true ↔
+      nfa.isPrefixState q = false ∧ nfa.isCaptureState q = false := by
+    intro q; simp
+  obtain ⟨th', hth'⟩ : ∃ th' : List (StateID × Nat),
+      th' = Wt.filter (fun t => !nfa.isPrefixState t.1 && !nfa.isCaptureState t.1) := ⟨_, rfl⟩
+  have hmemth : ∀ t, t ∈ th' ↔ t ∈ Wt ∧ nfa.isPrefixState t.1 = false ∧ nfa.isCaptureState t.1 = false := by
+    intro t; rw [hth', List.mem_filter, hF']
+  have hmapmem : ∀ x, x ∈ th'.map (·.1) ↔ x ∈ W ∧ nfa.isPrefixState x = false ∧ nfa.isCaptureState x = false := by
+    intro x
+    constructor
+    · intro hx
+      obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hx
+      obtain ⟨h1', h2', h3'⟩ := (hmemth t).mp ht
+      exact ⟨by rw [← h1]; exact List.mem_map.mpr ⟨t, h1', rfl⟩, h2', h3'⟩
+    · rintro ⟨hx, h2', h3'⟩
+      rw [← h1] at hx
+      obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hx
+      exact List.mem_map.mpr ⟨t, (hmemth t).mpr ⟨ht, h2', h3'⟩, rfl⟩
+  have hthF : ∀ t ∈ th, t.1.asUsize < nfa.states.size ∧ nfa.isPrefixState t.1 = false := by
+    intro t ht
+    have : t.1 ∈ (recomp nfa S (unitAt input.haystack k)).filter
+        (fun q => !nfa.isPrefixState q && !nfa.isCaptureState q) := by
+      rw [hrep.ids]; exact List.mem_map.mpr ⟨t, ht, rfl⟩
+    obtain ⟨hm, hf⟩ := List.mem_filter.mp this
+    exact ⟨hlt _ hm, ((hF' _).mp hf).1⟩
+  refine ⟨th', ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · -- the ids
+    have hids3 : th'.map (·.1) = W.filter (fun q => !nfa.isPrefixState q && !nfa.isCaptureState q) := by
+      rw [hth', ← h1, List.filter_map]; rfl
+    rw [hcase.1, hids'', List.filter_filter, hids3]
+    apply List.filter_congr
+    intro q _
+    cases nfa.isPrefixState q <;> cases nfa.isCaptureState q <;> simp
+  · -- the threads
+    refine ⟨List.Pairwise.sublist (by rw [hth']; exact List.filter_sublist) h2, ?_⟩
+    intro t ht
+    obtain ⟨htW, hnp, hnc⟩ := (hmemth t).mp ht
+    rcases h3 t htW with ⟨q, y, hq', hst, hre⟩ | ⟨ht2, ⟨hne, -⟩, hre⟩
+    · obtain ⟨hs0, hs1', hpath⟩ := hrep.threads.2 (q, t.2) ((List.takeWhile_sublist _).subset hq')
+      refine ⟨hs0, by omega, ?_⟩
+      have hre' := epsReachL_sound nfa input.haystack input.haystackStart (k + 1) _ _ y t.1 hlookb hre
+      exact hpath.trans (.step _ (y, k + 1) _ hst hre'.toPath)
+    · have hsh := hpre hne
+      have hcl := prefix_closure nfa (behindLook nfa input.haystack[k]!) (fun _ => False) nfa.startUnanchored
+        nfa.startAnchored nfa.prefixState t.1 hsh.1
+        (by simp [hsh.2.1, Leangrep.RegexAutomata.Nfa.Thompson.State.isEpsilon]) hre
+      have hpos := hrep.pos_range
+      refine ⟨by omega, by omega, ?_⟩
+      rcases hcl with h | h | h
+      · exfalso
+        have := ((isPrefixState_false_iff nfa t.1 hne).mp hnp).1
+        exact this h
+      · exfalso
+        have := ((isPrefixState_false_iff nfa t.1 hne).mp hnp).2
+        exact this h
+      · have hre' := epsReachL_sound nfa input.haystack input.haystackStart (k + 1) _ _ _ t.1 hlookb h
+        rw [ht2]
+        exact hre'.toPath
+  · -- closed up to captures
+    have hNc : ∀ x y, nfa.NcStep input.haystack input.haystackStart (k + 1) x y → x ∈ W →
+        x.asUsize < nfa.states.size → nfa.isPrefixState x = false →
+        y ∈ W ∧ nfa.isCaptureState y = false ∧ nfa.isPrefixState y = false := by
+      intro x y h
+      induction h with
+      | direct x y hst hy =>
+        intro hx hlt' hnp
+        have hy' := step_mem_succs nfa _ _ x y (k + 1) (k + 1) hst
+        exact ⟨hWcl x hx y hst, hy, succ_not_prefix' nfa x y hpre hlt' hnp hy'⟩
+      | viaCap x c y hst hc t ih =>
+        intro hx hlt' hnp
+        have hc' := step_mem_succs nfa _ _ x c (k + 1) (k + 1) hst
+        exact ih (hWcl x hx c hst) (hwf.succs_lt x hlt' c hc') (succ_not_prefix' nfa x c hpre hlt' hnp hc')
+    intro x hx y hxy
+    obtain ⟨hxW, hxp, hxc⟩ := (hmapmem x).mp hx
+    have hxids : x ∈ S'.decode.ids := by
+      rw [hids'']; exact List.mem_filter.mpr ⟨hxW, by simpa using hxc⟩
+    obtain ⟨hyW, hyc, hyp⟩ := hNc x y hxy hxW (hidlt x hxids) hxp
+    exact (hmapmem y).mpr ⟨hyW, hyp, hyc⟩
+  · -- tags
+    intro t ht
+    have htW := ((hmemth t).mp ht).1
+    rcases h3 t htW with ⟨q, y, hq', -, -⟩ | ⟨ht2, hls, -⟩
+    · exact Or.inl ⟨q, hq'⟩
+    · exact Or.inr ⟨ht2, hls⟩
+  · -- cover
+    intro t ht y x hst hreach hcx
+    obtain ⟨τ0, hτ0, -⟩ := h4 t ht y hst y (.refl y (fun h => h))
+    have hyW : y ∈ W := by rw [← h1]; exact List.mem_map.mpr ⟨(y, τ0), hτ0, rfl⟩
+    have hreL := epsReach_toL nfa input.haystack input.haystackStart (k + 1) (behindLook nfa input.haystack[k]!)
+      (fun _ => False) W hWcl (fun x hx y hxy => (hag x hx y).mpr hxy) hreach hyW
+    obtain ⟨τ, hτ, hle⟩ := h4 t ht y hst x hreL
+    obtain ⟨htlt, htp⟩ := hthF t ((List.takeWhile_sublist _).subset ht)
+    have hy' := step_mem_succs nfa _ _ t.1 y k (k + 1) hst
+    have hyp := succ_not_prefix' nfa t.1 y hpre htlt htp hy'
+    have hxp := prefix_avoid' nfa _ _ y x hwf hpre (hwf.succs_lt t.1 htlt y hy') hyp hreL
+    exact ⟨τ, (hmemth _).mpr ⟨hτ, hxp, hcx⟩, hle⟩
+  · -- the start closure
+    rintro ⟨hne, hq'⟩ x hreach hcx
+    have hsh := hpre hne
+    have hstep : nfa.EpsStepL (behindLook nfa input.haystack[k]!) nfa.startUnanchored nfa.startAnchored := by
+      simp [NFA.EpsStepL, hsh.1]
+    obtain ⟨τ0, hτ0, -⟩ := h5 ⟨hne, hq'⟩ nfa.startUnanchored (.refl _ (fun h => h))
+    have huW : nfa.startUnanchored ∈ W := by rw [← h1]; exact List.mem_map.mpr ⟨(_, τ0), hτ0, rfl⟩
+    have haW : nfa.startAnchored ∈ W := hWclL _ huW _ hstep
+    have hreL := epsReach_toL nfa input.haystack input.haystackStart (k + 1) (behindLook nfa input.haystack[k]!)
+      (fun _ => False) W hWcl (fun x hx y hxy => (hag x hx y).mpr hxy) hreach haW
+    obtain ⟨τ, hτ, hle⟩ := h5 ⟨hne, hq'⟩ x (.step _ _ _ (fun h => h) hstep hreL)
+    have hxp := prefix_avoid' nfa _ _ nfa.startAnchored x hwf hpre hwf.anchored_lt
+      ((isPrefixState_false_iff nfa _ hne).mpr ⟨hne, hsh.2.2.1⟩) hreL
+    exact ⟨τ, (hmemth _).mpr ⟨hτ, hxp, hcx⟩, hle⟩
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.next_th_same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms next_th_same
+
+end Leangrep.RegexAutomata.Util.Determinize

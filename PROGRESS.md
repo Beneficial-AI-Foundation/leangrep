@@ -21085,3 +21085,19 @@ Next: by PLAN.md's rule the first unblocked `[ ]` task: P20.17c17, then P20.17c1
 - Stubs: none added or removed. Performance notes: none.
 
 Next: by PLAN.md's rule the first unblocked `[ ]` task: P20.17c18 (after c17), then P20.17c19 to P20.17c23.
+
+## Session 375: 2026-11-29: P20.17c18: A6: the thread list of the next state when `recomp` is the ids: `next_th_same` (split from P20.17c)
+
+- **Started from** commit `d07dc1112c3f13a30a830f84523b863a5bb8dbdf`, branch `semaraugusto/phase20`.
+- **Run first** (`.lake/p20/P20.17c18/runfirst.txt`, `date -Is` first line): `regex-spec: 186 passed, 0 failed, 0 skipped`, exit 0 (`0 failed`: the check `Determinize.next_th_same` passed).
+- **Proved** (`LeangrepProofs/RegexAutomata/Util/Determinize.lean`, appended at the end in a new section with the task's `namespace`/`open` lines): `next_th_same`, axiom guard `[propext, Classical.choice, Quot.sound]`. No `PRIMARY_SPEC`; no lean-regex file followed. `verify-printed.py PLAN.md P20.17c18` on the module: `ok`, `blocks 1 bad 0`.
+- **How.** `subst hb`; `next_stage1` gives `Wt`; `nextTail_state` the state's `Ok` and `ids = W.filter (¬capture)`; `th' := Wt.filter (¬prefix ∧ ¬capture)`. `W` is closed under `EpsStepL (behindLook)` (`Blocks.closed` on `nextTail_blocks`), and on `W` that step agrees with the true `EpsStep`: a look state is in `ids`, so `lookNeed` is not empty, `lookHave = behindLook` (`nextTail_flags`), `LookOk` is `look_step`, and `epsStep_agree` applies (`hng` from `hcase.2`); every other state has no look, so `epsStepL_nolook`. `ids`: `List.filter_map`, `filter_filter`. `threads`: the provenance of `next_stage1` with `behindLook_sound`, `epsReachL_sound` and `Rep.threads` (`Path.trans`), or `prefix_closure` for the start closure. `closed`: induction on `NcStep`. `StepOf`: `tags` from the provenance; `cover` and `start` turn the true chain into an `EpsReachL` chain (`epsReach_toL`, the chain starts in `W`: the stage-1 cover with `refl` puts the target of the step in `W`, and `startAnchored` is a step from `startUnanchored`), then the stage-1 covers; no prefix state by `prefix_avoid'`.
+- **Helper lemmas:** `epsStepL_nolook`, `epsReach_toL`, `isPrefixState_of_eq`, `succ_not_prefix'`, `prefix_avoid'` (the two-starts hypothesis dropped: with one start state no state is a prefix state), `Ok_facts`.
+- **Port definitions changed:** none. No file of `Leangrep/`, `Tests/` or `scripts/` changed. PLAN.md: P20.17c18 is `[x]`.
+- **Counts before and after** (`four-counts.txt`; all four exits 0): `lake build` 475 jobs (475); `lake test` 76 summary lines, 733,059 passed, 0 failed, 25,968 skipped (same); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`). `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` prints 11.
+- **PORT_MAP.md:** the `util/determinize/` row's P20.17 note gets a P20.17c18 (session 375) clause naming `next_th_same` and its helpers; status unchanged.
+- **Evidence:** `.lake/p20/P20.17c18/`: `runfirst.txt`, `sha-before.txt`, `four-*`, `four.sh`, `Scratch.lean` (the proof as first checked), `append.lean` (what was appended), `Determinize.before`, `modbuild.txt`.
+- Stubs: none added or removed. Performance notes: none.
+
+Next: by PLAN.md's rule the first unblocked `[ ]` task: P20.17c19 (`next_th_grow`), then P20.17c20 to P20.17c23.
