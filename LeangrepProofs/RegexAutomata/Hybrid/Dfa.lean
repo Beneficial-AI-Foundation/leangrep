@@ -5581,3 +5581,674 @@ theorem compile_prefixShape (comp : Compiler) (hirs : Array RegexSyntax.Hir)
 #print axioms compile_prefixShape
 
 end Leangrep.RegexAutomata.Hybrid
+
+-- ===== P20.17d2d: `compile_prefixLooks`: `build_intoNfa`, `intoNfa_prefixAny` =====
+
+namespace Leangrep.RegexAutomata.Hybrid
+open Leangrep.RegexAutomata (StateID)
+open Leangrep.RegexAutomata.Nfa.Thompson
+open Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexSyntax.Hir (LookSet)
+
+/-- A union sets a look's bit when either side has it. -/
+theorem contains_union (a b : LookSet) (l : RegexSyntax.Hir.Look) :
+    (a.union b).contains l = (a.contains l || b.contains l) := by
+  unfold LookSet.contains LookSet.union
+  rw [u32_or_and_distrib]
+  generalize a.bits &&& l.asRepr = x
+  generalize b.bits &&& l.asRepr = y
+  rw [Bool.eq_iff_iff]
+  simp [bne_iff_ne, UInt32.or_eq_zero_iff]
+  by_cases hx : x = 0 <;> simp [hx]
+
+theorem pop_split {α : Type} (stk : Array α) (h : stk.size > 0) :
+    stk.toList = stk.pop.toList ++ [stk[stk.size - 1]'(by omega)] := by
+  have hne : stk.toList ≠ [] := by
+    intro h0; have := Array.length_toList (xs := stk); simp [h0] at this; omega
+  rw [Array.toList_pop]
+  have h2 : stk.toList.getLast hne = stk[stk.size - 1] := by simp [List.getLast_eq_getElem]
+  rw [← h2]; exact (List.dropLast_concat_getLast hne).symm
+
+theorem mem_pop {α : Type} (stk : Array α) (y : α) (hy : y ∈ stk.pop.toList) : y ∈ stk.toList := by
+  rw [Array.toList_pop] at hy
+  exact List.dropLast_subset _ hy
+
+theorem get_set! (seen : Array Bool) (t : Nat) (r : Nat) :
+    (seen.set! t true)[r]! = if t = r ∧ t < seen.size then true else seen[r]! := by
+  by_cases hr : r < seen.size
+  · have hr' : r < (seen.set! t true).size := by simpa using hr
+    rw [getElem!_pos (seen.set! t true) r hr', getElem!_pos seen r hr]
+    simp only [Array.set!_eq_setIfInBounds]
+    rw [Array.getElem_setIfInBounds (by simpa using hr)]
+    by_cases h1 : t = r
+    · subst h1; simp [hr]
+    · simp [h1]
+  · have hr' : ¬ r < (seen.set! t true).size := by simpa using hr
+    rw [getElem!_neg (seen.set! t true) r hr', getElem!_neg seen r hr]
+    simp
+    omega
+
+/-- The state of `intoNfa`'s inner loop: `hasEmpty`, the stack, `seen` and `prefixAny`. -/
+abbrev PfxSt := Bool × Array StateID × Array Bool × LookSet
+
+/-- `intoNfa`'s inner `while` body, as Lean elaborates it. -/
+def pfxBody (N : NFA) : Unit → PfxSt → Id (ForInStep PfxSt) := fun _ __s =>
+  if _h : __s.snd.fst.size > 0 then
+    if __s.snd.snd.fst[__s.snd.fst[__s.snd.fst.size - 1].asUsize]! = true then
+      ForInStep.yield (__s.fst, __s.snd.fst.pop, __s.snd.snd.fst, __s.snd.snd.snd)
+    else
+      match N.states[__s.snd.fst[__s.snd.fst.size - 1].asUsize]! with
+      | State.byteRange _ =>
+        ForInStep.yield
+          (__s.fst, __s.snd.fst.pop, __s.snd.snd.fst.set! __s.snd.fst[__s.snd.fst.size - 1].asUsize true,
+            __s.snd.snd.snd)
+      | State.sparse _ =>
+        ForInStep.yield
+          (__s.fst, __s.snd.fst.pop, __s.snd.snd.fst.set! __s.snd.fst[__s.snd.fst.size - 1].asUsize true,
+            __s.snd.snd.snd)
+      | State.fail =>
+        ForInStep.yield
+          (__s.fst, __s.snd.fst.pop, __s.snd.snd.fst.set! __s.snd.fst[__s.snd.fst.size - 1].asUsize true,
+            __s.snd.snd.snd)
+      | State.match _ =>
+        ForInStep.yield
+          (true, __s.snd.fst.pop, __s.snd.snd.fst.set! __s.snd.fst[__s.snd.fst.size - 1].asUsize true,
+            __s.snd.snd.snd)
+      | State.look lk next =>
+        ForInStep.yield
+          (__s.fst, __s.snd.fst.pop.push next,
+            __s.snd.snd.fst.set! __s.snd.fst[__s.snd.fst.size - 1].asUsize true,
+            __s.snd.snd.snd.insert lk)
+      | State.union alternates =>
+        ForInStep.yield
+          (__s.fst, __s.snd.fst.pop ++ alternates,
+            __s.snd.snd.fst.set! __s.snd.fst[__s.snd.fst.size - 1].asUsize true, __s.snd.snd.snd)
+      | State.binaryUnion alt1 alt2 =>
+        ForInStep.yield
+          (__s.fst, (__s.snd.fst.pop.push alt2).push alt1,
+            __s.snd.snd.fst.set! __s.snd.fst[__s.snd.fst.size - 1].asUsize true, __s.snd.snd.snd)
+      | State.capture next _ _ _ =>
+        ForInStep.yield
+          (__s.fst, __s.snd.fst.pop.push next,
+            __s.snd.snd.fst.set! __s.snd.fst[__s.snd.fst.size - 1].asUsize true, __s.snd.snd.snd)
+  else ForInStep.done (__s.fst, __s.snd.fst, __s.snd.snd.fst, __s.snd.snd.snd)
+
+/-- The result of `intoNfa`'s inner loop from one start state. -/
+def pfxRun (N : NFA) (he : Bool) (s : StateID) : PfxSt :=
+  forIn (m := Id) Lean.Loop.mk (he, #[s], Array.replicate N.states.size false, LookSet.empty) (pfxBody N)
+
+/-- `intoNfa`'s outer loop: `hasEmpty` and `lookSetPrefixAny`. -/
+def pfxG (N : NFA) (__s : Bool × LookSet) (startId : StateID) : Bool × LookSet :=
+  ((pfxRun N __s.1 startId).1, __s.2.union (pfxRun N __s.1 startId).2.2.2)
+
+def pfxOuter (N : NFA) : Bool × LookSet :=
+  N.startPatterns.toList.foldl (pfxG N) (N.hasEmpty, N.lookSetPrefixAny)
+
+theorem intoNfa_eq (N : NFA) : N.intoNfa.lookSetPrefixAny = (pfxOuter N).2 := by
+  simp only [NFA.intoNfa, Id.run, bind, pure]
+  rw [← Array.forIn_toList]
+  refine Eq.trans (congrArg Prod.snd (List.forIn_pure_yield_eq_foldl (m := Id) (l := N.startPatterns.toList)
+    (fun (startId : StateID) (s : Bool × LookSet) =>
+      ((pfxRun N s.1 startId).1, s.2.union (pfxRun N s.1 startId).2.2.2))
+    (N.hasEmpty, N.lookSetPrefixAny))) ?_
+  rfl
+
+theorem state_congr (N : NFA) {a b : StateID} (h : a.asUsize = b.asUsize) : N.state a = N.state b := by
+  unfold NFA.state; rw [h]
+
+theorem epsStepL_congr (N : NFA) (lh : LookSet) {a b : StateID} (y : StateID) (h : a.asUsize = b.asUsize) :
+    N.EpsStepL lh a y ↔ N.EpsStepL lh b y := by
+  unfold NFA.EpsStepL; rw [state_congr N h]
+
+/-- The invariant of `intoNfa`'s inner loop from the start state `s`: `seen` and the stack cover the closure of `s`,
+every look of a `seen` look state is in `prefixAny`, and the stack holds states of the NFA. -/
+structure PfxInv (N : NFA) (s : StateID) (b : PfxSt) : Prop where
+  size : b.2.2.1.size = N.states.size
+  rng : ∀ y ∈ b.2.1.toList, y.asUsize < N.states.size
+  root : b.2.2.1[s.asUsize]! = true ∨ s ∈ b.2.1.toList
+  closed : ∀ r : StateID, b.2.2.1[r.asUsize]! = true → ∀ y, N.EpsStepL LookSet.full r y →
+    b.2.2.1[y.asUsize]! = true ∨ y ∈ b.2.1.toList
+  looks : ∀ r : StateID, b.2.2.1[r.asUsize]! = true → ∀ l n, N.state r = .look l n →
+    b.2.2.2.contains l = true
+
+/-- The loop's measure: the unseen states, each worth `M + 1` (`M` bounds how many states one step pushes), plus the
+stack. -/
+def pfxMu (M : Nat) (b : PfxSt) : Nat := (b.2.2.1.toList.count false) * (M + 1) + b.2.1.size
+
+theorem pfx_mark (N : NFA) (s : StateID) (M : Nat) (he he' : Bool) (stk stk' : Array StateID) (seen : Array Bool)
+    (pa pa' : LookSet) (t : StateID) (L : List StateID)
+    (hI : PfxInv N s (he, stk, seen, pa))
+    (ht : stk.toList = stk.pop.toList ++ [t]) (hun : seen[t.asUsize]! ≠ true)
+    (hst : stk'.toList = stk.pop.toList ++ L) (hL : ∀ y ∈ L, y.asUsize < N.states.size) (hLM : L.length ≤ M)
+    (hstep : ∀ y, N.EpsStepL LookSet.full t y → y ∈ L)
+    (hpa : ∀ l, pa.contains l = true → pa'.contains l = true)
+    (hlook : ∀ l n, N.state t = .look l n → pa'.contains l = true) :
+    PfxInv N s (he', stk', seen.set! t.asUsize true, pa') ∧
+      pfxMu M (he', stk', seen.set! t.asUsize true, pa') < pfxMu M (he, stk, seen, pa) := by
+  have htm : t ∈ stk.toList := by rw [ht]; simp
+  have htl : t.asUsize < N.states.size := hI.rng t htm
+  have hsz : seen.size = N.states.size := hI.size
+  have hts : t.asUsize < seen.size := by omega
+  have hget : ∀ r : StateID, (seen.set! t.asUsize true)[r.asUsize]! = true ↔
+      (t.asUsize = r.asUsize ∨ seen[r.asUsize]! = true) := by
+    intro r
+    rw [get_set!]
+    by_cases h : t.asUsize = r.asUsize
+    · have hr : r.asUsize < seen.size := h ▸ hts
+      simp [h, hr]
+    · simp [h]
+  have hmemold : ∀ y, y ∈ stk.toList → y ∈ stk'.toList ∨ y = t := by
+    intro y hy
+    rw [ht] at hy
+    rcases List.mem_append.1 hy with h | h
+    · left; rw [hst]; exact List.mem_append.2 (Or.inl h)
+    · right; simpa using h
+  have hLmem : ∀ y ∈ L, y ∈ stk'.toList := by
+    intro y hy; rw [hst]; exact List.mem_append.2 (Or.inr hy)
+  refine ⟨⟨?_, ?_, ?_, ?_, ?_⟩, ?_⟩
+  · show (seen.set! t.asUsize true).size = _
+    rw [Array.size_set!]; exact hsz
+  · intro y hy
+    have hy' : y ∈ stk'.toList := hy
+    rw [hst] at hy'
+    rcases List.mem_append.1 hy' with h | h
+    · exact hI.rng y (mem_pop stk y h)
+    · exact hL y h
+  · show (seen.set! t.asUsize true)[s.asUsize]! = true ∨ s ∈ stk'.toList
+    rcases hI.root with h | h
+    · exact Or.inl ((hget s).2 (Or.inr h))
+    · rcases hmemold s h with h | h
+      · exact Or.inr h
+      · exact Or.inl ((hget s).2 (Or.inl (by rw [h])))
+  · intro r hr y hy
+    have hr' := (hget r).1 hr
+    show (seen.set! t.asUsize true)[y.asUsize]! = true ∨ y ∈ stk'.toList
+    rcases hr' with h | h
+    · exact Or.inr (hLmem y (hstep y ((epsStepL_congr N _ y h).2 hy)))
+    · rcases hI.closed r h y hy with h1 | h1
+      · exact Or.inl ((hget y).2 (Or.inr h1))
+      · rcases hmemold y h1 with h2 | h2
+        · exact Or.inr h2
+        · exact Or.inl ((hget y).2 (Or.inl (by rw [h2])))
+  · intro r hr l n hn
+    rcases (hget r).1 hr with h | h
+    · exact hlook l n (by rw [state_congr N h]; exact hn)
+    · exact hpa l (hI.looks r h l n hn)
+  · have hcnt : (seen.set! t.asUsize true).toList.count false + 1 = seen.toList.count false := by
+      rw [Array.set!_eq_setIfInBounds, Array.toList_setIfInBounds, List.count_set (by simpa using hts)]
+      have hlt : seen.toList[t.asUsize]'(by simpa using hts) = false := by
+        have h1 : seen[t.asUsize] ≠ true := by
+          intro h1; apply hun; rw [getElem!_pos seen _ hts]; exact h1
+        simpa using h1
+      have hpos : 0 < seen.toList.count false :=
+        List.count_pos_iff.2 (hlt ▸ List.getElem_mem (by simpa using hts))
+      have hpos' : 0 < Array.count false seen := by simpa using hpos
+      simp [hlt]
+      omega
+    have h1 : stk.size = stk.pop.size + 1 := by
+      have := congrArg List.length ht
+      simpa using this
+    have h2 : stk'.size = stk.pop.size + L.length := by
+      have := congrArg List.length hst
+      simpa using this
+    show (seen.set! t.asUsize true).toList.count false * (M + 1) + stk'.size <
+      seen.toList.count false * (M + 1) + stk.size
+    rw [← hcnt, Nat.succ_mul]
+    omega
+
+theorem pfx_step (N : NFA) (hwf : N.WF) (s : StateID) (M : Nat)
+    (hM : ∀ r : StateID, r.asUsize < N.states.size → (N.state r).succs.length ≤ M)
+    (b b' : PfxSt) (hI : PfxInv N s b) (h : pfxBody N () b = ForInStep.yield b') :
+    PfxInv N s b' ∧ pfxMu M b' < pfxMu M b := by
+  obtain ⟨he, stk, seen, pa⟩ := b
+  unfold pfxBody at h
+  simp only [] at h
+  split at h
+  · rename_i hpos
+    have ht := pop_split stk hpos
+    obtain ⟨t, ht'⟩ : ∃ t, t = stk[stk.size - 1]'(by omega) := ⟨_, rfl⟩
+    rw [← ht'] at ht h
+    have htm : t ∈ stk.toList := by rw [ht]; simp
+    have htl : t.asUsize < N.states.size := hI.rng t htm
+    have hsz : seen.size = N.states.size := hI.size
+    split at h
+    · rename_i hseen
+      injection h with h
+      subst h
+      have hmemold : ∀ y, y ∈ stk.toList → y ∈ stk.pop.toList ∨ y = t := by
+        intro y hy
+        rw [ht] at hy
+        rcases List.mem_append.1 hy with h | h
+        · exact Or.inl h
+        · exact Or.inr (by simpa using h)
+      have h1 : stk.size = stk.pop.size + 1 := by
+        have := congrArg List.length ht
+        simpa using this
+      refine ⟨⟨hsz, ?_, ?_, ?_, hI.looks⟩, ?_⟩
+      · intro y hy; exact hI.rng y (mem_pop stk y hy)
+      · rcases hI.root with h | h
+        · exact Or.inl h
+        · rcases hmemold s h with h | h
+          · exact Or.inr h
+          · exact Or.inl (by rw [h]; exact hseen)
+      · intro r hr y hy
+        rcases hI.closed r hr y hy with h1 | h1
+        · exact Or.inl h1
+        · rcases hmemold y h1 with h2 | h2
+          · exact Or.inr h2
+          · exact Or.inl (by rw [h2]; exact hseen)
+      · show seen.toList.count false * (M + 1) + stk.pop.size < seen.toList.count false * (M + 1) + stk.size
+        omega
+    · rename_i hseen
+      have hun : seen[t.asUsize]! ≠ true := hseen
+      have hsucc : ∀ y ∈ (N.state t).succs, y.asUsize < N.states.size := fun y hy => hwf.succs_lt t htl y hy
+      have hMt := hM t htl
+      split at h
+      · rename_i trans heq
+        injection h with h; subst h
+        have hst : N.state t = State.byteRange trans := heq
+        exact pfx_mark N s M he he stk stk.pop seen pa pa t [] hI ht hun (by simp) (by simp) (by simp)
+          (fun y hy => by simp [NFA.EpsStepL, hst] at hy) (fun l h => h)
+          (fun l n hn => by rw [hst] at hn; cases hn)
+      · rename_i ts heq
+        injection h with h; subst h
+        have hst : N.state t = State.sparse ts := heq
+        exact pfx_mark N s M he he stk stk.pop seen pa pa t [] hI ht hun (by simp) (by simp) (by simp)
+          (fun y hy => by simp [NFA.EpsStepL, hst] at hy) (fun l h => h)
+          (fun l n hn => by rw [hst] at hn; cases hn)
+      · rename_i heq
+        injection h with h; subst h
+        have hst : N.state t = State.fail := heq
+        exact pfx_mark N s M he he stk stk.pop seen pa pa t [] hI ht hun (by simp) (by simp) (by simp)
+          (fun y hy => by simp [NFA.EpsStepL, hst] at hy) (fun l h => h)
+          (fun l n hn => by rw [hst] at hn; cases hn)
+      · rename_i pid heq
+        injection h with h; subst h
+        have hst : N.state t = State.match pid := heq
+        exact pfx_mark N s M he true stk stk.pop seen pa pa t [] hI ht hun (by simp) (by simp) (by simp)
+          (fun y hy => by simp [NFA.EpsStepL, hst] at hy) (fun l h => h)
+          (fun l n hn => by rw [hst] at hn; cases hn)
+      · rename_i lk next heq
+        injection h with h; subst h
+        have hst : N.state t = State.look lk next := heq
+        rw [hst] at hsucc hMt
+        simp only [State.succs] at hsucc hMt
+        exact pfx_mark N s M he he stk (stk.pop.push next) seen pa (pa.insert lk) t [next] hI ht hun
+          (by simp) (by simpa using hsucc next (by simp)) (by simpa using hMt)
+          (fun y hy => by
+            simp only [NFA.EpsStepL, hst] at hy
+            simp [hy.2])
+          (fun l h => contains_insert_mono _ _ _ h)
+          (fun l n hn => by
+            rw [hst] at hn
+            injection hn with h1 h2
+            subst h1
+            exact contains_insert_self _ _)
+      · rename_i alts heq
+        injection h with h; subst h
+        have hst : N.state t = State.union alts := heq
+        rw [hst] at hsucc hMt
+        simp only [State.succs] at hsucc hMt
+        exact pfx_mark N s M he he stk (stk.pop ++ alts) seen pa pa t alts.toList hI ht hun
+          (by simp) hsucc hMt
+          (fun y hy => by
+            simp only [NFA.EpsStepL, hst] at hy
+            exact hy)
+          (fun l h => h)
+          (fun l n hn => by rw [hst] at hn; cases hn)
+      · rename_i a1 a2 heq
+        injection h with h; subst h
+        have hst : N.state t = State.binaryUnion a1 a2 := heq
+        rw [hst] at hsucc hMt
+        simp only [State.succs] at hsucc hMt
+        exact pfx_mark N s M he he stk ((stk.pop.push a2).push a1) seen pa pa t [a2, a1] hI ht hun
+          (by simp) (by
+            intro y hy
+            simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
+            rcases hy with rfl | rfl
+            · exact hsucc _ (by simp)
+            · exact hsucc _ (by simp))
+          (by simpa using hMt)
+          (fun y hy => by
+            simp only [NFA.EpsStepL, hst] at hy
+            rcases hy with rfl | rfl <;> simp)
+          (fun l h => h)
+          (fun l n hn => by rw [hst] at hn; cases hn)
+      · rename_i next pid g slot heq
+        injection h with h; subst h
+        have hst : N.state t = State.capture next pid g slot := heq
+        rw [hst] at hsucc hMt
+        simp only [State.succs] at hsucc hMt
+        exact pfx_mark N s M he he stk (stk.pop.push next) seen pa pa t [next] hI ht hun
+          (by simp) (by simpa using hsucc next (by simp)) (by simpa using hMt)
+          (fun y hy => by
+            simp only [NFA.EpsStepL, hst] at hy
+            simp [hy])
+          (fun l h => h)
+          (fun l n hn => by rw [hst] at hn; cases hn)
+  · cases h
+
+theorem pfx_done (N : NFA) (s : StateID) (b b' : PfxSt) (hI : PfxInv N s b)
+    (h : pfxBody N () b = ForInStep.done b') :
+    ∀ q l n, N.EpsReachL LookSet.full (fun _ => False) s q → N.state q = .look l n →
+      b'.2.2.2.contains l = true := by
+  obtain ⟨he, stk, seen, pa⟩ := b
+  unfold pfxBody at h
+  simp only [] at h
+  split at h
+  · split at h
+    · cases h
+    · split at h <;> cases h
+  · rename_i hpos
+    injection h with h
+    subst h
+    have hnil : stk.toList = [] := by
+      have : stk.size = 0 := by omega
+      exact List.eq_nil_of_length_eq_zero (by simpa using this)
+    have hseen : ∀ x, seen[x.asUsize]! = true → ∀ q, N.EpsReachL LookSet.full (fun _ => False) x q →
+        seen[q.asUsize]! = true := by
+      intro x hx q hq
+      induction hq with
+      | refl a ha => exact hx
+      | step a b c ha hst t ih =>
+        rcases hI.closed a hx b hst with h1 | h1
+        · exact ih h1
+        · rw [hnil] at h1; cases h1
+    intro q l n hq hn
+    have hs : seen[s.asUsize]! = true := by
+      rcases hI.root with h | h
+      · exact h
+      · rw [hnil] at h; cases h
+    exact hI.looks q (hseen s hs q hq) l n hn
+
+theorem exists_bound {α : Type} (l : List α) (f : α → Nat) : ∃ M, ∀ x ∈ l, f x ≤ M := by
+  induction l with
+  | nil => exact ⟨0, by simp⟩
+  | cons a t ih =>
+    obtain ⟨M, hM⟩ := ih
+    refine ⟨max (f a) M, fun x hx => ?_⟩
+    rcases List.mem_cons.1 hx with rfl | h
+    · exact Nat.le_max_left _ _
+    · exact Nat.le_trans (hM x h) (Nat.le_max_right _ _)
+
+theorem pfx_run (N : NFA) (hwf : N.WF) (he : Bool) (s : StateID) (hs : s.asUsize < N.states.size) :
+    ∀ q l n, N.EpsReachL LookSet.full (fun _ => False) s q → N.state q = .look l n →
+      (pfxRun N he s).2.2.2.contains l = true := by
+  obtain ⟨M, hM⟩ := exists_bound N.states.toList (fun st => st.succs.length)
+  have hM' : ∀ r : StateID, r.asUsize < N.states.size → (N.state r).succs.length ≤ M := by
+    intro r hr
+    apply hM
+    unfold NFA.state
+    rw [getElem!_pos N.states r.asUsize hr]
+    exact Array.getElem_mem_toList _
+  have hI0 : PfxInv N s (he, #[s], Array.replicate N.states.size false, LookSet.empty) := by
+    refine ⟨by simp, ?_, ?_, ?_, ?_⟩
+    · intro y hy
+      simp at hy
+      subst hy; exact hs
+    · exact Or.inr (by simp)
+    · intro r hr
+      exfalso
+      by_cases h : r.asUsize < N.states.size
+      · rw [getElem!_pos _ _ (by simpa using h)] at hr
+        simp at hr
+      · rw [getElem!_neg _ _ (by simpa using h)] at hr
+        simp at hr
+    · intro r hr
+      exfalso
+      by_cases h : r.asUsize < N.states.size
+      · rw [getElem!_pos _ _ (by simpa using h)] at hr
+        simp at hr
+      · rw [getElem!_neg _ _ (by simpa using h)] at hr
+        simp at hr
+  exact loopId_inv (pfxBody N) (PfxInv N s)
+    (fun b' => ∀ q l n, N.EpsReachL LookSet.full (fun _ => False) s q → N.state q = .look l n →
+      b'.2.2.2.contains l = true)
+    (pfxMu M)
+    (fun b b' hI h => pfx_step N hwf s M hM' b b' hI h)
+    (fun b b' hI h => pfx_done N s b b' hI h)
+    _ _ rfl hI0
+
+theorem pfxFold_mono (N : NFA) (l : List StateID) (b : Bool × LookSet) (lk : RegexSyntax.Hir.Look)
+    (h : b.2.contains lk = true) : (l.foldl (pfxG N) b).2.contains lk = true := by
+  induction l generalizing b with
+  | nil => exact h
+  | cons a t ih =>
+    apply ih
+    show (b.2.union (pfxRun N b.1 a).2.2.2).contains lk = true
+    rw [contains_union]
+    simp [h]
+
+theorem pfxFold_cover (N : NFA) (hwf : N.WF) (l : List StateID) (hl : ∀ x ∈ l, x.asUsize < N.states.size)
+    (b : Bool × LookSet) (x : StateID) (hx : x ∈ l) :
+    ∀ q lk n, N.EpsReachL LookSet.full (fun _ => False) x q → N.state q = .look lk n →
+      (l.foldl (pfxG N) b).2.contains lk = true := by
+  induction l generalizing b with
+  | nil => cases hx
+  | cons a t ih =>
+    intro q lk n hq hn
+    rcases List.mem_cons.1 hx with rfl | hxt
+    · show (List.foldl (pfxG N) (pfxG N b x) t).2.contains lk = true
+      apply pfxFold_mono
+      show (b.2.union (pfxRun N b.1 x).2.2.2).contains lk = true
+      rw [contains_union]
+      simp [pfx_run N hwf b.1 x (hl x (by simp)) q lk n hq hn]
+    · exact ih (fun y hy => hl y (List.mem_cons_of_mem _ hy)) _ hxt q lk n hq hn
+
+theorem intoNfa_fields (N : NFA) : N.intoNfa.states = N.states ∧ N.intoNfa.startAnchored = N.startAnchored ∧
+    N.intoNfa.startUnanchored = N.startUnanchored ∧ N.intoNfa.startPatterns = N.startPatterns := by
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> simp [NFA.intoNfa, Id.run, bind, pure]
+
+theorem build_intoNfa (b : Nfa.Thompson.Builder) (a u : StateID) (nfa : NFA) (h : b.build a u = .ok nfa) :
+    ∃ N : NFA, nfa = N.intoNfa ∧ N.states = nfa.states ∧ N.startAnchored = nfa.startAnchored ∧
+      N.startUnanchored = nfa.startUnanchored ∧ N.startPatterns = nfa.startPatterns := by
+  have key : ∃ N : NFA, nfa = N.intoNfa := by
+    unfold Nfa.Thompson.Builder.build at h
+    simp only [bind, Except.bind, pure, Except.pure] at h
+    split at h
+    · exfalso
+      split at h
+      · cases h
+      · rename_i v hv
+        simp [panicWithPosWithDecl, panic, panicCore] at hv
+    · split at h
+      · rename_i n hn
+        split at h
+        · cases h
+        · rename_i v hv
+          split at h
+          · cases h
+          · rename_i v2 hv2
+            injection h with h
+            exact ⟨_, h.symm⟩
+      · cases h
+  obtain ⟨N, hN⟩ := key
+  obtain ⟨h1, h2, h3, h4⟩ := intoNfa_fields N
+  refine ⟨N, hN, ?_, ?_, ?_, ?_⟩ <;> rw [hN] <;> simp [*]
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.build_intoNfa' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms build_intoNfa
+
+theorem intoNfa_prefixAny (N : NFA) (hwf : N.WF) (sid : StateID) (hsid : sid ∈ N.startPatterns.toList)
+    (q : StateID) (l : RegexSyntax.Hir.Look) (n : StateID)
+    (h : N.EpsReachL LookSet.full (fun _ => False) sid q) (hq : N.state q = .look l n) :
+    N.intoNfa.lookSetPrefixAny.contains l = true := by
+  rw [intoNfa_eq]
+  exact pfxFold_cover N hwf N.startPatterns.toList (fun x hx => hwf.patterns_lt x hx)
+    (N.hasEmpty, N.lookSetPrefixAny) sid hsid q l n h hq
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.intoNfa_prefixAny' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms intoNfa_prefixAny
+
+theorem state_eq_of_states {N M : NFA} (h : N.states = M.states) (a : StateID) : N.state a = M.state a := by
+  unfold NFA.state; rw [h]
+
+theorem epsReachL_states {N M : NFA} (h : N.states = M.states) {lh : LookSet} {S : StateID → Prop}
+    {a c : StateID} (hr : N.EpsReachL lh S a c) : M.EpsReachL lh S a c := by
+  induction hr with
+  | refl a ha => exact .refl a ha
+  | step a b c ha hst t ih =>
+    refine .step a b c ha ?_ ih
+    unfold NFA.EpsStepL at hst ⊢
+    rwa [← state_eq_of_states h]
+
+theorem wf_of_fields {N M : NFA} (hM : M.WF) (h1 : N.states = M.states) (h2 : N.startAnchored = M.startAnchored)
+    (h3 : N.startUnanchored = M.startUnanchored) (h4 : N.startPatterns = M.startPatterns) : N.WF := by
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · intro sid hsid n hn
+    rw [state_eq_of_states h1] at hn
+    rw [h1] at hsid ⊢
+    exact hM.succs_lt sid hsid n hn
+  · rw [h2, h1]; exact hM.anchored_lt
+  · rw [h3, h1]; exact hM.unanchored_lt
+  · intro sid hsid
+    rw [h4] at hsid
+    rw [h1]; exact hM.patterns_lt sid hsid
+  · intro sid st hst
+    rw [state_eq_of_states h1] at hst
+    exact hM.sparse_sorted sid st hst
+
+/-- From a state that is a start pattern, a failing state, or a union of start patterns, an epsilon chain that ends in a look
+state passes through a start pattern. -/
+theorem startReach (nfa : NFA) (sa : StateID)
+    (hK : sa ∈ nfa.startPatterns.toList ∨ nfa.state sa = .fail ∨
+      (∃ x y, nfa.state sa = .binaryUnion x y ∧ x ∈ nfa.startPatterns.toList ∧ y ∈ nfa.startPatterns.toList) ∨
+      (∃ alts : Array StateID, nfa.state sa = .union alts ∧ ∀ z ∈ alts.toList, z ∈ nfa.startPatterns.toList))
+    (q : StateID) (h : nfa.EpsReachL LookSet.full (fun _ => False) sa q) :
+    (∃ sid ∈ nfa.startPatterns.toList, nfa.EpsReachL LookSet.full (fun _ => False) sid q) ∨
+      ∀ l n, nfa.state q ≠ .look l n := by
+  rcases hK with hK | hK | ⟨x, y, hxy, hx, hy⟩ | ⟨alts, halts, hz⟩
+  · exact Or.inl ⟨sa, hK, h⟩
+  · cases h with
+    | refl _ _ => exact Or.inr (fun l n hn => by rw [hK] at hn; cases hn)
+    | step _ b _ _ hst t => simp [NFA.EpsStepL, hK] at hst
+  · cases h with
+    | refl _ _ => exact Or.inr (fun l n hn => by rw [hxy] at hn; cases hn)
+    | step _ b _ _ hst t =>
+      simp only [NFA.EpsStepL, hxy] at hst
+      rcases hst with rfl | rfl
+      · exact Or.inl ⟨_, hx, t⟩
+      · exact Or.inl ⟨_, hy, t⟩
+  · cases h with
+    | refl _ _ => exact Or.inr (fun l n hn => by rw [halts] at hn; cases hn)
+    | step _ b _ _ hst t =>
+      simp only [NFA.EpsStepL, halts] at hst
+      exact Or.inl ⟨_, hz b hst, t⟩
+
+theorem compile_prefixLooks (comp : Compiler) (hirs : Array RegexSyntax.Hir)
+    (hwf : ∀ h ∈ hirs.toList, h.WF) (hrevc : comp.config.getReverse = false) (nfa : NFA)
+    (hcomp : comp.compile hirs = .ok nfa) : nfa.PrefixLooks := by
+  obtain ⟨a, u, b, hcs, hbuild⟩ := Compiler.compile_ok_decomp comp hirs nfa hcomp hrevc
+  have hb0 : ((Nfa.Thompson.Builder.new.clear.setUtf8 comp.config.getUtf8).setReverse false
+        |>.setLookMatcher comp.config.getLookMatcher).states = #[] ∧
+      ((Nfa.Thompson.Builder.new.clear.setUtf8 comp.config.getUtf8).setReverse false
+        |>.setLookMatcher comp.config.getLookMatcher).startPatterns = #[] ∧
+      ((Nfa.Thompson.Builder.new.clear.setUtf8 comp.config.getUtf8).setReverse false
+        |>.setLookMatcher comp.config.getLookMatcher).patternId = none ∧
+      ((Nfa.Thompson.Builder.new.clear.setUtf8 comp.config.getUtf8).setReverse false
+        |>.setLookMatcher comp.config.getLookMatcher).reverse = false := ⟨rfl, rfl, rfl, rfl⟩
+  obtain ⟨hcl, hge, hss, ha, hu, -⟩ := compileStarts_closedAny comp hirs hwf hrevc hb0 hcs
+  have hsz : b.states.size ≤ StateID.LIMIT :=
+    Compiler.compileStarts_size comp hirs hwf hrevc rfl (Nat.zero_le _) hcs
+  have hpn : b.startPatterns.size ≤ Leangrep.RegexAutomata.PatternID.LIMIT :=
+    Compiler.compileStarts_patterns comp hirs hwf hrevc rfl (Nat.zero_le _) hcs
+  obtain ⟨rm, -, hSA, -, hP, -, -, -, -, hgo, -, -⟩ :=
+    Nfa.Thompson.Builder.build_shape b a u nfa hbuild hcl hge hsz
+  obtain ⟨N, hN, h1, h2, h3, h4⟩ := build_intoNfa b a u nfa hbuild
+  obtain ⟨-, -, -, -, -, -, -, -, -, hlast⟩ := compileStarts_alt comp hirs hwf hrevc hb0 hcs
+  have hWF : (∀ x ∈ b.startPatterns.toList, x.asUsize < b.states.size) → nfa.WF := fun hsp =>
+    (Nfa.Thompson.Builder.build_spec b a u nfa hbuild hcl hge hsz hpn hss ha hu hsp).1
+  have hmemf : ∀ z ∈ b.startPatterns.toList, rm[z.asUsize]! ∈ nfa.startPatterns.toList := by
+    intro z hz
+    rw [hP, Array.toList_map]
+    exact List.mem_map.2 ⟨z, hz, rfl⟩
+  have finish : nfa.WF → (nfa.startAnchored ∈ nfa.startPatterns.toList ∨ nfa.state nfa.startAnchored = .fail ∨
+      (∃ x y, nfa.state nfa.startAnchored = .binaryUnion x y ∧ x ∈ nfa.startPatterns.toList ∧
+        y ∈ nfa.startPatterns.toList) ∨
+      (∃ alts : Array StateID, nfa.state nfa.startAnchored = .union alts ∧
+        ∀ z ∈ alts.toList, z ∈ nfa.startPatterns.toList)) →
+      ∀ q l n, nfa.EpsReachL LookSet.full (fun _ => False) nfa.startAnchored q → nfa.state q = .look l n →
+        nfa.lookSetPrefixAny.contains l = true := by
+    intro hW hK q l n hq hn
+    rcases startReach nfa nfa.startAnchored hK q hq with ⟨sid, hsid, hr⟩ | hno
+    · have hWN : N.WF := wf_of_fields hW h1 h2 h3 h4
+      have hrN := epsReachL_states h1.symm hr
+      have hsidN : sid ∈ N.startPatterns.toList := by rw [h4]; exact hsid
+      have := intoNfa_prefixAny N hWN sid hsidN q l n hrN ((state_eq_of_states h1 q).trans hn)
+      rw [← hN] at this
+      exact this
+    · exact absurd hn (hno l n)
+  have hA : ∀ q l n, nfa.EpsReachL LookSet.full (fun _ => False) nfa.startAnchored q → nfa.state q = .look l n →
+      nfa.lookSetPrefixAny.contains l = true := by
+    rcases hlast with ⟨-, hfa⟩ | ⟨-, hsp1⟩ | ⟨-, hun⟩
+    · -- no pattern: the anchored start is a `fail` state
+      have hg := hgo a.asUsize _ hfa
+      simp only [Nfa.Thompson.Builder.State.goto] at hg
+      obtain ⟨st', -, hs', hc⟩ := hg
+      have hfail : nfa.state nfa.startAnchored = .fail := by
+        rw [hSA, Nfa.Thompson.Builder.nfa_state_eq hs']
+        simpa [Nfa.Thompson.Builder.State.Corr] using hc
+      intro q l n hq hn
+      cases hq with
+      | refl _ _ => rw [hfail] at hn; cases hn
+      | step _ b _ _ hst t => simp [NFA.EpsStepL, hfail] at hst
+    · -- one pattern: the anchored start is its start
+      have hsp : ∀ x ∈ b.startPatterns.toList, x.asUsize < b.states.size := by
+        intro x hx
+        rw [hsp1] at hx
+        simp at hx
+        subst hx; exact ha
+      refine finish (hWF hsp) (Or.inl ?_)
+      rw [hSA]
+      exact hmemf a (by rw [hsp1]; simp)
+    · -- two or more: the anchored start is the union of the pattern starts
+      have hsp : ∀ x ∈ b.startPatterns.toList, x.asUsize < b.states.size := fun x hx =>
+        hcl a.asUsize _ hun x hx
+      refine finish (hWF hsp) ?_
+      by_cases hs1 : b.startPatterns.size = 1
+      · have := hgo a.asUsize _ hun
+        rw [Nfa.Thompson.Builder.goto_union_one _ hs1] at this
+        refine Or.inl ?_
+        rw [hSA]
+        simp only [] at this
+        rw [this]
+        exact hmemf _ (by simp)
+      · have := hgo a.asUsize _ hun
+        rw [Nfa.Thompson.Builder.goto_union_ne _ hs1] at this
+        obtain ⟨st', -, hs', hc⟩ := this
+        have hst : nfa.state nfa.startAnchored = st' := by
+          rw [hSA, Nfa.Thompson.Builder.nfa_state_eq hs']
+        simp only [Nfa.Thompson.Builder.State.Corr] at hc
+        rcases hc with ⟨h0, hf⟩ | ⟨h2', hb⟩ | ⟨h3', hu'⟩
+        · exact Or.inr (Or.inl (by rw [hst, hf]))
+        · refine Or.inr (Or.inr (Or.inl ⟨_, _, by rw [hst, hb], ?_, ?_⟩))
+          · apply hmemf
+            have : b.startPatterns[0]! ∈ b.startPatterns.toList := by
+              rw [getElem!_pos b.startPatterns 0 (by omega)]; exact Array.getElem_mem_toList _
+            exact this
+          · apply hmemf
+            have : b.startPatterns[1]! ∈ b.startPatterns.toList := by
+              rw [getElem!_pos b.startPatterns 1 (by omega)]; exact Array.getElem_mem_toList _
+            exact this
+        · refine Or.inr (Or.inr (Or.inr ⟨_, by rw [hst, hu'], ?_⟩))
+          intro z hz
+          rw [hP]
+          exact hz
+  intro q l n hq hn
+  by_cases hne : nfa.startAnchored = nfa.startUnanchored
+  · rw [← hne] at hq
+    exact hA q l n hq hn
+  · obtain ⟨hsu, hsx, -, -, -⟩ := compile_prefixShape comp hirs hwf hrevc nfa hcomp hne
+    have hnp : (nfa.state nfa.prefixState).isEpsilon = false := by rw [hsx]; rfl
+    rcases prefix_closure nfa _ _ _ _ _ _ hsu hnp hq with h | h | h
+    · rw [h, hsu] at hn; cases hn
+    · rw [h, hsx] at hn; cases hn
+    · exact hA q l n h hn
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.compile_prefixLooks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms compile_prefixLooks
+
+end Leangrep.RegexAutomata.Hybrid

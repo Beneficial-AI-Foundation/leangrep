@@ -25470,7 +25470,7 @@ index 3f1d6d2..274a274 100644
 - **Evidence**: `.lake/p20/P20.17c2/p3/` (session 371: the directory is `p3/` because session 315's files are at the top of `.lake/p20/P20.17c2/` and session 336's in `p2/`): `Stmts-c2p3.lean` and `Stmts-c2p3.out` (every statement block of P20.17a to P20.17c23 typechecked, only `declaration uses 'sorry'` warnings, one per theorem), `AdvC2p3.lean` and `AdvC2p3.out` (the adversarial inputs and the enumeration, run with `lake env lean`), `tests-p3.diff` (`git diff` of `Tests/RegexSpec.lean`: the checks as added), `floors.txt`, `defs-p3.lean` (the definitions as appended to the module), `c23-skeleton.lean` and `Scratch-asm.lean` (the assembly, compiled with the lemmas of P20.17c16 to P20.17c22 sorried), `runfirst.txt`, `time-before.txt`, `timing2-*.txt`, `time-after.txt`, `time-after-noisy.txt`.
 - Done when: `next_rep` compiles with the printed statement (up to `:= by`) and an axiom guard; the four commands pass; then P20.17c's marker becomes `[x]`.
 
-### P20.17d `[~]` A6: the compiler's facts the lazy DFA reads: `compile_lookSummary`, `compile_prefixShape`, `compile_size`, `compile_prefixLooks`, `compile_byteSummary`
+### P20.17d `[x]` A6: the compiler's facts the lazy DFA reads: `compile_lookSummary`, `compile_prefixShape`, `compile_size`, `compile_prefixLooks`, `compile_byteSummary`
 
 - Split from P20.17 in session 309 (its item 3). Depends on: P20.17c's definitions (`NFA.LookSummary`, `NFA.PrefixShape`), and block A1: P20.13p to P20.13t (they wait for the user's answers to Q-47 to Q-50), because the facts are about `comp.compile hirs`, which `Builder.build` renumbers. The DFA tasks take these facts as hypotheses until this task proves them, and P20.18 discharges them with `hcomp`. Session 310 added the last two (`compile_prefixLooks`, `compile_byteSummary`: the facts P20.17e and P20.17f read, with their definitions `NFA.PrefixLooks` and `NFA.ByteSummary`, compiled in `LeangrepProofs/RegexAutomata/Util/Determinize.lean`).
 - **What they say.** `NFA.add` maintains the summary fields: `lookSetAny` holds the look of every look state, so the DFA's flag bits are set whenever a look state needs them. The unanchored start, when it differs from the anchored one, is the union the compiler builds in `compileStarts`: `binaryUnion startAnchored p` with `p` a byte range `0..255` back to the union, and no other state leads to either (PROGRESS.md session 308 finding 1; `.lake/p20/P20.17/Shape.lean` has the `#eval`). The state count is at most `StateID.LIMIT` (`Builder.add` fails above it: `tooManyStates`, PR-35), which the encoding lemma and the sparse sets need (`hsz`). `NFA.PrefixLooks`: every look state reachable from the unanchored start by epsilon moves (passing every look) has its look in `lookSetPrefixAny`, which `universalStart` reads (P20.17e); the compiler computes that field from the pattern starts only (`NFA.intoNfa`). `NFA.ByteSummary`: two bytes of one class of `nfa.byteClassSet` are `NFA.ByteEquiv` (they move every byte-range and sparse state alike and agree on the line terminator, `\r`, `\n` and being a word byte for the looks the NFA has: P20.17f; `NFA.add` marks the class boundaries).
@@ -25513,6 +25513,7 @@ index 3f1d6d2..274a274 100644
 - Session 363: `compile_size` takes `hwf` and `hrevc` (A-49, PR-47 option B).
 - Session 381: split (Phase 13 rule 7) into P20.17d1 (`compile_lookSummary`, `compile_size`, `compile_byteSummary`, done) and P20.17d2 (`compile_prefixShape`, `compile_prefixLooks`: waits for Q-63), below; P20.17d is done when both are. (Block A1, which the "Depends on" line says waits for Q-47 to Q-50, is done: the user answered them as A-47, A-48 and A-49.)
 - Session 394: `compile_prefixShape` and `compile_prefixLooks` take `hwf` and `hrevc` (A-50, PR-48 option A).
+- Session 402: done (with P20.17d2d).
 
 ### P20.17d1 `[x]` A6: `compile_lookSummary`, `compile_size`, `compile_byteSummary` (split from P20.17d)
 
@@ -25520,13 +25521,14 @@ index 3f1d6d2..274a274 100644
 - Done when: the three compile with P20.17d's printed statements and axiom guards; the four commands pass.
 - Session 381: done.
 
-### P20.17d2 `[~]` A6: `compile_prefixShape`, `compile_prefixLooks` (split from P20.17d)
+### P20.17d2 `[x]` A6: `compile_prefixShape`, `compile_prefixLooks` (split from P20.17d)
 
 - Split from P20.17d in session 381 (Phase 13 rule 7). Depends on: block A1 (`compile_ok_decomp`, `compileStarts_spec`, `Builder.build_shape`, `Builder.build_spec`) and, for the module, P20.17d1 (it comes after it in `Hybrid/Dfa.lean`). The two theorems `compile_prefixShape` and `compile_prefixLooks` of P20.17d's statement block, with the hypotheses PR-48 settles, in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, after P20.17d1's section.
 - Session 394: Q-63 answered by A-50 (PR-48 option A): the two theorems take `hwf` and `hrevc`.
 - **How** (under option A; a route, not tried). By `comp.config.getUnanchoredPrefix`: `compile_ok_decomp` gives `compileStarts` and `build`; `compileStarts_decomp` (it takes `hpre`) names the pieces for `hpre = true` (`s0 s1 s2 pr ca anch`: the prefix `cAtLeast (Hir.dot .anyByte) false 0` or `cEmpty`, then `cAltIter (exprs.map comp.compilePattern)`, then `patch pr.end ca.start`); for `hpre = false` the same unfolding of `compileStarts` gives `cEmpty` and `startUnanchored = rm[pr.start]` with the `empty` state's goto chain ending at `ca.start`, so `build_shape`'s goto clause gives `startAnchored = startUnanchored` and `PrefixShape` holds vacuously. `PrefixShape` with the prefix: the prefix's two states are the ones `Compiler.prefix_bundle` describes (check which builder indices they have before relying on them), the states of `[s1.size, s2.size)` have all their successors in that range or in the match states' targets (a `Frag` fact of `cAltIter`/`compilePattern`, P20.13r to P20.13t3b: `Frag.closed`), so none leads to the prefix's states; `build_shape` carries this through `rm` (`rm` is one-to-one on kept states: its last clause). `PrefixLooks`: an invariant of `intoNfa`'s `while` loop (unfolded with `Lean.Loop.forIn_eq_of_monadTail`, as `loopId_inv` of P20.17d1 does): after each `startId` the set `prefixAny` holds the look of every look state reached from `startId` by epsilon moves (`seen` and the stack hold the rest), so `lookSetPrefixAny` holds those of every state eps-reachable from a start pattern; with `PrefixShape` the unanchored start's closure is `{startUnanchored}`, `startAnchored`'s closure and the loop state (a byte range: no moves), and `startAnchored` is the one start pattern or the union of the starts (`compileStarts_spec`, `cAltIter`'s shape), whose targets are `startPatterns` after `remap`.
 - Done when: the two compile with P20.17d's statements as Q-63 settles them and axiom guards; the four commands pass; then P20.17d's marker becomes `[x]`.
 - Session 397: split (Phase 13 rule 7) into P20.17d2a to P20.17d2d (below): the route needs builder facts block A1 does not export (the prefix's three builder states, the alternation's closure invariant, `compileStarts` without `hpre`); P20.17d2 is done when all four are. Evidence: `.lake/p20/P20.17d2/Ev1.lean`, `Ev1.out` (the builder states before `build`) and `StmtsSplit.lean`, `StmtsSplit.out` (the helper statements typechecked). Cut once more now: P20.17d2b is P20.17d2b1 and P20.17d2b2.
+- Session 402: done (with P20.17d2d).
 
 ### P20.17d2a `[x]` A6: `compileStarts` for any `hpre`: `compileStarts_decompAny`, `compileStarts_closedAny`, `build_noPrefix` (split from P20.17d2)
 
@@ -25647,7 +25649,7 @@ index 3f1d6d2..274a274 100644
 - Done when: `compile_prefixShape` compiles with P20.17d's statement (up to `:= by`) and an axiom guard; the four commands pass. P20.17d's marker becomes `[x]` with P20.17d2d's.
 - Session 401: done.
 
-### P20.17d2d `[ ]` A6: `compile_prefixLooks`: `build_intoNfa`, `intoNfa_prefixAny` (split from P20.17d2)
+### P20.17d2d `[x]` A6: `compile_prefixLooks`: `build_intoNfa`, `intoNfa_prefixAny` (split from P20.17d2)
 
 - Split from P20.17d2 in session 397 (Phase 13 rule 7). Depends on: P20.17d2a, P20.17d2b2, P20.17d2c (`compile_prefixShape`), P20.17c11 (`prefix_closure`, `prefix_avoid`), `NFA.WF`, `build_spec` (`nfa.WF`), `loopId_inv` (P20.17d1, in the same module). The theorem is P20.17d's printed `compile_prefixLooks` (with `hwf` and `hrevc`, A-50), exactly as P20.17d's block prints it, after the two helpers below.
 - **Statement**, at the end of `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` (the module's own `Builder` is `Hybrid.Builder`, hence `Nfa.Thompson.Builder`):
@@ -25675,6 +25677,7 @@ index 3f1d6d2..274a274 100644
 - **Adversarial inputs**: P20.17d's (`Adv17.lean`, `Adv17.out`: a look state after the unanchored start with `startPatterns := #[]`, `lookSetPrefixAny` empty: `prefixLooksB` false). For `intoNfa_prefixAny`: `hwf` cannot be dropped (a state whose successor is out of range never gets `seen` and the loop's measure does not fall); `sid ∈ startPatterns` cannot be dropped (the start `sa` of a union of patterns is no start pattern: its own look, if it were one, is not collected, and `compile_prefixLooks` never needs it: a union is no look).
 - **Evidence**: `.lake/p20/P20.17d2/` (session 397): `Ev1.lean` and `Ev1.out` (the builder states `compileStarts` leaves before `build`, for `a`, `^a`, `a|b`, `a|b|c`, no pattern, and `a` without the prefix), `StmtsSplit.lean` and `StmtsSplit.out` (the statements of P20.17d2a to P20.17d2d typechecked on `import LeangrepProofs`: exit 0, only `declaration uses 'sorry'`, one per theorem), `runfirst.txt`.
 - Done when: the two helpers compile with the printed statements (up to `:= by`), `compile_prefixLooks` with P20.17d's statement, each with an axiom guard; the four commands pass; then P20.17d2's and P20.17d's markers become `[x]`.
+- Session 402: done.
 
 ### P20.17e `[x]` A6: the start states: `startBuilder` is `Rep` at the search's start, and `universalStart`
 
