@@ -10329,7 +10329,7 @@ theorem Compiler.compile_ok_decomp (comp : Compiler) (hirs : Array Hir) (nfa : N
     | error e => rw [hb] at h4; cases h4
     | ok n => rw [hb] at h4; injection h4 with h4; injection h4 with h4 _; rw [h4]
 
--- PRIMARY_SPEC (A1): the forward Thompson NFA accepts exactly what its HIRs match.
+/-- primary-spec (A1): the forward Thompson NFA accepts exactly what its HIRs match. -/
 theorem Compiler.compile_spec (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (nfa : NFA)
     (hok : comp.compile hirs = .ok nfa) (hrev : comp.config.getReverse = false)
     (hpre : comp.config.getUnanchoredPrefix = true) :

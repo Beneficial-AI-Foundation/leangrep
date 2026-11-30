@@ -21881,3 +21881,24 @@ Started from `124087b7abc61eee8f42a568fedbc137c19e611d`. A worker of the Phase 2
 - Stubs: none added or removed. Performance notes: none.
 
 Next: the first `[ ]` task by PLAN.md's rule (P20.17m, `fwdAfter_spec`, unless an earlier one waits on the user's answers).
+
+## Session 422: 2026-11-30: the primary-spec markers are docstrings spelled `primary-spec` (A-54)
+
+The user asked that every primary-spec marker be spelled `primary-spec`, which the new version of probe-lean requires: probe-lean
+(PR #167) reads the word `primary-spec` from a declaration's docstring, and the markers were line comments (`-- PRIMARY_SPEC (A1): ...`),
+which it does not read. Recorded as A-54 in DECISIONS.md. Applied by the coordinator, on the branch that `main` points at:
+
+- **The eleven proved primary theorems** (`Hir.lean` two, `Strategy.lean`, `NonMatching.lean`, `Strip.lean`, `Config.lean`,
+  `Prefilter.lean` two, `Literal.lean`, `Compiler.lean`, `PikeVM.lean`): `-- PRIMARY_SPEC (<block>): <sentence>` became
+  `/-- primary-spec (<block>): <sentence> -/`, the sentence unchanged; none had a doc comment of its own. Comments only: no
+  statement or proof changed. `grep -rn '^/-- primary-spec (' LeangrepProofs | wc -l` prints `11`; no line of `LeangrepProofs` or
+  `Tests` contains `PRIMARY_SPEC`.
+- **PLAN.md**: the seventeen printed markers (the eleven above and the six of P20.18 to P20.20) the same way; Phase 20 rule 2
+  rewritten for the docstring; P20.21's count and every done-when `grep` read `'^/-- primary-spec ('`; the done-when phrases say
+  "`primary-spec` docstring". The user's quoted request of session 272 is kept as it was. `verify-printed.py` on P20.2, P20.3,
+  P20.4, P20.5, P20.8, P20.9, P20.11, P20.12, P20.14 and P20.16: 16 pieces `ok` before and after.
+- **Tests/RegexSpec.lean** (its header comment) and **PORT_MAP.md** (one note): the word.
+- Counts: as session 421 (the four commands below). Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17m (by PLAN.md's rule, the next unblocked `[ ]` task).
+

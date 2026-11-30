@@ -2514,6 +2514,15 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   `sid ≠ dfa.deadId`); the loop tasks P20.17n and P20.17o call it with an untagged ID and handle a tagged one at the span's end
   separately. Nothing in the port changes; no other statement changes
   (`eoiFwd_spec` has `FwdNfa.hpre`). Open questions unchanged; numbering continues from Q-71.
+- **A-54 (PLAN.md Phase 20 rule 2, P20.21; 2026-11-30, the user, applied by the coordinator in session 422 on `main`).** The
+  user asked that every primary-spec marker be spelled `primary-spec`, because the new version of probe-lean requires it. probe-lean
+  (its PR #167, `docMarksPrimarySpec` in `ProbeLean/Analysis.lean`) marks a declaration as a primary spec when its *docstring*
+  contains the whole word `primary-spec`; the line comment `-- PRIMARY_SPEC (` that Phase 20 rule 2 prescribed (session 272, A-45)
+  is no docstring, so probe-lean never saw it. The marker is now the first line of the theorem's doc comment,
+  `/-- primary-spec (<block>): <sentence> -/` (a theorem with a doc comment of its own keeps its text after that line), and P20.21
+  counts `grep -rn '^/-- primary-spec (' LeangrepProofs`. Applied to the eleven proved primary theorems, to every printed block of
+  PLAN.md (the six of P20.18 to P20.20 included) and to rule 2; the sentences are unchanged. Nothing in the port changes, and no
+  statement changes. Open questions unchanged; numbering continues from Q-71.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 

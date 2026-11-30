@@ -623,7 +623,7 @@ theorem strip_aux (byte : UInt8) (h : Hir) (hwf : h.WF) :
       rw [hm, matches_alternation_iff]
       exact alt_strip hf s e
 
--- PRIMARY_SPEC (A3): a stripped HIR matches what the HIR matches, less the matches that contain the byte.
+/-- primary-spec (A3): a stripped HIR matches what the HIR matches, less the matches that contain the byte. -/
 theorem stripFromMatchAscii_spec (h h' : Hir) (hwf : h.WF) (byte : UInt8)
     (hok : stripFromMatchAscii h byte = .ok h') :
     h'.WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),

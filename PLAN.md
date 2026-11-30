@@ -151,7 +151,7 @@ is about what the pool does), `lazy.rs`.
 | 13 | Proofs (A-24, PR-14; planned in session 158): a proof library that nothing imports; the packed multi-needle search proved leftmost-first and the skip scan it licenses; `memchr` and lines; one opening task each for the prefilter contracts, `meta`'s dispatch, glob sets, and interval sets with UTF-8 sequences. Session 195 (A-26, A-27): the user answered Q-21 (yes, `memchr` and its five siblings may use SIMD; no theorem may break: P13.12, and P13.12b for the four siblings), Q-26, Q-27 and Q-28 (yes: `canonicalize` sorts with `Array.mergeSort`, P13.33 with a gate on the mean of five runs of every case). Session 159 (PR-15, A-25): the glob milestone, P13.17 to P13.20 (a semantics of glob tokens; three strategies that are not Rust's, proved against it and then used); P13.15 and P13.16 restated after their statements were run; P13.21 removes `bv_decide`. Session 203: P13.15 done (the gitignore half proved: `matchedStripped_spec`, `matchedStripped_lastRule`, `matched_eq_combine`) and its twelve follow-up tasks P13.45 to P13.56 written (the glob half: extractors, the set's tables and strategies, the sort, `GlobSet.matchesCandidate_spec`). Session 212 (A-28): the user answered Q-29 yes (`mergeSort` in `matchesCandidate`, PR-19 option A, with a gate on the mean of five runs of every case and the whole before/after table with rg and grep shown to the user; P13.55 runs last) and allowed `matches` in `Glob.ext` and `Glob.suffix` (P13.46, P13.49). Nothing in Phase 13 waits for the user; Q-19 holds back no Phase 13 task. **Session 219: P13.56 done, so Phase 13 is complete** (`GlobSet.matchesCandidate_spec`: a glob set returns exactly the globs that match, ascending, each once). What stays tested, not proved: the regex link `RegexAgrees` (A-25), Two-Way's agreement with the naive search (`hTW`), the C `memchr` against its Lean body, and `hsz`; the `meta` dispatch theorems (P13.14, P13.30, P13.31) are relative to `Hyp`, `HypHalf`, `HypIsMatch` and `HypSlots` (the lazy DFA agrees with the PikeVM when it answers; the PikeVM's answer does not depend on the cache); and two scope limits: `GlobSet.matchesCandidate_spec` holds for paths with a file name (`HasName`; a path ending in `..` has none in Rust's basename and extension strategies), `Core.searchSlots_eq_nofail` for fresh capture arrays (`GoodSlots`; a `Captures` reused by `tryCapturesIterAt`, the `-r`/`--json` iteration, is outside it) | 58 | 21 to 58 |
 | 18 | Performance, round two (A-29, PR-20; planned in session 220): each fast path proved equal to the code it replaces. P18.1 adds seven bench cases (dense matches, `-F -f` word lists searched) and records the 54-case baseline. P18.2, the sink and printer path, was planned in session 221 (A-30) as P18.2a to P18.2e: attributes that inline one line's path, the search compiled once for each printer's sink, `trimLineTerminator` without its copy, then the table and the merge. P18.3, the search entry, was planned in session 222 (A-31) as P18.3a to P18.3c: attributes that inline the lazy DFA's entry, the fast path's loop as a recursion proved equal to the `for` loop, then the table, the merge and rule 7. P18.4, two needle items, was planned in session 223 (A-32) as P18.4a and P18.4b: `verify` as a loop over machine words proved equal to its first form, then the table and the merge; the brief's second item, no Rabin-Karp prefilter above 64 needles, was measured and is not planned (Q-34). Session 235 (A-35) added P18.1b (the timing protocol: nine runs, medians, a RAM disk) and P18.4c (P18.4a timed again under it). P18.5, regex compile, was planned in session 237 (A-36) as P18.5a to P18.5c: `ByteSet` as four machine words, each operation proved to be the one it was on the 256-bit number; the UTF-8 sequences of a range in one loop, proved equal to `toArray`; then the table and the merge. P18.6, a port of Aho-Corasick, was planned in session 242 (A-37) as P18.6a to P18.6j: the noncontiguous NFA and the DFA, not used; a specification of a leftmost-first automaton and the search proved from it; five proof tasks that the two automata meet it; shared checked construction; the prefilter of more than 64 needles and the strategy from 3,000 literals switched to it; then the table and the merge. Each step is built on its own branch and merged only if it makes a target case faster | 27 tasks | not estimated |
 | 19 | Totality (A-41; planned in session 257): every `partial def` that can be total is made total, 78 of 83, in 13 tasks of whole files, each one printed patch; the five that read unbounded input stay, and `scripts/partial-allowed.txt`, which lint checks, lists them. P19.14 times the phase | 14 | 14 (done: sessions 258 to 271) |
-| 20 | The regex engine proved correct, tier A (A-45, PR-29; planned in session 272): what decides which lines rg prints, against one specification, the HIR's semantics over bytes (`Hir.Matches`, with a runnable form run by suite `regex-spec`). Seventeen primary theorems, each marked `PRIMARY_SPEC`: the spec's runnable form, the HIR's properties and `isImpossible` (A5), `nonMatchingBytes`, the strip and the configured HIR (A3), the prefix and inner literals (A4), the compiler (A1), the PikeVM (A2), the forward lazy DFA (A6), the meta regex's half search and `isMatch`, and the matcher's candidate-line search and `shortestMatchAt`. Two port changes, each waiting for the user (Q-45: `Hir.eqb`; Q-46: the PikeVM's half search). Three opening tasks write the intermediate statements of the compiler, the PikeVM and the lazy DFA. Tier B is NP-7 | 21, and the tasks P20.13, P20.15 and P20.17 write | not estimated |
+| 20 | The regex engine proved correct, tier A (A-45, PR-29; planned in session 272): what decides which lines rg prints, against one specification, the HIR's semantics over bytes (`Hir.Matches`, with a runnable form run by suite `regex-spec`). Seventeen primary theorems, each marked `primary-spec` in its docstring: the spec's runnable form, the HIR's properties and `isImpossible` (A5), `nonMatchingBytes`, the strip and the configured HIR (A3), the prefix and inner literals (A4), the compiler (A1), the PikeVM (A2), the forward lazy DFA (A6), the meta regex's half search and `isMatch`, and the matcher's candidate-line search and `shortestMatchAt`. Two port changes, each waiting for the user (Q-45: `Hir.eqb`; Q-46: the PikeVM's half search). Three opening tasks write the intermediate statements of the compiler, the PikeVM and the lazy DFA. Tier B is NP-7 | 21, and the tasks P20.13, P20.15 and P20.17 write | not estimated |
 | later | **Needs planning** (A-43, session 256 continued): six things ripgrep has that the port lacks (the one-pass DFA and the bounded backtracker; SIMD searchers; the reverse strategies of `meta`; Aho-Corasick's contiguous NFA and prefilters; threads and memory maps; and, since A-44, a dense DFA in `meta` that is fast), as briefs NP-1 to NP-6 at the end of this file; and, since A-45, tier B of the regex engine's proof (NP-7). No task: each needs a planning session first | - | - |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
@@ -21164,7 +21164,7 @@ which the compiler builds from the HIR. A wrong answer anywhere in that chain is
 (`-c`) or file list (`-l`). The phase proves each link against one specification, `Hir.Matches`, and
 closes with theorems about the matcher's two calls.
 
-| Property | Primary theorem (`PRIMARY_SPEC`) | Module | Task |
+| Property | Primary theorem (`primary-spec`) | Module | Task |
 |---|---|---|---|
 | spec | `Hir.matchEndsB_iff`: the runnable form decides the semantics | `LeangrepProofs/RegexSyntax/Hir.lean` | P20.2 |
 | A5 | `Hir.props_sound`: an HIR's properties are true of its matches | `LeangrepProofs/RegexSyntax/Hir.lean` | P20.3 |
@@ -21271,11 +21271,13 @@ Read this introduction and the rules before any task of the phase.
    - "Run before proving" here means suite `regex-spec`: the check named after the theorem must pass
      (`lake test -- regex-spec`) before you prove it.
    - Its floors stop it passing vacuously. A task that edits the suite keeps every floor.
-2. **`PRIMARY_SPEC`.** Each of the seventeen primary theorems carries exactly one comment line, starting
-   `-- PRIMARY_SPEC (`, directly above the theorem: above its doc comment if it has one, else above the
-   keyword `theorem`. Paste the line as the task prints it. No other line in `LeangrepProofs` starts with
-   `-- PRIMARY_SPEC`. P20.21 counts them: `grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` prints
-   `17`.
+2. **`primary-spec`.** Each of the seventeen primary theorems carries a doc comment whose first line starts
+   `/-- primary-spec (`: the word `primary-spec`, the block in parentheses, a colon and the sentence the task
+   prints, directly above the keyword `theorem` (a theorem with a doc comment of its own keeps its text after
+   that first line). probe-lean reads the word `primary-spec` from the docstring (A-54; it replaced the
+   comment line `-- PRIMARY_SPEC (` of sessions 272 to 421). Paste the doc comment as the task prints it. No
+   other line in `LeangrepProofs` starts with `/-- primary-spec`. P20.21 counts them:
+   `grep -rn '^/-- primary-spec (' LeangrepProofs | wc -l` prints `17`.
 3. **Citing lean-regex.**
    - A module that follows a lean-regex file for structure names it in its header doc comment, in this
      form:
@@ -21618,7 +21620,7 @@ index 0000000..3f1d6d2
 +states (`matchEndsB`, the block below; `scripts/lint.sh` checks it is the same text as in
 +`LeangrepProofs/RegexSyntax/Hir.lean`), run against the engine and against each fixed statement of
 +Phase 20 in decidable form, on the regex suite's leftmost-first tests and on fixed-seed random
-+patterns and haystacks. Each check names the theorem it runs (`PRIMARY_SPEC` in the proof library).
++patterns and haystacks. Each check names the theorem it runs (`primary-spec` in the proof library).
 +Nothing here is a Rust test: a mismatch is a false statement or a bug, as Phase 13 rule 2 says.
 +-/
 +
@@ -22193,7 +22195,7 @@ index 464501c..8708426 100755
 - Depends on: P20.1.
 - **Statements**, in `LeangrepProofs/RegexSyntax/Hir.lean` after `TranslatesWF`:
   ```lean
-  -- PRIMARY_SPEC (spec): the runnable form decides the semantics.
+  /-- primary-spec (spec): the runnable form decides the semantics. -/
   theorem matchEndsB_iff (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (h : Hir) (s e : Nat) :
       e ∈ matchEndsB lm hay hs h s ↔ Matches lm hay hs h s e := by sorry
   theorem Matches.le {lm : LookMatcher} {hay : ByteArray} {hs : Nat} {h : Hir} {s e : Nat}
@@ -22217,7 +22219,7 @@ index 464501c..8708426 100755
   - The structure follows lean-regex's `Expr.Captures.le` (`correctness/RegexCorrectness/Data/Expr/
     Semantics/Captures.lean`); cite it (rule 3).
 - **Run first**: every check of `regex-spec` uses `matchEndsB`, so the suite passing is the run.
-- Done when: both theorems compile, with axiom guards, and the `PRIMARY_SPEC` line is above
+- Done when: both theorems compile, with axiom guards, and the `primary-spec` docstring is above
   `matchEndsB_iff`; the four commands pass.
 
 ### P20.3 `[x]` The properties are true of every match: `props_sound`
@@ -22231,7 +22233,7 @@ index 464501c..8708426 100755
       h.props.minimumLen.all (· ≤ e - s) ∧ h.props.maximumLen.all (e - s ≤ ·) ∧
       (∀ l, h.props.lookSetPrefix.contains l = true → lm.matches l hay s hs = true) ∧
       (∀ l, h.props.lookSetSuffix.contains l = true → lm.matches l hay e hs = true)
-  -- PRIMARY_SPEC (A5): what the properties of a well-formed HIR say holds of each of its matches.
+  /-- primary-spec (A5): what the properties of a well-formed HIR say holds of each of its matches. -/
   theorem props_sound (h : Hir) (hwf : h.WF) : PropsSound h := by sorry
   ```
 - **How.**
@@ -22245,7 +22247,7 @@ index 464501c..8708426 100755
   - A class's `minimumLen` and `maximumLen` are the shortest and longest UTF-8 encoding of a member
     (`ClassUnicode.minimumLen`, `ClassBytes`: 1).
 - **Run first**: `regex-spec` check `props_sound`.
-- Done when: `props_sound` compiles, with its axiom guard and its `PRIMARY_SPEC` line; the four commands
+- Done when: `props_sound` compiles, with its axiom guard and its `primary-spec` docstring; the four commands
   pass.
 
 ### P20.4 `[x]` `isImpossible` is sound: `isImpossible_spec`
@@ -22267,7 +22269,7 @@ index 464501c..8708426 100755
     | none => ∀ pid s e, ¬ InputMatch lm hirs input pid s e
     | some hm => ∃ s, InputMatch lm hirs input hm.pattern.asUsize s hm.offset ∧
         ∀ pid s' e', InputMatch lm hirs input pid s' e' → s ≤ s'
-  -- PRIMARY_SPEC (A5): `isImpossible` is true only when no pattern matches inside the search.
+  /-- primary-spec (A5): `isImpossible` is true only when no pattern matches inside the search. -/
   theorem RegexInfo.isImpossible_spec (config : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (input : Input) (hin : input.Valid)
       (himp : (RegexInfo.new config hirs).isImpossible input = true) (lm : LookMatcher) :
       ∀ pid s e, ¬ InputMatch lm hirs input pid s e := by sorry
@@ -22281,7 +22283,7 @@ index 464501c..8708426 100755
   - `isImpossible` is a `do` block in `Id` with early `return`s; Phase 13's "Proof patterns" has the
     form for it.
 - **Run first**: `regex-spec` check `RegexInfo.isImpossible_spec`.
-- Done when: the theorem compiles, with its axiom guard and its `PRIMARY_SPEC` line; the four commands
+- Done when: the theorem compiles, with its axiom guard and its `primary-spec` docstring; the four commands
   pass.
 
 ### P20.5 `[x]` No match contains a non-matching byte: `nonMatchingBytes_spec`
@@ -22290,7 +22292,7 @@ index 464501c..8708426 100755
 - **Statement**, in a new module `LeangrepProofs/GrepRegex/NonMatching.lean` (namespace
   `Leangrep.GrepRegex`; import `LeangrepProofs.RegexSyntax.Hir` and `LeangrepProofs.RegexSyntax.Utf8`):
   ```lean
-  -- PRIMARY_SPEC (A3): no match of an HIR contains a byte of `nonMatchingBytes`.
+  /-- primary-spec (A3): no match of an HIR contains a byte of `nonMatchingBytes`. -/
   theorem nonMatchingBytes_spec (h : Hir) (hwf : h.WF) (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat)
       (hm : Matches lm hay hs h s e) (j : Nat) (hj1 : s ≤ j) (hj2 : j < e) :
       (nonMatchingBytes h).contains hay[j]! = false := by sorry
@@ -22304,7 +22306,7 @@ index 464501c..8708426 100755
     (`toArray_accepts_iff`, P13.43, and `toArrayFast_eq`, P18.5a), whose ranges `removeAll` takes out.
   - A look-around assertion consumes no byte.
 - **Run first**: `regex-spec` check `nonMatchingBytes_spec`.
-- Done when: the theorem compiles, with its axiom guard and its `PRIMARY_SPEC` line; the module is
+- Done when: the theorem compiles, with its axiom guard and its `primary-spec` docstring; the module is
   imported by `LeangrepProofs.lean`; the four commands pass.
 
 ### P20.6 `[x]` `Hir.eqb`: the derived `==` that `liftCommonPrefixGo` uses, made readable (the port change; waits for Q-45)
@@ -22516,7 +22518,7 @@ index 3f1d6d2..879b19b 100644
     - The fuel (P19.10) only stops the lifting, so induction on it is enough.
 - **Run first**: suite checks `stripFromMatchAscii_spec` (the strip rebuilds every HIR through these
   constructors and compares) and `TranslatesWF` (their outputs are `WF`).
-- Done when: the nine theorems compile, with axiom guards (these are not `PRIMARY_SPEC`); the four
+- Done when: the nine theorems compile, with axiom guards (these are not `primary-spec`); the four
   commands pass.
 
 ### P20.8 `[x]` The strip: `stripFromMatchAscii_spec`
@@ -22524,7 +22526,7 @@ index 3f1d6d2..879b19b 100644
 - Depends on: P20.7.
 - **Statement**, in a new module `LeangrepProofs/GrepRegex/Strip.lean`:
   ```lean
-  -- PRIMARY_SPEC (A3): a stripped HIR matches what the HIR matches, less the matches that contain the byte.
+  /-- primary-spec (A3): a stripped HIR matches what the HIR matches, less the matches that contain the byte. -/
   theorem stripFromMatchAscii_spec (h h' : Hir) (hwf : h.WF) (byte : UInt8)
       (hok : stripFromMatchAscii h byte = .ok h') :
       h'.WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
@@ -22539,7 +22541,7 @@ index 3f1d6d2..879b19b 100644
   - A literal with the byte, or a class left empty, is an error, which is outside the statement.
   - The rest rebuilds through the smart constructors (P20.7). `mapM` over `Except` is a fold.
 - **Run first**: `regex-spec` check `stripFromMatchAscii_spec`.
-- Done when: the theorem compiles, with its axiom guard and its `PRIMARY_SPEC` line; the four commands
+- Done when: the theorem compiles, with its axiom guard and its `primary-spec` docstring; the four commands
   pass.
 
 ### P20.9 `[x]` The configured HIR never matches its line terminator: `ConfiguredHIR.new_lineTerminator`
@@ -22547,7 +22549,7 @@ index 3f1d6d2..879b19b 100644
 - Depends on: P20.8.
 - **Statement**, in a new module `LeangrepProofs/GrepRegex/Config.lean`:
   ```lean
-  -- PRIMARY_SPEC (A3): with a line terminator, no match of the configured HIR contains it.
+  /-- primary-spec (A3): with a line terminator, no match of the configured HIR contains it. -/
   theorem ConfiguredHIR.new_lineTerminator (htr : TranslatesWF) (config : Config) (patterns : Array String)
       (chir : ConfiguredHIR) (hok : ConfiguredHIR.new config patterns = .ok chir) (lt : Matcher.LineTerminator)
       (hlt : chir.lineTerminator = some lt) (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat)
@@ -22562,7 +22564,7 @@ index 3f1d6d2..879b19b 100644
     - for a one-byte terminator, by `stripFromMatchAscii`;
     - for CRLF, twice: `\r` then `\n`, and `asByte` of CRLF is `\n`.
 - **Run first**: `regex-spec` check `buildMany_built/lineTerm` (the same guarantee on the matcher's HIR).
-- Done when: the theorem compiles, with its axiom guard and its `PRIMARY_SPEC` line; the four commands
+- Done when: the theorem compiles, with its axiom guard and its `primary-spec` docstring; the four commands
   pass.
 
 ### P20.10 `[x]` Literal sequences: what `Seq`'s operations keep (regex-syntax's `hir/literal.rs`)
@@ -22596,12 +22598,12 @@ index 3f1d6d2..879b19b 100644
 - **Statements**, in `LeangrepProofs/RegexAutomata/Util/Prefilter.lean` (namespace
   `Leangrep.RegexAutomata.Util.Prefilter`; import `LeangrepProofs.RegexSyntax.Hir.Literal`):
   ```lean
-  -- PRIMARY_SPEC (A4): every match of every pattern starts with one of the prefix literals.
+  /-- primary-spec (A4): every match of every pattern starts with one of the prefix literals. -/
   theorem prefixes_sound (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (lits : Array Hir.Literal.Literal)
       (hl : (prefixes .leftmostFirst hirs).literals = some lits) (pid : Nat) (hp : pid < hirs.size)
       (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat) (hm : Matches lm hay hs hirs[pid] s e) :
       ∃ lit ∈ lits.toList, s + lit.bytes.size ≤ e ∧ BytesAt hay s lit.bytes.data.toList := by sorry
-  -- PRIMARY_SPEC (A4): when the prefixes are exact (one pattern, no look-around), each occurrence of one is a match.
+  /-- primary-spec (A4): when the prefixes are exact (one pattern, no look-around), each occurrence of one is a match. -/
   theorem prefixes_exact (h : Hir) (hwf : h.WF) (lits : Array Hir.Literal.Literal)
       (hl : (prefixes .leftmostFirst #[h]).literals = some lits) (hx : (prefixes .leftmostFirst #[h]).isExact = true)
       (hlook : h.props.lookSet.isEmpty = true) (lit : Hir.Literal.Literal) (hlit : lit ∈ lits.toList)
@@ -22618,7 +22620,7 @@ index 3f1d6d2..879b19b 100644
   - **Exact.** With no look-around assertion (`lookSet.isEmpty`), an exact literal stands for the whole
     of a match in any context. So an occurrence of it anywhere is a match.
 - **Run first**: `regex-spec` checks `prefixes_sound` and `prefixes_exact`.
-- Done when: both theorems compile, with axiom guards and `PRIMARY_SPEC` lines; the four commands pass.
+- Done when: both theorems compile, with axiom guards and `primary-spec` docstrings; the four commands pass.
 
 ### P20.12 `[x]` grep-regex's inner literals: `extractUntagged_sound`
 
@@ -22629,7 +22631,7 @@ index 3f1d6d2..879b19b 100644
   def InnerSound (h : Hir) (lits : Array ByteArray) : Prop :=
     ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat), Matches lm hay hs h s e →
       ∃ lit ∈ lits.toList, ∃ k, s ≤ k ∧ k + lit.size ≤ e ∧ BytesAt hay k lit.data.toList
-  -- PRIMARY_SPEC (A4): grep-regex's inner literals occur inside every match.
+  /-- primary-spec (A4): grep-regex's inner literals occur inside every match. -/
   theorem Extractor.extractUntagged_sound (h : Hir) (hwf : h.WF) (lits : Array Hir.Literal.Literal)
       (hl : (Extractor.new.extractUntagged h).literals = some lits) :
       InnerSound h (lits.map (·.bytes)) := by sorry
@@ -22642,7 +22644,7 @@ index 3f1d6d2..879b19b 100644
   - `choose` keeps either. `isGood` and `optimizeForPrefixByPreference` keep containment (P20.10).
   - The invariant is the same as P20.10's with "occurs inside" for "begins".
 - **Run first**: `regex-spec` check `extractUntagged_sound`.
-- Done when: the theorem compiles, with its axiom guard and its `PRIMARY_SPEC` line; the four commands
+- Done when: the theorem compiles, with its axiom guard and its `primary-spec` docstring; the four commands
   pass.
 
 ### P20.13 `[x]` A1, the opening task: the NFA's semantics, the builder's, and the tasks of the compiler
@@ -23821,7 +23823,7 @@ index 3f1d6d2..879b19b 100644
 - Session 363: A-49 (PR-47 option B): the proof reads `compileStarts_size` and `compileStarts_patterns` (P20.13t) through `compile_eq` from the cleared builder, with its own `hwf` and `hrev` (as their `hwf` and `hrevc`; the cleared builder is forward, `reverse = false`, after `setReverse` of `config.getReverse = false`); the statement is unchanged.
 - **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean`:
   ```lean
-  -- PRIMARY_SPEC (A1): the forward Thompson NFA accepts exactly what its HIRs match.
+  /-- primary-spec (A1): the forward Thompson NFA accepts exactly what its HIRs match. -/
   theorem Compiler.compile_spec (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (nfa : NFA)
       (hok : comp.compile hirs = .ok nfa) (hrev : comp.config.getReverse = false)
       (hpre : comp.config.getUnanchoredPrefix = true) :
@@ -23846,7 +23848,7 @@ index 3f1d6d2..879b19b 100644
   when every pattern's `lookSetPrefix` has `.start` (`props_sound`).
 - **Run first**: `regex-spec` checks `NFA.WF`, `compile_spec/pattern`, `compile_spec/anchored`,
   `compile_spec/unanchored` and `compile_spec/startsAnchored`. Since session 323 `compile_spec/unanchored` (73,523 checks, floor 63,300) also runs the start positions `s0 = hay.size + 1` and `hay.size + 2` for the HIRs without look-around (the look-around of the port reads the byte at the position), in the corrected form: from `s0` past the end only `s0` itself is a start.
-- Done when: the theorem compiles, with its axiom guard and its `PRIMARY_SPEC` line; the four commands
+- Done when: the theorem compiles, with its axiom guard and its `primary-spec` docstring; the four commands
   pass.
 
 ### P20.15 `[x]` A2, the opening task: the PikeVM's half search (the port change; waits for Q-46), its invariants, and the tasks of the PikeVM
@@ -24256,7 +24258,7 @@ index 3f1d6d2..274a274 100644
 - Session 352: Q-54 answered by A-48 (PR-39 option X): the statement takes `hsz` and `hmono` with the bound `hay.size < USize.size`, and conjuncts 2 and 3 take `input.haystack.size < USize.size`.
 - **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean`:
   ```lean
-  -- PRIMARY_SPEC (A2): the PikeVM's half search and `isMatch` meet the NFA's specification on every cache its searches leave.
+  /-- primary-spec (A2): the PikeVM's half search and `isMatch` meet the NFA's specification on every cache its searches leave. -/
   theorem PikeVM.search_spec (cfg : PikeVM.Config) (nfa : NFA) (vm : PikeVM)
       (hok : (PikeVM.Builder.new.configure cfg).buildFromNfa nfa = .ok vm) (hwf : nfa.WF) (hsa : nfa.StartsAnchored)
       (hutf8 : nfa.utf8 = false) (hkind : cfg.getMatchKind = .leftmostFirst)
@@ -24276,7 +24278,7 @@ index 3f1d6d2..274a274 100644
   ```
 - **Run first**: `regex-spec` checks `PikeVM.search_spec/half`, `PikeVM.search_spec/isMatch` and
   `PrefilterSkips`.
-- Done when: the theorem compiles, with its axiom guard and its `PRIMARY_SPEC` line; the four commands
+- Done when: the theorem compiles, with its axiom guard and its `primary-spec` docstring; the four commands
   pass.
 
 ### P20.17 `[x]` A6, the opening task: the lazy DFA's states as thread lists, and the tasks of the lazy DFA
@@ -26130,7 +26132,7 @@ index 3f1d6d2..274a274 100644
   ```
 
 - **How.** P20.17g's route (its **How** above) with the helpers of P20.17g1. Scratch files of session 385, under `.lake/p20/P20.17g/` (`All.lean` holds every helper compiled against the built module; `OptA.lean` the repairs of PR-49 and PR-50; `Eval1.lean` the two findings). Facts found: `Cache.new` is `initCache` on an empty cache and `initTail_run` gives its explicit result (three `State.dead` rows tagged unknown, dead and quit, `setAllT` per sentinel row, the map `insert dead` four times); after it `Cache.Ok` needs the HashMap lookups of `State.dead` (a `LawfulBEq State` and `LawfulHashable State` instance: `State`'s `BEq` is the one of `bytes.data`), `State.dead.Ok` (ids `[]`, `dead_closed`, `dead_lookNeed`) and `sparseSet_new_wf` (needs `hsz`: PR-49); `pushState_run` gives the other operations' table; Q-65's answer (option A) adds two clauses every operation must keep (`rows_ne_dead`; the saver is not dead). **Proposed further split** (the session after the answers makes it): g2a `Cache.new_ok` and `Cache.search_ok`; g2b `Lazy.tryClearCache_spec`; g2c `Lazy.addBuilderState_spec`; g2d `Lazy.cacheNextState_spec`; g2e `DFA.nextState_spec` and `DFA.nextEoiState_spec`; g2f `DFA.startState_spec`.
-- Done when: the eight theorems compile with the statements the answers to Q-64 and Q-65 give and an axiom guard each (only `propext`, `Classical.choice`, `Quot.sound`); `verify-printed.py` ok; `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs` still prints `11`; the four commands pass.
+- Done when: the eight theorems compile with the statements the answers to Q-64 and Q-65 give and an axiom guard each (only `propext`, `Classical.choice`, `Quot.sound`); `verify-printed.py` ok; `/usr/bin/grep -rn '^/-- primary-spec (' LeangrepProofs` still prints `11`; the four commands pass.
 - Session 403: split (Phase 13 rule 7) into P20.17g2a to P20.17g2f (below): eight cache theorems and a shared `pushState` lemma; P20.17g2 is done when all are. Cut once more now: P20.17g2b is P20.17g2b1 and P20.17g2b2, P20.17g2c is P20.17g2c1 and P20.17g2c2. The helper statements the later pieces use are printed in the piece that proves them (`Lazy.initCache_ok` in P20.17g2a, `Cache.IdOk_mono` and `Lazy.pushState_ok` in P20.17g2b1, `Lazy.tryClearCache_small` in P20.17g2b2, `Cache.Frame`, `Lazy.nextStateId_spec` and `Lazy.addState_spec` in P20.17g2c1, `Lazy.addBuilderState_frame` and `Lazy.addState_keeps` in P20.17g2c2, `Lazy.cacheNextState_tags` in P20.17g2d). Session 403 found five printed conjuncts false (`Cache.Keeps` across an operation that adds a row: PR-54, Q-69; DECISIONS.md part 3): Q-69 was answered (A-51: option A of PR-54): P20.17g2a to P20.17g2f wait until the A-51 session (PROGRESS.md session 404) changes `Cache.Ok`; P20.17g2c1 reads no changed clause directly. Evidence: `.lake/p20/P20.17g2/` (`StmtsSplit.lean`, `StmtsSplit.out`: the statements typechecked; `Eval2.lean`, `Eval2.out`; `OptA.lean`, `OptA.out`).
 
 ### P20.17g2a `[x]` A6: `Cache.new_ok` and `Cache.search_ok`, and `initCache_ok`: the three sentinels, the empty tables (split from P20.17g2)
@@ -26174,7 +26176,7 @@ index 3f1d6d2..274a274 100644
   ```
 - **How.** `Lazy.initCache_ok`: `initCache_eq` and `initTail_run` (it takes only `c.trans = #[]`) give the explicit cache `c'` (three `State.dead` rows tagged unknown, dead and quit, `setAllT` for each sentinel row, the map `insert dead` four times, `starts := c.starts ++ replicate (startsLen dfa) unknownId`, with `c.starts = #[]`); `Cache.Ok dfa c'` clause by clause: `shape` (sizes: `3 * stride`, `alphabetLen ≤ stride` from `DFA.Wf.facts`, `starts.size = startsLen dfa`); `sentinels` (`setAllT_get` three times: the entries of class `cls < alphabetLen` of sentinel row `r` are that row's ID, as `classes.representatives` reaches every class below `alphabetLen`: `reps_cover`, `classes_facts`, `eoi_get`); `states_ok` (`State.dead.Ok`: `dead_ids`, `dead_closed`, `dead_lookNeed`); `map_sound` and `dead_mapped` (the map after four `insert State.dead`: `get? s` is `some deadId` for `s = State.dead` and `none` otherwise, which needs `LawfulBEq State` and `LawfulHashable State`: `State`'s `BEq` and `Hashable` are those of `bytes.data`, instances to prove in this piece, for the later pieces too; then `IdOk dfa c' deadId`: `deadId_untagged`, `deadId_unknown`, `dead_isMatch`, row 1 below 3 carries the dead tag; `getCachedState c' deadId = State.dead`); `trans_ok`, `quit_ok` and `rows_ne_dead` are vacuous (three rows); `starts_ok` (every entry is `unknownId`, tagged unknown); `sparses_ok` is `hsp`; `saver_ok` is `hsv` (the saver is `c`'s: `initCache` does not touch it); the other fields are untouched (`c'.sparses = c.sparses`, ...). `Cache.new_ok`: `Cache.new` is the `match` on `(Lazy.initCache dfa).runOn { sparses := SparseSets.new n }`: `initCache_ok` takes the `.ok` branch (the panic branch is never reached), `hsp` is `sparseSet_new_wf` with `hsz`, `hsv` is vacuous (the saver is `.none`), `progress = none`, and `StartTagged dfa (Cache.new dfa) P` for every `P` holds because no start-tagged ID is held: the table has three rows and every entry is a sentinel ID (no start bit: the `isStart` lemmas of `toUnknown`, `toDead`, `toQuit`), the start table holds `unknownId`, the map's only value is `deadId`, the saver is `.none`. `Cache.search_ok`: `searchStart pos` is a `modify` that changes only `bytesSearched` and `progress` (`StateM.run` of `modify`: `rfl`), and `Cache.Ok` and `StartTagged` mention neither: a one-line transfer lemma (`Cache.Ok dfa {c with bytesSearched := _, progress := _} ↔ Cache.Ok dfa c`, the same for `StartTagged`: both read only `trans`, `starts`, `states`, `statesToId`, `sparses`, `stateSaver`); `searchUpdate` and `searchFinish`: `match c.progress with | some p => ... | none => panic!`, and `hc : c.progress.isSome = true` rules out `none` (the panic's default value would be an empty `Cache`: not `Cache.Ok`); `progress.isSome` after `searchStart` is `true` and after `searchUpdate` too. No lean-regex file is followed.
 - **Run first**: `lake test -- regex-spec`: `Cache.new_ok` (14,806 checks, floor 14,000), `Cache.search_ok` (14,806 checks, floor 14,000); `Lazy.initCache_ok` has no check of its own (it is the cache `Cache.new_ok` checks, with every sparse set and saver) (`regex-spec: 187 passed, 0 failed, 0 skipped` in session 403).
-- Done when: `Lazy.initCache_ok`, `Cache.new_ok` and `Cache.search_ok` compile with the printed statements (up to `:= by`) and an axiom guard each (only `propext`, `Classical.choice`, `Quot.sound`); `verify-printed.py PLAN.md P20.17g2a` ok; `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs` still prints `11`; the four commands pass.
+- Done when: `Lazy.initCache_ok`, `Cache.new_ok` and `Cache.search_ok` compile with the printed statements (up to `:= by`) and an axiom guard each (only `propext`, `Classical.choice`, `Quot.sound`); `verify-printed.py PLAN.md P20.17g2a` ok; `/usr/bin/grep -rn '^/-- primary-spec (' LeangrepProofs` still prints `11`; the four commands pass.
 
 ### P20.17g2b1 `[x]` A6: `Cache.IdOk_mono` and `Lazy.pushState_ok`: a row pushed keeps `Cache.Ok` (split from P20.17g2)
 
@@ -26417,7 +26419,7 @@ index 3f1d6d2..274a274 100644
   ```
 - **How.** (P20.17g2d's, of which this task does the `Lazy.cacheNextState_tags` part: the `ok` exit is `addBuilderState`'s result `next`, whose state is `builder.toState`; the setup of the explicit cache before `addBuilderState` (the sparse sets put back `Wf`, `saveState`) is shared with P20.17g2d2, whose helper lemmas this task states for it.) P20.17g's route, with these details. `cacheNextState` is a `do` block of `modify`s, `modifyGet`, `get`, and the calls: `sparses` is taken out (`default` in its place: the cache is not `Cache.Ok` in between, so the proof tracks the explicit cache), `S := getCachedState c current` (`hcur`), `next dfa.nfa kind sparses {cap := stackCapacity} S unit StateBuilderEmpty.new`: its builder's `toState` is `succState dfa.nfa kind S u` (`next_scratch`: `hwf`, `hsz`, `hS := states_ok` at `current`'s row, `hs1`, `hs2` from `sparses_ok`, the stack's `items = #[]`), `Ok` by `next_ok`, and the returned sparse sets are `Wf` (the statement `next_scratch`'s proof uses; prove it here if no lemma states it for the actual `sparses`) so the cache with them put back is `Cache.Ok`. `saving := !stateFitsInCache c builder.asBytes.size || trans.size ≥ MAX`; `builder.asBytes.size = builder.toState.memoryUsage` is `rfl`, so `saving = false` gives `addBuilderState_frame`'s last conjunct: no clear, `Frame`'s first disjunct, the rows and entries below the old sizes unchanged, so `current` still names `S` (`IdOk_mono`). `saving = true`: `saveState` stores `.toSave current S` (`saver_ok`: `S.Ok`, and `S ≠ State.dead` because `current`'s row is ≥ 3 and `rows_ne_dead`); after `addBuilderState`, `Frame`: first disjunct, the saver is still `.toSave current S`, `savedStateId` returns `current`; second disjunct, the saver is `.saved new` with `IdOk new`, `getCachedState new = S`, so `savedStateId` returns `new`, and `3 ≤ new.asUsizeUntagged / stride` (a row below 3 holds `State.dead ≠ S`: `sentinels`). Either way `current'` names `S` in the cache `c'` and is not in a sentinel row. `setTransition dfa current' unit next` writes `trans[current'.asUsizeUntagged + getByUnit unit]`, which is in row `current'` (`hu`: `getByUnit unit < alphabetLen ≤ stride`): `Cache.Ok` for the new cache: `trans_ok` for that entry is the third disjunct (`isQuit next = false`: `Lazy.cacheNextState_tags`' argument below; `IdOk` from `addBuilderState_spec`; the unit `u`, `hq`, `he`; the state: `getCachedState c' next = builder.toState = succState … S u`, and `S` is row `current'`'s state `c'.states[i]!`), every other entry is untouched (`getElem!_set!'`; `IdOk_mono` and unchanged rows keep their `trans_ok` third disjuncts), `quit_ok` is kept (the written class is not a quit byte's: for `u = .u8 b` with `hq` and `byteClassesFromNfa_quit`, for `.eoi s` the class `alphabetLen - 1` is no byte's: `he`, `DFA.Wf.facts`), `sentinels` and `shape` untouched, `pad` under A (the class is below `alphabetLen`). `Pres` and `Keeps` also hold on an error exit (`tryClearCache` threw inside `addBuilderState`: the cache is as `addBuilderState_spec` says, with the saver `.toSave current S`, whose `saver_ok` was shown). `Lazy.cacheNextState_tags`: on an `ok` exit `j = next`, the ID of `addBuilderState_spec`'s third clause: if `j.isUnknown` then `j = unknownId` (`IdOk`) and `builder.toState` is the state of a sentinel row, `State.dead`; the map then binds `State.dead` to `deadId` (`dead_mapped` in the cache after) and to `j` (the third clause): `j = deadId ≠ unknownId`, a contradiction; `isQuit` likewise (`quitId ≠ deadId`). (`DFA.nextState_spec` needs `j.isUnknown = false ∧ j.isQuit = false` of the unit's answer, which `cacheNextState_spec`'s printed conclusion does not say.)
 - **Run first**: `lake test -- regex-spec`: `Lazy.cacheNextState_tags` has no check of its own (`regex-spec: 187 passed, 0 failed, 0 skipped` in session 403).
-- Done when: `Lazy.cacheNextState_tags` compiles with the printed statement (up to `:= by`) and an axiom guard; `verify-printed.py PLAN.md P20.17g2d1` ok; `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs` still prints `11`; the four commands pass.
+- Done when: `Lazy.cacheNextState_tags` compiles with the printed statement (up to `:= by`) and an axiom guard; `verify-printed.py PLAN.md P20.17g2d1` ok; `/usr/bin/grep -rn '^/-- primary-spec (' LeangrepProofs` still prints `11`; the four commands pass.
 
 ### P20.17g2d2 `[x]` A6: `Lazy.cacheNextState_spec`: a missing transition is computed and written (split from P20.17g2d)
 
@@ -26669,7 +26671,7 @@ index 3f1d6d2..274a274 100644
     sorry
   ```
 - **How.** As P20.17i's *How* for `nextState_dead` and `step_rep`: the dead ID's row (`Cache.Ok.sentinels`, `deadId` untagged is `stride`, not unknown); `hinv.rep`, `NextRes`, `next_rep` with fresh scratch sets turned by `next_scratch` into `succState`, `rep_equiv` with `next_class` (`ByteEquiv` from `hbyte` and `byteClassesFromNfa_refines`), and the record: `isMatch` by `State.Equiv` and `IdOk`, the pattern for `patternLen = 1` by `hpid` through `Rep.record`, else by `succ_match` (`nextTail_state`'s `matchPattern 0` on the first match state of `recomp`, which both bytes of a class share by `recomp_congr`).
-- Done when: the two theorems compile with the printed statements (up to `:= by`) and axiom guards; `verify-printed.py PLAN.md P20.17i` on `Hybrid/Dfa.lean` finds them; `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs` still prints `11`; the four commands pass.
+- Done when: the two theorems compile with the printed statements (up to `:= by`) and axiom guards; `verify-printed.py PLAN.md P20.17i` on `Hybrid/Dfa.lean` finds them; `/usr/bin/grep -rn '^/-- primary-spec (' LeangrepProofs` still prints `11`; the four commands pass.
 - Session 392: done.
 
 ### P20.17i2 `[x]` A6: `trans_res` (split from P20.17i)
@@ -26692,7 +26694,7 @@ index 3f1d6d2..274a274 100644
     sorry
   ```
 - **How** (under option A of PR-51, `trans_ok`'s third disjunct with the clause `∀ s, u = .eoi s → s.toNat = dfa.classes.alphabetLen - 1`). Write `i = sid.asUsizeUntagged / stride` (`≥ 3`, `< states.size`; `sid.asUsizeUntagged = i * stride` from `IdOk`'s `% = 0`) and `cls = (classes.get b).toNat` (`cls + 1 < alphabetLen`: `DFA.Wf.facts`). `Cache.Ok.trans_ok i cls`: (1) the entry is unknown: against `hk`; (2) the entry is the quit ID of a class with a quit byte `b0`: `b` is a quit byte (`byteClassesFromNfa_quit`, `dfa.classes = byteClassesFromNfa …` from `Wf`), and the quit ID is `IdOk` (the sentinel row 2: `quitId_ok`, a helper of the session 392 work in `Work.lean`/`.lake/p20/P20.17i/Scratch.lean`: `quitId_untagged`, `quitId_flags`, `getCached_eq`, `stride_pos`); (3) the entry is not the quit ID, `IdOk`, and `succState` of `states[i]` on a unit `u` of class `cls` that is no quit byte: `u` is a byte `b'` (an `.eoi s` unit has `s.toNat = alphabetLen - 1 ≠ cls` under A), so `NextRes`: `IdOk`; a quit `b` gives the quit ID by `Cache.Ok.quit_ok` (so `isQuit`); a non-quit `b` gives `isQuit = false` (the case), `isUnknown = false` (`hk`) and `b'`. `getCachedState c sid = c.states[i]!` (`getCached_eq`).
-- Done when: `trans_res` compiles with the printed statement (up to `:= by`) and an axiom guard; `verify-printed.py PLAN.md P20.17i2` on `Hybrid/Dfa.lean` finds it; `PRIMARY_SPEC` count `11`; the four commands pass.
+- Done when: `trans_res` compiles with the printed statement (up to `:= by`) and an axiom guard; `verify-printed.py PLAN.md P20.17i2` on `Hybrid/Dfa.lean` finds it; `primary-spec` count `11`; the four commands pass.
 - Session 417: done.
 
 ### P20.17i3 `[x]` A6: `compile_matchPids` (split from P20.17i)
@@ -26901,7 +26903,7 @@ index 3f1d6d2..274a274 100644
   ```
 - **How.** Let `k2 = span.start`, `hfresh = ustart_fresh` at `k` (the module's `ustart_fresh`), and `hskip0 : ∀ p, p0 ≤ p → p < k2 → ¬ Starts p` from `hskip` at `p0` with `hf`. *Key fact:* if `s < k2`, `input.start ≤ s`, and a useful path runs from `(startAnchored, s)` to a non-capture `(q, k2)`, then `k = k2` and `Starts k`. Proof: the path with `Useful q k2` is a match `(pid, s, e)` with `k2 ≤ e`; if `p0 ≤ s` then `Starts s` with `s ∈ [p0, k2)` contradicts `hskip0`; else `s < p0 ≤ k ≤ k2 ≤ e`, `match_cut` at `k` (P20.17h) gives a non-capture `q'` on the path at `k` that is useful, `hrep.covers` (bound `k + 1`, `rs = none` from `hrep.record`) gives a thread `(q', s') ∈ th`, `ustart_fresh` gives the path `(startAnchored, k) → (q', k)`, so `Starts k` with `k ≥ p0`, hence `k2 ≤ k`, so `k = k2`. The same argument shows `accounted` at `k2` (a match with `e < k2` is `e < k` against `rs = none`, or has `Starts` as above, or `k ≤ e < k2`, contradicting `k = k2`). (a) `k < k2`, or `k = k2` and no such path: `hold` and `hacc` hold, `startRep` at `k2` gives `th2`, `rs2 = none`. `S2 = S` (universal: `lookNeed` empty by `startBuilder_universal`, so `LookOk` is vacuous at every position and `recomp nfa S u = S.decode.ids`) and `S2` the restart state (`LookOk` from `start_look` for `input.setStart span.start`, whose haystack and `haystackStart` are those of `input`; `hq` is its hypothesis) both are `startState0` states. With `k = k2` and `S2 = S` the goal is `hrep` itself. (b) `k = k2`, `S2` the restart state and an older live path exists (a thread of `th` with a start below `k`; `th` is any list `Rep` allows, so this is not excluded by the hypotheses): `startRep`'s `th2` has every start `k2`, so `covers` for the old starts fails: **"the same covers argument" of P20.17k does not work here.** The witness is `th2 := th`, `rs2 := rs`, and `Rep nfa input anch k S2 none th rs` follows from `hrep` field by field once `recomp nfa S2 u = recomp nfa S u` (`recomp_start_eq`, with `LookOk nfa input k S` from `hrep.look` and `LookOk nfa input k S2` from `start_look`); `ids` is then `hrep.ids`, `threads`/`closed`/`covers`/`record`/`accounted` are `hrep`'s (they mention `S` only through `ids`), `ok`/`alive`/`prefix_last`/`noprefix`/`look` are about `S2` alone (`startBuilder_spec`, `ustart_prefix`, `recomp_last` as in `startBuilder_rep`, `start_look`; `noprefix` is vacuous: `mat = none`).
 - **Further split for the next session:** P20.17k2a = `startRep` and the assembly of cases (a) (with the key fact), P20.17k2b = `recomp_start_eq` and case (b). `recomp_start_eq`: both lists are the closure order from `startUnanchored` under look facts that agree with the true ones at `k` on every look state met. When `lookNeed` is non-empty, `recomp` is either the stored list (`startNew`: `new`, the closure under `B.lookHave`) or the fold of closures of the stored IDs under `lookAfter` (the first ID is `startUnanchored`, whose closure already holds every later one, so the list is the closure from it); when it is empty no look state is met. Route: a `lookHave`-congruence version of `ecInner_congr`/`epsilonClosure_congr` (`Util/Determinize.lean`, lines about 3073 to 3200: the same invariant with two `lookHave` sets that agree on the labels of the look states reachable from the start), then `recomp_blocks`' two cases for each state.
-- Done when: `jump_rep` compiles with the printed statement and an axiom guard; the helper theorems have axiom guards; `verify-printed.py PLAN.md P20.17k` on `Hybrid/Dfa.lean` finds all five pieces once, in order; `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs` prints 11; the four commands pass. P20.17k's marker becomes `[x]` then.
+- Done when: `jump_rep` compiles with the printed statement and an axiom guard; the helper theorems have axiom guards; `verify-printed.py PLAN.md P20.17k` on `Hybrid/Dfa.lean` finds all five pieces once, in order; `/usr/bin/grep -rn '^/-- primary-spec (' LeangrepProofs` prints 11; the four commands pass. P20.17k's marker becomes `[x]` then.
 - Session 387: the printed helper `recomp_start_eq` was false unfiltered (`.lake/p20/P20.17k2/Cex.lean`: `(?Rm:^)(a)` on `\na`, k = 1, the starts `lineCR` and `lineLF`); it is now the filtered version, which is what `jump_rep` needs. Split (Phase 13 rule 7) into P20.17k2a (`startRep`, done) and P20.17k2b (the look-set congruence of `epsilonClosure`, the filtered `recomp_start_eq`, and `jump_rep`), below; P20.17k2 is done when both are.
 - Session 391: done (P20.17k2a and P20.17k2b are done).
 
@@ -26928,7 +26930,7 @@ index 3f1d6d2..274a274 100644
   ```
   then `recomp_start_eq` (filtered) as printed in P20.17k2's block, then `jump_rep` exactly as printed in P20.17k's block, each with an axiom guard.
 - **How.** *Congruence:* a copy of `epsilonClosure_lookfree` (`Util/Determinize.lean`: `ecIn_nolook`, `ecIn_pr`, `ecInner_lookfree`, `ecOut_lookfree`, with `loop_eq2`) with "agree on the look states of `Pr`" for "no look state": `ecIn` reads `lookHave` only at a look state, and `InvP Pr` is kept because a look state is passed (by `L`) only to a state `hcl` puts in `Pr`. *`recomp_start_eq`:* for `S = startState0 .. st` that is `LookOk` at `k`, with `new = members (epsilonClosure root LH {} fresh).2` (`startNew`'s proof has this equation as `hmem'`; state it) and `E` the true reachability from `root = startUnanchored` at `k` (`NFA.EpsReach`): `recomp` is (i) `ids` when `lookNeed` is empty (no look state in `new`, so `new` is the closure under the true looks), (ii) `ids` when there is no growth (`lookAfter` agrees with the matcher on `lookSetAny`, `hsum`; the look states of `new` have their labels in `lookNeed`, so `LH` agrees with the matcher on them), (iii) the fold of the closures of `ids` under `LA = lookAfter`: its first closure, from the first non-capture state of `new` (the end of the capture chain from `root`), is the closure from `root` minus the leading captures (`epsilonClosure` of a capture state is `insert` then the closure of its successor), and every later id is already in the set, so `epsilonClosure_spec` gives no new member. In each case the filtered list is the filtered `members (epsilonClosure root L {} fresh).2` with `L` agreeing with the matcher on every look state of `E`; two such `L` give equal results by the congruence lemma with `Pr = E`. (An unfiltered equality is false: the capture states of the fold's closures are in the list and those of `ids` are not.) *`jump_rep`:* as P20.17k2's text and session 387's analysis: let `k2 = span.start`. `hskip0 : ∀ p, p0 ≤ p → p < k2 → ¬ Starts p` (from `hskip` at `p0`, `hf`; as `jump_none`). `S2` is a `startState0` state `LookOk` at `k2` in both cases of `hS2`: `S2 = S` (`hrep.look` at `k`, but `k2` may differ from `k`: use `startBuilder_universal`'s `lookNeed.isEmpty = true`, so `LookOk` is vacuous) or the restart state (`start_look` for `input.setStart k2`, valid since `hv.hs_le` and `p0 ≤ k2`; `hq` is its hypothesis; the haystack and `haystackStart` are `input`'s). If `k = k2`: `Rep nfa input anch k S2 none th rs` field by field from `hrep` (`rs = none`), with `ids` from `recomp_start_eq` (`S` and `S2` are `LookOk` at `k`) and `hrep.ids`; `ok` (`startBuilder_spec`), `alive` (`ustart_prefix`, `hne` as in `startBuilder_rep`), `look` for `S2`; `prefix_last` for `S2` as `startRep`'s (`recomp_last` on `S2` alone; extract it from `startRep`'s proof as a helper); `noprefix` vacuous; `threads`, `closed`, `covers`, `record`, `accounted` are `hrep`'s (they mention `S` only through `ids`). If `k < k2`: *key lemma* `hkey : ∀ pid s e, InputMatch pid s e → s ≤ k → k ≤ e → False` (`match_cut` at `k`, `hrep.covers` with `rs = none` and `anch` from `NFA.anch_start`, `ustart_fresh`: `Starts k` with `p0 ≤ k < k2`, against `hskip0`); then `hold` (a useful path from `s < k2` to `(q, k2)` is a match `(pid, s, e)` with `k2 ≤ e`: `s ≤ k` gives `hkey`, `k < s` gives `Starts s` with `p0 ≤ s < k2`) and `hacc` (a match with `e < k2`: `s ≤ k` and `k ≤ e` is `hkey`, `e < k` is `hrep.accounted` against `rs = none`, `k < s` is `Starts s`), and `startRep` at `k2` gives `th2` with `rs2 = none`.
-- Done when: `epsilonClosure_agree`, `recomp_start_eq` (filtered) and `jump_rep` compile with the printed statements and axiom guards; `verify-printed.py PLAN.md P20.17k2` and `PLAN.md P20.17k` on `Hybrid/Dfa.lean` find all their pieces; `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs` prints 11; the four commands pass; then P20.17k2's and P20.17k's markers become `[x]`.
+- Done when: `epsilonClosure_agree`, `recomp_start_eq` (filtered) and `jump_rep` compile with the printed statements and axiom guards; `verify-printed.py PLAN.md P20.17k2` and `PLAN.md P20.17k` on `Hybrid/Dfa.lean` find all their pieces; `/usr/bin/grep -rn '^/-- primary-spec (' LeangrepProofs` prints 11; the four commands pass; then P20.17k2's and P20.17k's markers become `[x]`.
 - Session 388: split (Phase 13 rule 7) into P20.17k2b1 (`epsilonClosure_agree`, the capture-chain lemma, the filtered `recomp_start_eq`) and P20.17k2b2 (`jump_rep`), below; P20.17k2b is done when both are.
 - Session 391: done (P20.17k2b1 and P20.17k2b2 are done).
 
@@ -27020,7 +27022,7 @@ index 3f1d6d2..274a274 100644
 
 - Depends on: P20.17k2b1, P20.17k2a (`startRep`), P20.17k1 (`ustart_fresh`, `ustart_prefix`, `startWk`, `jump_none`'s route), P20.17e (`startBuilder_spec`, `startBuilder_universal`, `start_look`), P20.17h (`match_cut`). The theorem is `jump_rep` of P20.17k's block, exactly as printed there, in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` after `recomp_start_eq`, with its axiom guard.
 - **How.** As P20.17k2b's *`jump_rep`* paragraph above (cases (a) and (b) of P20.17k2's *How*, sessions 386 and 387), field by field, with `startRep` and the filtered `recomp_start_eq`; `prefix_last` for `S2` as `startRep`'s (`recomp_last` on `S2` alone: extract it from `startRep`'s proof as a helper).
-- Done when: `jump_rep` compiles with the printed statement and an axiom guard; `verify-printed.py PLAN.md P20.17k` on `Hybrid/Dfa.lean` finds all five pieces; `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs` prints 11; the four commands pass; then P20.17k2b's, P20.17k2's and P20.17k's markers become `[x]`.
+- Done when: `jump_rep` compiles with the printed statement and an axiom guard; `verify-printed.py PLAN.md P20.17k` on `Hybrid/Dfa.lean` finds all five pieces; `/usr/bin/grep -rn '^/-- primary-spec (' LeangrepProofs` prints 11; the four commands pass; then P20.17k2b's, P20.17k2's and P20.17k's markers become `[x]`.
 - Session 391: done.
 
 ### P20.17l `[x]` A6: the end of the span: `final_flag` and `eoiFwd_spec`
@@ -27184,7 +27186,7 @@ index 3f1d6d2..274a274 100644
 - **Statement**, in `LeangrepProofs/RegexAutomata/Hybrid/Search.lean` (the module of P13.32's
   `scanFwdFast_eq`):
   ```lean
-  -- PRIMARY_SPEC (A6): when the forward lazy DFA answers, its answer meets the NFA's specification.
+  /-- primary-spec (A6): when the forward lazy DFA answers, its answer meets the NFA's specification. -/
   theorem DFA.trySearchFwd_spec (comp : Compiler) (hirs : Array RegexSyntax.Hir) (cfg : Config) (nfa : NFA) (dfa : DFA)
       (hcomp : comp.compile hirs = .ok nfa) (hwfh : ∀ h ∈ hirs.toList, h.WF)
       (hrevc : comp.config.getReverse = false) (hok : (Builder.new.configure cfg).buildFromNfa nfa = .ok dfa)
@@ -27205,7 +27207,7 @@ index 3f1d6d2..274a274 100644
     sorry
   ```
 - **Run first**: `regex-spec` checks `DFA.trySearchFwd_spec/half` and `DFA.trySearchFwd_spec/exists`.
-- Done when: the theorem compiles, with its axiom guard and its `PRIMARY_SPEC` line; the four commands
+- Done when: the theorem compiles, with its axiom guard and its `primary-spec` docstring; the four commands
   pass.
 
 ### P20.19 `[ ]` The meta regex: `Regex.searchHalfWith_spec` and `Regex.isMatchWith_spec`
@@ -27233,7 +27235,7 @@ index 3f1d6d2..274a274 100644
     | searchSlots (input : Input) (hsz : input.haystack.size < USize.size) (slots : Array (Option Nat)) (c : Cache)
         (h : Regex.CacheOf re c) (hno : input.anchored = .no) :
         Regex.CacheOf re ((re.searchSlotsWith input slots).run c).2
-  -- PRIMARY_SPEC (closing): the meta regex's half search finds the end of a match that starts where the leftmost matches start, or says there is none.
+  /-- primary-spec (closing): the meta regex's half search finds the end of a match that starts where the leftmost matches start, or says there is none. -/
   theorem Regex.searchHalfWith_spec (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (re : Regex)
       (hok : (Regex.builder.configure cfg).buildManyFromHir hirs = .ok re)
       (hutf8 : cfg.utf8Empty = false) (hkind : cfg.matchKind = .leftmostFirst) (htw : TwoWayAgrees)
@@ -27241,7 +27243,7 @@ index 3f1d6d2..274a274 100644
       (c : Cache) (hc : re.CacheOf c) :
       HalfSpec (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input
         ((re.searchHalfWith input).run c).1 := by sorry
-  -- PRIMARY_SPEC (closing): the meta regex's `isMatch` says whether a match exists.
+  /-- primary-spec (closing): the meta regex's `isMatch` says whether a match exists. -/
   theorem Regex.isMatchWith_spec (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (re : Regex)
       (hok : (Regex.builder.configure cfg).buildManyFromHir hirs = .ok re)
       (hutf8 : cfg.utf8Empty = false) (hkind : cfg.matchKind = .leftmostFirst) (htw : TwoWayAgrees)
@@ -27290,7 +27292,7 @@ index 3f1d6d2..274a274 100644
     a separate field (`Hybrid.Regex.Cache.reverse`), so its search cannot break the forward one's.
 - **Run first**: `regex-spec` checks `Regex.searchHalfWith_spec`, `Regex.isMatchWith_spec` and
   `Regex.CacheOf`.
-- Done when: both theorems and `Choice.find_start_ge` compile, with axiom guards (the two theorems with their `PRIMARY_SPEC` lines); the four commands pass.
+- Done when: both theorems and `Choice.find_start_ge` compile, with axiom guards (the two theorems with their `primary-spec` docstrings); the four commands pass.
 - Session 324: `CacheOf`'s four search constructors take `hno` (A-47, PR-37 option A). Q-54 (PR-39) may add a size hypothesis to the same constructors.
 - Session 352: `CacheOf`'s four search constructors take `hsz` (A-48, PR-39 option X); `Choice.find_start_ge` printed.
 - Session 363: P20.19 supplies `compile_size`'s `hwf`/`hrevc` and `DFA.trySearchFwd_spec`'s `hwfh`/`hrevc` (A-49, PR-47 option B); the statements are unchanged.
@@ -27315,7 +27317,7 @@ index 3f1d6d2..274a274 100644
       Matches lm hay hs hir s e → ∀ j, s ≤ j → j < e → hay[j]! ≠ lt.asByte
     nonMatching : ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat), Matches lm hay hs hir s e →
       ∀ j, s ≤ j → j < e → m.nonMatchingBytes.contains hay[j]! = false
-  -- PRIMARY_SPEC (A3, A4): a matcher `buildMany` makes is `Built` from the HIR its configuration gives.
+  /-- primary-spec (A3, A4): a matcher `buildMany` makes is `Built` from the HIR its configuration gives. -/
   theorem RegexMatcherBuilder.buildMany_built (htr : TranslatesWF) (b : RegexMatcherBuilder) (patterns : Array String)
       (m : RegexMatcher) (hok : b.buildMany patterns = .ok m) :
       ∃ chir : ConfiguredHIR, b.config.buildMany patterns = .ok chir ∧
@@ -27337,7 +27339,7 @@ index 3f1d6d2..274a274 100644
   /-- `hir` matches `[s, e)` of `hay` read from `pos` on (the window `hay[pos..]`). -/
   def WindowMatch (hir : Hir) (hay : ByteArray) (pos s e : Nat) : Prop :=
     pos ≤ s ∧ e ≤ hay.size ∧ Matches ({} : LookMatcher) hay pos hir s e
-  -- PRIMARY_SPEC (closing): the candidate-line search finds the first line with a match, or a candidate no matching line precedes.
+  /-- primary-spec (closing): the candidate-line search finds the first line with a match, or a candidate no matching line precedes. -/
   theorem RegexMatcher.findCandidateLineWindow_spec (m : RegexMatcher) (hir : Hir) (hb : m.Built hir)
       (htw : Meta.TwoWayAgrees) (b : UInt8)
       (hlb : (∃ lt, m.config.lineTerminator = some lt ∧ lt.asByte = b) ∨ m.nonMatchingBytes.contains b = true)
@@ -27348,7 +27350,7 @@ index 3f1d6d2..274a274 100644
       | .ok (some (.confirmed i)) => ∃ s, WindowMatch hir hay pos s i ∧ ∀ s' e', WindowMatch hir hay pos s' e' → s ≤ s'
       | .ok (some (.candidate i)) => ∀ s e, WindowMatch hir hay pos s e → s < i → ∀ j, s ≤ j → j < i → hay[j]! ≠ b
       | .error _ => False := by sorry
-  -- PRIMARY_SPEC (closing): `shortestMatchAt`, which `isMatch` and `shortestMatch` call on a line, meets the HIR's specification.
+  /-- primary-spec (closing): `shortestMatchAt`, which `isMatch` and `shortestMatch` call on a line, meets the HIR's specification. -/
   theorem RegexMatcher.shortestMatchAt_spec (m : RegexMatcher) (hir : Hir) (hb : m.Built hir)
       (htw : Meta.TwoWayAgrees) (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) (hsz : hay.size < USize.size)
       (c : RegexCache) (hc : m.CacheOf c) :
@@ -27377,14 +27379,14 @@ index 3f1d6d2..274a274 100644
   - **The caches.** `RegexMatcher.CacheOf` gives `Regex.CacheOf` for each of the two `Meta.Cache`s.
 - **Run first**: `regex-spec` checks `buildMany_built/lineTerm`, `buildMany_built/nonMatching`,
   `buildMany_built/innerBytes`, `findCandidateLineWindow_spec` and `shortestMatchAt_spec`.
-- Done when: the three theorems compile, with axiom guards and `PRIMARY_SPEC` lines; the four commands
+- Done when: the three theorems compile, with axiom guards and `primary-spec` docstrings; the four commands
   pass.
 
 ### P20.21 `[ ]` The phase's close
 
 - Depends on: every other task of the phase.
 - Do:
-  1. `grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` prints `17`.
+  1. `grep -rn '^/-- primary-spec (' LeangrepProofs | wc -l` prints `17`.
   2. Each of the seventeen has an axiom guard listing at most `propext`, `Classical.choice` and `Quot.sound`.
   3. `/usr/bin/grep -rn 'lean-regex' LeangrepProofs` prints a header line (rule 3) for every module that
      followed lean-regex.

@@ -342,7 +342,7 @@ theorem rmb_spec (h : Hir) (hwf : h.WF) :
     exact foldl_arr_hit _ _ _ x hx (fun y hy s hs => rmb_mono _ y (hsubs y hy) s hs)
       (fun s' => ih x hx lm hay hs s e hxm s' j h1 h2) set
 
--- PRIMARY_SPEC (A3): no match of an HIR contains a byte of `nonMatchingBytes`.
+/-- primary-spec (A3): no match of an HIR contains a byte of `nonMatchingBytes`. -/
 theorem nonMatchingBytes_spec (h : Hir) (hwf : h.WF) (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat)
     (hm : Matches lm hay hs h s e) (j : Nat) (hj1 : s ≤ j) (hj2 : j < e) :
     (nonMatchingBytes h).contains hay[j]! = false := by

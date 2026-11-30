@@ -370,7 +370,7 @@ theorem anchored_start {input : Input} {pid s : Nat}
   revert hanch
   cases ha : input.anchored <;> simp_all [Anchored.isAnchored]
 
--- PRIMARY_SPEC (A5): `isImpossible` is true only when no pattern matches inside the search.
+/-- primary-spec (A5): `isImpossible` is true only when no pattern matches inside the search. -/
 theorem RegexInfo.isImpossible_spec (config : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (input : Input) (hin : input.Valid)
     (himp : (RegexInfo.new config hirs).isImpossible input = true) (lm : LookMatcher) :
     ∀ pid s e, ¬ InputMatch lm hirs input pid s e := by

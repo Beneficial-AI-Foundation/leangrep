@@ -11,7 +11,7 @@ Suite `regex-spec` (PLAN.md Phase 20): the runnable form of the HIR semantics th
 states (`matchEndsB`, the block below; `scripts/lint.sh` checks it is the same text as in
 `LeangrepProofs/RegexSyntax/Hir.lean`), run against the engine and against each fixed statement of
 Phase 20 in decidable form, on the regex suite's leftmost-first tests and on fixed-seed random
-patterns and haystacks. Each check names the theorem it runs (`PRIMARY_SPEC` in the proof library).
+patterns and haystacks. Each check names the theorem it runs (`primary-spec` in the proof library).
 Nothing here is a Rust test: a mismatch is a false statement or a bug, as Phase 13 rule 2 says.
 -/
 

@@ -1452,7 +1452,7 @@ theorem foldl_union_covers (f : Hir → Literal.Seq) (M : Hir → Nat → List U
       · exact Or.inl (Or.inr h)
       · exact Or.inr ⟨x, hx, h⟩
 
--- PRIMARY_SPEC (A4): every match of every pattern starts with one of the prefix literals.
+/-- primary-spec (A4): every match of every pattern starts with one of the prefix literals. -/
 theorem prefixes_sound (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (lits : Array Hir.Literal.Literal)
     (hl : (prefixes .leftmostFirst hirs).literals = some lits) (pid : Nat) (hp : pid < hirs.size)
     (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat) (hm : Matches lm hay hs hirs[pid] s e) :
@@ -1496,7 +1496,7 @@ theorem foldl_union_exactIs (f : Hir → Literal.Seq) (P : Hir → List UInt8 �
     · exact Or.inr ⟨y, List.mem_cons_self .., h⟩
     · exact Or.inr ⟨x, List.mem_cons_of_mem _ hx, h⟩
 
--- PRIMARY_SPEC (A4): when the prefixes are exact (one pattern, no look-around), each occurrence of one is a match.
+/-- primary-spec (A4): when the prefixes are exact (one pattern, no look-around), each occurrence of one is a match. -/
 theorem prefixes_exact (h : Hir) (hwf : h.WF) (lits : Array Hir.Literal.Literal)
     (hl : (prefixes .leftmostFirst #[h]).literals = some lits) (hx : (prefixes .leftmostFirst #[h]).isExact = true)
     (hlook : h.props.lookSet.isEmpty = true) (lit : Hir.Literal.Literal) (hlit : lit ∈ lits.toList)

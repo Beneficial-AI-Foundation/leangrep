@@ -521,7 +521,7 @@ theorem bytesAt_cons {hay : ByteArray} {s : Nat} {b b' : UInt8} {t : List UInt8}
   simp [BytesAt, h]
 end inv
 
--- PRIMARY_SPEC (spec): the runnable form decides the semantics.
+/-- primary-spec (spec): the runnable form decides the semantics. -/
 theorem matchEndsB_iff (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (h : Hir) (s e : Nat) :
     e ∈ matchEndsB lm hay hs h s ↔ Matches lm hay hs h s e := by
   revert e
@@ -1385,7 +1385,7 @@ theorem alternation_props (subs : Array Hir) (hps : ∀ x ∈ subs.toList, Props
   · intro l hl
     exact hsuf l (u4 l hl _ hq)
 
--- PRIMARY_SPEC (A5): what the properties of a well-formed HIR say holds of each of its matches.
+/-- primary-spec (A5): what the properties of a well-formed HIR say holds of each of its matches. -/
 theorem props_sound (h : Hir) (hwf : h.WF) : PropsSound h := by
   induction hwf with
   | empty => exact empty_props

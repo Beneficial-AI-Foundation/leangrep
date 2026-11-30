@@ -802,7 +802,7 @@ theorem Extractor.extract_inv (self : Extractor) (lm : LookMatcher) (hay : ByteA
 #guard_msgs in
 #print axioms Extractor.extract_inv
 
--- PRIMARY_SPEC (A4): grep-regex's inner literals occur inside every match.
+/-- primary-spec (A4): grep-regex's inner literals occur inside every match. -/
 theorem Extractor.extractUntagged_sound (h : Hir) (hwf : h.WF) (lits : Array Hir.Literal.Literal)
     (hl : (Extractor.new.extractUntagged h).literals = some lits) :
     InnerSound h (lits.map (·.bytes)) := by

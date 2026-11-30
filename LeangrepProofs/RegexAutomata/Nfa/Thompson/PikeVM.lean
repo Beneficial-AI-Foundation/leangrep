@@ -2710,7 +2710,7 @@ theorem PikeVM.buildFromNfa_facts (cfg : PikeVM.Config) (nfa : NFA) (vm : PikeVM
   · simp [PikeVM.Builder.configure, PikeVM.Builder.new, PikeVM.Config.overwrite, PikeVM.Config.getMatchKind]
   · simp [PikeVM.Builder.configure, PikeVM.Builder.new, PikeVM.Config.overwrite, PikeVM.Config.getPrefilter]
 
--- PRIMARY_SPEC (A2): the PikeVM's half search and `isMatch` meet the NFA's specification on every cache its searches leave.
+/-- primary-spec (A2): the PikeVM's half search and `isMatch` meet the NFA's specification on every cache its searches leave. -/
 theorem PikeVM.search_spec (cfg : PikeVM.Config) (nfa : NFA) (vm : PikeVM)
     (hok : (PikeVM.Builder.new.configure cfg).buildFromNfa nfa = .ok vm) (hwf : nfa.WF) (hsa : nfa.StartsAnchored)
     (hutf8 : nfa.utf8 = false) (hkind : cfg.getMatchKind = .leftmostFirst)
