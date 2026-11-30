@@ -21387,3 +21387,34 @@ A-50 in DECISIONS.md: Q-63 to Q-68 off the open list, PR-48 to PR-53 accepted wi
 waits for one of these answers now say the question is answered and the task waits for the change of its text. Three sessions apply it
 (A-50's "How it is applied"). Markdown only: no code, test or proof changed. Stubs: none added or removed. Performance notes: none.
 Next: the A-50 sessions (Q-63, Q-64 and Q-67; then Q-65 and Q-66; then Q-68), then P20.17d2.
+
+## Session 394: 2026-11-30: A-50 applied to Q-63, Q-64 and Q-67 (PR-48, PR-49, PR-52)
+
+The first of the three sessions that apply A-50 (session 393). Started from `1222618be1cc0e51ce3c77f4b6039bfb7e179ce2`. A worker of the Phase 20 run (worktree `phase20`, branch `semaraugusto/phase20`). Printed text in PLAN.md
+(and DECISIONS.md's addendum below) only: no Lean or test file, no port change (`leangrep` is the same binary).
+
+**Applied, item by item** (`.lake/p20/A50a/applyplan.py`; every replacement asserts its old text occurs once in its task's section; re-running it on `PLAN.before.md` gives `PLAN.after.md` byte for byte).
+1. **Q-63 (PR-48 A).** P20.17d's block: `compile_prefixShape` and `compile_prefixLooks` with `(hwf : ∀ h ∈ hirs.toList, h.WF) (hrevc : comp.config.getReverse = false)` after `hirs`, as PR-48 prints them; a session 394 line in P20.17d.
+   P20.17d2's "Q-63 answered" line replaced by the session 394 line.
+2. **Q-67 (PR-52 A).** `compile_matchPids` with the same two binders in P20.17i's and P20.17i3's blocks; P20.17i3's "Q-67 answered" line replaced; its "How" now gives PR-52's route under A (`Compiler.CLeaves` predicate through
+   `compileStarts_G`, `compile_ok_decomp`, the `build` lemma; A' and B dropped).
+3. **Q-64 (PR-49 A).** `Cache.new_ok` with `(hsz : dfa.nfa.states.size ≤ StateID.LIMIT)` after `hdfa` in P20.17g's and P20.17g2's blocks; P20.17g2's "Q-64 answered" line replaced (its Q-65 and Q-66 lines stay: the second A-50 session).
+4. **Consumers.** P20.18: a session 394 line saying `hpre` is `compile_prefixShape`, `hpl` is `compile_prefixLooks`, `hpid` is `compile_matchPids` (each with `hcomp`, `hwfh`, `hrevc`) and `Cache.new_ok`'s `hsz` is `compile_size`. (P20.18 had no text
+   that assembles `FwdNfa`: that text is only in P20.17's session 334 line, left alone, as the brief says.)
+5. **A finding, answered by the coordinator and the user ("Yes, add hsz"; `.lake/p20/A50a/ask1.md`).** PR-49 said P20.17o's `fwdOut_new` has `FwdNfa.hsz`, but its printed statement has only `hdfa`: false for the same reason as `Cache.new_ok`.
+   P20.17o's block now has `fwdOut_new (dfa : DFA) (hdfa : dfa.Wf) (hsz : dfa.nfa.states.size ≤ StateID.LIMIT)`; its "How" says it passes `hsz` to `Cache.new_ok` and P20.18 gives it `compile_size`; a session 394 line.
+   DECISIONS.md: an "Addendum (session 394)" bullet at the end of A-50 and one sentence in PR-49 after "Where its users get `hsz`".
+
+**Exact and checked.** `blocks.diff` (every Lean block of PLAN.md before and after): exactly seven theorem texts changed (`compile_prefixShape`, `compile_prefixLooks`, `Cache.new_ok` twice, `compile_matchPids` twice, `fwdOut_new`); `pr-check.txt`:
+PR-48, PR-49 and PR-52's option A texts occur in PLAN.md with whitespace stripped. `StmtsA50a.lean` (`mkstmts.py`: P20.17d, P20.17g, P20.17g2, P20.17i, P20.17i3 and P20.17o, each in its own sub-namespace on `import LeangrepProofs`) with
+`StmtsA50a.out`: exit 0, 31 theorems, 31 `declaration uses sorry` warnings, nothing else. `verify-printed.py PLAN.md P20.17d1` and `P20.17i1` on `Hybrid/Dfa.lean`: unchanged before and after (`verify-*-before.txt`, `-after.txt`).
+
+**Not changed, because the brief did not name it:** P20.17d2's and P20.17i3's "Done when" and P20.17g2's and P20.17i3's "to be changed by the answer" parentheses and P20.17i's split line ("waits for Q-67") (the text stays true or only dated); P20.17g's "Hypotheses" bullet.
+
+**Counts.** No Lean or test file changed: `scripts/lint.sh`: `lint: ok` (`lint.txt`; run again after the last edit); `lake build`: `Build completed successfully (475 jobs).` (`build.txt`, run before the P20.17o and DECISIONS edits, which are Markdown).
+`leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before and after (`sha-before.txt`, `sha-after.txt`).
+
+**Changed:** `PLAN.md`, `PROGRESS.md`, `DECISIONS.md` (the addendum only). `PORT_MAP.md`, `Tests/`, `Leangrep/`, `LeangrepProofs/`: unchanged.
+**Evidence:** `.lake/p20/A50a/`. Stubs: none added or removed. Performance notes: none.
+
+Next: the second A-50 session (Q-65 and Q-66: `Cache.Ok`), then the third (Q-68), then P20.17d2.

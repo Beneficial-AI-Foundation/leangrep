@@ -2476,6 +2476,9 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, `cacheOkB` in the tests, and `cacheNextState_spec`'s printed statement; the third
     edits `FwdInv`, `FwdMid` and `FwdIn` (Q-68) in the same module, `step_nostart`'s and P20.18's printed statements, and the text of the
     loop tasks and P20.19. Each replaces the "Q-6x answered (A-50)" lines of its questions by a session line.
+  - **Addendum (session 394).** PR-49 said P20.17o's `fwdOut_new` has `FwdNfa.hsz`; its printed statement has only `hdfa`, so it is false for
+    the same reason as `Cache.new_ok`. The coordinator put it to the user, who answered "Yes, add hsz": `fwdOut_new` takes
+    `(hsz : dfa.nfa.states.size ≤ StateID.LIMIT)` after `hdfa`; P20.18 gives it `compile_size`.
   - Statuses: Q-63 to Q-68 answered here and off the list. PR-48 to PR-53 "accepted (A-50), option A". Open questions: Q-19, Q-42 and
     Q-43; numbering continues from Q-69.
 
@@ -4918,7 +4921,7 @@ Until Q-63 is answered P20.17d2 (these two theorems) waits; P20.17d1 (`compile_l
       Cache.Ok dfa (Cache.new dfa) ∧ (Cache.new dfa).progress = none ∧
         ∀ P, Cache.StartTagged dfa (Cache.new dfa) P
   ```
-  Where its users get `hsz`: P20.17o's `fwdOut_new` has `FwdNfa.hsz`; P20.18's `Inv (Cache.new dfa)` has `compile_size` (P20.17d1) through `dfa.nfa = nfa`. What changes: one binder in P20.17g's printed block (and in the P20.17o text that calls it), nothing in the port.
+  Where its users get `hsz`: P20.17o's `fwdOut_new` has `FwdNfa.hsz`; P20.18's `Inv (Cache.new dfa)` has `compile_size` (P20.17d1) through `dfa.nfa = nfa`. (Session 394: `fwdOut_new` did not have it; A-50's addendum adds the binder.) What changes: one binder in P20.17g's printed block (and in the P20.17o text that calls it), nothing in the port.
 - **B: another form** (a bound inside `DFA.Wf`; not recommended: `buildFromNfa_wf` would need the compiler's bound, which `buildFromNfa` does not see).
 
 Until Q-64 is answered `Cache.new_ok` (P20.17g2) waits. Found by session 385 (P20.17g).

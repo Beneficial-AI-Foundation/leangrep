@@ -25486,7 +25486,8 @@ index 3f1d6d2..274a274 100644
       (hcomp : comp.compile hirs = .ok nfa) : nfa.LookSummary := by
     sorry
 
-  theorem compile_prefixShape (comp : Compiler) (hirs : Array RegexSyntax.Hir) (nfa : NFA)
+  theorem compile_prefixShape (comp : Compiler) (hirs : Array RegexSyntax.Hir)
+      (hwf : ∀ h ∈ hirs.toList, h.WF) (hrevc : comp.config.getReverse = false) (nfa : NFA)
       (hcomp : comp.compile hirs = .ok nfa) : nfa.PrefixShape := by
     sorry
 
@@ -25495,7 +25496,8 @@ index 3f1d6d2..274a274 100644
       (hcomp : comp.compile hirs = .ok nfa) : nfa.states.size ≤ StateID.LIMIT := by
     sorry
 
-  theorem compile_prefixLooks (comp : Compiler) (hirs : Array RegexSyntax.Hir) (nfa : NFA)
+  theorem compile_prefixLooks (comp : Compiler) (hirs : Array RegexSyntax.Hir)
+      (hwf : ∀ h ∈ hirs.toList, h.WF) (hrevc : comp.config.getReverse = false) (nfa : NFA)
       (hcomp : comp.compile hirs = .ok nfa) : nfa.PrefixLooks := by
     sorry
 
@@ -25510,6 +25512,7 @@ index 3f1d6d2..274a274 100644
 - Done when: the theorems above compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass.
 - Session 363: `compile_size` takes `hwf` and `hrevc` (A-49, PR-47 option B).
 - Session 381: split (Phase 13 rule 7) into P20.17d1 (`compile_lookSummary`, `compile_size`, `compile_byteSummary`, done) and P20.17d2 (`compile_prefixShape`, `compile_prefixLooks`: waits for Q-63), below; P20.17d is done when both are. (Block A1, which the "Depends on" line says waits for Q-47 to Q-50, is done: the user answered them as A-47, A-48 and A-49.)
+- Session 394: `compile_prefixShape` and `compile_prefixLooks` take `hwf` and `hrevc` (A-50, PR-48 option A).
 
 ### P20.17d1 `[x]` A6: `compile_lookSummary`, `compile_size`, `compile_byteSummary` (split from P20.17d)
 
@@ -25520,7 +25523,7 @@ index 3f1d6d2..274a274 100644
 ### P20.17d2 `[ ]` A6: `compile_prefixShape`, `compile_prefixLooks` (split from P20.17d)
 
 - Split from P20.17d in session 381 (Phase 13 rule 7). Depends on: block A1 (`compile_ok_decomp`, `compileStarts_spec`, `Builder.build_shape`, `Builder.build_spec`) and, for the module, P20.17d1 (it comes after it in `Hybrid/Dfa.lean`). The two theorems `compile_prefixShape` and `compile_prefixLooks` of P20.17d's statement block, with the hypotheses PR-48 settles, in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, after P20.17d1's section.
-- Q-63 answered (A-50: option A of PR-48). Waits until an A-50 session (PROGRESS.md session 393) changes the printed text as PR-48's option A says; that session replaces this line.
+- Session 394: Q-63 answered by A-50 (PR-48 option A): the two theorems take `hwf` and `hrevc`.
 - **How** (under option A; a route, not tried). By `comp.config.getUnanchoredPrefix`: `compile_ok_decomp` gives `compileStarts` and `build`; `compileStarts_decomp` (it takes `hpre`) names the pieces for `hpre = true` (`s0 s1 s2 pr ca anch`: the prefix `cAtLeast (Hir.dot .anyByte) false 0` or `cEmpty`, then `cAltIter (exprs.map comp.compilePattern)`, then `patch pr.end ca.start`); for `hpre = false` the same unfolding of `compileStarts` gives `cEmpty` and `startUnanchored = rm[pr.start]` with the `empty` state's goto chain ending at `ca.start`, so `build_shape`'s goto clause gives `startAnchored = startUnanchored` and `PrefixShape` holds vacuously. `PrefixShape` with the prefix: the prefix's two states are the ones `Compiler.prefix_bundle` describes (check which builder indices they have before relying on them), the states of `[s1.size, s2.size)` have all their successors in that range or in the match states' targets (a `Frag` fact of `cAltIter`/`compilePattern`, P20.13r to P20.13t3b: `Frag.closed`), so none leads to the prefix's states; `build_shape` carries this through `rm` (`rm` is one-to-one on kept states: its last clause). `PrefixLooks`: an invariant of `intoNfa`'s `while` loop (unfolded with `Lean.Loop.forIn_eq_of_monadTail`, as `loopId_inv` of P20.17d1 does): after each `startId` the set `prefixAny` holds the look of every look state reached from `startId` by epsilon moves (`seen` and the stack hold the rest), so `lookSetPrefixAny` holds those of every state eps-reachable from a start pattern; with `PrefixShape` the unanchored start's closure is `{startUnanchored}`, `startAnchored`'s closure and the loop state (a byte range: no moves), and `startAnchored` is the one start pattern or the union of the starts (`compileStarts_spec`, `cAltIter`'s shape), whose targets are `startPatterns` after `remap`.
 - Done when: the two compile with P20.17d's statements as Q-63 settles them and axiom guards; the four commands pass; then P20.17d's marker becomes `[x]`.
 
@@ -25755,7 +25758,7 @@ index 3f1d6d2..274a274 100644
       dfa.nfa = nfa ∧ dfa.config = cfg ∧ dfa.Wf := by
     sorry
 
-  theorem Cache.new_ok (dfa : DFA) (hdfa : dfa.Wf) :
+  theorem Cache.new_ok (dfa : DFA) (hdfa : dfa.Wf) (hsz : dfa.nfa.states.size ≤ StateID.LIMIT) :
       Cache.Ok dfa (Cache.new dfa) ∧ (Cache.new dfa).progress = none ∧
         ∀ P, Cache.StartTagged dfa (Cache.new dfa) P := by
     sorry
@@ -25856,7 +25859,7 @@ index 3f1d6d2..274a274 100644
 ### P20.17g2 `[ ]` A6: the cache: `Cache.Ok` holds for a new cache and is kept by every operation, and each answer is the state `next` gives (the other eight theorems of P20.17g)
 
 - Split from P20.17g in session 385 (Phase 13 rule 7). Depends on: P20.17g1 (its helpers), P20.17a to P20.17f, and the user's answers to Q-64 and Q-65.
-- Q-64 answered (A-50: option A of PR-49). Waits until an A-50 session (PROGRESS.md session 393) changes the printed text as PR-49's option A says; that session replaces this line.
+- Session 394: Q-64 answered by A-50 (PR-49 option A): `Cache.new_ok` takes `hsz`.
 - Q-65 answered (A-50: option A of PR-50). Waits until an A-50 session (PROGRESS.md session 393) changes the printed text as PR-50's option A says; that session replaces this line.
 - Q-66 answered (A-50: option A of PR-51). Waits until an A-50 session (PROGRESS.md session 393) changes the printed text as PR-51's option A says; that session replaces this line.
 - **Statement**: the eight theorems of P20.17g's block, as printed there (`Cache.new_ok` and `Cache.Ok` are to be changed by the answers; the definitions are P20.17g's).
@@ -25868,7 +25871,7 @@ index 3f1d6d2..274a274 100644
   open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
   ```
   ```lean
-  theorem Cache.new_ok (dfa : DFA) (hdfa : dfa.Wf) :
+  theorem Cache.new_ok (dfa : DFA) (hdfa : dfa.Wf) (hsz : dfa.nfa.states.size ≤ StateID.LIMIT) :
       Cache.Ok dfa (Cache.new dfa) ∧ (Cache.new dfa).progress = none ∧
         ∀ P, Cache.StartTagged dfa (Cache.new dfa) P := by
     sorry
@@ -26045,7 +26048,8 @@ index 3f1d6d2..274a274 100644
           dfa.nfa.prefixState ∉ (dfa.getCachedState c j).decode.ids) := by
     sorry
 
-  theorem compile_matchPids (comp : Nfa.Thompson.Compiler) (hirs : Array RegexSyntax.Hir) (nfa : NFA)
+  theorem compile_matchPids (comp : Nfa.Thompson.Compiler) (hirs : Array RegexSyntax.Hir)
+      (hwf : ∀ h ∈ hirs.toList, h.WF) (hrevc : comp.config.getReverse = false) (nfa : NFA)
       (hcomp : comp.compile hirs = .ok nfa) :
       ∀ (hay : ByteArray) (hs : Nat) (pid : PatternID) (s e : Nat),
         NFA.AcceptsFrom nfa hay hs nfa.startAnchored pid s e → pid.asUsize < nfa.patternLen := by
@@ -26115,7 +26119,7 @@ index 3f1d6d2..274a274 100644
 ### P20.17i3 `[ ]` A6: `compile_matchPids` (split from P20.17i)
 
 - Split from P20.17i in session 392 (Phase 13 rule 7). Depends on: block A1 (P20.13p to P20.13t: `compile_spec`, `compileStarts_G`, `build_spec`).
-- Q-67 answered (A-50: option A of PR-52). Waits until an A-50 session (PROGRESS.md session 393) changes the printed text as PR-52's option A says; that session replaces this line.
+- Session 394: Q-67 answered by A-50 (PR-52 option A): the theorem takes `hwf` and `hrevc`.
 - **Statement**: `compile_matchPids` of P20.17i's block, exactly as printed there (to be changed by the answer to Q-67).
   ```lean-header
   namespace Leangrep.RegexAutomata.Hybrid
@@ -26125,13 +26129,14 @@ index 3f1d6d2..274a274 100644
   open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
   ```
   ```lean
-  theorem compile_matchPids (comp : Nfa.Thompson.Compiler) (hirs : Array RegexSyntax.Hir) (nfa : NFA)
+  theorem compile_matchPids (comp : Nfa.Thompson.Compiler) (hirs : Array RegexSyntax.Hir)
+      (hwf : ∀ h ∈ hirs.toList, h.WF) (hrevc : comp.config.getReverse = false) (nfa : NFA)
       (hcomp : comp.compile hirs = .ok nfa) :
       ∀ (hay : ByteArray) (hs : Nat) (pid : PatternID) (s e : Nat),
         NFA.AcceptsFrom nfa hay hs nfa.startAnchored pid s e → pid.asUsize < nfa.patternLen := by
     sorry
   ```
-- **How.** Under A' (`hwf`, `hrevc`, `hpre` after `hirs`/`hrevc`): `Compiler.compile_spec` (second conjunct `nfa.patternLen = hirs.size`, fifth conjunct `AcceptsFrom nfa hay hs nfa.startAnchored pid s e ↔ ∃ hp : pid.asUsize < hirs.size, Matches …`): five lines (`.lake/p20/P20.17i/OptMP.lean`, `compile_matchPids_A'`). Under A (`hwf`, `hrevc`): a `Compiler.CLeaves` predicate (as `PatW`) "every `.match pid` state of the builder has `pid.asUsize < startPatterns.size`" through `compileStarts_G`, `compile_ok_decomp`, and a lemma that a `.match pid` NFA state of `Builder.build` comes from a builder `.match pid` state with `nfa.patternLen = b.patternLen` (as `build_good`): about one session. As printed (B): a new invariant over every compiler function, more than one session.
+- **How.** PR-52's option A (`hwf` and `hrevc` after `hirs`). A `Compiler.CLeaves` predicate (as `PatW`): every `.match pid` state of the builder has `pid.asUsize < startPatterns.size` (`addMatch` takes the pid of `patternId`, which `startPattern` sets below the new size; `patch` and the other leaves keep match states), through `compileStarts_G` (so for `getUnanchoredPrefix = false` as well, which `compileStarts_spec` does not cover), then `compile_ok_decomp` for the builder and `startPatterns.size = hirs.size`. For `build`: a lemma, over its first loop (as `build_good`), that a `.match pid` NFA state comes from a builder `.match pid` state with `nfa.patternLen = b.patternLen`, so that a path of `AcceptsFrom` ending at one has `pid` below `patternLen`. About one session.
 - Done when: `compile_matchPids` compiles with the statement of the answer to Q-67 and an axiom guard; the four commands pass.
 
 ### P20.17i4 `[ ]` A6: `step_nostart` (split from P20.17i)
@@ -26555,7 +26560,7 @@ index 3f1d6d2..274a274 100644
   open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
   ```
   ```lean
-  theorem fwdOut_new (dfa : DFA) (hdfa : dfa.Wf) : FwdOut dfa (Cache.new dfa) := by
+  theorem fwdOut_new (dfa : DFA) (hdfa : dfa.Wf) (hsz : dfa.nfa.states.size ≤ StateID.LIMIT) : FwdOut dfa (Cache.new dfa) := by
     sorry
 
   theorem findFwdImp_spec (dfa : DFA) (input : Input) (pre : Option Util.Prefilter) (earliest : Bool) (c : Cache)
@@ -26572,12 +26577,13 @@ index 3f1d6d2..274a274 100644
           FwdPost dfa.nfa input m) := by
     sorry
   ```
-- **How.** `fwdOut_new`: `Cache.new_ok` (`hdfa`: `Cache.Ok`, no search in progress, `∀ P, StartTagged`). `findFwdImp_spec`: `Search.findFwdImp` unfolds to `initFwd`, the optional first `find`, `searchStart`, `fwdLoop`. `initFwd dfa input = dfa.startStateForward input`: an `ExceptT.adapt` of `startState (Config.fromInputForward input)` (`anchored = .no`: `hno`): `startState_spec` with `hanch` the left disjunct, `P := UStart` (`startIdOf .no = startUnanchored`: `∀ st, UStart (startState0 … st)`), `Pres` and `Keeps` (the tags kept; `hc`'s `StartTagged`), the state `startState0 nfa startUnanchored (startOfLB nfa lookBehind)`; an error is a quit byte before the span or a give-up: allowed. Valid unanchored (`FwdIn`): `startBuilder_rep` (`hq` from `hquit` and the start state's quit check: `startState` throws on a quit byte before the span, so the byte before is no quit byte, hence ASCII under a Unicode word look; the byte at `input.start` is the transition's) gives `Rep` at `input.start`, `mat = none`; `FwdInv` at `input.start` with `Cache.searchStart` (`prog`; `Keeps`), `nostart`, `noprefix` vacuous (`mat = none`), `id` from `startState_spec`'s `IdOk` (a row past the sentinels, since the unanchored start state holds the prefix loop state and is not `State.dead` (`ustart_prefix`), or the dead ID when `anch = true`). With a prefilter: `find ⟨input.start, input.end⟩`: `none` is `return none` (no `searchStart`: the cache is as `startState` left it: `Pres`, `Keeps`) with `FwdPost none` from `jump_none` (`p0 = k = input.start`); `some span`: `at := span.start`, and, when `lookSetPrefixAny` is not empty, `sid ← prefilterRestart dfa input span.start` (`startState_spec` again; an error is an error), `jump_rep` for `Rep` at `span.start` with the state it chose (`hle` from `FwdIn` for `span.start ≤ input.end`), then `searchStart span.start` and `fwd_spec` at `span.start`. The case `input.end < input.start` (`FwdIn`'s `hv` has `hs_le`, not `start ≤ end`): `findFwd`'s `isDone` excludes it, so `findFwdImp_spec` assumes `input.start ≤ input.end` for the answer. That hypothesis is the `hse` that `start_look` and `startBuilder_rep` (P20.17e) take (A-48, PR-45 option A): it is the negation of `findFwd`'s `isDone` test, from the `else` branch. `trySearchFwd_inv`: `utf8empty = nfa.hasEmpty && nfa.isUtf8 = false` (`hutf8`: `isUtf8` is `utf8`), so `trySearchFwd` is `findFwd` followed by `return some hm`; `findFwd`: `input.isDone` is `input.end < input.start`: the answer is none and no match exists (`InputMatch` has `input.start ≤ s ≤ e ≤ input.end`: `Path.le`): `FwdPost none`, the cache untouched (`hc`); else `findFwdImp` with `pre := if input.getAnchored.isAnchored then none else dfa.config.getPrefilter`: `hno` makes it `dfa.config.getPrefilter`, and `input.getEarliest = input.earliest`. **How P20.18 uses them** (the assembly, PLAN.md P20.17's session 334 line): `Inv := FwdOut dfa`.
+- **How.** `fwdOut_new`: `Cache.new_ok` (`hdfa`: `Cache.Ok`, no search in progress, `∀ P, StartTagged`); `fwdOut_new` passes its `hsz` to `Cache.new_ok`, and P20.18 gives it `compile_size` (through `dfa.nfa = nfa`). `findFwdImp_spec`: `Search.findFwdImp` unfolds to `initFwd`, the optional first `find`, `searchStart`, `fwdLoop`. `initFwd dfa input = dfa.startStateForward input`: an `ExceptT.adapt` of `startState (Config.fromInputForward input)` (`anchored = .no`: `hno`): `startState_spec` with `hanch` the left disjunct, `P := UStart` (`startIdOf .no = startUnanchored`: `∀ st, UStart (startState0 … st)`), `Pres` and `Keeps` (the tags kept; `hc`'s `StartTagged`), the state `startState0 nfa startUnanchored (startOfLB nfa lookBehind)`; an error is a quit byte before the span or a give-up: allowed. Valid unanchored (`FwdIn`): `startBuilder_rep` (`hq` from `hquit` and the start state's quit check: `startState` throws on a quit byte before the span, so the byte before is no quit byte, hence ASCII under a Unicode word look; the byte at `input.start` is the transition's) gives `Rep` at `input.start`, `mat = none`; `FwdInv` at `input.start` with `Cache.searchStart` (`prog`; `Keeps`), `nostart`, `noprefix` vacuous (`mat = none`), `id` from `startState_spec`'s `IdOk` (a row past the sentinels, since the unanchored start state holds the prefix loop state and is not `State.dead` (`ustart_prefix`), or the dead ID when `anch = true`). With a prefilter: `find ⟨input.start, input.end⟩`: `none` is `return none` (no `searchStart`: the cache is as `startState` left it: `Pres`, `Keeps`) with `FwdPost none` from `jump_none` (`p0 = k = input.start`); `some span`: `at := span.start`, and, when `lookSetPrefixAny` is not empty, `sid ← prefilterRestart dfa input span.start` (`startState_spec` again; an error is an error), `jump_rep` for `Rep` at `span.start` with the state it chose (`hle` from `FwdIn` for `span.start ≤ input.end`), then `searchStart span.start` and `fwd_spec` at `span.start`. The case `input.end < input.start` (`FwdIn`'s `hv` has `hs_le`, not `start ≤ end`): `findFwd`'s `isDone` excludes it, so `findFwdImp_spec` assumes `input.start ≤ input.end` for the answer. That hypothesis is the `hse` that `start_look` and `startBuilder_rep` (P20.17e) take (A-48, PR-45 option A): it is the negation of `findFwd`'s `isDone` test, from the `else` branch. `trySearchFwd_inv`: `utf8empty = nfa.hasEmpty && nfa.isUtf8 = false` (`hutf8`: `isUtf8` is `utf8`), so `trySearchFwd` is `findFwd` followed by `return some hm`; `findFwd`: `input.isDone` is `input.end < input.start`: the answer is none and no match exists (`InputMatch` has `input.start ≤ s ≤ e ≤ input.end`: `Path.le`): `FwdPost none`, the cache untouched (`hc`); else `findFwdImp` with `pre := if input.getAnchored.isAnchored then none else dfa.config.getPrefilter`: `hno` makes it `dfa.config.getPrefilter`, and `input.getEarliest = input.earliest`. **How P20.18 uses them** (the assembly, PLAN.md P20.17's session 334 line): `Inv := FwdOut dfa`.
 - **Run first**: `lake test -- regex-spec`: `fwdOut_new` (1,580 checks, floor 1,501: `outB` of `Cache.new dfa` for every DFA); `findFwdImp_spec` (4,740 checks, floor 4,503: the real `findFwdImp` on a new cache (`earliest` false and true) and on one an earlier search used: `outB` and `postB`); `trySearchFwd_inv` (4,740 checks, floor 4,503: the real `trySearchFwd`, the same four runs). The checks are all run by one walk, `loopTrace` of `Tests/RegexSpec.lean`: on the corpus's leftmost-first tests with at most 8 bytes of haystack (every fourth, the Core strategy's forward lazy DFA with its own prefilter, if any; the whole haystack and the haystack with `haystackStart` at the span's start) and on 120 random cases (a pattern of `genPat`, a third of them behind `\A`; a haystack; a prefilter that finds the bytes of a random subset of `a`, `b`, `\n`, space, `_`, `0xC3`; every start state tagged: `specializeStartStates`), a search run by hand a transition at a time with the real `nextState` (as `dfaRepTrace`), and at each position (every other one for the checks that run `cacheOkB`) the real function of the statement is called from the state the walk is in. `FwdInv` in decidable form is checked at every position first (`Cache.Ok` through `cacheOkB`, the start tags through `startTaggedB`, `repB` for `Rep` unless the byte at the position is a quit byte, `uStartB`); a point where it fails is counted as a wrong `step_rep`. `FwdPost` is `postB` (`halfOk` against `specMatches`, and `isSome` against the existence of a match). The suite took 102 s before the new checks (`runfirst-p4.txt`: 1:42.42 wall clock, the tests built) and 100 s after (`after.txt`: 1:40.11): the 21 checks add nothing measurable (the corpus is sampled: every fourth test, 120 random cases). The entry checks run `findFwdImp` and `trySearchFwd` on a new cache and, for the first, with `earliest`; and on a cache an earlier unanchored search used; `fwdOut_new` on every DFA.
 - **Adversarial inputs** (`AdvH.lean`, `AdvH.out`): the cache PR-37 found (1: `FwdOut` fails on it, so `trySearchFwd_inv`'s hypothesis excludes it; the search on it is wrong); a cache an earlier unanchored search used (the checks' `used`); `earliest` (5); a quit byte before the span (the `haystackStart` 0 inputs with a span that starts after a non-ASCII byte under a Unicode word look: `startState` throws, the answer is an error); a first prefilter call that finds nothing (`return none`: the search starts no progress), and one that jumps with the restart state (6: `(?m:^)a[ab]*c|c`); a prefilter that does not meet `PrefilterSkips` (2: `FwdOut` is still claimed); an empty span (`input.start = input.end`) and an invalid one (`input.end < input.start`: `isDone`, none; `Input.new` with a span that ends before it starts); an always-anchored NFA (6: `\A[ab]*c`).
 - **Independent of Q-55** (PR-40): no statement here takes `hun`. The loop's proof goes through `Rep` and `NFA.PrefixShape`, whose threads are paths from `startAnchored` (`NFA.InputMatch` is stated with `startAnchored`), never through `startUnanchored`'s acceptance; every position a statement reads is a position of a valid input (`input.start ≤ k ≤ input.end ≤ hay.size`), where PR-40's options A and B agree with the printed form anyway. So these tasks hold under either answer, and P20.18's `hun` is not used by them.
 - **Evidence**: `.lake/p20/P20.17/` (session 334): `Stmts-p4.lean` and `Stmts-p4.out` (the statements of this task and its siblings P20.17h to P20.17o, each task in its own sub-namespace, typechecked: exit 0, 21 `declaration uses 'sorry'` warnings and no other; `blocks4/mk.py` extracts them), `AdvH.lean` and `AdvH.out` (the adversarial inputs, run with `lake env lean`), `AdvH0.lean`, `AdvH1.lean` and `AdvH1.out` (a search for a counterexample to `trySearchFwd_spec` itself: below), `runfirst-p4.txt` (the run first), `loop5.txt` and `loop6.txt` (the suite with the counts), `counts-p4.txt` and `floors-p4.txt`, `after.txt` (the suite at the end), `tests-p4.lean` (the checks as added to `Tests/RegexSpec.lean`), `defs-p4.lean` (the definitions as appended to the module).
 - Done when: `fwdOut_new`, `findFwdImp_spec` and `trySearchFwd_inv` compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass. Then P20.18 is the composition below; it keeps its own `Done when`.
+- Session 394: `fwdOut_new` takes `hsz` (A-50, Q-64: the user's answer to the coordinator's follow-up).
 
 ### P20.18 `[ ]` A6, the closing task: `DFA.trySearchFwd_spec`
 
@@ -26585,6 +26591,7 @@ index 3f1d6d2..274a274 100644
 - Session 324: Q-52 answered by A-47 (PR-37 option A): `Inv` is kept by unanchored searches; the statement below is the corrected one.
 - Session 352: Q-55 answered by A-48 (PR-40 option A): `hun` bounds the start as `compile_spec`'s unanchored conjunct does.
 - Session 363: the statement takes `hwfh` and `hrevc` (A-49, PR-47 option B).
+- Session 394: where `FwdNfa`'s new fields come from (A-50): `hpre` is `compile_prefixShape`, `hpl` is `compile_prefixLooks` and `hpid` is `compile_matchPids`, each applied to `hcomp` with this statement's `hwfh` and `hrevc` (PR-48, PR-52); `Cache.new_ok`'s `hsz` is `compile_size` (PR-49). The statement is unchanged.
 - **Statement**, in `LeangrepProofs/RegexAutomata/Hybrid/Search.lean` (the module of P13.32's
   `scanFwdFast_eq`):
   ```lean
