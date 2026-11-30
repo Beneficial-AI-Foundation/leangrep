@@ -2702,7 +2702,7 @@ def cacheOkB (dfa : Hybrid.DFA) (c : Hybrid.Cache) : String := Id.run do
   for i in [3:c.states.size] do
     for cls in [0:alen] do
       let t := c.trans[i * stride + cls]!
-      let ok := t.isUnknown ||
+      let ok := t == dfa.unknownId ||
         (t == dfa.quitId && (List.range 256).any fun b => dfa.quitset.contains b.toUInt8 && (dfa.classes.get b.toUInt8).toNat == cls) ||
         (!t.isQuit && idOkB dfa c t && ((List.range 256).any fun b => (dfa.classes.get b.toUInt8).toNat == cls && !dfa.quitset.contains b.toUInt8 &&
             stEq (dfa.getCachedState c t) (succStateT nfa kind c.states[i]! (.u8 b.toUInt8))) ||
@@ -2711,18 +2711,21 @@ def cacheOkB (dfa : Hybrid.DFA) (c : Hybrid.Cache) : String := Id.run do
   for i in [3:c.states.size] do
     for b in dfa.quitset.iter do
       if c.trans[i * stride + (dfa.classes.get b).toNat]! != dfa.quitId then return s!"quit_ok i={i} b={b}"
-  if !(c.starts.toList.all fun j => j.isUnknown || idOkB dfa c j) then return "starts_ok:valid"
+  if !(c.starts.toList.all fun j => j == dfa.unknownId || idOkB dfa c j) then return "starts_ok:valid"
   for i in [0:Util.Start.Start.len] do
     let some st := Util.Start.Start.fromUsize i | return "starts_ok:fromUsize"
     let j := c.starts[i]!
-    if !(j.isUnknown || stEq (dfa.getCachedState c j) (startState0T nfa nfa.startUnanchored st)) then return s!"starts_ok:no {i}"
+    if !(j == dfa.unknownId || stEq (dfa.getCachedState c j) (startState0T nfa nfa.startUnanchored st)) then return s!"starts_ok:no {i}"
     let j := c.starts[Util.Start.Start.len + i]!
-    if !(j.isUnknown || stEq (dfa.getCachedState c j) (startState0T nfa nfa.startAnchored st)) then return s!"starts_ok:yes {i}"
+    if !(j == dfa.unknownId || stEq (dfa.getCachedState c j) (startState0T nfa nfa.startAnchored st)) then return s!"starts_ok:yes {i}"
   if !(setWfB c.sparses.set1 n && setWfB c.sparses.set2 n) then return "sparses_ok"
   match c.stateSaver with
   | .toSave _ st => if !stOkB nfa st || stEq st dead then return "saver_ok"
   | _ => pure ()
   if (List.range c.states.size).any fun i => 3 ≤ i && stEq c.states[i]! dead then return "rows_ne_dead"
+  for i in [0:c.states.size] do
+    for cls in [alen:stride] do
+      if c.trans[i * stride + cls]! != dfa.unknownId then return "pad"
   return ""
 
 /-- `Cache.StartTagged` in decidable form, for a decidable `P`. -/
