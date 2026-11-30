@@ -126,6 +126,14 @@ name states with `P`, so do those of `c'`. -/
 def Cache.Keeps (dfa : DFA) (c c' : Cache) : Prop :=
   ∀ P : Util.Determinize.State → Prop, Cache.StartTagged dfa c P → Cache.StartTagged dfa c' P
 
+/-- An ID the cache holds: an entry of the table or the start table, or a value of the map (A-52, PR-55 option B2).
+A start-tagged ID that the search is at is always one of these (it came from the table, the start table or the map),
+which `Cache.StartTagged` alone does not say; `Lazy.cacheNextState_spec`, `DFA.nextState_spec` and
+`DFA.nextEoiState_spec` take it as a hypothesis (`hheld`) and give it back for the ID they return, as does
+`DFA.startState_spec`, and `FwdInv.held` and `FwdMid.held` carry it through the loop. -/
+def Cache.Held (dfa : DFA) (c : Cache) (j : LazyStateID) : Prop :=
+  j ∈ c.trans.toList ∨ j ∈ c.starts.toList ∨ ∃ s, c.statesToId.get? s = some j
+
 /-! ## Definitions for the loop tasks P20.17h to P20.17n (session 334) -/
 
 open Leangrep.RegexAutomata (PatternID MatchKind)
@@ -153,7 +161,7 @@ def NextRes (dfa : DFA) (c : Cache) (S : State) (b : UInt8) (j : LazyStateID) : 
 
 /-- What the loop keeps from one position to the next: at `k`, in the state `sid` of the cache `c`, with `mat` the
 match recorded so far. The cache is `Cache.Ok` with a search in progress and every start tag meaning an unanchored
-start state; `sid` is a row of the cache that is no sentinel (the dead ID is allowed: an always-anchored NFA's start
+start state (`tags`); a start-tagged `sid` is an ID the cache holds (`held`: `Cache.Held`, A-52, PR-55 option B2); `sid` is a row of the cache that is no sentinel (the dead ID is allowed: an always-anchored NFA's start
 state can be empty). For a valid unanchored input (only then does `Rep` mean anything): unless the byte at `k` is a
 quit byte (the next transition then errors) the state is `Rep` at `k`; and after a match the state is no start
 state (`nostart`, for `anch = false` only: session 396, A-50, PR-53 option A; an always-anchored NFA has no prefilter, `FwdIn.hapre`), and, with an unanchored prefix, does not hold the prefix's loop state (the match drops it; a start state holds it: the
@@ -162,6 +170,7 @@ structure FwdInv (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid : La
     (mat : Option HalfMatch) : Prop where
   cache : Cache.Ok dfa c
   tags : Cache.StartTagged dfa c dfa.UStart
+  held : sid.isStart = true → Cache.Held dfa c sid
   prog : c.progress.isSome = true
   id : Cache.IdOk dfa c sid ∧ (3 ≤ sid.asUsizeUntagged / dfa.stride ∨ sid = dfa.deadId)
   rep : input.Valid ∧ input.anchored = .no →
@@ -173,13 +182,15 @@ structure FwdInv (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid : La
     dfa.nfa.prefixState ∉ (dfa.getCachedState c sid).decode.ids
 
 /-- The state of the loop between the transition at `k` and `fwdAfter`'s action on its tag: `sid` is what the
-transition gave (an ID of the cache that is not unknown), `mat` the match recorded before it. Unless `sid` is the
+transition gave (an ID of the cache that is not unknown, and, when start-tagged, one the cache holds: `held`, A-52,
+PR-55 option B2), `mat` the match recorded before it. Unless `sid` is the
 quit ID: the state is `Rep` at `k + 1` with the match the transition records (the exclusive end `k`), unless the
 byte at `k + 1` is a quit byte, and a match or a recorded match means no start state (for `anch = false` only: session 396, A-50, PR-53 option A) and no prefix loop state (as `FwdInv`). -/
 structure FwdMid (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid : LazyStateID) (k : Nat)
     (mat : Option HalfMatch) : Prop where
   cache : Cache.Ok dfa c
   tags : Cache.StartTagged dfa c dfa.UStart
+  held : sid.isStart = true → Cache.Held dfa c sid
   prog : c.progress.isSome = true
   id : Cache.IdOk dfa c sid ∧ sid.isUnknown = false ∧
     (3 ≤ sid.asUsizeUntagged / dfa.stride ∨ sid = dfa.deadId ∨ sid = dfa.quitId)
