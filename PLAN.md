@@ -25604,7 +25604,7 @@ index 3f1d6d2..274a274 100644
 - Done when: the three compile with P20.17e's printed statements and axiom guards; the four commands pass.
 - Session 344: done.
 
-### P20.17e2 `[ ]` A6: `start_look` (split from P20.17e)
+### P20.17e2 `[x]` A6: `start_look` (split from P20.17e)
 
 - Split from P20.17e in session 344 (Phase 13 rule 7). Depends on: P20.17e1 and P20.17b1 (`look_step` and its helpers). The theorem `start_look` of P20.17e's statement block, exactly as printed there.
 - Session 353: Q-60 answered by A-48 (PR-45 option A): the statement takes `hse`.

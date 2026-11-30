@@ -9104,3 +9104,461 @@ theorem next_rep (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Bool) (k
 #print axioms next_rep
 
 end Leangrep.RegexAutomata.Util.Determinize
+
+namespace Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+open Leangrep.RegexSyntax.Hir (LookSet)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+
+/-! ## `start_look` (PLAN.md P20.17e2): the start state's look-around facts are right at `input.start`
+
+The builder `setLookbehindFromStart` makes depends on the byte before the search (through `StartByteMap`) or on the
+haystack's start. `sbm_get` gives the map's value for every byte (the 256 entries are `M0`, a closed array, then the
+line terminator's entry), `flags_byte` and `flags_text` say what the builder's two flags and `lookHave` are (`SxQ`: a
+builder with an `SxI` description satisfying a predicate; the `if`s of `setLookbehindFromStart` and the setters are
+walked backwards, as `sls_ex` does, by `flags_arms`). The start builder's `lookHave` differs from `behindLook` outside
+`lookSetAny` (an LF look makes `.lineLF` insert `startCRLF`), so `look_step` (P20.17b1) does not apply as it stands:
+`look_step2` is a copy of it whose flag hypothesis is that agreement on `lookSetAny` only, and `look_text` is the
+same for the haystack's start. -/
+
+def M0 : Array Start := Id.run do
+  let mut map := Array.replicate 256 Start.nonWordByte
+  map := map.set! '\n'.toNat .lineLF
+  map := map.set! '\r'.toNat .lineCR
+  map := map.set! '_'.toNat .wordByte
+  for (lo, hi) in [('0', '9'), ('A', 'Z'), ('a', 'z')] do
+    for b in [lo.toNat:hi.toNat + 1] do
+      map := map.set! b .wordByte
+  return map
+
+theorem new_eq (lm : LookMatcher) : StartByteMap.new lm =
+    ⟨if lm.getLineTerminator != '\r'.toUInt8 && lm.getLineTerminator != '\n'.toUInt8
+      then M0.set! lm.getLineTerminator.toNat .customLineTerminator else M0⟩ := by
+  unfold StartByteMap.new M0
+  by_cases h : (lm.getLineTerminator != '\r'.toUInt8 && lm.getLineTerminator != '\n'.toUInt8) = true
+  · simp only [h, ite_true]; rfl
+  · simp only [h]; rfl
+
+
+
+def F0 (b : UInt8) : Start :=
+  if Leangrep.RegexSyntax.isWordByte b then .wordByte else if b == '\n'.toUInt8 then .lineLF
+  else if b == '\r'.toUInt8 then .lineCR else .nonWordByte
+
+theorem M0_size : M0.size = 256 := by decide +kernel
+
+theorem start_asU8_inj {a b : Start} (h : a.asU8 = b.asU8) : a = b := by
+  cases a <;> cases b <;> simp_all [Start.asU8]
+
+theorem M0_get_all : (List.range 256).all (fun i => M0[i]!.asU8 == (F0 i.toUInt8).asU8) = true := by decide +kernel
+
+theorem M0_get (b : UInt8) : M0[b.toNat]! = F0 b := by
+  have := List.all_eq_true.mp M0_get_all b.toNat (List.mem_range.mpr b.toNat_lt)
+  simp only [beq_iff_eq, UInt8.ofNat_toNat] at this
+  exact start_asU8_inj this
+
+theorem sbm_get (lm : LookMatcher) (b : UInt8) : (StartByteMap.new lm).get b =
+    if (lm.getLineTerminator != '\r'.toUInt8 && lm.getLineTerminator != '\n'.toUInt8 && b == lm.getLineTerminator) = true
+      then .customLineTerminator else F0 b := by
+  rw [new_eq]
+  simp only [StartByteMap.get]
+  by_cases h : (lm.getLineTerminator != '\r'.toUInt8 && lm.getLineTerminator != '\n'.toUInt8) = true
+  · simp only [h, ite_true, Array.set!_eq_setIfInBounds, Bool.true_and]
+    have hb : b.toNat < (M0.setIfInBounds lm.getLineTerminator.toNat Start.customLineTerminator).size := by
+      simp only [Array.size_setIfInBounds]; rw [M0_size]; exact b.toNat_lt
+    rw [getElem!_pos (M0.setIfInBounds lm.getLineTerminator.toNat Start.customLineTerminator) b.toNat hb,
+      Array.getElem_setIfInBounds (by rw [M0_size]; exact b.toNat_lt)]
+    by_cases e : b == lm.getLineTerminator
+    · have : lm.getLineTerminator.toNat = b.toNat := by simp at e; rw [e]
+      simp [this, e]
+    · have : ¬ lm.getLineTerminator.toNat = b.toNat := by
+        intro h2; apply e; simp; exact (UInt8.toNat_inj.mp h2.symm)
+      have hb' : b.toNat < M0.size := by rw [M0_size]; exact b.toNat_lt
+      rw [← getElem!_pos M0 b.toNat hb']
+      simp [this, e, M0_get]
+  · have h' : (lm.getLineTerminator != '\r'.toUInt8 && lm.getLineTerminator != '\n'.toUInt8 && b == lm.getLineTerminator) = false := by
+      revert h; cases (lm.getLineTerminator != '\r'.toUInt8 && lm.getLineTerminator != '\n'.toUInt8) <;> simp
+    simp only [h, Bool.false_eq_true, ite_false]
+    exact M0_get b
+
+/-- A builder with an `SxI` description satisfying `P`. -/
+def SxQ (b : StateBuilderMatches) (P : Bool → Bool → LookSet → Prop) : Prop :=
+  ∃ fw hc lh, SxI b fw hc lh ∧ P fw hc lh
+
+theorem SxQ_new {P : Bool → Bool → LookSet → Prop} (h : P false false LookSet.empty) :
+    SxQ StateBuilderEmpty.new.intoMatches P := ⟨_, _, _, SxI_new, h⟩
+
+theorem SxQ_LH {b : StateBuilderMatches} {P : Bool → Bool → LookSet → Prop} (f : LookSet → LookSet)
+    (h : SxQ b (fun fw hc lh => P fw hc (f lh))) : SxQ (b.setLookHave f) P := by
+  obtain ⟨fw, hc, lh, h1, h2⟩ := h; exact ⟨_, _, _, SxI_setLH f h1, h2⟩
+
+theorem SxQ_FW {b : StateBuilderMatches} {P : Bool → Bool → LookSet → Prop}
+    (h : SxQ b (fun _ hc lh => P true hc lh)) : SxQ b.setIsFromWord P := by
+  obtain ⟨fw, hc, lh, h1, h2⟩ := h; exact ⟨_, _, _, SxI_setFW h1, h2⟩
+
+theorem SxQ_HC {b : StateBuilderMatches} {P : Bool → Bool → LookSet → Prop}
+    (h : SxQ b (fun fw _ lh => P fw true lh)) : SxQ b.setIsHalfCrlf P := by
+  obtain ⟨fw, hc, lh, h1, h2⟩ := h; exact ⟨_, _, _, SxI_setHC h1, h2⟩
+
+theorem SxQ_ite (c : Prop) [Decidable c] {a b : StateBuilderMatches} {P : Bool → Bool → LookSet → Prop}
+    (ha : c → SxQ a P) (hb : ¬ c → SxQ b P) : SxQ (if c then a else b) P := by
+  split
+  · exact ha ‹_›
+  · exact hb ‹_›
+
+def FlagsFor (nfa : NFA) (b : UInt8) (fw hc : Bool) (lh : LookSet) : Prop :=
+  fw = (nfa.lookSetAny.containsWord && RegexSyntax.isWordByte b) ∧
+  hc = (nfa.lookSetAny.containsAnchorCrlf && b == '\r'.toUInt8) ∧
+  ∀ l, nfa.lookSetAny.contains l = true → lh.contains l = (behindLook nfa b).contains l
+
+theorem wb_n : RegexSyntax.isWordByte '\n'.toUInt8 = false := by decide
+theorem wb_r : RegexSyntax.isWordByte '\r'.toUInt8 = false := by decide
+theorem beq_nr : ('\n'.toUInt8 == '\r'.toUInt8) = false := by decide
+theorem beq_rn : ('\r'.toUInt8 == '\n'.toUInt8) = false := by decide
+
+theorem look_gates (nfa : NFA) (l : RegexSyntax.Hir.Look) (hl : nfa.lookSetAny.contains l = true) :
+    ((l = .startLF ∨ l = .endLF ∨ l = .startCRLF ∨ l = .endCRLF) → nfa.lookSetAny.containsAnchorLine = true) ∧
+    ((l = .startCRLF ∨ l = .endCRLF) → nfa.lookSetAny.containsAnchorCrlf = true) ∧
+    ((l = .wordAscii ∨ l = .wordAsciiNegate ∨ l = .wordStartAscii ∨ l = .wordEndAscii ∨
+      l = .wordStartHalfAscii ∨ l = .wordEndHalfAscii ∨ l = .wordUnicode ∨ l = .wordUnicodeNegate ∨ l = .wordStartUnicode ∨ l = .wordEndUnicode ∨
+      l = .wordStartHalfUnicode ∨ l = .wordEndHalfUnicode) → nfa.lookSetAny.containsWord = true) ∧
+    ((l = .start ∨ l = .end) → nfa.lookSetAny.containsAnchorHaystack = true) := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro h; rcases h with rfl | rfl | rfl | rfl <;> simp [LookSet.containsAnchorLine, hl]
+  · intro h; rcases h with rfl | rfl <;> simp [LookSet.containsAnchorCrlf, hl]
+  · intro h
+    rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+      simp [LookSet.containsWord, LookSet.containsWordAscii, LookSet.containsWordUnicode, hl]
+  · intro h; rcases h with rfl | rfl <;> simp [LookSet.containsAnchorHaystack, hl]
+
+
+/-- Closes the goals the arms of `setLookbehindFromStart` leave (a copy of the arm's flags, per branch). -/
+macro "flags_arms" hrev:ident : tactic => `(tactic| (
+  have hn : ∀ P, P false false LookSet.empty → SxQ StateBuilderEmpty.new.intoMatches P := fun P h => SxQ_new h
+  unfold setLookbehindFromStart
+  generalize StateBuilderEmpty.new.intoMatches = b0 at hn ⊢
+  simp only [Id.run, pure, NFA.isReverse, $hrev:ident, Bool.false_eq_true, ↓reduceIte]
+  repeat' first
+    | refine SxQ_ite _ (fun _ => ?_) (fun _ => ?_)
+    | refine SxQ_LH _ ?_
+    | refine SxQ_FW ?_
+    | refine SxQ_HC ?_
+    | refine hn _ ?_
+  all_goals
+    unfold FlagsFor
+    refine ⟨?_, ?_, fun l hl => ?_⟩
+    · simp_all [wb_n, wb_r, beq_nr, beq_rn]
+    · simp_all [wb_n, wb_r, beq_nr, beq_rn]
+    · obtain ⟨hcl, hcc, hcw, hca⟩ := look_gates _ l hl
+      simp only [behindLook, NFA.isReverse, $hrev:ident, contains_ite_ls, contains_insert_dec, contains_empty]
+      generalize (NFA.lookSetAny _).containsAnchorLine = cl at *
+      generalize (NFA.lookSetAny _).containsAnchorCrlf = cc at *
+      generalize (NFA.lookSetAny _).containsWord = cw at *
+      generalize (NFA.lookMatcher _).getLineTerminator = lt at *
+      cases l <;> simp_all [wb_n, wb_r, beq_nr, beq_rn]
+      all_goals first | done | (intro h; subst h; simp_all)))
+
+theorem flags_lineLF (nfa : NFA) (hrev : nfa.reverse = false) :
+    SxQ (setLookbehindFromStart nfa .lineLF StateBuilderEmpty.new.intoMatches) (FlagsFor nfa '\n'.toUInt8) := by
+  flags_arms hrev
+
+theorem flags_lineCR (nfa : NFA) (hrev : nfa.reverse = false) :
+    SxQ (setLookbehindFromStart nfa .lineCR StateBuilderEmpty.new.intoMatches) (FlagsFor nfa '\r'.toUInt8) := by
+  flags_arms hrev
+
+theorem flags_nonWordByte (nfa : NFA) (hrev : nfa.reverse = false) (b : UInt8)
+    (hw : RegexSyntax.isWordByte b = false) (hn : (b == '\n'.toUInt8) = false) (hr : (b == '\r'.toUInt8) = false)
+    (hlt : (b == nfa.lookMatcher.getLineTerminator) = false) :
+    SxQ (setLookbehindFromStart nfa .nonWordByte StateBuilderEmpty.new.intoMatches) (FlagsFor nfa b) := by
+  flags_arms hrev
+
+theorem flags_wordByte (nfa : NFA) (hrev : nfa.reverse = false) (b : UInt8)
+    (hw : RegexSyntax.isWordByte b = true) (hn : (b == '\n'.toUInt8) = false) (hr : (b == '\r'.toUInt8) = false)
+    (hlt : (b == nfa.lookMatcher.getLineTerminator) = false) :
+    SxQ (setLookbehindFromStart nfa .wordByte StateBuilderEmpty.new.intoMatches) (FlagsFor nfa b) := by
+  flags_arms hrev
+
+theorem flags_custom (nfa : NFA) (hrev : nfa.reverse = false) (b : UInt8)
+    (hb : b = nfa.lookMatcher.getLineTerminator) (hn : (b == '\n'.toUInt8) = false) (hr : (b == '\r'.toUInt8) = false) :
+    SxQ (setLookbehindFromStart nfa .customLineTerminator StateBuilderEmpty.new.intoMatches) (FlagsFor nfa b) := by
+  subst hb
+  flags_arms hrev
+
+/-- `lookHave` of the start builder at the haystack's start. -/
+def textLook (nfa : NFA) : LookSet :=
+  let h := LookSet.empty
+  let h := if nfa.lookSetAny.containsAnchorHaystack then h.insert .start else h
+  let h := if nfa.lookSetAny.containsAnchorLine then (h.insert .startLF).insert .startCRLF else h
+  if nfa.lookSetAny.containsWord then (h.insert .wordStartHalfAscii).insert .wordStartHalfUnicode else h
+
+theorem flags_text (nfa : NFA) :
+    SxQ (setLookbehindFromStart nfa .text StateBuilderEmpty.new.intoMatches)
+      (fun fw hc lh => fw = false ∧ hc = false ∧ lh = textLook nfa) := by
+  have hn : ∀ P, P false false LookSet.empty → SxQ StateBuilderEmpty.new.intoMatches P := fun P h => SxQ_new h
+  unfold setLookbehindFromStart
+  generalize StateBuilderEmpty.new.intoMatches = b0 at hn ⊢
+  simp only [Id.run, pure]
+  repeat' first
+    | refine SxQ_ite _ (fun _ => ?_) (fun _ => ?_)
+    | refine SxQ_LH _ ?_
+    | refine SxQ_FW ?_
+    | refine SxQ_HC ?_
+    | refine hn _ ?_
+  all_goals
+    simp only [textLook]
+    simp_all
+
+theorem look_step2 (nfa : NFA) (input : Input) (k : Nat) (B : State) (hsum : nfa.LookSummary)
+    (hrev : nfa.reverse = false) (hhs : input.haystackStart ≤ k) (hk : k < input.haystack.size)
+    (hq : nfa.lookSetAny.containsWordUnicode = true →
+      input.haystack[k]! < 0x80 ∧ (k + 1 < input.haystack.size → input.haystack[k + 1]! < 0x80))
+    (hflags : B.lookNeed.isEmpty = false →
+      B.isFromWord = (nfa.lookSetAny.containsWord && RegexSyntax.isWordByte input.haystack[k]!) ∧
+        B.isHalfCrlf = (nfa.lookSetAny.containsAnchorCrlf && input.haystack[k]! == '\r'.toUInt8) ∧
+        ∀ l, nfa.lookSetAny.contains l = true →
+          B.lookHave.contains l = (behindLook nfa input.haystack[k]!).contains l) :
+    LookOk nfa input (k + 1) B := by
+  intro hne l hl
+  obtain ⟨hFW, hHC, hLH⟩ := hflags hne
+  have hLH := hLH l hl
+  unfold lookAfter
+  simp only [Id.run, pure, NFA.isReverse, hrev, hLH, hFW, hHC, behindLook, contains_ite_id, contains_ite_ls, contains_insert_dec, contains_empty]
+  have hst : input.haystackStart < k + 1 := by omega
+  unfold LookMatcher.«matches»
+  have hb0 : input.haystack[k]! = input.haystack[k] := by simp [getElem!_pos, hk]
+  rw [hb0] at hq hFW hHC hLH ⊢
+  have hcl : (l = .startLF ∨ l = .endLF ∨ l = .startCRLF ∨ l = .endCRLF) →
+      nfa.lookSetAny.containsAnchorLine = true := by
+    intro h; rcases h with rfl | rfl | rfl | rfl <;> simp [LookSet.containsAnchorLine, hl]
+  have hcc : (l = .startCRLF ∨ l = .endCRLF) → nfa.lookSetAny.containsAnchorCrlf = true := by
+    intro h; rcases h with rfl | rfl <;> simp [LookSet.containsAnchorCrlf, hl]
+  have hcu : (l = .wordUnicode ∨ l = .wordUnicodeNegate ∨ l = .wordStartUnicode ∨ l = .wordEndUnicode ∨
+      l = .wordStartHalfUnicode ∨ l = .wordEndHalfUnicode) → nfa.lookSetAny.containsWordUnicode = true := by
+    intro h; rcases h with rfl | rfl | rfl | rfl | rfl | rfl <;> simp [LookSet.containsWordUnicode, hl]
+  have hcw : (l = .wordAscii ∨ l = .wordAsciiNegate ∨ l = .wordStartAscii ∨ l = .wordEndAscii ∨
+      l = .wordStartHalfAscii ∨ l = .wordEndHalfAscii ∨ l = .wordUnicode ∨ l = .wordUnicodeNegate ∨ l = .wordStartUnicode ∨ l = .wordEndUnicode ∨
+      l = .wordStartHalfUnicode ∨ l = .wordEndHalfUnicode) → nfa.lookSetAny.containsWord = true := by
+    intro h
+    rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+      simp [LookSet.containsWord, LookSet.containsWordAscii, LookSet.containsWordUnicode, hl]
+  clear hl hLH hFW hHC hsum hb0 hne
+  generalize nfa.lookSetAny.containsAnchorLine = cl at *
+  generalize nfa.lookSetAny.containsAnchorCrlf = cc at *
+  generalize nfa.lookSetAny.containsWordUnicode = cwu at *
+  generalize nfa.lookSetAny.containsWord = cw at *
+  generalize hlt : nfa.lookMatcher.getLineTerminator = lt
+  by_cases hk1 : k + 1 < input.haystack.size
+  · have hu : unitAt input.haystack (k + 1) = .u8 input.haystack[k+1] := by simp [unitAt, hk1]
+    have hb1 : input.haystack[k+1]! = input.haystack[k+1] := by simp [getElem!_pos, hk1]
+    rw [hu]
+    rw [hb1] at hq
+    have hlt' : nfa.lookMatcher.lineterm = lt := hlt
+    have hk1' : ¬ input.haystack.size ≤ k + 1 := by omega
+    have hB : cwu = true → Util.Look.IsWordChar.before input.haystack (k + 1) input.haystackStart =
+        if RegexSyntax.isWordByte input.haystack[k] then 1 else 0 := fun h =>
+      before_k1 _ _ _ hhs hk (hq h).1
+    have hA : cwu = true → Util.Look.IsWordChar.after input.haystack (k + 1) =
+        if RegexSyntax.isWordByte input.haystack[k + 1] then 1 else 0 := fun h =>
+      after_k1 _ _ hk1 ((hq h).2 hk1)
+    cases l <;> simp [Alphabet.Unit.isByte, Alphabet.Unit.isWordByte, Alphabet.Unit.isEoi, Alphabet.Unit.asU8, Alphabet.Unit.asEoi,
+       LookMatcher.isStart, LookMatcher.isEnd, LookMatcher.isStartLf, LookMatcher.isEndLf, LookMatcher.isStartCrlf, LookMatcher.isEndCrlf, LookMatcher.getLineTerminator, LookMatcher.isWordAscii, LookMatcher.isWordAsciiNegate, LookMatcher.isWordStartAscii, LookMatcher.isWordEndAscii, LookMatcher.isWordStartHalfAscii, LookMatcher.isWordEndHalfAscii,
+       LookMatcher.isWordUnicode, LookMatcher.isWordUnicodeNegate, LookMatcher.isWordStartUnicode, LookMatcher.isWordEndUnicode, LookMatcher.isWordStartHalfUnicode, LookMatcher.isWordEndHalfUnicode,
+       Util.Look.IsWordChar.rev, Util.Look.IsWordChar.fwd, hB, hA, hk1', 
+       hlt', hhs, hst, hk, hk1, Nat.ne_of_gt, Nat.ne_of_lt, hcl, hcc, hcu, hcw] at hq ⊢
+    all_goals first
+      | done
+      | (generalize RegexSyntax.isWordByte input.haystack[k] = w0
+         generalize RegexSyntax.isWordByte input.haystack[k + 1] = w1
+         cases w0 <;> cases w1 <;> simp)
+      | (by_cases h1 : input.haystack[k] = '\r'.toUInt8 <;> by_cases h2 : input.haystack[k + 1] = '\n'.toUInt8 <;> simp [h1, h2])
+  · have hke : input.haystack.size = k + 1 := by omega
+    have hu : unitAt input.haystack (k + 1) = .eoi 0 := by simp [unitAt, hk1]
+    rw [hu]
+    have hlt' : nfa.lookMatcher.lineterm = lt := hlt
+    have hA : cwu = true → Util.Look.IsWordChar.after input.haystack (k + 1) = 0 := fun h =>
+      after_end _ _ hk1
+    have hB : cwu = true → Util.Look.IsWordChar.before input.haystack (k + 1) input.haystackStart =
+        if RegexSyntax.isWordByte input.haystack[k] then 1 else 0 := fun h =>
+      before_k1 _ _ _ hhs hk (hq h).1
+    cases l <;> simp [hke, Alphabet.Unit.isByte, Alphabet.Unit.isWordByte, Alphabet.Unit.isEoi, Alphabet.Unit.asU8, Alphabet.Unit.asEoi,
+       LookMatcher.isStart, LookMatcher.isEnd, LookMatcher.isStartLf, LookMatcher.isEndLf, LookMatcher.isStartCrlf, LookMatcher.isEndCrlf, LookMatcher.isWordAscii, LookMatcher.isWordAsciiNegate, LookMatcher.isWordStartAscii, LookMatcher.isWordEndAscii, LookMatcher.isWordStartHalfAscii, LookMatcher.isWordEndHalfAscii,
+       LookMatcher.isWordUnicode, LookMatcher.isWordUnicodeNegate, LookMatcher.isWordStartUnicode, LookMatcher.isWordEndUnicode, LookMatcher.isWordStartHalfUnicode, LookMatcher.isWordEndHalfUnicode,
+       Util.Look.IsWordChar.rev, Util.Look.IsWordChar.fwd, hB, hA, 
+       hlt', hhs, hst, hk, Nat.ne_of_gt, Nat.ne_of_lt, hcl, hcc, hcu, hcw] at hq ⊢
+    all_goals first
+      | done
+      | exact or_comm
+      | (generalize RegexSyntax.isWordByte input.haystack[k] = w0
+         cases w0 <;> simp)
+
+theorem look_text (nfa : NFA) (input : Input) (B : State) (hsum : nfa.LookSummary)
+    (hrev : nfa.reverse = false) (hle : input.haystackStart ≤ input.haystack.size)
+    (hq : nfa.lookSetAny.containsWordUnicode = true →
+      input.haystackStart < input.haystack.size → input.haystack[input.haystackStart]! < 0x80)
+    (hflags : B.lookNeed.isEmpty = false →
+      B.isFromWord = false ∧ B.isHalfCrlf = false ∧ B.lookHave = textLook nfa) :
+    LookOk nfa input input.haystackStart B := by
+  intro hne l hl
+  obtain ⟨hFW, hHC, hLH⟩ := hflags hne
+  unfold lookAfter
+  simp only [Id.run, pure, NFA.isReverse, hrev, hLH, hFW, hHC, textLook, contains_ite_id, contains_ite_ls, contains_insert_dec, contains_empty]
+  unfold LookMatcher.«matches»
+  have hB0 : Util.Look.IsWordChar.before input.haystack input.haystackStart input.haystackStart = 0 := by
+    simp [Util.Look.IsWordChar.before]
+  have hcl : (l = .startLF ∨ l = .endLF ∨ l = .startCRLF ∨ l = .endCRLF) →
+      nfa.lookSetAny.containsAnchorLine = true := by
+    intro h; rcases h with rfl | rfl | rfl | rfl <;> simp [LookSet.containsAnchorLine, hl]
+  have hcc : (l = .startCRLF ∨ l = .endCRLF) → nfa.lookSetAny.containsAnchorCrlf = true := by
+    intro h; rcases h with rfl | rfl <;> simp [LookSet.containsAnchorCrlf, hl]
+  have hcu : (l = .wordUnicode ∨ l = .wordUnicodeNegate ∨ l = .wordStartUnicode ∨ l = .wordEndUnicode ∨
+      l = .wordStartHalfUnicode ∨ l = .wordEndHalfUnicode) → nfa.lookSetAny.containsWordUnicode = true := by
+    intro h; rcases h with rfl | rfl | rfl | rfl | rfl | rfl <;> simp [LookSet.containsWordUnicode, hl]
+  have hcw : (l = .wordAscii ∨ l = .wordAsciiNegate ∨ l = .wordStartAscii ∨ l = .wordEndAscii ∨
+      l = .wordStartHalfAscii ∨ l = .wordEndHalfAscii ∨ l = .wordUnicode ∨ l = .wordUnicodeNegate ∨ l = .wordStartUnicode ∨ l = .wordEndUnicode ∨
+      l = .wordStartHalfUnicode ∨ l = .wordEndHalfUnicode) → nfa.lookSetAny.containsWord = true := by
+    intro h
+    rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+      simp [LookSet.containsWord, LookSet.containsWordAscii, LookSet.containsWordUnicode, hl]
+  have hch : (l = .start ∨ l = .end) → nfa.lookSetAny.containsAnchorHaystack = true := by
+    intro h; rcases h with rfl | rfl <;> simp [LookSet.containsAnchorHaystack, hl]
+  clear hl hLH hFW hHC hsum hne
+  generalize nfa.lookSetAny.containsAnchorLine = cl at *
+  generalize nfa.lookSetAny.containsAnchorCrlf = cc at *
+  generalize nfa.lookSetAny.containsWordUnicode = cwu at *
+  generalize nfa.lookSetAny.containsWord = cw at *
+  generalize nfa.lookSetAny.containsAnchorHaystack = ch at *
+  generalize hlt : nfa.lookMatcher.getLineTerminator = lt
+  have hlt' : nfa.lookMatcher.lineterm = lt := hlt
+  by_cases hk1 : input.haystackStart < input.haystack.size
+  · have hu : unitAt input.haystack input.haystackStart = .u8 input.haystack[input.haystackStart] := by simp [unitAt, hk1]
+    have hb1 : input.haystack[input.haystackStart]! = input.haystack[input.haystackStart] := by simp [getElem!_pos, hk1]
+    rw [hu]
+    rw [hb1] at hq
+    have hA : cwu = true → Util.Look.IsWordChar.after input.haystack input.haystackStart =
+        if RegexSyntax.isWordByte input.haystack[input.haystackStart] then 1 else 0 := fun h => by
+      unfold Util.Look.IsWordChar.after
+      simp [hk1, (hq h hk1)]
+    have hne1 : ¬ input.haystackStart = input.haystack.size := by omega
+    cases l <;> simp [hne1, Alphabet.Unit.isByte, Alphabet.Unit.isWordByte, Alphabet.Unit.isEoi, Alphabet.Unit.asU8, Alphabet.Unit.asEoi,
+       LookMatcher.isStart, LookMatcher.isEnd, LookMatcher.isStartLf, LookMatcher.isEndLf, LookMatcher.isStartCrlf, LookMatcher.isEndCrlf, LookMatcher.getLineTerminator, LookMatcher.isWordAscii, LookMatcher.isWordAsciiNegate, LookMatcher.isWordStartAscii, LookMatcher.isWordEndAscii, LookMatcher.isWordStartHalfAscii, LookMatcher.isWordEndHalfAscii,
+       LookMatcher.isWordUnicode, LookMatcher.isWordUnicodeNegate, LookMatcher.isWordStartUnicode, LookMatcher.isWordEndUnicode, LookMatcher.isWordStartHalfUnicode, LookMatcher.isWordEndHalfUnicode,
+       Util.Look.IsWordChar.rev, Util.Look.IsWordChar.fwd, hB0, hA, hlt', hk1, hcl, hcc, hcu, hcw, hch] at hq ⊢
+    all_goals first
+      | done
+      | (generalize RegexSyntax.isWordByte input.haystack[input.haystackStart] = w1
+         cases w1 <;> cases cw <;> simp_all)
+  · have hke : input.haystack.size = input.haystackStart := by omega
+    have hu : unitAt input.haystack input.haystackStart = .eoi 0 := by simp [unitAt, hk1]
+    rw [hu]
+    have hA : cwu = true → Util.Look.IsWordChar.after input.haystack input.haystackStart = 0 := fun h =>
+      after_end _ _ hk1
+    cases l <;> simp [hke, Alphabet.Unit.isByte, Alphabet.Unit.isWordByte, Alphabet.Unit.isEoi, Alphabet.Unit.asU8, Alphabet.Unit.asEoi,
+       LookMatcher.isStart, LookMatcher.isEnd, LookMatcher.isStartLf, LookMatcher.isEndLf, LookMatcher.isStartCrlf, LookMatcher.isEndCrlf, LookMatcher.getLineTerminator, LookMatcher.isWordAscii, LookMatcher.isWordAsciiNegate, LookMatcher.isWordStartAscii, LookMatcher.isWordEndAscii, LookMatcher.isWordStartHalfAscii, LookMatcher.isWordEndHalfAscii,
+       LookMatcher.isWordUnicode, LookMatcher.isWordUnicodeNegate, LookMatcher.isWordStartUnicode, LookMatcher.isWordEndUnicode, LookMatcher.isWordStartHalfUnicode, LookMatcher.isWordEndHalfUnicode,
+       Util.Look.IsWordChar.rev, Util.Look.IsWordChar.fwd, hB0, hA, hlt', hcl, hcc, hcu, hcw, hch] at hq ⊢
+    all_goals first
+      | done
+      | simp_all
+
+theorem flags_byte (nfa : NFA) (hrev : nfa.reverse = false) (b : UInt8) :
+    SxQ (setLookbehindFromStart nfa ((StartByteMap.new nfa.lookMatcher).get b) StateBuilderEmpty.new.intoMatches)
+      (FlagsFor nfa b) := by
+  rw [sbm_get]
+  by_cases h1 : (nfa.lookMatcher.getLineTerminator != '\r'.toUInt8 && nfa.lookMatcher.getLineTerminator != '\n'.toUInt8 &&
+      b == nfa.lookMatcher.getLineTerminator) = true
+  · rw [if_pos h1]
+    simp only [Bool.and_eq_true, bne_iff_ne, ne_eq, beq_iff_eq] at h1
+    obtain ⟨⟨h2, h3⟩, h4⟩ := h1
+    refine flags_custom nfa hrev b h4 ?_ ?_
+    · rw [h4]; simpa using h3
+    · rw [h4]; simpa using h2
+  · rw [if_neg h1]
+    have hlt : ∀ x : UInt8, (x == '\n'.toUInt8) = false → (x == '\r'.toUInt8) = false →
+        (b == nfa.lookMatcher.getLineTerminator) = true → b = x → False := by
+      intro x hx1 hx2 hb hbx
+      apply h1
+      simp only [Bool.and_eq_true, bne_iff_ne, ne_eq, beq_iff_eq] at hb ⊢
+      refine ⟨⟨?_, ?_⟩, hb⟩
+      · intro h; rw [← hb] at h; rw [h] at hbx; subst hbx; simp at hx2
+      · intro h; rw [← hb] at h; rw [h] at hbx; subst hbx; simp at hx1
+    unfold F0
+    by_cases hw : RegexSyntax.isWordByte b = true
+    · rw [if_pos hw]
+      have hn : (b == '\n'.toUInt8) = false := by
+        cases e : (b == '\n'.toUInt8)
+        · rfl
+        · simp at e; subst e; rw [wb_n] at hw; exact absurd hw (by simp)
+      have hr : (b == '\r'.toUInt8) = false := by
+        cases e : (b == '\r'.toUInt8)
+        · rfl
+        · simp at e; subst e; rw [wb_r] at hw; exact absurd hw (by simp)
+      refine flags_wordByte nfa hrev b hw hn hr ?_
+      cases e : (b == nfa.lookMatcher.getLineTerminator)
+      · rfl
+      · exact (hlt b hn hr e rfl).elim
+    · rw [if_neg hw]
+      by_cases hn : (b == '\n'.toUInt8) = true
+      · rw [if_pos hn]; simp at hn; subst hn; exact flags_lineLF nfa hrev
+      · rw [if_neg hn]
+        by_cases hr : (b == '\r'.toUInt8) = true
+        · rw [if_pos hr]; simp at hr; subst hr; exact flags_lineCR nfa hrev
+        · rw [if_neg hr]
+          have hn' : (b == '\n'.toUInt8) = false := by simpa using hn
+          have hr' : (b == '\r'.toUInt8) = false := by simpa using hr
+          refine flags_nonWordByte nfa hrev b (by simpa using hw) hn' hr' ?_
+          cases e : (b == nfa.lookMatcher.getLineTerminator)
+          · rfl
+          · exact (hlt b hn' hr' e rfl).elim
+
+theorem start_look (nfa : NFA) (input : Input) (nfaStartId : StateID) (stack : Stack) (set : SparseSet)
+    (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hsum : nfa.LookSummary)
+    (hrev : nfa.reverse = false) (hv : input.Valid) (hse : input.start ≤ input.end) (hid : nfaStartId.asUsize < nfa.states.size)
+    (hset : set.Wf nfa.states.size) (hstack : stack.items = #[])
+    (hq : nfa.lookSetAny.containsWordUnicode = true →
+      (input.start < input.haystack.size → input.haystack[input.start]! < 0x80) ∧
+      (input.haystackStart < input.start → input.haystack[input.start - 1]! < 0x80)) :
+    LookOk nfa input input.start
+      (startBuilder nfa nfaStartId (startOfLB nfa (Util.Start.Config.fromInputForward input).lookBehind)
+        stack set).1.toState := by
+  have hS : ∀ st : Start, ∃ set2, (startBuilder nfa nfaStartId st stack set).1.toState =
+      (addNfaStates nfa set2 (setLookbehindFromStart nfa st StateBuilderEmpty.new.intoMatches).intoNfa).toState :=
+    fun st => ⟨_, rfl⟩
+  obtain ⟨set2, hS0⟩ := hS (startOfLB nfa (Util.Start.Config.fromInputForward input).lookBehind)
+  rw [hS0]
+  have hse' : input.start ≤ input.haystack.size := Nat.le_trans hse hv.end_le
+  by_cases hst : input.start = input.haystackStart
+  · have hlb : (Util.Start.Config.fromInputForward input).lookBehind = none := by
+      simp [Util.Start.Config.fromInputForward, hst]
+    rw [hlb]
+    simp only [startOfLB]
+    obtain ⟨fw, hc, lh, ⟨hI, _⟩, hf, hc', hl⟩ := flags_text nfa
+    rw [hst]
+    refine look_text nfa input _ hsum hrev (by omega) (fun h h2 => ?_) (fun hr => ?_)
+    · have := ((hq h).1 (by omega))
+      rwa [hst] at this
+    · obtain ⟨_, a, c, d⟩ := hI.finish nfa set2 hr
+      exact ⟨a.trans hf, c.trans hc', d.trans hl⟩
+  · have hlt : input.haystackStart < input.start := by have := hv.hs_le; omega
+    have hk : input.start - 1 < input.haystack.size := by omega
+    have hlb : (Util.Start.Config.fromInputForward input).lookBehind = some input.haystack[input.start - 1]! := by
+      simp [Util.Start.Config.fromInputForward, hst, getElem?_pos, hk, getElem!_pos]
+    rw [hlb]
+    simp only [startOfLB]
+    obtain ⟨fw, hc, lh, ⟨hI, _⟩, hfw, hhc, hlook⟩ := flags_byte nfa hrev input.haystack[input.start - 1]!
+    have ek : input.start - 1 + 1 = input.start := by omega
+    suffices h : LookOk nfa input (input.start - 1 + 1) _ by rwa [ek] at h
+    refine look_step2 nfa input (input.start - 1) _ hsum hrev (by omega) hk
+      (fun h => ⟨(hq h).2 hlt, fun hk1 => by rw [ek] at hk1 ⊢; exact (hq h).1 hk1⟩) (fun hr => by
+        obtain ⟨_, a, c, d⟩ := hI.finish nfa set2 hr
+        exact ⟨a.trans hfw, c.trans hhc, fun l hl => by
+          have d' : State.lookHave (addNfaStates nfa set2 (setLookbehindFromStart nfa ((StartByteMap.new nfa.lookMatcher).get input.haystack[input.start - 1]!) StateBuilderEmpty.new.intoMatches).intoNfa).toState = lh := d
+          rw [d']; exact hlook l hl⟩)
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.start_look' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms start_look
+
+end Leangrep.RegexAutomata.Util.Determinize
