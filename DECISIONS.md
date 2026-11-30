@@ -2481,6 +2481,17 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     `(hsz : dfa.nfa.states.size ≤ StateID.LIMIT)` after `hdfa`; P20.18 gives it `compile_size`.
   - Statuses: Q-63 to Q-68 answered here and off the list. PR-48 to PR-53 "accepted (A-50), option A". Open questions: Q-19, Q-42 and
     Q-43; numbering continues from Q-69.
+- **A-51 (Q-69; PR-54; PLAN.md P20.17g2a to P20.17g2f; 2026-11-30, the coordinator of the Phase 20 run, in the dedicated worktree
+  `phase20`).** The coordinator put Q-69 to the user when session 403 wrote it. The user chose "A: tighten Cache.Ok (Recommended)".
+  - **The answer.** PR-54's option A, as it prints it: in `Cache.Ok`, `trans_ok`'s first disjunct is
+    `c.trans[i * dfa.stride + cls]! = dfa.unknownId`, the three clauses of `starts_ok` say `= dfa.unknownId` where they said
+    `isUnknown = true`, and a new last field `pad` says every padding entry (`alphabetLen ≤ cls < stride`) of every row is
+    `dfa.unknownId`. No printed theorem changes; `cacheOkB` in the tests gets the same clauses. Nothing in the port changes.
+  - **How it is applied.** One session, a fresh worker checked by the coordinator, as session 395 for PR-50 and PR-51: it edits
+    `Cache.Ok` in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` and its doc comment, `cacheOkB`, and the "Q-69 answered (A-51)" lines of
+    P20.17g2a to P20.17g2f (session 403 wrote them), which it replaces by a session line.
+  - Statuses: Q-69 answered here and off the list. PR-54 "accepted (A-51), option A". Open questions: Q-19, Q-42 and Q-43; numbering
+    continues from Q-70.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -3248,15 +3259,10 @@ the answer.` Numbering continues from Q-70.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
-- **Q-69 (PR-54; PLAN.md P20.17g2).** `Cache.Ok` lets an unknown or padding entry of the table carry any untagged part and the start bit, so
-  `Cache.Keeps` is false across an operation that adds a row (five conjuncts of P20.17g2's block): do you accept option A of PR-54 (the
-  unknown entries are `dfa.unknownId`, and a new field `pad`: the padding entries are `dfa.unknownId`; `cacheOkB` gets the same), the
-  alternative D (change `Cache.StartTagged` instead), or another repair? Recommended: A. P20.17g2c2, P20.17g2d, P20.17g2e and
-  P20.17g2f wait on the answer.
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
-Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-45 and Q-46 as A-46 (their text is this file at commit `e780601`); Q-47 to Q-53 as A-47 (their text is this file at commit `c837517`); Q-54 to Q-61 as A-48 (their text is this file at commit `aeb44c4`); Q-62 as A-49 (its text is PR-47's); Q-63 to Q-68 as A-50 (their text is this file at commit `faa7396`); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
+Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-45 and Q-46 as A-46 (their text is this file at commit `e780601`); Q-47 to Q-53 as A-47 (their text is this file at commit `c837517`); Q-54 to Q-61 as A-48 (their text is this file at commit `aeb44c4`); Q-62 as A-49 (its text is PR-47's); Q-63 to Q-68 as A-50 (their text is this file at commit `faa7396`); Q-69 as A-51 (its text is PR-54's); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
 their text is this file at commit `7f4ce99`, and PR-21, PR-22, PR-23, PR-26 and PR-27 hold the measurements behind five of them.)
 
 ### Proposals
@@ -5020,7 +5026,7 @@ Until Q-67 is answered P20.17i3 (`compile_matchPids`) waits; `FwdNfa.hpid` is a 
 
 Until Q-68 is answered P20.17i4 (`step_nostart`) waits; so does everything that needs `nostart` for `anch = true`. Found by session 392 (P20.17i).
 
-### PR-54 `Cache.Ok` does not constrain padding entries or the exact unknown ID: `Cache.Keeps` is not provable across an operation that adds a row (2026-11-30, session 403, status: proposed, Q-69)
+### PR-54 `Cache.Ok` does not constrain padding entries or the exact unknown ID: `Cache.Keeps` is not provable across an operation that adds a row (2026-11-30, session 403, status: accepted, A-51, option A)
 
 **What is false.** Five conjuncts of P20.17g2's block, each a form of "`Cache.StartTagged dfa c P → Cache.StartTagged dfa c' P` for every `P`, across an operation that adds a row to the table": the second conjunct of `Lazy.addBuilderState_spec` (`(∀ j, idmap j = j) → Cache.Keeps …`), the `Cache.Keeps` conjunct of `Lazy.cacheNextState_spec`, of `DFA.nextState_spec` and of `DFA.nextEoiState_spec` (each through `addBuilderState` with the identity `idmap`), and the second conjunct of `DFA.startState_spec` when `dfa.config.getSpecializeStartStates = false` (its hypothesis on `P` is then vacuous: `idmap` is the identity). The third conjunct of `addBuilderState_spec` (it assumes `P builder.toState`), `tryClearCache_spec` (the tables are rebuilt), `Cache.new_ok`, `Cache.search_ok` and every `Cache.Pres` conjunct are not affected.
 

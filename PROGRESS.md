@@ -21583,3 +21583,11 @@ Next: the next unblocked task by PLAN.md's rule (P20.17d is done: the rest of bl
 - Stubs: none added or removed. Performance notes: none.
 
 Next: the A-51 session (session 404: `Cache.Ok` changed as PR-54 option A says, `cacheOkB` likewise), then P20.17g2a, b1, b2, c1, c2, d, e, f in that order. By PLAN.md's rule the coordinator picks the next unblocked `[ ]` task. Proved this session: nothing (a split session). The user said to stop the implementation once P20.17g is done.
+
+## Session 404: 2026-11-30: the user's answer to Q-69 recorded (A-51)
+
+The coordinator of the Phase 20 run put Q-69 (PR-54, written by session 403) to the user, who chose option A: `Cache.Ok`'s unknown
+entries are `dfa.unknownId` exactly and a new field `pad` says the padding entries are too. Recorded as A-51 in DECISIONS.md: Q-69 off
+the open list, PR-54 accepted with option A. PLAN.md's lines on P20.17g2a to P20.17g2f already say Q-69 is answered (session 403 wrote
+them after the answer); one session applies it. Markdown only: no code, test or proof changed. Stubs: none added or removed. Performance
+notes: none. Next: the A-51 session, then P20.17g2a.
