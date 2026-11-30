@@ -3193,7 +3193,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-63.
+the answer.` Numbering continues from Q-64.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -3219,6 +3219,7 @@ the answer.` Numbering continues from Q-63.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
+- **Q-63 (PR-48; PLAN.md P20.17d2).** `compile_prefixShape` and `compile_prefixLooks` are printed for every compiler and HIR, but the facts of block A1 they rest on need `hwf` and `hrevc`: may they take `(hwf : ∀ h ∈ hirs.toList, h.WF) (hrevc : comp.config.getReverse = false)` after `hirs`, as `compile_size` does (option A, recommended; P20.18 already has both), or `hpre` too (A'), or should they be proved for every compiler with no hypotheses (B, more than one session)? P20.17d2 waits on the answer.
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
@@ -4853,3 +4854,26 @@ Until Q-61 is answered P20.17f3 (`next_scratch`) waits; P20.17f2 (`next_ok`), P2
 - **C: another form** (e.g. split the bound off `compile` itself with a runtime check; not recommended: a port change for a bound `Builder.add` already checks).
 
 Until Q-62 is answered P20.13t4 (these two theorems) waits; P20.13t1 (`Builder.addSpec_size`), P20.13t2 (the goto-chain invariant) and P20.13t3 (`compileStarts_spec`) do not use them. P20.17d's `compile_size` and P20.14's use of the two bounds wait with it. Found by session 360 (P20.13t).
+
+### PR-48 `compile_prefixShape` and `compile_prefixLooks` (P20.17d) are stated for every compiler and HIR (2026-11-29, session 381, status: proposed, Q-63)
+
+**What is wrong.** As PR-47 for `compile_size`: the two statements are probably true, but they are printed with only `hcomp : comp.compile hirs = .ok nfa`, for every `comp : Compiler` (reverse or forward, with or without the unanchored prefix) and every `hirs` (no `WF`). Every fact of block A1 they rest on takes hypotheses: `compileStarts_decomp` (`hrevc`, `hpre`), `compileStarts_spec` (`hwf`, `hrevc`, `hpre`), `compile_ok_decomp` (`hrev`), `compile_spec` (`hwf`, `hrev`, `hpre`), and `compileStarts_G` with `Compiler.CLeaves` (the framework behind `compileStarts_size`: `hwf`, `hrevc`). That framework tracks relations between builders, not the references (`ThompsonRef`s) a compile function returns, so it cannot say "no fragment state leads to the prefix's two states". `compileStarts_spec`'s last disjunct says only that the unanchored start is a `unionReverse #[x, y]` (or an `empty` state leading to `a`) and that no goto path from `a` reaches it: nothing about the loop state, nor about a state that is on no goto path from `a`. `PrefixShape`'s last clause (no state but the two prefix states leads to either) and `PrefixLooks` (every look reached from the unanchored start is in `lookSetPrefixAny`, which `intoNfa` computes from the pattern starts) therefore need a new invariant over the compile functions, on every `Hir` and in both directions: the fragment states' targets lie in the fragment or its end (`Builder.Frag.closed`), which exists only under `hwf` and `hrevc`.
+
+**Evidence.** `.lake/p20/P20.17d/Rev.lean` (run with `lake env lean`): with `reverse := true` the compiler gives the same prefix for the pattern `a` (state 0 `binaryUnion 2 1`, state 1 `byteRange 0..255 → 0`), so the statements are probably true for every config. `lookSummary` and `byteSummary` need none of this (they are invariants of `NFA.add` over `Builder.build`'s first loop, for any builder) and stay as printed.
+
+**Options.**
+- **A (recommended): add `hwf` and `hrevc` after `hirs`, as `compile_size` has them since A-49.** The two statements below, typechecked (`.lake/p20/P20.17d/OptA.lean`, `OptA.out`: only `declaration uses sorry`):
+  ```lean
+  theorem compile_prefixShape (comp : Compiler) (hirs : Array RegexSyntax.Hir)
+      (hwf : ∀ h ∈ hirs.toList, h.WF) (hrevc : comp.config.getReverse = false) (nfa : NFA)
+      (hcomp : comp.compile hirs = .ok nfa) : nfa.PrefixShape
+
+  theorem compile_prefixLooks (comp : Compiler) (hirs : Array RegexSyntax.Hir)
+      (hwf : ∀ h ∈ hirs.toList, h.WF) (hrevc : comp.config.getReverse = false) (nfa : NFA)
+      (hcomp : comp.compile hirs = .ok nfa) : nfa.PrefixLooks
+  ```
+  The proof covers `comp.config.getUnanchoredPrefix = false` itself: then the prefix is `cEmpty` and `startAnchored = startUnanchored`, so `PrefixShape` holds vacuously, and `PrefixLooks` reads the closure of `startAnchored`. Consumers (P20.18's `DFA.trySearchFwd_spec`) already have `hwfh` and `hrevc` (A-49), so no other statement changes: nothing in the port.
+- **A': A and also `hpre : comp.config.getUnanchoredPrefix = true`**, if the `hpre = false` branch turns out not to be provable cheaply (it needs its own decomposition of `compileStarts`, since `compileStarts_decomp` has `hpre`). Then P20.18 needs `hpre` as well, a new binder in `DFA.trySearchFwd_spec` and its callers, and a config in which the caller builds the NFA without the prefix gets no `PrefixShape` from this task.
+- **B: no hypotheses.** New direction-free, WF-free invariants over every compiler function (`c`, `cConcat`, `cRepetition`, `cAltIter`, `Utf8Compiler` with the reverse suffix cache, `LiteralTrie.compile` on any trie), as PR-47's option A: more than one session, with the same risk (the reverse loop).
+
+Until Q-63 is answered P20.17d2 (these two theorems) waits; P20.17d1 (`compile_lookSummary`, `compile_size`, `compile_byteSummary`) does not use them, and P20.17e to P20.17g take `PrefixShape` and `PrefixLooks` as hypotheses. Found by session 381 (P20.17d).

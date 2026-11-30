@@ -21180,3 +21180,10 @@ Next: by PLAN.md's rule the first unblocked `[ ]` task: P20.17c23 (`next_rep`, t
 - Stubs: none added or removed. Performance notes: none.
 
 Next: by PLAN.md's rule the first unblocked `[ ]` task after P20.17c23: P20.17d depends on P20.13p to P20.13t, which wait for the user's answers (Q-47 to Q-50); the coordinator picks the next one.
+
+## Session 381: 2026-11-29: P20.17d: A6: the compiler's facts the lazy DFA reads (in progress)
+
+- **Started from** commit `72032fa54f9b26305bd77ee8622d4fe424e0d6bc`, branch `semaraugusto/phase20`.
+- **Run first** (`.lake/p20/P20.17d/runfirst.txt`, `date -Is` first line): `regex-spec: 186 passed, 0 failed, 0 skipped`.
+- **Finding** (PR-48, Q-63, DECISIONS.md): `compile_prefixShape` and `compile_prefixLooks` are printed with only `hcomp`, but every A1 fact they rest on takes `hwf`/`hrevc`/`hpre` and the `CLeaves` framework tracks no references. Evidence `.lake/p20/P20.17d/Rev.lean` (the reverse compiler gives the same prefix). Recommended option A: add `hwf` and `hrevc` (typechecked in `OptA.lean`). The coordinator told this session to prove `compile_lookSummary`, `compile_size` and `compile_byteSummary` as printed and to split the other two off (P20.17d2).
+- First commit: the proposal only (DECISIONS.md and this entry); the proofs follow in the second commit.
