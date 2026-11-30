@@ -2523,6 +2523,14 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   counts `grep -rn '^/-- primary-spec (' LeangrepProofs`. Applied to the eleven proved primary theorems, to every printed block of
   PLAN.md (the six of P20.18 to P20.20 included) and to rule 2; the sentences are unchanged. Nothing in the port changes, and no
   statement changes. Open questions unchanged; numbering continues from Q-71.
+- **A-55 (PR-57; PLAN.md P20.17m, P20.17n, P20.17o; 2026-11-30, the coordinator of the Phase 20 run, in the dedicated worktree
+  `phase20`).** Before dispatching P20.17m the coordinator found `fwdAfter_spec`, `fwdLoop_spec` and `fwd_spec` false for an anchored
+  input (PR-57: the prefilter restart writes a start-tagged ID of an anchored start state, so `FwdOut` fails;
+  `.lake/p20/coord/AnchRestart.lean`) and put the fix to the user directly (no question number), who chose "A: add hno
+  (Recommended)": the three take `(hno : input.anchored = .no)` after `hanch`. Applied in session 423 by the coordinator: the
+  printed blocks of PLAN.md P20.17m and P20.17n, and a session line in each of P20.17m, P20.17n and P20.17o (which passes its `hno` to
+  `fwd_spec`). `FwdLoopOk`, `FwdInv`, `FwdMid` and the port do not change; no proved theorem changes. Open questions unchanged;
+  numbering continues from Q-71.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -5153,3 +5161,53 @@ ends the scan and `fwdAfter` returns at the dead state (Rust's `find_fwd_imp` do
 untagged ID. **The fix (accepted, A-53).** `eoiFwd_spec` takes `(hnd : sid.isTagged = false)` after `hinv` (the user chose it over
 `sid ≠ dfa.deadId`; it gives `sid ≠ dfa.deadId` since the dead ID is tagged); P20.17n and P20.17o call it with an untagged ID and handle a
 tagged one at the span's end separately (their PLAN.md lines say so).
+
+### PR-57 `fwdAfter_spec`, `fwdLoop_spec` and `fwd_spec` (P20.17m, P20.17n) are false for an anchored input (2026-11-30, session 423, status: accepted, A-55, option A)
+
+**What is false.** The first conjunct (`FwdOut`) of `fwdAfter_spec` as PLAN.md P20.17m printed it, and the first conjunct of
+`FwdLoopOk` as `fwdLoop_spec` and `fwd_spec` (P20.17n) conclude it, for an input with `input.anchored ≠ .no`. None of the three
+had a hypothesis on `input.anchored`; `FwdMid` and `FwdInv` read it only in the guards of `rep`, `nostart` and `noprefix`, which are
+vacuous for an anchored input.
+
+**Why.** For a start-tagged `sid`, `pre = some p`, a candidate with `span.start > k` and `univ = false`, `fwdAfter` runs
+`prefilterRestart dfa input span.start`, that is `startStateForward (input.setStart span.start)`, whose configuration has the input's
+`anchored`. `DFA.startState_spec` keeps `Cache.StartTagged P` only when `P` holds of `startState0 … (dfa.startIdOf config.anchored) st`
+for every `st` (or start states are not specialised); for `.yes` that is the anchored start, which is no `UStart` state when the NFA has
+an unanchored prefix (`ustart_prefix`). With specialised start states the restart writes a start-tagged ID of the anchored start state
+into the start table, so `Cache.StartTagged … UStart`, and with it `FwdOut`, fails.
+
+**Evidence.** `.lake/p20/coord/AnchRestart.lean` and `AnchRestart.out` (run with `lake env lean`; `Tests.RegexSpec`'s `cacheOkB`,
+`startTaggedB`, `uStartB`, `outB`, `idOkB`). The pattern `(?m:^)a` (`lookSetPrefixAny` not empty, so `univ = false`), a byte-set
+prefilter on `\n`, `specializeStartStates`; the cache is the one an unanchored search leaves after `startStateForward` (its start-tagged
+ID is an unanchored start state) and `searchStart k`.
+- `fwdAfter_spec`: haystack `x\na` with `anchored := .yes`, `k = 0`, `sid` that start-tagged ID, `mat = none`. The fields of `FwdMid`
+  that do not read the input hold (`Cache.Ok`, `StartTagged … UStart`, `held`, a search in progress, `IdOk`, row 3) and `outB` is true
+  before; `fwdAfter` jumps to the `\n` at 1 and restarts, and the cache after has a start-tagged ID whose state is the anchored start
+  (NFA states `[2]`): `outB` is false. `IH` holds for this input: from a position `k' ≥ 1` the prefilter's candidate is never past `k'`
+  (the `\n` at 1 is found from 1, none from 2), so no restart follows, and every other operation keeps `StartTagged`
+  (`Cache.search_ok`, `DFA.nextState_spec`, `DFA.nextEoiState_spec`).
+- `fwd_spec` and `fwdLoop_spec`: haystack `xx\na` with `anchored := .yes`, `k = 1`, `sid` the start-tagged unanchored start state for
+  the look-behind `x` (cached by an unanchored search that started at 1). `FwdInv` at 1 holds (the same fields; `rep`, `nostart` and
+  `noprefix` are vacuous); the transition on the `x` at 1 returns the same start-tagged ID, `fwdAfter` jumps to the `\n` at 2 and
+  restarts, and `outB` is false after `fwdLoop`. So `FwdLoopOk` at 1 is false (`fwd_spec`), while `IH` holds from 2 on (the candidate
+  from 2 is 2 itself, none from 3: `fwdLoop_spec`).
+- With an unanchored input every one of these runs keeps `outB`.
+
+**Why the port is not at fault.** Rust's `find_fwd` (`hybrid/search.rs`) runs no prefilter for an anchored input, as the port's
+`Search.findFwd` does; `fwdAfter` and `fwdLoop` take `pre` as a parameter, and the lemmas quantify over every one. A-47 (PR-37 option A)
+already limited `Inv` to unanchored searches: `findFwdImp_spec`, `trySearchFwd_inv` (P20.17o) and `DFA.trySearchFwd_spec` (P20.18) take
+`input.anchored = .no`. Only the three loop lemmas lacked it.
+
+**Options.**
+- **A (accepted, A-55): `(hno : input.anchored = .no)` after `hanch`** in `fwdAfter_spec`, `fwdLoop_spec` and `fwd_spec`. `FwdLoopOk`,
+  `FwdInv`, `FwdMid` and the port do not change; `fwdLoop_spec`'s `IH` and `fwd_spec`'s induction are about the same input;
+  `findFwdImp_spec` passes its `hno`.
+- B: `(hpa : input.anchored = .no ∨ pre = none)`. More general (an anchored search with no prefilter, as `findFwd` runs it); no caller
+  needs it.
+- C: the cache conjunct guarded by `input.anchored = .no →`. It changes the conclusions.
+
+**Note for the loop tasks (no statement change).** With `hno`, `FwdOut` still has to hold without `FwdIn` (a prefilter that does not meet
+`PrefilterSkips`, an invalid input, a candidate past `input.end`), where `FwdInv` at the candidate cannot be built and `IH` does not apply
+(session 396's note). A cache-only induction over `fwdLoop` and `fwdAfter` (helper lemmas) gives it; P20.17n and P20.17o reuse it.
+
+Found by the coordinator of the Phase 20 run before dispatching P20.17m (session 423).

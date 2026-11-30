@@ -21902,3 +21902,28 @@ which it does not read. Recorded as A-54 in DECISIONS.md. Applied by the coordin
 
 Next: P20.17m (by PLAN.md's rule, the next unblocked `[ ]` task).
 
+## Session 423: 2026-11-30: PR-57 and A-55: `fwdAfter_spec`, `fwdLoop_spec` and `fwd_spec` take `hno`
+
+Started from `176a3722570099ebeb54c72368d3e13e303ad1c7`. The coordinator of the Phase 20 run (worktree `phase20`, branch
+`semaraugusto/phase20`), before dispatching P20.17m. No port change.
+
+- **Finding (DECISIONS.md PR-57).** `fwdAfter_spec` (P20.17m), `fwdLoop_spec` and `fwd_spec` (P20.17n) are false for an anchored input:
+  their cache conjunct `FwdOut` is unconditional, and for an anchored input the prefilter restart in `fwdAfter`
+  (`prefilterRestart` = `startStateForward (input.setStart span.start)`) writes a start-tagged ID of an anchored start state, which is
+  no `UStart` state. Evidence: `.lake/p20/coord/AnchRestart.lean`, `AnchRestart.out` (`(?m:^)a`, a byte-set prefilter on `\n`,
+  specialised start states, haystacks `x\na` and `xx\na` anchored: `outB` true before, false after `fwdAfter` and after `fwdLoop`; true
+  for the same runs unanchored). The port follows Rust (no prefilter for an anchored input); every caller has `hno`.
+- **The user's answer, recorded as A-55:** option A, `(hno : input.anchored = .no)` after `hanch` in the three statements. PLAN.md:
+  P20.17m's and P20.17n's printed blocks, and a session line in P20.17m, P20.17n and P20.17o. `FwdLoopOk`, `FwdInv`, `FwdMid` and every
+  proved theorem are unchanged.
+- **Typechecked:** `.lake/p20/coord/A55Stmts.lean`, `A55Stmts.out` (the three statements as PLAN.md now prints them, cut out by
+  script, under P20.17m's `lean-header` after `import LeangrepProofs.RegexAutomata.Hybrid.Dfa`, each with `sorry`: exit 0, three
+  `declaration uses 'sorry'` warnings and no other message).
+- **Counts:** Markdown only: no code, test or proof changed. The four commands at `176a372` (the coordinator's baseline, exits 0):
+  `lake build` 475 jobs; `lake test` 76 summary lines, 733,060 passed, 0 failed, 25,968 skipped (`regex-spec: 187 passed, 0 failed,
+  0 skipped`); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed`; `lint: ok`; `leangrep` sha256
+  `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205`; `/usr/bin/grep -rn '^/-- primary-spec (' LeangrepProofs | wc -l`
+  prints `11`.
+- Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17m (`fwdAfter_spec`, with `hno`).
