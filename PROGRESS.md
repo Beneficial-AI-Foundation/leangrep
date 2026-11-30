@@ -21359,9 +21359,22 @@ Next: P20.17k2b2 (`jump_rep`); by PLAN.md's rule the coordinator picks the next 
 
 Next: by PLAN.md's rule the coordinator picks the next unblocked `[ ]` task (P20.17l).
 
-## Session 392: 2026-11-30: P20.17i: one transition (in progress)
+## Session 392: 2026-11-30: P20.17i1: `nextState_dead`, `step_rep` (P20.17i split into P20.17i1 to P20.17i4; PR-51, PR-52, PR-53)
 
-- **Started from** `462f192b3e9717d1e5ac4a45382b576c0416ce07` (session 391), branch `semaraugusto/phase20`.
+- **Started from** `462f192b3e9717d1e5ac4a45382b576c0416ce07` (session 391), branch `semaraugusto/phase20`; first commit of the session `1fda40f9e06d9786f4cad4464833f5f85c033549` (DECISIONS.md PR-51, Q-66). P20.17i is `[~]`; P20.17i1 is `[x]`; P20.17i2, P20.17i3 and P20.17i4 are `[ ]`.
 - **Run-first** (`.lake/p20/P20.17i/runfirst.txt`, `date -Is` first line, before any proof): `regex-spec: 186 passed, 0 failed, 0 skipped`.
-- **Finding (PR-51, Q-66):** `trans_res` (and P20.17g's `nextState_spec` for a known entry) is not provable from `Cache.Ok` as defined: `trans_ok`'s third disjunct admits `u = .eoi s` with `s.toNat` the class of a byte, so a byte class may hold the end-of-input successor, and `NextRes` is false for it. Evidence `.lake/p20/P20.17i/finding-eoi.md`, `AdvEoi.lean`, `AdvEoi.out` (pattern `a\z`: `cacheOkB` says `trans_ok i=4 cls=0`, the Lean clause accepts, `nextResB` false, `nextState` returns the entry). Proposal PR-51 in DECISIONS.md part 3 (option A: the clause `(∀ s, u = .eoi s → s.toNat = dfa.classes.alphabetLen - 1)`, typechecked in `OptA.lean`; `Lazy.cacheNextState_spec` gets a binder for it). P20.17i is split in the next commit (`trans_res` waits for Q-66).
-- Nothing in the port, the proofs or the tests changed in this commit. Stubs: none added or removed. Performance notes: none.
+- **Proved** (`LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, a new `namespace` block at the end): `nextState_dead` and `step_rep`, exactly as printed in P20.17i's block (`verify-printed.py PLAN.md P20.17i` on the module: those two ok, the other three missing; `PLAN.md P20.17i1`: both ok), axiom guards `[propext, Classical.choice, Quot.sound]`. No `PRIMARY_SPEC` (count still 11). No theorem of P20.17g is used; `Cache.Ok` is read by field name only.
+- **Helpers** (all in the module): `deadId_untagged`, `deadId_unknown`, `succ_match` (`succState`'s `isMatch` and `matchPattern 0` from the first match state of `recomp`, by `next_head` and `nextTail_state`), `pid_zero`, `ustart_nomatch` (a `UStart` state is no match state: for P20.17i4).
+- **Findings** (three, each a decision proposal in DECISIONS.md part 3; the user decides):
+  - **PR-51 / Q-66:** `Cache.Ok.trans_ok`'s third disjunct admits `u = .eoi s` for a byte class, so `trans_res` and P20.17g's `nextState_spec` are not provable (`a\z`, `Lazy.cacheNextState dfa s1 (.eoi 0)`: `.lake/p20/P20.17i/finding-eoi.md`, `AdvEoi.lean`, `AdvEoi.out`; option A in `OptA.lean`). P20.17i2 (`trans_res`) waits.
+  - **PR-52 / Q-67:** `compile_matchPids` is printed for every compiler and HIR; no fact of block A1 reaches it without `hwf`, `hrevc` (and `hpre` for `compile_spec`): option A' is five lines (`OptMP.lean`, proved), A needs a `CLeaves` invariant (about one session). P20.17i3 waits.
+  - **PR-53 / Q-68:** `step_nostart`'s first conjunct is false as printed for an always-anchored NFA that is not compiled (coordinator's `.lake/p20/coord/NoStart.lean`); compiled NFAs show no counterexample (`Hunt.lean`, `Hunt.out`, AdvH1). Option A: `anch = false →` in `FwdInv.nostart`, `FwdMid.nostart` and the first conjunct (`OptNS.lean`). Every other case of `step_nostart` is proved in `.lake/p20/P20.17i/Work.lean` (kept as evidence, one marked `sorry`). P20.17i4 waits; P20.17m got a line.
+- **How** (for P20.17i2 and P20.17i4): in the PLAN.md sections of P20.17i2 and P20.17i4; the quit-ID helpers for `trans_res` (`quitId_untagged`, `quitId_flags`, `quitId_ok`, `getCached_eq`, `stride_pos`) are in `.lake/p20/P20.17i/Scratch.lean`.
+- **Port definitions changed:** none. No file of `Leangrep/`, `Tests/` or `scripts/` changed.
+- **Counts before and after** (`.lake/p20/P20.17i/four-counts.txt`): `lake build` 475 jobs; `lake test` 76 summary lines, 733,059 passed, 0 failed, 25,968 skipped, `regex-spec: 186 passed, 0 failed, 0 skipped`, exit 0; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`; all four exit 0.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`).
+- **PORT_MAP.md:** a P20.17i1 clause on the `hybrid/dfa.rs` row; status unchanged. **PLAN.md:** P20.17i `[~]` with the split line; P20.17i1 `[x]`, P20.17i2 to P20.17i4 `[ ]`; lines in P20.17g2 and P20.17m.
+- **Evidence:** `.lake/p20/P20.17i/`: `runfirst.txt`, `sha-before.txt`, `four-*`, `four.sh`, `Dfa.before`, `append.lean`, `assemble.py`, `Work.lean`, `Scratch.lean`, `finding-eoi.md`, `finding-nostart.md`, `AdvEoi.*`, `Hunt.*`, `OptA.lean`, `OptMP.*`, `OptNS.*`.
+- Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17i2, P20.17i3 and P20.17i4 wait for Q-66, Q-67 and Q-68; by PLAN.md's rule the coordinator picks the next unblocked `[ ]` task (P20.17j).

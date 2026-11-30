@@ -4365,3 +4365,160 @@ theorem jump_rep (nfa : NFA) (input : Input) (anch : Bool) (pre : Util.Prefilter
 #print axioms jump_rep
 
 end Leangrep.RegexAutomata.Hybrid
+
+namespace Leangrep.RegexAutomata.Hybrid
+open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkips)
+open Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+
+theorem deadId_untagged (dfa : DFA) (hdfa : dfa.Wf) : dfa.deadId.asUsizeUntagged = dfa.stride := by
+  have h4 := hdfa.facts.2.2.2.2.2
+  have hM : LazyStateID.MAX < 2^27 := by decide
+  unfold DFA.deadId
+  rw [LazyStateID.untagged_toDead, LazyStateID.untagged_eq]
+  have e : (1 <<< dfa.stride2) = dfa.stride := rfl
+  rw [e, LazyStateID.newUnchecked_val _ (by omega)]
+  exact Nat.mod_eq_of_lt (by omega)
+
+theorem deadId_unknown (dfa : DFA) (hdfa : dfa.Wf) : dfa.deadId.isUnknown = false := by
+  have h4 := hdfa.facts.2.2.2.2.2
+  have hM : LazyStateID.MAX < 2^27 := by decide
+  unfold DFA.deadId
+  have e : (1 <<< dfa.stride2) = dfa.stride := rfl
+  rw [e, LazyStateID.isUnknown_eq, LazyStateID.toDead_val, LazyStateID.newUnchecked_val _ (by omega),
+    Nat.testBit_or]
+  have : Nat.testBit dfa.stride 31 = false := Nat.testBit_lt_two_pow (by omega)
+  rw [this]; decide
+
+theorem nextState_dead (dfa : DFA) (c : Cache) (b : UInt8) (hdfa : dfa.Wf) (hc : Cache.Ok dfa c) :
+    (dfa.nextState dfa.deadId b).runOn c = (.ok dfa.deadId, c) := by
+  have hcl := hdfa.facts.2.1 b
+  have hsent := (hc.sentinels.2.2.2 (dfa.classes.get b).toNat (by omega)).2.1
+  unfold DFA.nextState
+  simp only [runOn_bind, runOn_get, deadId_untagged dfa hdfa, hsent]
+  simp only [deadId_unknown dfa hdfa]
+  rfl
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.nextState_dead' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms nextState_dead
+
+theorem succ_match (nfa : NFA) (kind : MatchKind) (S : State) (u : Util.Alphabet.Unit) (hwf : nfa.WF)
+    (hsz : nfa.states.size ≤ StateID.LIMIT) (hkind : kind = .leftmostFirst) (hS : S.Ok nfa) :
+    (succState nfa kind S u).isMatch = ((recomp nfa S u).find? nfa.isMatchState).isSome ∧
+      ∀ m pid, (recomp nfa S u).find? nfa.isMatchState = some m → nfa.state m = .match pid →
+        (succState nfa kind S u).matchPattern 0 = pid := by
+  have hN : (SparseSet.new nfa.states.size).Wf nfa.states.size := (sparseSet_new_wf _ hsz).1
+  unfold succState
+  exact next_head nfa kind (SparseSets.new nfa.states.size) {} S u StateBuilderEmpty.new
+    (fun r => r.1.toState.isMatch = ((recomp nfa S u).find? nfa.isMatchState).isSome ∧
+      ∀ m pid, (recomp nfa S u).find? nfa.isMatchState = some m → nfa.state m = .match pid →
+        r.1.toState.matchPattern 0 = pid)
+    hwf hsz hS hN hN rfl (fun s1 s2 stk h1 h2 _ h4 hm => by
+      obtain ⟨-, -, -, -, -, hM, hP⟩ := nextTail_state nfa kind u s1 s2 stk hwf hsz hkind h1 h2 h4
+      rw [hm] at hM hP
+      exact ⟨hM, hP⟩)
+
+theorem pid_zero (p : PatternID) (h : p.asUsize < 1) : p = PatternID.ZERO := by
+  obtain ⟨⟨a⟩⟩ := p
+  simp only [PatternID.asUsize, SmallIndex.asUsize, PatternID.ZERO, SmallIndex.ZERO] at h ⊢
+  have : a = 0 := UInt32.toNat_inj.mp (by simp; omega)
+  rw [this]
+
+theorem step_rep (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid j : LazyStateID) (k : Nat)
+    (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.Valid) (hno : input.anchored = .no)
+    (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (hk : k < input.end)
+    (hinv : FwdInv dfa input anch c sid k mat)
+    (hnext : NextRes dfa c (dfa.getCachedState c sid) input.haystack[k]! j)
+    (hq : dfa.quitset.contains input.haystack[k]! = false)
+    (hq1 : k + 1 < input.haystack.size → dfa.quitset.contains input.haystack[k + 1]! = false) :
+    ∃ th rs, Rep dfa.nfa input anch (k + 1) (dfa.getCachedState c j)
+      (if j.isMatch then some (HalfMatch.new (dfa.matchPattern c j 0) k) else mat) th rs := by
+  obtain ⟨th, rs, hrep⟩ := hinv.rep ⟨hv, hno⟩ (fun _ => hq)
+  obtain ⟨hjok, -, hjn⟩ := hnext
+  obtain ⟨hjq, hju, b', hcl, hqb', hT⟩ := hjn hq
+  have hksz : k < input.haystack.size := Nat.lt_of_lt_of_le hk hv.end_le
+  have hS := hrep.ok
+  generalize hSg : dfa.getCachedState c sid = S at hrep hT hS
+  have hnew : (SparseSet.new dfa.nfa.states.size).Wf dfa.nfa.states.size := (sparseSet_new_wf _ hN.hsz).1
+  have hq' : dfa.nfa.lookSetAny.containsWordUnicode = true →
+      input.haystack[k]! < 0x80 ∧ (k + 1 < input.haystack.size → input.haystack[k + 1]! < 0x80) := by
+    intro hw
+    have h80 : ∀ x : UInt8, dfa.quitset.contains x = false → x < 0x80 := by
+      intro x hx
+      by_cases hn : x < 0x80
+      · exact hn
+      · have h80 : (0x80 : UInt8) ≤ x := by
+          rw [UInt8.le_iff_toNat_le]; rw [UInt8.lt_iff_toNat_lt] at hn; omega
+        have := hN.hquit hw x h80
+        rw [hx] at this; exact absurd this (by decide)
+    exact ⟨h80 _ hq, fun h => h80 _ (hq1 h)⟩
+  obtain ⟨-, -, -, th', rs', hrep'⟩ := next_rep dfa.nfa dfa.config.getMatchKind input anch k _ mat th rs
+    (SparseSets.new dfa.nfa.states.size) {} hN.hwf hN.hsz hN.hpre hN.hsum hN.hrev hN.hkind hv hno hN.hsa hanch hk hq'
+    hnew hnew rfl hrep
+  rw [next_scratch _ _ _ _ _ _ hN.hwf hN.hsz hS hnew hnew rfl, unitAt_eq _ _ hksz] at hrep'
+  obtain ⟨b, hb⟩ : ∃ b, input.haystack[k]! = b := ⟨_, rfl⟩
+  rw [hb] at hrep' hcl
+  have hab : dfa.nfa.ByteEquiv b b' :=
+    hN.hbyte b b' (byteClassesFromNfa_refines dfa.config dfa.nfa dfa.quitset b b'
+      (by rw [← hN.hdfa.2.2.2.1]; exact hcl.symm))
+  have heq := next_class dfa.nfa dfa.config.getMatchKind S b b' hN.hwf hN.hsum hN.hrev hS hab
+  have hTok : (dfa.getCachedState c j).Ok dfa.nfa := by
+    rw [hT]; exact next_ok _ _ _ _ hN.hwf hN.hsz hS
+  have hjm : j.isMatch = (succState dfa.nfa dfa.config.getMatchKind S (.u8 b)).isMatch := by
+    have h := Bool.eq_iff_iff.mpr hjok.2.2.1
+    rw [hT] at h
+    rw [h, heq.2.1]
+  have hpat : (succState dfa.nfa dfa.config.getMatchKind S (.u8 b)).isMatch = true →
+      dfa.matchPattern c j 0 = (succState dfa.nfa dfa.config.getMatchKind S (.u8 b)).matchPattern 0 := by
+    intro hm
+    unfold DFA.matchPattern
+    by_cases h1 : (dfa.patternLen == 1) = true
+    · simp only [h1, ↓reduceIte]
+      have hr' := hrep'.record
+      simp only [hm, ↓reduceIte] at hr'
+      rcases hr' with ⟨h, -⟩ | ⟨r, p, e, hme, -, hIM, -⟩
+      · exact absurd h (by simp)
+      · have hp : (succState dfa.nfa dfa.config.getMatchKind S (.u8 b)).matchPattern 0 = p := by
+          exact congrArg HalfMatch.pattern (Option.some.inj hme)
+        simp only [NFA.InputMatch, hno] at hIM
+        have := hN.hpid _ _ _ _ _ hIM.2.2
+        rw [hp]
+        exact (pid_zero p (by have := beq_iff_eq.mp h1; omega)).symm
+    · have h1' : (dfa.patternLen == 1) = false := by simpa using h1
+      simp only [h1', Bool.false_eq_true, ↓reduceIte]
+      rw [hT]
+      obtain ⟨hm1, hP1⟩ := succ_match dfa.nfa dfa.config.getMatchKind S (.u8 b) hN.hwf hN.hsz hN.hkind hS
+      obtain ⟨-, hP2⟩ := succ_match dfa.nfa dfa.config.getMatchKind S (.u8 b') hN.hwf hN.hsz hN.hkind hS
+      have hrc : recomp dfa.nfa S (.u8 b) = recomp dfa.nfa S (.u8 b') :=
+        recomp_congr dfa.nfa S S (.u8 b) (.u8 b') hN.hsum hS rfl rfl (fun _ => ⟨rfl, rfl, fun _ _ => rfl⟩)
+          (Or.inr ⟨b, b', rfl, rfl, hab⟩)
+      rw [hm1] at hm
+      obtain ⟨m, hmf⟩ := Option.isSome_iff_exists.mp hm
+      have hms := List.find?_some hmf
+      obtain ⟨pid, hpid⟩ : ∃ pid, dfa.nfa.state m = .match pid := by
+        revert hms
+        simp only [NFA.isMatchState]
+        cases dfa.nfa.state m <;> simp
+      rw [hP1 m pid hmf hpid, hP2 m pid (hrc ▸ hmf) hpid]
+  have hr := rep_equiv dfa.nfa input anch (k + 1) _ _ _ th' rs' hN.hsum hN.hrev hTok (by rw [hT]; exact heq) hrep'
+  refine ⟨th', rs', ?_⟩
+  rw [hjm]
+  by_cases hm : (succState dfa.nfa dfa.config.getMatchKind S (.u8 b)).isMatch = true
+  · simp only [hm, ↓reduceIte, hpat hm] at hr ⊢; exact hr
+  · simp only [hm] at hr ⊢; exact hr
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.step_rep' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms step_rep
+
+theorem ustart_nomatch (nfa : NFA) (S : State) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT)
+    (hS : ∃ st, S = startState0 nfa nfa.startUnanchored st) : S.isMatch = false := by
+  obtain ⟨st, rfl⟩ := hS
+  have hnw := (sparseSet_new_wf nfa.states.size hsz).1
+  have := startBuilder_spec nfa nfa.startUnanchored st {} (SparseSet.new nfa.states.size) hwf hsz hnw rfl hwf.unanchored_lt
+  rw [← this.2.2.2.2]; exact this.2.2.2.1
+
+end Leangrep.RegexAutomata.Hybrid

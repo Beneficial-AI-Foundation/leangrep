@@ -3193,7 +3193,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-67.
+the answer.` Numbering continues from Q-69.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -3223,6 +3223,8 @@ the answer.` Numbering continues from Q-67.
 - **Q-64 (PR-49; PLAN.md P20.17g).** `Cache.new_ok` is printed with no bound on the NFA's size, and `SparseSet.resize` panics above `StateID.LIMIT`: may it take `(hsz : dfa.nfa.states.size ≤ StateID.LIMIT)` after `hdfa` (option A, recommended; P20.17o and P20.18 have it)? P20.17g2's `Cache.new_ok` waits.
 - **Q-65 (PR-50; PLAN.md P20.17g).** `Cache.Ok` admits a state saver holding `State.dead`, so `Lazy.tryClearCache_spec` is false as printed: may `Cache.Ok` get the field `rows_ne_dead` (no row past the three sentinels holds `State.dead`) and `saver_ok` a second conjunct `st ≠ State.dead` (option A, recommended), or only the saver conjunct (B), or may `dead_mapped` be weakened (C)? P20.17g2 waits.
 - **Q-66 (PR-51; PLAN.md P20.17g, P20.17i).** `Cache.Ok`'s `trans_ok` admits an end-of-input successor in a byte class, so `trans_res` and `nextState_spec` are not provable: may its third disjunct get the clause `(∀ s, u = .eoi s → s.toNat = dfa.classes.alphabetLen - 1)` (option A, recommended; `cacheOkB` already has it, `Lazy.cacheNextState_spec` gets a binder for it, nothing in the port), or another form (B)?
+- **Q-67 (PR-52; PLAN.md P20.17i).** `compile_matchPids` is printed for every compiler and HIR (the same question as Q-63): may it get the binders `hwf` and `hrevc` after `hirs` (option A, recommended, as `compile_size`; P20.18 already has both), or `hpre` as well (A': five lines, but P20.18 gains a binder), or stay as printed (B: a new invariant over every compiler function)? Answer it as Q-63.
+- **Q-68 (PR-53; PLAN.md P20.17i).** `step_nostart` is false as printed for an always-anchored NFA that is not compiled (`FwdNfa` does not say no state after a byte is a start state): may `FwdInv.nostart`, `FwdMid.nostart` and `step_nostart`'s first conjunct take `anch = false →`, with the jump tasks and P20.18 gaining `anch = true → cfg.getPrefilter = none` (option A, recommended: as Rust's Core builds no prefilter for an always-anchored regex), or `FwdNfa` gains a structural field proved by a new A1 task (B), or the proof goes through useless threads (C)?
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
@@ -4943,3 +4945,49 @@ Until Q-65 is answered `tryClearCache_spec` and everything that uses a cache wit
 **Independent of PR-50 (Q-65)** (a different clause of a different field), but it touches the same definition: the session that applies both makes one edit of `Cache.Ok` (`cacheOkB`'s text is already right for this one).
 
 Until Q-66 is answered `trans_res` (P20.17i2) and `nextState_spec` (P20.17g2) wait. Found by session 392 (P20.17i).
+
+### PR-52 `compile_matchPids` (P20.17i) is stated for every compiler and HIR (2026-11-30, session 392, status: proposed, Q-67)
+
+**What is wrong.** As PR-47 for `compile_size` and PR-48 for `compile_prefixShape`: the statement is true (every match state's pattern is one `startPattern` assigned, below `hirs.size = nfa.patternLen`), but it is printed with only `hcomp : comp.compile hirs = .ok nfa`, for every `comp : Compiler` (reverse or forward, with or without the unanchored prefix) and every `hirs` (no `WF`), and no fact of block A1 that reaches a match state's pattern is stated that generally: `compileStarts_spec` (`hwf`, `hrevc`, `hpre`), `compile_ok_decomp` (`hrev`), `compile_spec` (`hwf`, `hrev`, `hpre`; its second conjunct `patternLen = hirs.size` and its fifth `AcceptsFrom nfa … nfa.startAnchored pid s e ↔ ∃ hp : pid.asUsize < hirs.size, …`), `compileStarts_G` and `c_G` (`hwf`, `hrevc`; the `Compiler.CLeaves` predicates `SizeW` and `PatW` are proved only under them). The PLAN text of P20.17i ("`build_spec`'s third conjunct and `Builder.Accepts`") uses `build_spec`, whose hypotheses (`Closed`, `GotoEnds`, `SparseSorted`, the sizes) come from `compileStarts_spec`. Same question as Q-63 (the same binders, the same consumer).
+
+**Evidence.** `.lake/p20/P20.17i/OptMP.lean`, `OptMP.out` (run with `lake env lean`: only `declaration uses sorry`, for option A's statement). Option A' is proved there in five lines from `Compiler.compile_spec`.
+
+**Options.**
+- **A (recommended unless it costs more than A'): add `hwf` and `hrevc` after `hirs`, as `compile_size` has them since A-49 and as PR-48's A.** The statement, typechecked (`OptMP.lean`, `compile_matchPids_A`):
+  ```lean
+  theorem compile_matchPids (comp : Nfa.Thompson.Compiler) (hirs : Array RegexSyntax.Hir)
+      (hwf : ∀ h ∈ hirs.toList, h.WF) (hrevc : comp.config.getReverse = false) (nfa : NFA)
+      (hcomp : comp.compile hirs = .ok nfa) :
+      ∀ (hay : ByteArray) (hs : Nat) (pid : PatternID) (s e : Nat),
+        NFA.AcceptsFrom nfa hay hs nfa.startAnchored pid s e → pid.asUsize < nfa.patternLen
+  ```
+  P20.18's `DFA.trySearchFwd_spec` has `hwfh` and `hrevc` (A-49), so no other statement changes; nothing in the port. The route without `hpre`: a `Compiler.CLeaves` predicate (like `PatW`) "every `.match pid` state of the builder has `pid.asUsize < startPatterns.size`" (leaves: `addMatch` takes the pid of `patternId`, which `startPattern` sets below the new size; `patch` and the other leaves keep match states), through `compileStarts_G` (so for `hpre = false` as well, which `compileStarts_spec` does not cover), then `compile_ok_decomp` for the builder and `startPatterns.size = hirs.size`; and for `build` that a `.match pid` NFA state comes from a builder `.match pid` state with `nfa.patternLen = b.patternLen` (a lemma over `Builder.build`'s first loop, like `build_good`), so that a path of `AcceptsFrom` ending at one has `pid` below `patternLen`. About one session.
+- **A': A and also `hpre : comp.config.getUnanchoredPrefix = true`** after `hrevc`: five lines from `compile_spec` (proved in `OptMP.lean`). P20.18's `DFA.trySearchFwd_spec` has `hwfh` and `hrevc` but not `hpre`, so it (and its callers) gains a binder; a caller that builds the NFA without the prefix gets no `hpid`.
+- **B: as printed.** A new invariant over every compiler function for any config and HIR (as PR-47's A: `c`, `cConcat`, `cRepetition`, `cAltIter`, `Utf8Compiler` with the reverse suffix cache, `LiteralTrie.compile`), more than one session, with the reverse loop's risk.
+
+Until Q-67 is answered P20.17i3 (`compile_matchPids`) waits; `FwdNfa.hpid` is a field the loop tasks take as a hypothesis, so none of them waits. Found by session 392 (P20.17i).
+
+### PR-53 `step_nostart` (P20.17i) is false for an always-anchored NFA that is not compiled: `FwdInv.nostart` cannot be kept (2026-11-30, session 392, status: proposed, Q-68)
+
+**What fails.** `step_nostart`'s first conjunct for `anch = true` (`dfa.nfa.isAlwaysStartAnchored`, `startAnchored = startUnanchored`): after a recorded match, with `j` no match state, `getCachedState c j` is not a `UStart` state. `step_nostart` takes `FwdNfa dfa` (not `hcomp`), and `FwdNfa` does not say that no state reached after a byte can equal the start state. Counterexample, by the coordinator (`.lake/p20/coord/NoStart.lean` and `.out`, run with `lake env lean`): a hand-built always-anchored NFA whose loop returns to the start state itself (0 `\A` → 1; 1 union(2, 3); 2 `a` → 4; 3 match 0; 4 `b` → 0; both starts 0) meets `FwdNfa`'s checkable fields (`nfaWfB`, `lookSummaryB`, `prefixLooksB`, `byteSummaryB`, `prefixShapeB`, one pattern, `StartsAnchored`: every path from 0 passes `\A` first). On `abab` with the real `nextState`: at k = 1, S = [4] holds `Rep` with the recorded empty match at 0, `j.isMatch = false`, and T = [0] is a `UStart` state (`uStartB` true; `Rep` at 2 holds). A compiled NFA gives every `\A` a fresh state, which is why my search finds nothing (`.lake/p20/P20.17i/Hunt.lean`, `Hunt.out`: 17 always-anchored patterns, every {a,b} haystack to length 6, 642 transitions each, 0 bad; `.lake/p20/P20.17/AdvH1.out`: 13,226 random cases, 4,725 always-anchored, 0 wrong). What the library gives and why it does not close the case: `.lake/p20/P20.17i/finding-nostart.md` (every other case of `step_nostart` is proved: `Work.lean`, kept as evidence).
+
+**What the loop uses `nostart` for.** A start-tagged ID means `mat = none`, so the prefilter's jump to the next candidate drops no live thread (P20.17m's `fwdAfter_spec`, P20.17k's `jump_*`). By grep, no proved theorem reads `FwdInv.nostart` or `FwdMid.nostart` (they are fields only, `Hybrid/Dfa.lean`).
+
+**Options.**
+- **A (recommended): as Rust's Core, which builds no prefilter for an always-anchored regex** (`reference/regex-automata-0.4.15/src/meta/strategy.rs` line 85, `let pre = if info.is_always_anchored_start() { None }`; `Leangrep/RegexAutomata/Meta/Strategy.lean` line 436, `strategyNew`): `FwdInv.nostart`, `FwdMid.nostart` and `step_nostart`'s first conjunct take `anch = false →` (as `noprefix` does). The changed definitions and statement, typechecked (`.lake/p20/P20.17i/OptNS.lean`, `OptNS.out`: only `declaration uses sorry`):
+  ```lean
+  -- FwdInv.nostart
+  nostart : input.Valid ∧ input.anchored = .no → anch = false → mat.isSome = true →
+    ¬ dfa.UStart (dfa.getCachedState c sid)
+  -- FwdMid.nostart
+  nostart : input.Valid ∧ input.anchored = .no → sid.isQuit = false → anch = false →
+    (sid.isMatch = true ∨ mat.isSome = true) → ¬ dfa.UStart (dfa.getCachedState c sid)
+  -- step_nostart's conclusion
+  (anch = false → (j.isMatch = true ∨ mat.isSome = true) → ¬ dfa.UStart (dfa.getCachedState c j)) ∧
+    (anch = false → (j.isMatch = true ∨ mat.isSome = true) → dfa.nfa.prefixState ∉ (dfa.getCachedState c j).decode.ids)
+  ```
+  The loop tasks that take the jump get `anch = true → dfa.config.getPrefilter = none` (through `FwdIn`: a field `hapre`), and P20.18's `DFA.trySearchFwd_spec` gains `(hapre : nfa.startAnchored = nfa.startUnanchored → cfg.getPrefilter = none)`, which P20.19 discharges from the Core's construction (it needs that the Core builds no prefilter when every HIR starts with `\A`, and that the NFA is always-anchored exactly then: `compileStarts_spec`'s unanchored-start disjunct or a new lemma; not checked). My proofs of the other cases stand under A.
+- **B: P20.18 unchanged:** `FwdNfa` gains a field for an always-anchored NFA, what a compiled NFA guarantees (no state after a byte is a start state after a match), proved from `hcomp` by a new A1-style task. Hard to state: it is a fact about the structure of the compiled start (the first `\A` look state is never re-entered, or re-entered only with a match thread), which no statement of block A1 says, and `FwdNfa` is a structure of facts about `dfa.nfa`, not of `hcomp`.
+- **C: P20.18 unchanged:** for `anch = true`, `nostart` becomes "a `UStart` state's threads are all useless" (`ustart_fresh`, `hsa`, k > `input.start`), and the jump gets new lemmas with a recorded match (P20.17k's printed statements change): several sessions.
+
+Until Q-68 is answered P20.17i4 (`step_nostart`) waits; so does everything that needs `nostart` for `anch = true`. Found by session 392 (P20.17i).

@@ -25858,6 +25858,7 @@ index 3f1d6d2..274a274 100644
 - Split from P20.17g in session 385 (Phase 13 rule 7). Depends on: P20.17g1 (its helpers), P20.17a to P20.17f, and the user's answers to Q-64 and Q-65.
 - Waits for the user's answer to Q-64 (PR-49): `Cache.new_ok` lacks `hsz`.
 - Waits for the user's answer to Q-65 (PR-50): `Cache.Ok` admits a saved dead state, so `tryClearCache_spec` is false as printed.
+- Also waits for the user's answer to Q-66 (PR-51): `nextState_spec` is not provable from `Cache.Ok` as defined.
 - **Statement**: the eight theorems of P20.17g's block, as printed there (`Cache.new_ok` and `Cache.Ok` are to be changed by the answers; the definitions are P20.17g's).
   ```lean-header
   namespace Leangrep.RegexAutomata.Hybrid
@@ -25996,7 +25997,7 @@ index 3f1d6d2..274a274 100644
 - **Evidence**: `.lake/p20/P20.17/` (session 334): `Stmts-p4.lean` and `Stmts-p4.out` (the statements of this task and its siblings P20.17h to P20.17o, each task in its own sub-namespace, typechecked: exit 0, 21 `declaration uses 'sorry'` warnings and no other; `blocks4/mk.py` extracts them), `AdvH.lean` and `AdvH.out` (the adversarial inputs, run with `lake env lean`), `AdvH0.lean`, `AdvH1.lean` and `AdvH1.out` (a search for a counterexample to `trySearchFwd_spec` itself: below), `runfirst-p4.txt` (the run first), `loop5.txt` and `loop6.txt` (the suite with the counts), `counts-p4.txt` and `floors-p4.txt`, `after.txt` (the suite at the end), `tests-p4.lean` (the checks as added to `Tests/RegexSpec.lean`), `defs-p4.lean` (the definitions as appended to the module).
 - Done when: the definitions compile (they do: session 334), `rep_post_dead` and `rep_post_some` compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass.
 
-### P20.17i `[ ]` A6: one transition: `nextState_dead`, `trans_res`, `step_rep` and `step_nostart`, and `compile_matchPids`
+### P20.17i `[~]` A6: one transition: `nextState_dead`, `trans_res`, `step_rep` and `step_nostart`, and `compile_matchPids`
 
 - Split from P20.17 in session 334. Depends on: P20.17h (the definitions), P20.17c (`next_rep`, `next_scratch`), P20.17f (`next_class`, `rep_equiv`, `next_ok`, `byteClassesFromNfa_refines`), P20.17g (`Cache.Ok`, `nextState_spec`, `IdOk`) and, for `compile_matchPids`, block A1 (P20.13p to P20.13t: it is a fact about `comp.compile hirs`, like P20.17d's).
 - Session 353: Q-57 answered by A-48 (PR-42 option A): `trans_res` stands as printed (the finding below is resolved).
@@ -26056,6 +26057,110 @@ index 3f1d6d2..274a274 100644
 - **Independent of Q-55** (PR-40): no statement here takes `hun`. The loop's proof goes through `Rep` and `NFA.PrefixShape`, whose threads are paths from `startAnchored` (`NFA.InputMatch` is stated with `startAnchored`), never through `startUnanchored`'s acceptance; every position a statement reads is a position of a valid input (`input.start ≤ k ≤ input.end ≤ hay.size`), where PR-40's options A and B agree with the printed form anyway. So these tasks hold under either answer, and P20.18's `hun` is not used by them.
 - **Evidence**: `.lake/p20/P20.17/` (session 334): `Stmts-p4.lean` and `Stmts-p4.out` (the statements of this task and its siblings P20.17h to P20.17o, each task in its own sub-namespace, typechecked: exit 0, 21 `declaration uses 'sorry'` warnings and no other; `blocks4/mk.py` extracts them), `AdvH.lean` and `AdvH.out` (the adversarial inputs, run with `lake env lean`), `AdvH0.lean`, `AdvH1.lean` and `AdvH1.out` (a search for a counterexample to `trySearchFwd_spec` itself: below), `runfirst-p4.txt` (the run first), `loop5.txt` and `loop6.txt` (the suite with the counts), `counts-p4.txt` and `floors-p4.txt`, `after.txt` (the suite at the end), `tests-p4.lean` (the checks as added to `Tests/RegexSpec.lean`), `defs-p4.lean` (the definitions as appended to the module).
 - Done when: the theorems above compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass. (`trans_res` waits for P20.17g's repair of `Cache.Ok` if the coordinator makes one; a proof of `step_rep` and `step_nostart` that takes `NextRes` as given does not.)
+- Session 392: split (Phase 13 rule 7) into P20.17i1 (`nextState_dead`, `step_rep`: done), P20.17i2 (`trans_res`: waits for Q-66), P20.17i3 (`compile_matchPids`: waits for Q-67) and P20.17i4 (`step_nostart`: waits for Q-68), below; P20.17i is done when all four are.
+
+### P20.17i1 `[x]` A6: `nextState_dead` and `step_rep` (split from P20.17i)
+
+- Split from P20.17i in session 392 (Phase 13 rule 7). Depends on: P20.17h (the definitions), P20.17c (`next_rep`, `next_scratch`), P20.17f (`next_class`, `rep_equiv`, `next_ok`, `byteClassesFromNfa_refines`, `byteClassesFromNfa_quit`). Takes `NextRes` as a hypothesis: it uses no theorem of P20.17g.
+- **Statement**: the two theorems of P20.17i's block, exactly as printed there, in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` (at its end, with the lean-header of P20.17i).
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Hybrid
+  open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+  open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkips)
+  open Leangrep.RegexAutomata.Util.Determinize
+  open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+  ```
+  ```lean
+  theorem nextState_dead (dfa : DFA) (c : Cache) (b : UInt8) (hdfa : dfa.Wf) (hc : Cache.Ok dfa c) :
+      (dfa.nextState dfa.deadId b).runOn c = (.ok dfa.deadId, c) := by
+    sorry
+
+  theorem step_rep (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid j : LazyStateID) (k : Nat)
+      (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.Valid) (hno : input.anchored = .no)
+      (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (hk : k < input.end)
+      (hinv : FwdInv dfa input anch c sid k mat)
+      (hnext : NextRes dfa c (dfa.getCachedState c sid) input.haystack[k]! j)
+      (hq : dfa.quitset.contains input.haystack[k]! = false)
+      (hq1 : k + 1 < input.haystack.size → dfa.quitset.contains input.haystack[k + 1]! = false) :
+      ∃ th rs, Rep dfa.nfa input anch (k + 1) (dfa.getCachedState c j)
+        (if j.isMatch then some (HalfMatch.new (dfa.matchPattern c j 0) k) else mat) th rs := by
+    sorry
+  ```
+- **How.** As P20.17i's *How* for `nextState_dead` and `step_rep`: the dead ID's row (`Cache.Ok.sentinels`, `deadId` untagged is `stride`, not unknown); `hinv.rep`, `NextRes`, `next_rep` with fresh scratch sets turned by `next_scratch` into `succState`, `rep_equiv` with `next_class` (`ByteEquiv` from `hbyte` and `byteClassesFromNfa_refines`), and the record: `isMatch` by `State.Equiv` and `IdOk`, the pattern for `patternLen = 1` by `hpid` through `Rep.record`, else by `succ_match` (`nextTail_state`'s `matchPattern 0` on the first match state of `recomp`, which both bytes of a class share by `recomp_congr`).
+- Done when: the two theorems compile with the printed statements (up to `:= by`) and axiom guards; `verify-printed.py PLAN.md P20.17i` on `Hybrid/Dfa.lean` finds them; `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs` still prints `11`; the four commands pass.
+- Session 392: done.
+
+### P20.17i2 `[ ]` A6: `trans_res` (split from P20.17i)
+
+- Split from P20.17i in session 392 (Phase 13 rule 7). Depends on: P20.17i1 (helpers), P20.17f (`byteClassesFromNfa_quit`), P20.17g's definitions (`Cache.Ok`, `Cache.IdOk`, `NextRes` of P20.17h).
+- Waits for the user's answer to Q-66 (PR-51): as `Cache.Ok` is defined, `trans_ok` admits an end-of-input successor in a byte class, so the statement is not provable.
+- **Statement**: `trans_res` of P20.17i's block, exactly as printed there.
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Hybrid
+  open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+  open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkips)
+  open Leangrep.RegexAutomata.Util.Determinize
+  open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+  ```
+  ```lean
+  theorem trans_res (dfa : DFA) (c : Cache) (sid : LazyStateID) (b : UInt8) (hdfa : dfa.Wf) (hc : Cache.Ok dfa c)
+      (hsid : Cache.IdOk dfa c sid ∧ 3 ≤ sid.asUsizeUntagged / dfa.stride)
+      (hk : (c.trans[sid.asUsizeUntagged + (dfa.classes.get b).toNat]!).isUnknown = false) :
+      NextRes dfa c (dfa.getCachedState c sid) b c.trans[sid.asUsizeUntagged + (dfa.classes.get b).toNat]! := by
+    sorry
+  ```
+- **How** (under option A of PR-51, `trans_ok`'s third disjunct with the clause `∀ s, u = .eoi s → s.toNat = dfa.classes.alphabetLen - 1`). Write `i = sid.asUsizeUntagged / stride` (`≥ 3`, `< states.size`; `sid.asUsizeUntagged = i * stride` from `IdOk`'s `% = 0`) and `cls = (classes.get b).toNat` (`cls + 1 < alphabetLen`: `DFA.Wf.facts`). `Cache.Ok.trans_ok i cls`: (1) the entry is unknown: against `hk`; (2) the entry is the quit ID of a class with a quit byte `b0`: `b` is a quit byte (`byteClassesFromNfa_quit`, `dfa.classes = byteClassesFromNfa …` from `Wf`), and the quit ID is `IdOk` (the sentinel row 2: `quitId_ok`, a helper of the session 392 work in `Work.lean`/`.lake/p20/P20.17i/Scratch.lean`: `quitId_untagged`, `quitId_flags`, `getCached_eq`, `stride_pos`); (3) the entry is not the quit ID, `IdOk`, and `succState` of `states[i]` on a unit `u` of class `cls` that is no quit byte: `u` is a byte `b'` (an `.eoi s` unit has `s.toNat = alphabetLen - 1 ≠ cls` under A), so `NextRes`: `IdOk`; a quit `b` gives the quit ID by `Cache.Ok.quit_ok` (so `isQuit`); a non-quit `b` gives `isQuit = false` (the case), `isUnknown = false` (`hk`) and `b'`. `getCachedState c sid = c.states[i]!` (`getCached_eq`).
+- Done when: `trans_res` compiles with the printed statement (up to `:= by`) and an axiom guard; `verify-printed.py PLAN.md P20.17i2` on `Hybrid/Dfa.lean` finds it; `PRIMARY_SPEC` count `11`; the four commands pass.
+
+### P20.17i3 `[ ]` A6: `compile_matchPids` (split from P20.17i)
+
+- Split from P20.17i in session 392 (Phase 13 rule 7). Depends on: block A1 (P20.13p to P20.13t: `compile_spec`, `compileStarts_G`, `build_spec`).
+- Waits for the user's answer to Q-67 (PR-52): `compile_matchPids` is printed for every compiler and HIR (no `hwf`, `hrevc`, `hpre`), and no fact of block A1 reaches it that generally.
+- **Statement**: `compile_matchPids` of P20.17i's block, exactly as printed there (to be changed by the answer to Q-67).
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Hybrid
+  open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+  open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkips)
+  open Leangrep.RegexAutomata.Util.Determinize
+  open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+  ```
+  ```lean
+  theorem compile_matchPids (comp : Nfa.Thompson.Compiler) (hirs : Array RegexSyntax.Hir) (nfa : NFA)
+      (hcomp : comp.compile hirs = .ok nfa) :
+      ∀ (hay : ByteArray) (hs : Nat) (pid : PatternID) (s e : Nat),
+        NFA.AcceptsFrom nfa hay hs nfa.startAnchored pid s e → pid.asUsize < nfa.patternLen := by
+    sorry
+  ```
+- **How.** Under A' (`hwf`, `hrevc`, `hpre` after `hirs`/`hrevc`): `Compiler.compile_spec` (second conjunct `nfa.patternLen = hirs.size`, fifth conjunct `AcceptsFrom nfa hay hs nfa.startAnchored pid s e ↔ ∃ hp : pid.asUsize < hirs.size, Matches …`): five lines (`.lake/p20/P20.17i/OptMP.lean`, `compile_matchPids_A'`). Under A (`hwf`, `hrevc`): a `Compiler.CLeaves` predicate (as `PatW`) "every `.match pid` state of the builder has `pid.asUsize < startPatterns.size`" through `compileStarts_G`, `compile_ok_decomp`, and a lemma that a `.match pid` NFA state of `Builder.build` comes from a builder `.match pid` state with `nfa.patternLen = b.patternLen` (as `build_good`): about one session. As printed (B): a new invariant over every compiler function, more than one session.
+- Done when: `compile_matchPids` compiles with the statement of the answer to Q-67 and an axiom guard; the four commands pass.
+
+### P20.17i4 `[ ]` A6: `step_nostart` (split from P20.17i)
+
+- Split from P20.17i in session 392 (Phase 13 rule 7). Depends on: P20.17i1 (`step_rep`, helpers), P20.17c (`Rep.noprefix`, `recomp_blocks`), P20.17e (`startBuilder_spec`), P20.17k1 (`ustart_prefix`).
+- Waits for the user's answer to Q-68 (PR-53): `step_nostart` is false as printed for an always-anchored NFA that is not compiled (`FwdNfa` does not say that no state after a byte equals the start state: `.lake/p20/coord/NoStart.lean`).
+- **Statement**: `step_nostart` of P20.17i's block, exactly as printed there (to be changed by the answer to Q-68: under option A its first conjunct takes `anch = false →`, as in `.lake/p20/P20.17i/OptNS.lean`).
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Hybrid
+  open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+  open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkips)
+  open Leangrep.RegexAutomata.Util.Determinize
+  open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+  ```
+  ```lean
+  theorem step_nostart (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid j : LazyStateID) (k : Nat)
+      (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.Valid) (hno : input.anchored = .no)
+      (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (hk : k < input.end)
+      (hinv : FwdInv dfa input anch c sid k mat)
+      (hnext : NextRes dfa c (dfa.getCachedState c sid) input.haystack[k]! j)
+      (hq : dfa.quitset.contains input.haystack[k]! = false)
+      (hq1 : k + 1 < input.haystack.size → dfa.quitset.contains input.haystack[k + 1]! = false) :
+      ((j.isMatch = true ∨ mat.isSome = true) → ¬ dfa.UStart (dfa.getCachedState c j)) ∧
+        (anch = false → (j.isMatch = true ∨ mat.isSome = true) →
+          dfa.nfa.prefixState ∉ (dfa.getCachedState c j).decode.ids) := by
+    sorry
+  ```
+- **How.** The cases proved in session 392 (`.lake/p20/P20.17i/Work.lean`, kept as evidence, one `sorry` marked `anch = true: open`; `ustart_nomatch` is a helper of it): `step_rep` gives `Rep` at `k + 1` for `T := getCachedState c j` with the record `mat'` (`mat'.isSome ↔ j.isMatch ∨ mat.isSome`); second conjunct: `Rep.noprefix` (`startAnchored ≠ startUnanchored` from `anch = false` and `hanch`) and `recomp_blocks` (`T.decode.ids ⊆ recomp nfa T u`); first conjunct: `j.isMatch` against `startBuilder_spec` (`isMatch = false`, `ustart_nomatch`); `anch = false` with `mat.isSome`: `ustart_prefix` against the second conjunct. Under A the `anch = true` case does not arise.
+- Done when: `step_nostart` compiles with the statement of the answer to Q-68 and an axiom guard; the four commands pass.
 
 ### P20.17j `[ ]` A6: the table walk: `scanFwd_spec`
 
@@ -26374,6 +26479,7 @@ index 3f1d6d2..274a274 100644
 
 ### P20.17m `[ ]` A6: `fwdAfter`: a tagged state is acted on: `fwdAfter_spec`
 
+- Session 392: PR-53: `nostart` fails for an always-anchored NFA that is not compiled; waits for Q-68.
 - Split from P20.17 in session 334. Depends on: P20.17h (`FwdMid`, `FwdLoopOk`, `FwdOut`), P20.17h's exits, P20.17k (`jump_none`, `jump_rep`, `ustart_prefix`), P20.17e (`startState_spec` through `Search.prefilterRestart`), P20.17g (`Cache.search_ok`, `startState_spec`, `Cache.Keeps`) and P20.17l (`eoiFwd_spec`: `fwdFinish`).
 - **What it says.** `fwdAfter` is the second half of `find_fwd_imp`'s loop body, on the state `sid` the transition at `k` gave and the record `mat` before it: a start state jumps to the prefilter's next candidate (or goes on), a match state records the match (the end `k`) and either stops (`earliest`) or goes on, the dead state ends the search, the quit state is an error, any other tag is the port's `unreachable` panic (the unknown ID: `FwdMid.id` excludes it); an untagged state goes on. The statement is by the measure: the loop's later positions are `FwdLoopOk` (the induction hypothesis `IH`: `fwdLoop` is right from every `k' > k`), and from `fwdAfter`'s own position the exits and the jump need the lemmas of P20.17h to P20.17l.
 - **Statement**, in `LeangrepProofs/RegexAutomata/Hybrid/Search.lean` (`Search` is `Leangrep.RegexAutomata.Hybrid.Search`; the module imports `LeangrepProofs.RegexAutomata.Hybrid.Dfa`):
