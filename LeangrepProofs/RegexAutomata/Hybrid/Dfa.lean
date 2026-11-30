@@ -1,8 +1,10 @@
+import Lean.Elab.Command
 import Leangrep.RegexAutomata.Hybrid.Dfa
 import Leangrep.RegexAutomata.Hybrid.Search
 import LeangrepProofs.RegexAutomata.Nfa.Thompson.Compiler
 import LeangrepProofs.RegexAutomata.Util.Determinize
 import LeangrepProofs.AhoCorasick.Nfa.Noncontiguous
+import LeangrepProofs.Memchr
 
 /-!
 # The lazy DFA's cache (PLAN.md P20.17d to P20.17g)
@@ -2255,5 +2257,594 @@ theorem buildFromNfa_wf (cfg : Config) (nfa : NFA) (dfa : DFA)
 /-- info: 'Leangrep.RegexAutomata.Hybrid.buildFromNfa_wf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms buildFromNfa_wf
+
+end Leangrep.RegexAutomata.Hybrid
+
+/-! ## P20.17k: the start-tagged state and the prefilter's jump (PLAN.md P20.17k, session 386)
+
+`prefilter_find_le`: whatever prefilter, a candidate does not start after the span's end. The kinds, one lemma each:
+`Memchr.memchr*` and `byteSetFind` return an index below the span's end (`memchr_eq_some_iff`), the memmem finder an
+index `r` with `r + needle.size ≤ stop` (`findSmall_le`, `findLarge_le`: induction on the loops of `TwoWay.find`, whose
+helpers are private: `memTW` is an alias for them), Rabin-Karp a match that starts at a scan position at most `stop`
+(`findFrom_le`, `findSkipFrom_le`), Aho-Corasick a match that ends where the scan is (`findFwdGo_le`). -/
+namespace Leangrep.RegexAutomata.Hybrid
+open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkips)
+open Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+open Leangrep.RegexSyntax.Hir (LookSet)
+open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+
+/- FRAGILE: this `run_cmd` reaches into the port's PRIVATE constants `findSmall`, `findLarge`, `smallStep`, `largeStep`,
+`smallStep_ge`, `largeStep_ge` and `matchRight_ge` of `Leangrep.Memchr.memmem.TwoWay` (`Leangrep/Memchr.lean`) by their mangled
+names (`_private.Leangrep.Memchr.0.…`) and gives them the aliases `memTW.*`. Why: `twoWay_find_le` needs an induction on the
+loops of `TwoWay.find`, and no public lemma about them exists (`Choice.find_memmem_exact` assumes `hTW` instead). Failure mode: a
+rename or a change of privacy in `Leangrep/Memchr.lean` turns the `memTW.*` names into a build error here, not a wrong proof. -/
+open Lean Elab Command in
+run_cmd do
+  let pfx := Name.mkNum (`_private.Leangrep.Memchr) 0
+  for n in [`findSmall, `findLarge, `smallStep, `largeStep, `smallStep_ge, `largeStep_ge, `matchRight_ge] do
+    modifyEnv fun env => addAlias env (`memTW ++ n) (pfx ++ `Leangrep.Memchr.memmem.TwoWay ++ n)
+
+open Leangrep.Memchr.memmem in
+theorem findSmall_le (self : TwoWay) (pre : Option Prefilter) (hay needle : ByteArray) (stop period : Nat) (r : Nat)
+    (hn : 0 < needle.size) (hp : 0 < period) :
+    ∀ (m pos shift : Nat) (ps : PrefilterState), stop + 1 - pos ≤ m →
+      memTW.findSmall self pre hay needle stop period pos shift ps hn hp = some r → r + needle.size ≤ stop := by
+  intro m
+  induction m with
+  | zero =>
+    intro pos shift ps hm h
+    rw [memTW.findSmall] at h
+    split at h
+    · omega
+    · cases h
+  | succ m ih =>
+    intro pos shift ps hm h
+    rw [memTW.findSmall] at h
+    by_cases hc : pos + needle.size ≤ stop
+    · rw [if_pos hc] at h
+      split at h
+      · cases h
+      · rename_i pos1 shift1 i ps1 hstep
+        obtain ⟨hp1, hci⟩ := memTW.smallStep_ge hstep
+        split at h
+        · cases h
+        · rename_i hgt
+          split at h
+          · exact ih _ _ _ (by omega) h
+          · have hi := memTW.matchRight_ge (hay := hay) (needle := needle) (pos := pos1) (i := i)
+            dsimp only at h
+            split at h
+            · exact ih _ _ _ (by omega) h
+            · split at h
+              · cases h; omega
+              · exact ih _ _ _ (by omega) h
+    · rw [if_neg hc] at h; cases h
+
+open Leangrep.Memchr.memmem in
+theorem findLarge_le (self : TwoWay) (pre : Option Prefilter) (hay needle : ByteArray) (stop shift : Nat) (r : Nat)
+    (hn : 0 < needle.size) (hs : 0 < shift) :
+    ∀ (m pos : Nat) (ps : PrefilterState), stop + 1 - pos ≤ m →
+      memTW.findLarge self pre hay needle stop shift pos ps hn hs = some r → r + needle.size ≤ stop := by
+  intro m
+  induction m with
+  | zero =>
+    intro pos ps hm h
+    rw [memTW.findLarge] at h
+    split at h
+    · omega
+    · cases h
+  | succ m ih =>
+    intro pos ps hm h
+    rw [memTW.findLarge] at h
+    by_cases hc : pos + needle.size ≤ stop
+    · rw [if_pos hc] at h
+      split at h
+      · cases h
+      · rename_i pos1 ps1 hstep
+        have hp1 := memTW.largeStep_ge hstep
+        split at h
+        · cases h
+        · rename_i hgt
+          split at h
+          · exact ih _ _ (by omega) h
+          · have hi := memTW.matchRight_ge (hay := hay) (needle := needle) (pos := pos1) (i := self.criticalPos)
+            dsimp only at h
+            split at h
+            · exact ih _ _ (by omega) h
+            · split at h
+              · cases h; omega
+              · exact ih _ _ (by omega) h
+    · rw [if_neg hc] at h; cases h
+
+open Leangrep.Memchr.memmem in
+theorem twoWay_find_le (tw : TwoWay) (pre : Option Prefilter) (hay needle : ByteArray) (start stop r : Nat)
+    (hss : start ≤ stop) (h : tw.find pre hay needle start stop = some r) : r ≤ stop := by
+  rw [TwoWay.find.eq_def] at h
+  split at h
+  · cases h; exact hss
+  · rename_i hn
+    have hn' : 0 < needle.size := Nat.pos_of_ne_zero hn
+    split at h
+    · split at h
+      · have := findSmall_le tw pre hay needle stop _ r hn' ‹_› _ _ _ _ (Nat.le_refl _) h
+        omega
+      · cases h
+    · split at h
+      · have := findLarge_le tw pre hay needle stop _ r hn' ‹_› _ _ _ (Nat.le_refl _) h
+        omega
+      · cases h
+
+theorem finder_find_le (f : Leangrep.Memchr.memmem.Finder) (hay : ByteArray) (start stop r : Nat)
+    (hsz : hay.size < USize.size) (h : f.find hay start stop = some r) : r ≤ min stop hay.size := by
+  unfold Leangrep.Memchr.memmem.Finder.find at h
+  dsimp only at h
+  have hcl : (Leangrep.Memchr.clamp hay start stop).1 ≤ (Leangrep.Memchr.clamp hay start stop).2 ∧
+      (Leangrep.Memchr.clamp hay start stop).2 = min stop hay.size := by
+    refine ⟨?_, ?_⟩ <;> simp only [Leangrep.Memchr.clamp] <;> omega
+  generalize Leangrep.Memchr.clamp hay start stop = cl at h hcl
+  obtain ⟨hcl1, hcl2⟩ := hcl
+  split at h
+  · cases h
+  · split at h
+    · cases h; omega
+    · rename_i _ b _
+      have := (Leangrep.Memchr.memchr_eq_some_iff b hay _ _ r hsz).mp h
+      have h2 : min cl.2 hay.size = cl.2 := by omega
+      rw [h2] at this
+      have := this.2.1
+      omega
+    · have := twoWay_find_le _ _ _ _ _ _ _ hcl1 h
+      omega
+
+theorem byteSetFind_le (set hay : ByteArray) (stop : Nat) :
+    ∀ (m start i : Nat), stop - start ≤ m → Leangrep.RegexAutomata.Util.Prefilter.Choice.byteSetFind set hay start stop = some i →
+      i < stop := by
+  intro m
+  induction m with
+  | zero =>
+    intro start i hm h
+    unfold Leangrep.RegexAutomata.Util.Prefilter.Choice.byteSetFind at h
+    rw [if_neg (by omega)] at h; cases h
+  | succ m ih =>
+    intro start i hm h
+    unfold Leangrep.RegexAutomata.Util.Prefilter.Choice.byteSetFind at h
+    by_cases hc : start < stop
+    · rw [if_pos hc] at h
+      split at h
+      · cases h; exact hc
+      · exact ih _ _ (by omega) h
+    · rw [if_neg hc] at h; cases h
+
+open Leangrep.AhoCorasick.Packed in
+theorem checkBucket_go_start (self : RabinKarp) (hash : UInt64) (hay : ByteArray) (pos stop : Nat)
+    (bucket : Array (UInt64 × Nat)) :
+    ∀ (n i : Nat) (m : Leangrep.AhoCorasick.Packed.Match), bucket.size - i ≤ n →
+      RabinKarp.checkBucket.go self hash hay pos stop bucket i = some m → m.start = pos := by
+  intro n
+  induction n with
+  | zero =>
+    intro i m hn h
+    rw [RabinKarp.checkBucket.go] at h
+    rw [dif_neg (by omega)] at h; cases h
+  | succ n ih =>
+    intro i m hn h
+    rw [RabinKarp.checkBucket.go] at h
+    by_cases hi : i < bucket.size
+    · rw [dif_pos hi] at h
+      dsimp only at h
+      split at h
+      · cases h; rfl
+      · exact ih _ _ (by omega) h
+    · rw [dif_neg hi] at h; cases h
+
+open Leangrep.AhoCorasick.Packed in
+theorem checkGroup_start (self : RabinKarp) (group : Array Nat) (hay : ByteArray) (pos stop : Nat) :
+    ∀ (n i : Nat) (m : Leangrep.AhoCorasick.Packed.Match), group.size - i ≤ n →
+      self.checkGroup group hay pos stop i = some m → m.start = pos := by
+  intro n
+  induction n with
+  | zero =>
+    intro i m hn h
+    rw [RabinKarp.checkGroup] at h
+    rw [dif_neg (by omega)] at h; cases h
+  | succ n ih =>
+    intro i m hn h
+    rw [RabinKarp.checkGroup] at h
+    by_cases hi : i < group.size
+    · rw [dif_pos hi] at h
+      dsimp only at h
+      split at h
+      · cases h; rfl
+      · exact ih _ _ (by omega) h
+    · rw [dif_neg hi] at h; cases h
+
+open Leangrep.AhoCorasick.Packed in
+theorem checkBucket_start (self : RabinKarp) (hash : UInt64) (hay : ByteArray) (pos stop : Nat)
+    (m : Leangrep.AhoCorasick.Packed.Match) (h : self.checkBucket hash hay pos stop = some m) : m.start = pos := by
+  unfold RabinKarp.checkBucket at h
+  exact checkBucket_go_start self _ hay pos stop _ _ 0 m (Nat.le_refl _) h
+
+open Leangrep.AhoCorasick.Packed in
+theorem candidate_start (self : RabinKarp) (s : RabinKarp.Skip) (hay : ByteArray) (pos stop : Nat) (b : UInt8)
+    (m : Leangrep.AhoCorasick.Packed.Match) (h : self.candidate s hay pos stop b = some m) : m.start = pos := by
+  unfold RabinKarp.candidate at h
+  split at h
+  · exact checkBucket_start self _ hay pos stop m h
+  · exact checkGroup_start self _ hay pos stop _ 0 m (Nat.le_refl _) h
+
+open Leangrep.AhoCorasick.Packed in
+theorem findFrom_le (self : RabinKarp) (hay : ByteArray) (stop : Nat) :
+    ∀ (n pos : Nat) (hash : UInt64) (m : Leangrep.AhoCorasick.Packed.Match), stop - pos ≤ n → pos ≤ stop →
+      self.findFrom hay stop pos hash = some m → m.start ≤ stop := by
+  intro n
+  induction n with
+  | zero =>
+    intro pos hash m hn hp h
+    rw [RabinKarp.findFrom] at h
+    rcases hcb : self.checkBucket hash hay pos stop with _ | m'
+    · rw [hcb] at h
+      dsimp only at h
+      split at h
+      · cases h
+      · rename_i hc; omega
+    · rw [hcb] at h
+      cases h
+      have := checkBucket_start self _ hay pos stop _ hcb
+      omega
+  | succ n ih =>
+    intro pos hash m hn hp h
+    rw [RabinKarp.findFrom] at h
+    rcases hcb : self.checkBucket hash hay pos stop with _ | m'
+    · rw [hcb] at h
+      dsimp only at h
+      split at h
+      · cases h
+      · exact ih _ _ _ (by omega) (by omega) h
+    · rw [hcb] at h
+      cases h
+      have := checkBucket_start self _ hay pos stop _ hcb
+      omega
+
+open Leangrep.AhoCorasick.Packed in
+theorem findSkipFrom_le (self : RabinKarp) (s : RabinKarp.Skip) (hay : ByteArray) (stop : Nat) (lim : USize)
+    (hl : lim.toNat ≤ hay.size) :
+    ∀ (n : Nat) (i : USize) (m : Leangrep.AhoCorasick.Packed.Match), lim.toNat - i.toNat ≤ n →
+      self.findSkipFrom s hay stop lim hl i = some m → ∃ j, j < lim.toNat ∧ m.start = j - s.k := by
+  intro n
+  induction n with
+  | zero =>
+    intro i m hn h
+    rw [RabinKarp.findSkipFrom] at h
+    split at h
+    · rename_i hj
+      have := USize.lt_iff_toNat_lt.mp hj.2
+      have := USize.le_iff_toNat_le.mp hj.1
+      omega
+    · cases h
+  | succ n ih =>
+    intro i m hn h
+    rw [RabinKarp.findSkipFrom] at h
+    split at h
+    · rename_i hj
+      have hjl := USize.lt_iff_toNat_lt.mp hj.2
+      have hij := USize.le_iff_toNat_le.mp hj.1
+      split at h
+      · rename_i m' hcd
+        cases h
+        exact ⟨_, hjl, candidate_start self s hay _ stop _ _ hcd⟩
+      · have := Leangrep.Proofs.toNat_succ_of_lt _ lim hj.2
+        exact ih _ _ (by omega) h
+    · cases h
+
+open Leangrep.AhoCorasick in
+theorem findFwdGo_le {A : Type} [Automaton A] (aut : A) (hay : ByteArray) (anchored : Bool) (start stop : Nat) :
+    ∀ (n pos sid : Nat) (mat : Option Leangrep.AhoCorasick.Packed.Match), stop - pos ≤ n →
+      (∀ m0, mat = some m0 → m0.start ≤ stop) →
+      ∀ m, findFwdGo aut hay anchored start stop pos sid mat = some m → m.start ≤ stop := by
+  intro n
+  induction n with
+  | zero =>
+    intro pos sid mat hn hmat m h
+    rw [findFwdGo] at h
+    rw [if_neg (by omega)] at h
+    exact hmat m h
+  | succ n ih =>
+    intro pos sid mat hn hmat m h
+    rw [findFwdGo] at h
+    by_cases hp : pos < stop
+    · rw [if_pos hp] at h
+      dsimp only at h
+      have hg : ∀ sid' : Nat, (getMatch aut sid' 0 (pos + 1)).start ≤ stop := by
+        intro sid'
+        simp only [getMatch]; omega
+      split at h
+      · split at h
+        · exact hmat m h
+        · split at h
+          · refine ih _ _ _ (by omega) ?_ m h
+            intro m0 hm0
+            split at hm0
+            · exact hmat m0 hm0
+            · cases hm0; exact hg _
+          · exact ih _ _ _ (by omega) hmat m h
+      · exact ih _ _ _ (by omega) hmat m h
+    · rw [if_neg hp] at h
+      exact hmat m h
+
+open Leangrep.AhoCorasick.Packed in
+theorem findAt_le (self : RabinKarp) (hay : ByteArray) (pos stop : Nat)
+    (m : Leangrep.AhoCorasick.Packed.Match) (h : self.findAt hay pos stop = some m) : m.start ≤ min stop hay.size := by
+  unfold RabinKarp.findAt at h
+  dsimp only at h
+  by_cases hc : pos + self.hashLen > min stop hay.size
+  · rw [if_pos hc] at h; cases h
+  · rw [if_neg hc] at h
+    exact findFrom_le self hay _ _ pos _ m (Nat.le_refl _) (by omega) h
+
+open Leangrep.AhoCorasick.Packed in
+theorem findAtSkip_le (self : RabinKarp) (s : RabinKarp.Skip) (hay : ByteArray) (pos stop : Nat)
+    (m : Leangrep.AhoCorasick.Packed.Match) (h : self.findAtSkip s hay pos stop = some m) :
+    m.start ≤ min stop hay.size := by
+  unfold RabinKarp.findAtSkip at h
+  by_cases hs : hay.size < USize.size
+  · rw [if_pos hs] at h
+    dsimp only at h
+    by_cases hc : pos + self.hashLen > min stop hay.size
+    · rw [if_pos hc] at h; cases h
+    · rw [if_neg hc] at h
+      by_cases hl : (min stop hay.size - self.hashLen + s.k + 1).toUSize.toNat ≤ hay.size
+      · rw [dif_pos hl] at h
+        obtain ⟨j, hj, hm⟩ := findSkipFrom_le self s hay _ _ hl _ _ m (Nat.le_refl _) h
+        have h1 : (min stop hay.size - self.hashLen + s.k + 1).toUSize.toNat ≤
+            min stop hay.size - self.hashLen + s.k + 1 := by
+          simp only [Nat.toUSize]; exact Nat.mod_le _ _
+        omega
+      · rw [dif_neg hl] at h
+        have := findAt_le self hay pos _ m h
+        omega
+  · rw [if_neg hs] at h
+    exact findAt_le self hay pos _ m h
+
+open Leangrep.AhoCorasick in
+theorem tryFindFwd_le {A : Type} [Automaton A] (aut : A) (hay : ByteArray) (anchored : Bool) (start stop : Nat)
+    (m : Leangrep.AhoCorasick.Packed.Match) (h : tryFindFwd aut hay anchored start stop = some m) :
+    m.start ≤ min stop hay.size := by
+  unfold tryFindFwd at h
+  dsimp only at h
+  by_cases hc : start > min stop hay.size
+  · rw [if_pos hc] at h; cases h
+  · rw [if_neg hc] at h
+    refine findFwdGo_le aut hay anchored start _ _ _ _ _ (Nat.le_refl _) ?_ m h
+    intro m0 hm0
+    split at hm0
+    · cases hm0; simp only [getMatch]; omega
+    · cases hm0
+
+theorem prefilter_find_le (p : Util.Prefilter) (hay : ByteArray) (span sp : Span) (hspan : span.end ≤ hay.size)
+    (hsz : hay.size < USize.size) (h : p.find hay span = some sp) : sp.start ≤ span.end := by
+    have hm : min span.end hay.size ≤ span.end := Nat.min_le_left _ _
+    unfold Util.Prefilter.find at h
+    unfold Util.Prefilter.Choice.find at h
+    split at h
+    · rename_i b1 hc
+      simp only [Option.map_eq_some_iff] at h
+      obtain ⟨i, hi, rfl⟩ := h
+      have := ((Leangrep.Memchr.memchr_eq_some_iff _ hay _ _ i hsz).mp hi).2.1
+      show i ≤ span.end
+      omega
+    · rename_i b1 b2 hc
+      simp only [Option.map_eq_some_iff] at h
+      obtain ⟨i, hi, rfl⟩ := h
+      have := ((Leangrep.Memchr.memchr2_eq_some_iff _ _ hay _ _ i hsz).mp hi).2.1
+      show i ≤ span.end
+      omega
+    · rename_i b1 b2 b3 hc
+      simp only [Option.map_eq_some_iff] at h
+      obtain ⟨i, hi, rfl⟩ := h
+      have := ((Leangrep.Memchr.memchr3_eq_some_iff _ _ _ hay _ _ i hsz).mp hi).2.1
+      show i ≤ span.end
+      omega
+    · rename_i finder hc
+      simp only [Option.map_eq_some_iff] at h
+      obtain ⟨i, hi, rfl⟩ := h
+      have := finder_find_le finder hay _ _ i hsz hi
+      show i ≤ span.end
+      omega
+    · rename_i set hc
+      simp only [Option.map_eq_some_iff] at h
+      obtain ⟨i, hi, rfl⟩ := h
+      have := byteSetFind_le set hay _ _ _ _ (Nat.le_refl _) hi
+      show i ≤ span.end
+      omega
+    · rename_i rk skip hc
+      simp only [Option.map_eq_some_iff] at h
+      obtain ⟨mm, hmm, rfl⟩ := h
+      show mm.start ≤ span.end
+      cases skip with
+      | none => 
+        dsimp only at hmm
+        have := findAt_le rk hay _ _ mm hmm
+        omega
+      | some s =>
+        dsimp only at hmm
+        have := findAtSkip_le rk s hay _ _ mm hmm
+        omega
+    · rename_i ac rk hc
+      simp only [Option.map_eq_some_iff] at h
+      obtain ⟨mm, hmm, rfl⟩ := h
+      show mm.start ≤ span.end
+      unfold Leangrep.AhoCorasick.AhoCorasick.find at hmm
+      split at hmm
+      · have := tryFindFwd_le _ hay _ _ _ mm hmm
+        omega
+      · have := tryFindFwd_le _ hay _ _ _ mm hmm
+        omega
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.prefilter_find_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms prefilter_find_le
+
+theorem ustart_prefix (nfa : NFA) (S : State) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT)
+    (hpre : nfa.PrefixShape) (hne : nfa.startAnchored ≠ nfa.startUnanchored)
+    (hS : ∃ st, S = startState0 nfa nfa.startUnanchored st) : nfa.prefixState ∈ S.decode.ids := by
+  obtain ⟨st, rfl⟩ := hS
+  have hnw := (sparseSet_new_wf nfa.states.size hsz).1
+  obtain ⟨new, hnew, hcl, hids, hLH, hpfx⟩ := startNew nfa st {} (Leangrep.RegexAutomata.Util.SparseSet.new nfa.states.size)
+    (setLookbehindFromStart nfa st StateBuilderEmpty.new.intoMatches) (startState0 nfa nfa.startUnanchored st) hwf hsz hpre
+    hnw rfl rfl rfl
+  obtain ⟨X0, hX0, -⟩ := hpfx hne
+  obtain ⟨-, hpst, -, -, -⟩ := hpre hne
+  rw [hids]
+  refine List.mem_filter.mpr ⟨by rw [hX0]; simp, ?_⟩
+  simp [NFA.isCaptureState, hpst]
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.ustart_prefix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms ustart_prefix
+
+
+/-- `startW` at any position `k` (a copy of its proof with `input.start` replaced by `k`: `LookOk` is the premise at `k`). -/
+theorem startWk (nfa : NFA) (input : Input) (k : Nat) (S : State) (new : List StateID) (LH : LookSet)
+    (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hsum : nfa.LookSummary) (hOk : S.Ok nfa)
+    (hlook : LookOk nfa input k S)
+    (hnew : ∀ r, r ∈ new ↔ nfa.EpsReachL LH (fun _ => False) nfa.startUnanchored r)
+    (hcl : ∀ x ∈ new, ∀ y, nfa.EpsStepL LH x y → y ∈ new)
+    (hids : S.decode.ids = new.filter (fun q => nfa.isCaptureState q = false))
+    (hLH : S.lookNeed.isEmpty = false → S.lookHave = LH) :
+    ∃ W : List StateID,
+      (∀ x, nfa.isCaptureState x = false → (x ∈ recomp nfa S (unitAt input.haystack k) ↔ x ∈ W)) ∧
+      (∀ x ∈ W, ∀ y, nfa.EpsStep input.haystack input.haystackStart k x y → y ∈ W) ∧
+      (∀ x ∈ W, nfa.EpsReach input.haystack input.haystackStart k (fun _ => False)
+        nfa.startUnanchored x) := by
+  obtain ⟨hnd, hlt, hsub, hcase⟩ := recomp_blocks nfa S (unitAt input.haystack k) hwf hsz hOk
+  obtain ⟨hidlt, hneed⟩ := Ok_facts nfa S hOk hsz
+  rcases hcase with ⟨he, hng'⟩ | ⟨hne1, hng2, hblk⟩
+  · have hag : ∀ x ∈ new, ∀ y, nfa.EpsStepL LH x y ↔
+        nfa.EpsStep input.haystack input.haystackStart k x y := by
+      intro x hx y
+      by_cases hlk : ∃ l n, nfa.state x = .look l n
+      · obtain ⟨l, n, hst⟩ := hlk
+        have hcx : nfa.isCaptureState x = false := by simp [NFA.isCaptureState, hst]
+        have hxids : x ∈ S.decode.ids := by
+          rw [hids]; exact List.mem_filter.mpr ⟨hx, by simpa using hcx⟩
+        have hN : S.lookNeed.contains l = true := (hneed l).mpr ⟨x, hxids, n, hst⟩
+        have hne : S.lookNeed.isEmpty = false := isEmpty_false_of_contains _ l hN
+        have hng : ((lookAfter nfa S (unitAt input.haystack k)).subtract S.lookHave
+            |>.intersect S.lookNeed).isEmpty = true := by
+          rcases hng' with h' | h'
+          · rw [hne] at h'; exact absurd h' (by simp)
+          · exact h'
+        have := epsStep_agree nfa input k S x y hOk hsz hsum hlook hxids hng
+        rw [hLH hne] at this
+        exact this
+      · exact epsStepL_nolook nfa input.haystack input.haystackStart k _ x y
+          (fun l n h => hlk ⟨l, n, h⟩)
+    refine ⟨new, ?_, ?_, ?_⟩
+    · intro x hx
+      rw [he, hids, List.mem_filter]
+      simp [hx]
+    · intro x hx y hxy
+      exact hcl x hx y ((hag x hx y).mpr hxy)
+    · intro x hx
+      exact epsReachL_toTrue nfa input.haystack input.haystackStart k LH new hcl
+        (fun a ha b hab => (hag a ha b).mp hab) ((hnew x).mp hx) ((hnew _).mpr (.refl _ (fun h => h)))
+  · have hlA : ∀ q l n, nfa.state q = .look l n →
+        ((lookAfter nfa S (unitAt input.haystack k)).contains l = true ↔
+          nfa.lookMatcher.matches l input.haystack k input.haystackStart = true) :=
+      fun q l n h => hlook hne1 l (hsum q l n h)
+    have hmono : ∀ l, LH.contains l = true →
+        (lookAfter nfa S (unitAt input.haystack k)).contains l = true := by
+      intro l hl
+      exact lookAfter_mono nfa S _ l (by rw [hLH hne1]; exact hl)
+    refine ⟨recomp nfa S (unitAt input.haystack k), fun x _ => Iff.rfl, ?_, ?_⟩
+    · intro x hx y hxy
+      exact hblk.closed (fun x hx => by simp at hx) x hx y
+        ((epsStepL_iff nfa input.haystack input.haystackStart k _ x y hlA).mpr hxy)
+    · intro x hx
+      rcases hblk.reach x hx with h | ⟨r, hr, hre⟩
+      · simp at h
+      · have hrn : r ∈ new := by
+          rw [hids] at hr; exact (List.mem_filter.mp hr).1
+        have h1 := epsReachL_mono' hmono ((hnew r).mp hrn)
+        exact (epsReachL_iff nfa input.haystack input.haystackStart k _ _ _ _ hlA).mp
+          (epsReachL_trans' h1 hre)
+
+theorem ustart_fresh (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S : State) (mat : Option HalfMatch)
+    (th : List (StateID × Nat)) (rs : Option Nat) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT)
+    (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary) (hrev : nfa.reverse = false) (hv : input.Valid)
+    (hno : input.anchored = .no) (hsa : nfa.StartsAnchored) (hanch : anch = nfa.isAlwaysStartAnchored)
+    (hrep : Rep nfa input anch k S mat th rs) (hS : ∃ st, S = startState0 nfa nfa.startUnanchored st) :
+    ∀ t ∈ th, NFA.Path nfa input.haystack input.haystackStart (nfa.startAnchored, k) (t.1, k) := by
+  obtain ⟨st, rfl⟩ := hS
+  have hnw := (sparseSet_new_wf nfa.states.size hsz).1
+  obtain ⟨new, hnew, hcl, hids, hLH, hpfx⟩ := startNew nfa st {} (Leangrep.RegexAutomata.Util.SparseSet.new nfa.states.size)
+    (setLookbehindFromStart nfa st StateBuilderEmpty.new.intoMatches) (startState0 nfa nfa.startUnanchored st) hwf hsz hpre
+    hnw rfl rfl rfl
+  obtain ⟨W, hWa, hWb, hWc⟩ := startWk nfa input k _ new _ hwf hsz hsum hrep.ok hrep.look hnew hcl hids hLH
+  intro t ht
+  have h1 : t.1 ∈ (recomp nfa (startState0 nfa nfa.startUnanchored st) (unitAt input.haystack k)).filter
+      (fun q => !nfa.isPrefixState q && !nfa.isCaptureState q) := by
+    rw [hrep.ids]; exact List.mem_map.mpr ⟨t, ht, rfl⟩
+  obtain ⟨hxr, hb⟩ := List.mem_filter.mp h1
+  have hnp : nfa.isPrefixState t.1 = false := by simp at hb; exact hb.1
+  have hcx : nfa.isCaptureState t.1 = false := by simp at hb; exact hb.2
+  have hreach := hWc t.1 ((hWa t.1 hcx).mp hxr)
+  by_cases hne : nfa.startAnchored = nfa.startUnanchored
+  · rw [hne]; exact hreach.toPath
+  · obtain ⟨hsu, hpst, hap, hpsu, hrest⟩ := hpre hne
+    have hpe : (nfa.state nfa.prefixState).isEpsilon = false := by rw [hpst]; rfl
+    have h1' := (isPrefixState_false_iff nfa t.1 hne).mp hnp
+    rcases prefix_closure_true nfa input.haystack input.haystackStart k _ _ _ _ t.1 hsu hpe hreach with h | h | h
+    · exact absurd h h1'.1
+    · exact absurd h h1'.2
+    · exact h.toPath
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.ustart_fresh' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms ustart_fresh
+
+theorem jump_none (nfa : NFA) (input : Input) (anch : Bool) (pre : Util.Prefilter) (p0 k : Nat) (S : State)
+    (th : List (StateID × Nat)) (rs : Option Nat) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT)
+    (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary) (hrev : nfa.reverse = false) (hv : input.Valid)
+    (hno : input.anchored = .no) (hsa : nfa.StartsAnchored) (hanch : anch = nfa.isAlwaysStartAnchored)
+    (hskip : PrefilterSkips pre input (nfa.Starts input)) (hp0 : input.start ≤ p0) (hpe : p0 ≤ input.end)
+    (hk : p0 ≤ k ∧ k ≤ p0 + 1) (hrep : Rep nfa input anch k S none th rs)
+    (hS : ∃ st, S = startState0 nfa nfa.startUnanchored st)
+    (hf : pre.find input.haystack ⟨p0, input.end⟩ = none) : FwdPost nfa input none := by
+  have hfresh := ustart_fresh nfa input anch k S none th rs hwf hsz hpre hsum hrev hv hno hsa hanch hrep hS
+  have hskip0 := hskip p0 hp0 hpe
+  rw [hf] at hskip0
+  dsimp only at hskip0
+  have hrs : rs = none := by
+    rcases hrep.record with ⟨-, h⟩ | ⟨r, p, e, h, -⟩
+    · exact h
+    · cases h
+  have hnone : ∀ pid s e, ¬ nfa.InputMatch input pid s e := by
+    intro pid s e hm
+    by_cases hs : p0 ≤ s
+    · exact hskip0 s hs ⟨pid, e, hm⟩
+    · have hanch' := NFA.anch_start hv hno hsa hanch hm
+      by_cases hek : e < k
+      · obtain ⟨r, hr, -⟩ := hrep.accounted pid s e hm hek
+        rw [hrs] at hr; cases hr
+      · obtain ⟨hs1, hend, hacc⟩ := hm
+        rw [hno] at hacc
+        obtain ⟨q, hq, p1, hu⟩ := match_cut nfa input pid s e k (by omega) (by omega) hend hacc
+        rcases hrep.covers s q hs1 (by omega) hanch' hq p1 hu with ⟨s', hmem, -⟩ | ⟨r, hr, -⟩
+        · obtain ⟨pid', e', he', m, hp, hm'⟩ := hu
+          have hacc' : NFA.AcceptsFrom nfa input.haystack input.haystackStart nfa.startAnchored pid' k e' :=
+            ⟨m, (hfresh (q, s') hmem).trans hp, hm'⟩
+          exact hskip0 k hk.1 ⟨pid', e', hrep.pos_range.1, he', by rw [hno]; exact hacc'⟩
+        · rw [hrs] at hr; cases hr
+  refine ⟨fun _ => by simpa [NFA.HalfSpec] using hnone, ?_⟩
+  simp only [Option.isSome_none, Bool.false_eq_true, false_iff]
+  rintro ⟨pid, s, e, h⟩
+  exact hnone pid s e h
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.jump_none' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms jump_none
 
 end Leangrep.RegexAutomata.Hybrid
