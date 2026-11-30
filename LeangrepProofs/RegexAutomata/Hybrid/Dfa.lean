@@ -3000,3 +3000,169 @@ theorem startRep (nfa : NFA) (input : Input) (anch : Bool) (k2 : Nat) (st : Star
 #print axioms startRep
 
 end Leangrep.RegexAutomata.Hybrid
+
+/-! ## P20.17k2b1 (session 388): `epsilonClosure_agree`: the closure under two look sets that agree on the look states met -/
+
+namespace Leangrep.RegexAutomata.Hybrid
+open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkips)
+open Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+open Leangrep.RegexSyntax.Hir (LookSet)
+open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+
+theorem ecIn_agree (nfa : NFA) (L L' : LookSet) (s : Stack × SparseSet × StateID)
+    (h : ∀ l n, nfa.state s.2.2 = .look l n → L.contains l = L'.contains l) : ecIn nfa L s = ecIn nfa L' s := by
+  cases hst : nfa.state s.2.2 with
+  | look l n => have := h l n hst; simp only [ecIn, hst, this]
+  | _ => simp [ecIn, hst]
+
+theorem ecIn_prL (nfa : NFA) (L : LookSet) (Pr : StateID → Prop)
+    (hcl : ∀ x y, Pr x → nfa.EpsStepL L x y → Pr y) (s : Stack × SparseSet × StateID)
+    (h : InvP Pr s) :
+    match ecIn nfa L s with | .done a => InvP Pr a | .yield a => InvP Pr a := by
+  obtain ⟨hid, hit⟩ := h
+  have step : ∀ y, nfa.EpsStepL L s.2.2 y → Pr y := fun y hy => hcl _ _ hid hy
+  by_cases hc : (!(s.2.1.insert s.2.2).2) = true
+  · simp only [ecIn, hc, ite_true]; exact ⟨hid, hit⟩
+  · have hc' : (!(s.2.1.insert s.2.2).2) = false := by simpa using hc
+    cases hst : nfa.state s.2.2 with
+    | look l n =>
+      cases hl : L.contains l
+      · simp [ecIn, hc', hst, hl]; exact ⟨hid, hit⟩
+      · simp only [ecIn, hc', Bool.false_eq_true, ite_false, hst, hl, Bool.not_true]
+        refine ⟨step n ?_, hit⟩
+        unfold NFA.EpsStepL; rw [hst]; exact ⟨hl, rfl⟩
+    | byteRange t | sparse t | fail | «match» p => simp only [ecIn, hc', Bool.false_eq_true, ite_false, hst]; exact ⟨hid, hit⟩
+    | capture nx p g sl =>
+      simp only [ecIn, hc', Bool.false_eq_true, ite_false, hst]
+      refine ⟨step nx ?_, hit⟩
+      unfold NFA.EpsStepL; rw [hst]
+    | binaryUnion a b =>
+      simp only [ecIn, hc', Bool.false_eq_true, ite_false, hst]
+      refine ⟨step a ?_, ?_⟩
+      · unfold NFA.EpsStepL; rw [hst]; exact Or.inl rfl
+      · intro x hx
+        rw [Stack.push_items] at hx
+        rcases Array.mem_push.mp hx with hx | rfl
+        · exact hit x hx
+        · exact step _ (by unfold NFA.EpsStepL; rw [hst]; exact Or.inr rfl)
+    | union alts =>
+      cases h0 : alts[0]? with
+      | none => simp only [ecIn, hc', Bool.false_eq_true, ite_false, hst, h0]; exact ⟨hid, hit⟩
+      | some first =>
+        simp only [ecIn, hc', Bool.false_eq_true, ite_false, hst, h0]
+        have hmem : ∀ y ∈ alts, Pr y := fun y hy => step y (by
+          unfold NFA.EpsStepL; rw [hst]; exact Array.mem_toList_iff.mpr hy)
+        refine ⟨hmem first (Array.mem_of_getElem? h0), ?_⟩
+        intro x hx
+        rw [Stack.extend_items] at hx
+        rcases Array.mem_append.mp hx with hx | hx
+        · exact hit x hx
+        · have : x ∈ alts.extract 1 := by simpa using hx
+          rcases Array.mem_iff_getElem.mp this with ⟨i, hi, rfl⟩
+          simp only [Array.getElem_extract]
+          exact hmem _ (Array.getElem_mem _)
+
+theorem ecInner_agree (nfa : NFA) (L L' : LookSet) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT)
+    (Pr : StateID → Prop) (hcl : ∀ x y, Pr x → nfa.EpsStepL L x y → Pr y)
+    (hag : ∀ x l n, Pr x → nfa.state x = .look l n → L.contains l = L'.contains l)
+    (st0 : Stack × SparseSet × StateID) (h0 : CongRel nfa.states.size st0 st0) (hp : InvP Pr st0) :
+    ecInner nfa L st0 = ecInner nfa L' st0 ∧ CongRel nfa.states.size (ecInner nfa L st0) (ecInner nfa L st0) ∧
+      InvP Pr (ecInner nfa L st0) := by
+  have := loop_eq2 (fun s' s : Stack × SparseSet × StateID => nfa.states.size - s'.2.1.len < nfa.states.size - s.2.1.len)
+    (InvImage.wf (fun s : Stack × SparseSet × StateID => nfa.states.size - s.2.1.len) Nat.lt_wfRel.wf)
+    (fun s => CongRel nfa.states.size s s ∧ InvP Pr s)
+    (fun _ s => ecIn nfa L s) (fun _ s => ecIn nfa L' s) ?_ st0 ⟨h0, hp⟩
+  · exact ⟨this.1, this.2.1, this.2.2⟩
+  rintro s ⟨hc, hip⟩
+  refine ⟨ecIn_agree nfa L L' s (fun l n hst => hag _ l n hip.1 hst), ?_⟩
+  have hpr := ecIn_prL nfa L Pr hcl s hip
+  have hlenle := hc.wf.2.2.1
+  rcases ecIn_congr nfa L hwf hsz s s hc with ⟨a, b, h1, h2, hab, _⟩ | ⟨a, b, h1, h2, hab, hlen⟩
+  · rw [h1] at hpr ⊢
+    rw [h1] at h2; cases h2
+    exact ⟨hab, hpr⟩
+  · rw [h1] at hpr ⊢
+    rw [h1] at h2; cases h2
+    have := hab.wf.2.2.1
+    exact ⟨⟨hab, hpr⟩, by omega⟩
+
+theorem ecOut_agree (nfa : NFA) (L L' : LookSet) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT)
+    (Pr : StateID → Prop) (hcl : ∀ x y, Pr x → nfa.EpsStepL L x y → Pr y)
+    (hag : ∀ x l n, Pr x → nfa.state x = .look l n → L.contains l = L'.contains l)
+    (s : Stack × SparseSet) (hc : CongRelO nfa.states.size s s) (hp : ∀ x ∈ s.1.items, Pr x) :
+    ecOut nfa L s = ecOut nfa L' s ∧
+      match ecOut nfa L s with
+      | .done a => CongRelO nfa.states.size a a ∧ ∀ x ∈ a.1.items, Pr x
+      | .yield a => (CongRelO nfa.states.size a a ∧ ∀ x ∈ a.1.items, Pr x) ∧
+          Prod.Lex (· < ·) (· < ·) (nfa.states.size - a.2.len, a.1.items.size)
+            (nfa.states.size - s.2.len, s.1.items.size) := by
+  obtain ⟨stk, set⟩ := s
+  obtain ⟨hit, hlt, hw, hw', hm⟩ := hc
+  dsimp only at hit hlt hw hw' hm hp ⊢
+  by_cases hh : stk.items.size > 0
+  · have hc0 : CongRel nfa.states.size (stk.pop, set, stk.items[stk.items.size - 1])
+        (stk.pop, set, stk.items[stk.items.size - 1]) :=
+      ⟨rfl, fun x hx => hlt x (mem_of_mem_pop' _ x hx), hw, hw, rfl, rfl, hlt _ (Array.getElem_mem _)⟩
+    have hp0 : InvP Pr (stk.pop, set, stk.items[stk.items.size - 1]) :=
+      ⟨hp _ (Array.getElem_mem _), fun x hx => hp x (mem_of_mem_pop' _ x hx)⟩
+    obtain ⟨he, hr, hip⟩ := ecInner_agree nfa L L' hwf hsz Pr hcl hag _ hc0 hp0
+    have e1 : ecOut nfa L (stk, set) = .yield ((ecInner nfa L (stk.pop, set, stk.items[stk.items.size - 1])).1,
+        (ecInner nfa L (stk.pop, set, stk.items[stk.items.size - 1])).2.1) := by simp [ecOut, hh]
+    have e2 : ecOut nfa L' (stk, set) = .yield ((ecInner nfa L' (stk.pop, set, stk.items[stk.items.size - 1])).1,
+        (ecInner nfa L' (stk.pop, set, stk.items[stk.items.size - 1])).2.1) := by simp [ecOut, hh]
+    refine ⟨by rw [e1, e2, he], ?_⟩
+    rw [e1]
+    obtain ⟨hit', hlt', hw1, hw2, hm', _, _⟩ := hr
+    refine ⟨⟨⟨hit', hlt', hw1, hw1, rfl⟩, hip.2⟩, ?_⟩
+    rcases ecOut_congr nfa L hwf hsz (stk, set) (stk, set) ⟨hit, hlt, hw, hw', hm⟩ with
+      ⟨a, b, h1, h2, hab⟩ | ⟨a, b, h1, h2, hab, hlex⟩
+    · rw [e1] at h1; cases h1
+    · rw [e1] at h1; cases h1; exact hlex
+  · have e1 : ecOut nfa L (stk, set) = .done (stk, set) := by simp [ecOut, hh]
+    have e2 : ecOut nfa L' (stk, set) = .done (stk, set) := by simp [ecOut, hh]
+    refine ⟨by rw [e1, e2], ?_⟩
+    rw [e1]
+    exact ⟨⟨hit, hlt, hw, hw', hm⟩, hp⟩
+
+/-- `epsilonClosure` under two look sets that agree on the look states of a set `Pr` that holds of `sid` and is closed
+under the first set's steps: the same set and stack (so the same members in the same order). -/
+theorem epsilonClosure_agree (nfa : NFA) (L L' : LookSet) (stack : Stack) (set : SparseSet) (sid : StateID)
+    (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hset : set.Wf nfa.states.size)
+    (hstack : stack.items = #[]) (hsid : sid.asUsize < nfa.states.size) (Pr : StateID → Prop) (hs : Pr sid)
+    (hcl : ∀ x y, Pr x → nfa.EpsStepL L x y → Pr y)
+    (hag : ∀ x l n, Pr x → nfa.state x = .look l n → L.contains l = L'.contains l) :
+    epsilonClosure nfa sid L stack set = epsilonClosure nfa sid L' stack set := by
+  rw [epsilonClosure_eq, epsilonClosure_eq]
+  by_cases he : (!(nfa.state sid).isEpsilon) = true
+  · simp only [he, ite_true]
+  · simp only [he]
+    have := loop_eq2 (fun s' s : Stack × SparseSet => Prod.Lex (· < ·) (· < ·) (nfa.states.size - s'.2.len, s'.1.items.size)
+        (nfa.states.size - s.2.len, s.1.items.size))
+      (InvImage.wf (fun s : Stack × SparseSet => (nfa.states.size - s.2.len, s.1.items.size))
+        (Prod.lex Nat.lt_wfRel Nat.lt_wfRel).wf)
+      (fun s => CongRelO nfa.states.size s s ∧ ∀ x ∈ s.1.items, Pr x)
+      (fun _ s => ecOut nfa L s) (fun _ s => ecOut nfa L' s) ?_ (stack.push sid, set)
+      ⟨⟨by simp [Stack.push_items, hstack],
+        fun x hx => by
+          simp only [Stack.push_items, hstack] at hx
+          have : x = sid := by simpa using hx
+          subst this; exact hsid,
+        hset, hset, rfl⟩,
+        fun x hx => by
+          simp only [Stack.push_items, hstack] at hx
+          have : x = sid := by simpa using hx
+          subst this; exact hs⟩
+    · exact this.1
+    rintro s ⟨hc, hp⟩
+    obtain ⟨he, hm⟩ := ecOut_agree nfa L L' hwf hsz Pr hcl hag s hc hp
+    refine ⟨he, ?_⟩
+    revert hm
+    cases ecOut nfa L s <;> exact id
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.epsilonClosure_agree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms epsilonClosure_agree
+
+end Leangrep.RegexAutomata.Hybrid
