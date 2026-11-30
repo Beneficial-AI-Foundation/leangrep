@@ -25528,7 +25528,7 @@ index 3f1d6d2..274a274 100644
 - Done when: the two compile with P20.17d's statements as Q-63 settles them and axiom guards; the four commands pass; then P20.17d's marker becomes `[x]`.
 - Session 397: split (Phase 13 rule 7) into P20.17d2a to P20.17d2d (below): the route needs builder facts block A1 does not export (the prefix's three builder states, the alternation's closure invariant, `compileStarts` without `hpre`); P20.17d2 is done when all four are. Evidence: `.lake/p20/P20.17d2/Ev1.lean`, `Ev1.out` (the builder states before `build`) and `StmtsSplit.lean`, `StmtsSplit.out` (the helper statements typechecked). Cut once more now: P20.17d2b is P20.17d2b1 and P20.17d2b2.
 
-### P20.17d2a `[ ]` A6: `compileStarts` for any `hpre`: `compileStarts_decompAny`, `compileStarts_closedAny`, `build_noPrefix` (split from P20.17d2)
+### P20.17d2a `[x]` A6: `compileStarts` for any `hpre`: `compileStarts_decompAny`, `compileStarts_closedAny`, `build_noPrefix` (split from P20.17d2)
 
 - Split from P20.17d2 in session 397 (Phase 13 rule 7). Depends on: block A1 (`compileStarts_decomp`, `compileStarts_spec`, `prefix_bundle`, `cAltIter_acceptingS`, `Builder.build_shape`, all in `Compiler.lean` and `Builder.lean`, which do not change). The facts of P20.17d2's `hpre = false` branch (PR-48 option A): `compileStarts_decomp` and `compileStarts_spec` take `hpre : comp.config.getUnanchoredPrefix = true`, but `Builder.build_shape` needs `Closed` and `GotoEnds` of the builder for every configuration, and with `getUnanchoredPrefix = false` the prefix is `cEmpty` (`anchored := !getUnanchoredPrefix || allAnchored`), so the unanchored start is an `empty` state leading to the anchored start and `build` gives both the same NFA state.
 - **Statement**, at the end of `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` (the module's own `Builder` is `Hybrid.Builder`, hence `Nfa.Thompson.Builder`):
@@ -25573,6 +25573,7 @@ index 3f1d6d2..274a274 100644
 - **Adversarial inputs**: none: builder invariants. (The case that matters is `getUnanchoredPrefix = false` with a pattern that is not anchored: `Ev1.out`, last block: state 0 is `empty 1` and the NFA's two starts are one state.)
 - **Evidence**: `.lake/p20/P20.17d2/` (session 397): `Ev1.lean` and `Ev1.out` (the builder states `compileStarts` leaves before `build`, for `a`, `^a`, `a|b`, `a|b|c`, no pattern, and `a` without the prefix), `StmtsSplit.lean` and `StmtsSplit.out` (the statements of P20.17d2a to P20.17d2d typechecked on `import LeangrepProofs`: exit 0, only `declaration uses 'sorry'`, one per theorem), `runfirst.txt`.
 - Done when: the three theorems compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass. Nothing under `Leangrep/`, `Tests/`, `Compiler.lean` or `Builder.lean` changes.
+- Session 398: done.
 
 ### P20.17d2b1 `[ ]` A6: the builder states of the unanchored prefix: `compileStarts_prefixStates` (split from P20.17d2)
 

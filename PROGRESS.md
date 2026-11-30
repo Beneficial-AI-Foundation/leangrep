@@ -21488,3 +21488,21 @@ P20.17d's marker stays `[~]`: it becomes `[x]` with P20.17d2's, when all of them
 **Evidence:** `.lake/p20/P20.17d2/` (`Ev1.lean`, `Ev1.out`, `StmtsSplit.lean`, `StmtsSplit.out`, `StmtsFromPlan.lean`, `ask1.md`, `runfirst.txt`). Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17d2a, then P20.17d2b1 and P20.17d2b2, P20.17d2c, P20.17d2d (P20.17i2 and the other tasks PLAN.md's rule picks are independent of them).
+
+## Session 398: 2026-11-30: P20.17d2a: `compileStarts` for any `hpre`
+
+Started from `2531871bb8314513e09a739f17c7b13b4dfda95d`. A worker of the Phase 20 run (worktree `phase20`, branch `semaraugusto/phase20`).
+
+**Theorems proved** (module `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, at its end, in a new `namespace Leangrep.RegexAutomata.Hybrid` block with the task's header plus `open Leangrep.RegexAutomata (PatternID)` and `open Leangrep.RegexAutomata.Util.Alphabet Leangrep.RegexAutomata.Util.Look Leangrep.RegexSyntax.Hir`), statements exactly as P20.17d2a prints them, each with an axiom guard (`[propext, Classical.choice, Quot.sound]`):
+- `compileStarts_decompAny`: `compileStarts_decomp`'s proof with `hpre` left alone: the condition `!getUnanchoredPrefix || allAnchored` is generalised to a `Bool` `c` (`simp` had floated the `bind` into the `if`) and `cases c`.
+- `compileStarts_closedAny`: `compileStarts_spec`'s proof, copied, for its first five conjuncts (`hitS`, `cAltIter_acceptingS`, `hagr`, `hagP`, `hclP`, `hclosed`, `hXpath`, the `GotoEnds` bullet through `GotoEndsIn.lift` and `liftX`, `SparseSorted`) with `compileStarts_decompAny` for the decomposition; the sixth conjunct is `prefix_bundle`'s last disjunct: `anch = true` gives `states[u]? = some (.empty a)` as in `compileStarts_spec`'s first branch, `anch = false` contradicts `hanch.2 (Or.inl hpre)`.
+- `build_noPrefix`: `Builder.build_shape` with `compileStarts_closedAny` for `Closed` and `GotoEnds`, `compileStarts_size` for the size, and `hgo` at `u` (`empty a` has `goto = some a`): `rm[u]! = rm[a]!`.
+**Helper lemmas:** none (the proofs are inline; no helper added). **Port definitions changed:** none. **lean-regex:** none: the task names no lean-regex file. Name note: `cAltIter_acceptingS` is `Compiler.Compiler.cAltIter_acceptingS` outside `Compiler.lean`'s namespace, and the copied text writes `Nfa.Thompson.Builder` for `Builder` (the module's own `Builder` is `Hybrid.Builder`).
+
+**Run first** (`runfirst.txt`, before any proof): `regex-spec: 187 passed, 0 failed, 0 skipped` (no check names these helpers).
+**Counts, before and after** (the four commands, `four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 475 jobs both; `lake test` 76 summary lines, 733,060 passed, 0 failed, 25,968 skipped, exit 0, before and after; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`; `-- PRIMARY_SPEC (` lines: 11. `verify-printed.py PLAN.md P20.17d2a` on the module: ok, 3 pieces.
+**Binary sha256** before and after: `leangrep` `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205`, `leangrep_test` `83f6d6dccd377fbbcabeb2a1aeaae9aac6888fd095ee07d75b3513f5979f9026` (unchanged).
+**Changed:** `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, `PLAN.md` (marker `[x]`, `- Session 398: done.`), `PROGRESS.md`, `PORT_MAP.md` (a clause on the `hybrid/dfa.rs` row; status unchanged). `Leangrep/`, `Tests/`, `Compiler.lean`, `Builder.lean`, `DECISIONS.md` unchanged.
+**Evidence:** `.lake/p20/P20.17d2a/`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17d2b1 (`compileStarts_prefixStates`) and P20.17d2b2 (`compileStarts_alt`), then P20.17d2c, P20.17d2d (P20.17i2 and the other tasks PLAN.md's rule picks are independent of them).
