@@ -21522,3 +21522,19 @@ Started from `2cb5f4df4e05c2b8471aab9a6dc792cfc5f2d961`. A worker of the Phase 2
 **Evidence:** `.lake/p20/P20.17d2b1/`. Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17d2b2 (`compileStarts_alt`), then P20.17d2c, P20.17d2d (P20.17i2 and the other tasks PLAN.md's rule picks are independent of them).
+
+## Session 400: 2026-11-30: P20.17d2b2: the alternation's closure and its start
+
+Started from `fd05fe8c216ef8b527edd093519b0d689bc83b47`. A worker of the Phase 20 run (worktree `phase20`, branch `semaraugusto/phase20`).
+
+**Theorem proved** (module `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, at its end, in new `namespace Leangrep.RegexAutomata.Hybrid` blocks with the same `open` lines as P20.17d2b1's), statement exactly as P20.17d2b2 prints it, with an axiom guard (`[propext, Classical.choice, Quot.sound]`):
+- `compileStarts_alt`: `compileStarts_decompAny` and `prefix_bundle` give `s0 s1 s2 pr ca anch`; `n0 := s1.states.size` (1 by `cEmpty_size` for `anch = true`, 3 by `unanchoredPrefix_size` for `anch = false`; the `↔` is `prefix_bundle`'s last disjunct, `empty .ZERO` or `unionReverse #[x]` at state 0, which the final `patch 0 ca.start` turns into `empty ca.start` or `unionReverse #[x, ca.start]`). `cAltIter_fin` gives `E`, the closure and the start's shape for `s2`; `b` differs from `s2` only at index 0 (`patchAt_getElem?`, `pr.end.asUsize = 0`, `n0 ≥ 1`), and `b.startPatterns = s2.startPatterns` (`patch_fields`).
+**Helper lemmas:** `AltHit` (def: what `cAltIter` needs of each member), `altHit` (`compileStarts_altFrame`'s `hitS`, reduced to `AltHit`), `AltFin` (def: the loop invariant: `un` is the union of `startPatterns`, `en` the unpatched `empty`, the range's edges stay in the range and off `en`), `AltFin.step`, `cAltIter_fin` (the three cases of `cAltIter_acceptingS`'s proof, with `AltFin` instead of `AltInv`/`AltExtra`/`AltSP`, so `AltInv.step` and friends are not used; `Builder.forIn_list_ok` for the loop; `E = {en}` for two or more members, `∅` otherwise), `cEmpty_size`, `unanchoredPrefix_size`. **Port definitions changed:** none. **lean-regex:** none: the task names no lean-regex file.
+
+**Run first** (`runfirst.txt`, before any proof): `regex-spec: 187 passed, 0 failed, 0 skipped` (no check names this helper).
+**Counts, before and after** (the four commands, `four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 475 jobs both; `lake test` 76 summary lines, 733,060 passed, 0 failed, 25,968 skipped, exit 0, before and after; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`; `-- PRIMARY_SPEC (` lines: 11. `verify-printed.py PLAN.md P20.17d2b2` on the module: ok, 1 block.
+**Binary sha256** before and after: `leangrep` `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205`, `leangrep_test` `83f6d6dccd377fbbcabeb2a1aeaae9aac6888fd095ee07d75b3513f5979f9026` (unchanged).
+**Changed:** `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, `PLAN.md` (marker `[x]`, `- Session 400: done.`), `PROGRESS.md`, `PORT_MAP.md` (a clause on the `hybrid/dfa.rs` row; status unchanged). `Leangrep/`, `Tests/`, `Compiler.lean`, `Builder.lean`, `DECISIONS.md` unchanged.
+**Evidence:** `.lake/p20/P20.17d2b2/` (the four commands' exit codes are in `four-*.exit`; the `.txt` files hold the raw output). Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17d2c (`compile_prefixShape`), then P20.17d2d (P20.17i2 and the other tasks PLAN.md's rule picks are independent of them).

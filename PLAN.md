@@ -25603,7 +25603,7 @@ index 3f1d6d2..274a274 100644
 - Done when: `compileStarts_prefixStates` compiles with the printed statement (up to `:= by`) and an axiom guard; the four commands pass.
 - Session 399: done.
 
-### P20.17d2b2 `[ ]` A6: the alternation's closure and its start: `compileStarts_alt` (split from P20.17d2)
+### P20.17d2b2 `[x]` A6: the alternation's closure and its start: `compileStarts_alt` (split from P20.17d2)
 
 - Split from P20.17d2 in session 397 (Phase 13 rule 7). Depends on: P20.17d2a (`compileStarts_decompAny`), block A1 (`cAltIter`, `Compiler.AltInv`, `Compiler.AltExtra`, `Compiler.AltInv.step`, `Compiler.AltExtra.step`, `Builder.reg_states`, `compilePattern_closed`, `compilePattern_member`, `Builder.forIn_list_ok`, `prefix_bundle`). `PrefixShape`'s last clause covers every state, reachable or not, and `cAltIter_acceptingS` exports only `∃ X` containing the start (and `Accepting.closed` allows `n.asUsize = 0`, the unpatched `empty` at the alternation's end `en`, a goto into the unanchored start). The exported invariant has to be re-proved: the final `AltExtra` (every state but `en`, in the range of the alternation, has its successors in the range and not at `en`), and the shape of the alternation's start (`Ev1.out`: no pattern, `fail`; one pattern, the member's start, `startPatterns = #[a]`; two or more, `union` of the member starts, the array `startPatterns`; `en` is `empty 0` after the members: index 8 for `a|b`). `compileStarts_alt` says it as: `n0` is the prefix's size (1 when the prefix is `cEmpty`, 3 when it is the unanchored loop), `E` is `{en}` or `∅`.
 - **Statement**, at the end of `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` (the module's own `Builder` is `Hybrid.Builder`, hence `Nfa.Thompson.Builder`):
@@ -25635,6 +25635,7 @@ index 3f1d6d2..274a274 100644
 - **Adversarial inputs**: none: a builder invariant. (`E` must not be dropped: for `a|b`, `en = 8` is `empty 0`, a goto into state 0, and no other state may lead to it.)
 - **Evidence**: `.lake/p20/P20.17d2/` (session 397): `Ev1.lean` and `Ev1.out` (the builder states `compileStarts` leaves before `build`, for `a`, `^a`, `a|b`, `a|b|c`, no pattern, and `a` without the prefix), `StmtsSplit.lean` and `StmtsSplit.out` (the statements of P20.17d2a to P20.17d2d typechecked on `import LeangrepProofs`: exit 0, only `declaration uses 'sorry'`, one per theorem), `runfirst.txt`.
 - Done when: `compileStarts_alt` compiles with the printed statement (up to `:= by`) and an axiom guard; the four commands pass.
+- Session 400: done.
 
 ### P20.17d2c `[ ]` A6: `compile_prefixShape` (split from P20.17d2)
 
