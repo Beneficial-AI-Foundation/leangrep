@@ -21342,3 +21342,19 @@ Next: P20.17k2b1b (the filtered `recomp_start_eq`), then P20.17k2b2 (`jump_rep`)
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17k2b2 (`jump_rep`); by PLAN.md's rule the coordinator picks the next unblocked `[ ]` task.
+
+## Session 391: 2026-11-30: P20.17k2b2: `jump_rep` (P20.17k2b, P20.17k2 and P20.17k done)
+
+- **Started from** `cc694628a96a314bd84e807a728e633ad922f2dd` (session 390), branch `semaraugusto/phase20`. P20.17k2b2, P20.17k2b, P20.17k2 and P20.17k are `[x]`.
+- **Run-first** (`.lake/p20/P20.17k2b2/runfirst.txt`, `date -Is` first line, before any proof): `regex-spec: 186 passed, 0 failed, 0 skipped`.
+- **Proved** (`LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, a new `namespace` block at the end): `jump_rep` exactly as printed in P20.17k's block (`verify-printed.py PLAN.md P20.17k` on the module: all five pieces ok), axiom guard `[propext, Classical.choice, Quot.sound]`. No `PRIMARY_SPEC` (count 11); no lean-regex file followed.
+- **Helper** (in the module): `start_prefix_last` (`startRep`'s `prefix_last` block for one start state and any unit; `startRep` itself is unchanged).
+- **How** (for the next worker). `hskip0 : ∀ p, p0 ≤ p → p < span.start → ¬ Starts p` from `hskip p0` and `hf`; `S2` is a `startState0` state (`hS`, `hS2`) and `LookOk` at `span.start` (universal: `startBuilder_universal` gives `lookNeed.isEmpty`, so `LookOk` is vacuous; restart: `start_look` for `input.setStart span.start`, rewritten to the structure update, `hq`). Case `k = span.start`: `S2 = S` is `hrep`; for the restart state the witness is `th`, `rs` and every field is `hrep`'s except `ids` (`recomp_start_eq` with `S` and `S2`), `ok` (`startBuilder_spec`), `alive` (`ustart_prefix`), `look`, `prefix_last` (`start_prefix_last`), `noprefix` (vacuous). Case `k < span.start`: `hkey` (a match with `s ≤ k ≤ e` gives, by `match_cut`, `hrep.covers` and `ustart_fresh`, `Starts k` with `p0 ≤ k < span.start`) gives `hold` and `hacc`, and `startRep` at `span.start` gives the threads (`rs = none`).
+- **Port definitions changed:** none. No file of `Leangrep/`, `Tests/` or `scripts/` changed.
+- **Counts before and after** (`.lake/p20/P20.17k2b2/four-counts.txt`): `lake build` 475 jobs; `lake test` 76 summary lines, 733,059 passed, 0 failed, 25,968 skipped, `regex-spec: 186 passed, 0 failed, 0 skipped`, exit 0; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. Equal to before.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`).
+- **PORT_MAP.md:** a P20.17k2b2 clause on the `hybrid/dfa.rs` row; status unchanged. **PLAN.md:** P20.17k2b2, P20.17k2b, P20.17k2 and P20.17k `[x]`, each with a `Session 391: done` line.
+- **Evidence:** `.lake/p20/P20.17k2b2/`: `runfirst.txt`, `sha-before.txt`, `four-*`, `jr-stmt.txt` (the statement cut from PLAN.md), `jr-proof.txt`, `Scratch.lean`, `Scratch2.lean`.
+- Stubs: none added or removed. Performance notes: none.
+
+Next: by PLAN.md's rule the coordinator picks the next unblocked `[ ]` task (P20.17l).
