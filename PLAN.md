@@ -25575,7 +25575,7 @@ index 3f1d6d2..274a274 100644
 - Done when: the three theorems compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass. Nothing under `Leangrep/`, `Tests/`, `Compiler.lean` or `Builder.lean` changes.
 - Session 398: done.
 
-### P20.17d2b1 `[ ]` A6: the builder states of the unanchored prefix: `compileStarts_prefixStates` (split from P20.17d2)
+### P20.17d2b1 `[x]` A6: the builder states of the unanchored prefix: `compileStarts_prefixStates` (split from P20.17d2)
 
 - Split from P20.17d2 in session 397 (Phase 13 rule 7). Depends on: P20.17d2a (`compileStarts_decompAny`), block A1 (`prefix_bundle`, `unanchoredPrefix_shape`, `compileStarts_spec`). `unanchoredPrefix_shape` gives only `unionReverse #[x]` at the prefix's start; the NFA's loop state `byteRange 0..255 → startUnanchored` needs all three states. `Ev1.out` (`a`, prefix on): state 0 `unionReverse #[2, 3]` (`3` is `a`, the alternation's start), state 1 `empty 0`, state 2 `sparse #[{0, 255 → 1}]`, the alternation from 3. The loop goes 2 → 1 → 0, through an `empty` state: `Builder.build` makes state 2 a `byteRange 0..255` (a `sparse` of one transition) and renumbers 1 to 0's NFA state, so the NFA has `byteRange ⟨0, 255, startUnanchored⟩`.
 - **Statement**, at the end of `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` (the module's own `Builder` is `Hybrid.Builder`, hence `Nfa.Thompson.Builder`):
@@ -25601,6 +25601,7 @@ index 3f1d6d2..274a274 100644
 - **Adversarial inputs**: none: a builder invariant. (Without the prefix, `hu` is false: state 0 is `empty`.)
 - **Evidence**: `.lake/p20/P20.17d2/` (session 397): `Ev1.lean` and `Ev1.out` (the builder states `compileStarts` leaves before `build`, for `a`, `^a`, `a|b`, `a|b|c`, no pattern, and `a` without the prefix), `StmtsSplit.lean` and `StmtsSplit.out` (the statements of P20.17d2a to P20.17d2d typechecked on `import LeangrepProofs`: exit 0, only `declaration uses 'sorry'`, one per theorem), `runfirst.txt`.
 - Done when: `compileStarts_prefixStates` compiles with the printed statement (up to `:= by`) and an axiom guard; the four commands pass.
+- Session 399: done.
 
 ### P20.17d2b2 `[ ]` A6: the alternation's closure and its start: `compileStarts_alt` (split from P20.17d2)
 

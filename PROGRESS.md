@@ -21506,3 +21506,19 @@ Started from `2531871bb8314513e09a739f17c7b13b4dfda95d`. A worker of the Phase 2
 **Evidence:** `.lake/p20/P20.17d2a/`. Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17d2b1 (`compileStarts_prefixStates`) and P20.17d2b2 (`compileStarts_alt`), then P20.17d2c, P20.17d2d (P20.17i2 and the other tasks PLAN.md's rule picks are independent of them).
+
+## Session 399: 2026-11-30: P20.17d2b1: the builder states of the unanchored prefix
+
+Started from `2cb5f4df4e05c2b8471aab9a6dc792cfc5f2d961`. A worker of the Phase 20 run (worktree `phase20`, branch `semaraugusto/phase20`).
+
+**Theorem proved** (module `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, at its end, in a new `namespace Leangrep.RegexAutomata.Hybrid` block with the same `open` lines as P20.17d2a's), statement exactly as P20.17d2b1 prints it, with an axiom guard (`[propext, Classical.choice, Quot.sound]`):
+- `compileStarts_prefixStates`: `compileStarts_decompAny` gives the pieces; `prefix_bundle` gives `pr.start = pr.end`, index 0 and, for `anch = true`, `empty .ZERO` at state 0, which `patchAt` turns into `empty ca.start`, not a `unionReverse` (so `hu` makes `anch = false`). For `anch = false`, `cAtLeast` is unfolded as `unanchoredPrefix_shape` does (`addUnionReverse #[]` at 0, `c (dot anyByte)` = `cByteClass`: `addEmpty` at 1, `addSparse #[⟨0,255,1⟩]` at 2, then `patch 0 2` and `patch 1 0`), and `s1.states` is computed as the literal `#[unionReverse #[sp], empty un, sparse #[⟨0,255,en⟩]]` (`simp [Array.modify, Array.modifyM, patchState]`). The final `patch 0 ca.start` (`patchAt_getElem?`, `hF2`) gives `unionReverse #[sp, ca.start]` at 0 and leaves 1, 2 alone; `hu` then gives `x = sp`, `y = ca.start`; `3 ≤ a` is `cAltIter`'s start being past `s1`'s 3 states.
+**Helper lemmas:** `stateID_zero_of` (`asUsize = 0 → = StateID.ZERO`; guard: no axioms) and `compileStarts_altFrame` (the alternation's start is in `[s1.size, s2.size)` and `s2` keeps `s1`'s states: `compileStarts_closedAny`'s `hitS` and `hF2`, as a lemma P20.17d2b2 can reuse). **Port definitions changed:** none. **lean-regex:** none: the task names no lean-regex file.
+
+**Run first** (`runfirst.txt`, before any proof): `regex-spec: 187 passed, 0 failed, 0 skipped` (no check names this helper).
+**Counts, before and after** (the four commands, `four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 475 jobs both; `lake test` 76 summary lines, 733,060 passed, 0 failed, 25,968 skipped, exit 0, before and after; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`; `-- PRIMARY_SPEC (` lines: 11. `verify-printed.py PLAN.md P20.17d2b1` on the module: ok, 1 block.
+**Binary sha256** before and after: `leangrep` `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205`, `leangrep_test` `83f6d6dccd377fbbcabeb2a1aeaae9aac6888fd095ee07d75b3513f5979f9026` (unchanged).
+**Changed:** `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, `PLAN.md` (marker `[x]`, `- Session 399: done.`), `PROGRESS.md`, `PORT_MAP.md` (a clause on the `hybrid/dfa.rs` row; status unchanged). `Leangrep/`, `Tests/`, `Compiler.lean`, `Builder.lean`, `DECISIONS.md` unchanged.
+**Evidence:** `.lake/p20/P20.17d2b1/`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17d2b2 (`compileStarts_alt`), then P20.17d2c, P20.17d2d (P20.17i2 and the other tasks PLAN.md's rule picks are independent of them).

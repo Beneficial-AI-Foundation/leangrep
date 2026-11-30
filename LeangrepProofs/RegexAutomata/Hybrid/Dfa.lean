@@ -4779,3 +4779,165 @@ theorem build_noPrefix (comp : Compiler) (exprs : Array RegexSyntax.Hir)
 #print axioms build_noPrefix
 
 end Leangrep.RegexAutomata.Hybrid
+
+-- ===== P20.17d2b1: the builder states of the unanchored prefix =====
+
+namespace Leangrep.RegexAutomata.Hybrid
+open Leangrep.RegexAutomata (StateID)
+open Leangrep.RegexAutomata.Nfa.Thompson
+open Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata (PatternID)
+open Leangrep.RegexAutomata.Util.Alphabet Leangrep.RegexAutomata.Util.Look Leangrep.RegexSyntax.Hir
+
+/-- A `StateID` whose index is `0` is `StateID.ZERO`. -/
+theorem stateID_zero_of {s : StateID} (h : s.asUsize = 0) : s = StateID.ZERO := by
+  obtain ⟨⟨v⟩⟩ := s
+  have : v = 0 := by
+    have h' : v.toNat = 0 := h
+    exact UInt32.toNat_inj.1 (by simpa using h')
+  subst this; rfl
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.stateID_zero_of' does not depend on any axioms -/
+#guard_msgs in
+#print axioms stateID_zero_of
+
+/-- The alternation `cAltIter` leaves, from a state `s1` with no pattern yet: its start is past `s1`'s states and in the range
+of its states, and it keeps every state of `s1` as it was. (`compileStarts_closedAny`'s `hitS` and `hF2`.) -/
+theorem compileStarts_altFrame (comp : Compiler) (exprs : Array RegexSyntax.Hir)
+    (hwf : ∀ h ∈ exprs.toList, h.WF) (hrevc : comp.config.getReverse = false)
+    {s1 s2 : Nfa.Thompson.Builder} {ca : ThompsonRef}
+    (hrev1 : s1.reverse = false) (hpat1 : s1.patternId = none) (hsp1 : s1.startPatterns = #[])
+    (hca : Compiler.cAltIter (exprs.map comp.compilePattern) s1 = .ok (ca, s2)) :
+    s1.states.size ≤ ca.start.asUsize ∧ ca.start.asUsize < s2.states.size ∧
+      (∀ u, u < s1.states.size → s2.states[u]? = s1.states[u]?) := by
+  have hitS : ∀ (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (i : Nat) (m : BuilderM ThompsonRef)
+      (a a' : Nfa.Thompson.Builder) (ra : ThompsonRef), (exprs.map comp.compilePattern)[i]? = some m → a.reverse = false →
+      a.patternId = none → a.startPatterns.size = s1.startPatterns.size + i → m a = .ok (ra, a') →
+      Nfa.Thompson.Builder.Accepting lm hay hs a'.states ra a.states.size a'.states.size (Compiler.startsR exprs lm hay hs i) ∧
+        (∃ pid, a'.states[ra.end.asUsize]? = some (Nfa.Thompson.Builder.State.match pid)) ∧
+        a.states.size ≤ a'.states.size ∧ (∀ u, u < a.states.size → a'.states[u]? = a.states[u]?) ∧
+        a'.reverse = a.reverse ∧ a'.lookMatcher = a.lookMatcher ∧
+        (Nfa.Thompson.Builder.SparseSorted a.states → Nfa.Thompson.Builder.SparseSorted a'.states) ∧
+        (∀ (u : Nat) (st : Nfa.Thompson.Builder.State), a.states.size ≤ u → u < a'.states.size →
+          a'.states[u]? = some st → ∀ n ∈ st.succs, a.states.size ≤ n.asUsize ∧ n.asUsize < a'.states.size) ∧
+        a'.patternId = none ∧ a'.startPatterns.size = a.startPatterns.size + 1 ∧
+        a'.startPatterns = a.startPatterns.push ra.start ∧ Compiler.pidQ a.startPatterns.size := by
+    intro lm hay hs i m a a' ra hm hr hp hsz hrun
+    obtain ⟨e, he, rfl⟩ : ∃ e, exprs[i]? = some e ∧ comp.compilePattern e = m := by
+      simpa [Array.getElem?_map] using hm
+    have hwe : e.WF := hwf e (Array.mem_toList_iff.2 (Array.mem_of_getElem? he))
+    obtain ⟨-, hacc, hmatch, hg, hfr, hrv, hlm, hspar, hcl, hpat', hsz'⟩ :=
+      Compiler.compilePattern_member comp lm hay hs e hwe hrevc hr hrun
+    obtain ⟨-, hsp', -⟩ := Compiler.compilePattern_accepting comp lm hay hs e hwe hrevc hr hp hrun
+    have hia : a.startPatterns.size = i := by rw [hsz, hsp1]; simp
+    refine ⟨hacc.congr (fun pid x y => ?_), hmatch, hg, hfr, hrv, hlm, hspar, hcl, hpat', hsz', hsp',
+      Compiler.compilePattern_pid comp e hp hrun⟩
+    rw [hia]
+    constructor
+    · rintro ⟨h1, h2, h3⟩; exact ⟨e, he, h1, h2, h3⟩
+    · rintro ⟨e', he', h1, h2, h3⟩
+      rw [he] at he'
+      cases he'
+      exact ⟨h1, h2, h3⟩
+  obtain ⟨hAcc, -, hF2, -⟩ :=
+    Compiler.Compiler.cAltIter_acceptingS default ByteArray.empty 0 (exprs.map comp.compilePattern)
+      (Compiler.startsR exprs default ByteArray.empty 0) Compiler.pidQ hrev1 hpat1
+      (hitS default ByteArray.empty 0) hca
+  exact ⟨hAcc.start_mem.1, hAcc.start_mem.2, hF2⟩
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.compileStarts_altFrame' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms compileStarts_altFrame
+
+theorem compileStarts_prefixStates (comp : Compiler) (exprs : Array RegexSyntax.Hir)
+    (hwf : ∀ h ∈ exprs.toList, h.WF) (hrevc : comp.config.getReverse = false) {b0 b : Nfa.Thompson.Builder} {a u : StateID}
+    (hb0 : b0.states = #[] ∧ b0.startPatterns = #[] ∧ b0.patternId = none ∧ b0.reverse = false)
+    (h : comp.compileStarts exprs b0 = .ok ((a, u), b)) (x y : StateID)
+    (hu : b.states[u.asUsize]? = some (Nfa.Thompson.Builder.State.unionReverse #[x, y])) :
+    u.asUsize = 0 ∧ y = a ∧ x.asUsize = 2 ∧ b.states[1]? = some (Nfa.Thompson.Builder.State.empty .ZERO) ∧
+      (∃ t : Transition, b.states[2]? = some (Nfa.Thompson.Builder.State.sparse #[t]) ∧ t.start = 0 ∧ t.end = 255 ∧
+        t.next.asUsize = 1) ∧ 3 ≤ a.asUsize := by
+  obtain ⟨s0, s1, s2, pr, ca, anch, ⟨l, hs0def⟩, hanch, hpr, hca, hpatch, rfl, rfl⟩ :=
+    compileStarts_decompAny comp exprs hrevc h
+  obtain ⟨hb0s, hb0sp, hb0pat, hb0rev⟩ := hb0
+  have hs0s : s0.states = #[] := by rw [hs0def]; exact hb0s
+  have hs0rev : s0.reverse = false := by rw [hs0def]; exact hb0rev
+  obtain ⟨hN1, hprse, hpr0, hrev1, -, hpat1', hsp1', -, -, -, -, hPlast⟩ :=
+    Compiler.prefix_bundle comp anch hs0s hs0rev hpr
+  have hpat1 : s1.patternId = none := by rw [hpat1', hs0def]; exact hb0pat
+  have hsp1 : s1.startPatterns = #[] := by rw [hsp1', hs0def]; exact hb0sp
+  obtain ⟨hNa1, hNa2, hF2⟩ := compileStarts_altFrame comp exprs hwf hrevc hrev1 hpat1 hsp1 hca
+  obtain ⟨hbst, -, -⟩ := Nfa.Thompson.Builder.patch_meta hpatch
+  have hpe : pr.end.asUsize = 0 := by rw [← hprse]; exact hpr0
+  have hb0' : b.states[0]? = (s1.states[0]?).map (Nfa.Thompson.Builder.patchState ca.start) := by
+    rw [hbst, Nfa.Thompson.Builder.patchAt_getElem?, hpe, Nfa.Thompson.Builder.ifPos rfl, hF2 0 hN1]
+  have hbk : ∀ k, k ≠ 0 → k < s1.states.size → b.states[k]? = s1.states[k]? := by
+    intro k hk hlt
+    rw [hbst, Nfa.Thompson.Builder.patchAt_getElem?, hpe, Nfa.Thompson.Builder.ifNeg (Ne.symm hk), hF2 k hlt]
+  cases anch
+  · simp only [Bool.false_eq_true, ↓reduceIte] at hpr
+    obtain ⟨cls, hcls, p, hdot⟩ := Compiler.dot_anyByte
+    unfold Compiler.cAtLeast at hpr
+    simp only [beq_self_eq_true, ite_true] at hpr
+    have hmin : Option.any (fun x => decide (x > 0)) (RegexSyntax.Hir.dot .anyByte).properties.minimumLen = true := by decide
+    simp only [hmin, ite_true, Bool.false_eq_true, ite_false] at hpr
+    rw [Compiler.bind_ok] at hpr
+    obtain ⟨un, t1, h1, hpr⟩ := hpr
+    rw [Compiler.bind_ok] at hpr
+    obtain ⟨cr, t2, h2, hpr⟩ := hpr
+    rw [Compiler.bind_ok] at hpr
+    obtain ⟨_, t3, hp1, hpr⟩ := hpr
+    rw [Compiler.bind_ok] at hpr
+    obtain ⟨_, t4, hp2, hpr⟩ := hpr
+    rw [Compiler.pure_ok] at hpr
+    obtain ⟨hr, hs'⟩ := hpr
+    subst hr; subst hs'
+    rw [Nfa.Thompson.Builder.addUnionReverse_eq] at h1
+    obtain ⟨hU, hun, -, -⟩ := Nfa.Thompson.Builder.addSpec_ok h1
+    rw [hdot, Compiler.c.eq_3] at h2
+    unfold Compiler.cByteClass at h2
+    rw [Compiler.bind_ok] at h2
+    obtain ⟨en, t5, h5, h2⟩ := h2
+    rw [Compiler.bind_ok] at h2
+    obtain ⟨sp, t6, h6, h2⟩ := h2
+    rw [Compiler.pure_ok] at h2
+    obtain ⟨hcr, ht2⟩ := h2
+    subst hcr; subst ht2
+    rw [Nfa.Thompson.Builder.addEmpty_eq] at h5
+    obtain ⟨hE, hen, -, -⟩ := Nfa.Thompson.Builder.addSpec_ok h5
+    rw [Nfa.Thompson.Builder.addSparse_eq] at h6
+    obtain ⟨hS, hsp, -, -⟩ := Nfa.Thompson.Builder.addSpec_ok h6
+    obtain ⟨hs3, -, -⟩ := Nfa.Thompson.Builder.patch_meta hp1
+    obtain ⟨hs4, -, -⟩ := Nfa.Thompson.Builder.patch_meta hp2
+    have hun0 : un.asUsize = 0 := by rw [hun, hs0s]; rfl
+    have hen1 : en.asUsize = 1 := by rw [hen, hU, hs0s]; rfl
+    have hsp2 : sp.asUsize = 2 := by rw [hsp, hE, hU, hs0s]; rfl
+    have hunz := stateID_zero_of hun0
+    have hs1 : s1.states = #[Nfa.Thompson.Builder.State.unionReverse #[sp], .empty un,
+        .sparse #[{ start := 0, «end» := 255, next := en }]] := by
+      rw [hs4, hs3, hS, hE, hU, hs0s]
+      simp only [Nfa.Thompson.Builder.patchAt, hcls, hun0, hen1]
+      simp [Array.modify, Array.modifyM, Nfa.Thompson.Builder.patchState]
+    have hsz3 : s1.states.size = 3 := by rw [hs1]; rfl
+    have hb0'' : b.states[0]? = some (Nfa.Thompson.Builder.State.unionReverse #[sp, ca.start]) := by
+      rw [hb0', hs1]; simp [Nfa.Thompson.Builder.patchState]
+    have hu' := hu
+    simp only [hun0, hb0''] at hu'
+    simp only [Option.some.injEq, Nfa.Thompson.Builder.State.unionReverse.injEq, Array.mk.injEq,
+      List.cons.injEq, and_true] at hu'
+    obtain ⟨rfl, rfl⟩ := hu'
+    refine ⟨hun0, rfl, hsp2, ?_, ⟨{ start := 0, «end» := 255, next := en }, ?_, rfl, rfl, hen1⟩, by omega⟩
+    · rw [hbk 1 (by omega) (by omega), hs1, hunz]; rfl
+    · rw [hbk 2 (by omega) (by omega), hs1]; rfl
+  · exfalso
+    rcases hPlast with ⟨-, h0⟩ | ⟨haf, x, h0⟩
+    · rw [hpr0] at hu
+      rw [hb0', h0] at hu
+      simp [Nfa.Thompson.Builder.patchState] at hu
+    · exact absurd haf (by simp)
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.compileStarts_prefixStates' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms compileStarts_prefixStates
+
+end Leangrep.RegexAutomata.Hybrid
