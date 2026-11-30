@@ -21829,3 +21829,21 @@ Started from `70c64f7fff3f6e1607d8bc9aa2481828360c820e`. A worker of the Phase 2
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17i4 (`step_nostart`), by PLAN.md's rule (the first `[ ]` under P20.17i's split).
+
+## Session 419: 2026-11-30: P20.17i4: A6: `step_nostart` (split from P20.17i)
+
+Started from `403b4cc1a70c92e07368f4238daff026b18c2d5d`. A worker of the Phase 20 run (worktree `phase20`, branch `semaraugusto/phase20`). No port change. **This closes P20.17i** (P20.17i1 to P20.17i4 all done).
+
+- **Proved** (`LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, at the end): `step_nostart`, statement exactly as printed (`verify-printed.py PLAN.md P20.17i4`: ok, 1 piece; `PLAN.md P20.17i`: the five pieces present, `step_rep` and `compile_matchPids` OUT OF ORDER from the append order, as expected), with the axiom guard `[propext, Classical.choice, Quot.sound]`. No lean-regex file is followed (it has no lazy DFA).
+- **Route.** Session 392's `Work.lean` with the `anch = true` branch removed (both conjuncts now take `anch = false →`): `step_rep` gives `Rep` at `k + 1` for `T := getCachedState c j`; second conjunct by `Rep.noprefix` and `recomp_blocks` (`T.decode.ids ⊆ recomp`); first conjunct: `j.isMatch` is excluded by `ustart_nomatch` (`startBuilder_spec`), and for `mat.isSome` (`j` no match) `ustart_prefix` puts `prefixState` in a `UStart` state, against the second conjunct. `hanch` and `anch = false` give `startAnchored ≠ startUnanchored` (`stateID_beq_iff`).
+- **Helper lemmas:** none (`step_rep` and `ustart_nomatch` were already in the module).
+- **Port definitions changed:** none. No file of `Leangrep/`, `Tests/` or `scripts/` changed.
+- **Run first** (`.lake/p20/P20.17i4/runfirst.txt`): `regex-spec: 187 passed, 0 failed, 0 skipped`.
+- **Counts before and after** (`four-counts.txt`; all four exits 0): `lake build` 475 jobs (475); `lake test` 76 summary lines, 733,060 passed, 0 failed, 25,968 skipped (same); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed` (same); `lint: ok`; `-- PRIMARY_SPEC (` lines: 11.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`); `leangrep_test` `bea0f6aedbbfcd57e90e2e180e1787056ca014389d4661a9c11ad5e7d129201f`.
+- **PLAN.md:** P20.17i4 `[x]` with `Session 419: done.`; P20.17i `[x]` with `Session 419: done (with P20.17i4).`
+- **PORT_MAP.md:** a P20.17i4 clause on the `hybrid/dfa.rs` row; status unchanged.
+- **Evidence:** `.lake/p20/P20.17i4/` (`proof.txt`, `assemble.py`: the proof and the script that appended it; `Dfa.before`: the module before).
+- Stubs: none added or removed. Performance notes: none.
+
+Next: the first `[ ]` task by PLAN.md's rule (P20.17j, `scanFwd_spec`, unless an earlier one waits on the user's answers).

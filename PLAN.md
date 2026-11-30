@@ -26577,7 +26577,7 @@ index 3f1d6d2..274a274 100644
 - **Evidence**: `.lake/p20/P20.17/` (session 334): `Stmts-p4.lean` and `Stmts-p4.out` (the statements of this task and its siblings P20.17h to P20.17o, each task in its own sub-namespace, typechecked: exit 0, 21 `declaration uses 'sorry'` warnings and no other; `blocks4/mk.py` extracts them), `AdvH.lean` and `AdvH.out` (the adversarial inputs, run with `lake env lean`), `AdvH0.lean`, `AdvH1.lean` and `AdvH1.out` (a search for a counterexample to `trySearchFwd_spec` itself: below), `runfirst-p4.txt` (the run first), `loop5.txt` and `loop6.txt` (the suite with the counts), `counts-p4.txt` and `floors-p4.txt`, `after.txt` (the suite at the end), `tests-p4.lean` (the checks as added to `Tests/RegexSpec.lean`), `defs-p4.lean` (the definitions as appended to the module).
 - Done when: the definitions compile (they do: session 334), `rep_post_dead` and `rep_post_some` compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass.
 
-### P20.17i `[~]` A6: one transition: `nextState_dead`, `trans_res`, `step_rep` and `step_nostart`, and `compile_matchPids`
+### P20.17i `[x]` A6: one transition: `nextState_dead`, `trans_res`, `step_rep` and `step_nostart`, and `compile_matchPids`
 
 - Split from P20.17 in session 334. Depends on: P20.17h (the definitions), P20.17c (`next_rep`, `next_scratch`), P20.17f (`next_class`, `rep_equiv`, `next_ok`, `byteClassesFromNfa_refines`), P20.17g (`Cache.Ok`, `nextState_spec`, `IdOk`) and, for `compile_matchPids`, block A1 (P20.13p to P20.13t: it is a fact about `comp.compile hirs`, like P20.17d's).
 - Session 353: Q-57 answered by A-48 (PR-42 option A): `trans_res` stands as printed (the finding below is resolved).
@@ -26639,6 +26639,7 @@ index 3f1d6d2..274a274 100644
 - **Evidence**: `.lake/p20/P20.17/` (session 334): `Stmts-p4.lean` and `Stmts-p4.out` (the statements of this task and its siblings P20.17h to P20.17o, each task in its own sub-namespace, typechecked: exit 0, 21 `declaration uses 'sorry'` warnings and no other; `blocks4/mk.py` extracts them), `AdvH.lean` and `AdvH.out` (the adversarial inputs, run with `lake env lean`), `AdvH0.lean`, `AdvH1.lean` and `AdvH1.out` (a search for a counterexample to `trySearchFwd_spec` itself: below), `runfirst-p4.txt` (the run first), `loop5.txt` and `loop6.txt` (the suite with the counts), `counts-p4.txt` and `floors-p4.txt`, `after.txt` (the suite at the end), `tests-p4.lean` (the checks as added to `Tests/RegexSpec.lean`), `defs-p4.lean` (the definitions as appended to the module).
 - Done when: the theorems above compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass. (`trans_res` waits for P20.17g's repair of `Cache.Ok` if the coordinator makes one; a proof of `step_rep` and `step_nostart` that takes `NextRes` as given does not.)
 - Session 392: split (Phase 13 rule 7) into P20.17i1 (`nextState_dead`, `step_rep`: done), P20.17i2 (`trans_res`: waits for Q-66), P20.17i3 (`compile_matchPids`: waits for Q-67) and P20.17i4 (`step_nostart`: Q-68 answered, session 396), below; P20.17i is done when all four are.
+- Session 419: done (with P20.17i4).
 
 ### P20.17i1 `[x]` A6: `nextState_dead` and `step_rep` (split from P20.17i)
 
@@ -26718,7 +26719,7 @@ index 3f1d6d2..274a274 100644
 - Done when: `compile_matchPids` compiles with the statement of the answer to Q-67 and an axiom guard; the four commands pass.
 - Session 418: done.
 
-### P20.17i4 `[ ]` A6: `step_nostart` (split from P20.17i)
+### P20.17i4 `[x]` A6: `step_nostart` (split from P20.17i)
 
 - Split from P20.17i in session 392 (Phase 13 rule 7). Depends on: P20.17i1 (`step_rep`, helpers), P20.17c (`Rep.noprefix`, `recomp_blocks`), P20.17e (`startBuilder_spec`), P20.17k1 (`ustart_prefix`).
 - Session 396: Q-68 answered by A-50 (PR-53 option A): both conjuncts are for `anch = false`; an always-anchored NFA has no prefilter (`FwdIn.hapre`).
@@ -26745,6 +26746,7 @@ index 3f1d6d2..274a274 100644
   ```
 - **How.** Both conjuncts are for `anch = false` (`hanch` then gives `startAnchored ≠ startUnanchored`). The cases proved in session 392 (`.lake/p20/P20.17i/Work.lean`, kept as evidence; its one `sorry`, marked `anch = true: open`, is the case that no longer arises; `ustart_nomatch` is a helper of it): `step_rep` gives `Rep` at `k + 1` for `T := getCachedState c j` with the record `mat'` (`mat'.isSome ↔ j.isMatch ∨ mat.isSome`). First conjunct: the `j.isMatch` case by `startBuilder_spec` (`isMatch = false`, `ustart_nomatch`); the `mat.isSome` case (`j` no match) by `ustart_prefix` (a `UStart` state holds the prefix loop state) against the second conjunct. Second conjunct: `Rep.noprefix` and `recomp_blocks` (`T.decode.ids ⊆ recomp nfa T u`).
 - Done when: `step_nostart` compiles with the statement of the answer to Q-68 and an axiom guard; the four commands pass.
+- Session 419: done.
 
 ### P20.17j `[ ]` A6: the table walk: `scanFwd_spec`
 

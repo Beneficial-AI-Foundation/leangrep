@@ -9016,3 +9016,49 @@ theorem compile_matchPids (comp : Nfa.Thompson.Compiler) (hirs : Array RegexSynt
 #print axioms compile_matchPids
 
 end Leangrep.RegexAutomata.Hybrid
+
+-- ===== P20.17i4: `step_nostart` =====
+
+namespace Leangrep.RegexAutomata.Hybrid
+open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkips)
+open Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+
+theorem step_nostart (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid j : LazyStateID) (k : Nat)
+    (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.Valid) (hno : input.anchored = .no)
+    (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (hk : k < input.end)
+    (hinv : FwdInv dfa input anch c sid k mat)
+    (hnext : NextRes dfa c (dfa.getCachedState c sid) input.haystack[k]! j)
+    (hq : dfa.quitset.contains input.haystack[k]! = false)
+    (hq1 : k + 1 < input.haystack.size → dfa.quitset.contains input.haystack[k + 1]! = false) :
+    (anch = false → (j.isMatch = true ∨ mat.isSome = true) → ¬ dfa.UStart (dfa.getCachedState c j)) ∧
+      (anch = false → (j.isMatch = true ∨ mat.isSome = true) →
+        dfa.nfa.prefixState ∉ (dfa.getCachedState c j).decode.ids) := by
+  obtain ⟨th, rs, hrep⟩ := step_rep dfa input anch c sid j k mat hN hv hno hanch hk hinv hnext hq hq1
+  have hjmT : j.isMatch = (dfa.getCachedState c j).isMatch := Bool.eq_iff_iff.mpr hnext.1.2.2.1
+  have hsome : ∀ m : Option HalfMatch, ((if j.isMatch then some (HalfMatch.new (dfa.matchPattern c j 0) k) else m).isSome =
+      true) ↔ (j.isMatch = true ∨ m.isSome = true) := by
+    intro m
+    by_cases h : j.isMatch = true <;> simp [h]
+  have hne_of : anch = false → dfa.nfa.startAnchored ≠ dfa.nfa.startUnanchored := by
+    intro ha heq
+    have : dfa.nfa.isAlwaysStartAnchored = true := (stateID_beq_iff _ _).mpr heq
+    rw [← hanch] at this; rw [ha] at this; exact absurd this (by decide)
+  have p2 : anch = false → (j.isMatch = true ∨ mat.isSome = true) →
+      dfa.nfa.prefixState ∉ (dfa.getCachedState c j).decode.ids := by
+    intro ha hm hmem
+    have h1 := hrep.noprefix (hne_of ha) ((hsome mat).mpr hm)
+    exact h1 ((recomp_blocks dfa.nfa _ _ hN.hwf hN.hsz hrep.ok).2.2.1 _ hmem)
+  refine ⟨fun ha hm hU => ?_, p2⟩
+  have hnm := ustart_nomatch dfa.nfa _ hN.hwf hN.hsz hU
+  by_cases hmj : j.isMatch = true
+  · rw [hjmT] at hmj; rw [hnm] at hmj; exact absurd hmj (by decide)
+  · have hmat : mat.isSome = true := hm.resolve_left hmj
+    exact p2 ha hm (ustart_prefix dfa.nfa _ hN.hwf hN.hsz hN.hpre (hne_of ha) hU)
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.step_nostart' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms step_nostart
+
+end Leangrep.RegexAutomata.Hybrid
