@@ -21864,3 +21864,20 @@ Started from `bede716930673e5188c18ddd239fb65c3222d5be`. A worker of the Phase 2
 - Stubs: none added or removed. Performance notes: none.
 
 Next: the first `[ ]` task by PLAN.md's rule.
+
+## Session 421: 2026-11-30: P20.17l: A6: the end of the span: `final_flag` and `eoiFwd_spec`
+
+Started from `124087b7abc61eee8f42a568fedbc137c19e611d`. A worker of the Phase 20 run (worktree `phase20`, branch `semaraugusto/phase20`). No port change.
+
+- **Two printed statements were false; the user chose the fixes (DECISIONS.md A-53, PR-56).** (1) `final_flag` needs `(hpre : nfa.PrefixShape)` after `hsz`: without it `startUnanchored` may be a match state, which `Rep.ids` filters out as a prefix state while `succState` reads it (`.lake/p20/P20.17l/FinalFlag.lean`, `.out`: `handNfa [.fail, .match 0] 0 1`, `repB = ""`, `thOf = []`, `succState isMatch = true`). (2) `eoiFwd_spec` needs `(hnd : sid.isTagged = false)` after `hinv`: `FwdInv.id` allows the dead ID, `FwdInv.rep` is vacuous at a quit byte after the span, and the dead row loops on every byte, so `eoiFwd` returns `ok (dead, mat)` with `mat` unconstrained (`.lake/p20/P20.17l/EoiDead.lean`, `.out`: `a|\bz`, haystack `a` and 0xC3, span `[0, 1)`). PLAN.md P20.17l's block and three session lines (P20.17l, P20.17n, P20.17o) and DECISIONS.md (A-53, PR-56) say so. The loop tasks call `eoiFwd_spec` with an untagged ID (`scanFwd_spec`, `stopped = false`) and must handle a tagged `sid` at the span's end themselves (P20.17n, P20.17o).
+- **Proved** (`LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, at the end; `final_flag` and `eoiFwd_spec` both there, not in `Util/Determinize.lean` and `Hybrid/Search.lean` as the printed text said, as the coordinator's brief asked): `final_flag` (`succ_match` and `recomp_congr` for the unit, `Rep.ids` and `matchState_F` for the first match thread) and `eoiFwd_spec` (`nextState_spec` or `nextEoiState_spec`, `NextRes`, `final_flag` on a byte of the class, and `eoi_post` for `FwdPost`), statements exactly as printed after A-53 (`verify-printed.py PLAN.md P20.17l`: ok, 2 pieces), each with the axiom guard `[propext, Classical.choice, Quot.sound]`. No lean-regex file is followed (it has no lazy DFA): no citation.
+- **Helper lemmas:** `find?_filter_of_imp`, `recomp_unit_eq`, `getElem_eq_bang`, `eoiFwd_run_lt`, `eoiFwd_run_ge`, `find_first_le`, `post_of_acc`, `eoi_cases`, `eoi_post`, `eoi_answer`.
+- **Port definitions changed:** none. No file of `Leangrep/`, `Tests/` or `scripts/` changed.
+- **Run first** (`.lake/p20/P20.17l/runfirst.txt`): `regex-spec: 187 passed, 0 failed, 0 skipped`.
+- **Counts before and after** (`four-counts.txt`; all four exits 0): `lake build` 475 jobs (475); `lake test` 76 summary lines, 733,060 passed, 0 failed, 25,968 skipped (same); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed` (same); `lint: ok`; `-- PRIMARY_SPEC (` lines: 11.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`); `leangrep_test` `bea0f6aedbbfcd57e90e2e180e1787056ca014389d4661a9c11ad5e7d129201f`.
+- **PLAN.md:** P20.17l `[x]` with `Session 421: done`; the two statements changed as above. **PORT_MAP.md:** a P20.17l clause on the `hybrid/dfa.rs` row; status unchanged.
+- **Evidence:** `.lake/p20/P20.17l/` (`FinalFlag.lean`/`.out`, `EoiDead.lean`/`.out`, `Scratch*.lean`, `four-*`).
+- Stubs: none added or removed. Performance notes: none.
+
+Next: the first `[ ]` task by PLAN.md's rule (P20.17m, `fwdAfter_spec`, unless an earlier one waits on the user's answers).

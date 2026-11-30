@@ -9309,4 +9309,335 @@ theorem scanFwd_spec (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (pos 
 #guard_msgs in
 #print axioms scanFwd_spec
 
+/-! ## P20.17l: the end of the span: `final_flag` and `eoiFwd_spec` (session 421; A-53: `hpre`, `hnd`) -/
+
+theorem find?_filter_of_imp {α : Type} (F q : α → Bool) (h : ∀ x, q x = true → F x = true) :
+    ∀ l : List α, (l.filter F).find? q = l.find? q := by
+  intro l
+  induction l with
+  | nil => rfl
+  | cons a l ih =>
+    by_cases hF : F a = true
+    · by_cases hq : q a = true
+      · simp [hF, hq]
+      · simp [hF, hq, ih]
+    · have hq : q a = false := by
+        cases hq : q a
+        · rfl
+        · exact absurd (h a hq) hF
+      simp [hF, hq, ih]
+
+theorem recomp_unit_eq (nfa : NFA) (input : Input) (k : Nat) (S : State) (u : Util.Alphabet.Unit)
+    (hsum : nfa.LookSummary) (hS : S.Ok nfa)
+    (hu : u = unitAt input.haystack k ∨
+      (k < input.haystack.size ∧ ∃ b, u = .u8 b ∧ nfa.ByteEquiv b input.haystack[k]!)) :
+    recomp nfa S u = recomp nfa S (unitAt input.haystack k) := by
+  rcases hu with rfl | ⟨hk, b, rfl, hb⟩
+  · rfl
+  · rw [unitAt_eq _ _ hk]
+    exact recomp_congr nfa S S _ _ hsum hS rfl rfl (fun _ => ⟨rfl, rfl, fun _ _ => rfl⟩)
+      (Or.inr ⟨b, input.haystack[k]!, rfl, rfl, hb⟩)
+
+theorem final_flag (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Bool) (k : Nat) (S : State)
+    (mat : Option HalfMatch) (th : List (StateID × Nat)) (rs : Option Nat) (u : Util.Alphabet.Unit)
+    (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape)
+    (hsum : nfa.LookSummary)
+    (hrev : nfa.reverse = false) (hkind : kind = .leftmostFirst)
+    (hu : u = unitAt input.haystack k ∨
+      (k < input.haystack.size ∧ ∃ b, u = .u8 b ∧ nfa.ByteEquiv b input.haystack[k]!))
+    (hrep : Rep nfa input anch k S mat th rs) :
+    (succState nfa kind S u).isMatch = (th.find? fun t => nfa.isMatchState t.1).isSome ∧
+      ∀ t pid, th.find? (fun t => nfa.isMatchState t.1) = some t → nfa.state t.1 = .match pid →
+        (succState nfa kind S u).matchPattern 0 = pid := by
+  have hS := hrep.ok
+  have hu' := recomp_unit_eq nfa input k S u hsum hS hu
+  obtain ⟨h1, h2⟩ := succ_match nfa kind S u hwf hsz hkind hS
+  rw [hu'] at h1 h2
+  have hfind : (recomp nfa S (unitAt input.haystack k)).find? nfa.isMatchState =
+      (th.find? fun t => nfa.isMatchState t.1).map (·.1) := by
+    have e1 := find?_filter_of_imp (fun q => !nfa.isPrefixState q && !nfa.isCaptureState q) nfa.isMatchState
+      (fun x hx => matchState_F nfa hpre x hx) (recomp nfa S (unitAt input.haystack k))
+    rw [hrep.ids, List.find?_map] at e1
+    exact e1.symm
+  refine ⟨?_, fun t pid ht hst => ?_⟩
+  · rw [h1, hfind]; cases th.find? fun t => nfa.isMatchState t.1 <;> rfl
+  · apply h2 t.1 pid _ hst
+    rw [hfind, ht]; rfl
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.final_flag' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms final_flag
+
+theorem getElem_eq_bang (a : ByteArray) (i : Nat) (h : i < a.size) : a[i] = a[i]! := by simp [h]
+
+theorem eoiFwd_run_lt (dfa : DFA) (input : Input) (sid : LazyStateID) (mat : Option HalfMatch) (c : Cache)
+    (h : input.end < input.haystack.size) :
+    ((Search.eoiFwd dfa input sid mat).runOn c).2 = ((dfa.nextState sid input.haystack[input.end]!).runOn c).2 ∧
+    ∀ x, ((Search.eoiFwd dfa input sid mat).runOn c).1 = .ok x →
+      ∃ j, ((dfa.nextState sid input.haystack[input.end]!).runOn c).1 = .ok j ∧ x.1 = j ∧
+        (j.isMatch = true ∨ j.isQuit = false) ∧
+        x.2 = (if j.isMatch then some (HalfMatch.new (dfa.matchPattern ((dfa.nextState sid input.haystack[input.end]!).runOn c).2 j 0) input.end) else mat) := by
+  have e : input.getSpan.end = input.end := rfl
+  have h' : input.getSpan.end < input.haystack.size := by rw [e]; exact h
+  unfold Search.eoiFwd Search.step
+  dsimp only
+  rw [dite_eq_left_of_eq_true (eq_true h')]
+  have hb : input.haystack[input.getSpan.end] = input.haystack[input.end]! := getElem_eq_bang _ _ h'
+  rw [hb]
+  simp only [runOn_bind, runOn_adapt, e]
+  generalize hr : (dfa.nextState sid input.haystack[input.end]!).runOn c = r
+  obtain ⟨r1, c1⟩ := r
+  cases r1 with
+  | error e1 =>
+    simp only [hr]
+    refine ⟨trivial, fun x hx => ?_⟩
+    simp at hx
+  | ok j =>
+    simp only [hr]
+    by_cases hm : j.isMatch = true
+    · simp only [hm, ↓reduceIte, runOn_bind, runOn_get, runOn_pure]
+      refine ⟨trivial, fun x hx => ?_⟩
+      cases hx
+      exact ⟨j, rfl, rfl, Or.inl hm, by simp [hm]⟩
+    · by_cases hq : j.isQuit = true
+      · simp only [hm, hq, Bool.false_eq_true, ↓reduceIte, runOn_bind, runOn_throw]
+        refine ⟨trivial, fun x hx => ?_⟩
+        simp at hx
+      · simp only [hm, hq, Bool.false_eq_true, ↓reduceIte, runOn_pure, runOn_bind]
+        refine ⟨trivial, fun x hx => ?_⟩
+        cases hx
+        exact ⟨j, rfl, rfl, Or.inr (by simpa using hq), by simp [hm]⟩
+
+theorem eoiFwd_run_ge (dfa : DFA) (input : Input) (sid : LazyStateID) (mat : Option HalfMatch) (c : Cache)
+    (h : ¬ input.end < input.haystack.size) :
+    ((Search.eoiFwd dfa input sid mat).runOn c).2 = ((dfa.nextEoiState sid).runOn c).2 ∧
+    ∀ x, ((Search.eoiFwd dfa input sid mat).runOn c).1 = .ok x →
+      ∃ j, ((dfa.nextEoiState sid).runOn c).1 = .ok j ∧ x.1 = j ∧
+        x.2 = (if j.isMatch then some (HalfMatch.new (dfa.matchPattern ((dfa.nextEoiState sid).runOn c).2 j 0)
+          input.haystack.size) else mat) := by
+  have e : input.getSpan.end = input.end := rfl
+  have h' : ¬ input.getSpan.end < input.haystack.size := by rw [e]; exact h
+  unfold Search.eoiFwd Search.step
+  dsimp only
+  rw [dite_eq_right_of_eq_false (eq_false h')]
+  simp only [runOn_bind, runOn_adapt]
+  generalize hr : (dfa.nextEoiState sid).runOn c = r
+  obtain ⟨r1, c1⟩ := r
+  cases r1 with
+  | error e1 =>
+    simp only [hr]
+    refine ⟨trivial, fun x hx => ?_⟩
+    simp at hx
+  | ok j =>
+    simp only [hr]
+    by_cases hm : j.isMatch = true
+    · simp only [hm, ↓reduceIte, runOn_bind, runOn_get, runOn_pure]
+      refine ⟨trivial, fun x hx => ?_⟩
+      cases hx
+      exact ⟨j, rfl, rfl, by simp [hm]⟩
+    · simp only [hm, Bool.false_eq_true, ↓reduceIte, runOn_pure]
+      refine ⟨trivial, fun x hx => ?_⟩
+      cases hx
+      exact ⟨j, rfl, rfl, by simp [hm]⟩
+
+theorem find_first_le (nfa : NFA) (th : List (StateID × Nat)) (t : StateID × Nat)
+    (hs : th.Pairwise (fun a b => a.2 ≤ b.2)) (ht : th.find? (fun t => nfa.isMatchState t.1) = some t) :
+    ∀ x ∈ th, nfa.isMatchState x.1 = true → t.2 ≤ x.2 := by
+  induction th with
+  | nil => simp at ht
+  | cons a rest ih =>
+    intro x hx hxm
+    rw [List.pairwise_cons] at hs
+    by_cases ha : nfa.isMatchState a.1 = true
+    · have e1 : (a :: rest).find? (fun t => nfa.isMatchState t.1) = some a := by simp [ha]
+      rw [e1] at ht
+      cases ht
+      rcases List.mem_cons.mp hx with rfl | hx
+      · exact Nat.le_refl _
+      · exact hs.1 x hx
+    · have ha' : nfa.isMatchState a.1 = false := by simpa using ha
+      have e1 : (a :: rest).find? (fun t => nfa.isMatchState t.1) = rest.find? (fun t => nfa.isMatchState t.1) := by
+        simp [ha']
+      rw [e1] at ht
+      rcases List.mem_cons.mp hx with rfl | hx
+      · exact absurd hxm ha
+      · exact ih hs.2 ht x hx hxm
+
+theorem post_of_acc (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (mat : Option HalfMatch) (S : State)
+    (th : List (StateID × Nat)) (rs : Option Nat) (hrep : Rep nfa input anch k S mat th rs)
+    (hacc : ∀ pid s e, nfa.InputMatch input pid s e → ∃ r, rs = some r ∧ r ≤ s) : FwdPost nfa input mat := by
+  rcases hrep.record with ⟨hm0, hrs⟩ | ⟨r, p, e0, hm0, hrs, hmr, hlt, _⟩
+  · subst hm0
+    have hnone : ∀ pid s e, ¬ nfa.InputMatch input pid s e := by
+      intro pid s e h
+      obtain ⟨r, hr, _⟩ := hacc pid s e h
+      rw [hrs] at hr
+      cases hr
+    refine ⟨fun _ => by simpa [NFA.HalfSpec] using hnone, ?_⟩
+    simp only [Option.isSome_none, Bool.false_eq_true, false_iff]
+    rintro ⟨pid, s, e, h⟩
+    exact hnone pid s e h
+  · subst hm0
+    refine ⟨fun _ => ⟨r, hmr, fun pid s' e' h => ?_⟩, ?_⟩
+    · obtain ⟨r', hr', hle⟩ := hacc pid s' e' h
+      rw [hrs] at hr'
+      cases hr'
+      exact hle
+    · simp only [Option.isSome_some, true_iff]
+      exact ⟨p, r, e0, hmr⟩
+
+theorem eoi_cases (nfa : NFA) (input : Input) (anch : Bool) (mat : Option HalfMatch) (S : State)
+    (th : List (StateID × Nat)) (rs : Option Nat) (hsa : nfa.StartsAnchored)
+    (hanch : anch = nfa.isAlwaysStartAnchored) (hv : input.Valid) (hno : input.anchored = .no)
+    (hrep : Rep nfa input anch input.end S mat th rs) :
+    ∀ pid s e, nfa.InputMatch input pid s e →
+      (∃ r, rs = some r ∧ r ≤ s) ∨ ∃ q s'', (q, s'') ∈ th ∧ nfa.isMatchState q = true ∧ s'' ≤ s := by
+  intro pid s e hm
+  by_cases h1 : e < input.end
+  · exact Or.inl (hrep.accounted pid s e hm h1)
+  · have hanch' := NFA.anch_start hv hno hsa hanch hm
+    have hse := hm.start_le
+    obtain ⟨hs1, hend, hacc⟩ := hm
+    have hee : e = input.end := by omega
+    subst hee
+    rw [hno] at hacc
+    obtain ⟨m, hpath, hmm⟩ := hacc
+    have hcap : nfa.isCaptureState m = false := by simp [NFA.isCaptureState, hmm]
+    rcases hrep.covers s m hs1 (by omega) hanch' hcap hpath ⟨pid, input.end, hend, m, .refl _, hmm⟩ with
+      ⟨s', hmem, hle⟩ | h
+    · exact Or.inr ⟨m, s', hmem, by simp [NFA.isMatchState, hmm], hle⟩
+    · exact Or.inl h
+
+theorem eoi_post (nfa : NFA) (input : Input) (anch : Bool) (mat : Option HalfMatch) (S : State)
+    (th : List (StateID × Nat)) (rs : Option Nat) (hsa : nfa.StartsAnchored)
+    (hanch : anch = nfa.isAlwaysStartAnchored) (hv : input.Valid) (hno : input.anchored = .no)
+    (hrep : Rep nfa input anch input.end S mat th rs) (m' : Option HalfMatch)
+    (h1 : ∀ t pid, th.find? (fun t => nfa.isMatchState t.1) = some t → nfa.state t.1 = .match pid →
+      m' = some (HalfMatch.new pid input.end))
+    (h2 : th.find? (fun t => nfa.isMatchState t.1) = none → m' = mat) : FwdPost nfa input m' := by
+  have hcases := eoi_cases nfa input anch mat S th rs hsa hanch hv hno hrep
+  cases hf : th.find? (fun t => nfa.isMatchState t.1) with
+  | none =>
+    rw [h2 hf]
+    refine post_of_acc nfa input anch input.end mat S th rs hrep (fun pid s e hm => ?_)
+    rcases hcases pid s e hm with h | ⟨q, s'', hmem, hq, -⟩
+    · exact h
+    · exact absurd hf (by
+        have hq' : (fun t : StateID × Nat => nfa.isMatchState t.1) (q, s'') = true := hq
+        have := (List.find?_isSome (p := fun t : StateID × Nat => nfa.isMatchState t.1) (xs := th)).mpr ⟨(q, s''), hmem, hq'⟩
+        intro h; rw [h] at this; simp at this)
+  | some t =>
+    have htm := List.find?_some hf
+    have htmem := List.mem_of_find?_eq_some hf
+    obtain ⟨pid, hpid⟩ : ∃ pid, nfa.state t.1 = .match pid := by
+      revert htm
+      simp only [NFA.isMatchState]
+      cases nfa.state t.1 <;> simp
+    rw [h1 t pid hf hpid]
+    have hth := hrep.threads
+    obtain ⟨hs1, hs2, hpath⟩ := hth.2 t htmem
+    have him : nfa.InputMatch input pid t.2 input.end :=
+      ⟨hs1, Nat.le_refl _, by rw [hno]; exact ⟨t.1, hpath, hpid⟩⟩
+    refine ⟨fun _ => ⟨t.2, him, fun pid' s' e' hm => ?_⟩, ?_⟩
+    · rcases hcases pid' s' e' hm with ⟨r, hr, hrs⟩ | ⟨q, s'', hmem, hq, hle⟩
+      · rcases hrep.record with ⟨-, hrs0⟩ | ⟨r0, p, e0, -, hrs0, -, -, hall⟩
+        · rw [hrs0] at hr; cases hr
+        · rw [hrs0] at hr; cases hr
+          exact Nat.le_trans (hall t htmem) hrs
+      · exact Nat.le_trans (find_first_le nfa th t hth.1 hf (q, s'') hmem hq) hle
+    · simp only [Option.isSome_some, true_iff]
+      exact ⟨pid, t.2, input.end, him⟩
+
+theorem eoi_answer (dfa : DFA) (input : Input) (anch : Bool) (c c' : Cache) (sid j : LazyStateID)
+    (u : Util.Alphabet.Unit) (mat : Option HalfMatch) (th : List (StateID × Nat)) (rs : Option Nat)
+    (hN : FwdNfa dfa) (hv : input.Valid) (hno : input.anchored = .no)
+    (hanch : anch = dfa.nfa.isAlwaysStartAnchored)
+    (hrep : Rep dfa.nfa input anch input.end (dfa.getCachedState c sid) mat th rs)
+    (hu : u = unitAt input.haystack input.end ∨
+      (input.end < input.haystack.size ∧ ∃ b, u = .u8 b ∧ dfa.nfa.ByteEquiv b input.haystack[input.end]!))
+    (hmj : j.isMatch = true ↔ (dfa.getCachedState c' j).isMatch = true)
+    (hT : dfa.getCachedState c' j = succState dfa.nfa dfa.config.getMatchKind (dfa.getCachedState c sid) u)
+    (m' : Option HalfMatch)
+    (hm' : m' = if j.isMatch then some (HalfMatch.new (dfa.matchPattern c' j 0) input.end) else mat) :
+    FwdPost dfa.nfa input m' := by
+  obtain ⟨hF1, hF2⟩ := final_flag dfa.nfa dfa.config.getMatchKind input anch input.end (dfa.getCachedState c sid)
+    mat th rs u hN.hwf hN.hsz hN.hpre hN.hsum hN.hrev hN.hkind hu hrep
+  have hjm : j.isMatch = (th.find? fun t => dfa.nfa.isMatchState t.1).isSome := by
+    have h := Bool.eq_iff_iff.mpr hmj
+    rw [h, hT, hF1]
+  refine eoi_post dfa.nfa input anch mat _ th rs hN.hsa hanch hv hno hrep m' (fun t pid hf hst => ?_) (fun hf => ?_)
+  · have hj : j.isMatch = true := by rw [hjm, hf]; rfl
+    rw [hm']
+    simp only [hj, ↓reduceIte]
+    congr 2
+    unfold DFA.matchPattern
+    by_cases h1 : (dfa.patternLen == 1) = true
+    · simp only [h1, ↓reduceIte]
+      obtain ⟨-, -, hpath⟩ := hrep.threads.2 t (List.mem_of_find?_eq_some hf)
+      have := hN.hpid _ _ _ _ _ (⟨t.1, hpath, hst⟩ : NFA.AcceptsFrom dfa.nfa input.haystack input.haystackStart
+        dfa.nfa.startAnchored pid t.2 input.end)
+      exact (pid_zero pid (by have := beq_iff_eq.mp h1; omega)).symm
+    · have h1' : (dfa.patternLen == 1) = false := by simpa using h1
+      simp only [h1', Bool.false_eq_true, ↓reduceIte]
+      rw [hT]
+      exact hF2 t pid hf hst
+  · have hj : j.isMatch = false := by rw [hjm, hf]; rfl
+    rw [hm']
+    simp [hj]
+
+theorem eoiFwd_spec (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid : LazyStateID)
+    (mat : Option HalfMatch) (hN : FwdNfa dfa) (hanch : anch = dfa.nfa.isAlwaysStartAnchored)
+    (hinv : FwdInv dfa input anch c sid input.end mat) (hnd : sid.isTagged = false) :
+    Cache.Pres dfa c ((Search.eoiFwd dfa input sid mat).runOn c).2 ∧
+      Cache.Keeps dfa c ((Search.eoiFwd dfa input sid mat).runOn c).2 ∧
+      (input.Valid → input.anchored = .no →
+        ∀ x, ((Search.eoiFwd dfa input sid mat).runOn c).1 = .ok x → FwdPost dfa.nfa input x.2) := by
+  have hfl := LazyStateID.untagged_flags sid hnd
+  have h3 : 3 ≤ sid.asUsizeUntagged / dfa.stride := by
+    rcases hinv.id.2 with h | h
+    · exact h
+    · have := deadId_isDead dfa
+      rw [← h, hfl.2.2.1] at this
+      exact absurd this (by decide)
+  have hsid : Cache.IdOk dfa c sid ∧ 3 ≤ sid.asUsizeUntagged / dfa.stride := ⟨hinv.id.1, h3⟩
+  have hheld : sid.isStart = true → Cache.Held dfa c sid := fun h => by
+    rw [hfl.2.2.2.2.1] at h; exact absurd h (by decide)
+  by_cases hlt : input.end < input.haystack.size
+  · obtain ⟨hcache, hrun⟩ := eoiFwd_run_lt dfa input sid mat c hlt
+    obtain ⟨hP, hK, hR⟩ := DFA.nextState_spec dfa sid input.haystack[input.end]! c hN.hdfa hN.hwf hN.hsz hinv.cache
+      hsid hheld
+    refine ⟨hcache ▸ hP, hcache ▸ hK, fun hv hno x hx => ?_⟩
+    obtain ⟨j, hj, hx1, hjq, hx2⟩ := hrun x hx
+    obtain ⟨hI, -, hq1, hq2⟩ := hR j hj
+    by_cases hqb : dfa.quitset.contains input.haystack[input.end]! = true
+    · exfalso
+      have hjQ := hq1 hqb
+      have hjeq := hI.2.2.2.2.2.1 hjQ
+      have hqs := (sentinel_tags dfa hN.hdfa).2.2.2.2.2.2.2.2
+      rcases hjq with hm | hq
+      · rw [hjeq, hqs.1] at hm; exact absurd hm (by decide)
+      · rw [hjQ] at hq; exact absurd hq (by decide)
+    · have hqb' : dfa.quitset.contains input.haystack[input.end]! = false := by simpa using hqb
+      obtain ⟨-, -, b', hcl, -, hT⟩ := hq2 hqb'
+      obtain ⟨th, rs, hrep⟩ := hinv.rep ⟨hv, hno⟩ (fun _ => hqb')
+      have hab : dfa.nfa.ByteEquiv b' input.haystack[input.end]! :=
+        hN.hbyte _ _ (byteClassesFromNfa_refines dfa.config dfa.nfa dfa.quitset b' _
+          (by rw [← hN.hdfa.2.2.2.1]; exact hcl))
+      exact eoi_answer dfa input anch c _ sid j (.u8 b') mat th rs hN hv hno hanch hrep
+        (Or.inr ⟨hlt, b', rfl, hab⟩) hI.2.2.1 hT x.2 hx2
+  · obtain ⟨hcache, hrun⟩ := eoiFwd_run_ge dfa input sid mat c hlt
+    obtain ⟨hP, hK, hR⟩ := DFA.nextEoiState_spec dfa sid c hN.hdfa hN.hwf hN.hsz hinv.cache hsid hheld
+    refine ⟨hcache ▸ hP, hcache ▸ hK, fun hv hno x hx => ?_⟩
+    obtain ⟨j, hj, hx1, hx2⟩ := hrun x hx
+    obtain ⟨hI, -, hT⟩ := hR j hj
+    have hend : input.haystack.size = input.end := by have := hv.end_le; omega
+    obtain ⟨th, rs, hrep⟩ := hinv.rep ⟨hv, hno⟩ (fun h => absurd h hlt)
+    rw [hend] at hx2
+    exact eoi_answer dfa input anch c _ sid j (.eoi 0) mat th rs hN hv hno hanch hrep
+      (Or.inl (by unfold unitAt; rw [dif_neg hlt])) hI.2.2.1 hT x.2 (by rw [hx2])
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.eoiFwd_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms eoiFwd_spec
+
 end Leangrep.RegexAutomata.Hybrid

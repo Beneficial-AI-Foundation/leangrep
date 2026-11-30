@@ -27023,9 +27023,11 @@ index 3f1d6d2..274a274 100644
 - Done when: `jump_rep` compiles with the printed statement and an axiom guard; `verify-printed.py PLAN.md P20.17k` on `Hybrid/Dfa.lean` finds all five pieces; `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs` prints 11; the four commands pass; then P20.17k2b's, P20.17k2's and P20.17k's markers become `[x]`.
 - Session 391: done.
 
-### P20.17l `[ ]` A6: the end of the span: `final_flag` and `eoiFwd_spec`
+### P20.17l `[x]` A6: the end of the span: `final_flag` and `eoiFwd_spec`
 
 - Split from P20.17 in session 334. Depends on: P20.17h (`FwdInv`, `FwdPost`), P20.17c (`Rep`, `nextTail_state`, `next_head`), P20.17f (`next_class`, `next_eoi`, `rep_equiv`), P20.17g (`nextState_spec`, `nextEoiState_spec`, `Cache.Pres`, `Cache.Keeps`) and P20.17i (`step_rep`'s pieces).
+- Session 421: `final_flag` takes `hpre` (A-53, PR-56): without it a prefix state may be a match state; `eoiFwd_spec` gives it `FwdNfa.hpre`.
+- Session 421: `eoiFwd_spec` takes `hnd : sid.isTagged = false` (A-53, PR-56): `FwdInv` allows the dead ID with no record when the byte after the span is a quit byte.
 - **What it says.** `next_rep` is stated for `k < input.end`; at `k = input.end` the loop makes one more transition, `eoiFwd`: on the byte after the span when there is one (`sp.end < hay.size`: a real byte, which look-ahead may read), else on the end of input (`nextEoiState`). The state it reaches is a match state exactly when the thread list at `input.end` has a match thread (matches are seen one byte late), and then the answer is the match at `sp.end` (`HalfMatch.new … sp.end`): `final_flag` says it for `succState` on the unit (the byte read, or any byte of its `ByteEquiv` class, or the end of input) and gives the pattern of the first match thread. `eoiFwd_spec` assembles it: the answer is `FwdPost` (the first match thread's start is the new record's: `accounted` at `input.end`, and `covers` for a match that ends at `input.end`), the cache is `Cache.Pres` and `Cache.Keeps` (a give-up is an error, which the statement allows; a quit byte after the span is the quit ID, which `eoiFwd` turns into an error).
 - **Statement**, in `LeangrepProofs/RegexAutomata/Util/Determinize.lean` for `final_flag` (after everything there) and `LeangrepProofs/RegexAutomata/Hybrid/Search.lean` for `eoiFwd_spec` (the printed header is the one of P20.17h, and `Search` is `Leangrep.RegexAutomata.Hybrid.Search`; `final_flag` uses only names of the first three `open` lines and `Alphabet`, so the same header serves in either module):
   ```lean-header
@@ -27038,7 +27040,8 @@ index 3f1d6d2..274a274 100644
   ```lean
   theorem final_flag (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Bool) (k : Nat) (S : State)
       (mat : Option HalfMatch) (th : List (StateID × Nat)) (rs : Option Nat) (u : Util.Alphabet.Unit)
-      (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hsum : nfa.LookSummary)
+      (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape)
+      (hsum : nfa.LookSummary)
       (hrev : nfa.reverse = false) (hkind : kind = .leftmostFirst)
       (hu : u = unitAt input.haystack k ∨
         (k < input.haystack.size ∧ ∃ b, u = .u8 b ∧ nfa.ByteEquiv b input.haystack[k]!))
@@ -27050,7 +27053,7 @@ index 3f1d6d2..274a274 100644
 
   theorem eoiFwd_spec (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid : LazyStateID)
       (mat : Option HalfMatch) (hN : FwdNfa dfa) (hanch : anch = dfa.nfa.isAlwaysStartAnchored)
-      (hinv : FwdInv dfa input anch c sid input.end mat) :
+      (hinv : FwdInv dfa input anch c sid input.end mat) (hnd : sid.isTagged = false) :
       Cache.Pres dfa c ((Search.eoiFwd dfa input sid mat).runOn c).2 ∧
         Cache.Keeps dfa c ((Search.eoiFwd dfa input sid mat).runOn c).2 ∧
         (input.Valid → input.anchored = .no →
@@ -27063,6 +27066,7 @@ index 3f1d6d2..274a274 100644
 - **Independent of Q-55** (PR-40): no statement here takes `hun`. The loop's proof goes through `Rep` and `NFA.PrefixShape`, whose threads are paths from `startAnchored` (`NFA.InputMatch` is stated with `startAnchored`), never through `startUnanchored`'s acceptance; every position a statement reads is a position of a valid input (`input.start ≤ k ≤ input.end ≤ hay.size`), where PR-40's options A and B agree with the printed form anyway. So these tasks hold under either answer, and P20.18's `hun` is not used by them.
 - **Evidence**: `.lake/p20/P20.17/` (session 334): `Stmts-p4.lean` and `Stmts-p4.out` (the statements of this task and its siblings P20.17h to P20.17o, each task in its own sub-namespace, typechecked: exit 0, 21 `declaration uses 'sorry'` warnings and no other; `blocks4/mk.py` extracts them), `AdvH.lean` and `AdvH.out` (the adversarial inputs, run with `lake env lean`), `AdvH0.lean`, `AdvH1.lean` and `AdvH1.out` (a search for a counterexample to `trySearchFwd_spec` itself: below), `runfirst-p4.txt` (the run first), `loop5.txt` and `loop6.txt` (the suite with the counts), `counts-p4.txt` and `floors-p4.txt`, `after.txt` (the suite at the end), `tests-p4.lean` (the checks as added to `Tests/RegexSpec.lean`), `defs-p4.lean` (the definitions as appended to the module).
 - Done when: the theorems above compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass.
+- Session 421: done (helpers `eoiFwd_run_lt`, `eoiFwd_run_ge`, `eoi_cases`, `eoi_post`, `eoi_answer`; the statements changed: A-53, PR-56).
 
 ### P20.17m `[ ]` A6: `fwdAfter`: a tagged state is acted on: `fwdAfter_spec`
 
@@ -27099,6 +27103,7 @@ index 3f1d6d2..274a274 100644
 ### P20.17n `[ ]` A6: `fwdLoop` and the induction: `fwdLoop_spec`, `fwd_spec`
 
 - Split from P20.17 in session 334. Depends on: P20.17m (`fwdAfter_spec`), P20.17j (`scanFwd_spec`), P20.17i (`step_rep`, `step_nostart`, `nextState_dead`), P20.17l (`eoiFwd_spec`), P20.17g (`nextState_spec`, `Cache.search_ok`) and P13.32 (`scanFwdFast_eq`).
+- Session 421: `eoiFwd_spec` takes `hnd : sid.isTagged = false` (A-53): `fwdFinish` with a tagged `sid` (a dead or start-tagged start state on an empty remaining span, a start-tagged state after a jump to the span's end) needs its own argument here.
 - **What it says.** `fwdLoop` and `fwdAfter` are mutually recursive on `(input.end - at, 1)` and `(input.end - at, 0)` (the port's `termination_by`). The proof is the loop-body form of P20.15f's: `fwdLoop_spec` takes the claim for every later position (`IH`) and proves it for `k` (using `fwdAfter_spec` with the same `IH`: `fwdAfter` at `k' ≥ k` calls `fwdLoop` only at positions past `k'`), and `fwd_spec` is the strong induction on `input.end + 1 - k` (for `k ≥ input.end` no later position is called: `fwdFinish`).
 - **Statement**, in `LeangrepProofs/RegexAutomata/Hybrid/Search.lean`:
   ```lean-header
@@ -27132,6 +27137,7 @@ index 3f1d6d2..274a274 100644
 ### P20.17o `[ ]` A6: the entry points: `fwdOut_new`, `findFwdImp_spec`, `trySearchFwd_inv`
 
 - Split from P20.17 in session 334. Depends on: P20.17n (`fwd_spec`), P20.17k (`jump_none`, `jump_rep`), P20.17e (`startBuilder_rep`, `startBuilder_universal`, `startBuilder_spec`, `start_look`), P20.17g (`Cache.new_ok`, `startState_spec`, `Cache.search_ok`, `Cache.Keeps`) and P20.17h. This task closes P20.17's loop block: P20.18 is the composition of `trySearchFwd_inv` with the hypotheses' proofs (below).
+- Session 421: `eoiFwd_spec` takes `hnd : sid.isTagged = false` (A-53): `fwdFinish` with a tagged `sid` (a dead or start-tagged start state on an empty remaining span, a start-tagged state after a jump to the span's end) needs its own argument here.
 - **What it says.** `fwdOut_new`: a new cache is `FwdOut` (`Inv (Cache.new dfa)`). `findFwdImp_spec`: `findFwdImp` is the start of a search: `initFwd` (`startStateForward`: the start state of the search's configuration: `startState_spec`, `startBuilder_rep`: `Rep` at `input.start` with no record), the prefilter's first candidate (`jump_none`: `none` ends the search with no match; `jump_rep`: the first jump, at `p0 = k = input.start`; with the restart state `prefilterRestart` when `lookSetPrefixAny` is not empty), `Cache.searchStart` and `fwdLoop` from the position and the state it chose with no match recorded: `fwd_spec` there. `trySearchFwd_inv`: with `hutf8`, `trySearchFwd = findFwd` (`utf8empty` is false), and `findFwd` is `pure none` for an input whose span is empty and invalid (`isDone`: no match: `NFA.Path.le`), else `findFwdImp` with `dfa.config.getPrefilter` (`input.anchored = .no`) and `input.getEarliest`. The cache's claim holds for every input; the answer's for `FwdIn`.
 - **Statement**, in `LeangrepProofs/RegexAutomata/Hybrid/Search.lean` (`fwdOut_new` in `Hybrid/Dfa.lean`):
   ```lean-header

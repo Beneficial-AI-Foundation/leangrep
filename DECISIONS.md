@@ -2506,6 +2506,14 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     lines by a session line.
   - Statuses: Q-70 answered here and off the list. PR-55 "accepted (A-52), option B2". Open questions: Q-19, Q-42 and Q-43; numbering
     continues from Q-71.
+- **A-53 (PR-56; PLAN.md P20.17l; 2026-11-30, the coordinator of the Phase 20 run, in the dedicated worktree `phase20`).** Session 421
+  found `final_flag` false as printed (PR-56); the coordinator put the fix to the user directly (no question number), who answered
+  "Yes, add hpre": `final_flag` takes `(hpre : nfa.PrefixShape)` after `hsz`. Session 421 also found `eoiFwd_spec` false for the dead ID (`FwdInv.rep` is vacuous at a quit byte after the span, so
+  `FwdInv` allows the dead ID with no record although the input has a match: `.lake/p20/P20.17l/EoiDead.lean`); the coordinator put it
+  to the user, who chose "sid untagged": `eoiFwd_spec` takes `(hnd : sid.isTagged = false)` after `hinv` (rather than
+  `sid ≠ dfa.deadId`); the loop tasks P20.17n and P20.17o call it with an untagged ID and handle a tagged one at the span's end
+  separately. Nothing in the port changes; no other statement changes
+  (`eoiFwd_spec` has `FwdNfa.hpre`). Open questions unchanged; numbering continues from Q-71.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -5098,3 +5106,41 @@ Until Q-68 is answered P20.17i4 (`step_nostart`) waits; so does everything that 
 - **A: `current.isStart = false`:** the loop calls `nextState` at a start-tagged `sid` (Rust's `find_fwd_imp`: the tagged `sid` is the next `current`).
 
 **Until Q-70 is answered** `Lazy.cacheNextState_spec` (P20.17g2d2), `DFA.nextState_spec` and `DFA.nextEoiState_spec` (P20.17g2e) and `DFA.startState_spec` (P20.17g2f, if B2) wait; `Lazy.cacheNextState_tags` (P20.17g2d1) does not. The later tasks that read these wait through them. Found by session 411 (P20.17g2d); the ok exit after a clear was found by the coordinator.
+
+### PR-56 `final_flag` (P20.17l) is false without `PrefixShape`, and `eoiFwd_spec` for the dead ID (2026-11-30, session 421, status: accepted, A-53)
+
+**What is false.** `final_flag` as PLAN.md P20.17l first printed it (hypotheses `hwf hsz hsum hrev hkind hu hrep`, no `hpre`): its first
+conjunct `(succState nfa kind S u).isMatch = (th.find? fun t => nfa.isMatchState t.1).isSome`.
+
+**Why.** `Rep.ids` says `th.map (·.1)` is `recomp nfa S u` with the prefix states and the capture states filtered out, while `succState`
+reads the first match state of `recomp` itself (`succ_match`). The two agree only if a match state is never filtered out, that is, never a
+prefix state (`matchState_F`, which takes `nfa.PrefixShape`). `NFA.WF` says only that successors and starts are in range and the sparse
+tables are sorted, so an NFA with `startAnchored ≠ startUnanchored` whose `startUnanchored` is a match state meets every hypothesis.
+
+**Evidence.** `.lake/p20/P20.17l/FinalFlag.lean` and `FinalFlag.out` (run with `lake env lean`; `Tests.RegexSpec`'s `handNfa`,
+`nfaWfB`, `lookSummaryB`, `prefixShapeB`, `repB`, `thOf`): `handNfa [.fail, .match 0] 0 1` (`startAnchored` 0, a fail state;
+`startUnanchored` 1, a match state), the empty haystack, `k = 0`, `S` the state with the one NFA state 1, `anch = false`, `mat = none`,
+`rs = none`: `nfaWfB = true`, `lookSummaryB = true`, `prefixShapeB = false`, `stOkB = true`, `recomp = [1]`, `repB = ""` (every field of
+`Rep` holds: `th = []`, no path from the fail state reaches a match, `alive` holds because `prefixState` is state 1, which is in `S`),
+`thOf = []`, so the statement's right side is `false`, while `succState`'s `isMatch` is `true`.
+
+**Why the port is not at fault.** A compiled NFA with an unanchored prefix has `startUnanchored` the union of the anchored start and the
+prefix's loop state (`compile_prefixShape`, P20.17d), never a match state, and the lazy DFA's NFA is compiled (`FwdNfa.hpre`). The
+hand-built NFA is not one the compiler makes. Nothing in the port changes.
+
+**The fix (accepted, A-53).** `final_flag` takes `(hpre : nfa.PrefixShape)` after `hsz`. Its one user, `eoiFwd_spec`, has it from
+`hN : FwdNfa dfa` (`hN.hpre`); no other statement changes.
+
+**Second point: `eoiFwd_spec` is false for the dead ID.** As PLAN.md P20.17l first printed it (no hypothesis on `sid` beyond `FwdInv`): its
+third conjunct, `FwdPost` of the answer. `FwdInv.id` allows `sid = dfa.deadId`, and `FwdInv.rep` needs a byte after the span that is no
+quit byte; the dead row loops to the dead ID on every byte (`Cache.Ok.sentinels`), so a quit byte there is no error from the dead ID, and
+`eoiFwd` returns `ok (deadId, mat)` with `mat` unconstrained (`nostart` and `noprefix` need `mat.isSome`). **Evidence.**
+`.lake/p20/P20.17l/EoiDead.lean`, `EoiDead.out`: the pattern `a|\bz` with `unicodeWordBoundary` (the quit set holds 0xC3), the
+haystack `a` and 0xC3, the span `[0, 1)`: `input.end = 1 < 2`, the byte at 1 is a quit byte; `eoiFwd dfa input dfa.deadId none` is
+`ok (dead, none)` while the NFA matches `a` at `[0, 1)`, so `FwdPost none` is false; from the start state the same call is an error
+(quit), as it should be. (The cache in the evaluation has no search in progress; `FwdInv.prog` is about the cache and does not change
+the point.) **Why the port is not at fault.** `fwdLoop` never calls `eoiFwd` with the dead ID: the dead state is tagged, a tagged state
+ends the scan and `fwdAfter` returns at the dead state (Rust's `find_fwd_imp` does the same); `scanFwd_spec` (`stopped = false`) leaves an
+untagged ID. **The fix (accepted, A-53).** `eoiFwd_spec` takes `(hnd : sid.isTagged = false)` after `hinv` (the user chose it over
+`sid ≠ dfa.deadId`; it gives `sid ≠ dfa.deadId` since the dead ID is tagged); P20.17n and P20.17o call it with an untagged ID and handle a
+tagged one at the span's end separately (their PLAN.md lines say so).
