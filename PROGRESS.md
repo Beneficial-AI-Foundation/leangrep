@@ -21326,3 +21326,19 @@ Next: P20.17k2b1 (`recomp_start_eq` with the capture-chain lemma), then P20.17k2
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17k2b1b (the filtered `recomp_start_eq`), then P20.17k2b2 (`jump_rep`); by PLAN.md's rule the coordinator picks the next unblocked `[ ]` task.
+
+## Session 390: 2026-11-30: P20.17k2b1b: the filtered `recomp_start_eq` (P20.17k2b1 done)
+
+- **Started from** `27da52b70260690c55c3b9322c7e88f797b067e4` (session 389), branch `semaraugusto/phase20`. P20.17k2b1b and P20.17k2b1 are `[x]`; P20.17k2b2 (`jump_rep`), P20.17k2 and P20.17k stay open.
+- **Run-first** (`.lake/p20/P20.17k2b1b/runfirst.txt`, `date -Is` first line, before any proof): `regex-spec: 186 passed, 0 failed, 0 skipped`.
+- **Proved** (`LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, a new `namespace` block at the end): `recomp_start_eq` exactly as printed in P20.17k2's block (`verify-printed.py PLAN.md P20.17k2b1b` and `PLAN.md P20.17k2` on the module: ok), axiom guard `[propext, Classical.choice, Quot.sound]`. No `PRIMARY_SPEC` (count 11); no lean-regex file followed.
+- **Helpers** (all in the module): `ecIn_ext`, `ecInner_ext` (the closure's loops only append to the set), `ec_head` (a closure from `f ∉ set` has `members set ++ f :: R`), `CapPath.caps`, `CapPath.end_nc`, `capChain` (a reach to a non-capture state passes a capture chain, `CapPath`, to a state that reaches it), `startNew'` (`startNew` with `new = members (epsilonClosure root LH stack set.clear).2` and `ids = [] → lookNeed.isEmpty = true`, no prefix clause), `StartE`, `StartAgree`, `epsStepL_at`, `start_case1`, `start_recomp`.
+- **How** (for the next worker). `start_recomp`: for a `startState0` state `LookOk` at `k`, there is `L` right on every look state of `StartE` (the true reach from `startUnanchored` at `k`) with `(recomp S u).filter notCap = (members (epsilonClosure root L {} F).2).filter notCap`. Case `recomp = ids`: `L = LH`, `start_case1` (the `hag` of `startW` with `k`, and `StartE ⊆ new`). Fold case: `L = lookAfter`; `ids ≠ []` from `startNew'`'s `ids = [] → lookNeed.isEmpty` (`addNfaStates_lookNeed_nolook`: `lookNeed.isEmpty = false` alone does not give a look state in `ids`); `ids.head = f'`, the end of the capture chain from `root` (`capChain`, `cap_fold`, `ec_head`); every later id is reached from `f'` (`CapPath.det`), so `closureFold_noop` makes the fold the closure from `f'`, and `ec_skip_captures` turns it into the one from `root`. `recomp_start_eq`: `epsilonClosure_agree` with `Pr = StartE` makes the two closures equal; the two filters are the `notCap` filter followed by the printed filter (`List.filter_filter`).
+- **Port definitions changed:** none. No file of `Leangrep/`, `Tests/` or `scripts/` changed.
+- **Counts before and after** (`.lake/p20/P20.17k2b1b/four-counts.txt`): `lake build` 475 jobs; `lake test` 76 summary lines, 733,059 passed, 0 failed, 25,968 skipped, `regex-spec: 186 passed, 0 failed, 0 skipped`, exit 0; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. Equal to before.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`).
+- **PORT_MAP.md:** a P20.17k2b1b clause on the `hybrid/dfa.rs` row; status unchanged. **PLAN.md:** P20.17k2b1b and P20.17k2b1 `[x]`.
+- **Evidence:** `.lake/p20/P20.17k2b1b/`: `runfirst.txt`, `sha-before.txt`, `four-*`, `four.sh`, `Dfa.before` (the module before), `append.lean` (what was appended) and the scratch pieces `P1.lean` to `P6.lean`.
+- Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17k2b2 (`jump_rep`); by PLAN.md's rule the coordinator picks the next unblocked `[ ]` task.
