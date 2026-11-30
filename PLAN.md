@@ -26176,20 +26176,11 @@ index 3f1d6d2..274a274 100644
 - Done when: the four theorems compile with the printed statements and axiom guards; the four commands pass.
 - Session 386: done.
 
-### P20.17k2 `[ ]` A6: `jump_rep` (split from P20.17k)
+### P20.17k2 `[~]` A6: `jump_rep` (split from P20.17k)
 
 - Depends on: P20.17k1, P20.17e (`startBuilder_rep`, `startNew`, `startW`, `start_look`), P20.17c3 (`ecInner_congr`), P20.17f5 (`rep_equiv`). The statement is `jump_rep` of P20.17k's block, exactly as printed there, with its axiom guard.
 - **Helper statements** (printed in session 386, typechecked with `sorry`: `.lake/p20/P20.17k/StmtsK2.lean`, `.out`; the namespace and `open` lines are those of P20.17k's `lean-header`). `startRep` is `startBuilder_rep` for any position `k2` and any state `startState0 nfa nfa.startUnanchored st` that is `LookOk` at `k2`, when no useful path starts before `k2` (`hold`) and every match ends at or after `k2` (`hacc`); `recomp_start_eq` says two such start states have the same `recomp` list at `k`:
   ```lean
-  theorem recomp_start_eq (nfa : NFA) (input : Input) (k : Nat) (st1 st2 : Start) (hwf : nfa.WF)
-      (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary)
-      (hrev : nfa.reverse = false) (hv : input.Valid) (hk : k ≤ input.haystack.size)
-      (h1 : LookOk nfa input k (startState0 nfa nfa.startUnanchored st1))
-      (h2 : LookOk nfa input k (startState0 nfa nfa.startUnanchored st2)) :
-      recomp nfa (startState0 nfa nfa.startUnanchored st1) (unitAt input.haystack k) =
-        recomp nfa (startState0 nfa nfa.startUnanchored st2) (unitAt input.haystack k) := by
-    sorry
-
   theorem startRep (nfa : NFA) (input : Input) (anch : Bool) (k2 : Nat) (st : Start) (hwf : nfa.WF)
       (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary)
       (hrev : nfa.reverse = false) (hv : input.Valid) (hno : input.anchored = .no) (hsa : nfa.StartsAnchored)
@@ -26200,10 +26191,50 @@ index 3f1d6d2..274a274 100644
       (hacc : ∀ pid s e, nfa.InputMatch input pid s e → k2 ≤ e) :
       ∃ th, Rep nfa input anch k2 (startState0 nfa nfa.startUnanchored st) none th none := by
     sorry
+
+  /-- Two start states that are `LookOk` at `k` have the same thread-eligible states in the same order: `recomp`'s lists
+  are equal after the filter of `Rep.ids` (unfiltered they differ: `(?Rm:^)(a)` on `\na`, `k = 1`, the starts `lineCR`
+  and `lineLF`: `.lake/p20/P20.17k2/Cex.lean`). -/
+  theorem recomp_start_eq (nfa : NFA) (input : Input) (k : Nat) (st1 st2 : Start) (hwf : nfa.WF)
+      (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary)
+      (hrev : nfa.reverse = false) (hv : input.Valid) (hk : k ≤ input.haystack.size)
+      (h1 : LookOk nfa input k (startState0 nfa nfa.startUnanchored st1))
+      (h2 : LookOk nfa input k (startState0 nfa nfa.startUnanchored st2)) :
+      (recomp nfa (startState0 nfa nfa.startUnanchored st1) (unitAt input.haystack k)).filter
+          (fun q => !nfa.isPrefixState q && !nfa.isCaptureState q) =
+        (recomp nfa (startState0 nfa nfa.startUnanchored st2) (unitAt input.haystack k)).filter
+          (fun q => !nfa.isPrefixState q && !nfa.isCaptureState q) := by
+    sorry
   ```
 - **How.** Let `k2 = span.start`, `hfresh = ustart_fresh` at `k` (the module's `ustart_fresh`), and `hskip0 : ∀ p, p0 ≤ p → p < k2 → ¬ Starts p` from `hskip` at `p0` with `hf`. *Key fact:* if `s < k2`, `input.start ≤ s`, and a useful path runs from `(startAnchored, s)` to a non-capture `(q, k2)`, then `k = k2` and `Starts k`. Proof: the path with `Useful q k2` is a match `(pid, s, e)` with `k2 ≤ e`; if `p0 ≤ s` then `Starts s` with `s ∈ [p0, k2)` contradicts `hskip0`; else `s < p0 ≤ k ≤ k2 ≤ e`, `match_cut` at `k` (P20.17h) gives a non-capture `q'` on the path at `k` that is useful, `hrep.covers` (bound `k + 1`, `rs = none` from `hrep.record`) gives a thread `(q', s') ∈ th`, `ustart_fresh` gives the path `(startAnchored, k) → (q', k)`, so `Starts k` with `k ≥ p0`, hence `k2 ≤ k`, so `k = k2`. The same argument shows `accounted` at `k2` (a match with `e < k2` is `e < k` against `rs = none`, or has `Starts` as above, or `k ≤ e < k2`, contradicting `k = k2`). (a) `k < k2`, or `k = k2` and no such path: `hold` and `hacc` hold, `startRep` at `k2` gives `th2`, `rs2 = none`. `S2 = S` (universal: `lookNeed` empty by `startBuilder_universal`, so `LookOk` is vacuous at every position and `recomp nfa S u = S.decode.ids`) and `S2` the restart state (`LookOk` from `start_look` for `input.setStart span.start`, whose haystack and `haystackStart` are those of `input`; `hq` is its hypothesis) both are `startState0` states. With `k = k2` and `S2 = S` the goal is `hrep` itself. (b) `k = k2`, `S2` the restart state and an older live path exists (a thread of `th` with a start below `k`; `th` is any list `Rep` allows, so this is not excluded by the hypotheses): `startRep`'s `th2` has every start `k2`, so `covers` for the old starts fails: **"the same covers argument" of P20.17k does not work here.** The witness is `th2 := th`, `rs2 := rs`, and `Rep nfa input anch k S2 none th rs` follows from `hrep` field by field once `recomp nfa S2 u = recomp nfa S u` (`recomp_start_eq`, with `LookOk nfa input k S` from `hrep.look` and `LookOk nfa input k S2` from `start_look`); `ids` is then `hrep.ids`, `threads`/`closed`/`covers`/`record`/`accounted` are `hrep`'s (they mention `S` only through `ids`), `ok`/`alive`/`prefix_last`/`noprefix`/`look` are about `S2` alone (`startBuilder_spec`, `ustart_prefix`, `recomp_last` as in `startBuilder_rep`, `start_look`; `noprefix` is vacuous: `mat = none`).
 - **Further split for the next session:** P20.17k2a = `startRep` and the assembly of cases (a) (with the key fact), P20.17k2b = `recomp_start_eq` and case (b). `recomp_start_eq`: both lists are the closure order from `startUnanchored` under look facts that agree with the true ones at `k` on every look state met. When `lookNeed` is non-empty, `recomp` is either the stored list (`startNew`: `new`, the closure under `B.lookHave`) or the fold of closures of the stored IDs under `lookAfter` (the first ID is `startUnanchored`, whose closure already holds every later one, so the list is the closure from it); when it is empty no look state is met. Route: a `lookHave`-congruence version of `ecInner_congr`/`epsilonClosure_congr` (`Util/Determinize.lean`, lines about 3073 to 3200: the same invariant with two `lookHave` sets that agree on the labels of the look states reachable from the start), then `recomp_blocks`' two cases for each state.
 - Done when: `jump_rep` compiles with the printed statement and an axiom guard; the helper theorems have axiom guards; `verify-printed.py PLAN.md P20.17k` on `Hybrid/Dfa.lean` finds all five pieces once, in order; `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs` prints 11; the four commands pass. P20.17k's marker becomes `[x]` then.
+- Session 387: the printed helper `recomp_start_eq` was false unfiltered (`.lake/p20/P20.17k2/Cex.lean`: `(?Rm:^)(a)` on `\na`, k = 1, the starts `lineCR` and `lineLF`); it is now the filtered version, which is what `jump_rep` needs. Split (Phase 13 rule 7) into P20.17k2a (`startRep`, done) and P20.17k2b (the look-set congruence of `epsilonClosure`, the filtered `recomp_start_eq`, and `jump_rep`), below; P20.17k2 is done when both are.
+
+### P20.17k2a `[x]` A6: `startRep` (split from P20.17k2)
+
+- Depends on: P20.17k1 (`startWk`), P20.17e (`startNew`, `startBuilder_spec`). `startRep` is the theorem of P20.17k2's block, in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` after `jump_none`, statement exactly as printed there, with the axiom guard `[propext, Classical.choice, Quot.sound]`. No helper lemma: the proof is `startBuilder_rep`'s with `k2` for `input.start` (`startWk` for `startW`, `hold` for the starts below `k2` in `covers`, `hacc` for `accounted`).
+- Done when: `startRep` compiles with the printed statement and its guard; the four commands pass.
+- Session 387: done.
+
+### P20.17k2b `[ ]` A6: the look-set congruence of `epsilonClosure`, the filtered `recomp_start_eq`, and `jump_rep` (split from P20.17k2)
+
+- Depends on: P20.17k2a, P20.17k1 (`ustart_fresh`, `ustart_prefix`, `startWk`), P20.17e (`startNew`, `startBuilder_spec`, `startBuilder_universal`, `start_look`), P20.17c (`recomp_blocks`, `epsilonClosure_spec`), P20.17h (`match_cut`).
+- **Statements.** In `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` after `startRep` (the namespace and `open` lines are those of P20.17k's `lean-header`, plus `open Leangrep.RegexSyntax.Hir (LookSet)` and `open Leangrep.RegexAutomata.Util (SparseSet SparseSets)`, which the module has). The congruence lemma (typechecked with `sorry`: `.lake/p20/P20.17k2/StmtsK2b.lean`), a helper:
+  ```lean
+  /-- `epsilonClosure` under two look sets that agree on the look states of a set `Pr` that holds of `sid` and is closed
+  under the first set's steps: the same set and stack (so the same members in the same order). -/
+  theorem epsilonClosure_agree (nfa : NFA) (L L' : LookSet) (stack : Stack) (set : SparseSet) (sid : StateID)
+      (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hset : set.Wf nfa.states.size)
+      (hstack : stack.items = #[]) (hsid : sid.asUsize < nfa.states.size) (Pr : StateID → Prop) (hs : Pr sid)
+      (hcl : ∀ x y, Pr x → nfa.EpsStepL L x y → Pr y)
+      (hag : ∀ x l n, Pr x → nfa.state x = .look l n → L.contains l = L'.contains l) :
+      epsilonClosure nfa sid L stack set = epsilonClosure nfa sid L' stack set := by
+    sorry
+  ```
+  then `recomp_start_eq` (filtered) as printed in P20.17k2's block, then `jump_rep` exactly as printed in P20.17k's block, each with an axiom guard.
+- **How.** *Congruence:* a copy of `epsilonClosure_lookfree` (`Util/Determinize.lean`: `ecIn_nolook`, `ecIn_pr`, `ecInner_lookfree`, `ecOut_lookfree`, with `loop_eq2`) with "agree on the look states of `Pr`" for "no look state": `ecIn` reads `lookHave` only at a look state, and `InvP Pr` is kept because a look state is passed (by `L`) only to a state `hcl` puts in `Pr`. *`recomp_start_eq`:* for `S = startState0 .. st` that is `LookOk` at `k`, with `new = members (epsilonClosure root LH {} fresh).2` (`startNew`'s proof has this equation as `hmem'`; state it) and `E` the true reachability from `root = startUnanchored` at `k` (`NFA.EpsReach`): `recomp` is (i) `ids` when `lookNeed` is empty (no look state in `new`, so `new` is the closure under the true looks), (ii) `ids` when there is no growth (`lookAfter` agrees with the matcher on `lookSetAny`, `hsum`; the look states of `new` have their labels in `lookNeed`, so `LH` agrees with the matcher on them), (iii) the fold of the closures of `ids` under `LA = lookAfter`: its first closure, from the first non-capture state of `new` (the end of the capture chain from `root`), is the closure from `root` minus the leading captures (`epsilonClosure` of a capture state is `insert` then the closure of its successor), and every later id is already in the set, so `epsilonClosure_spec` gives no new member. In each case the filtered list is the filtered `members (epsilonClosure root L {} fresh).2` with `L` agreeing with the matcher on every look state of `E`; two such `L` give equal results by the congruence lemma with `Pr = E`. (An unfiltered equality is false: the capture states of the fold's closures are in the list and those of `ids` are not.) *`jump_rep`:* as P20.17k2's text and session 387's analysis: let `k2 = span.start`. `hskip0 : ∀ p, p0 ≤ p → p < k2 → ¬ Starts p` (from `hskip` at `p0`, `hf`; as `jump_none`). `S2` is a `startState0` state `LookOk` at `k2` in both cases of `hS2`: `S2 = S` (`hrep.look` at `k`, but `k2` may differ from `k`: use `startBuilder_universal`'s `lookNeed.isEmpty = true`, so `LookOk` is vacuous) or the restart state (`start_look` for `input.setStart k2`, valid since `hv.hs_le` and `p0 ≤ k2`; `hq` is its hypothesis; the haystack and `haystackStart` are `input`'s). If `k = k2`: `Rep nfa input anch k S2 none th rs` field by field from `hrep` (`rs = none`), with `ids` from `recomp_start_eq` (`S` and `S2` are `LookOk` at `k`) and `hrep.ids`; `ok` (`startBuilder_spec`), `alive` (`ustart_prefix`, `hne` as in `startBuilder_rep`), `look` for `S2`; `prefix_last` for `S2` as `startRep`'s (`recomp_last` on `S2` alone; extract it from `startRep`'s proof as a helper); `noprefix` vacuous; `threads`, `closed`, `covers`, `record`, `accounted` are `hrep`'s (they mention `S` only through `ids`). If `k < k2`: *key lemma* `hkey : ∀ pid s e, InputMatch pid s e → s ≤ k → k ≤ e → False` (`match_cut` at `k`, `hrep.covers` with `rs = none` and `anch` from `NFA.anch_start`, `ustart_fresh`: `Starts k` with `p0 ≤ k < k2`, against `hskip0`); then `hold` (a useful path from `s < k2` to `(q, k2)` is a match `(pid, s, e)` with `k2 ≤ e`: `s ≤ k` gives `hkey`, `k < s` gives `Starts s` with `p0 ≤ s < k2`) and `hacc` (a match with `e < k2`: `s ≤ k` and `k ≤ e` is `hkey`, `e < k` is `hrep.accounted` against `rs = none`, `k < s` is `Starts s`), and `startRep` at `k2` gives `th2` with `rs2 = none`.
+- Done when: `epsilonClosure_agree`, `recomp_start_eq` (filtered) and `jump_rep` compile with the printed statements and axiom guards; `verify-printed.py PLAN.md P20.17k2` and `PLAN.md P20.17k` on `Hybrid/Dfa.lean` find all their pieces; `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs` prints 11; the four commands pass; then P20.17k2's and P20.17k's markers become `[x]`.
 
 ### P20.17l `[ ]` A6: the end of the span: `final_flag` and `eoiFwd_spec`
 

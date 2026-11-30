@@ -2847,4 +2847,156 @@ theorem jump_none (nfa : NFA) (input : Input) (anch : Bool) (pre : Util.Prefilte
 #guard_msgs in
 #print axioms jump_none
 
+
+theorem startRep (nfa : NFA) (input : Input) (anch : Bool) (k2 : Nat) (st : Start) (hwf : nfa.WF)
+    (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary)
+    (hrev : nfa.reverse = false) (hv : input.Valid) (hno : input.anchored = .no) (hsa : nfa.StartsAnchored)
+    (hanch : anch = nfa.isAlwaysStartAnchored) (hk2 : input.start ≤ k2 ∧ k2 ≤ input.end)
+    (hlook : LookOk nfa input k2 (startState0 nfa nfa.startUnanchored st))
+    (hold : ∀ s q, input.start ≤ s → s < k2 → nfa.isCaptureState q = false →
+      NFA.Path nfa input.haystack input.haystackStart (nfa.startAnchored, s) (q, k2) → nfa.Useful input q k2 → False)
+    (hacc : ∀ pid s e, nfa.InputMatch input pid s e → k2 ≤ e) :
+    ∃ th, Rep nfa input anch k2 (startState0 nfa nfa.startUnanchored st) none th none := by
+  have hsl : nfa.startUnanchored.asUsize < nfa.states.size := hwf.unanchored_lt
+  have hnw := (sparseSet_new_wf nfa.states.size hsz).1
+  obtain ⟨S, hS⟩ : ∃ S, S = startState0 nfa nfa.startUnanchored st := ⟨_, rfl⟩
+  rw [← hS] at hlook ⊢
+  have hOk : S.Ok nfa := by
+    rw [hS]; exact (startBuilder_spec nfa nfa.startUnanchored st {} (SparseSet.new nfa.states.size) hwf hsz hnw rfl hsl).2.2.1
+  obtain ⟨new, hnew, hcl, hids, hLH, hpfx⟩ := startNew nfa st {} (SparseSet.new nfa.states.size)
+    (setLookbehindFromStart nfa st StateBuilderEmpty.new.intoMatches) S hwf hsz hpre hnw rfl rfl hS
+  obtain ⟨W, hWa, hWb, hWc⟩ := startWk nfa input k2 S new _ hwf hsz hsum hOk hlook hnew hcl hids hLH
+  obtain ⟨hnd, hlt, hsub, -⟩ := recomp_blocks nfa S (unitAt input.haystack k2) hwf hsz hOk
+  have hsid_new : nfa.startUnanchored ∈ new := (hnew _).mpr (.refl _ (fun h => h))
+  have hmemL : ∀ x, x ∈ (recomp nfa S (unitAt input.haystack k2)).filter
+        (fun q => !nfa.isPrefixState q && !nfa.isCaptureState q) ↔
+      x ∈ recomp nfa S (unitAt input.haystack k2) ∧ nfa.isPrefixState x = false ∧
+        nfa.isCaptureState x = false := by
+    intro x; rw [List.mem_filter]; simp
+  have hp0 : ∀ x, x ∈ new → nfa.isCaptureState x = false → x ∈ recomp nfa S (unitAt input.haystack k2) := by
+    intro x hx hc
+    exact hsub x (by rw [hids]; exact List.mem_filter.mpr ⟨hx, by simpa using hc⟩)
+  refine ⟨((recomp nfa S (unitAt input.haystack k2)).filter
+      (fun q => !nfa.isPrefixState q && !nfa.isCaptureState q)).map (fun x => (x, k2)), ?_⟩
+  refine
+    { pos_range := hk2
+      ok := hOk
+      ids := by simp [List.map_map, Function.comp_def]
+      alive := ?_
+      threads := ?_
+      closed := ?_
+      record := Or.inl ⟨rfl, rfl⟩
+      covers := ?_
+      look := hlook
+      accounted := ?_
+      prefix_last := ?_
+      noprefix := fun _ h => by simp at h }
+  · -- alive
+    intro hanchF _
+    have hne : nfa.startAnchored ≠ nfa.startUnanchored := by
+      intro h
+      have : nfa.isAlwaysStartAnchored = true := by
+        unfold NFA.isAlwaysStartAnchored; exact (stateID_beq_iff _ _).mpr h
+      rw [hanch, this] at hanchF; exact absurd hanchF (by simp)
+    obtain ⟨X0, hX0, -⟩ := hpfx hne
+    obtain ⟨-, hpst, -, -, -⟩ := hpre hne
+    rw [hids]
+    refine List.mem_filter.mpr ⟨by rw [hX0]; simp, ?_⟩
+    simp [NFA.isCaptureState, hpst]
+  · -- threads
+    refine ⟨List.pairwise_map.mpr (List.pairwise_of_forall (fun _ _ => Nat.le_refl _)), ?_⟩
+    intro t ht
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp ht
+    obtain ⟨hxr, hnp, hcx⟩ := (hmemL x).mp hx
+    refine ⟨hk2.1, Nat.le_refl _, ?_⟩
+    have hreach := hWc x ((hWa x hcx).mp hxr)
+    by_cases hne : nfa.startAnchored = nfa.startUnanchored
+    · rw [hne]; exact hreach.toPath
+    · obtain ⟨hsu, hpst, hap, hpsu, hrest⟩ := hpre hne
+      have hpe : (nfa.state nfa.prefixState).isEpsilon = false := by rw [hpst]; rfl
+      have h1 := (isPrefixState_false_iff nfa x hne).mp hnp
+      rcases prefix_closure_true nfa input.haystack input.haystackStart k2 _ _ _ _ x hsu hpe hreach with
+        h | h | h
+      · exact absurd h h1.1
+      · exact absurd h h1.2
+      · exact h.toPath
+  · -- closed
+    have hNc : ∀ x y, nfa.NcStep input.haystack input.haystackStart k2 x y → x ∈ W →
+        x.asUsize < nfa.states.size → nfa.isPrefixState x = false →
+        y ∈ W ∧ nfa.isCaptureState y = false ∧ nfa.isPrefixState y = false := by
+      intro x y h
+      induction h with
+      | direct x y hst hy =>
+        intro hx hlt' hnp
+        have hy' := step_mem_succs nfa _ _ x y _ _ hst
+        exact ⟨hWb x hx y hst, hy, succ_not_prefix' nfa x y hpre hlt' hnp hy'⟩
+      | viaCap x c y hst hc t ih =>
+        intro hx hlt' hnp
+        have hc' := step_mem_succs nfa _ _ x c _ _ hst
+        exact ih (hWb x hx c hst) (hwf.succs_lt x hlt' c hc') (succ_not_prefix' nfa x c hpre hlt' hnp hc')
+    intro x hx y hxy
+    rw [List.map_map] at hx ⊢
+    obtain ⟨x', hx', rfl⟩ := List.mem_map.mp hx
+    obtain ⟨hxr, hnp, hcx⟩ := (hmemL x').mp hx'
+    obtain ⟨hyW, hyc, hyp⟩ := hNc x' y hxy ((hWa x' hcx).mp hxr) (hlt _ hxr) hnp
+    exact List.mem_map.mpr ⟨y, (hmemL y).mpr ⟨(hWa y hyc).mpr hyW, hyp, hyc⟩, rfl⟩
+  · -- covers
+    intro s q hs1 hs2 _ hcq hp hu
+    by_cases hlt2 : s < k2
+    · exact (hold s q hs1 hlt2 hcq hp hu).elim
+    have hs : k2 = s := by omega
+    subst hs
+    have hreach : nfa.EpsReach input.haystack input.haystackStart k2 (fun _ => False) nfa.startUnanchored q := by
+      by_cases hne : nfa.startAnchored = nfa.startUnanchored
+      · rw [← hne]; exact hp.eps
+      · obtain ⟨hsu, -⟩ := hpre hne
+        refine .step _ nfa.startAnchored _ (fun h => h) ?_ hp.eps
+        rw [NFA.epsStep_iff, hsu]; exact Or.inl rfl
+    obtain ⟨z, hz, hzc, -, hzq⟩ := eps_first_noncap nfa input.haystack input.haystackStart k2 _ new hcl hreach
+      hsid_new hcq
+    have hzW : z ∈ W := (hWa z hzc).mp (hp0 z hz hzc)
+    have hqW : q ∈ W := NFA.EpsReach.mem_of_closed hzq (fun x hx y hxy => hWb x hx y hxy) hzW
+    have hqp : nfa.isPrefixState q = false := by
+      by_cases hne : nfa.startAnchored = nfa.startUnanchored
+      · exact isPrefixState_of_eq nfa hne q
+      · exact path_not_prefix nfa input.haystack input.haystackStart k2 k2 q hwf hpre hne hp
+    exact Or.inl ⟨k2, List.mem_map.mpr ⟨q, (hmemL q).mpr ⟨(hWa q hcq).mpr hqW, hqp, hcq⟩, rfl⟩, Nat.le_refl _⟩
+  · -- accounted
+    intro pid s e hm he
+    exfalso
+    have := hacc pid s e hm
+    omega
+  · -- prefix_last
+    intro hne _
+    obtain ⟨X0, hX0, -⟩ := hpfx hne
+    obtain ⟨hsu, hpst, hap, hpsu, hrest⟩ := hpre hne
+    have hcs : nfa.isCaptureState nfa.startUnanchored = false := by simp [NFA.isCaptureState, hsu]
+    have hcp : nfa.isCaptureState nfa.prefixState = false := by simp [NFA.isCaptureState, hpst]
+    have hnl : S.lookNeed.isEmpty = true → ∀ x ∈ new, ∀ l n, nfa.state x ≠ .look l n := by
+      intro hlnE x hx l n hst
+      have hcx : nfa.isCaptureState x = false := by simp [NFA.isCaptureState, hst]
+      have hxids : x ∈ S.decode.ids := by rw [hids]; exact List.mem_filter.mpr ⟨hx, by simpa using hcx⟩
+      obtain ⟨-, hneed⟩ := Ok_facts nfa S hOk hsz
+      have hN := (hneed l).mpr ⟨x, hxids, n, hst⟩
+      have hNe := isEmpty_false_of_contains _ l hN
+      rw [hlnE] at hNe; exact absurd hNe (by simp)
+    have hids' : S.decode.ids = [] ++ nfa.startUnanchored :: (X0.filter (fun q => nfa.isCaptureState q = false) ++
+        [nfa.prefixState]) := by
+      rw [hids, hX0]; simp [List.filter_append, hcs, hcp]
+    refine recomp_last nfa S _ [] _ hwf hsz hOk hpre hne hids' (List.getLast?_eq_some_iff.mpr ⟨_, rfl⟩) ?_
+    intro x hx
+    have hxn : x ∈ new := by
+      rw [hX0]
+      rcases List.mem_append.mp hx with h | h
+      · simp [(List.mem_filter.mp h).1]
+      · simp at h; subst h; simp
+    have h := (hnew x).mp hxn
+    cases hl : S.lookNeed.isEmpty
+    · rw [hLH hl]; exact h
+    · exact epsReachL_nolook new hcl (hnl hl) h hsid_new
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.startRep' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms startRep
+
 end Leangrep.RegexAutomata.Hybrid
