@@ -25524,7 +25524,7 @@ index 3f1d6d2..274a274 100644
 - **How** (under option A; a route, not tried). By `comp.config.getUnanchoredPrefix`: `compile_ok_decomp` gives `compileStarts` and `build`; `compileStarts_decomp` (it takes `hpre`) names the pieces for `hpre = true` (`s0 s1 s2 pr ca anch`: the prefix `cAtLeast (Hir.dot .anyByte) false 0` or `cEmpty`, then `cAltIter (exprs.map comp.compilePattern)`, then `patch pr.end ca.start`); for `hpre = false` the same unfolding of `compileStarts` gives `cEmpty` and `startUnanchored = rm[pr.start]` with the `empty` state's goto chain ending at `ca.start`, so `build_shape`'s goto clause gives `startAnchored = startUnanchored` and `PrefixShape` holds vacuously. `PrefixShape` with the prefix: the prefix's two states are the ones `Compiler.prefix_bundle` describes (check which builder indices they have before relying on them), the states of `[s1.size, s2.size)` have all their successors in that range or in the match states' targets (a `Frag` fact of `cAltIter`/`compilePattern`, P20.13r to P20.13t3b: `Frag.closed`), so none leads to the prefix's states; `build_shape` carries this through `rm` (`rm` is one-to-one on kept states: its last clause). `PrefixLooks`: an invariant of `intoNfa`'s `while` loop (unfolded with `Lean.Loop.forIn_eq_of_monadTail`, as `loopId_inv` of P20.17d1 does): after each `startId` the set `prefixAny` holds the look of every look state reached from `startId` by epsilon moves (`seen` and the stack hold the rest), so `lookSetPrefixAny` holds those of every state eps-reachable from a start pattern; with `PrefixShape` the unanchored start's closure is `{startUnanchored}`, `startAnchored`'s closure and the loop state (a byte range: no moves), and `startAnchored` is the one start pattern or the union of the starts (`compileStarts_spec`, `cAltIter`'s shape), whose targets are `startPatterns` after `remap`.
 - Done when: the two compile with P20.17d's statements as Q-63 settles them and axiom guards; the four commands pass; then P20.17d's marker becomes `[x]`.
 
-### P20.17e `[~]` A6: the start states: `startBuilder` is `Rep` at the search's start, and `universalStart`
+### P20.17e `[x]` A6: the start states: `startBuilder` is `Rep` at the search's start, and `universalStart`
 
 - Split from P20.17 in session 310 (its item 3). Depends on: P20.17a, P20.17b and P20.17c (`State.Ok`, `LookOk`, `Rep`, `epsilonClosure_spec`, `next_flags`, `look_step`) and on the definition `State.Equiv` of P20.17f (compiled in session 310; none of P20.17f's theorems is needed). Takes `NFA.PrefixShape`, `NFA.LookSummary` and the new `NFA.PrefixLooks` as hypotheses until P20.17d proves them of a compiled NFA.
 - Session 324: Q-53 answered by A-47 (PR-38 option A): the conclusion's `Rep` has the field `prefix_last` (see "How").
@@ -25597,6 +25597,7 @@ index 3f1d6d2..274a274 100644
 - **Evidence**: `.lake/p20/P20.17/` (session 310): `Stmts.lean` and `Stmts-part3.out` (the statements of P20.17a to P20.17g typechecked, only `declaration uses 'sorry'` warnings; `mkstmts.py` extracts them from this file), `Adv17e.lean` and `Adv17e.out` (the adversarial inputs above, run with `lake env lean`), `Cache17.lean` (the checks of P20.17e to P20.17g before they went into `Tests/RegexSpec.lean`, with the hand-picked patterns), `blocks3/` (the statements as drafted), `runfirst-part3.txt`.
 - Done when: the theorems above compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass.
 - Session 344: split (Phase 13 rule 7) into P20.17e1 (`setLookbehindFromStart_wf`, `startBuilder_spec`, `startBuilder_universal`, done), P20.17e2 (`start_look`) and P20.17e3 (`startBuilder_rep`), below; P20.17e is done when all three are.
+- Session 383: P20.17e3 done (`startBuilder_rep`); P20.17e1, P20.17e2 and P20.17e3 are done, so P20.17e is done.
 
 ### P20.17e1 `[x]` A6: `setLookbehindFromStart_wf`, `startBuilder_spec`, `startBuilder_universal` (split from P20.17e)
 
@@ -25611,7 +25612,7 @@ index 3f1d6d2..274a274 100644
 - **How.** PROGRESS.md session 344's route: (a) a copy of `look_step` with a weaker flag hypothesis (the start builder's `lookHave` differs from `behindLook` outside `lookSetAny`: `.lineLF` inserts `startCRLF` when only LF anchors exist, so `look_step` itself cannot be used), (b) the same for the haystack start (`Start.text`), (c) `StartByteMap.get` over the 256 bytes and the six flag and `lookHave` cases of `setLookbehindFromStart`.
 - Done when: `start_look` compiles with P20.17e's printed statement and an axiom guard; the four commands pass.
 
-### P20.17e3 `[ ]` A6: `startBuilder_rep` (split from P20.17e)
+### P20.17e3 `[x]` A6: `startBuilder_rep` (split from P20.17e)
 
 - Split from P20.17e in session 344 (Phase 13 rule 7). Depends on: P20.17e1, P20.17e2, P20.17c9 to P20.17c14 (`recomp_blocks`, `epsilonClosure_last`, `recomp_last`, the prefix facts), P20.15 (`PikeVM.startClosure_spec`). The theorem `startBuilder_rep` of P20.17e's statement block, exactly as printed there.
 - Session 353: Q-60 answered by A-48 (PR-45 option A): the statement takes `hse`.
