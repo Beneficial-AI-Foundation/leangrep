@@ -7634,4 +7634,166 @@ theorem Lazy.addBuilderState_spec (dfa : DFA) (builder : StateBuilderNFA) (idmap
 #guard_msgs in
 #print axioms Lazy.addBuilderState_spec
 
+/-! ## P20.17g2d1 (session 411): `Lazy.cacheNextState_tags` -/
+
+/-- The builder `cacheNextState` makes (with the sparse sets taken out of the cache: `next` gets them, the cache holds `default`). -/
+def cnsB (dfa : DFA) (current : LazyStateID) (u : Util.Alphabet.Unit) (c : Cache) :
+    StateBuilderNFA × Util.SparseSets × Stack :=
+  Util.Determinize.next dfa.nfa dfa.config.getMatchKind c.sparses { cap := c.stackCapacity }
+    (dfa.getCachedState c current) u StateBuilderEmpty.new
+
+/-- The cache after `next`: the sparse sets and the stack's capacity put back, one more miss. -/
+def cnsC2 (dfa : DFA) (current : LazyStateID) (u : Util.Alphabet.Unit) (c : Cache) : Cache :=
+  { c with misses := c.misses + 1, sparses := (cnsB dfa current u c).2.1, stackCapacity := (cnsB dfa current u c).2.2.cap }
+
+/-- Whether `cacheNextState` saves `current` before `addBuilderState`. -/
+def cnsSaving (dfa : DFA) (current : LazyStateID) (u : Util.Alphabet.Unit) (c : Cache) : Bool :=
+  !dfa.stateFitsInCache (cnsC2 dfa current u c) (cnsB dfa current u c).1.asBytes.size ||
+    decide ((cnsC2 dfa current u c).trans.size ≥ LazyStateID.MAX)
+
+/-- The cache `addBuilderState` is called on. -/
+def cnsC3 (dfa : DFA) (current : LazyStateID) (u : Util.Alphabet.Unit) (c : Cache) : Cache :=
+  if cnsSaving dfa current u c then
+    { cnsC2 dfa current u c with stateSaver := .toSave current (dfa.getCachedState (cnsC2 dfa current u c) current) }
+  else cnsC2 dfa current u c
+
+/-- `modifyGet` in `LazyM`. -/
+theorem runOn_modifyGet {ε α} (f : Cache → α × Cache) (c : Cache) :
+    (modifyGet f : LazyM ε α).runOn c = (.ok (f c).1, (f c).2) := rfl
+
+/-- An `ok` exit of `cacheNextState` is `addBuilderState`'s `ok` exit on the cache `cnsC3`. -/
+theorem cns_ok_add (dfa : DFA) (current : LazyStateID) (u : Util.Alphabet.Unit) (c : Cache) (j : LazyStateID)
+    (h : ((Lazy.cacheNextState dfa current u).runOn c).1 = .ok j) :
+    ∃ c4, (Lazy.addBuilderState dfa (cnsB dfa current u c).1 id).runOn (cnsC3 dfa current u c) = (.ok j, c4) := by
+  unfold Lazy.cacheNextState at h
+  simp only [runOn_bind, runOn_get, runOn_modify, runOn_modifyGet] at h
+  split at h
+  · rename_i hs
+    simp only [runOn_bind, runOn_lift] at h
+    split at h
+    · rename_i a c' heq
+      have ha : (Except.ok a : Except CacheError LazyStateID) = Except.ok j := h
+      obtain rfl := Except.ok.inj ha
+      have hS : cnsSaving dfa current u c = true := hs
+      refine ⟨c', ?_⟩
+      simp only [cnsC3, hS, ↓reduceIte]
+      exact heq
+    · simp at h
+  · rename_i hs
+    simp only [runOn_bind, runOn_lift] at h
+    split at h
+    · rename_i a c' heq
+      have ha : (Except.ok a : Except CacheError LazyStateID) = Except.ok j := h
+      obtain rfl := Except.ok.inj ha
+      have hS : ¬ cnsSaving dfa current u c = true := hs
+      refine ⟨c', ?_⟩
+      simp only [cnsC3, hS, Bool.false_eq_true, ↓reduceIte]
+      exact heq
+    · simp at h
+
+/-- The sparse sets `nextTail` returns are `Wf`. -/
+theorem nextTail_sparses (nfa : NFA) (kind : MatchKind) (unit : Util.Alphabet.Unit) (s1 s2 : Util.SparseSet) (stack : Stack)
+    (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hs1 : s1.Wf nfa.states.size)
+    (hs2 : s2.Wf nfa.states.size) (hstack : stack.items = #[]) :
+    (nextTail nfa kind unit StateBuilderEmpty.new s1 s2 stack).2.1.set1.Wf nfa.states.size ∧
+      (nextTail nfa kind unit StateBuilderEmpty.new s1 s2 stack).2.1.set2.Wf nfa.states.size := by
+  obtain ⟨lh, hz⟩ := tailBuilder_zinv nfa unit
+  obtain ⟨hw2, -, -, -, -⟩ := nextLoop_valid nfa kind unit s1 s2 (tailBuilder nfa unit StateBuilderEmpty.new) lh
+    stack hwf hsz hz.1 (by have := hz.2.1; omega) hs1 hs2 hstack
+  rw [nextTail_eq]
+  generalize nextLoop nfa kind unit s1 (tailBuilder nfa unit StateBuilderEmpty.new) stack s2 = L at hw2 ⊢
+  obtain ⟨B, stk, S2⟩ := L
+  dsimp only at hw2 ⊢
+  obtain ⟨B', he, -⟩ := tailFinish_cases nfa unit s1 B stk S2
+  rw [he]
+  exact ⟨hs1, hw2⟩
+
+/-- The sparse sets `next` returns are `Wf`. -/
+theorem next_sparses (nfa : NFA) (kind : MatchKind) (sparses : Util.SparseSets) (stack : Stack) (S : State)
+    (u : Util.Alphabet.Unit) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hS : S.Ok nfa)
+    (hs1 : sparses.set1.Wf nfa.states.size) (hs2 : sparses.set2.Wf nfa.states.size) (hstack : stack.items = #[]) :
+    (next nfa kind sparses stack S u StateBuilderEmpty.new).2.1.set1.Wf nfa.states.size ∧
+      (next nfa kind sparses stack S u StateBuilderEmpty.new).2.1.set2.Wf nfa.states.size :=
+  next_head nfa kind sparses stack S u StateBuilderEmpty.new
+    (fun r => r.2.1.set1.Wf nfa.states.size ∧ r.2.1.set2.Wf nfa.states.size) hwf hsz hS hs1 hs2 hstack
+    (fun s1 s2 stk w1 w2 _ k1 _ => nextTail_sparses nfa kind u s1 s2 stk hwf hsz w1 w2 k1)
+
+
+theorem Lazy.cacheNextState_tags (dfa : DFA) (current : LazyStateID) (u : Util.Alphabet.Unit) (c : Cache)
+    (hdfa : dfa.Wf) (hwf : dfa.nfa.WF) (hsz : dfa.nfa.states.size ≤ StateID.LIMIT) (hc : Cache.Ok dfa c)
+    (hcur : Cache.IdOk dfa c current ∧ 3 ≤ current.asUsizeUntagged / dfa.stride)
+    (hu : dfa.classes.getByUnit u < dfa.classes.alphabetLen)
+    (hq : ∀ b, u = .u8 b → dfa.quitset.contains b = false)
+    (he : ∀ s, u = .eoi s → s.toNat = dfa.classes.alphabetLen - 1) :
+    ∀ j, ((Lazy.cacheNextState dfa current u).runOn c).1 = .ok j → j.isUnknown = false ∧ j.isQuit = false := by
+  intro j hj
+  obtain ⟨c4, hadd⟩ := cns_ok_add dfa current u c j hj
+  obtain ⟨hid1, hrow⟩ := hcur
+  have hSok : (dfa.getCachedState c current).Ok dfa.nfa := by
+    rw [getCachedState_eq]; exact hc.states_ok _ hid1.2.1
+  have hSne : dfa.getCachedState c current ≠ State.dead := by
+    rw [getCachedState_eq]; exact hc.rows_ne_dead _ hrow hid1.2.1
+  have hstack : ({ cap := c.stackCapacity } : Stack).items = #[] := rfl
+  have hbuild : (cnsB dfa current u c).1.toState = succState dfa.nfa dfa.config.getMatchKind
+      (dfa.getCachedState c current) u :=
+    next_scratch dfa.nfa dfa.config.getMatchKind c.sparses { cap := c.stackCapacity } _ u hwf hsz hSok
+      hc.sparses_ok.1 hc.sparses_ok.2 hstack
+  have hb : (cnsB dfa current u c).1.toState.Ok dfa.nfa := by
+    rw [hbuild]; exact next_ok dfa.nfa dfa.config.getMatchKind _ u hwf hsz hSok
+  have hsp := next_sparses dfa.nfa dfa.config.getMatchKind c.sparses { cap := c.stackCapacity } _ u hwf hsz hSok
+    hc.sparses_ok.1 hc.sparses_ok.2 hstack
+  have hc2 : Cache.Ok dfa (cnsC2 dfa current u c) := { hc with sparses_ok := hsp }
+  have hc3 : Cache.Ok dfa (cnsC3 dfa current u c) := by
+    unfold cnsC3
+    split
+    · exact Cache.Ok.setSaver hc2 _ (fun id st h => by
+        obtain ⟨-, rfl⟩ := StateSaver.toSave.inj h
+        exact ⟨hSok, hSne⟩)
+    · exact hc2
+  obtain ⟨hP, -, -, hspec⟩ := Lazy.addBuilderState_spec dfa (cnsB dfa current u c).1 id (cnsC3 dfa current u c)
+    hdfa hc3 hb (fun _ => Or.inl rfl)
+  have hj' := hspec j (by rw [hadd])
+  rw [hadd] at hP hj'
+  obtain ⟨hI, hS4, hmap⟩ := hj'
+  have hok4 : Cache.Ok dfa c4 := hP.1
+  have hdm := hok4.dead_mapped
+  obtain ⟨-, -, -, -, -, -, hdq, -⟩ := sentinel_tags dfa hdfa
+  have hdu := deadId_unknown dfa hdfa
+  constructor
+  · cases hju : j.isUnknown
+    · rfl
+    exfalso
+    have hjj := hI.2.2.2.1 hju
+    have hrow0 : j.asUsizeUntagged / dfa.stride = 0 := by
+      rw [hjj, unknownId_untagged]; exact Nat.zero_div _
+    have hdead : dfa.getCachedState c4 j = State.dead := by
+      rw [getCachedState_eq, hrow0]; exact hok4.sentinels.1
+    rw [hdead] at hS4
+    rw [← hS4, hdm] at hmap
+    have := Option.some.inj hmap
+    rw [this] at hdu
+    rw [hju] at hdu; cases hdu
+  · cases hjq : j.isQuit
+    · rfl
+    exfalso
+    have hjj := hI.2.2.2.2.2.1 hjq
+    have hrow2 : j.asUsizeUntagged / dfa.stride = 2 := by
+      rw [hjj, quitId_untagged dfa hdfa]
+      have : 0 < dfa.stride := by
+        have e : dfa.stride = 2 ^ dfa.stride2 := by
+          show 1 <<< dfa.stride2 = _; rw [Nat.shiftLeft_eq]; omega
+        rw [e]; exact Nat.two_pow_pos _
+      exact Nat.mul_div_cancel _ this
+    have hdead : dfa.getCachedState c4 j = State.dead := by
+      rw [getCachedState_eq, hrow2]; exact hok4.sentinels.2.2.1
+    rw [hdead] at hS4
+    rw [← hS4, hdm] at hmap
+    have := Option.some.inj hmap
+    rw [this] at hdq
+    rw [hjq] at hdq; cases hdq
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.Lazy.cacheNextState_tags' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Lazy.cacheNextState_tags
+
 end Leangrep.RegexAutomata.Hybrid
