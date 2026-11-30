@@ -21793,3 +21793,21 @@ Started from `e19bcbff56c9a9d3c3bd72230abe2e649d53578e`. A worker of the Phase 2
 - Stubs: none added or removed. Performance notes: none.
 
 Next: the first `[ ]` under P20.17i's split by PLAN.md's rule (P20.17i2, `trans_res`); the coordinator dispatches it.
+
+## Session 417: 2026-11-30: P20.17i2: A6: `trans_res`: a known entry of the table is a `NextRes` (split from P20.17i)
+
+Started from `4f67cf1b5ee9206db4b9f2102489aa7a91e9ec99`. A worker of the Phase 20 run (worktree `phase20`, branch `semaraugusto/phase20`). No port change.
+
+- **Proved** (`LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, at the end): `trans_res`, statement exactly as printed (`verify-printed.py PLAN.md P20.17i2`: ok, 1 piece), with the axiom guard `[propext, Classical.choice, Quot.sound]`. No lean-regex file is followed (it has no lazy DFA).
+- **Route.** It is the known-entry branch of `DFA.nextState_spec` (session 415) without the cache: `ns_entry` (the entry is `IdOk`, and by `trans_ok` the quit ID of a class with a quit byte, or `succState` of the source on a byte-or-eoi unit of the class that is no quit byte) gives `IdOk`; a quit `b` gives `isQuit` by `ns_quit` (`Cache.Ok.quit_ok`); for a non-quit `b`, `classes_quit` rules the quit-ID disjunct out, `hk` gives `isUnknown = false`, and the unit is a byte `b'` (an `.eoi s` unit has `s.toNat = alphabetLen - 1`, above every byte's class, so it cannot be in `b`'s class: `omega`). No new helper lemma.
+- **Helper lemmas:** none (reused `ns_entry`, `ns_quit`, `classes_quit`, `getByUnit_u8`, `isQuit_toQuit`).
+- **Port definitions changed:** none. No file of `Leangrep/`, `Tests/` or `scripts/` changed.
+- **Run first** (`.lake/p20/P20.17i2/runfirst.txt`): `regex-spec: 187 passed, 0 failed, 0 skipped`.
+- **Counts before and after** (`four-counts.txt`; all four exits 0): `lake build` 475 jobs (475); `lake test` 76 summary lines, 733,060 passed, 0 failed, 25,968 skipped (same); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed` (same); `lint: ok`; `-- PRIMARY_SPEC (` lines: 11.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`); `leangrep_test` `bea0f6aedbbfcd57e90e2e180e1787056ca014389d4661a9c11ad5e7d129201f`.
+- **PLAN.md:** P20.17i2 is `[x]` with a `Session 417: done.` line (P20.17i stays `[~]` until i3 and i4).
+- **PORT_MAP.md:** a P20.17i2 clause on the `hybrid/dfa.rs` row; status unchanged.
+- **Evidence:** `.lake/p20/P20.17i2/`.
+- Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17i3 (`compile_matchPids`), by PLAN.md's rule (the first `[ ]` under P20.17i's split; it may wait for the user's answers).

@@ -8816,4 +8816,40 @@ theorem DFA.startState_spec (dfa : DFA) (config : Util.Start.Config) (c : Cache)
 #guard_msgs in
 #print axioms DFA.startState_spec
 
+/-! ## P20.17i2 (session 417): `trans_res`: a known entry of the table is a `NextRes` -/
+
+theorem trans_res (dfa : DFA) (c : Cache) (sid : LazyStateID) (b : UInt8) (hdfa : dfa.Wf) (hc : Cache.Ok dfa c)
+    (hsid : Cache.IdOk dfa c sid ∧ 3 ≤ sid.asUsizeUntagged / dfa.stride)
+    (hk : (c.trans[sid.asUsizeUntagged + (dfa.classes.get b).toNat]!).isUnknown = false) :
+    NextRes dfa c (dfa.getCachedState c sid) b c.trans[sid.asUsizeUntagged + (dfa.classes.get b).toNat]! := by
+  obtain ⟨-, hbd, -, h2, h257, -⟩ := hdfa.facts
+  have hcls : (dfa.classes.get b).toNat < dfa.classes.alphabetLen := by have := hbd b; omega
+  obtain ⟨hI, -, hcase⟩ := ns_entry dfa sid c _ hdfa hc hsid hcls hk
+  refine ⟨hI, ?_, ?_⟩
+  · intro hqb
+    rw [ns_quit dfa sid c b hc hsid hqb]
+    exact isQuit_toQuit _
+  · intro hqb
+    refine ⟨?_, hk, ?_⟩
+    · rcases hcase with ⟨-, b0, hb0, hcl⟩ | ⟨hq, -⟩
+      · have := classes_quit dfa hdfa b0 b (UInt8.toNat_inj.mp hcl)
+        rw [hb0, hqb] at this; cases this
+      · exact hq
+    · rcases hcase with ⟨-, b0, hb0, hcl⟩ | ⟨-, u, hu, hq, he, hs⟩
+      · have := classes_quit dfa hdfa b0 b (UInt8.toNat_inj.mp hcl)
+        rw [hb0, hqb] at this; cases this
+      · cases u with
+        | u8 b' =>
+          rw [getByUnit_u8] at hu
+          exact ⟨b', UInt8.toNat_inj.mp hu, hq b' rfl, hs⟩
+        | eoi s =>
+          have := he s rfl
+          have h3 := hbd b
+          have hu' : s.toNat = (dfa.classes.get b).toNat := hu
+          omega
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.trans_res' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms trans_res
+
 end Leangrep.RegexAutomata.Hybrid

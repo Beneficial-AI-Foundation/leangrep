@@ -26671,7 +26671,7 @@ index 3f1d6d2..274a274 100644
 - Done when: the two theorems compile with the printed statements (up to `:= by`) and axiom guards; `verify-printed.py PLAN.md P20.17i` on `Hybrid/Dfa.lean` finds them; `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs` still prints `11`; the four commands pass.
 - Session 392: done.
 
-### P20.17i2 `[ ]` A6: `trans_res` (split from P20.17i)
+### P20.17i2 `[x]` A6: `trans_res` (split from P20.17i)
 
 - Split from P20.17i in session 392 (Phase 13 rule 7). Depends on: P20.17i1 (helpers), P20.17f (`byteClassesFromNfa_quit`), P20.17g's definitions (`Cache.Ok`, `Cache.IdOk`, `NextRes` of P20.17h).
 - Session 395: Q-66 answered by A-50 (PR-51 option A): `trans_res` stands as printed.
@@ -26692,6 +26692,7 @@ index 3f1d6d2..274a274 100644
   ```
 - **How** (under option A of PR-51, `trans_ok`'s third disjunct with the clause `∀ s, u = .eoi s → s.toNat = dfa.classes.alphabetLen - 1`). Write `i = sid.asUsizeUntagged / stride` (`≥ 3`, `< states.size`; `sid.asUsizeUntagged = i * stride` from `IdOk`'s `% = 0`) and `cls = (classes.get b).toNat` (`cls + 1 < alphabetLen`: `DFA.Wf.facts`). `Cache.Ok.trans_ok i cls`: (1) the entry is unknown: against `hk`; (2) the entry is the quit ID of a class with a quit byte `b0`: `b` is a quit byte (`byteClassesFromNfa_quit`, `dfa.classes = byteClassesFromNfa …` from `Wf`), and the quit ID is `IdOk` (the sentinel row 2: `quitId_ok`, a helper of the session 392 work in `Work.lean`/`.lake/p20/P20.17i/Scratch.lean`: `quitId_untagged`, `quitId_flags`, `getCached_eq`, `stride_pos`); (3) the entry is not the quit ID, `IdOk`, and `succState` of `states[i]` on a unit `u` of class `cls` that is no quit byte: `u` is a byte `b'` (an `.eoi s` unit has `s.toNat = alphabetLen - 1 ≠ cls` under A), so `NextRes`: `IdOk`; a quit `b` gives the quit ID by `Cache.Ok.quit_ok` (so `isQuit`); a non-quit `b` gives `isQuit = false` (the case), `isUnknown = false` (`hk`) and `b'`. `getCachedState c sid = c.states[i]!` (`getCached_eq`).
 - Done when: `trans_res` compiles with the printed statement (up to `:= by`) and an axiom guard; `verify-printed.py PLAN.md P20.17i2` on `Hybrid/Dfa.lean` finds it; `PRIMARY_SPEC` count `11`; the four commands pass.
+- Session 417: done.
 
 ### P20.17i3 `[ ]` A6: `compile_matchPids` (split from P20.17i)
 
