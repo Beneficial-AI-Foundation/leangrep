@@ -25520,12 +25520,157 @@ index 3f1d6d2..274a274 100644
 - Done when: the three compile with P20.17d's printed statements and axiom guards; the four commands pass.
 - Session 381: done.
 
-### P20.17d2 `[ ]` A6: `compile_prefixShape`, `compile_prefixLooks` (split from P20.17d)
+### P20.17d2 `[~]` A6: `compile_prefixShape`, `compile_prefixLooks` (split from P20.17d)
 
 - Split from P20.17d in session 381 (Phase 13 rule 7). Depends on: block A1 (`compile_ok_decomp`, `compileStarts_spec`, `Builder.build_shape`, `Builder.build_spec`) and, for the module, P20.17d1 (it comes after it in `Hybrid/Dfa.lean`). The two theorems `compile_prefixShape` and `compile_prefixLooks` of P20.17d's statement block, with the hypotheses PR-48 settles, in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, after P20.17d1's section.
 - Session 394: Q-63 answered by A-50 (PR-48 option A): the two theorems take `hwf` and `hrevc`.
 - **How** (under option A; a route, not tried). By `comp.config.getUnanchoredPrefix`: `compile_ok_decomp` gives `compileStarts` and `build`; `compileStarts_decomp` (it takes `hpre`) names the pieces for `hpre = true` (`s0 s1 s2 pr ca anch`: the prefix `cAtLeast (Hir.dot .anyByte) false 0` or `cEmpty`, then `cAltIter (exprs.map comp.compilePattern)`, then `patch pr.end ca.start`); for `hpre = false` the same unfolding of `compileStarts` gives `cEmpty` and `startUnanchored = rm[pr.start]` with the `empty` state's goto chain ending at `ca.start`, so `build_shape`'s goto clause gives `startAnchored = startUnanchored` and `PrefixShape` holds vacuously. `PrefixShape` with the prefix: the prefix's two states are the ones `Compiler.prefix_bundle` describes (check which builder indices they have before relying on them), the states of `[s1.size, s2.size)` have all their successors in that range or in the match states' targets (a `Frag` fact of `cAltIter`/`compilePattern`, P20.13r to P20.13t3b: `Frag.closed`), so none leads to the prefix's states; `build_shape` carries this through `rm` (`rm` is one-to-one on kept states: its last clause). `PrefixLooks`: an invariant of `intoNfa`'s `while` loop (unfolded with `Lean.Loop.forIn_eq_of_monadTail`, as `loopId_inv` of P20.17d1 does): after each `startId` the set `prefixAny` holds the look of every look state reached from `startId` by epsilon moves (`seen` and the stack hold the rest), so `lookSetPrefixAny` holds those of every state eps-reachable from a start pattern; with `PrefixShape` the unanchored start's closure is `{startUnanchored}`, `startAnchored`'s closure and the loop state (a byte range: no moves), and `startAnchored` is the one start pattern or the union of the starts (`compileStarts_spec`, `cAltIter`'s shape), whose targets are `startPatterns` after `remap`.
 - Done when: the two compile with P20.17d's statements as Q-63 settles them and axiom guards; the four commands pass; then P20.17d's marker becomes `[x]`.
+- Session 397: split (Phase 13 rule 7) into P20.17d2a to P20.17d2d (below): the route needs builder facts block A1 does not export (the prefix's three builder states, the alternation's closure invariant, `compileStarts` without `hpre`); P20.17d2 is done when all four are. Evidence: `.lake/p20/P20.17d2/Ev1.lean`, `Ev1.out` (the builder states before `build`) and `StmtsSplit.lean`, `StmtsSplit.out` (the helper statements typechecked). Cut once more now: P20.17d2b is P20.17d2b1 and P20.17d2b2.
+
+### P20.17d2a `[ ]` A6: `compileStarts` for any `hpre`: `compileStarts_decompAny`, `compileStarts_closedAny`, `build_noPrefix` (split from P20.17d2)
+
+- Split from P20.17d2 in session 397 (Phase 13 rule 7). Depends on: block A1 (`compileStarts_decomp`, `compileStarts_spec`, `prefix_bundle`, `cAltIter_acceptingS`, `Builder.build_shape`, all in `Compiler.lean` and `Builder.lean`, which do not change). The facts of P20.17d2's `hpre = false` branch (PR-48 option A): `compileStarts_decomp` and `compileStarts_spec` take `hpre : comp.config.getUnanchoredPrefix = true`, but `Builder.build_shape` needs `Closed` and `GotoEnds` of the builder for every configuration, and with `getUnanchoredPrefix = false` the prefix is `cEmpty` (`anchored := !getUnanchoredPrefix || allAnchored`), so the unanchored start is an `empty` state leading to the anchored start and `build` gives both the same NFA state.
+- **Statement**, at the end of `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` (the module's own `Builder` is `Hybrid.Builder`, hence `Nfa.Thompson.Builder`):
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Hybrid
+  open Leangrep.RegexAutomata (StateID)
+  open Leangrep.RegexAutomata.Nfa.Thompson
+  open Leangrep.RegexAutomata.Util.Determinize
+  ```
+  ```lean
+  theorem compileStarts_decompAny (comp : Compiler) (exprs : Array RegexSyntax.Hir)
+      (hrevc : comp.config.getReverse = false) {b0 b : Nfa.Thompson.Builder} {a u : StateID}
+      (h : comp.compileStarts exprs b0 = .ok ((a, u), b)) :
+      ∃ (s0 s1 s2 : Nfa.Thompson.Builder) (pr ca : ThompsonRef) (anch : Bool),
+        (∃ l, s0 = { b0 with sizeLimit := l }) ∧
+        (anch = true ↔ comp.config.getUnanchoredPrefix = false ∨
+          ∀ e ∈ exprs.toList, e.properties.lookSetPrefix.contains .start = true) ∧
+        (if anch then Compiler.cEmpty s0 else comp.cAtLeast (RegexSyntax.Hir.dot .anyByte) false 0 s0) = .ok (pr, s1) ∧
+        Compiler.cAltIter (exprs.map comp.compilePattern) s1 = .ok (ca, s2) ∧
+        Nfa.Thompson.Builder.patch pr.end ca.start s2 = .ok (PUnit.unit, b) ∧ a = ca.start ∧ u = pr.start := by
+    sorry
+
+  theorem compileStarts_closedAny (comp : Compiler) (exprs : Array RegexSyntax.Hir)
+      (hwf : ∀ h ∈ exprs.toList, h.WF) (hrevc : comp.config.getReverse = false) {b0 b : Nfa.Thompson.Builder} {a u : StateID}
+      (hb0 : b0.states = #[] ∧ b0.startPatterns = #[] ∧ b0.patternId = none ∧ b0.reverse = false)
+      (h : comp.compileStarts exprs b0 = .ok ((a, u), b)) :
+      Nfa.Thompson.Builder.Closed b.states ∧ Nfa.Thompson.Builder.GotoEnds b.states ∧ Nfa.Thompson.Builder.SparseSorted b.states ∧
+        a.asUsize < b.states.size ∧ u.asUsize < b.states.size ∧
+        (comp.config.getUnanchoredPrefix = false → b.states[u.asUsize]? = some (Nfa.Thompson.Builder.State.empty a)) := by
+    sorry
+
+  theorem build_noPrefix (comp : Compiler) (exprs : Array RegexSyntax.Hir)
+      (hwf : ∀ h ∈ exprs.toList, h.WF) (hrevc : comp.config.getReverse = false)
+      (hpre : comp.config.getUnanchoredPrefix = false) {b0 b : Nfa.Thompson.Builder} {a u : StateID}
+      (hb0 : b0.states = #[] ∧ b0.startPatterns = #[] ∧ b0.patternId = none ∧ b0.reverse = false)
+      (h : comp.compileStarts exprs b0 = .ok ((a, u), b)) (nfa : NFA) (hbuild : b.build a u = .ok nfa) :
+      nfa.startAnchored = nfa.startUnanchored := by
+    sorry
+  ```
+- **How.** `compileStarts_decompAny`: `compileStarts_decomp`'s proof (Compiler.lean, `unfold Compiler.compileStarts`, `simp only [hrevc, ...]`, `bind_ok`) with `hpre` not rewritten: `anchored = !getUnanchoredPrefix || allAnchored`, so `anch = true ↔ getUnanchoredPrefix = false ∨ allAnchored`; split on `getUnanchoredPrefix`, and for `true` the old proof applies. `compileStarts_closedAny`: for `getUnanchoredPrefix = true` it is `compileStarts_spec` (its first five conjuncts; for the sixth the premise is false); for `false` it is `compileStarts_spec`'s proof with `anch = true` (the first bullets: `Closed`, `GotoEnds` through `Builder.GotoEndsIn.lift` and `liftX`, `SparseSorted`), which that proof derives from `prefix_bundle comp true ...` and `cAltIter_acceptingS`, neither of which needs `hpre`: copy the proof from the `refine ⟨?_, ...⟩` bullets, replacing the decomposition by `compileStarts_decompAny`; the sixth conjunct is the first conjunct of `prefix_bundle`'s last disjunct (`s1.states[0]? = some (.empty .ZERO)`, patched to `ca.start` by `Builder.patchAt_getElem?`, as the proof of `compileStarts_spec`'s last disjunct does). `build_noPrefix`: `Builder.build_shape` (its `rm`, `hgo` for state `u`: `rm[u] = rm[a]` because `states[u]? = some (.empty a)` has `goto = some a`) with `compileStarts_closedAny` for `hcl`, `hge`; `hsz` from `Compiler.compileStarts_size comp exprs hwf hrevc rfl (Nat.zero_le _) h`.
+- **Run first**: `lake test -- regex-spec` (`regex-spec: 187 passed, 0 failed, 0 skipped` in session 397). No check names these helpers.
+- **Adversarial inputs**: none: builder invariants. (The case that matters is `getUnanchoredPrefix = false` with a pattern that is not anchored: `Ev1.out`, last block: state 0 is `empty 1` and the NFA's two starts are one state.)
+- **Evidence**: `.lake/p20/P20.17d2/` (session 397): `Ev1.lean` and `Ev1.out` (the builder states `compileStarts` leaves before `build`, for `a`, `^a`, `a|b`, `a|b|c`, no pattern, and `a` without the prefix), `StmtsSplit.lean` and `StmtsSplit.out` (the statements of P20.17d2a to P20.17d2d typechecked on `import LeangrepProofs`: exit 0, only `declaration uses 'sorry'`, one per theorem), `runfirst.txt`.
+- Done when: the three theorems compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass. Nothing under `Leangrep/`, `Tests/`, `Compiler.lean` or `Builder.lean` changes.
+
+### P20.17d2b1 `[ ]` A6: the builder states of the unanchored prefix: `compileStarts_prefixStates` (split from P20.17d2)
+
+- Split from P20.17d2 in session 397 (Phase 13 rule 7). Depends on: P20.17d2a (`compileStarts_decompAny`), block A1 (`prefix_bundle`, `unanchoredPrefix_shape`, `compileStarts_spec`). `unanchoredPrefix_shape` gives only `unionReverse #[x]` at the prefix's start; the NFA's loop state `byteRange 0..255 → startUnanchored` needs all three states. `Ev1.out` (`a`, prefix on): state 0 `unionReverse #[2, 3]` (`3` is `a`, the alternation's start), state 1 `empty 0`, state 2 `sparse #[{0, 255 → 1}]`, the alternation from 3. The loop goes 2 → 1 → 0, through an `empty` state: `Builder.build` makes state 2 a `byteRange 0..255` (a `sparse` of one transition) and renumbers 1 to 0's NFA state, so the NFA has `byteRange ⟨0, 255, startUnanchored⟩`.
+- **Statement**, at the end of `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` (the module's own `Builder` is `Hybrid.Builder`, hence `Nfa.Thompson.Builder`):
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Hybrid
+  open Leangrep.RegexAutomata (StateID)
+  open Leangrep.RegexAutomata.Nfa.Thompson
+  open Leangrep.RegexAutomata.Util.Determinize
+  ```
+  ```lean
+  theorem compileStarts_prefixStates (comp : Compiler) (exprs : Array RegexSyntax.Hir)
+      (hwf : ∀ h ∈ exprs.toList, h.WF) (hrevc : comp.config.getReverse = false) {b0 b : Nfa.Thompson.Builder} {a u : StateID}
+      (hb0 : b0.states = #[] ∧ b0.startPatterns = #[] ∧ b0.patternId = none ∧ b0.reverse = false)
+      (h : comp.compileStarts exprs b0 = .ok ((a, u), b)) (x y : StateID)
+      (hu : b.states[u.asUsize]? = some (Nfa.Thompson.Builder.State.unionReverse #[x, y])) :
+      u.asUsize = 0 ∧ y = a ∧ x.asUsize = 2 ∧ b.states[1]? = some (Nfa.Thompson.Builder.State.empty .ZERO) ∧
+        (∃ t : Transition, b.states[2]? = some (Nfa.Thompson.Builder.State.sparse #[t]) ∧ t.start = 0 ∧ t.end = 255 ∧
+          t.next.asUsize = 1) ∧ 3 ≤ a.asUsize := by
+    sorry
+  ```
+- **How.** `compileStarts_decompAny` gives `s0 s1 s2 pr ca anch`; `hu` makes `anch = false` (for `anch = true`, `prefix_bundle`'s last disjunct has `empty .ZERO` at state 0, not a `unionReverse`: `Builder.patchAt_getElem?`), so `pr` is `comp.cAtLeast (Hir.dot .anyByte) false 0 s0` with `s0.states = #[]` (`hb0`). Unfold `cAtLeast` as `unanchoredPrefix_shape`'s proof does (`unfold Compiler.cAtLeast`, `simp only [beq_self_eq_true, ite_true]`, `hmin`, `bind_ok`): `addUnionReverse #[]` at index 0 (`Builder.addUnionReverse_eq`, `addSpec_ok`), `c (Hir.dot .anyByte)` (`Compiler.dot_anyByte`, `Compiler.c.eq_3`, `cByteClass`: read what it pushes for the class `0..255` in `Compiler.lean` before relying on `sparse #[t]` at index 2: `Ev1.out` says it is so), `addEmpty` at index 1, then the `patch`es (`Builder.patch_meta`, `patchAt_getElem?`: they change only the union at 0, the sparse's `next` is set when it is built or by `patch`, which must be read: `Ev1.out` has `next = 1`). Then `s1.states.size = 3` and the alternation's states are at indices `≥ 3` (`cAltIter_acceptingS`'s `hF`), so `3 ≤ a.asUsize`; the final `patch pr.end ca.start` changes state 0 only (`pr.end = pr.start = 0`), appending `ca.start` as `y`.
+- **Run first**: `lake test -- regex-spec` (`regex-spec: 187 passed, 0 failed, 0 skipped` in session 397). No check names this helper.
+- **Adversarial inputs**: none: a builder invariant. (Without the prefix, `hu` is false: state 0 is `empty`.)
+- **Evidence**: `.lake/p20/P20.17d2/` (session 397): `Ev1.lean` and `Ev1.out` (the builder states `compileStarts` leaves before `build`, for `a`, `^a`, `a|b`, `a|b|c`, no pattern, and `a` without the prefix), `StmtsSplit.lean` and `StmtsSplit.out` (the statements of P20.17d2a to P20.17d2d typechecked on `import LeangrepProofs`: exit 0, only `declaration uses 'sorry'`, one per theorem), `runfirst.txt`.
+- Done when: `compileStarts_prefixStates` compiles with the printed statement (up to `:= by`) and an axiom guard; the four commands pass.
+
+### P20.17d2b2 `[ ]` A6: the alternation's closure and its start: `compileStarts_alt` (split from P20.17d2)
+
+- Split from P20.17d2 in session 397 (Phase 13 rule 7). Depends on: P20.17d2a (`compileStarts_decompAny`), block A1 (`cAltIter`, `Compiler.AltInv`, `Compiler.AltExtra`, `Compiler.AltInv.step`, `Compiler.AltExtra.step`, `Builder.reg_states`, `compilePattern_closed`, `compilePattern_member`, `Builder.forIn_list_ok`, `prefix_bundle`). `PrefixShape`'s last clause covers every state, reachable or not, and `cAltIter_acceptingS` exports only `∃ X` containing the start (and `Accepting.closed` allows `n.asUsize = 0`, the unpatched `empty` at the alternation's end `en`, a goto into the unanchored start). The exported invariant has to be re-proved: the final `AltExtra` (every state but `en`, in the range of the alternation, has its successors in the range and not at `en`), and the shape of the alternation's start (`Ev1.out`: no pattern, `fail`; one pattern, the member's start, `startPatterns = #[a]`; two or more, `union` of the member starts, the array `startPatterns`; `en` is `empty 0` after the members: index 8 for `a|b`). `compileStarts_alt` says it as: `n0` is the prefix's size (1 when the prefix is `cEmpty`, 3 when it is the unanchored loop), `E` is `{en}` or `∅`.
+- **Statement**, at the end of `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` (the module's own `Builder` is `Hybrid.Builder`, hence `Nfa.Thompson.Builder`):
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Hybrid
+  open Leangrep.RegexAutomata (StateID)
+  open Leangrep.RegexAutomata.Nfa.Thompson
+  open Leangrep.RegexAutomata.Util.Determinize
+  ```
+  ```lean
+  theorem compileStarts_alt (comp : Compiler) (exprs : Array RegexSyntax.Hir)
+      (hwf : ∀ h ∈ exprs.toList, h.WF) (hrevc : comp.config.getReverse = false) {b0 b : Nfa.Thompson.Builder} {a u : StateID}
+      (hb0 : b0.states = #[] ∧ b0.startPatterns = #[] ∧ b0.patternId = none ∧ b0.reverse = false)
+      (h : comp.compileStarts exprs b0 = .ok ((a, u), b)) :
+      ∃ (n0 : Nat) (E : Nat → Prop),
+        (n0 = 1 ∨ n0 = 3) ∧
+        (n0 = 3 ↔ ∃ x y : StateID, b.states[u.asUsize]? = some (Nfa.Thompson.Builder.State.unionReverse #[x, y])) ∧
+        n0 ≤ a.asUsize ∧ a.asUsize < b.states.size ∧ ¬ E a.asUsize ∧
+        (∀ k, E k → n0 ≤ k ∧ k < b.states.size ∧ b.states[k]? = some (Nfa.Thompson.Builder.State.empty .ZERO)) ∧
+        (∀ (k : Nat) (st : Nfa.Thompson.Builder.State), n0 ≤ k → k < b.states.size → ¬ E k → b.states[k]? = some st →
+          ∀ n ∈ st.succs, n0 ≤ n.asUsize ∧ n.asUsize < b.states.size ∧ ¬ E n.asUsize) ∧
+        ((exprs.size = 0 ∧ b.states[a.asUsize]? = some Nfa.Thompson.Builder.State.fail) ∨
+          (exprs.size = 1 ∧ b.startPatterns = #[a]) ∨
+          (2 ≤ exprs.size ∧ b.states[a.asUsize]? = some (Nfa.Thompson.Builder.State.union b.startPatterns))) := by
+    sorry
+  ```
+- **How.** Re-run the three cases of `cAltIter_acceptingS` (Compiler.lean 9471 to 9792: `it[0]? = none`: `cFail`; `it[1]? = none`: the one member; else `addUnion`, `addEmpty`, the two `patch` pairs and the loop over `it.toList.drop 2` with `Builder.forIn_list_ok`) in the module, from `s1` (the state after the prefix, `compileStarts_decompAny` and `prefix_bundle`), proving `AltInv ∧ AltExtra` as that proof does (the invariant of the loop is `AltInv lm hay hs R s un en (2 + i) st ∧ AltExtra s un en (2 + i) st`, with `R := fun _ _ _ _ => True`-style or `startsR`; `AltInv.step` and `AltExtra.step` are reused as they are, so first `#check` that none is `private`) and keeping the final `hX.2.2.2` (`AltExtra`'s last conjunct) and the union's alternates: `AltExtra`'s third conjunct says the alternates are in range; the equality with `startPatterns` is `AltSP` (`st.startPatterns[s.startPatterns.size + i]? = some ra.start`) with `un`'s alternates `#[first.start, second.start, ...]` pushed by the `patch`es (`Builder.reg_states`: the union gains `c.start`); read `AltInv`'s `alts` clause (Compiler.lean 5632) for it. Then `Builder.patch pr.end ca.start` changes state 0 only (a state below `n0`). If the loop part is more than a session, cut it (P20.17d2b2a: the final `AltExtra` and the alternates for `it.size ≥ 2`; P20.17d2b2b: the cases of 0 and 1 members and the assembly).
+- **Run first**: `lake test -- regex-spec` (`regex-spec: 187 passed, 0 failed, 0 skipped` in session 397). No check names this helper.
+- **Adversarial inputs**: none: a builder invariant. (`E` must not be dropped: for `a|b`, `en = 8` is `empty 0`, a goto into state 0, and no other state may lead to it.)
+- **Evidence**: `.lake/p20/P20.17d2/` (session 397): `Ev1.lean` and `Ev1.out` (the builder states `compileStarts` leaves before `build`, for `a`, `^a`, `a|b`, `a|b|c`, no pattern, and `a` without the prefix), `StmtsSplit.lean` and `StmtsSplit.out` (the statements of P20.17d2a to P20.17d2d typechecked on `import LeangrepProofs`: exit 0, only `declaration uses 'sorry'`, one per theorem), `runfirst.txt`.
+- Done when: `compileStarts_alt` compiles with the printed statement (up to `:= by`) and an axiom guard; the four commands pass.
+
+### P20.17d2c `[ ]` A6: `compile_prefixShape` (split from P20.17d2)
+
+- Split from P20.17d2 in session 397 (Phase 13 rule 7). Depends on: P20.17d2a, P20.17d2b1, P20.17d2b2, block A1 (`compile_ok_decomp`, `Builder.build_shape`, `Builder.State.Corr`, `Builder.Shaped`, `compileStarts_spec`). The theorem is P20.17d's printed `compile_prefixShape` (with `hwf` and `hrevc`, A-50), exactly as P20.17d's block prints it, at the end of `Hybrid/Dfa.lean` after P20.17d2a to P20.17d2b2 (P20.17d's block is the only text of the statement; paste it from there).
+- **How.** `compile_ok_decomp` (`hrevc`) gives `compileStarts` and `build`; `compileStarts_closedAny` gives `hcl`, `hge`, `hsz` is `Compiler.compileStarts_size`; `Builder.build_shape` gives `rm`. Cases: (1) `getUnanchoredPrefix = false`: `build_noPrefix` gives `startAnchored = startUnanchored`, `PrefixShape` is vacuous. (2) `true` and the builder's state `u` is not a `unionReverse` (`compileStarts_spec`'s left disjunct: `empty a`): `rm[u] = rm[a]` as in (1), by `hgo`. (3) `true` and `states[u] = unionReverse #[x, y]`: `compileStarts_prefixStates` gives `u = 0`, `y = a`, `x = 2`, state 1 `empty 0`, state 2 `sparse #[⟨0, 255, 1⟩]`; `compileStarts_alt` (with `n0 = 3`, `E`) the closure of the alternation. Through `build_shape`: states 0 and 2 are kept (no `goto`: a `unionReverse` of two alternates and a `sparse`), state 1 is a goto state with `rm[1] = rm[0]`, so `nfa.state su = binaryUnion rm[a] rm[2]` (`Corr`: `unionReverse #[x, y]` becomes `binaryUnion rm[y] rm[x]`), `prefixState = rm[2]`, and `nfa.state rm[2] = byteRange ⟨0, 255, rm[1]⟩ = byteRange ⟨0, 255, su⟩` (`Corr` of a `sparse` of one transition). `startAnchored = rm[a] ≠ rm[0] = su` and `≠ rm[2]`: `rm` is one-to-one on kept states (the last conjunct of `build_shape`) and `a ≥ 3` is kept or a goto state whose chain ends in the range (`GotoEndsIn`, as the last bullet of `compile_spec`, Compiler.lean 10405 to 10416, turns "chain end ≠ index" into an `rm` inequality). The last clause: a kept state `q` of the NFA is `rm[k]` for a kept builder state `k` (`build_shape`'s surjectivity), `k ≠ 0, 2`, and `k ≠ 1` (state 1 is a goto state, so it is not kept): so `k ≥ 3` (the alternation), `k ≠ en` (a goto state), and every successor `n` of `k` has `n ∈ [3, size)`, `n ≠ en` (`compileStarts_alt`), so the chain of `n` stays in `[3, size) \ E` (every state in it has its successors there too, and `GotoEnds`) and ends at a kept state `≥ 3`: `rm[n] ≠ rm[0], rm[2]` by injectivity. `nfa.states.size` bound and `q.asUsize < size` come with `rm`.
+- **Run first**: `lake test -- regex-spec`: `compile_prefixShape` (5,978 checks, floor 5,670; `regex-spec: 187 passed, 0 failed, 0 skipped` in session 397).
+- **Adversarial inputs**: P20.17d's (`Adv17.lean`, `Adv17.out`: an NFA whose unanchored start is not a union, `prefixShapeB` false). The inputs that would break the proof: `a|b` (the `en` state is a goto into state 0: if `compileStarts_alt` lacked `E`, `rm[en] = su`), the pattern `^a` (state 0 is `empty`, case (2)), `a` with `unanchoredPrefix := some false` (case (1)), no pattern (`a` is `fail`).
+- **Evidence**: `.lake/p20/P20.17d2/` (session 397): `Ev1.lean` and `Ev1.out` (the builder states `compileStarts` leaves before `build`, for `a`, `^a`, `a|b`, `a|b|c`, no pattern, and `a` without the prefix), `StmtsSplit.lean` and `StmtsSplit.out` (the statements of P20.17d2a to P20.17d2d typechecked on `import LeangrepProofs`: exit 0, only `declaration uses 'sorry'`, one per theorem), `runfirst.txt`.
+- Done when: `compile_prefixShape` compiles with P20.17d's statement (up to `:= by`) and an axiom guard; the four commands pass. P20.17d's marker becomes `[x]` with P20.17d2d's.
+
+### P20.17d2d `[ ]` A6: `compile_prefixLooks`: `build_intoNfa`, `intoNfa_prefixAny` (split from P20.17d2)
+
+- Split from P20.17d2 in session 397 (Phase 13 rule 7). Depends on: P20.17d2a, P20.17d2b2, P20.17d2c (`compile_prefixShape`), P20.17c11 (`prefix_closure`, `prefix_avoid`), `NFA.WF`, `build_spec` (`nfa.WF`), `loopId_inv` (P20.17d1, in the same module). The theorem is P20.17d's printed `compile_prefixLooks` (with `hwf` and `hrevc`, A-50), exactly as P20.17d's block prints it, after the two helpers below.
+- **Statement**, at the end of `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` (the module's own `Builder` is `Hybrid.Builder`, hence `Nfa.Thompson.Builder`):
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Hybrid
+  open Leangrep.RegexAutomata (StateID)
+  open Leangrep.RegexAutomata.Nfa.Thompson
+  open Leangrep.RegexAutomata.Util.Determinize
+  open Leangrep.RegexSyntax.Hir (LookSet)
+  ```
+  ```lean
+  theorem build_intoNfa (b : Nfa.Thompson.Builder) (a u : StateID) (nfa : NFA) (h : b.build a u = .ok nfa) :
+      ∃ N : NFA, nfa = N.intoNfa ∧ N.states = nfa.states ∧ N.startAnchored = nfa.startAnchored ∧
+        N.startUnanchored = nfa.startUnanchored ∧ N.startPatterns = nfa.startPatterns := by
+    sorry
+
+  theorem intoNfa_prefixAny (N : NFA) (hwf : N.WF) (sid : StateID) (hsid : sid ∈ N.startPatterns.toList)
+      (q : StateID) (l : RegexSyntax.Hir.Look) (n : StateID)
+      (h : N.EpsReachL LookSet.full (fun _ => False) sid q) (hq : N.state q = .look l n) :
+      N.intoNfa.lookSetPrefixAny.contains l = true := by
+    sorry
+  ```
+- **How.** `build_intoNfa`: unfold `Builder.build` (as `Builder.build_shape` does: `simp only [bind, Except.bind, pure, Except.pure]`, the splits) to its last line, `return (nfa.remap remap).intoNfa`, with `N := nfa.remap remap`; `intoNfa` changes only `byteClasses`, `hasEmpty` and `lookSetPrefixAny` (so `N.intoNfa.states = N.states`, etc.: `rfl`-style lemmas on the `{ self with ... }`). `intoNfa_prefixAny`: the loop is `for startId in self.startPatterns` (the list's `forIn`, `Builder.forIn_list_ok`-style induction over the list, invariant: `lookSetPrefixAny` contains the look of every state eps-reachable from the start patterns processed so far, which only grows) with the inner `while` (`Lean.Loop.forIn_eq_of_monadTail` through `loopId_inv`: `I` = the stack's states and `seen` cover the closure: every `EpsReachL`-reachable `q` is `seen`, or reachable from a stack state, or `prefixAny` holds its look if it is a look state; measure `(number of unseen states, counted `unseen * (maxOutDegree + 1) + stack.size`)`: a `Nat` weight, since the stack grows by up to the out-degree, and the loop needs `hwf` (`succs_lt`) so that `seen.set!` marks a new state each time one is not already marked; check `default : Thompson.State` for out-of-range ids: `states[i]!`). `NFA.EpsReachL` goes through `EpsStepL` with `LookSet.full`, so every look is passed: `look lk next` pushes `next` and inserts `lk`, `union` pushes all alternates, `binaryUnion` both, `capture` its next, the others nothing, as `EpsStepL` is. `compile_prefixLooks`: `compile_ok_decomp`, `build_intoNfa` (`N`), `N.WF` from `nfa.WF` (`build_spec`; `WF` reads only `states`, the starts and `startPatterns`), then for `EpsReachL LookSet.full (fun _ => False) startUnanchored q`: if `startAnchored = startUnanchored` it is reached from `startAnchored`; else `prefix_closure` (with `compile_prefixShape`: `nfa.state su = binaryUnion sa ps`, `ps` no epsilon state) gives `q = su ∨ q = ps ∨ reached from sa`; `su` and `ps` are not look states (`binaryUnion`, `byteRange`). Reached from `sa`: `compileStarts_alt`'s last disjunct, through `build_shape` (`rm`, `Corr`): no pattern: `sa` is `fail`, nothing; one pattern: `sa = startPatterns[0]` (`b.startPatterns = #[a]`, `nfa.startPatterns = map rm`), so `intoNfa_prefixAny` applies with `sid = sa`; two or more: `sa` is `binaryUnion`/`union` of `rm[startPatterns[i]]` (`Corr` of the builder's `union startPatterns`: `binaryUnion alts[0] alts[1]` for two, `union alts` for more), so `q = sa` (not a look: `union`) or reached from a start pattern `nfa.startPatterns[i]`, which `intoNfa_prefixAny` covers. If the `intoNfa` part is more than a session, cut it (P20.17d2d1: `build_intoNfa` and `intoNfa_prefixAny`; P20.17d2d2: `compile_prefixLooks`).
+- **Run first**: `lake test -- regex-spec`: `compile_prefixLooks` (5,999 checks, floor 5,690; `regex-spec: 187 passed, 0 failed, 0 skipped` in session 397).
+- **Adversarial inputs**: P20.17d's (`Adv17.lean`, `Adv17.out`: a look state after the unanchored start with `startPatterns := #[]`, `lookSetPrefixAny` empty: `prefixLooksB` false). For `intoNfa_prefixAny`: `hwf` cannot be dropped (a state whose successor is out of range never gets `seen` and the loop's measure does not fall); `sid ∈ startPatterns` cannot be dropped (the start `sa` of a union of patterns is no start pattern: its own look, if it were one, is not collected, and `compile_prefixLooks` never needs it: a union is no look).
+- **Evidence**: `.lake/p20/P20.17d2/` (session 397): `Ev1.lean` and `Ev1.out` (the builder states `compileStarts` leaves before `build`, for `a`, `^a`, `a|b`, `a|b|c`, no pattern, and `a` without the prefix), `StmtsSplit.lean` and `StmtsSplit.out` (the statements of P20.17d2a to P20.17d2d typechecked on `import LeangrepProofs`: exit 0, only `declaration uses 'sorry'`, one per theorem), `runfirst.txt`.
+- Done when: the two helpers compile with the printed statements (up to `:= by`), `compile_prefixLooks` with P20.17d's statement, each with an axiom guard; the four commands pass; then P20.17d2's and P20.17d's markers become `[x]`.
 
 ### P20.17e `[x]` A6: the start states: `startBuilder` is `Rep` at the search's start, and `universalStart`
 

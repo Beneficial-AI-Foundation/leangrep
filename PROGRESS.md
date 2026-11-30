@@ -21467,3 +21467,24 @@ The third and last of the sessions that apply A-50 (394: Q-63, Q-64, Q-67; 395: 
 **Evidence:** `.lake/p20/A50c/`. Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17d2 (`compile_prefixShape`, `compile_prefixLooks`: A-50's first session wrote their binders), then P20.17i2, P20.17i3, P20.17i4 and the other tasks PLAN.md's rule picks.
+
+## Session 397: 2026-11-30: P20.17d2: split into P20.17d2a to P20.17d2d (Phase 13 rule 7)
+
+Started from `61f728ea283d7bb91fd90f2abe900585e86c3dcb`. A worker of the Phase 20 run (worktree `phase20`, branch `semaraugusto/phase20`). Printed text in PLAN.md and this entry only: no Lean, test or port file changes (`leangrep` is the same binary, sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205`).
+
+**Why.** Sizing P20.17d2 (`compile_prefixShape`, `compile_prefixLooks`) found what block A1 does not export, so the route is several sessions of builder facts, not one (the coordinator approved the split):
+1. The unanchored prefix has three builder states, not two (`Ev1.out`, pattern `a`): 0 `unionReverse #[2, 3]` (the second alternate is the alternation's start `ca.start`, patched in), 1 `empty 0`, 2 `sparse #[{0,255 → 1}]`. The NFA's loop state `byteRange 0..255 → startUnanchored` therefore exists only through `build` (a `sparse` of one transition becomes a `byteRange`; the `empty` state 1 renumbers to state 0's). `prefix_bundle` and `unanchoredPrefix_shape` give only `unionReverse #[x]`.
+2. With two or more patterns the alternation ends in `empty ZERO` (`en`, index 8 for `a|b`): a goto into the unanchored start. `build` drops it, but `cAltIter_acceptingS` exports only `∃ X` containing the start, and `Accepting.closed` allows `n.asUsize = 0`; `PrefixShape`'s last clause covers every state, so the final `Compiler.AltExtra` (every state but `en` has its successors in range and not at `en`) has to be re-proved in `Hybrid/Dfa.lean` (`Compiler.lean` may not change). `compile_prefixLooks` also needs the alternation's start: no pattern `fail`, one pattern the member's start (`startPatterns = #[a]`), two or more a `union` of `startPatterns` (`Ev1.out`).
+3. `getUnanchoredPrefix = false` (PR-48 option A): `compileStarts_decomp` and `compileStarts_spec` take `hpre = true`, but `build_shape` needs `Closed` and `GotoEnds`; `Ev1.out` (last block): the prefix is `empty 1` and the two starts become one NFA state.
+4. `intoNfa`'s `while` loop (the `Nat` measure is unseen states weighted by out-degree; it needs `NFA.WF`) and `build`'s last line `(nfa.remap remap).intoNfa`.
+
+**What was done.** PLAN.md: P20.17d2 is `[~]` with a session 397 line; new tasks after it, each with typechecked statements, "How", "Run first", "Adversarial inputs", "Evidence" and "Done when" (`.lake/p20/P20.17d2/mkplan.py` writes them from `StmtsSplit.lean`; `StmtsFromPlan.lean`, extracted back from PLAN.md, compiles: exit 0, seven `declaration uses 'sorry'` warnings, one per theorem):
+- **P20.17d2a**: `compileStarts_decompAny`, `compileStarts_closedAny`, `build_noPrefix` (`compileStarts` for any `hpre`).
+- **P20.17d2b1**: `compileStarts_prefixStates` (the prefix's three states). **P20.17d2b2**: `compileStarts_alt` (the alternation's closure with `E = {en}` or `∅`, and its start). (P20.17d2b cut in two now, as the coordinator asked; P20.17d2b2 may be cut again into the `≥ 2` member loop and the assembly: its text says how.)
+- **P20.17d2c**: `compile_prefixShape` exactly as P20.17d prints it. **P20.17d2d**: `compile_prefixLooks` exactly as printed, with the helpers `build_intoNfa`, `intoNfa_prefixAny` (may be cut into d2d1 and d2d2: its text says how).
+P20.17d's marker stays `[~]`: it becomes `[x]` with P20.17d2's, when all of them are done.
+
+**Run first** (`runfirst.txt`): `regex-spec: 187 passed, 0 failed, 0 skipped`. **Counts:** unchanged by this session (no Lean or test file changed): `lake build` 475 jobs and `scripts/lint.sh` `lint: ok` re-run after the edit.
+**Evidence:** `.lake/p20/P20.17d2/` (`Ev1.lean`, `Ev1.out`, `StmtsSplit.lean`, `StmtsSplit.out`, `StmtsFromPlan.lean`, `ask1.md`, `runfirst.txt`). Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17d2a, then P20.17d2b1 and P20.17d2b2, P20.17d2c, P20.17d2d (P20.17i2 and the other tasks PLAN.md's rule picks are independent of them).
