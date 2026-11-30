@@ -2720,8 +2720,9 @@ def cacheOkB (dfa : Hybrid.DFA) (c : Hybrid.Cache) : String := Id.run do
     if !(j.isUnknown || stEq (dfa.getCachedState c j) (startState0T nfa nfa.startAnchored st)) then return s!"starts_ok:yes {i}"
   if !(setWfB c.sparses.set1 n && setWfB c.sparses.set2 n) then return "sparses_ok"
   match c.stateSaver with
-  | .toSave _ st => if !stOkB nfa st then return "saver_ok"
+  | .toSave _ st => if !stOkB nfa st || stEq st dead then return "saver_ok"
   | _ => pure ()
+  if (List.range c.states.size).any fun i => 3 ≤ i && stEq c.states[i]! dead then return "rows_ne_dead"
   return ""
 
 /-- `Cache.StartTagged` in decidable form, for a decidable `P`. -/

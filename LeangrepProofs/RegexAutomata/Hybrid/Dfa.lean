@@ -60,14 +60,17 @@ def Cache.IdOk (dfa : DFA) (c : Cache) (j : LazyStateID) : Prop :=
 * `dead_mapped`: the dead state is mapped to the dead ID;
 * `trans_ok`: a known transition of a state that is not a sentinel is the quit ID of a class of quit bytes, or an ID
   that is not the quit ID (A-48, PR-42) whose state is what `next` gives from the source on some unit of the class
-  (the first one the search met: two bytes of a class can differ outside `State.Equiv`);
+  (the first one the search met: two bytes of a class can differ outside `State.Equiv`); the unit is a byte or an
+  end-of-input unit of the last class (`alphabetLen - 1`, the class no byte has: A-50, PR-51);
 * `quit_ok`: a quit byte's transition from a state that is not a sentinel is the quit ID (`pushState` sets it, and a
   known transition is never computed again);
 * `starts_ok`: every start table entry is unknown or an ID of the cache, and one for the unanchored (anchored)
   mode and a `Start` is the start state of that start in that mode;
 * `sparses_ok`: the two sparse sets the determinizer takes are valid;
-* `saver_ok`: a state waiting to be saved across a clear is a `State.Ok` state (an operation that fails in the
-  middle leaves it). -/
+* `saver_ok`: a state waiting to be saved across a clear is a `State.Ok` state that is not the dead state (an
+  operation that fails in the middle leaves it; A-50, PR-50);
+* `rows_ne_dead`: no row past the three sentinels holds the dead state (`addBuilderState` finds it in the map, so
+  `pushState` is never called for it; A-50, PR-50). -/
 structure Cache.Ok (dfa : DFA) (c : Cache) : Prop where
   shape : c.trans.size = c.states.size * dfa.stride ∧ 3 ≤ c.states.size ∧ dfa.classes.alphabetLen ≤ dfa.stride ∧
     c.starts.size = Start.len * 2 + (if dfa.config.getStartsForEachPattern then Start.len * dfa.patternLen else 0)
@@ -85,6 +88,7 @@ structure Cache.Ok (dfa : DFA) (c : Cache) : Prop where
     ((c.trans[i * dfa.stride + cls]!).isQuit = false ∧ Cache.IdOk dfa c (c.trans[i * dfa.stride + cls]!) ∧
       ∃ u : Util.Alphabet.Unit, dfa.classes.getByUnit u = cls ∧
         (∀ b, u = .u8 b → dfa.quitset.contains b = false) ∧
+        (∀ s, u = .eoi s → s.toNat = dfa.classes.alphabetLen - 1) ∧
         dfa.getCachedState c (c.trans[i * dfa.stride + cls]!) =
           succState dfa.nfa dfa.config.getMatchKind c.states[i]! u)
   quit_ok : ∀ i, 3 ≤ i → i < c.states.size → ∀ b : UInt8, dfa.quitset.contains b = true →
@@ -97,7 +101,8 @@ structure Cache.Ok (dfa : DFA) (c : Cache) : Prop where
       (c.starts[Start.len + i]!).isUnknown = true ∨
         dfa.getCachedState c c.starts[Start.len + i]! = startState0 dfa.nfa dfa.nfa.startAnchored st)
   sparses_ok : c.sparses.set1.Wf dfa.nfa.states.size ∧ c.sparses.set2.Wf dfa.nfa.states.size
-  saver_ok : ∀ id st, c.stateSaver = .toSave id st → st.Ok dfa.nfa
+  saver_ok : ∀ id st, c.stateSaver = .toSave id st → st.Ok dfa.nfa ∧ st ≠ State.dead
+  rows_ne_dead : ∀ i, 3 ≤ i → i < c.states.size → c.states[i]! ≠ State.dead
 
 /-- Every start-tagged ID the cache holds (in its table, its start table, its map, or the saver) names a state
 satisfying `P`. The loop's jump to the prefilter's next candidate is taken at such an ID (PLAN.md P20.17h chooses
