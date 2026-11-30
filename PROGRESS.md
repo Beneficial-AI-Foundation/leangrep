@@ -21244,3 +21244,9 @@ Next: by PLAN.md's rule the coordinator picks the next unblocked `[ ]` task (P20
 - Stubs: none added or removed. Performance notes: none (the module still builds in about 200 s).
 
 Next: by PLAN.md's rule the coordinator picks the next unblocked `[ ]` task.
+
+## Session 385: 2026-11-30: P20.17g (in progress): `Cache.new_ok` needs `hsz`, `Cache.Ok` admits a saved dead state (PR-49, PR-50; Q-64, Q-65)
+
+- **Started from** `c3852bcb71654d7063512004a8b0fcb0610e6366` (session 384), branch `semaraugusto/phase20`. Evidence: `.lake/p20/P20.17g/` (`runfirst.txt`, `sha-before.txt`, `Eval1.lean`, `OptA.lean`, `OptA.out`, `ask1.txt`, `All.lean`, `Scratch2.lean`).
+- **Run-first** (`.lake/p20/P20.17g/runfirst.txt`): `regex-spec: 186 passed, 0 failed, 0 skipped`.
+- **Two printed statements of P20.17g are false** (found while proving `Cache.new_ok`; the coordinator confirmed with `Eval1.lean`): (1) `Cache.new_ok` has no bound on `dfa.nfa.states.size` and `SparseSet.resize` panics above `StateID.LIMIT` (PR-49, Q-64, option A: `hsz`); (2) `Cache.Ok` admits `stateSaver = .toSave id State.dead`, and `clearCache` then overwrites `statesToId[State.dead]`, so `tryClearCache_spec`'s `Pres` is false (PR-50, Q-65, option A: a field `rows_ne_dead` and `saver_ok` with `st ≠ State.dead`; the first version of the ask said one clause suffices: wrong, both are needed). Proposals in DECISIONS.md part 3, questions Q-64 and Q-65. Nothing in the port.

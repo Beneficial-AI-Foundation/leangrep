@@ -3193,7 +3193,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-64.
+the answer.` Numbering continues from Q-66.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -3220,6 +3220,8 @@ the answer.` Numbering continues from Q-64.
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
 - **Q-63 (PR-48; PLAN.md P20.17d2).** `compile_prefixShape` and `compile_prefixLooks` are printed for every compiler and HIR, but the facts of block A1 they rest on need `hwf` and `hrevc`: may they take `(hwf : ∀ h ∈ hirs.toList, h.WF) (hrevc : comp.config.getReverse = false)` after `hirs`, as `compile_size` does (option A, recommended; P20.18 already has both), or `hpre` too (A'), or should they be proved for every compiler with no hypotheses (B, more than one session)? P20.17d2 waits on the answer.
+- **Q-64 (PR-49; PLAN.md P20.17g).** `Cache.new_ok` is printed with no bound on the NFA's size, and `SparseSet.resize` panics above `StateID.LIMIT`: may it take `(hsz : dfa.nfa.states.size ≤ StateID.LIMIT)` after `hdfa` (option A, recommended; P20.17o and P20.18 have it)? P20.17g2's `Cache.new_ok` waits.
+- **Q-65 (PR-50; PLAN.md P20.17g).** `Cache.Ok` admits a state saver holding `State.dead`, so `Lazy.tryClearCache_spec` is false as printed: may `Cache.Ok` get the field `rows_ne_dead` (no row past the three sentinels holds `State.dead`) and `saver_ok` a second conjunct `st ≠ State.dead` (option A, recommended), or only the saver conjunct (B), or may `dead_mapped` be weakened (C)? P20.17g2 waits.
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
@@ -4877,3 +4879,45 @@ Until Q-62 is answered P20.13t4 (these two theorems) waits; P20.13t1 (`Builder.a
 - **B: no hypotheses.** New direction-free, WF-free invariants over every compiler function (`c`, `cConcat`, `cRepetition`, `cAltIter`, `Utf8Compiler` with the reverse suffix cache, `LiteralTrie.compile` on any trie), as PR-47's option A: more than one session, with the same risk (the reverse loop).
 
 Until Q-63 is answered P20.17d2 (these two theorems) waits; P20.17d1 (`compile_lookSummary`, `compile_size`, `compile_byteSummary`) does not use them, and P20.17e to P20.17g take `PrefixShape` and `PrefixLooks` as hypotheses. Found by session 381 (P20.17d).
+
+### PR-49 `Cache.new_ok` (P20.17g) lacks a bound on the NFA's size (2026-11-30, session 385, status: proposed, Q-64)
+
+**What is false.** `Cache.new_ok` (PLAN.md P20.17g): `Cache.Ok dfa (Cache.new dfa)` for every `dfa` with `dfa.Wf`, with no bound on `dfa.nfa.states.size` (as PR-36 finding 1 and PR-46). `Cache.new` starts from `SparseSets.new dfa.nfa.states.size`, and `Cache.Ok.sparses_ok` asks both sets to be `Wf` for that capacity (`dense.size = cap`).
+
+**Evidence.** `.lake/p20/P20.17g/Eval1.lean` (run with `lake env lean`): `SparseSets.new (StateID.LIMIT + 1)` prints `PANIC … sparse set capacity cannot exceed 2147483647` and its `set1.dense.size` is `0`. For a `dfa` with `dfa.Wf` whose NFA has more than `StateID.LIMIT` states (argued, not run: the NFA is too big to build; `DFA.Wf` says nothing about the NFA's size: it speaks of the stride, the start map, the quit set and the classes), `(Cache.new dfa).sparses` has empty arrays, so `sparses_ok` is false.
+
+**Why.** The compiler stops above the limit (`tooManyStates`, PR-35), so no NFA the port builds has more states; the statement quantifies over all of them. The other statements of P20.17g take `hsz` or a `Cache.Ok` cache.
+
+**Options.**
+- **A (recommended): `(hsz : dfa.nfa.states.size ≤ StateID.LIMIT)` after `hdfa`.** Typechecked (`.lake/p20/P20.17g/OptA.lean`, `OptA.out`: only `declaration uses sorry`):
+  ```lean
+  theorem Cache.new_ok (dfa : DFA) (hdfa : dfa.Wf) (hsz : dfa.nfa.states.size ≤ StateID.LIMIT) :
+      Cache.Ok dfa (Cache.new dfa) ∧ (Cache.new dfa).progress = none ∧
+        ∀ P, Cache.StartTagged dfa (Cache.new dfa) P
+  ```
+  Where its users get `hsz`: P20.17o's `fwdOut_new` has `FwdNfa.hsz`; P20.18's `Inv (Cache.new dfa)` has `compile_size` (P20.17d1) through `dfa.nfa = nfa`. What changes: one binder in P20.17g's printed block (and in the P20.17o text that calls it), nothing in the port.
+- **B: another form** (a bound inside `DFA.Wf`; not recommended: `buildFromNfa_wf` would need the compiler's bound, which `buildFromNfa` does not see).
+
+Until Q-64 is answered `Cache.new_ok` (P20.17g2) waits. Found by session 385 (P20.17g).
+
+### PR-50 `Cache.Ok` admits a saved dead state: P20.17g's `Lazy.tryClearCache_spec` is false as printed (2026-11-30, session 385, status: proposed, Q-65)
+
+**What is false.** `Lazy.tryClearCache_spec` (PLAN.md P20.17g), first conjunct (`Cache.Pres`), for a cache whose `stateSaver` is `.toSave id State.dead`. `Cache.Ok.saver_ok` only asks `st.Ok dfa.nfa`, and `State.dead.Ok` holds, so such a cache is `Cache.Ok`. `clearCache` empties the tables, `initCache` maps `State.dead` to `deadId`, and then the saved state goes in with `pushState`, which does `statesToId.insert State.dead newId`: the entry `dead_mapped` asks for is overwritten.
+
+**Evidence.** `.lake/p20/P20.17g/Eval1.lean` (`test`, run with `lake env lean`): `c := Cache.new (DFA.new "a")` with `stateSaver := .toSave dfa.unknownId State.dead` (`Cache.Ok`: the new cache is, and the saver clause holds); `tryClearCache` returns `.ok`; it prints `dead_mapped before: true`, `dead_mapped after: false`, `states after: 4`, `saver is saved: true`.
+
+**Why the port is not at fault.** It never saves a dead row: `cacheNextState` saves `current`, a row past the three sentinels, and no such row holds `State.dead` (`addBuilderState` finds `State.dead` in the map and returns `deadId`, so `pushState` is never called for it; `initCache` pushes the sentinels directly). `Cache.Ok` does not say either fact, so neither the saver nor the rows are known not to hold it.
+
+**Options.** (The first version of this proposal, in the session 385 ask, said one clause on the rows suffices. It does not: the cache above has only the three sentinels as rows and the offending saver. Both facts are needed: the saver clause makes the statement true, the rows clause lets `saveState` (in `cacheNextState`) establish the saver clause.)
+- **A (recommended): two changes in `Cache.Ok`, both typechecked as definitions (`.lake/p20/P20.17g/OptA.lean`):** a new field `rows_ne_dead` and `saver_ok` with a second conjunct:
+  ```lean
+  rows_ne_dead : ∀ i, 3 ≤ i → i < c.states.size → c.states[i]! ≠ State.dead
+  saver_ok : ∀ id st, c.stateSaver = .toSave id st → st.Ok dfa.nfa ∧ st ≠ State.dead
+  ```
+  Every operation keeps them: `Cache.new` and `clearCache` have only the three sentinels as rows (`i ≥ 3` is vacuous); `pushState` is reached from `addState` only for a state the map lacks, and `dead_mapped` says it has `State.dead` (so the pushed state is not dead), and in `clearCache` for the saved state, which the saver clause says is not dead; `saveState` stores `getCachedState c current` for a row past 3 (`hcur`), not dead by `rows_ne_dead`; a failed operation leaves the saver as it was.
+- **B: only the saver clause** (`saver_ok` as in A, no `rows_ne_dead`). Smaller, and `tryClearCache_spec` is then true, but `cacheNextState_spec` cannot establish it in `saveState` (a row past 3 holding `State.dead` is not excluded), so its statement would need a hypothesis `getCachedState c current ≠ State.dead` (a binder in a printed statement, and P20.17i to P20.17n would have to prove it for the loop's IDs: they have no route without `rows_ne_dead`).
+- **C: weaken `dead_mapped`** (the dead state is mapped to a row that holds it, not necessarily `deadId`). Not recommended: `nextState_spec`'s quit exclusion (A-48) and the loop's dead-state exit read `deadId`.
+
+What A changes: `Cache.Ok` in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` (one field, one conjunct; the theorems that read it are P20.17h's two `rep_post_*` and `FwdInv`'s `cache` field, none builds a `Cache.Ok`), `cacheOkB` in the tests (two clauses longer; counts and floors stay), P20.17g's text, and of its nine statements none (the clauses are in `Cache.Ok`). Nothing in the port.
+
+Until Q-65 is answered `tryClearCache_spec` and everything that uses a cache with a saver (P20.17g2) waits. Found by session 385 (P20.17g).
