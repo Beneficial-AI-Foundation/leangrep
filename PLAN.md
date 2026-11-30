@@ -26283,10 +26283,11 @@ index 3f1d6d2..274a274 100644
 - **Run first**: `lake test -- regex-spec`: `Lazy.addBuilderState_spec`'s check (36,532 checks, floor 34,700) runs these calls; no check names the two helpers (`regex-spec: 187 passed, 0 failed, 0 skipped` in session 403).
 - Done when: `Lazy.nextStateId_spec` and `Lazy.addState_spec` compile with the printed statements (up to `:= by`), `Cache.Frame` as printed, an axiom guard on each theorem; `verify-printed.py PLAN.md P20.17g2c1` ok; the four commands pass.
 
-### P20.17g2c2 `[ ]` A6: `Lazy.addBuilderState_frame`, `Lazy.addState_keeps` and `Lazy.addBuilderState_spec`: the state is in the cache (split from P20.17g2)
+### P20.17g2c2 `[x]` A6: `Lazy.addBuilderState_frame`, `Lazy.addState_keeps` and `Lazy.addBuilderState_spec`: the state is in the cache (split from P20.17g2)
 
 - Split from P20.17g2 in session 403 (Phase 13 rule 7). Depends on: P20.17g2c1 (`Lazy.addState_spec`, `Cache.Frame`), P20.17g2b2 (`Lazy.tryClearCache_spec`), P20.17g2b1 (`Cache.IdOk_mono`).
 - Session 405: Q-69 answered by A-51 (PR-54 option A): `Cache.Ok`'s unknown entries are `dfa.unknownId` and it has `pad`; this piece no longer waits.
+- Session 410: done.
 - What it reads of A: the second conjunct of `Lazy.addBuilderState_spec` and `Lazy.addState_keeps` are `Cache.Keeps` across a push, false as `Cache.Ok` stands. Under option A: every start-tagged element of the table is an `IdOk` entry of a row ≥ 3 (`trans_ok`'s third disjunct; the first is `unknownId`, `pad` makes the padding `unknownId`) or an entry of a sentinel row (`unknownId`, `deadId`, `quitId`: no start bit), and every start-tagged element of the start table is `IdOk` (`starts_ok`), so `getCachedState` of it does not change when a row is pushed (`IdOk_mono`'s unfolding), and the new ID is not start-tagged (`addState_spec`: `idmap = id`); the clear case is `tryClearCache_spec`'s `Keeps`. The theorem `Lazy.addBuilderState_frame` and the other conjuncts do not wait; the session may prove them first.
 - **Statement**, at the end of `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, under P20.17g's `lean-header` (the module's own `State` is `Util.Determinize.State`; every statement of the block is pasted as printed, a helper statement included, and the proofs are yours). The helper statements were typechecked in `.lake/p20/P20.17g2/StmtsSplit.lean` (`StmtsSplit.out`: exit 0, only `declaration uses sorry`, one per theorem; each piece in its own sub-namespace there, which the module does not have):
   ```lean-header

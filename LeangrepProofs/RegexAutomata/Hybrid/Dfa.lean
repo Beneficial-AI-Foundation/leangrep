@@ -7492,4 +7492,146 @@ theorem Lazy.addState_spec (dfa : DFA) (state : State) (idmap : LazyStateID → 
 #guard_msgs in
 #print axioms Lazy.addState_spec
 
+/-- `addBuilderState` finds the state in the map (the cache is unchanged) or adds it with `addState`. -/
+theorem addBuilder_cases (dfa : DFA) (builder : StateBuilderNFA) (idmap : LazyStateID → LazyStateID) (c : Cache) :
+    (∃ cid, c.statesToId.get? builder.toState = some cid ∧
+      (Lazy.addBuilderState dfa builder idmap).runOn c = (.ok cid, c)) ∨
+    (c.statesToId.get? builder.toState = none ∧
+      (Lazy.addBuilderState dfa builder idmap).runOn c = (Lazy.addState dfa builder.toState idmap).runOn c) := by
+  unfold Lazy.addBuilderState
+  simp only [runOn_bind, runOn_get]
+  cases h : c.statesToId.get? (⟨builder.asBytes⟩ : State) with
+  | some cid => left; exact ⟨cid, h, rfl⟩
+  | none => right; exact ⟨h, rfl⟩
+
+/-- A `pushState` of a state under an ID that is not start-tagged keeps `Cache.Keeps`: no start-tagged element of the
+table, the start table or the map names a state that changed, and the new ID has no start tag. -/
+theorem pushState_keeps (dfa : DFA) (state : State) (id : LazyStateID) (c : Cache) (hdfa : dfa.Wf)
+    (hc : Cache.Ok dfa c) (hs : state.Ok dfa.nfa) (hne : state ≠ State.dead)
+    (hid : id.asUsizeUntagged = c.trans.size ∧ id.isUnknown = false ∧ id.isDead = false ∧ id.isQuit = false ∧
+      id.isMatch = false) (hst : id.isStart = false) (j : LazyStateID) (c' : Cache)
+    (hrun : (Lazy.pushState dfa state id).runOn c = (.ok j, c')) : Cache.Keeps dfa c c' := by
+  have hTM := trans_mem dfa hdfa c hc
+  obtain ⟨j', c'', hr, -, -, -, -, hstart, -, hrows, htr, hsv, -, -, -⟩ :=
+    Lazy.pushState_ok dfa state id c hdfa hc hs hne hid
+  rw [hr] at hrun
+  obtain ⟨hj, hc'⟩ := Prod.mk.inj hrun
+  have hj := Except.ok.inj hj
+  subst hj hc'
+  have hn3 := hc.shape.2.1
+  have hid' : id.asUsizeUntagged = c.states.size * dfa.stride ∧ id.isUnknown = false ∧ id.isDead = false ∧
+      id.isQuit = false ∧ id.isMatch = false := by
+    refine ⟨?_, hid.2⟩
+    rw [hid.1, hc.shape.1]
+  obtain ⟨hSt, hM, hNew, -, -⟩ := pushState_struct dfa hdfa state id j' c c'' c.states.size hn3 hid' hr
+  have hgmono : ∀ x, Cache.IdOk dfa c x → dfa.getCachedState c'' x = dfa.getCachedState c x :=
+    fun x hx => getCachedState_mono dfa c c'' x hx.2.1 hrows
+  obtain ⟨u1, -, -, -, d1, -, -, q1, -⟩ := sentinel_tags dfa hdfa
+  intro P ⟨hA, hB, hC, hD⟩
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro x hx hxs
+    obtain ⟨k, hk, rfl⟩ := mem_get_of_toList c''.trans x hx
+    by_cases hko : k < c.trans.size
+    · rw [htr k hko] at hxs ⊢
+      have hm : c.trans[k]! ∈ c.trans.toList := by rw [getElem!_pos c.trans k hko]; simp
+      rcases hTM _ hm with h | h | h | h
+      · rw [h, u1] at hxs; cases hxs
+      · rw [h, d1] at hxs; cases hxs
+      · rw [h, q1] at hxs; cases hxs
+      · rw [hgmono _ h]; exact hA _ hm hxs
+    · rcases hNew k (by omega) hk with h | h
+      · rw [h, u1] at hxs; cases hxs
+      · rw [h, q1] at hxs; cases hxs
+  · intro x hx hxs
+    rw [hSt] at hx
+    rcases hc.starts_ok.1 x hx with h | h
+    · rw [h, u1] at hxs; cases hxs
+    · rw [hgmono _ h]; exact hB x hx hxs
+  · intro s x hx hxs
+    rw [hM] at hx
+    rcases get?_insert_cases _ _ _ _ _ hx with ⟨rfl, rfl⟩ | ⟨-, hx⟩
+    · rw [hstart, hst] at hxs; cases hxs
+    · exact hC s x hx hxs
+  · intro i st hi hxs
+    rw [hsv] at hi
+    exact hD i st hi hxs
+
+theorem Lazy.addBuilderState_frame (dfa : DFA) (builder : StateBuilderNFA) (idmap : LazyStateID → LazyStateID)
+    (c : Cache) (hdfa : dfa.Wf) (hc : Cache.Ok dfa c) (hb : builder.toState.Ok dfa.nfa)
+    (hid : ∀ j, idmap j = j ∨ idmap j = j.toStart) :
+    ∀ j, ((Lazy.addBuilderState dfa builder idmap).runOn c).1 = .ok j →
+      Cache.Frame dfa c ((Lazy.addBuilderState dfa builder idmap).runOn c).2 ∧
+      (dfa.stateFitsInCache c builder.toState.memoryUsage = true → c.trans.size ≤ LazyStateID.MAX →
+        ((Lazy.addBuilderState dfa builder idmap).runOn c).2.clearCount = c.clearCount) := by
+  intro j hj
+  rcases addBuilder_cases dfa builder idmap c with ⟨cid, -, hr⟩ | ⟨hnone, hr⟩
+  · rw [hr]
+    exact ⟨Or.inl ⟨rfl, Nat.le_refl _, fun _ _ => rfl, fun _ _ => rfl, fun _ _ h => h⟩, fun _ _ => rfl⟩
+  · have hne : builder.toState ≠ State.dead := by
+      intro h
+      rw [h, hc.dead_mapped] at hnone
+      cases hnone
+    rw [hr] at hj ⊢
+    obtain ⟨-, -, hspec⟩ := Lazy.addState_spec dfa builder.toState idmap c hdfa hc hb hne hid
+    obtain ⟨-, -, -, -, hF, hcc⟩ := hspec j hj
+    exact ⟨hF, hcc⟩
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.Lazy.addBuilderState_frame' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Lazy.addBuilderState_frame
+
+theorem Lazy.addState_keeps (dfa : DFA) (state : State) (idmap : LazyStateID → LazyStateID) (c : Cache)
+    (hdfa : dfa.Wf) (hc : Cache.Ok dfa c) (hs : state.Ok dfa.nfa) (hne : state ≠ State.dead)
+    (hid : ∀ j, idmap j = j) :
+    Cache.Keeps dfa c ((Lazy.addState dfa state idmap).runOn c).2 := by
+  rcases addState_pre dfa state idmap c hdfa hc with ⟨e, c', hrun, hP, hK⟩ | ⟨id0, c2, hrun, hP, hK, h0, hF, hfit⟩
+  · rw [hrun]; exact hK
+  · have h0' := h0
+    obtain ⟨j', c3, hpush, -⟩ :=
+      addTail_spec dfa state idmap c2 id0 hdfa hP.1 hs hne (fun j => Or.inl (hid j))
+        ⟨h0.1, h0.2.1, h0.2.2.1, h0.2.2.2.1, h0.2.2.2.2.1⟩
+    rw [hrun, hpush]
+    intro P hPt
+    refine pushState_keeps dfa state (idmap id0) c2 hdfa hP.1 hs hne ?_ ?_ j' c3 hpush P (hK P hPt)
+    · rw [hid id0]; exact ⟨h0.1, h0.2.1, h0.2.2.1, h0.2.2.2.1, h0.2.2.2.2.1⟩
+    · rw [hid id0]; exact h0.2.2.2.2.2
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.Lazy.addState_keeps' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Lazy.addState_keeps
+
+theorem Lazy.addBuilderState_spec (dfa : DFA) (builder : StateBuilderNFA) (idmap : LazyStateID → LazyStateID)
+    (c : Cache) (hdfa : dfa.Wf) (hc : Cache.Ok dfa c) (hb : builder.toState.Ok dfa.nfa)
+    (hid : ∀ j, idmap j = j ∨ idmap j = j.toStart) :
+    Cache.Pres dfa c ((Lazy.addBuilderState dfa builder idmap).runOn c).2 ∧
+      ((∀ j, idmap j = j) → Cache.Keeps dfa c ((Lazy.addBuilderState dfa builder idmap).runOn c).2) ∧
+      (∀ P : State → Prop, P builder.toState → Cache.StartTagged dfa c P →
+        Cache.StartTagged dfa ((Lazy.addBuilderState dfa builder idmap).runOn c).2 P) ∧
+      ∀ j, ((Lazy.addBuilderState dfa builder idmap).runOn c).1 = .ok j →
+        Cache.IdOk dfa ((Lazy.addBuilderState dfa builder idmap).runOn c).2 j ∧
+        dfa.getCachedState ((Lazy.addBuilderState dfa builder idmap).runOn c).2 j = builder.toState ∧
+        ((Lazy.addBuilderState dfa builder idmap).runOn c).2.statesToId.get? builder.toState = some j := by
+  rcases addBuilder_cases dfa builder idmap c with ⟨cid, hget, hr⟩ | ⟨hnone, hr⟩
+  · rw [hr]
+    refine ⟨⟨hc, rfl⟩, fun _ P h => h, fun P _ h => h, ?_⟩
+    intro j hj
+    have hj := Except.ok.inj hj
+    subst hj
+    obtain ⟨h1, h2⟩ := hc.map_sound builder.toState cid hget
+    exact ⟨h1, h2, hget⟩
+  · have hne : builder.toState ≠ State.dead := by
+      intro h
+      rw [h, hc.dead_mapped] at hnone
+      cases hnone
+    rw [hr]
+    obtain ⟨hP, hSt, hspec⟩ := Lazy.addState_spec dfa builder.toState idmap c hdfa hc hb hne hid
+    refine ⟨hP, fun hall => Lazy.addState_keeps dfa builder.toState idmap c hdfa hc hb hne hall, hSt, ?_⟩
+    intro j hj
+    obtain ⟨h1, h2, h3, -⟩ := hspec j hj
+    exact ⟨h1, h2, h3⟩
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.Lazy.addBuilderState_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Lazy.addBuilderState_spec
+
 end Leangrep.RegexAutomata.Hybrid
