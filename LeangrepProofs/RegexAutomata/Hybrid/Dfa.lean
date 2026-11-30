@@ -1605,3 +1605,655 @@ theorem compile_byteSummary (comp : Compiler) (hirs : Array RegexSyntax.Hir) (nf
 #print axioms compile_byteSummary
 
 end Leangrep.RegexAutomata.Hybrid
+
+/-! ## P20.17g1: `buildFromNfa_wf` and the helpers of the cache proofs that do not read `Cache.Ok` (session 385)
+
+P20.17g's other eight theorems wait for the user's answers to Q-64 and Q-65 (DECISIONS.md PR-49, PR-50). What is
+here does not depend on either: the tag bits of a `LazyStateID` as `Nat.testBit`, the `runOn` of the `LazyM` monad,
+the explicit result of `pushState`, `setAllTransitions` and `initCache`, and what `DFA.Wf` says of the classes. -/
+namespace Leangrep.RegexAutomata.Hybrid
+open Leangrep.RegexAutomata (StateID MatchKind)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+open Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+open Leangrep.RegexAutomata.Util.Alphabet (ByteClasses ByteSet ByteClassSet)
+open LazyStateID
+
+theorem and_pow_pos (v k : Nat) : (decide (v &&& 2^k > 0)) = v.testBit k := by
+  by_cases h : v.testBit k = true
+  · have : v &&& 2^k = 2^k := by
+      apply Nat.eq_of_testBit_eq; intro i
+      rw [Nat.testBit_and, Nat.testBit_two_pow]
+      by_cases hi : k = i
+      · subst hi; simp [h]
+      · simp [hi]
+    simp [this, h, Nat.two_pow_pos]
+  · have : v &&& 2^k = 0 := by
+      apply Nat.eq_of_testBit_eq; intro i
+      rw [Nat.testBit_and, Nat.testBit_two_pow]
+      by_cases hi : k = i
+      · subst hi; simp at h; simp [h]
+      · simp [hi]
+    simp [this]; simpa using h
+
+theorem LazyStateID.isUnknown_eq (s : LazyStateID) : s.isUnknown = s.val.toNat.testBit 31 := by
+  unfold isUnknown asUsizeUnchecked MASK_UNKNOWN MAX_BIT
+  exact and_pow_pos _ 31
+theorem LazyStateID.isDead_eq (s : LazyStateID) : s.isDead = s.val.toNat.testBit 30 := by
+  unfold isDead asUsizeUnchecked MASK_DEAD MAX_BIT
+  exact and_pow_pos _ 30
+theorem LazyStateID.isQuit_eq (s : LazyStateID) : s.isQuit = s.val.toNat.testBit 29 := by
+  unfold isQuit asUsizeUnchecked MASK_QUIT MAX_BIT
+  exact and_pow_pos _ 29
+theorem LazyStateID.isStart_eq (s : LazyStateID) : s.isStart = s.val.toNat.testBit 28 := by
+  unfold isStart asUsizeUnchecked MASK_START MAX_BIT
+  exact and_pow_pos _ 28
+theorem LazyStateID.isMatch_eq (s : LazyStateID) : s.isMatch = s.val.toNat.testBit 27 := by
+  unfold isMatch asUsizeUnchecked MASK_MATCH MAX_BIT
+  exact and_pow_pos _ 27
+theorem LazyStateID.untagged_eq (s : LazyStateID) : s.asUsizeUntagged = s.val.toNat % 2^27 := by
+  unfold asUsizeUntagged asUsizeUnchecked MAX MASK_MATCH MAX_BIT
+  rw [show (1 <<< (31 - 4) : Nat) = 2^27 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+theorem LazyStateID.newUnchecked_val (n : Nat) (h : n < 2^32) : (newUnchecked n).val.toNat = n := by
+  simp [newUnchecked, Nat.toUInt32, Nat.mod_eq_of_lt h]
+theorem LazyStateID.val_lt (s : LazyStateID) : s.val.toNat < 2^32 := s.val.toNat_lt
+
+/-- The five tag operations set one bit. -/
+theorem LazyStateID.toUnknown_val (s : LazyStateID) : s.toUnknown.val.toNat = s.val.toNat ||| 2^31 := by
+  unfold toUnknown asUsizeUnchecked MASK_UNKNOWN MAX_BIT
+  rw [newUnchecked_val _ (by have := s.val_lt; exact Nat.or_lt_two_pow this (by decide))]; rfl
+theorem LazyStateID.toDead_val (s : LazyStateID) : s.toDead.val.toNat = s.val.toNat ||| 2^30 := by
+  unfold toDead asUsizeUnchecked MASK_DEAD MAX_BIT
+  rw [newUnchecked_val _ (by have := s.val_lt; exact Nat.or_lt_two_pow this (by decide))]; rfl
+theorem LazyStateID.toQuit_val (s : LazyStateID) : s.toQuit.val.toNat = s.val.toNat ||| 2^29 := by
+  unfold toQuit asUsizeUnchecked MASK_QUIT MAX_BIT
+  rw [newUnchecked_val _ (by have := s.val_lt; exact Nat.or_lt_two_pow this (by decide))]; rfl
+theorem LazyStateID.toStart_val (s : LazyStateID) : s.toStart.val.toNat = s.val.toNat ||| 2^28 := by
+  unfold toStart asUsizeUnchecked MASK_START MAX_BIT
+  rw [newUnchecked_val _ (by have := s.val_lt; exact Nat.or_lt_two_pow this (by decide))]; rfl
+theorem LazyStateID.toMatch_val (s : LazyStateID) : s.toMatch.val.toNat = s.val.toNat ||| 2^27 := by
+  unfold toMatch asUsizeUnchecked MASK_MATCH MAX_BIT
+  rw [newUnchecked_val _ (by have := s.val_lt; exact Nat.or_lt_two_pow this (by decide))]; rfl
+
+theorem or_pow_mod (x k : Nat) (hk : 27 ≤ k) : (x ||| 2^k) % 2^27 = x % 2^27 := by
+  apply Nat.eq_of_testBit_eq; intro i
+  rw [Nat.testBit_mod_two_pow, Nat.testBit_mod_two_pow, Nat.testBit_or, Nat.testBit_two_pow]
+  by_cases hi : i < 27
+  · have : k ≠ i := by omega
+    simp [hi, this]
+  · simp [hi]
+
+theorem LazyStateID.untagged_toUnknown (s : LazyStateID) : s.toUnknown.asUsizeUntagged = s.asUsizeUntagged := by
+  rw [untagged_eq, untagged_eq, toUnknown_val]; exact or_pow_mod _ 31 (by decide)
+@[simp] theorem LazyStateID.isUnknown_toUnknown (s : LazyStateID) : s.toUnknown.isUnknown = true := by
+  rw [isUnknown_eq, toUnknown_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isUnknown_eq]
+@[simp] theorem LazyStateID.isDead_toUnknown (s : LazyStateID) : s.toUnknown.isDead = s.isDead := by
+  rw [isDead_eq, toUnknown_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isDead_eq]
+@[simp] theorem LazyStateID.isQuit_toUnknown (s : LazyStateID) : s.toUnknown.isQuit = s.isQuit := by
+  rw [isQuit_eq, toUnknown_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isQuit_eq]
+@[simp] theorem LazyStateID.isStart_toUnknown (s : LazyStateID) : s.toUnknown.isStart = s.isStart := by
+  rw [isStart_eq, toUnknown_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isStart_eq]
+@[simp] theorem LazyStateID.isMatch_toUnknown (s : LazyStateID) : s.toUnknown.isMatch = s.isMatch := by
+  rw [isMatch_eq, toUnknown_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isMatch_eq]
+theorem LazyStateID.untagged_toDead (s : LazyStateID) : s.toDead.asUsizeUntagged = s.asUsizeUntagged := by
+  rw [untagged_eq, untagged_eq, toDead_val]; exact or_pow_mod _ 30 (by decide)
+@[simp] theorem LazyStateID.isUnknown_toDead (s : LazyStateID) : s.toDead.isUnknown = s.isUnknown := by
+  rw [isUnknown_eq, toDead_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isUnknown_eq]
+@[simp] theorem LazyStateID.isDead_toDead (s : LazyStateID) : s.toDead.isDead = true := by
+  rw [isDead_eq, toDead_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isDead_eq]
+@[simp] theorem LazyStateID.isQuit_toDead (s : LazyStateID) : s.toDead.isQuit = s.isQuit := by
+  rw [isQuit_eq, toDead_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isQuit_eq]
+@[simp] theorem LazyStateID.isStart_toDead (s : LazyStateID) : s.toDead.isStart = s.isStart := by
+  rw [isStart_eq, toDead_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isStart_eq]
+@[simp] theorem LazyStateID.isMatch_toDead (s : LazyStateID) : s.toDead.isMatch = s.isMatch := by
+  rw [isMatch_eq, toDead_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isMatch_eq]
+theorem LazyStateID.untagged_toQuit (s : LazyStateID) : s.toQuit.asUsizeUntagged = s.asUsizeUntagged := by
+  rw [untagged_eq, untagged_eq, toQuit_val]; exact or_pow_mod _ 29 (by decide)
+@[simp] theorem LazyStateID.isUnknown_toQuit (s : LazyStateID) : s.toQuit.isUnknown = s.isUnknown := by
+  rw [isUnknown_eq, toQuit_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isUnknown_eq]
+@[simp] theorem LazyStateID.isDead_toQuit (s : LazyStateID) : s.toQuit.isDead = s.isDead := by
+  rw [isDead_eq, toQuit_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isDead_eq]
+@[simp] theorem LazyStateID.isQuit_toQuit (s : LazyStateID) : s.toQuit.isQuit = true := by
+  rw [isQuit_eq, toQuit_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isQuit_eq]
+@[simp] theorem LazyStateID.isStart_toQuit (s : LazyStateID) : s.toQuit.isStart = s.isStart := by
+  rw [isStart_eq, toQuit_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isStart_eq]
+@[simp] theorem LazyStateID.isMatch_toQuit (s : LazyStateID) : s.toQuit.isMatch = s.isMatch := by
+  rw [isMatch_eq, toQuit_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isMatch_eq]
+theorem LazyStateID.untagged_toStart (s : LazyStateID) : s.toStart.asUsizeUntagged = s.asUsizeUntagged := by
+  rw [untagged_eq, untagged_eq, toStart_val]; exact or_pow_mod _ 28 (by decide)
+@[simp] theorem LazyStateID.isUnknown_toStart (s : LazyStateID) : s.toStart.isUnknown = s.isUnknown := by
+  rw [isUnknown_eq, toStart_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isUnknown_eq]
+@[simp] theorem LazyStateID.isDead_toStart (s : LazyStateID) : s.toStart.isDead = s.isDead := by
+  rw [isDead_eq, toStart_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isDead_eq]
+@[simp] theorem LazyStateID.isQuit_toStart (s : LazyStateID) : s.toStart.isQuit = s.isQuit := by
+  rw [isQuit_eq, toStart_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isQuit_eq]
+@[simp] theorem LazyStateID.isStart_toStart (s : LazyStateID) : s.toStart.isStart = true := by
+  rw [isStart_eq, toStart_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isStart_eq]
+@[simp] theorem LazyStateID.isMatch_toStart (s : LazyStateID) : s.toStart.isMatch = s.isMatch := by
+  rw [isMatch_eq, toStart_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isMatch_eq]
+theorem LazyStateID.untagged_toMatch (s : LazyStateID) : s.toMatch.asUsizeUntagged = s.asUsizeUntagged := by
+  rw [untagged_eq, untagged_eq, toMatch_val]; exact or_pow_mod _ 27 (by decide)
+@[simp] theorem LazyStateID.isUnknown_toMatch (s : LazyStateID) : s.toMatch.isUnknown = s.isUnknown := by
+  rw [isUnknown_eq, toMatch_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isUnknown_eq]
+@[simp] theorem LazyStateID.isDead_toMatch (s : LazyStateID) : s.toMatch.isDead = s.isDead := by
+  rw [isDead_eq, toMatch_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isDead_eq]
+@[simp] theorem LazyStateID.isQuit_toMatch (s : LazyStateID) : s.toMatch.isQuit = s.isQuit := by
+  rw [isQuit_eq, toMatch_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isQuit_eq]
+@[simp] theorem LazyStateID.isStart_toMatch (s : LazyStateID) : s.toMatch.isStart = s.isStart := by
+  rw [isStart_eq, toMatch_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isStart_eq]
+@[simp] theorem LazyStateID.isMatch_toMatch (s : LazyStateID) : s.toMatch.isMatch = true := by
+  rw [isMatch_eq, toMatch_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isMatch_eq]
+
+
+
+theorem runOn_pure {ε α} (a : α) (c : Cache) : (pure a : LazyM ε α).runOn c = (.ok a, c) := rfl
+theorem runOn_bind {ε α β} (x : LazyM ε α) (f : α → LazyM ε β) (c : Cache) :
+    (x >>= f).runOn c = match x.runOn c with
+      | (.ok a, c') => (f a).runOn c'
+      | (.error e, c') => (.error e, c') := by
+  unfold LazyM.runOn
+  have : ((x >>= f).run.run c) = (x.run >>= ExceptT.bindCont f).run c := rfl
+  rw [this, StateT.run_bind]
+  generalize x.run.run c = r
+  obtain ⟨r, c'⟩ := r
+  cases r <;> rfl
+theorem runOn_get {ε} (c : Cache) : (get : LazyM ε Cache).runOn c = (.ok c, c) := rfl
+theorem runOn_modify {ε} (f : Cache → Cache) (c : Cache) : (modify f : LazyM ε Unit).runOn c = (.ok (), f c) := rfl
+theorem runOn_throw {ε α} (e : ε) (c : Cache) : (throw e : LazyM ε α).runOn c = (.error e, c) := rfl
+theorem runOn_lift {ε α} (x : StateM Cache α) (c : Cache) :
+    (liftM x : LazyM ε α).runOn c = (.ok (x.run c).1, (x.run c).2) := rfl
+
+theorem forIn_modify {ε β} (l : List β) (g : β → Cache → Cache) (c : Cache) :
+    (forIn (m := LazyM ε) l () (fun b _ => do
+        (liftM (modify (g b) : StateM Cache Unit) : LazyM ε Unit); pure (ForInStep.yield ()))).runOn c
+      = (.ok (), l.foldl (fun c b => g b c) c) := by
+  induction l generalizing c with
+  | nil => rfl
+  | cons b l ih =>
+    simp only [List.forIn_cons, runOn_bind]
+    have h1 : (liftM (modify (g b) : StateM Cache Unit) : LazyM ε Unit).runOn c = (.ok (), g b c) := rfl
+    simp only [h1, runOn_pure]
+    exact ih _
+
+
+/-- The quit transitions `pushState` sets in the new row. -/
+def qsetT (dfa : DFA) (id : LazyStateID) (t : Array LazyStateID) : Array LazyStateID :=
+  dfa.quitset.iter.toList.foldl
+    (fun t b => t.set! (id.asUsizeUntagged + dfa.classes.getByUnit (.u8 b)) dfa.quitId) t
+
+theorem foldl_trans (l : List UInt8) (dfa : DFA) (id : LazyStateID) (c : Cache) :
+    l.foldl (fun c b => { c with trans := c.trans.set! (id.asUsizeUntagged + dfa.classes.getByUnit (.u8 b)) dfa.quitId }) c
+      = { c with trans := l.foldl (fun t b => t.set! (id.asUsizeUntagged + dfa.classes.getByUnit (.u8 b)) dfa.quitId) c.trans } := by
+  induction l generalizing c with
+  | nil => rfl
+  | cons b l ih => exact ih _
+
+theorem quit_loop (dfa : DFA) (id : LazyStateID) (c : Cache) :
+    (forIn (m := LazyM CacheError) dfa.quitset.iter PUnit.unit (fun b _ => do
+        liftM (Lazy.setTransition dfa id (.u8 b) dfa.quitId); pure (ForInStep.yield PUnit.unit))).runOn c
+      = (.ok (), { c with trans := qsetT dfa id c.trans }) := by
+  rw [← Array.forIn_toList]
+  have := forIn_modify (ε := CacheError) dfa.quitset.iter.toList
+    (fun b c => { c with trans := c.trans.set! (id.asUsizeUntagged + dfa.classes.getByUnit (.u8 b)) dfa.quitId }) c
+  rw [foldl_trans] at this
+  exact this
+
+theorem pushState_run (dfa : DFA) (state : State) (id id' : LazyStateID) (c : Cache)
+    (hid : id' = if state.isMatch then id.toMatch else id) :
+    (Lazy.pushState dfa state id).runOn c =
+      (.ok id',
+        { c with
+          trans := (if (!dfa.quitset.isEmpty && !dfa.isSentinel id') = true
+            then qsetT dfa id' else fun t => t) (c.trans ++ Array.replicate dfa.stride dfa.unknownId)
+          memoryUsageState := c.memoryUsageState + state.memoryUsage
+          states := c.states.push state
+          statesToId := c.statesToId.insert state id' }) := by
+  unfold Lazy.pushState
+  cases hm : state.isMatch
+  · simp only [hm, Bool.false_eq_true, ite_false] at hid ⊢
+    rw [hid]
+    by_cases hq : (!dfa.quitset.isEmpty && !dfa.isSentinel id) = true
+    · simp only [hq, ite_true, runOn_bind, runOn_modify, runOn_pure]
+      rw [quit_loop]
+    · simp only [hq, Bool.false_eq_true, ite_false, runOn_bind, runOn_modify, runOn_pure]
+  · simp only [hm, ite_true] at hid ⊢
+    rw [hid]
+    by_cases hq : (!dfa.quitset.isEmpty && !dfa.isSentinel id.toMatch) = true
+    · simp only [hq, ite_true, runOn_bind, runOn_modify, runOn_pure]
+      rw [quit_loop]
+    · simp only [hq, Bool.false_eq_true, ite_false, runOn_bind, runOn_modify, runOn_pure]
+
+
+
+theorem reps_loop (cl : ByteClasses) (l : List Nat) :
+    ∀ (out : Array Util.Alphabet.Unit) (lc : Option UInt8),
+    (∀ c, lc = some c → ∃ u ∈ out, ∃ b', u = Util.Alphabet.Unit.u8 b' ∧ cl.get b' = c) →
+    (∀ u ∈ out, ∃ b', u = Util.Alphabet.Unit.u8 b') →
+    let r := forIn (m := Id) l (out, lc) (fun b __s =>
+            if (__s.snd != some (cl.get b.toUInt8)) = true then
+              pure (ForInStep.yield (__s.fst.push (Util.Alphabet.Unit.u8 b.toUInt8), some (cl.get b.toUInt8)))
+            else pure (ForInStep.yield (__s.fst, __s.snd)))
+    (∀ u ∈ out, u ∈ r.1) ∧ (∀ b ∈ l, ∃ u ∈ r.1, ∃ b', u = Util.Alphabet.Unit.u8 b' ∧ cl.get b' = cl.get b.toUInt8) ∧
+      (∀ u ∈ r.1, ∃ b', u = Util.Alphabet.Unit.u8 b') := by
+  induction l with
+  | nil => intro out lc _ ho; exact ⟨fun u hu => hu, fun b hb => by simp at hb, ho⟩
+  | cons b l ih =>
+    intro out lc hlc ho
+    simp only [List.forIn_cons]
+    by_cases hne : (lc != some (cl.get b.toUInt8)) = true
+    · simp only [hne, ite_true, pure_bind]
+      obtain ⟨h1, h2, h3⟩ := ih (out.push (Util.Alphabet.Unit.u8 b.toUInt8)) (some (cl.get b.toUInt8))
+        (fun c hc => by
+          cases hc
+          exact ⟨_, Array.mem_push_self, _, rfl, rfl⟩)
+        (fun u hu => by
+          rcases Array.mem_push.mp hu with hu | hu
+          · exact ho u hu
+          · exact ⟨_, hu⟩)
+      refine ⟨fun u hu => h1 u (Array.mem_push_of_mem _ hu), fun b' hb' => ?_, h3⟩
+      rcases List.mem_cons.mp hb' with rfl | hb'
+      · exact h1 _ Array.mem_push_self |> fun h => ⟨_, h, _, rfl, rfl⟩
+      · exact h2 b' hb'
+    · simp only [hne, Bool.false_eq_true, ite_false, pure_bind]
+      obtain ⟨h1, h2, h3⟩ := ih out lc hlc ho
+      refine ⟨h1, fun b' hb' => ?_, h3⟩
+      rcases List.mem_cons.mp hb' with rfl | hb'
+      · have : lc = some (cl.get b'.toUInt8) := by simpa using hne
+        obtain ⟨u, hu, b'', hb'', hc⟩ := hlc _ this
+        exact ⟨u, h1 u hu, b'', hb'', hc⟩
+      · exact h2 b' hb'
+
+theorem reps_cover (cl : ByteClasses) :
+    cl.eoi ∈ cl.representatives ∧
+    (∀ b : UInt8, ∃ u ∈ cl.representatives, ∃ b', u = Util.Alphabet.Unit.u8 b' ∧ cl.get b' = cl.get b) ∧
+    (∀ u ∈ cl.representatives, u = cl.eoi ∨ ∃ b', u = Util.Alphabet.Unit.u8 b') := by
+  have key := reps_loop cl (List.range' 0 256) #[] none (by simp) (by simp)
+  have hrep : cl.representatives = (forIn (m := Id) (List.range' 0 256) ((#[] : Array Util.Alphabet.Unit), (none : Option UInt8))
+      (fun b __s =>
+            if (__s.snd != some (cl.get b.toUInt8)) = true then
+              pure (ForInStep.yield (__s.fst.push (Util.Alphabet.Unit.u8 b.toUInt8), some (cl.get b.toUInt8)))
+            else pure (ForInStep.yield (__s.fst, __s.snd)))).1.push cl.eoi := by
+    unfold ByteClasses.representatives
+    simp only [Option.getD_none, Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size, Id.run]
+    rfl
+  rw [hrep]
+  simp only at key
+  generalize (forIn (m := Id) (List.range' 0 256) ((#[] : Array Util.Alphabet.Unit), (none : Option UInt8))
+      (fun b __s =>
+            if (__s.snd != some (cl.get b.toUInt8)) = true then
+              pure (ForInStep.yield (__s.fst.push (Util.Alphabet.Unit.u8 b.toUInt8), some (cl.get b.toUInt8)))
+            else pure (ForInStep.yield (__s.fst, __s.snd)))) = r at key ⊢
+  refine ⟨Array.mem_push_self, fun b => ?_, fun u hu => ?_⟩
+  · obtain ⟨u, hu, b', h1, h2⟩ := key.2.1 b.toNat (by simp [List.mem_range', b.toNat_lt])
+    exact ⟨u, Array.mem_push_of_mem _ hu, b', h1, by rw [h2]; simp⟩
+  · rcases Array.mem_push.mp hu with hu | hu
+    · exact Or.inr (key.2.2 u hu)
+    · exact Or.inl hu
+
+theorem cntM_cover (s : ByteSet) : ∀ i, ∀ cls, cls ≤ cntM s i → ∃ b, b ≤ i ∧ cntM s b = cls := by
+  intro i
+  induction i with
+  | zero =>
+    intro cls h
+    have h0 : cntM s 0 = 0 := by simp [cntM]
+    exact ⟨0, Nat.le_refl _, by omega⟩
+  | succ i ih =>
+    intro cls h
+    by_cases h1 : cls ≤ cntM s i
+    · obtain ⟨b, hb, e⟩ := ih cls h1; exact ⟨b, by omega, e⟩
+    · refine ⟨i + 1, Nat.le_refl _, ?_⟩
+      rw [cntM_succ] at h ⊢
+      split at h <;> split <;> omega
+
+theorem classes_facts (cfg : Config) (nfa : Leangrep.RegexAutomata.Nfa.Thompson.NFA) (quit : ByteSet)
+    (cl : ByteClasses) (hcl : cl = cfg.byteClassesFromNfa nfa quit) :
+    (∀ cls, cls + 1 < cl.alphabetLen → ∃ b : UInt8, (cl.get b).toNat = cls) ∧ cl.alphabetLen ≤ 257 ∧
+      cl.alphabetLen ≤ 1 <<< cl.stride2 := by
+  have h2 : cl.alphabetLen ≤ 257 := by
+    unfold ByteClasses.alphabetLen
+    have := (cl.get 255).toNat_lt
+    omega
+  refine ⟨?_, h2, ?_⟩
+  · have : ∀ s : ByteClassSet, ∀ cls, cls + 1 < s.byteClasses.alphabetLen → ∃ b : UInt8, (s.byteClasses.get b).toNat = cls := by
+      intro s cls h
+      unfold ByteClasses.alphabetLen at h
+      rw [byteClasses_get] at h
+      have h255 : (cntM s.set (255 : UInt8).toNat).toUInt8.toNat = cntM s.set 255 := by
+        have := cntM_le s.set 255
+        simp [Nat.mod_eq_of_lt (show cntM s.set 255 < 256 by omega)]
+      have hcls : cls ≤ cntM s.set 255 := by omega
+      obtain ⟨b, hb, e⟩ := cntM_cover s.set 255 cls hcls
+      refine ⟨b.toUInt8, ?_⟩
+      rw [byteClasses_get]
+      have hb' : b.toUInt8.toNat = b := by simp [Nat.mod_eq_of_lt (show b < 256 by omega)]
+      rw [hb', e]
+      simp [Nat.mod_eq_of_lt (show cls < 256 by have := cntM_le s.set 255; omega)]
+    subst hcl
+    unfold Config.byteClassesFromNfa
+    by_cases hb : (!cfg.getByteClasses) = true
+    · simp only [hb, ite_true]
+      intro cls h
+      have h255 : ByteClasses.singletons.alphabetLen = 257 := by
+        unfold ByteClasses.alphabetLen; rw [singletons_get]; rfl
+      rw [h255] at h
+      refine ⟨cls.toUInt8, ?_⟩
+      rw [singletons_get]; simp [Nat.mod_eq_of_lt (show cls < 256 by omega)]
+    · simp only [hb, Bool.false_eq_true, ite_false]
+      exact this _
+  · unfold ByteClasses.stride2
+    have := Nat.lt_log2_self (n := cl.alphabetLen - 1)
+    rw [Nat.one_shiftLeft]
+    unfold ByteClasses.alphabetLen at *
+    omega
+
+
+theorem dead_isMatch : State.dead.isMatch = false := by decide
+
+theorem nextStateIdFresh_run (c : Cache) (h : c.trans.size ≤ LazyStateID.MAX) :
+    Lazy.nextStateIdFresh.runOn c = (.ok (newUnchecked c.trans.size), c) := by
+  unfold Lazy.nextStateIdFresh
+  simp only [runOn_bind, runOn_get, LazyStateID.new, show ¬ (c.trans.size > LazyStateID.MAX) from by omega, ite_false,
+    runOn_pure]
+
+theorem forIn_modify_st (l : List β) (g : β → Cache → Cache) (c : Cache) :
+    (forIn (m := StateM Cache) l () (fun b _ => do modify (g b); pure (ForInStep.yield ()))).run c
+      = ((), l.foldl (fun c b => g b c) c) := by
+  induction l generalizing c with
+  | nil => rfl
+  | cons b l ih =>
+    simp only [List.forIn_cons]
+    exact ih _
+
+/-- What `setAllTransitions` writes. -/
+def setAllT (dfa : DFA) (from_ to : LazyStateID) (t : Array LazyStateID) : Array LazyStateID :=
+  dfa.classes.representatives.toList.foldl
+    (fun t u => t.set! (from_.asUsizeUntagged + dfa.classes.getByUnit u) to) t
+
+theorem foldl_trans2 (l : List Util.Alphabet.Unit) (dfa : DFA) (from_ to : LazyStateID) (c : Cache) :
+    l.foldl (fun c u => { c with trans := c.trans.set! (from_.asUsizeUntagged + dfa.classes.getByUnit u) to }) c
+      = { c with trans := l.foldl (fun t u => t.set! (from_.asUsizeUntagged + dfa.classes.getByUnit u) to) c.trans } := by
+  induction l generalizing c with
+  | nil => rfl
+  | cons b l ih => exact ih _
+
+theorem setAll_run (dfa : DFA) (from_ to : LazyStateID) (c : Cache) :
+    (Lazy.setAllTransitions dfa from_ to).run c = ((), { c with trans := setAllT dfa from_ to c.trans }) := by
+  unfold Lazy.setAllTransitions
+  rw [← Array.forIn_toList]
+  have := forIn_modify_st dfa.classes.representatives.toList
+    (fun u c => { c with trans := c.trans.set! (from_.asUsizeUntagged + dfa.classes.getByUnit u) to }) c
+  rw [foldl_trans2] at this
+  exact this
+
+
+theorem classes_bound (cfg : Config) (nfa : Leangrep.RegexAutomata.Nfa.Thompson.NFA) (quit : ByteSet)
+    (cl : ByteClasses) (hcl : cl = cfg.byteClassesFromNfa nfa quit) (b : UInt8) :
+    (cl.get b).toNat + 1 < cl.alphabetLen := by
+  have key : ∀ s : ByteClassSet, (s.byteClasses.get b).toNat + 1 < s.byteClasses.alphabetLen := by
+    intro s
+    unfold ByteClasses.alphabetLen
+    rw [byteClasses_get, byteClasses_get]
+    have h1 := cntM_le s.set b.toNat
+    have h2 := cntM_le s.set (255 : UInt8).toNat
+    have e255 : (255 : UInt8).toNat = 255 := rfl
+    have h3 := cntM_mono s.set (show b.toNat ≤ (255 : UInt8).toNat from by have := b.toNat_lt; rw [e255]; omega)
+    simp only [e255] at h2 h3 ⊢
+    have e1 : (cntM s.set b.toNat).toUInt8.toNat = cntM s.set b.toNat := by
+      have := b.toNat_lt
+      simp [Nat.mod_eq_of_lt (show cntM s.set b.toNat < 256 by omega)]
+    have e2 : (cntM s.set 255).toUInt8.toNat = cntM s.set 255 := by
+      simp [Nat.mod_eq_of_lt (show cntM s.set 255 < 256 by omega)]
+    omega
+  subst hcl
+  unfold Config.byteClassesFromNfa
+  by_cases hb : (!cfg.getByteClasses) = true
+  · simp only [hb, ite_true]
+    have h255 : ByteClasses.singletons.alphabetLen = 257 := by
+      unfold ByteClasses.alphabetLen; rw [singletons_get]; rfl
+    rw [h255, singletons_get]
+    have := b.toNat_lt
+    omega
+  · simp only [hb, Bool.false_eq_true, ite_false]
+    exact key _
+
+
+theorem getElem!_set!' {α} [Inhabited α] (t : Array α) (i j : Nat) (v : α) :
+    (t.set! i v)[j]! = if i = j ∧ i < t.size then v else t[j]! := by
+  simp only [Array.set!_eq_setIfInBounds, getElem!_def, Array.getElem?_setIfInBounds]
+  by_cases h : i = j
+  · subst h
+    by_cases h2 : i < t.size <;> simp [h2]
+  · simp [h]
+theorem getElem!_append_l {α} [Inhabited α] (a b : Array α) (j : Nat) (h : j < a.size) : (a ++ b)[j]! = a[j]! := by
+  simp only [getElem!_def, Array.getElem?_append_left h]
+theorem getElem!_replicate' {α} [Inhabited α] (n : Nat) (v : α) (j : Nat) (h : j < n) :
+    (Array.replicate n v)[j]! = v := by
+  simp [getElem!_def, h]
+theorem getElem!_push_l {α} [Inhabited α] (a : Array α) (x : α) (j : Nat) (h : j < a.size) :
+    (a.push x)[j]! = a[j]! := by
+  simp only [getElem!_def, Array.getElem?_push]; simp [Nat.ne_of_lt h]
+theorem getElem!_push_eq {α} [Inhabited α] (a : Array α) (x : α) : (a.push x)[a.size]! = x := by
+  simp [getElem!_def]
+
+/-- What the cache operations read of the classes, from `DFA.Wf`: every class below the end of input's holds a
+byte, no byte's class reaches it, the classes fit the stride, and four rows fit the ID space. -/
+theorem DFA.Wf.facts {dfa : DFA} (h : dfa.Wf) :
+    (∀ cls, cls + 1 < dfa.classes.alphabetLen → ∃ b : UInt8, (dfa.classes.get b).toNat = cls) ∧
+    (∀ b : UInt8, (dfa.classes.get b).toNat + 1 < dfa.classes.alphabetLen) ∧
+    dfa.classes.alphabetLen ≤ dfa.stride ∧ 2 ≤ dfa.classes.alphabetLen ∧ dfa.classes.alphabetLen ≤ 257 ∧
+    4 * dfa.stride ≤ LazyStateID.MAX := by
+  obtain ⟨h1, h2, h3, h4, mid, hm⟩ := h
+  have hf := classes_facts dfa.config dfa.nfa dfa.quitset dfa.classes h4
+  refine ⟨hf.1, fun b => classes_bound _ _ _ _ h4 b, ?_, ?_, hf.2.1, ?_⟩
+  · unfold DFA.stride; rw [h1]; exact hf.2.2
+  · unfold ByteClasses.alphabetLen; omega
+  · unfold minimumLazyStateId at hm
+    simp only [LazyStateID.new] at hm
+    split at hm
+    · simp at hm
+    · rename_i hle
+      unfold DFA.stride; rw [h1]
+      simpa [MIN_STATES, SENTINEL_STATES] using hle
+
+theorem setAllT_size (dfa : DFA) (from_ to : LazyStateID) (t : Array LazyStateID) :
+    (setAllT dfa from_ to t).size = t.size := by
+  unfold setAllT
+  suffices ∀ (l : List Util.Alphabet.Unit) (t : Array LazyStateID),
+      (l.foldl (fun t u => t.set! (from_.asUsizeUntagged + dfa.classes.getByUnit u) to) t).size = t.size from this _ _
+  intro l
+  induction l with
+  | nil => intro t; rfl
+  | cons u l ih => intro t; simp only [List.foldl_cons]; rw [ih, Array.size_set!]
+
+open Classical in
+theorem foldl_set_get {α} [Inhabited α] (f : β → Nat) (to : α) (l : List β) (t : Array α) (j : Nat) :
+    (l.foldl (fun t u => t.set! (f u) to) t)[j]! = if (∃ u ∈ l, f u = j) ∧ j < t.size then to else t[j]! := by
+  induction l generalizing t with
+  | nil => simp
+  | cons u l ih =>
+    simp only [List.foldl_cons]
+    rw [ih, Array.size_set!, getElem!_set!']
+    by_cases h1 : (∃ u' ∈ l, f u' = j) ∧ j < t.size
+    · have : (∃ u' ∈ u :: l, f u' = j) ∧ j < t.size :=
+        ⟨by obtain ⟨u', hu', e⟩ := h1.1; exact ⟨u', List.mem_cons_of_mem _ hu', e⟩, h1.2⟩
+      rw [if_pos h1, if_pos this]
+    · by_cases h2 : f u = j ∧ f u < t.size
+      · have : (∃ u' ∈ u :: l, f u' = j) ∧ j < t.size := ⟨⟨u, List.mem_cons_self, h2.1⟩, h2.1 ▸ h2.2⟩
+        rw [if_neg h1, if_pos h2, if_pos this]
+      · have : ¬ ((∃ u' ∈ u :: l, f u' = j) ∧ j < t.size) := by
+          rintro ⟨⟨u', hu', e⟩, hj⟩
+          rcases List.mem_cons.mp hu' with rfl | hu'
+          · exact h2 ⟨e, e ▸ hj⟩
+          · exact h1 ⟨⟨u', hu', e⟩, hj⟩
+        rw [if_neg h1, if_neg h2, if_neg this]
+
+theorem eoi_get (cl : ByteClasses) (h : cl.alphabetLen ≤ 257) : cl.getByUnit cl.eoi = cl.alphabetLen - 1 := by
+  unfold ByteClasses.getByUnit ByteClasses.eoi
+  simp only [Nat.toUInt16, UInt16.toNat_ofNat]
+  exact Nat.mod_eq_of_lt (by omega)
+
+/-- The row `from_` of a table after `setAllTransitions`: every class holds `to`, nothing else changes. -/
+theorem setAllT_get (dfa : DFA) (hdfa : dfa.Wf) (from_ to : LazyStateID) (t : Array LazyStateID) (j : Nat) :
+    (setAllT dfa from_ to t)[j]! =
+      if from_.asUsizeUntagged ≤ j ∧ j < from_.asUsizeUntagged + dfa.classes.alphabetLen ∧ j < t.size then to else t[j]! := by
+  obtain ⟨hcov, hbd, -, h2, h257, -⟩ := hdfa.facts
+  obtain ⟨hr1, hr2, hr3⟩ := reps_cover dfa.classes
+  have hbu : ∀ u ∈ dfa.classes.representatives, dfa.classes.getByUnit u < dfa.classes.alphabetLen := by
+    intro u hu
+    rcases hr3 u hu with rfl | ⟨b', rfl⟩
+    · rw [eoi_get _ h257]; omega
+    · exact Nat.lt_of_succ_lt (hbd b')
+  unfold setAllT
+  rw [foldl_set_get (fun u => from_.asUsizeUntagged + dfa.classes.getByUnit u)]
+  have hmem : ∀ u, u ∈ dfa.classes.representatives.toList ↔ u ∈ dfa.classes.representatives := fun u => Array.mem_toList_iff
+  by_cases hrow : from_.asUsizeUntagged ≤ j ∧ j < from_.asUsizeUntagged + dfa.classes.alphabetLen
+  · have hex : ∃ u ∈ dfa.classes.representatives.toList, from_.asUsizeUntagged + dfa.classes.getByUnit u = j := by
+      by_cases hl : j - from_.asUsizeUntagged + 1 < dfa.classes.alphabetLen
+      · obtain ⟨b, hb⟩ := hcov _ hl
+        obtain ⟨u, hu, b', rfl, hb'⟩ := hr2 b
+        refine ⟨.u8 b', (hmem _).2 hu, ?_⟩
+        show from_.asUsizeUntagged + (dfa.classes.get b').toNat = j
+        rw [hb', hb]; omega
+      · refine ⟨dfa.classes.eoi, (hmem _).2 hr1, ?_⟩
+        rw [eoi_get _ h257]; omega
+    by_cases ht : j < t.size
+    · rw [if_pos ⟨hex, ht⟩, if_pos ⟨hrow.1, hrow.2, ht⟩]
+    · rw [if_neg (fun h => ht h.2), if_neg (fun h => ht h.2.2)]
+  · have : ¬ ∃ u ∈ dfa.classes.representatives.toList, from_.asUsizeUntagged + dfa.classes.getByUnit u = j := by
+      rintro ⟨u, hu, e⟩
+      have := hbu u ((hmem _).1 hu)
+      exact hrow ⟨by omega, by omega⟩
+    rw [if_neg (fun h => this h.1), if_neg (fun h => hrow ⟨h.1, h.2.1⟩)]
+
+
+instance : LawfulBEq LazyStateID where
+  eq_of_beq {a b} h := by
+    cases a with | mk x => cases b with | mk y => 
+    have : x == y := h
+    rw [eq_of_beq this]
+  rfl {a} := by
+    cases a with | mk x => exact (beq_self_eq_true x)
+
+theorem isSentinel_unk (dfa : DFA) : dfa.isSentinel dfa.unknownId = true := by simp [DFA.isSentinel]
+theorem isSentinel_dead (dfa : DFA) : dfa.isSentinel dfa.deadId = true := by simp [DFA.isSentinel]
+theorem isSentinel_quit (dfa : DFA) : dfa.isSentinel dfa.quitId = true := by simp [DFA.isSentinel]
+
+/-- `initCache` after the start table is extended (copied). -/
+def initTail (dfa : DFA) : LazyM CacheError Unit := do
+  let dead := State.dead
+  let unkId ← Lazy.pushState dfa dead (← Lazy.nextStateIdFresh).toUnknown
+  let deadId ← Lazy.pushState dfa dead (← Lazy.nextStateIdFresh).toDead
+  let quitId ← Lazy.pushState dfa dead (← Lazy.nextStateIdFresh).toQuit
+  if unkId != dfa.unknownId || deadId != dfa.deadId || quitId != dfa.quitId then
+    panic! "the sentinel states have the wrong IDs" -- unreachable: they are the first three states added
+  Lazy.setAllTransitions dfa unkId unkId
+  Lazy.setAllTransitions dfa deadId deadId
+  Lazy.setAllTransitions dfa quitId quitId
+  modify fun c => { c with statesToId := c.statesToId.insert dead deadId }
+
+def startsLen (dfa : DFA) : Nat :=
+  Start.len * 2 + (if dfa.config.getStartsForEachPattern then Start.len * dfa.patternLen else 0)
+
+theorem initCache_eq (dfa : DFA) : Lazy.initCache dfa =
+    (do modify (fun c => { c with starts := c.starts ++ Array.replicate (startsLen dfa) dfa.unknownId })
+        initTail dfa) := by
+  unfold Lazy.initCache initTail startsLen
+  by_cases hs : dfa.config.getStartsForEachPattern = true
+  · simp only [hs, ite_true]; rfl
+  · simp only [hs, Bool.false_eq_true, ite_false, Nat.add_zero]; rfl
+
+
+theorem stride_eq (dfa : DFA) : dfa.stride = 1 <<< dfa.stride2 := rfl
+
+theorem push_sentinel (dfa : DFA) (c : Cache) (id : LazyStateID) (hs : dfa.isSentinel id = true) :
+    (Lazy.pushState dfa State.dead id).runOn c =
+      (.ok id, { c with
+        trans := c.trans ++ Array.replicate dfa.stride dfa.unknownId
+        memoryUsageState := c.memoryUsageState + State.dead.memoryUsage
+        states := c.states.push State.dead
+        statesToId := c.statesToId.insert State.dead id }) := by
+  rw [pushState_run dfa State.dead id id c (by rw [dead_isMatch]; rfl)]
+  simp [hs]
+
+theorem initTail_run (dfa : DFA) (hdfa : dfa.Wf) (c : Cache) (h0 : c.trans = #[]) :
+    (initTail dfa).runOn c = (.ok (), { c with
+      trans := setAllT dfa dfa.quitId dfa.quitId (setAllT dfa dfa.deadId dfa.deadId
+        (setAllT dfa dfa.unknownId dfa.unknownId (((c.trans ++ Array.replicate dfa.stride dfa.unknownId) ++
+          Array.replicate dfa.stride dfa.unknownId) ++ Array.replicate dfa.stride dfa.unknownId)))
+      states := ((c.states.push State.dead).push State.dead).push State.dead
+      statesToId := (((c.statesToId.insert State.dead dfa.unknownId).insert State.dead dfa.deadId).insert
+        State.dead dfa.quitId).insert State.dead dfa.deadId
+      memoryUsageState := c.memoryUsageState + State.dead.memoryUsage + State.dead.memoryUsage +
+        State.dead.memoryUsage }) := by
+  have hf := hdfa.facts
+  have hs4 := hf.2.2.2.2.2
+  have hst : dfa.stride = 1 <<< dfa.stride2 := rfl
+  have hsz : c.trans.size = 0 := by rw [h0]; rfl
+  unfold initTail
+  have e1 : c.trans.size ≤ LazyStateID.MAX := by omega
+  simp only [runOn_bind]
+  rw [nextStateIdFresh_run c e1]
+  have hu : (newUnchecked c.trans.size).toUnknown = dfa.unknownId := by rw [hsz]; rfl
+  simp only [hu]
+  rw [push_sentinel dfa c _ (isSentinel_unk dfa)]
+  simp only [runOn_bind]
+  have e2 : (c.trans ++ Array.replicate dfa.stride dfa.unknownId).size ≤ LazyStateID.MAX := by
+    simp only [Array.size_append, Array.size_replicate]; omega
+  rw [nextStateIdFresh_run _ e2]
+  dsimp only
+  have hsz1 : (c.trans ++ Array.replicate dfa.stride dfa.unknownId).size = dfa.stride := by
+    simp only [Array.size_append, Array.size_replicate, hsz]; omega
+  have hd : (newUnchecked (c.trans ++ Array.replicate dfa.stride dfa.unknownId).size).toDead = dfa.deadId := by
+    rw [hsz1]; rfl
+  simp only [hd]
+  rw [push_sentinel dfa _ _ (isSentinel_dead dfa)]
+  simp only [runOn_bind]
+  have hsz2 : ((c.trans ++ Array.replicate dfa.stride dfa.unknownId) ++ Array.replicate dfa.stride dfa.unknownId).size
+      = 2 * dfa.stride := by
+    simp only [Array.size_append, Array.size_replicate, hsz]; omega
+  have e3 : (((c.trans ++ Array.replicate dfa.stride dfa.unknownId) ++ Array.replicate dfa.stride dfa.unknownId)).size
+      ≤ LazyStateID.MAX := by rw [hsz2]; omega
+  rw [nextStateIdFresh_run _ e3]
+  dsimp only
+  have hq : (newUnchecked (((c.trans ++ Array.replicate dfa.stride dfa.unknownId) ++
+      Array.replicate dfa.stride dfa.unknownId)).size).toQuit = dfa.quitId := by
+    rw [hsz2]
+    show (newUnchecked (2 * dfa.stride)).toQuit = (newUnchecked (2 <<< dfa.stride2)).toQuit
+    rw [Nat.shiftLeft_eq, ← Nat.one_shiftLeft, ← stride_eq]
+  simp only [hq]
+  rw [push_sentinel dfa _ _ (isSentinel_quit dfa)]
+  simp only [runOn_bind, bne_self_eq_false, Bool.or_self, Bool.false_eq_true, ite_false]
+  simp only [runOn_lift, setAll_run, runOn_modify]
+
+
+theorem new_configure_config (cfg : Config) : (Builder.new.configure cfg).config = cfg := by
+  cases cfg
+  simp [Builder.configure, Builder.new, Config.overwrite, Option.or_none]
+  
+theorem buildFromNfa_wf (cfg : Config) (nfa : NFA) (dfa : DFA)
+    (hok : (Builder.new.configure cfg).buildFromNfa nfa = .ok dfa) :
+    dfa.nfa = nfa ∧ dfa.config = cfg ∧ dfa.Wf := by
+  unfold Builder.buildFromNfa at hok
+  rw [new_configure_config] at hok
+  generalize hq : cfg.quitSetFromNfa nfa = q at hok
+  cases q with
+  | error e => simp [hq, bind, Except.bind] at hok
+  | ok quitset =>
+    simp only [hq, bind, Except.bind, pure, Except.pure] at hok
+    generalize hm : minimumLazyStateId (cfg.byteClassesFromNfa nfa quitset) = m at hok
+    cases m with
+    | error err =>
+      split at hok <;> (try split at hok) <;> simp [throw, throwThe, MonadExceptOf.throw, Functor.map, Except.map] at hok
+    | ok mid =>
+      have key : ∃ cc, dfa = { config := cfg, nfa := nfa, stride2 := (cfg.byteClassesFromNfa nfa quitset).stride2, startMap := StartByteMap.new nfa.lookMatcher, classes := cfg.byteClassesFromNfa nfa quitset, quitset := quitset, cacheCapacity := cc } := by
+        split at hok <;> (try split at hok) <;>
+          (simp only [throw, throwThe, MonadExceptOf.throw, Except.ok.injEq, reduceCtorEq] at hok) <;>
+          exact ⟨_, hok.symm⟩
+      obtain ⟨cc, rfl⟩ := key
+      exact ⟨rfl, rfl, rfl, rfl, hq, rfl, mid, hm⟩
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.buildFromNfa_wf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms buildFromNfa_wf
+
+end Leangrep.RegexAutomata.Hybrid

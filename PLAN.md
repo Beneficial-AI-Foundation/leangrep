@@ -25730,7 +25730,7 @@ index 3f1d6d2..274a274 100644
 - Done when: `rep_equiv` compiles with the printed statement and an axiom guard; the four commands pass; then P20.17f's marker becomes `[x]`.
 - Session 353: `noprefix` added to the proof (one field, A-48).
 
-### P20.17g `[ ]` A6: the cache: `Cache.Ok` holds for a new cache and is kept by every operation, and each answer is the state `next` gives
+### P20.17g `[~]` A6: the cache: `Cache.Ok` holds for a new cache and is kept by every operation, and each answer is the state `next` gives
 
 - Split from P20.17 in session 310 (its item 3). Depends on: P20.17a, P20.17b and P20.17c (`State.Ok`, `next_rep`'s pieces), P20.17e (`startBuilder_spec`, `startState0`) and P20.17f (`succState`, `next_scratch`, `next_eoi`, `next_ok`, `byteClassesFromNfa_quit`, `buildFromNfa_quit`). Takes `NFA.WF`, the state-count bound and the compiler's facts as hypotheses. **None of the statements below depends on the answer to Q-52** (PR-37: `Cache.Ok` holds after an anchored search too, `Adv17e.lean`; the meaning of a start tag is the loop task's predicate `P` in `Cache.StartTagged`). May be split in two if one session is not enough (Phase 13 rule 7): `P20.17g1` (`buildFromNfa_wf`, `Cache.new_ok`, `tryClearCache_spec`, `addBuilderState_spec`, `Cache.search_ok`) and `P20.17g2` (`cacheNextState_spec`, `nextState_spec`, `nextEoiState_spec`, `startState_spec`).
 - Session 353: Q-57 answered by A-48 (PR-42 option A): `trans_ok`'s third disjunct says the entry is not the quit ID; `nextState_spec` stands as printed.
@@ -25845,6 +25845,115 @@ index 3f1d6d2..274a274 100644
 - **Adversarial inputs** (`Adv17e.lean`, `Adv17e.out`; each of the first block breaks one clause of `Cache.Ok` on a cache a search left, to show the check sees it, and the second block breaks a hypothesis): a transition naming another state (`trans_ok`), a stale `statesToId` entry (`map_sound`), a state that is not an encoding (a truncated varint: `states_ok`), a sentinel row changed (`sentinels`), sparse sets of the wrong capacity (`sparses_ok`), a saved state that is not `Ok` (`saver_ok`), a start entry that is another state (`starts_ok`), a match tag on a row that is not a match state (`idOkB` false); a sentinel row as the source of `cacheNextState` (`hcur`: the sentinel clause breaks), a quit byte as the unit (`hq`: `trans_ok` breaks), a unit with a class past the row (`hu`: it writes into the next row; one past the table is a panic), a builder that is not `State.Ok` (`hb`) and an idmap that is neither `id` nor `toStart` (`hid`: `toMatch`), a DFA whose stride is too small for its classes (`DFA.Wf`'s first clause: `Cache.new` is not `Cache.Ok`), `.pattern` as the anchored mode without `startsForEachPattern` (an error: the cache is still `Ok`), a DFA with capacity 0 (`Cache.Ok` holds: the capacity is not read); and the cache PR-37 found: `c1` after an anchored search is `Cache.Ok` and so is the cache after the unanchored search that returns the wrong end, but `StartTagged P` with `P` the unanchored start states fails on `c1` (`startTaggedB dfa1 c1 (isUnanchoredStart dfa1)` is false, with both modes' start states it is true): the tag's meaning is the loop task's, and under option A it excludes anchored searches. Not run: a DFA of more than `StateID.LIMIT` states (`hsz`), `startsForEachPattern` with a `.pattern` input (`hanch` excludes it), a cache whose `statesToId` lacks a state (the invariant allows it: only soundness).
 - **Evidence**: `.lake/p20/P20.17/` (session 310): `Stmts.lean` and `Stmts-part3.out`, `Adv17e.lean` and `Adv17e.out`, `Cache17.lean`, `runfirst-part3.txt`.
 - Done when: the theorems above compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass.
+- Session 385: split (Phase 13 rule 7) into P20.17g1 (`buildFromNfa_wf` and the helpers that do not read `Cache.Ok`, done) and P20.17g2 (the other eight theorems: they wait for Q-64 (PR-49) and Q-65 (PR-50)), below; P20.17g is done when both are.
+
+### P20.17g1 `[x]` A6: `buildFromNfa_wf` and the cache proofs' helpers that do not read `Cache.Ok` (split from P20.17g)
+
+- Split from P20.17g in session 385 (Phase 13 rule 7). Depends on: nothing new. The theorem `buildFromNfa_wf` of P20.17g's statement block, exactly as printed there, and the helper lemmas of the other eight (P20.17g2), all in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` at its end, none mentioning `Cache.Ok`: the tag bits of a `LazyStateID` as `Nat.testBit` (`and_pow_pos`, `LazyStateID.isUnknown_eq` to `isMatch_eq`, `untagged_eq`, `newUnchecked_val`, `val_lt`, `toUnknown_val` to `toMatch_val`, `or_pow_mod`, `untagged_toUnknown` to `untagged_toMatch`, and the `simp` lemmas `isX_toY`); the `runOn` of `LazyM` (`runOn_pure`, `runOn_bind`, `runOn_get`, `runOn_modify`, `runOn_throw`, `runOn_lift`, `forIn_modify`, `forIn_modify_st`); the explicit result of `pushState` (`qsetT`, `foldl_trans`, `quit_loop`, `pushState_run`, `push_sentinel`), of `nextStateIdFresh` (`nextStateIdFresh_run`), of `setAllTransitions` (`setAllT`, `foldl_trans2`, `setAll_run`, `setAllT_size`, `foldl_set_get`, `setAllT_get`) and of `initCache` (`initTail`, `startsLen`, `initCache_eq`, `initTail_run`); the classes (`reps_loop`, `reps_cover`, `cntM_cover`, `classes_facts`, `classes_bound`, `eoi_get`, `DFA.Wf.facts`: every class below the end of input's holds a byte, no byte's class reaches it, `alphabetLen ≤ stride`, `4 * stride ≤ LazyStateID.MAX`); `getElem!` lemmas for `set!`, `++`, `replicate` and `push`; `instance : LawfulBEq LazyStateID`, `isSentinel_unk`, `isSentinel_dead`, `isSentinel_quit`, `dead_isMatch`; and `new_configure_config`.
+- Done when: `buildFromNfa_wf` compiles with the printed statement and an axiom guard; the four commands pass.
+- Session 385: done.
+
+### P20.17g2 `[ ]` A6: the cache: `Cache.Ok` holds for a new cache and is kept by every operation, and each answer is the state `next` gives (the other eight theorems of P20.17g)
+
+- Split from P20.17g in session 385 (Phase 13 rule 7). Depends on: P20.17g1 (its helpers), P20.17a to P20.17f, and the user's answers to Q-64 and Q-65.
+- Waits for the user's answer to Q-64 (PR-49): `Cache.new_ok` lacks `hsz`.
+- Waits for the user's answer to Q-65 (PR-50): `Cache.Ok` admits a saved dead state, so `tryClearCache_spec` is false as printed.
+- **Statement**: the eight theorems of P20.17g's block, as printed there (`Cache.new_ok` and `Cache.Ok` are to be changed by the answers; the definitions are P20.17g's).
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Hybrid
+  open Leangrep.RegexAutomata (StateID MatchKind)
+  open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+  open Leangrep.RegexAutomata.Util.Determinize
+  open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+  ```
+  ```lean
+  theorem Cache.new_ok (dfa : DFA) (hdfa : dfa.Wf) :
+      Cache.Ok dfa (Cache.new dfa) ∧ (Cache.new dfa).progress = none ∧
+        ∀ P, Cache.StartTagged dfa (Cache.new dfa) P := by
+    sorry
+
+  theorem Lazy.tryClearCache_spec (dfa : DFA) (c : Cache) (hdfa : dfa.Wf) (hc : Cache.Ok dfa c) :
+      Cache.Pres dfa c ((Lazy.tryClearCache dfa).runOn c).2 ∧ Cache.Keeps dfa c ((Lazy.tryClearCache dfa).runOn c).2 ∧
+        ∀ x, ((Lazy.tryClearCache dfa).runOn c).1 = .ok x → ∀ old st, c.stateSaver = .toSave old st →
+          ∃ new, ((Lazy.tryClearCache dfa).runOn c).2.stateSaver = .saved new ∧
+            Cache.IdOk dfa ((Lazy.tryClearCache dfa).runOn c).2 new ∧
+            dfa.getCachedState ((Lazy.tryClearCache dfa).runOn c).2 new = st ∧ new.isStart = old.isStart := by
+    sorry
+
+  theorem Lazy.addBuilderState_spec (dfa : DFA) (builder : StateBuilderNFA) (idmap : LazyStateID → LazyStateID)
+      (c : Cache) (hdfa : dfa.Wf) (hc : Cache.Ok dfa c) (hb : builder.toState.Ok dfa.nfa)
+      (hid : ∀ j, idmap j = j ∨ idmap j = j.toStart) :
+      Cache.Pres dfa c ((Lazy.addBuilderState dfa builder idmap).runOn c).2 ∧
+        ((∀ j, idmap j = j) → Cache.Keeps dfa c ((Lazy.addBuilderState dfa builder idmap).runOn c).2) ∧
+        (∀ P : State → Prop, P builder.toState → Cache.StartTagged dfa c P →
+          Cache.StartTagged dfa ((Lazy.addBuilderState dfa builder idmap).runOn c).2 P) ∧
+        ∀ j, ((Lazy.addBuilderState dfa builder idmap).runOn c).1 = .ok j →
+          Cache.IdOk dfa ((Lazy.addBuilderState dfa builder idmap).runOn c).2 j ∧
+          dfa.getCachedState ((Lazy.addBuilderState dfa builder idmap).runOn c).2 j = builder.toState ∧
+          ((Lazy.addBuilderState dfa builder idmap).runOn c).2.statesToId.get? builder.toState = some j := by
+    sorry
+
+  theorem Lazy.cacheNextState_spec (dfa : DFA) (current : LazyStateID) (u : Util.Alphabet.Unit) (c : Cache)
+      (hdfa : dfa.Wf) (hwf : dfa.nfa.WF) (hsz : dfa.nfa.states.size ≤ StateID.LIMIT) (hc : Cache.Ok dfa c)
+      (hcur : Cache.IdOk dfa c current ∧ 3 ≤ current.asUsizeUntagged / dfa.stride)
+      (hu : dfa.classes.getByUnit u < dfa.classes.alphabetLen)
+      (hq : ∀ b, u = .u8 b → dfa.quitset.contains b = false) :
+      Cache.Pres dfa c ((Lazy.cacheNextState dfa current u).runOn c).2 ∧
+        Cache.Keeps dfa c ((Lazy.cacheNextState dfa current u).runOn c).2 ∧
+        ∀ j, ((Lazy.cacheNextState dfa current u).runOn c).1 = .ok j →
+          Cache.IdOk dfa ((Lazy.cacheNextState dfa current u).runOn c).2 j ∧
+          dfa.getCachedState ((Lazy.cacheNextState dfa current u).runOn c).2 j =
+            succState dfa.nfa dfa.config.getMatchKind (dfa.getCachedState c current) u := by
+    sorry
+
+  theorem DFA.nextState_spec (dfa : DFA) (sid : LazyStateID) (b : UInt8) (c : Cache) (hdfa : dfa.Wf)
+      (hwf : dfa.nfa.WF) (hsz : dfa.nfa.states.size ≤ StateID.LIMIT) (hc : Cache.Ok dfa c)
+      (hsid : Cache.IdOk dfa c sid ∧ 3 ≤ sid.asUsizeUntagged / dfa.stride) :
+      Cache.Pres dfa c ((dfa.nextState sid b).runOn c).2 ∧ Cache.Keeps dfa c ((dfa.nextState sid b).runOn c).2 ∧
+        ∀ j, ((dfa.nextState sid b).runOn c).1 = .ok j →
+          Cache.IdOk dfa ((dfa.nextState sid b).runOn c).2 j ∧
+          (dfa.quitset.contains b = true → j.isQuit = true) ∧
+          (dfa.quitset.contains b = false → j.isQuit = false ∧ j.isUnknown = false ∧
+            ∃ b' : UInt8, dfa.classes.get b' = dfa.classes.get b ∧ dfa.quitset.contains b' = false ∧
+              dfa.getCachedState ((dfa.nextState sid b).runOn c).2 j =
+                succState dfa.nfa dfa.config.getMatchKind (dfa.getCachedState c sid) (.u8 b')) := by
+    sorry
+
+  theorem DFA.nextEoiState_spec (dfa : DFA) (sid : LazyStateID) (c : Cache) (hdfa : dfa.Wf)
+      (hwf : dfa.nfa.WF) (hsz : dfa.nfa.states.size ≤ StateID.LIMIT) (hc : Cache.Ok dfa c)
+      (hsid : Cache.IdOk dfa c sid ∧ 3 ≤ sid.asUsizeUntagged / dfa.stride) :
+      Cache.Pres dfa c ((dfa.nextEoiState sid).runOn c).2 ∧ Cache.Keeps dfa c ((dfa.nextEoiState sid).runOn c).2 ∧
+        ∀ j, ((dfa.nextEoiState sid).runOn c).1 = .ok j →
+          Cache.IdOk dfa ((dfa.nextEoiState sid).runOn c).2 j ∧
+          dfa.getCachedState ((dfa.nextEoiState sid).runOn c).2 j =
+            succState dfa.nfa dfa.config.getMatchKind (dfa.getCachedState c sid) (.eoi 0) := by
+    sorry
+
+  theorem DFA.startState_spec (dfa : DFA) (config : Util.Start.Config) (c : Cache) (hdfa : dfa.Wf)
+      (hwf : dfa.nfa.WF) (hsz : dfa.nfa.states.size ≤ StateID.LIMIT) (hc : Cache.Ok dfa c)
+      (hanch : config.anchored = .no ∨ config.anchored = .yes) :
+      Cache.Pres dfa c ((dfa.startState config).runOn c).2 ∧
+        (∀ P : State → Prop, (dfa.config.getSpecializeStartStates = false ∨
+            ∀ st, P (startState0 dfa.nfa (dfa.startIdOf config.anchored) st)) →
+          Cache.StartTagged dfa c P → Cache.StartTagged dfa ((dfa.startState config).runOn c).2 P) ∧
+        ∀ j, ((dfa.startState config).runOn c).1 = .ok j →
+          Cache.IdOk dfa ((dfa.startState config).runOn c).2 j ∧
+          dfa.getCachedState ((dfa.startState config).runOn c).2 j =
+            startState0 dfa.nfa (dfa.startIdOf config.anchored) (startOfLB dfa.nfa config.lookBehind) := by
+    sorry
+
+  theorem Cache.search_ok (dfa : DFA) (c : Cache) (pos : Nat) (hc : Cache.Ok dfa c) :
+      (Cache.Ok dfa ((Cache.searchStart pos).run c).2 ∧ ((Cache.searchStart pos).run c).2.progress.isSome = true ∧
+        Cache.Keeps dfa c ((Cache.searchStart pos).run c).2) ∧
+      (c.progress.isSome = true →
+        (Cache.Ok dfa ((Cache.searchUpdate pos).run c).2 ∧ ((Cache.searchUpdate pos).run c).2.progress.isSome = true ∧
+          Cache.Keeps dfa c ((Cache.searchUpdate pos).run c).2) ∧
+        (Cache.Ok dfa ((Cache.searchFinish pos).run c).2 ∧ Cache.Keeps dfa c ((Cache.searchFinish pos).run c).2)) := by
+    sorry
+  ```
+
+- **How.** P20.17g's route (its **How** above) with the helpers of P20.17g1. Scratch files of session 385, under `.lake/p20/P20.17g/` (`All.lean` holds every helper compiled against the built module; `OptA.lean` the repairs of PR-49 and PR-50; `Eval1.lean` the two findings). Facts found: `Cache.new` is `initCache` on an empty cache and `initTail_run` gives its explicit result (three `State.dead` rows tagged unknown, dead and quit, `setAllT` per sentinel row, the map `insert dead` four times); after it `Cache.Ok` needs the HashMap lookups of `State.dead` (a `LawfulBEq State` and `LawfulHashable State` instance: `State`'s `BEq` is the one of `bytes.data`), `State.dead.Ok` (ids `[]`, `dead_closed`, `dead_lookNeed`) and `sparseSet_new_wf` (needs `hsz`: PR-49); `pushState_run` gives the other operations' table; Q-65's answer (option A) adds two clauses every operation must keep (`rows_ne_dead`; the saver is not dead). **Proposed further split** (the session after the answers makes it): g2a `Cache.new_ok` and `Cache.search_ok`; g2b `Lazy.tryClearCache_spec`; g2c `Lazy.addBuilderState_spec`; g2d `Lazy.cacheNextState_spec`; g2e `DFA.nextState_spec` and `DFA.nextEoiState_spec`; g2f `DFA.startState_spec`.
+- Done when: the eight theorems compile with the statements the answers to Q-64 and Q-65 give and an axiom guard each (only `propext`, `Classical.choice`, `Quot.sound`); `verify-printed.py` ok; `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs` still prints `11`; the four commands pass.
 
 ### P20.17h `[x]` A6: the loop's invariant `FwdInv` and the exits that make no transition: `rep_post_dead`, `rep_post_some`
 
