@@ -7807,4 +7807,490 @@ theorem Lazy.cacheNextState_tags (dfa : DFA) (current : LazyStateID) (u : Util.A
 #guard_msgs in
 #print axioms Lazy.cacheNextState_tags
 
+
+/-! ## P20.17g2d2 (session 414): `Lazy.cacheNextState_spec` -/
+
+def svId : StateSaver → LazyStateID
+  | .saved id => id
+  | .toSave id _ => id
+  | .none => default
+
+theorem cns_err (dfa : DFA) (current : LazyStateID) (u : Util.Alphabet.Unit) (c : Cache) (e : CacheError) (c4 : Cache)
+    (h : (Lazy.addBuilderState dfa (cnsB dfa current u c).1 id).runOn (cnsC3 dfa current u c) = (.error e, c4)) :
+    (Lazy.cacheNextState dfa current u).runOn c = (.error e, c4) := by
+  unfold Lazy.cacheNextState
+  simp only [runOn_bind, runOn_get, runOn_modify, runOn_modifyGet]
+  split
+  · rename_i hs
+    have hS : cnsSaving dfa current u c = true := hs
+    simp only [runOn_bind, runOn_lift]
+    split
+    · rename_i a c' heq
+      have h2 := heq.symm.trans (by have h' := h; simp only [cnsC3, hS, ↓reduceIte] at h'; exact h')
+      cases h2
+    · rename_i e' c' heq
+      have h2 := heq.symm.trans (by have h' := h; simp only [cnsC3, hS, ↓reduceIte] at h'; exact h')
+      cases h2; rfl
+  · rename_i hs
+    have hS : ¬ cnsSaving dfa current u c = true := hs
+    simp only [runOn_bind, runOn_lift]
+    split
+    · rename_i a c' heq
+      have h2 := heq.symm.trans (by have h' := h; simp only [cnsC3, hS, Bool.false_eq_true, ↓reduceIte] at h'; exact h')
+      cases h2
+    · rename_i e' c' heq
+      have h2 := heq.symm.trans (by have h' := h; simp only [cnsC3, hS, Bool.false_eq_true, ↓reduceIte] at h'; exact h')
+      cases h2; rfl
+
+/-- The cache `cacheNextState` leaves after an `ok` exit of `addBuilderState`. -/
+def cnsFin (dfa : DFA) (current : LazyStateID) (u : Util.Alphabet.Unit) (c : Cache) (j : LazyStateID) (c4 : Cache) : Cache :=
+  if cnsSaving dfa current u c then
+    { c4 with stateSaver := StateSaver.none, trans := c4.trans.set! ((svId c4.stateSaver).asUsizeUntagged + dfa.classes.getByUnit u) j }
+  else { c4 with trans := c4.trans.set! (current.asUsizeUntagged + dfa.classes.getByUnit u) j }
+
+theorem cns_okc (dfa : DFA) (current : LazyStateID) (u : Util.Alphabet.Unit) (c : Cache) (j : LazyStateID) (c4 : Cache)
+    (h : (Lazy.addBuilderState dfa (cnsB dfa current u c).1 id).runOn (cnsC3 dfa current u c) = (.ok j, c4)) :
+    (Lazy.cacheNextState dfa current u).runOn c = (.ok j, cnsFin dfa current u c j c4) := by
+  unfold Lazy.cacheNextState
+  simp only [runOn_bind, runOn_get, runOn_modify, runOn_modifyGet]
+  split
+  · rename_i hs
+    have hS : cnsSaving dfa current u c = true := hs
+    simp only [runOn_bind, runOn_lift]
+    split
+    · rename_i a c' heq
+      have h2 := heq.symm.trans (by have h' := h; simp only [cnsC3, hS, ↓reduceIte] at h'; exact h')
+      obtain ⟨h3, rfl⟩ := Prod.mk.inj h2
+      obtain rfl := Except.ok.inj h3
+      simp only [cnsFin, hS, ↓reduceIte]
+      clear heq h h2 h3
+      rcases c' with ⟨t, s', st, m, sp, sv, mu, cc, bs, pr, sc, mi⟩
+      cases sv <;> rfl
+    · rename_i e' c' heq
+      have h2 := heq.symm.trans (by have h' := h; simp only [cnsC3, hS, ↓reduceIte] at h'; exact h')
+      cases h2
+  · rename_i hs
+    have hS : ¬ cnsSaving dfa current u c = true := hs
+    simp only [runOn_bind, runOn_lift]
+    split
+    · rename_i a c' heq
+      have h2 := heq.symm.trans (by have h' := h; simp only [cnsC3, hS, Bool.false_eq_true, ↓reduceIte] at h'; exact h')
+      obtain ⟨h3, rfl⟩ := Prod.mk.inj h2
+      obtain rfl := Except.ok.inj h3
+      simp only [cnsFin, hS, Bool.false_eq_true, ↓reduceIte]
+      rfl
+    · rename_i e' c' heq
+      have h2 := heq.symm.trans (by have h' := h; simp only [cnsC3, hS, Bool.false_eq_true, ↓reduceIte] at h'; exact h')
+      cases h2
+
+theorem stride_pos' (dfa : DFA) : 0 < dfa.stride := by
+  have e : dfa.stride = 2 ^ dfa.stride2 := by
+    show 1 <<< dfa.stride2 = _; rw [Nat.shiftLeft_eq]; omega
+  rw [e]; exact Nat.two_pow_pos _
+
+/-- Two offsets `i * stride + cls` with `cls < stride` are equal only for the same row and class. -/
+theorem idx_inj (s i r a b : Nat) (hs : 0 < s) (ha : a < s) (hb : b < s) (h : i * s + a = r * s + b) :
+    i = r ∧ a = b := by
+  have h1 : (i * s + a) / s = i := by
+    rw [Nat.add_comm, Nat.add_mul_div_right _ _ hs, Nat.div_eq_of_lt ha, Nat.zero_add]
+  have h2 : (r * s + b) / s = r := by
+    rw [Nat.add_comm, Nat.add_mul_div_right _ _ hs, Nat.div_eq_of_lt hb, Nat.zero_add]
+  have hir : i = r := by rw [← h1, ← h2, h]
+  subst hir
+  exact ⟨rfl, by omega⟩
+
+/-- The cache after `cacheNextState` wrote the transition `j` for `u` in row `cur'`. -/
+theorem Cache.Ok.write (dfa : DFA) (hdfa : dfa.Wf) (u : Util.Alphabet.Unit)
+    (hu : dfa.classes.getByUnit u < dfa.classes.alphabetLen)
+    (hq : ∀ b, u = .u8 b → dfa.quitset.contains b = false)
+    (he : ∀ s, u = .eoi s → s.toNat = dfa.classes.alphabetLen - 1)
+    (c4 : Cache) (hc4 : Cache.Ok dfa c4) (cur' j : LazyStateID) (hcur' : Cache.IdOk dfa c4 cur')
+    (hrow : 3 ≤ cur'.asUsizeUntagged / dfa.stride) (hj : Cache.IdOk dfa c4 j) (hjq : j.isQuit = false)
+    (hjs : dfa.getCachedState c4 j =
+      succState dfa.nfa dfa.config.getMatchKind (dfa.getCachedState c4 cur') u)
+    (sv : StateSaver) (hsv : ∀ id st, sv = .toSave id st → st.Ok dfa.nfa ∧ st ≠ State.dead) :
+    Cache.Ok dfa
+      { c4 with stateSaver := sv, trans := c4.trans.set! (cur'.asUsizeUntagged + dfa.classes.getByUnit u) j } := by
+  obtain ⟨hcov, hbd, hstr, h2, h257, -⟩ := hdfa.facts
+  have hpos := stride_pos' dfa
+  obtain ⟨hmod, hrlt, -⟩ := hcur'
+  have hcm : cur'.asUsizeUntagged = (cur'.asUsizeUntagged / dfa.stride) * dfa.stride := by
+    exact (Nat.div_mul_cancel (Nat.dvd_of_mod_eq_zero hmod)).symm
+  obtain ⟨row, hrowdef⟩ : ∃ row, row = cur'.asUsizeUntagged / dfa.stride := ⟨_, rfl⟩
+  rw [← hrowdef] at hcm hrow hrlt
+  obtain ⟨hshape1, hshape2, hshape3, hshape4⟩ := hc4.shape
+  generalize hcls0 : dfa.classes.getByUnit u = cls0 at hu ⊢
+  have hidx : cur'.asUsizeUntagged + cls0 = row * dfa.stride + cls0 := by rw [← hcm]
+  have hidxlt : row * dfa.stride + cls0 < c4.trans.size := by
+    have : (row + 1) * dfa.stride ≤ c4.states.size * dfa.stride := Nat.mul_le_mul_right _ hrlt
+    rw [Nat.add_mul, Nat.one_mul] at this
+    omega
+  have hT : ∀ k, (c4.trans.set! (cur'.asUsizeUntagged + cls0) j)[k]! =
+      if k = row * dfa.stride + cls0 then j else c4.trans[k]! := by
+    intro k
+    rw [getElem!_set!', hidx]
+    by_cases hk : k = row * dfa.stride + cls0
+    · subst hk; simp [hidxlt]
+    · simp [Ne.symm hk, hk]
+  have hr3 : 3 * dfa.stride ≤ row * dfa.stride := Nat.mul_le_mul_right _ hrow
+  have hbd' : ∀ b : UInt8, (dfa.classes.get b).toNat < dfa.stride := fun b => by have := hbd b; omega
+  have hmono : ∀ x, Cache.IdOk dfa c4 x → Cache.IdOk dfa
+      { c4 with stateSaver := sv, trans := c4.trans.set! (cur'.asUsizeUntagged + cls0) j } x :=
+    fun x hx => Cache.IdOk_mono dfa c4 _ x hx (Nat.le_refl _) (fun _ _ => rfl)
+  refine
+    { shape := ⟨?_, hshape2, hshape3, hshape4⟩
+      sentinels := ⟨hc4.sentinels.1, hc4.sentinels.2.1, hc4.sentinels.2.2.1, ?_⟩
+      states_ok := hc4.states_ok
+      map_sound := ?_
+      dead_mapped := hc4.dead_mapped
+      trans_ok := ?_
+      quit_ok := ?_
+      starts_ok := ?_
+      sparses_ok := hc4.sparses_ok
+      saver_ok := hsv
+      rows_ne_dead := hc4.rows_ne_dead
+      pad := ?_ }
+  · show (c4.trans.set! _ j).size = _
+    rw [Array.size_set!]; exact hshape1
+  · intro cls hcls
+    obtain ⟨-, -, -, h⟩ := hc4.sentinels
+    obtain ⟨a1, a2, a3⟩ := h cls hcls
+    show (c4.trans.set! _ j)[cls]! = _ ∧ (c4.trans.set! _ j)[dfa.stride + cls]! = _ ∧
+      (c4.trans.set! _ j)[2 * dfa.stride + cls]! = _
+    rw [hT, hT, hT, if_neg (by omega), if_neg (by omega), if_neg (by omega)]
+    exact ⟨a1, a2, a3⟩
+  · intro s j' h
+    obtain ⟨h1, h2⟩ := hc4.map_sound s j' h
+    exact ⟨hmono _ h1, h2⟩
+  · intro i hi3 hilt cls hcls
+    show ((c4.trans.set! _ j)[i * dfa.stride + cls]! = _) ∨ _
+    by_cases hk : i * dfa.stride + cls = row * dfa.stride + cls0
+    · obtain ⟨rfl, rfl⟩ := idx_inj dfa.stride i row cls cls0 hpos (by omega) (by omega) hk
+      right; right
+      rw [hT, if_pos rfl]
+      refine ⟨hjq, hmono _ hj, u, hcls0, hq, he, ?_⟩
+      show dfa.getCachedState c4 j = _
+      rw [hjs, getCachedState_eq, ← hrowdef]
+    · have := hc4.trans_ok i hi3 hilt cls hcls
+      rw [hT, if_neg hk]
+      rcases this with h | h | ⟨h1, h2, h3⟩
+      · exact Or.inl h
+      · exact Or.inr (Or.inl h)
+      · exact Or.inr (Or.inr ⟨h1, hmono _ h2, h3⟩)
+  · intro i hi3 hilt b hb
+    show (c4.trans.set! _ j)[i * dfa.stride + (dfa.classes.get b).toNat]! = _
+    rw [hT]
+    by_cases hk : i * dfa.stride + (dfa.classes.get b).toNat = row * dfa.stride + cls0
+    · exfalso
+      obtain ⟨-, hcb⟩ := idx_inj dfa.stride i row _ cls0 hpos (hbd' b) (by omega) hk
+      cases u with
+      | u8 b' =>
+        have h1 := hq b' rfl
+        have h2 : (dfa.classes.get b').toNat = (dfa.classes.get b).toNat := by
+          rw [← getByUnit_u8, hcls0, hcb]
+        have h3 := byteClassesFromNfa_quit dfa.config dfa.nfa dfa.quitset b' b (by
+          rw [← hdfa.2.2.2.1]; exact UInt8.toNat_inj.mp h2)
+        rw [h1, hb] at h3; cases h3
+      | eoi s' =>
+        have h1 := he s' rfl
+        have h2 : s'.toNat = cls0 := hcls0
+        have := hbd b
+        omega
+    · rw [if_neg hk]; exact hc4.quit_ok i hi3 hilt b hb
+  · obtain ⟨s1, s2, s3⟩ := hc4.starts_ok
+    exact ⟨fun j' hj' => (s1 j' hj').imp_right (hmono _), s2, s3⟩
+  · intro i hi cls hc1 hc2
+    show (c4.trans.set! _ j)[i * dfa.stride + cls]! = _
+    rw [hT, if_neg]
+    · exact hc4.pad i hi cls hc1 hc2
+    · intro hk
+      obtain ⟨-, h⟩ := idx_inj dfa.stride i row cls cls0 hpos hc2 (by omega) hk
+      omega
+
+/-- Where `cacheNextState` reads `current`'s ID back from: the saver after the call when it saved, else `current`. -/
+def cnsCur (dfa : DFA) (current : LazyStateID) (u : Util.Alphabet.Unit) (c c4 : Cache) : LazyStateID :=
+  if cnsSaving dfa current u c then svId c4.stateSaver else current
+
+theorem cnsFin_eq (dfa : DFA) (current : LazyStateID) (u : Util.Alphabet.Unit) (c : Cache) (j : LazyStateID) (c4 : Cache) :
+    cnsFin dfa current u c j c4 = { c4 with
+      stateSaver := if cnsSaving dfa current u c then StateSaver.none else c4.stateSaver,
+      trans := c4.trans.set! ((cnsCur dfa current u c c4).asUsizeUntagged + dfa.classes.getByUnit u) j } := by
+  unfold cnsFin cnsCur
+  split <;> rfl
+
+theorem cnsC3_states (dfa : DFA) (current : LazyStateID) (u : Util.Alphabet.Unit) (c : Cache) :
+    (cnsC3 dfa current u c).states = c.states := by
+  unfold cnsC3; split <;> rfl
+
+theorem cnsC3_progress (dfa : DFA) (current : LazyStateID) (u : Util.Alphabet.Unit) (c : Cache) :
+    (cnsC3 dfa current u c).progress = c.progress := by
+  unfold cnsC3; split <;> rfl
+
+theorem asBytes_size (b : StateBuilderNFA) : b.asBytes.size = b.toState.memoryUsage := rfl
+
+theorem IdOk_of_states (dfa : DFA) (c c' : Cache) (h : c.states = c'.states) (j : LazyStateID)
+    (hj : Cache.IdOk dfa c j) : Cache.IdOk dfa c' j :=
+  Cache.IdOk_mono dfa c c' j hj (by rw [h]; exact Nat.le_refl _) (fun i _ => by rw [h])
+
+theorem gcs_of_states (dfa : DFA) (c c' : Cache) (h : c.states = c'.states) (j : LazyStateID) :
+    dfa.getCachedState c j = dfa.getCachedState c' j := by
+  rw [getCachedState_eq, getCachedState_eq, h]
+
+/-- The ID `cacheNextState` writes the transition under names `current`'s state in the cache after `addBuilderState`,
+and is not in a sentinel row. -/
+theorem cns_cur (dfa : DFA) (hdfa : dfa.Wf) (current : LazyStateID) (u : Util.Alphabet.Unit) (c : Cache)
+    (hcur : Cache.IdOk dfa c current ∧ 3 ≤ current.asUsizeUntagged / dfa.stride)
+    (hSne : dfa.getCachedState c current ≠ State.dead)
+    (hb : (cnsB dfa current u c).1.toState.Ok dfa.nfa) (hc3 : Cache.Ok dfa (cnsC3 dfa current u c))
+    (j : LazyStateID) (c4 : Cache)
+    (hR : (Lazy.addBuilderState dfa (cnsB dfa current u c).1 id).runOn (cnsC3 dfa current u c) = (.ok j, c4))
+    (hc4 : Cache.Ok dfa c4) :
+    Cache.IdOk dfa c4 (cnsCur dfa current u c c4) ∧ 3 ≤ (cnsCur dfa current u c c4).asUsizeUntagged / dfa.stride ∧
+      dfa.getCachedState c4 (cnsCur dfa current u c c4) = dfa.getCachedState c current := by
+  obtain ⟨hid1, hrow⟩ := hcur
+  have hst3 := cnsC3_states dfa current u c
+  have hid3 : Cache.IdOk dfa (cnsC3 dfa current u c) current := IdOk_of_states dfa c _ hst3.symm _ hid1
+  have hg3 : dfa.getCachedState (cnsC3 dfa current u c) current = dfa.getCachedState c current :=
+    (gcs_of_states dfa c _ hst3.symm _).symm
+  obtain ⟨hF, hnc⟩ := Lazy.addBuilderState_frame dfa (cnsB dfa current u c).1 id (cnsC3 dfa current u c) hdfa hc3 hb
+    (fun _ => Or.inl rfl) j (by rw [hR])
+  have hF' : Cache.Frame dfa (cnsC3 dfa current u c) c4 := by rw [hR] at hF; exact hF
+  have hnc' := hnc
+  rw [hR] at hnc'
+  -- the first disjunct gives `current` back
+  have key : ∀ (hsz : (cnsC3 dfa current u c).states.size ≤ c4.states.size)
+      (hst : ∀ i, i < (cnsC3 dfa current u c).states.size → c4.states[i]! = (cnsC3 dfa current u c).states[i]!),
+      Cache.IdOk dfa c4 current ∧ dfa.getCachedState c4 current = dfa.getCachedState c current := fun hsz hst =>
+    ⟨Cache.IdOk_mono dfa _ c4 current hid3 hsz hst,
+      (getCachedState_mono dfa _ c4 current hid3.2.1 hst).trans hg3⟩
+  by_cases hs : cnsSaving dfa current u c = true
+  · have hcn : cnsCur dfa current u c c4 = svId c4.stateSaver := by unfold cnsCur; rw [if_pos hs]
+    rw [hcn]
+    have hsave : (cnsC3 dfa current u c).stateSaver =
+        .toSave current (dfa.getCachedState (cnsC2 dfa current u c) current) := by
+      unfold cnsC3; rw [if_pos hs]
+    have hg2 : dfa.getCachedState (cnsC2 dfa current u c) current = dfa.getCachedState c current := rfl
+    rcases hF' with ⟨-, hsz, hst, -, hsvv⟩ | ⟨-, -, hsvv⟩
+    · rw [hsvv _ _ hsave]
+      obtain ⟨h1, h2⟩ := key hsz hst
+      exact ⟨h1, hrow, h2⟩
+    · obtain ⟨new, hsvn, hIdn, hgn, -⟩ := hsvv _ _ hsave
+      rw [hsvn]
+      simp only [svId]
+      refine ⟨hIdn, ?_, hgn.trans hg2⟩
+      refine Classical.byContradiction (fun hlt => ?_)
+      have hlt' : new.asUsizeUntagged / dfa.stride < 3 := by omega
+      have hd : dfa.getCachedState c4 new = State.dead := by
+        rw [getCachedState_eq]
+        generalize new.asUsizeUntagged / dfa.stride = r at hlt'
+        have : r = 0 ∨ r = 1 ∨ r = 2 := by omega
+        rcases this with h | h | h <;> rw [h]
+        · exact hc4.sentinels.1
+        · exact hc4.sentinels.2.1
+        · exact hc4.sentinels.2.2.1
+      rw [hd, hg2] at hgn
+      exact hSne hgn.symm
+  · have hcn : cnsCur dfa current u c c4 = current := by unfold cnsCur; rw [if_neg hs]
+    rw [hcn]
+    have hs' : ¬ (!dfa.stateFitsInCache (cnsC2 dfa current u c) (cnsB dfa current u c).1.asBytes.size ||
+        decide ((cnsC2 dfa current u c).trans.size ≥ LazyStateID.MAX)) = true := hs
+    have hfit : dfa.stateFitsInCache (cnsC2 dfa current u c) (cnsB dfa current u c).1.asBytes.size = true := by
+      revert hs'; cases dfa.stateFitsInCache (cnsC2 dfa current u c) (cnsB dfa current u c).1.asBytes.size <;> simp
+    have hmax : (cnsC2 dfa current u c).trans.size ≤ LazyStateID.MAX := by
+      refine Classical.byContradiction fun h => hs' ?_
+      simp only [Bool.or_eq_true, Bool.not_eq_true', decide_eq_true_eq]
+      exact Or.inr (by omega)
+    have hc32 : cnsC3 dfa current u c = cnsC2 dfa current u c := by
+      unfold cnsC3; rw [if_neg hs]
+    have hcc := hnc (by rw [hc32, ← asBytes_size]; exact hfit) (by rw [hc32]; exact hmax)
+    rw [hR] at hcc
+    rcases hF' with ⟨-, hsz, hst, -, -⟩ | ⟨hcc2, -, -⟩
+    · obtain ⟨h1, h2⟩ := key hsz hst
+      exact ⟨h1, hrow, h2⟩
+    · exfalso; have : c4.clearCount = (cnsC3 dfa current u c).clearCount := hcc
+      omega
+
+theorem cnsC3_fields (dfa : DFA) (current : LazyStateID) (u : Util.Alphabet.Unit) (c : Cache) :
+    (cnsC3 dfa current u c).trans = c.trans ∧ (cnsC3 dfa current u c).starts = c.starts ∧
+      (cnsC3 dfa current u c).statesToId = c.statesToId := by
+  unfold cnsC3; split <;> exact ⟨rfl, rfl, rfl⟩
+
+/-- A held start-tagged ID names a state with `P`. -/
+theorem held_P (dfa : DFA) (c : Cache) (hc : Cache.Ok dfa c) (P : State → Prop) (hK : Cache.StartTagged dfa c P)
+    (j : LazyStateID) (hj : Cache.Held dfa c j) (hs : j.isStart = true) : P (dfa.getCachedState c j) := by
+  rcases hj with h | h | ⟨s, h⟩
+  · exact hK.1 j h hs
+  · exact hK.2.1 j h hs
+  · rw [(hc.map_sound s j h).2]; exact hK.2.2.1 s j h hs
+
+/-- Saving `current` before `addBuilderState` keeps the start tags. -/
+theorem cns_keeps_c3 (dfa : DFA) (current : LazyStateID) (u : Util.Alphabet.Unit) (c : Cache) (hc : Cache.Ok dfa c)
+    (hheld : current.isStart = true → Cache.Held dfa c current) :
+    Cache.Keeps dfa c (cnsC3 dfa current u c) := by
+  intro P hK
+  obtain ⟨ht, hs', hm⟩ := cnsC3_fields dfa current u c
+  have hst := cnsC3_states dfa current u c
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro x hx hxs
+    rw [ht] at hx
+    rw [← gcs_of_states dfa c _ hst.symm]; exact hK.1 x hx hxs
+  · intro x hx hxs
+    rw [hs'] at hx
+    rw [← gcs_of_states dfa c _ hst.symm]; exact hK.2.1 x hx hxs
+  · intro s x hx hxs
+    rw [hm] at hx
+    exact hK.2.2.1 s x hx hxs
+  · intro id st hsv hid
+    by_cases hs : cnsSaving dfa current u c = true
+    · have hsave : (cnsC3 dfa current u c).stateSaver =
+          .toSave current (dfa.getCachedState (cnsC2 dfa current u c) current) := by
+        unfold cnsC3; rw [if_pos hs]
+      rw [hsave] at hsv
+      obtain ⟨h1, h2⟩ := StateSaver.toSave.inj hsv
+      rw [← h1] at hid
+      rw [← h2]; exact held_P dfa c hc P hK current (hheld hid) hid
+    · have hsave : (cnsC3 dfa current u c).stateSaver = c.stateSaver := by
+        unfold cnsC3; rw [if_neg hs]; rfl
+      rw [hsave] at hsv
+      exact hK.2.2.2 id st hsv hid
+
+theorem set!_mem {α : Type} [Inhabited α] (t : Array α) (i : Nat) (v x : α) (h : x ∈ (t.set! i v).toList) :
+    x = v ∨ x ∈ t.toList := by
+  obtain ⟨k, hk, rfl⟩ := mem_get_of_toList _ x h
+  rw [Array.size_set!] at hk
+  rw [getElem!_set!']
+  by_cases hik : i = k ∧ i < t.size
+  · rw [if_pos hik]; exact Or.inl rfl
+  · rw [if_neg hik]; right
+    rw [getElem!_pos t k hk]; simp
+
+theorem set!_self_mem {α : Type} [Inhabited α] (t : Array α) (i : Nat) (v : α) (hi : i < t.size) :
+    v ∈ (t.set! i v).toList := by
+  have hlt : i < (t.set! i v).size := by rw [Array.size_set!]; exact hi
+  have : (t.set! i v)[i]! = v := by rw [getElem!_set!']; simp [hi]
+  generalize t.set! i v = t' at this hlt ⊢
+  rw [← this, getElem!_pos _ i hlt]; simp
+
+/-- The written transition: no new start tag but `j`'s own, which the map already gives. -/
+theorem write_tagged (dfa : DFA) (c4 : Cache) (P : State → Prop) (hK : Cache.StartTagged dfa c4 P)
+    (j : LazyStateID) (hjP : j.isStart = true → P (dfa.getCachedState c4 j)) (i : Nat) (sv : StateSaver)
+    (hsv : sv = StateSaver.none ∨ sv = c4.stateSaver) :
+    Cache.StartTagged dfa { c4 with stateSaver := sv, trans := c4.trans.set! i j } P := by
+  refine ⟨?_, hK.2.1, hK.2.2.1, ?_⟩
+  · intro x hx hxs
+    rcases set!_mem _ _ _ _ hx with rfl | h
+    · exact hjP hxs
+    · exact hK.1 x h hxs
+  · intro id st hs hid
+    rcases hsv with rfl | rfl
+    · cases hs
+    · exact hK.2.2.2 id st hs hid
+
+theorem Lazy.cacheNextState_spec (dfa : DFA) (current : LazyStateID) (u : Util.Alphabet.Unit) (c : Cache)
+    (hdfa : dfa.Wf) (hwf : dfa.nfa.WF) (hsz : dfa.nfa.states.size ≤ StateID.LIMIT) (hc : Cache.Ok dfa c)
+    (hcur : Cache.IdOk dfa c current ∧ 3 ≤ current.asUsizeUntagged / dfa.stride)
+    (hu : dfa.classes.getByUnit u < dfa.classes.alphabetLen)
+    (hq : ∀ b, u = .u8 b → dfa.quitset.contains b = false)
+    (he : ∀ s, u = .eoi s → s.toNat = dfa.classes.alphabetLen - 1)
+    (hheld : current.isStart = true → Cache.Held dfa c current) :
+    Cache.Pres dfa c ((Lazy.cacheNextState dfa current u).runOn c).2 ∧
+      Cache.Keeps dfa c ((Lazy.cacheNextState dfa current u).runOn c).2 ∧
+      ∀ j, ((Lazy.cacheNextState dfa current u).runOn c).1 = .ok j →
+        Cache.IdOk dfa ((Lazy.cacheNextState dfa current u).runOn c).2 j ∧
+        Cache.Held dfa ((Lazy.cacheNextState dfa current u).runOn c).2 j ∧
+        dfa.getCachedState ((Lazy.cacheNextState dfa current u).runOn c).2 j =
+          succState dfa.nfa dfa.config.getMatchKind (dfa.getCachedState c current) u := by
+  
+  have hSok : (dfa.getCachedState c current).Ok dfa.nfa := by
+    rw [getCachedState_eq]; exact hc.states_ok _ hcur.1.2.1
+  have hSne : dfa.getCachedState c current ≠ State.dead := by
+    rw [getCachedState_eq]; exact hc.rows_ne_dead _ hcur.2 hcur.1.2.1
+  have hstack : ({ cap := c.stackCapacity } : Stack).items = #[] := rfl
+  have hbuild : (cnsB dfa current u c).1.toState = succState dfa.nfa dfa.config.getMatchKind
+      (dfa.getCachedState c current) u :=
+    next_scratch dfa.nfa dfa.config.getMatchKind c.sparses { cap := c.stackCapacity } _ u hwf hsz hSok
+      hc.sparses_ok.1 hc.sparses_ok.2 hstack
+  have hb : (cnsB dfa current u c).1.toState.Ok dfa.nfa := by
+    rw [hbuild]; exact next_ok dfa.nfa dfa.config.getMatchKind _ u hwf hsz hSok
+  have hsp := next_sparses dfa.nfa dfa.config.getMatchKind c.sparses { cap := c.stackCapacity } _ u hwf hsz hSok
+    hc.sparses_ok.1 hc.sparses_ok.2 hstack
+  have hc2 : Cache.Ok dfa (cnsC2 dfa current u c) := { hc with sparses_ok := hsp }
+  have hc3 : Cache.Ok dfa (cnsC3 dfa current u c) := by
+    unfold cnsC3
+    split
+    · exact Cache.Ok.setSaver hc2 _ (fun id st h => by
+        obtain ⟨-, rfl⟩ := StateSaver.toSave.inj h
+        exact ⟨hSok, hSne⟩)
+    · exact hc2
+  obtain ⟨hP, -, -, hspec⟩ := Lazy.addBuilderState_spec dfa (cnsB dfa current u c).1 id (cnsC3 dfa current u c)
+    hdfa hc3 hb (fun _ => Or.inl rfl)
+  obtain ⟨-, hK, -, -⟩ := Lazy.addBuilderState_spec dfa (cnsB dfa current u c).1 id (cnsC3 dfa current u c)
+    hdfa hc3 hb (fun _ => Or.inl rfl)
+  have hK' := hK (fun _ => rfl)
+  have hKc3 := cns_keeps_c3 dfa current u c hc hheld
+  rcases hR : (Lazy.addBuilderState dfa (cnsB dfa current u c).1 id).runOn (cnsC3 dfa current u c) with ⟨r, c4⟩
+  rw [hR] at hP hK' hspec
+  have hprog : c4.progress.isSome = c.progress.isSome := by
+    have := hP.2
+    rw [cnsC3_progress] at this
+    exact this
+  cases r with
+  | error e =>
+    rw [cns_err dfa current u c e c4 hR]
+    exact ⟨⟨hP.1, hprog⟩, fun P h => hK' P (hKc3 P h), fun j hj => nomatch hj⟩
+  | ok j =>
+    have hj' := hspec j rfl
+    have hI : Cache.IdOk dfa c4 j := hj'.1
+    have hS4 : dfa.getCachedState c4 j = (cnsB dfa current u c).1.toState := hj'.2.1
+    have hmap : c4.statesToId.get? (cnsB dfa current u c).1.toState = some j := hj'.2.2
+    have hc4 : Cache.Ok dfa c4 := hP.1
+    have hjtags := Lazy.cacheNextState_tags dfa current u c hdfa hwf hsz hc hcur hu hq he j
+      (by rw [cns_okc dfa current u c j c4 hR])
+    obtain ⟨hcI, hcrow, hcg⟩ := cns_cur dfa hdfa current u c hcur hSne hb hc3 j c4 hR hc4
+    have hjs : dfa.getCachedState c4 j =
+        succState dfa.nfa dfa.config.getMatchKind (dfa.getCachedState c4 (cnsCur dfa current u c c4)) u := by
+      rw [hS4, hbuild, hcg]
+    have hsv : ∀ id st, (if cnsSaving dfa current u c then StateSaver.none else c4.stateSaver) = .toSave id st →
+        st.Ok dfa.nfa ∧ st ≠ State.dead := by
+      intro id st h
+      by_cases hs : cnsSaving dfa current u c = true
+      · rw [if_pos hs] at h; cases h
+      · rw [if_neg hs] at h; exact hc4.saver_ok id st h
+    have hsv' : (if cnsSaving dfa current u c then StateSaver.none else c4.stateSaver) = StateSaver.none ∨
+        (if cnsSaving dfa current u c then StateSaver.none else c4.stateSaver) = c4.stateSaver := by
+      by_cases hs : cnsSaving dfa current u c = true
+      · rw [if_pos hs]; exact Or.inl rfl
+      · rw [if_neg hs]; exact Or.inr rfl
+    have hOk := Cache.Ok.write dfa hdfa u hu hq he c4 hc4 _ j hcI hcrow hI hjtags.2 hjs _ hsv
+    obtain ⟨-, -, hstr, -⟩ := hdfa.facts
+    have hidx : (cnsCur dfa current u c c4).asUsizeUntagged + dfa.classes.getByUnit u < c4.trans.size := by
+      have h1 := hcI.1
+      have h2 := hcI.2.1
+      have h3 := hc4.shape.1
+      have hcm : (cnsCur dfa current u c c4).asUsizeUntagged =
+          ((cnsCur dfa current u c c4).asUsizeUntagged / dfa.stride) * dfa.stride :=
+        (Nat.div_mul_cancel (Nat.dvd_of_mod_eq_zero h1)).symm
+      generalize (cnsCur dfa current u c c4).asUsizeUntagged / dfa.stride = row at hcm h2
+      have : (row + 1) * dfa.stride ≤ c4.states.size * dfa.stride := Nat.mul_le_mul_right _ h2
+      rw [Nat.add_mul, Nat.one_mul] at this
+      omega
+    rw [cns_okc dfa current u c j c4 hR, cnsFin_eq]
+    refine ⟨⟨hOk, hprog⟩, ?_, ?_⟩
+    · intro P hPt
+      refine write_tagged dfa c4 P (hK' P (hKc3 P hPt)) j ?_ _ _ hsv'
+      intro hjs'
+      rw [hS4]
+      exact (hK' P (hKc3 P hPt)).2.2.1 _ j hmap hjs'
+    · intro j' hj'
+      have hjj : j = j' := Except.ok.inj hj'
+      subst hjj
+      refine ⟨IdOk_of_states dfa c4 _ rfl j hI, Or.inl ?_, ?_⟩
+      · exact set!_self_mem _ _ _ hidx
+      · show dfa.getCachedState c4 j = _
+        rw [hS4, hbuild]
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.Lazy.cacheNextState_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Lazy.cacheNextState_spec
+
 end Leangrep.RegexAutomata.Hybrid

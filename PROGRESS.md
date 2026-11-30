@@ -21741,3 +21741,20 @@ Applies the user's answer to Q-70 (DECISIONS.md A-52, session 412): PR-55 option
 **Evidence:** `.lake/p20/A52/`. Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17g2d2 (`Lazy.cacheNextState_spec`), then P20.17g2e, P20.17g2f, unless the coordinator picks otherwise by PLAN.md's rule. The user said to stop the implementation once P20.17g is done.
+
+## Session 414: 2026-11-30: P20.17g2d2: `Lazy.cacheNextState_spec`: a missing transition is computed and written
+
+Started from `b8ca200d8de114289e9e8a09ee7bb49b2db28397`. A worker of the Phase 20 run (worktree `phase20`, branch `semaraugusto/phase20`). No port change.
+
+- **Proved** (`LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, at the end): `Lazy.cacheNextState_spec`, statement exactly as printed with `hheld` and `Cache.Held` (`verify-printed.py PLAN.md P20.17g2d2`: ok, 1 piece), axiom guard `[propext, Classical.choice, Quot.sound]`. P20.17g2d is `[x]` (both pieces done). No lean-regex file is followed (it has no lazy DFA).
+- **Route.** `cns_err` and `cns_okc` (the whole `do` block of `cacheNextState`, as a function of `addBuilderState`'s result on `cnsC3`: an error exit leaves `addBuilderState`'s cache; an `ok` exit leaves `cnsFin`, the cache with `savedStateId` read back and `setTransition` applied; `split` on the unfolded block, the cache of the saving branch equal to `cnsC3` by `simp only [cnsC3, hS]` and `exact`). `cns_cur`: `cnsCur` (the ID `setTransition` writes under: the saver's after a save, else `current`) names `current`'s state in the cache after `addBuilderState` and is no sentinel row (`addBuilderState_frame`: first disjunct, the rows below the old size unchanged and `Cache.IdOk_mono`; second, the saver is `.saved new`, a row below 3 holds `State.dead`, which `rows_ne_dead` says `current`'s state is not). `Cache.Ok.write`: `Cache.Ok` after the written entry (`trans_ok` third disjunct for the entry, from `cacheNextState_tags` (`isQuit = false`), `addBuilderState_spec` (`IdOk`, the state) and `succState`; `quit_ok` for the entry by `byteClassesFromNfa_quit` (`u8`) or `DFA.Wf.facts` (`eoi`); `pad` and the other entries untouched: `idx_inj`). `Keeps`: `held_P` (a held start-tagged ID gives `P` of its state: `hheld`) for `cns_keeps_c3` (saving `current` keeps the tags), `addBuilderState_spec`'s second conjunct for `idmap = id` (so the written ID's start tag has `P` through the map clause), `write_tagged` (the written entry). `Held` of the result: `set!_self_mem`.
+- **Helper lemmas:** `svId`, `cnsFin`, `cnsCur` (defs); `cns_err`, `cns_okc`, `cnsFin_eq`, `cnsC3_states`, `cnsC3_progress`, `cnsC3_fields`, `asBytes_size`, `IdOk_of_states`, `gcs_of_states`, `cns_cur`, `stride_pos'`, `idx_inj`, `Cache.Ok.write`, `held_P`, `cns_keeps_c3`, `set!_mem`, `set!_self_mem`, `write_tagged`. `Lazy.addBuilderState_spec` is applied twice in the proof (its `Pres` and `Keeps` conjuncts, two `obtain`s: only for readability).
+- **Port definitions changed:** none. No file of `Leangrep/`, `Tests/` or `scripts/` changed.
+- **Run first** (`.lake/p20/P20.17g2d2/runfirst.txt`): `regex-spec: 187 passed, 0 failed, 0 skipped`.
+- **Counts before and after** (`four-counts.txt`; all four exits 0): `lake build` 475 jobs (475); `lake test` 76 summary lines, 733,060 passed, 0 failed, 25,968 skipped (same); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed` (same); `lint: ok`; `-- PRIMARY_SPEC (` lines: 11.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`); `leangrep_test` `bea0f6aedbbfcd57e90e2e180e1787056ca014389d4661a9c11ad5e7d129201f`.
+- **PORT_MAP.md:** a P20.17g2d2 clause on the `hybrid/dfa.rs` row; status unchanged.
+- **Evidence:** `.lake/p20/P20.17g2d2/`.
+- Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17g2e (`DFA.nextState_spec` and `DFA.nextEoiState_spec`), then P20.17g2f, by PLAN.md's rule.

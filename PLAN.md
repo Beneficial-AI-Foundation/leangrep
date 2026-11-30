@@ -26345,7 +26345,7 @@ index 3f1d6d2..274a274 100644
 - **Run first**: `lake test -- regex-spec`: `Lazy.addBuilderState_spec` (36,532 checks, floor 34,700: the builder `next` makes on the byte, with `id` and with `toStart`: `Pres` (`Keeps` for `id`), `StartTagged` with `P` extended by the builder's state, the state at the ID, the map); the two helpers have no check of their own (`regex-spec: 187 passed, 0 failed, 0 skipped` in session 403).
 - Done when: `Lazy.addBuilderState_frame`, `Lazy.addState_keeps` and `Lazy.addBuilderState_spec` compile with the printed statements (up to `:= by`) and an axiom guard each; `verify-printed.py PLAN.md P20.17g2c2` ok; the four commands pass.
 
-### P20.17g2d `[~]` A6: `Lazy.cacheNextState_tags` and `Lazy.cacheNextState_spec`: a missing transition is computed and written (split from P20.17g2)
+### P20.17g2d `[x]` A6: `Lazy.cacheNextState_tags` and `Lazy.cacheNextState_spec`: a missing transition is computed and written (split from P20.17g2)
 
 - Split from P20.17g2 in session 403 (Phase 13 rule 7). Depends on: P20.17g2c2 (`Lazy.addBuilderState_spec`, `Lazy.addBuilderState_frame`), P20.17g2c1 (`Cache.Frame`), P20.17g2b2, P20.17g2b1 (`Cache.IdOk_mono`), P20.17f (`next_scratch`, `next_ok`, `byteClassesFromNfa_quit`, `buildFromNfa_quit`), P20.17g1 (`DFA.Wf.facts`, `classes_facts`), the user's answers to Q-66 (A-50: `he`) and Q-69.
 - Session 405: Q-69 answered by A-51 (PR-54 option A): `Cache.Ok`'s unknown entries are `dfa.unknownId` and it has `pad`; this piece no longer waits.
@@ -26415,8 +26415,9 @@ index 3f1d6d2..274a274 100644
 - **Run first**: `lake test -- regex-spec`: `Lazy.cacheNextState_tags` has no check of its own (`regex-spec: 187 passed, 0 failed, 0 skipped` in session 403).
 - Done when: `Lazy.cacheNextState_tags` compiles with the printed statement (up to `:= by`) and an axiom guard; `verify-printed.py PLAN.md P20.17g2d1` ok; `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs` still prints `11`; the four commands pass.
 
-### P20.17g2d2 `[ ]` A6: `Lazy.cacheNextState_spec`: a missing transition is computed and written (split from P20.17g2d)
+### P20.17g2d2 `[x]` A6: `Lazy.cacheNextState_spec`: a missing transition is computed and written (split from P20.17g2d)
 
+- Session 414: done.
 - Split from P20.17g2d in session 411 (Phase 13 rule 7). Depends on: P20.17g2d1 (its helpers), P20.17g2c2, P20.17g2c1, P20.17g2b2, P20.17g2b1, P20.17f, P20.17g1, the user's answer to Q-70 (A-50: `he`).
 - Session 413: Q-70 answered by A-52 (PR-55 option B2): the statements take `hheld` and conclude `Cache.Held`; `FwdInv` and `FwdMid` have `held`; this piece no longer waits.
 - **Statement**: the second theorem of P20.17g2d's block, as printed there and as the answer to Q-70 amends it, at the end of `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` (with the lean-header of P20.17g2d).
