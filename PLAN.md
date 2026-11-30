@@ -25619,7 +25619,7 @@ index 3f1d6d2..274a274 100644
 - **How.** PROGRESS.md session 344's route: the twelve fields of `Rep` (with `prefix_last` and `noprefix`) at `input.start` from `recomp`, `PikeVM.startClosure_spec`, `PrefixShape`; build the `Rep` value with named fields; `noprefix` (A-48, PR-43 option N1) is vacuous here: no recorded match (`mat = none`), one line. `pos_range` needs `hse`.
 - Done when: `startBuilder_rep` compiles with P20.17e's printed statement and an axiom guard; the four commands pass; then P20.17e's marker becomes `[x]`.
 
-### P20.17f `[~]` A6: the byte classes: bytes of one class give equivalent states (`State.Equiv`), `Rep` crosses them, and the quit set
+### P20.17f `[x]` A6: the byte classes: bytes of one class give equivalent states (`State.Equiv`), `Rep` crosses them, and the quit set
 
 - Split from P20.17 in session 310 (its item 3). Depends on: P20.17a, P20.17b and P20.17c (`State.Ok`, `Rep`, `epsilonClosure_spec`, `next_rep`'s proof pieces). Takes `NFA.LookSummary` and the new `NFA.ByteSummary` as hypotheses until P20.17d proves them of a compiled NFA.
 - Session 324: Q-53 answered by A-47 (PR-38 option A): the conclusion's `Rep` has the field `prefix_last` (see "How").
@@ -25696,6 +25696,7 @@ index 3f1d6d2..274a274 100644
 - **Evidence**: `.lake/p20/P20.17/` (session 310): `Stmts.lean` and `Stmts-part3.out`, `Adv17e.lean` and `Adv17e.out`, `Flags2.lean`, `Cache17.lean`, `runfirst-part3.txt`.
 - Done when: the theorems above compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass.
 - Session 346: split (Phase 13 rule 7) into P20.17f1 (`byteClassesFromNfa_refines`, `byteClassesFromNfa_quit`, `buildFromNfa_quit`, `next_eoi`, done), P20.17f2 (`next_ok`), P20.17f3 (`next_scratch`, waits for Q-61), P20.17f4 (`next_class`) and P20.17f5 (`rep_equiv`), below; P20.17f is done when all five are.
+- Session 384: P20.17f3 done (`next_scratch`); P20.17f1 to P20.17f5 are all done, so P20.17f is done.
 
 ### P20.17f1 `[x]` A6: the DFA's classes and `next_eoi` (split from P20.17f)
 
@@ -25709,7 +25710,7 @@ index 3f1d6d2..274a274 100644
 - **How.** The existing `nextLoop_spec`, `nextTail_state` and `shp_loop` assume `kind = .leftmostFirst` (they use the `break` at the first match state); the printed statement takes any `kind`, and `.all` adds one pattern ID per match state. (a) Prove a `nextLoop` lemma for any `kind` that needs only validity: from `b0.Wf` (and `MInv b0 lh`), `s1`, `s2` `Wf` and the stack empty: the loop's result set is `Wf`, the stack stays empty, the builder stays `MInv` (`MInv_addMatchPatternId`, `addMatchPatternId_wf`) and `Blocks` holds as `nextLoop_spec` says for the processed prefix of `members s1` (the `takeWhile` is the whole list when `kind = .all`); use `forIn_list_gen` as `nextLoop_spec` does, with `NLInv` generalised (the `isMatchState` clause and the `break` are the only places `hkind` is read). Keep the lemma in a form P20.17f3 (`next_scratch`) can reuse: a lockstep version on two runs with the same members of `s1`, the same members of `s2`, equal builders and the same unit, giving the same members of the result (`epsilonClosure_congr`, `closureFold_congr`). (b) `next_ok`: `next_head` (as `nextTail_state`), then `tailFinish` keeps `Wf` (`setIsFromWord_wf`, `setIsHalfCrlf_wf`, `MInv.setFW`, `setHC`, `setBoth`, `MFl`), `intoNfa_closed`, `intoNfa_hdr` (`lookNeed` empty) and `addNfaStates_spec` (its first conjunct is `Ok`); the set `set2` is `Wf` by (a) and `hsz` bounds every ID.
 - Done when: `next_ok` compiles with the printed statement and an axiom guard; the four commands pass.
 
-### P20.17f3 `[ ]` A6: `next_scratch` (split from P20.17f)
+### P20.17f3 `[x]` A6: `next_scratch` (split from P20.17f)
 
 - Split from P20.17f in session 346 (Phase 13 rule 7). Depends on: P20.17f2 (its lockstep lemma for `nextLoop`). The theorem `next_scratch` of P20.17f's statement block.
 - Session 353: Q-61 answered by A-48 (PR-46 option A): `next_scratch` takes `hsz`.

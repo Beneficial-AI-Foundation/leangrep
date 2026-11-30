@@ -21228,3 +21228,19 @@ Next: P20.17e3 (`startBuilder_rep`); by PLAN.md's rule the coordinator picks the
 - Stubs: none added or removed. Performance notes: none.
 
 Next: by PLAN.md's rule the coordinator picks the next unblocked `[ ]` task (P20.17f1 and the P20.17f, P20.17h tasks that wait for Q-58, Q-59 or Q-63 are as before).
+
+## Session 384: 2026-11-30: P20.17f3: A6: `next_scratch` (split from P20.17f)
+
+- **Started from** `2bc808e8efeb7bd113de1df7f53e6b97f4c59b84` (session 383), branch `semaraugusto/phase20`. P20.17f3 is `[x]`, and with it P20.17f (`[~]` to `[x]`: P20.17f1 to P20.17f5 are all done).
+- **Run-first** (`.lake/p20/P20.17f3/runfirst.txt`, `date -Is` first line, before any proof): `regex-spec: 186 passed, 0 failed, 0 skipped` (`0 failed`: the check `Determinize.next_scratch` passed).
+- **Proved** (`LeangrepProofs/RegexAutomata/Util/Determinize.lean`, a new `namespace` block appended at the end under P20.17f's first header block): `next_scratch`, the statement exactly as printed in P20.17f (with `hsz`, A-48), axiom guard `[propext, Classical.choice, Quot.sound]`. `verify-printed.py PLAN.md P20.17f` on `Determinize.lean` then `Dfa.lean`: `next_scratch` and the three of `Dfa.lean` `ok`, the four others of the first block out of order (they were added in task order). No `PRIMARY_SPEC` line (`/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` prints 11); no lean-regex file followed.
+- **Helper lemmas:** `finB_congr` (`finB` reads its set only through `isEmpty`: sets with the same members give the same builder), `nextTail_scratch` (two `nextTail`s on valid `s1`, `s2` and `s1'`, `s2'` with the same members give the same state).
+- **The proof:** `next_head` twice (once for `sparses` with `stack`, once for `SparseSets.new nfa.states.size` with `{}`, whose sets are valid by `sparseSet_new_wf` and `hsz`), each giving `s1`, `s2`, `stk` with `members s1 = recomp nfa S u` and `s2.len = 0`; then `nextTail_scratch`: `nextTail_eq`, `nextLoop_lock` with the builder relation `R := Eq` (session 348's note: `hag := rfl`, `hR` by `congrArg (·.addMatchPatternId pid)`, equal units, so `hst` and `hlk` are `rfl`), `tailFinish_eq`, the equal builders (`l8`), `finB_congr`, then `addNfaStates_eq` and `SparseSet.iter_toList` on both sets with equal members.
+- **Port definitions changed:** none. No file of `Leangrep/`, `Tests/` or `scripts/` changed.
+- **Counts before and after** (`.lake/p20/P20.17f3/four-counts.txt`; all four exits 0): `lake build` 475 jobs (475); `lake test` 76 summary lines, 733,059 passed, 0 failed, 25,968 skipped (same), `regex-spec: 186 passed, 0 failed, 0 skipped`; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. Same as before.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`); `leangrep_test` `9417057f…c5ccf0` (the same as session 383's).
+- **PORT_MAP.md:** the `util/determinize/` row gets a P20.17f3 (session 384) clause; status unchanged. PLAN.md: P20.17f3 and P20.17f `[x]`, one line in P20.17f naming this session.
+- **Evidence:** `.lake/p20/P20.17f3/`: `runfirst.txt`, `sha-before.txt`, `four-*`, `four.sh`, `Scratch.lean` (the proof as checked against the built module), `head.txt`, `stmt.txt`, `tail.txt` (what was appended), `Determinize.before` (the module before), `cut.py`.
+- Stubs: none added or removed. Performance notes: none (the module still builds in about 200 s).
+
+Next: by PLAN.md's rule the coordinator picks the next unblocked `[ ]` task.

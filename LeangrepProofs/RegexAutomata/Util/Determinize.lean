@@ -9924,3 +9924,69 @@ theorem startBuilder_rep (nfa : NFA) (input : Input) (anch : Bool) (stack : Stac
 #print axioms startBuilder_rep
 
 end Leangrep.RegexAutomata.Util.Determinize
+
+namespace Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+open Leangrep.RegexSyntax.Hir (LookSet)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+
+theorem finB_congr (nfa : NFA) (u : Alphabet.Unit) (s s' : SparseSet) (h : SparseSet.members s = SparseSet.members s')
+    (B : StateBuilderMatches) : finB nfa u s B = finB nfa u s' B := by
+  unfold finB
+  rw [isEmpty_of_members _ _ h]
+
+/-- `nextTail` does not depend on the scratch sets: from two valid pairs `s1`, `s2` and `s1'`, `s2'` with the same
+members it gives the same state (`nextLoop_lock` with the builder relation `Eq`). -/
+theorem nextTail_scratch (nfa : NFA) (kind : MatchKind) (u : Alphabet.Unit) (s1 s1' s2 s2' : SparseSet) (k k' : Stack)
+    (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT)
+    (hs1 : s1.Wf nfa.states.size) (hs1' : s1'.Wf nfa.states.size)
+    (hm1 : SparseSet.members s1 = SparseSet.members s1') (hs2 : s2.Wf nfa.states.size) (hs2' : s2'.Wf nfa.states.size)
+    (hm2 : SparseSet.members s2 = SparseSet.members s2') (hk : k.items = #[]) (hk' : k'.items = #[]) :
+    (nextTail nfa kind u StateBuilderEmpty.new s1 s2 k).1.toState =
+      (nextTail nfa kind u StateBuilderEmpty.new s1' s2' k').1.toState := by
+  obtain ⟨lh, z⟩ := tailBuilder_zinv nfa u
+  have lock := nextLoop_lock nfa kind u u s1 s1' s2 s2' (tailBuilder nfa u StateBuilderEmpty.new)
+    (tailBuilder nfa u StateBuilderEmpty.new) lh lh Eq k k' hwf hsz (fun _ _ => rfl) (fun _ _ _ _ => rfl) z.1 z.1 rfl
+    (fun _ _ pid _ _ h => congrArg (·.addMatchPatternId pid) h) hs1 hs1' hm1 hs2 hs2' hm2 hk hk'
+  rw [nextTail_eq, nextTail_eq, tailFinish_eq, tailFinish_eq]
+  obtain ⟨l1, l2, l3, l4, l5, l6, l7, l8⟩ := lock
+  dsimp only at l1 l2 l3 l4 l5 l6 l7 l8 ⊢
+  rw [l8, finB_congr nfa u _ _ l3, addNfaStates_eq, addNfaStates_eq, SparseSet.iter_toList _ _ l1,
+    SparseSet.iter_toList _ _ l2, l3]
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.nextTail_scratch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms nextTail_scratch
+
+theorem next_scratch (nfa : NFA) (kind : MatchKind) (sparses : SparseSets) (stack : Stack) (S : State)
+    (u : Alphabet.Unit) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hS : S.Ok nfa)
+    (hs1 : sparses.set1.Wf nfa.states.size)
+    (hs2 : sparses.set2.Wf nfa.states.size) (hstack : stack.items = #[]) :
+    (next nfa kind sparses stack S u StateBuilderEmpty.new).1.toState = succState nfa kind S u := by
+  have hN : (SparseSet.new nfa.states.size).Wf nfa.states.size := (sparseSet_new_wf _ hsz).1
+  have H : ∀ (sp : SparseSets) (stk0 : Stack), sp.set1.Wf nfa.states.size → sp.set2.Wf nfa.states.size →
+      stk0.items = #[] → ∃ (s1 s2 : SparseSet) (stk : Stack), s1.Wf nfa.states.size ∧ s2.Wf nfa.states.size ∧
+        s2.len = 0 ∧ stk.items = #[] ∧ SparseSet.members s1 = recomp nfa S u ∧
+        (next nfa kind sp stk0 S u StateBuilderEmpty.new).1.toState =
+          (nextTail nfa kind u StateBuilderEmpty.new s1 s2 stk).1.toState := by
+    intro sp stk0 h1 h2 h3
+    exact next_head nfa kind sp stk0 S u StateBuilderEmpty.new
+      (fun r => ∃ (s1 s2 : SparseSet) (stk : Stack), s1.Wf nfa.states.size ∧ s2.Wf nfa.states.size ∧
+        s2.len = 0 ∧ stk.items = #[] ∧ SparseSet.members s1 = recomp nfa S u ∧
+        r.1.toState = (nextTail nfa kind u StateBuilderEmpty.new s1 s2 stk).1.toState)
+      hwf hsz hS h1 h2 h3 (fun s1 s2 stk w1 w2 l2 k1 m1 => ⟨s1, s2, stk, w1, w2, l2, k1, m1, rfl⟩)
+  obtain ⟨s1, s2, k, w1, w2, l2, k1, m1, e1⟩ := H sparses stack hs1 hs2 hstack
+  obtain ⟨s1', s2', k', w1', w2', l2', k1', m1', e2⟩ := H (SparseSets.new nfa.states.size) {} hN hN rfl
+  rw [e1]
+  unfold succState
+  rw [e2]
+  exact nextTail_scratch nfa kind u s1 s1' s2 s2' k k' hwf hsz w1 w1' (m1.trans m1'.symm) w2 w2'
+    (by simp [SparseSet.members, l2, l2']) k1 k1'
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.next_scratch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms next_scratch
+
+end Leangrep.RegexAutomata.Util.Determinize
