@@ -5404,3 +5404,180 @@ theorem compileStarts_alt (comp : Compiler) (exprs : Array RegexSyntax.Hir)
 #print axioms compileStarts_alt
 
 end Leangrep.RegexAutomata.Hybrid
+
+-- ===== P20.17d2c: `compile_prefixShape` =====
+
+namespace Leangrep.RegexAutomata.Hybrid
+open Leangrep.RegexAutomata (StateID)
+open Leangrep.RegexAutomata.Nfa.Thompson
+open Leangrep.RegexAutomata.Util.Determinize
+
+/-- A goto chain from a state inside the alternation's range, not `E`, stays there. -/
+theorem gotoPath_alt {S : Array Nfa.Thompson.Builder.State} {n0 : Nat} {E : Nat → Prop}
+    (hF : ∀ (k : Nat) (st : Nfa.Thompson.Builder.State), n0 ≤ k → k < S.size → ¬ E k → S[k]? = some st →
+          ∀ n ∈ st.succs, n0 ≤ n.asUsize ∧ n.asUsize < S.size ∧ ¬ E n.asUsize)
+    {x z : StateID} (hp : Nfa.Thompson.Builder.GotoPath S x z) (h1 : n0 ≤ x.asUsize) (h2 : x.asUsize < S.size)
+    (h3 : ¬ E x.asUsize) : n0 ≤ z.asUsize ∧ z.asUsize < S.size ∧ ¬ E z.asUsize := by
+  induction hp with
+  | refl => exact ⟨h1, h2, h3⟩
+  | step x y z h _ ih =>
+    cases hx : S[x.asUsize]? with
+    | none => rw [hx] at h; cases h
+    | some st =>
+      rw [hx] at h
+      obtain ⟨a1, a2, a3⟩ := hF _ st h1 h2 h3 hx y (Nfa.Thompson.Builder.goto_mem_succs h)
+      exact ih a1 a2 a3
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.gotoPath_alt' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms gotoPath_alt
+
+/-- Two `StateID`s with the same index are equal. -/
+theorem stateID_ext_asUsize {p q : StateID} (h : p.asUsize = q.asUsize) : p = q := by
+  obtain ⟨⟨v⟩⟩ := p
+  obtain ⟨⟨w⟩⟩ := q
+  have h' : v.toNat = w.toNat := h
+  have : v = w := UInt32.toNat_inj.1 h'
+  subst this; rfl
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.stateID_ext_asUsize' does not depend on any axioms -/
+#guard_msgs in
+#print axioms stateID_ext_asUsize
+
+theorem compile_prefixShape (comp : Compiler) (hirs : Array RegexSyntax.Hir)
+    (hwf : ∀ h ∈ hirs.toList, h.WF) (hrevc : comp.config.getReverse = false) (nfa : NFA)
+    (hcomp : comp.compile hirs = .ok nfa) : nfa.PrefixShape := by
+  intro hne
+  obtain ⟨a, u, b, hcs, hbuild⟩ := Compiler.compile_ok_decomp comp hirs nfa hcomp hrevc
+  have hb0 : ((Nfa.Thompson.Builder.new.clear.setUtf8 comp.config.getUtf8).setReverse false
+        |>.setLookMatcher comp.config.getLookMatcher).states = #[] ∧
+      ((Nfa.Thompson.Builder.new.clear.setUtf8 comp.config.getUtf8).setReverse false
+        |>.setLookMatcher comp.config.getLookMatcher).startPatterns = #[] ∧
+      ((Nfa.Thompson.Builder.new.clear.setUtf8 comp.config.getUtf8).setReverse false
+        |>.setLookMatcher comp.config.getLookMatcher).patternId = none ∧
+      ((Nfa.Thompson.Builder.new.clear.setUtf8 comp.config.getUtf8).setReverse false
+        |>.setLookMatcher comp.config.getLookMatcher).reverse = false := ⟨rfl, rfl, rfl, rfl⟩
+  have hpre : comp.config.getUnanchoredPrefix = true := by
+    cases hp : comp.config.getUnanchoredPrefix
+    · exact absurd (build_noPrefix comp hirs hwf hrevc hp hb0 hcs nfa hbuild) hne
+    · rfl
+  obtain ⟨hcl, hge, -, ha, hu, -, -, -, -, -, -, -, -, -, hlast⟩ :=
+    Compiler.compileStarts_spec comp hirs hwf hrevc hpre hb0 hcs
+  have hsz : b.states.size ≤ StateID.LIMIT :=
+    Compiler.compileStarts_size comp hirs hwf hrevc rfl (Nat.zero_le _) hcs
+  obtain ⟨rm, -, hSA, hSU, -, -, -, -, -, hgo, honto, hinj⟩ :=
+    Nfa.Thompson.Builder.build_shape b a u nfa hbuild hcl hge hsz
+  rcases hlast with ⟨hu0, -⟩ | ⟨⟨x, y, hxy⟩, -⟩
+  · exfalso
+    have hg := hgo u.asUsize _ hu0
+    simp only [Nfa.Thompson.Builder.State.goto] at hg
+    exact hne (by rw [hSA, hSU]; exact hg.symm)
+  · obtain ⟨hu0, hya, hx2, h1, ⟨t, h2, ht0, ht255, ht1⟩, h3a⟩ :=
+      compileStarts_prefixStates comp hirs hwf hrevc hb0 hcs x y hxy
+    obtain ⟨n0, E, -, hn03, hn0a, ha', hEa, hE, hF, -⟩ := compileStarts_alt comp hirs hwf hrevc hb0 hcs
+    -- state 0 is `u`
+    have hu0' : u = StateID.ZERO := stateID_zero_of hu0
+    have hxy' : b.states[0]? = some (Nfa.Thompson.Builder.State.unionReverse #[x, y]) := by
+      rw [← hu0]; exact hxy
+    have hmid : b.states[1]? = some (Nfa.Thompson.Builder.State.empty StateID.ZERO) := h1
+    -- the NFA states of 0 and 2
+    obtain ⟨s0', hs0lt, hs0, hc0⟩ := by
+      have := hgo 0 _ hxy'
+      simpa [Nfa.Thompson.Builder.State.goto] using this
+    have hsu : nfa.state nfa.startUnanchored = .binaryUnion rm[a.asUsize]! rm[x.asUsize]! := by
+      rw [hSU, hu0', show StateID.ZERO.asUsize = 0 from by decide]
+      rw [Nfa.Thompson.Builder.nfa_state_eq hs0]
+      rcases hc0 with ⟨h, -⟩ | ⟨-, h⟩ | ⟨h, -⟩
+      · simp at h
+      · rw [h]; simp [hya]
+      · simp at h
+    have h2x : b.states[x.asUsize]? = some (Nfa.Thompson.Builder.State.sparse #[t]) := by rw [hx2]; exact h2
+    have hrm1 : rm[1]! = rm[0]! := by
+      have := hgo 1 _ hmid
+      simpa [Nfa.Thompson.Builder.State.goto, show StateID.ZERO.asUsize = 0 from by decide] using this
+    have hsx : nfa.state rm[x.asUsize]! = .byteRange ⟨0, 255, nfa.startUnanchored⟩ := by
+      obtain ⟨s2', hs2lt, hs2, hc2⟩ : ∃ st', (rm[x.asUsize]!).asUsize < nfa.states.size ∧
+          nfa.states[(rm[x.asUsize]!).asUsize]? = some st' ∧
+          (Nfa.Thompson.Builder.State.sparse #[t]).Corr rm st' := by
+        have := hgo x.asUsize _ h2x
+        simpa [Nfa.Thompson.Builder.State.goto] using this
+      rw [Nfa.Thompson.Builder.nfa_state_eq hs2]
+      rcases hc2 with ⟨h, -⟩ | ⟨-, h⟩ | ⟨h, -⟩
+      · simp at h
+      · rw [h, hSU, hu0', show StateID.ZERO.asUsize = 0 from by decide, ← hrm1]
+        obtain ⟨t0, t1, t2⟩ := t
+        simp_all
+      · simp at h
+    have hn3 : n0 = 3 := hn03.2 ⟨x, y, hxy⟩
+    have hsh : Nfa.Thompson.Builder.Shaped b.states nfa rm := by
+      refine ⟨?_, ?_, honto⟩
+      · intro sid n st hst hg
+        have := hgo sid st hst
+        rw [hg] at this
+        exact this
+      · intro sid st hst hg
+        have := hgo sid st hst
+        rw [hg] at this
+        exact this
+    have hs0k : (Nfa.Thompson.Builder.State.unionReverse #[x, y]).goto = none := by
+      simp [Nfa.Thompson.Builder.State.goto]
+    have hs2k : (Nfa.Thompson.Builder.State.sparse #[t]).goto = none := by
+      simp [Nfa.Thompson.Builder.State.goto]
+    -- every state of the alternation's range, not `en`, renumbers away from 0 and 2
+    have hrng : ∀ w : StateID, 3 ≤ w.asUsize → w.asUsize < b.states.size → ¬ E w.asUsize →
+        rm[w.asUsize]! ≠ rm[0]! ∧ rm[w.asUsize]! ≠ rm[x.asUsize]! := by
+      intro w h1 h2 h3
+      obtain ⟨z, hz, hzl, hzn⟩ := hge w h2
+      obtain ⟨sz, hsz'⟩ : ∃ sz, b.states[z.asUsize]? = some sz := ⟨_, Array.getElem?_eq_getElem hzl⟩
+      rw [hsz'] at hzn
+      obtain ⟨c1, -, -⟩ := gotoPath_alt (n0 := n0) (E := E) hF hz (by omega) h2 h3
+      have heq : rm[w.asUsize]! = rm[z.asUsize]! := hsh.gotoPath_eq hz
+      rw [heq]
+      constructor
+      · intro hc
+        have := hinj _ _ sz _ hsz' hxy' hzn hs0k hc
+        omega
+      · intro hc
+        have := hinj _ _ sz _ hsz' h2x hzn hs2k hc
+        omega
+    have hps : nfa.prefixState = rm[x.asUsize]! := by simp [NFA.prefixState, hsu]
+    refine ⟨?_, ?_, ?_, ?_, ?_⟩
+    · rw [hps, hSA]; exact hsu
+    · rw [hps]; exact hsx
+    · rw [hps, hSA]; exact (hrng a (by omega) ha (hEa)).2
+    · rw [hps, hSU, hu0', show StateID.ZERO.asUsize = 0 from by decide]
+      intro hc
+      have := hinj _ _ _ _ h2x hxy' hs2k hs0k hc
+      omega
+    · intro q hq hqu hqp n hn
+      obtain ⟨sid, st, st', hst, hg, hrk, hnst', hc⟩ := honto q.asUsize hq
+      rw [Nfa.Thompson.Builder.nfa_state_eq hnst'] at hn
+      obtain ⟨n1, hn1, rfl⟩ := Nfa.Thompson.Builder.corr_succs hc n hn
+      have hsidlt : sid < b.states.size := (Array.getElem?_eq_some_iff.1 hst).1
+      have hs0' : sid ≠ 0 := by
+        rintro rfl
+        exact hqu (by rw [hSU, hu0', show StateID.ZERO.asUsize = 0 from by decide]; exact (stateID_ext_asUsize hrk).symm)
+      have hs2' : sid ≠ x.asUsize := by
+        rintro rfl
+        exact hqp (by rw [hps]; exact (stateID_ext_asUsize hrk).symm)
+      have hs1' : sid ≠ 1 := by
+        rintro rfl
+        rw [hmid] at hst
+        cases hst
+        simp [Nfa.Thompson.Builder.State.goto] at hg
+      have hsE : ¬ E sid := by
+        intro hE'
+        obtain ⟨-, -, hes⟩ := hE sid hE'
+        rw [hes] at hst
+        cases hst
+        simp [Nfa.Thompson.Builder.State.goto] at hg
+      obtain ⟨c1, c2, c3⟩ := hF sid st (by omega) hsidlt hsE hst n1 hn1
+      have := hrng n1 (by omega) c2 c3
+      rw [hSU, hu0', show StateID.ZERO.asUsize = 0 from by decide, hps]
+      exact ⟨this.1, this.2⟩
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.compile_prefixShape' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms compile_prefixShape
+
+end Leangrep.RegexAutomata.Hybrid
