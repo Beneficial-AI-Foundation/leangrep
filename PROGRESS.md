@@ -21101,3 +21101,19 @@ Next: by PLAN.md's rule the first unblocked `[ ]` task: P20.17c18 (after c17), t
 - Stubs: none added or removed. Performance notes: none.
 
 Next: by PLAN.md's rule the first unblocked `[ ]` task: P20.17c19 (`next_th_grow`), then P20.17c20 to P20.17c23.
+
+## Session 376: 2026-11-29: P20.17c19: A6: the thread list of the next state when `recomp` re-closes it: `next_th_grow` (split from P20.17c)
+
+- **Started from** commit `2fc767d571a64efbb560b0e60a94f4f487c39e9d`, branch `semaraugusto/phase20`.
+- **Run first** (`.lake/p20/P20.17c19/runfirst.txt`, `date -Is` first line): `regex-spec: 186 passed, 0 failed, 0 skipped` (`0 failed`: the check `Determinize.next_th_grow` passed).
+- **Proved** (`LeangrepProofs/RegexAutomata/Util/Determinize.lean`, appended at the end in a new section with the task's `namespace`/`open` lines): `next_th_grow`, axiom guard `[propext, Classical.choice, Quot.sound]`. No `PRIMARY_SPEC`; no lean-regex file followed. `verify-printed.py PLAN.md P20.17c19` on the module: `ok`, `blocks 1 bad 0`.
+- **How.** As `next_th_same` up to `next_stage1`, `nextTail_state`, `nextTail_flags` and `look_step` (`LookOk` at `k + 1`). `recomp_blocks` on `S'` gives the third disjunct (the first two contradict `hcase`) as `Blocks … S'.decode.ids [] (recomp …)`. The roots are `Wnc := Wt.filter (¬capture)` (`Wnc.map (·.1) = S'.decode.ids`, sorted by `Pairwise.sublist`), `blocks_tag` under `lookAfter` gives `Vt`, and `th' := Vt.filter (¬prefix ∧ ¬capture)`. `LookOk` with `hcase.1` and `hsum` says `lookAfter` and the matcher agree on the NFA's look states (`hlookA`), which is the hypothesis of `epsReachL_sound`, `epsReachL_iff` and `epsStepL_iff`. `threads`: a root `(r, t.2) ∈ Wt` with `EpsReachL lookAfter r t.1`; stage 1's provenance gives either the stepped thread's path, `behindLook_sound`, then `Path.trans`, or the start closure, where the two chains join (`epsReachL_mono'`, `epsReachL_trans'`) and `prefix_closure` applies. `closed`: `Vt`'s states are closed under `EpsStepL lookAfter` (`blocks_tag`), so under the true `EpsStep`; `NcStep` induction as in `next_th_same`. `cover` and `start`: `eps_first_noncap` follows the true chain from `y` (or `startAnchored`) through capture states, which are no look states, to its first non-capture state `z`, which is in `W` and reached by an `EpsReachL behindLook` chain, so stage 1's cover gives `(z, τ) ∈ Wt` with `τ ≤ s`, and `blocks_tag`'s cover clause for the root `(z, τ)` gives `(x, τ') ∈ Vt`; no prefix state by `prefix_avoid'` from the non-prefix start through `z`.
+- **Helper lemmas:** `epsReachL_mono'`, `epsReachL_trans'`, `eps_first_noncap`.
+- **Port definitions changed:** none. No file of `Leangrep/`, `Tests/` or `scripts/` changed. PLAN.md: P20.17c19 is `[x]`.
+- **Counts before and after** (`four-counts.txt`; all four exits 0): `lake build` 475 jobs (475); `lake test` 76 summary lines, 733,059 passed, 0 failed, 25,968 skipped (same); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`). `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` prints 11.
+- **PORT_MAP.md:** the `util/determinize/` row's P20.17 note gets a P20.17c19 (session 376) clause naming `next_th_grow` and its helpers; status unchanged.
+- **Evidence:** `.lake/p20/P20.17c19/`: `runfirst.txt`, `sha-before.txt`, `four-*`, `four.sh`, `Scratch.lean` (the proof as first checked), `append.lean` (what was appended), `Determinize.before`, `modbuild.txt`.
+- Stubs: none added or removed. Performance notes: none.
+
+Next: by PLAN.md's rule the first unblocked `[ ]` task: P20.17c20 (`next_prefix`), then P20.17c21 to P20.17c23.
