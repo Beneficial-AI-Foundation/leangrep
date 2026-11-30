@@ -6257,3 +6257,363 @@ theorem compile_prefixLooks (comp : Compiler) (hirs : Array RegexSyntax.Hir)
 #print axioms compile_prefixLooks
 
 end Leangrep.RegexAutomata.Hybrid
+
+/-! ## P20.17g2a: `Lazy.initCache_ok`, `Cache.new_ok` and `Cache.search_ok` (session 406)
+
+A new cache (`Cache.new`, `initCache` on empty tables) is `Cache.Ok`: `initCache_explicit` (from P20.17g1's `initCache_eq` and
+`initTail_run`) gives its explicit tables (`initT`: three rows of `unknownId`, each sentinel row overwritten on the classes
+below `alphabetLen` by `setAllT_get`; `initMap`: the dead state mapped to the dead ID), and `initOk` checks the twelve
+clauses of `Cache.Ok` on them (the padding entries stay `unknownId`: `pad`). The instances `LawfulBEq State` and
+`LawfulHashable State` (`State`'s `BEq` and `Hashable` are those of `bytes.data`) are for the later pieces too.
+`Cache.search_ok` is a transfer: `searchStart`, `searchUpdate` and `searchFinish` change only `bytesSearched` and
+`progress`, which `Cache.Ok` and `Cache.StartTagged` do not read. No lean-regex file is followed. -/
+namespace Leangrep.RegexAutomata.Hybrid
+open Leangrep.RegexAutomata (StateID MatchKind)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+open Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+open LazyStateID
+
+theorem dead_ok (nfa : NFA) : State.dead.Ok nfa := by
+  refine ⟨StateBuilderEmpty.new.intoMatches.intoNfa, [], dead_closed.1, dead_closed.2, by simp, by simp, by simp, rfl, ?_⟩
+  intro l
+  have h := dead_lookNeed
+  have h0 : State.dead.lookNeed.bits = 0 := by
+    unfold Leangrep.RegexSyntax.Hir.LookSet.isEmpty at h; simpa using h
+  constructor
+  · intro hc; unfold Leangrep.RegexSyntax.Hir.LookSet.contains at hc; rw [h0] at hc; simp at hc
+  · rintro ⟨x, hx, -⟩; simp at hx
+
+theorem unknownId_untagged (dfa : DFA) : dfa.unknownId.asUsizeUntagged = 0 := by
+  unfold DFA.unknownId
+  rw [LazyStateID.untagged_toUnknown, LazyStateID.untagged_eq, LazyStateID.newUnchecked_val _ (by decide)]
+theorem quitId_untagged (dfa : DFA) (hdfa : dfa.Wf) : dfa.quitId.asUsizeUntagged = 2 * dfa.stride := by
+  have h4 := hdfa.facts.2.2.2.2.2
+  have hM : LazyStateID.MAX < 2^27 := by decide
+  unfold DFA.quitId
+  rw [LazyStateID.untagged_toQuit, LazyStateID.untagged_eq]
+  have e : (2 <<< dfa.stride2) = 2 * dfa.stride := by
+    show _ = 2 * (1 <<< dfa.stride2); rw [Nat.shiftLeft_eq, Nat.shiftLeft_eq]; omega
+  rw [e, LazyStateID.newUnchecked_val _ (by omega)]
+  exact Nat.mod_eq_of_lt (by omega)
+
+-- plain n < 2^27 has no tag bit
+theorem newUnchecked_tag (n : Nat) (h : n < 2^27) (k : Nat) (hk : 27 ≤ k) (_hk2 : k < 32) :
+    (newUnchecked n).val.toNat.testBit k = false := by
+  rw [LazyStateID.newUnchecked_val _ (by omega)]
+  exact Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le h (Nat.pow_le_pow_right (by decide) hk))
+
+theorem sentinel_tags (dfa : DFA) (hdfa : dfa.Wf) :
+    dfa.unknownId.isStart = false ∧ dfa.unknownId.isMatch = false ∧ dfa.unknownId.isDead = false ∧ dfa.unknownId.isQuit = false ∧
+    dfa.deadId.isStart = false ∧ dfa.deadId.isMatch = false ∧ dfa.deadId.isQuit = false ∧
+    dfa.quitId.isStart = false ∧ dfa.quitId.isMatch = false ∧ dfa.quitId.isDead = false ∧ dfa.quitId.isUnknown = false := by
+  have h4 := hdfa.facts.2.2.2.2.2
+  have hM : LazyStateID.MAX < 2^27 := by decide
+  have e1 : (1 <<< dfa.stride2) = dfa.stride := rfl
+  have e2 : (2 <<< dfa.stride2) = 2 * dfa.stride := by
+    show _ = 2 * (1 <<< dfa.stride2); rw [Nat.shiftLeft_eq, Nat.shiftLeft_eq]; omega
+  unfold DFA.unknownId DFA.deadId DFA.quitId
+  simp only [isStart_toUnknown, isMatch_toUnknown, isDead_toUnknown, isQuit_toUnknown, isStart_toDead, isMatch_toDead,
+    isQuit_toDead, isStart_toQuit, isMatch_toQuit, isDead_toQuit, isUnknown_toQuit, e1, e2]
+  simp only [isStart_eq, isMatch_eq, isDead_eq, isQuit_eq, isUnknown_eq]
+  refine ⟨newUnchecked_tag _ (by decide) _ (by decide) (by decide), newUnchecked_tag _ (by decide) _ (by decide) (by decide),
+    newUnchecked_tag _ (by decide) _ (by decide) (by decide), newUnchecked_tag _ (by decide) _ (by decide) (by decide),
+    newUnchecked_tag _ (by omega) _ (by decide) (by decide), newUnchecked_tag _ (by omega) _ (by decide) (by decide),
+    newUnchecked_tag _ (by omega) _ (by decide) (by decide), newUnchecked_tag _ (by omega) _ (by decide) (by decide),
+    newUnchecked_tag _ (by omega) _ (by decide) (by decide), newUnchecked_tag _ (by omega) _ (by decide) (by decide),
+    newUnchecked_tag _ (by omega) _ (by decide) (by decide)⟩
+
+def initT (dfa : DFA) : Array LazyStateID :=
+  setAllT dfa dfa.quitId dfa.quitId (setAllT dfa dfa.deadId dfa.deadId (setAllT dfa dfa.unknownId dfa.unknownId
+    (((#[] ++ Array.replicate dfa.stride dfa.unknownId) ++ Array.replicate dfa.stride dfa.unknownId) ++
+      Array.replicate dfa.stride dfa.unknownId)))
+
+def initMap (dfa : DFA) : Std.HashMap State LazyStateID :=
+  ((((({} : Std.HashMap State LazyStateID).insert State.dead dfa.unknownId).insert State.dead dfa.deadId).insert
+    State.dead dfa.quitId).insert State.dead dfa.deadId)
+
+theorem initT_size (dfa : DFA) : (initT dfa).size = 3 * dfa.stride := by
+  unfold initT
+  simp only [setAllT_size, Array.size_append, Array.size_replicate]
+  simp; omega
+
+theorem getElem!_append_r {α} [Inhabited α] (a b : Array α) (j : Nat) (h : a.size ≤ j) :
+    (a ++ b)[j]! = b[j - a.size]! := by
+  simp only [getElem!_def, Array.getElem?_append_right h]
+
+theorem allU_append {α} [Inhabited α] (x : α) (a b : Array α) (ha : ∀ i, i < a.size → a[i]! = x)
+    (hb : ∀ i, i < b.size → b[i]! = x) : ∀ i, i < (a ++ b).size → (a ++ b)[i]! = x := by
+  intro i hi
+  rw [Array.size_append] at hi
+  by_cases h : i < a.size
+  · rw [getElem!_append_l _ _ _ h]; exact ha i h
+  · rw [getElem!_append_r _ _ _ (by omega)]; exact hb _ (by omega)
+
+theorem initBase_get (dfa : DFA) (i : Nat) (hi : i < 3 * dfa.stride) :
+    (((#[] ++ Array.replicate dfa.stride dfa.unknownId) ++ Array.replicate dfa.stride dfa.unknownId) ++
+      Array.replicate dfa.stride dfa.unknownId)[i]! = dfa.unknownId := by
+  have hr : ∀ i, i < (Array.replicate dfa.stride dfa.unknownId).size → (Array.replicate dfa.stride dfa.unknownId)[i]! = dfa.unknownId := by
+    intro i hi; rw [Array.size_replicate] at hi; exact getElem!_replicate' _ _ _ hi
+  have h0 : ∀ i, i < (#[] : Array LazyStateID).size → (#[] : Array LazyStateID)[i]! = dfa.unknownId := by
+    intro i hi; simp at hi
+  refine allU_append _ _ _ (allU_append _ _ _ (allU_append _ _ _ h0 hr) hr) hr i ?_
+  simp only [Array.size_append, Array.size_replicate]; simp; omega
+
+theorem initT_get (dfa : DFA) (hdfa : dfa.Wf) (j : Nat) (hj : j < 3 * dfa.stride) :
+    (initT dfa)[j]! = if 2 * dfa.stride ≤ j ∧ j < 2 * dfa.stride + dfa.classes.alphabetLen then dfa.quitId
+      else if dfa.stride ≤ j ∧ j < dfa.stride + dfa.classes.alphabetLen then dfa.deadId
+      else if j < dfa.classes.alphabetLen then dfa.unknownId else dfa.unknownId := by
+  have hbase : (((#[] ++ Array.replicate dfa.stride dfa.unknownId) ++ Array.replicate dfa.stride dfa.unknownId) ++
+      Array.replicate dfa.stride dfa.unknownId).size = 3 * dfa.stride := by
+    simp only [Array.size_append, Array.size_replicate]; simp; omega
+  unfold initT
+  have h1 := setAllT_size dfa dfa.unknownId dfa.unknownId (((#[] ++ Array.replicate dfa.stride dfa.unknownId) ++
+      Array.replicate dfa.stride dfa.unknownId) ++ Array.replicate dfa.stride dfa.unknownId)
+  have h2 := setAllT_size dfa dfa.deadId dfa.deadId (setAllT dfa dfa.unknownId dfa.unknownId (((#[] ++ Array.replicate dfa.stride dfa.unknownId) ++
+      Array.replicate dfa.stride dfa.unknownId) ++ Array.replicate dfa.stride dfa.unknownId))
+  rw [h1, hbase] at h2
+  rw [setAllT_get dfa hdfa, setAllT_get dfa hdfa, setAllT_get dfa hdfa, h1, h2, hbase, quitId_untagged dfa hdfa, deadId_untagged dfa hdfa,
+    unknownId_untagged dfa, initBase_get dfa j hj]
+  by_cases a : 2 * dfa.stride ≤ j ∧ j < 2 * dfa.stride + dfa.classes.alphabetLen
+  · rw [if_pos ⟨a.1, a.2, hj⟩, if_pos a]
+  · by_cases b : dfa.stride ≤ j ∧ j < dfa.stride + dfa.classes.alphabetLen
+    · rw [if_neg (fun h => a ⟨h.1, h.2.1⟩), if_pos ⟨b.1, b.2, hj⟩, if_neg a, if_pos b]
+    · by_cases c : j < dfa.classes.alphabetLen
+      · rw [if_neg (fun h => a ⟨h.1, h.2.1⟩), if_neg (fun h => b ⟨h.1, h.2.1⟩), if_neg a, if_neg b, if_pos ⟨by omega, by omega, hj⟩, if_pos c]
+      · rw [if_neg (fun h => a ⟨h.1, h.2.1⟩), if_neg (fun h => b ⟨h.1, h.2.1⟩),
+          if_neg (fun h => c (by have := h.2.1; omega)), if_neg a, if_neg b, if_neg c]
+
+theorem state_ext' {a b : State} (h : a.bytes.data = b.bytes.data) : a = b := by
+  cases a with | mk x => cases b with | mk y =>
+  cases x with | mk xd => cases y with | mk yd => simp only at h; subst h; rfl
+
+instance : LawfulBEq State where
+  eq_of_beq {a b} h := state_ext' (eq_of_beq (show (a.bytes.data == b.bytes.data) = true from h))
+  rfl {a} := show (a.bytes.data == a.bytes.data) = true from beq_self_eq_true a.bytes.data
+
+instance : LawfulHashable State where
+  hash_eq a b h := by rw [eq_of_beq h]
+
+theorem initMap_dead (dfa : DFA) : (initMap dfa).get? State.dead = some dfa.deadId := by
+  unfold initMap
+  simp [Std.HashMap.get?_eq_getElem?]
+
+theorem initMap_ne (dfa : DFA) (s : State) (h : s ≠ State.dead) : (initMap dfa).get? s = none := by
+  unfold initMap
+  have : ¬ (State.dead == s) = true := fun hh => h (eq_of_beq hh).symm
+  simp [Std.HashMap.get?_eq_getElem?, this]
+
+theorem initIdOk_dead (dfa : DFA) (hdfa : dfa.Wf) (c : Cache) (hS : c.states = #[State.dead, State.dead, State.dead]) :
+    Cache.IdOk dfa c dfa.deadId ∧ dfa.getCachedState c dfa.deadId = State.dead := by
+  have hst := deadId_untagged dfa hdfa
+  have hpos : 0 < dfa.stride := by have := hdfa.facts.2.2.2.1; have := hdfa.facts.2.2.1; omega
+  have h1 : dfa.stride / dfa.stride = 1 := Nat.div_self hpos
+  have hget : dfa.getCachedState c dfa.deadId = State.dead := by
+    unfold DFA.getCachedState
+    have : dfa.deadId.asUsizeUntagged >>> dfa.stride2 = 1 := by
+      rw [hst, Nat.shiftRight_eq_div_pow]
+      have : dfa.stride = 2 ^ dfa.stride2 := by
+        show 1 <<< dfa.stride2 = _; rw [Nat.shiftLeft_eq]; omega
+      rw [← this]; exact h1
+    rw [this, hS]; rfl
+  refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, hget⟩
+  · rw [hst]; exact Nat.mod_self _
+  · rw [hst, h1, hS]; decide
+  · rw [hget, (sentinel_tags dfa hdfa).2.2.2.2.2.1, dead_isMatch]
+  · intro h; rw [deadId_unknown dfa hdfa] at h; cases h
+  · intro _; rfl
+  · intro h; rw [(sentinel_tags dfa hdfa).2.2.2.2.2.2.1] at h; cases h
+  · intro _; right; left; exact isDead_toDead _
+
+theorem initT_mem (dfa : DFA) (hdfa : dfa.Wf) (j : LazyStateID) (hj : j ∈ (initT dfa).toList) :
+    j = dfa.unknownId ∨ j = dfa.deadId ∨ j = dfa.quitId := by
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hj
+  have hi' : i < 3 * dfa.stride := by rw [← initT_size]; simpa using hi
+  have : (initT dfa).toList[i] = (initT dfa)[i]! := by
+    rw [getElem!_pos (initT dfa) i (by simpa using hi)]; simp
+  rw [this, initT_get dfa hdfa i hi']
+  split
+  · right; right; rfl
+  · split
+    · right; left; rfl
+    · left; split <;> rfl
+
+theorem initOk (dfa : DFA) (hdfa : dfa.Wf) (c' : Cache) (hT : c'.trans = initT dfa)
+    (hS : c'.states = #[State.dead, State.dead, State.dead]) (hst : c'.starts = Array.replicate (startsLen dfa) dfa.unknownId)
+    (hM : c'.statesToId = initMap dfa)
+    (hsp : c'.sparses.set1.Wf dfa.nfa.states.size ∧ c'.sparses.set2.Wf dfa.nfa.states.size)
+    (hsv : ∀ id st, c'.stateSaver = .toSave id st → st.Ok dfa.nfa ∧ st ≠ State.dead) : Cache.Ok dfa c' := by
+  obtain ⟨hcov, hbd, hα, h2, h257, h4⟩ := hdfa.facts
+  have hS3 : c'.states.size = 3 := by rw [hS]; rfl
+  have hSget : ∀ i, i < 3 → c'.states[i]! = State.dead := by
+    intro i hi; rw [hS]; match i, hi with | 0, _ => rfl | 1, _ => rfl | 2, _ => rfl
+  have hid := initIdOk_dead dfa hdfa c' hS
+  have hpos : 0 < dfa.stride := by omega
+  refine ⟨⟨?_, ?_, hα, ?_⟩, ⟨hSget 0 (by omega), hSget 1 (by omega), hSget 2 (by omega), ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, hsp, hsv, ?_, ?_⟩
+  · rw [hT, initT_size, hS3]
+  · omega
+  · rw [hst]; simp [startsLen]
+  · intro cls hcls
+    have e1 := initT_get dfa hdfa cls (by omega)
+    have e2 := initT_get dfa hdfa (dfa.stride + cls) (by omega)
+    have e3 := initT_get dfa hdfa (2 * dfa.stride + cls) (by omega)
+    rw [hT]
+    refine ⟨?_, ?_, ?_⟩
+    · rw [e1, if_neg (by omega), if_neg (by omega), if_pos hcls]
+    · rw [e2, if_neg (by omega), if_pos ⟨by omega, by omega⟩]
+    · rw [e3, if_pos ⟨by omega, by omega⟩]
+  · intro i hi
+    rw [hS3] at hi
+    rw [hSget i hi]; exact dead_ok _
+  · intro s j hj
+    rw [hM] at hj
+    by_cases h : s = State.dead
+    · subst h
+      rw [initMap_dead] at hj
+      cases hj
+      exact hid
+    · rw [initMap_ne dfa s h] at hj; cases hj
+  · rw [hM]; exact initMap_dead dfa
+  · intro i hi hi3; rw [hS3] at hi3; omega
+  · intro i hi hi3; rw [hS3] at hi3; omega
+  · have hmem : ∀ j ∈ c'.starts.toList, j = dfa.unknownId := by
+      intro j hj; rw [hst] at hj; simp at hj; exact hj.2
+    have hl : Start.len = 6 := rfl
+    have hsz : 12 ≤ startsLen dfa := by unfold startsLen; rw [hl]; split <;> omega
+    refine ⟨fun j hj => Or.inl (hmem j hj), ?_, ?_⟩
+    · intro i st hi _
+      left
+      rw [hst, getElem!_replicate' _ _ _ (by omega)]
+    · intro i st hi _
+      left
+      rw [hst, getElem!_replicate' _ _ _ (by omega)]
+  · intro i hi hi3; rw [hS3] at hi3; omega
+  · intro i hi cls h1 h2
+    rw [hS3] at hi
+    have hlt : i * dfa.stride + cls < 3 * dfa.stride := by
+      have : i * dfa.stride ≤ 2 * dfa.stride := Nat.mul_le_mul_right _ (by omega)
+      omega
+    rw [hT, initT_get dfa hdfa _ hlt]
+    match i, hi with
+    | 0, _ | 1, _ | 2, _ =>
+      repeat' split
+      all_goals first | rfl | (exfalso; omega)
+
+theorem initCache_explicit (dfa : DFA) (c : Cache) (hdfa : dfa.Wf)
+    (h0 : c.trans = #[] ∧ c.starts = #[] ∧ c.states = #[] ∧ c.statesToId = {}) :
+    ∃ c', (Lazy.initCache dfa).runOn c = (.ok (), c') ∧ c'.trans = initT dfa ∧
+      c'.states = #[State.dead, State.dead, State.dead] ∧
+      c'.starts = Array.replicate (startsLen dfa) dfa.unknownId ∧ c'.statesToId = initMap dfa ∧
+      c'.sparses = c.sparses ∧ c'.stateSaver = c.stateSaver ∧ c'.progress = c.progress ∧
+      c'.clearCount = c.clearCount ∧ c'.bytesSearched = c.bytesSearched ∧ c'.stackCapacity = c.stackCapacity ∧
+      c'.misses = c.misses := by
+  have hrun := initTail_run dfa hdfa
+    { c with starts := c.starts ++ Array.replicate (startsLen dfa) dfa.unknownId } h0.1
+  rw [initCache_eq, runOn_bind, runOn_modify]
+  dsimp only
+  rw [hrun]
+  refine ⟨_, rfl, ?_, ?_, ?_, ?_, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  · show setAllT dfa dfa.quitId dfa.quitId (setAllT dfa dfa.deadId dfa.deadId
+        (setAllT dfa dfa.unknownId dfa.unknownId (((c.trans ++ Array.replicate dfa.stride dfa.unknownId) ++
+          Array.replicate dfa.stride dfa.unknownId) ++ Array.replicate dfa.stride dfa.unknownId))) = initT dfa
+    rw [h0.1]; rfl
+  · show ((c.states.push State.dead).push State.dead).push State.dead = _
+    rw [h0.2.2.1]; rfl
+  · show c.starts ++ _ = _
+    rw [h0.2.1]; simp
+  · show (((c.statesToId.insert State.dead dfa.unknownId).insert State.dead dfa.deadId).insert
+        State.dead dfa.quitId).insert State.dead dfa.deadId = initMap dfa
+    rw [h0.2.2.2]; rfl
+
+theorem Lazy.initCache_ok (dfa : DFA) (c : Cache) (hdfa : dfa.Wf)
+    (h0 : c.trans = #[] ∧ c.starts = #[] ∧ c.states = #[] ∧ c.statesToId = {})
+    (hsp : c.sparses.set1.Wf dfa.nfa.states.size ∧ c.sparses.set2.Wf dfa.nfa.states.size)
+    (hsv : ∀ id st, c.stateSaver = .toSave id st → st.Ok dfa.nfa ∧ st ≠ State.dead) :
+    ∃ c', (Lazy.initCache dfa).runOn c = (.ok (), c') ∧ Cache.Ok dfa c' ∧ c'.states.size = 3 ∧
+      c'.sparses = c.sparses ∧ c'.stateSaver = c.stateSaver ∧ c'.progress = c.progress ∧
+      c'.clearCount = c.clearCount ∧ c'.bytesSearched = c.bytesSearched ∧ c'.stackCapacity = c.stackCapacity ∧
+      c'.misses = c.misses := by
+  obtain ⟨c', hr, hT, hS, hst, hM, hsp', hsv', hpr, hcc, hbs, hsc, hmi⟩ := initCache_explicit dfa c hdfa h0
+  refine ⟨c', hr, initOk dfa hdfa c' hT hS hst hM (by rw [hsp']; exact hsp)
+    (fun id st h => hsv id st (by rw [← hsv']; exact h)), by rw [hS]; rfl, hsp', hsv', hpr, hcc, hbs, hsc, hmi⟩
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.Lazy.initCache_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Lazy.initCache_ok
+
+
+theorem Cache.new_ok (dfa : DFA) (hdfa : dfa.Wf) (hsz : dfa.nfa.states.size ≤ StateID.LIMIT) :
+    Cache.Ok dfa (Cache.new dfa) ∧ (Cache.new dfa).progress = none ∧
+      ∀ P, Cache.StartTagged dfa (Cache.new dfa) P := by
+  have hs := (sparseSet_new_wf dfa.nfa.states.size hsz).1
+  obtain ⟨c', hr, hT, hS, hst, hM, hsp', hsv', hpr, -⟩ := initCache_explicit dfa
+    { sparses := Leangrep.RegexAutomata.Util.SparseSets.new dfa.nfa.states.size } hdfa ⟨rfl, rfl, rfl, rfl⟩
+  have hn : Cache.new dfa = c' := by
+    unfold Cache.new
+    dsimp only
+    rw [hr]
+  rw [hn]
+  have hsvn : c'.stateSaver = .none := hsv'
+  refine ⟨initOk dfa hdfa c' hT hS hst hM (by rw [hsp']; exact ⟨hs, hs⟩)
+    (fun id st h => by rw [hsvn] at h; cases h), hpr, fun P => ⟨?_, ?_, ?_, ?_⟩⟩
+  · intro j hj hjs
+    have := initT_mem dfa hdfa j (by rw [← hT]; exact hj)
+    have ht := sentinel_tags dfa hdfa
+    rcases this with rfl | rfl | rfl
+    · rw [ht.1] at hjs; cases hjs
+    · rw [ht.2.2.2.2.1] at hjs; cases hjs
+    · rw [ht.2.2.2.2.2.2.2.1] at hjs; cases hjs
+  · intro j hj hjs
+    rw [hst] at hj
+    simp at hj
+    rw [hj.2, (sentinel_tags dfa hdfa).1] at hjs; cases hjs
+  · intro s j hj hjs
+    rw [hM] at hj
+    by_cases h : s = State.dead
+    · subst h
+      rw [initMap_dead] at hj
+      cases hj
+      rw [(sentinel_tags dfa hdfa).2.2.2.2.1] at hjs; cases hjs
+    · rw [initMap_ne dfa s h] at hj; cases hj
+  · intro id st h; rw [hsvn] at h; cases h
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.Cache.new_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Cache.new_ok
+
+
+theorem Cache.Ok.of_bytes (dfa : DFA) (c : Cache) (b : Nat) (p : Option SearchProgress) (hc : Cache.Ok dfa c) :
+    Cache.Ok dfa { c with bytesSearched := b, progress := p } :=
+  ⟨hc.shape, hc.sentinels, hc.states_ok, hc.map_sound, hc.dead_mapped, hc.trans_ok, hc.quit_ok, hc.starts_ok,
+    hc.sparses_ok, hc.saver_ok, hc.rows_ne_dead, hc.pad⟩
+
+theorem searchUpdate_some (c : Cache) (p : SearchProgress) (pos : Nat) (h : c.progress = some p) :
+    ((Cache.searchUpdate pos).run c).2 = { c with progress := some { p with pos := pos } } := by
+  simp [Cache.searchUpdate, h]; rfl
+
+theorem searchFinish_some (c : Cache) (p : SearchProgress) (pos : Nat) (h : c.progress = some p) :
+    ((Cache.searchFinish pos).run c).2 =
+      { c with bytesSearched := c.bytesSearched + { p with pos := pos }.len, progress := none } := by
+  simp [Cache.searchFinish, h]; rfl
+
+theorem Cache.search_ok (dfa : DFA) (c : Cache) (pos : Nat) (hc : Cache.Ok dfa c) :
+    (Cache.Ok dfa ((Cache.searchStart pos).run c).2 ∧ ((Cache.searchStart pos).run c).2.progress.isSome = true ∧
+      Cache.Keeps dfa c ((Cache.searchStart pos).run c).2) ∧
+    (c.progress.isSome = true →
+      (Cache.Ok dfa ((Cache.searchUpdate pos).run c).2 ∧ ((Cache.searchUpdate pos).run c).2.progress.isSome = true ∧
+        Cache.Keeps dfa c ((Cache.searchUpdate pos).run c).2) ∧
+      (Cache.Ok dfa ((Cache.searchFinish pos).run c).2 ∧ Cache.Keeps dfa c ((Cache.searchFinish pos).run c).2)) := by
+  refine ⟨⟨?_, rfl, fun P h => h⟩, fun hp => ?_⟩
+  · exact Cache.Ok.of_bytes dfa c _ _ hc
+  · cases hpr : c.progress with
+    | none => rw [hpr] at hp; cases hp
+    | some p =>
+      rw [searchUpdate_some c p pos hpr, searchFinish_some c p pos hpr]
+      exact ⟨⟨Cache.Ok.of_bytes dfa c c.bytesSearched _ hc, rfl, fun P h => h⟩, Cache.Ok.of_bytes dfa c _ _ hc, fun P h => h⟩
+
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.Cache.search_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Cache.search_ok
+
+end Leangrep.RegexAutomata.Hybrid
