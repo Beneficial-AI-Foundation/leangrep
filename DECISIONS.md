@@ -2452,6 +2452,32 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     each "Q-62 answered (A-49)" line by a session line.
   - Statuses: Q-62 answered here and off the list. PR-47 "accepted (A-49), option B". Open questions: Q-19, Q-42 and Q-43; numbering
     continues from Q-63.
+- **A-50 (Q-63 to Q-68; PR-48 to PR-53; PLAN.md P20.17d, P20.17d2, P20.17g, P20.17g2, P20.17h, P20.17i, P20.17i2 to P20.17i4,
+  P20.17k, P20.17m to P20.17o, P20.18, P20.19; 2026-11-30, the coordinator of the Phase 20 run, in the dedicated worktree `phase20`).**
+  The coordinator put Q-63 to Q-68 to the user in one set of four questions (Q-63 with Q-67, Q-65 with Q-66) when session 392 had
+  written the last of them and no task of the phase was left that did not wait on one. The user chose, for each, the option marked
+  recommended: "A: add hwf, hrevc" (Q-63, Q-67), "A: add hsz" (Q-64), "Both option A" (Q-65, Q-66), "A: no prefilter if anchored"
+  (Q-68).
+  - **The answers.** Every one is its proposal's option A, as the proposal prints it:
+    - Q-63 (PR-48): `compile_prefixShape` and `compile_prefixLooks` take `(hwf : ∀ h ∈ hirs.toList, h.WF)` and
+      `(hrevc : comp.config.getReverse = false)` after `hirs`.
+    - Q-67 (PR-52): `compile_matchPids` takes the same two binders after `hirs`.
+    - Q-64 (PR-49): `Cache.new_ok` takes `(hsz : dfa.nfa.states.size ≤ StateID.LIMIT)` after `hdfa`.
+    - Q-65 (PR-50): `Cache.Ok` gets the field `rows_ne_dead` and `saver_ok` the conjunct `st ≠ State.dead`.
+    - Q-66 (PR-51): `Cache.Ok.trans_ok`'s third disjunct gets `(∀ s, u = .eoi s → s.toNat = dfa.classes.alphabetLen - 1)`, and
+      `Lazy.cacheNextState_spec` the binder `he` for it.
+    - Q-68 (PR-53): `FwdInv.nostart`, `FwdMid.nostart` and `step_nostart`'s first conjunct take `anch = false →`; `FwdIn` gets the field
+      `hapre` (`anch = true → dfa.config.getPrefilter = none`), the loop tasks that take the jump read it, and P20.18's
+      `DFA.trySearchFwd_spec` gains `(hapre : nfa.startAnchored = nfa.startUnanchored → cfg.getPrefilter = none)`, which P20.19 supplies
+      from the Core's construction (no prefilter for an always-anchored regex, as Rust's `meta/strategy.rs`).
+    Nothing in the port changes.
+  - **How it is applied.** Three sessions, each a fresh worker checked by the coordinator, in this order: the first writes the printed
+    binders of Q-63, Q-64 and Q-67 into PLAN.md (no module changes); the second edits `Cache.Ok` (Q-65, Q-66) in
+    `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, `cacheOkB` in the tests, and `cacheNextState_spec`'s printed statement; the third
+    edits `FwdInv`, `FwdMid` and `FwdIn` (Q-68) in the same module, `step_nostart`'s and P20.18's printed statements, and the text of the
+    loop tasks and P20.19. Each replaces the "Q-6x answered (A-50)" lines of its questions by a session line.
+  - Statuses: Q-63 to Q-68 answered here and off the list. PR-48 to PR-53 "accepted (A-50), option A". Open questions: Q-19, Q-42 and
+    Q-43; numbering continues from Q-69.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -3219,16 +3245,10 @@ the answer.` Numbering continues from Q-69.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
-- **Q-63 (PR-48; PLAN.md P20.17d2).** `compile_prefixShape` and `compile_prefixLooks` are printed for every compiler and HIR, but the facts of block A1 they rest on need `hwf` and `hrevc`: may they take `(hwf : ∀ h ∈ hirs.toList, h.WF) (hrevc : comp.config.getReverse = false)` after `hirs`, as `compile_size` does (option A, recommended; P20.18 already has both), or `hpre` too (A'), or should they be proved for every compiler with no hypotheses (B, more than one session)? P20.17d2 waits on the answer.
-- **Q-64 (PR-49; PLAN.md P20.17g).** `Cache.new_ok` is printed with no bound on the NFA's size, and `SparseSet.resize` panics above `StateID.LIMIT`: may it take `(hsz : dfa.nfa.states.size ≤ StateID.LIMIT)` after `hdfa` (option A, recommended; P20.17o and P20.18 have it)? P20.17g2's `Cache.new_ok` waits.
-- **Q-65 (PR-50; PLAN.md P20.17g).** `Cache.Ok` admits a state saver holding `State.dead`, so `Lazy.tryClearCache_spec` is false as printed: may `Cache.Ok` get the field `rows_ne_dead` (no row past the three sentinels holds `State.dead`) and `saver_ok` a second conjunct `st ≠ State.dead` (option A, recommended), or only the saver conjunct (B), or may `dead_mapped` be weakened (C)? P20.17g2 waits.
-- **Q-66 (PR-51; PLAN.md P20.17g, P20.17i).** `Cache.Ok`'s `trans_ok` admits an end-of-input successor in a byte class, so `trans_res` and `nextState_spec` are not provable: may its third disjunct get the clause `(∀ s, u = .eoi s → s.toNat = dfa.classes.alphabetLen - 1)` (option A, recommended; `cacheOkB` already has it, `Lazy.cacheNextState_spec` gets a binder for it, nothing in the port), or another form (B)?
-- **Q-67 (PR-52; PLAN.md P20.17i).** `compile_matchPids` is printed for every compiler and HIR (the same question as Q-63): may it get the binders `hwf` and `hrevc` after `hirs` (option A, recommended, as `compile_size`; P20.18 already has both), or `hpre` as well (A': five lines, but P20.18 gains a binder), or stay as printed (B: a new invariant over every compiler function)? Answer it as Q-63.
-- **Q-68 (PR-53; PLAN.md P20.17i).** `step_nostart` is false as printed for an always-anchored NFA that is not compiled (`FwdNfa` does not say no state after a byte is a start state): may `FwdInv.nostart`, `FwdMid.nostart` and `step_nostart`'s first conjunct take `anch = false →`, with the jump tasks and P20.18 gaining `anch = true → cfg.getPrefilter = none` (option A, recommended: as Rust's Core builds no prefilter for an always-anchored regex), or `FwdNfa` gains a structural field proved by a new A1 task (B), or the proof goes through useless threads (C)?
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
-Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-45 and Q-46 as A-46 (their text is this file at commit `e780601`); Q-47 to Q-53 as A-47 (their text is this file at commit `c837517`); Q-54 to Q-61 as A-48 (their text is this file at commit `aeb44c4`); Q-62 as A-49 (its text is PR-47's); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
+Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-45 and Q-46 as A-46 (their text is this file at commit `e780601`); Q-47 to Q-53 as A-47 (their text is this file at commit `c837517`); Q-54 to Q-61 as A-48 (their text is this file at commit `aeb44c4`); Q-62 as A-49 (its text is PR-47's); Q-63 to Q-68 as A-50 (their text is this file at commit `faa7396`); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
 their text is this file at commit `7f4ce99`, and PR-21, PR-22, PR-23, PR-26 and PR-27 hold the measurements behind five of them.)
 
 ### Proposals
@@ -4860,7 +4880,7 @@ Until Q-61 is answered P20.17f3 (`next_scratch`) waits; P20.17f2 (`next_ok`), P2
 
 Until Q-62 is answered P20.13t4 (these two theorems) waits; P20.13t1 (`Builder.addSpec_size`), P20.13t2 (the goto-chain invariant) and P20.13t3 (`compileStarts_spec`) do not use them. P20.17d's `compile_size` and P20.14's use of the two bounds wait with it. Found by session 360 (P20.13t).
 
-### PR-48 `compile_prefixShape` and `compile_prefixLooks` (P20.17d) are stated for every compiler and HIR (2026-11-29, session 381, status: proposed, Q-63)
+### PR-48 `compile_prefixShape` and `compile_prefixLooks` (P20.17d) are stated for every compiler and HIR (2026-11-29, session 381, status: accepted, A-50, option A)
 
 **What is wrong.** As PR-47 for `compile_size`: the two statements are probably true, but they are printed with only `hcomp : comp.compile hirs = .ok nfa`, for every `comp : Compiler` (reverse or forward, with or without the unanchored prefix) and every `hirs` (no `WF`). Every fact of block A1 they rest on takes hypotheses: `compileStarts_decomp` (`hrevc`, `hpre`), `compileStarts_spec` (`hwf`, `hrevc`, `hpre`), `compile_ok_decomp` (`hrev`), `compile_spec` (`hwf`, `hrev`, `hpre`), and `compileStarts_G` with `Compiler.CLeaves` (the framework behind `compileStarts_size`: `hwf`, `hrevc`). That framework tracks relations between builders, not the references (`ThompsonRef`s) a compile function returns, so it cannot say "no fragment state leads to the prefix's two states". `compileStarts_spec`'s last disjunct says only that the unanchored start is a `unionReverse #[x, y]` (or an `empty` state leading to `a`) and that no goto path from `a` reaches it: nothing about the loop state, nor about a state that is on no goto path from `a`. `PrefixShape`'s last clause (no state but the two prefix states leads to either) and `PrefixLooks` (every look reached from the unanchored start is in `lookSetPrefixAny`, which `intoNfa` computes from the pattern starts) therefore need a new invariant over the compile functions, on every `Hir` and in both directions: the fragment states' targets lie in the fragment or its end (`Builder.Frag.closed`), which exists only under `hwf` and `hrevc`.
 
@@ -4883,7 +4903,7 @@ Until Q-62 is answered P20.13t4 (these two theorems) waits; P20.13t1 (`Builder.a
 
 Until Q-63 is answered P20.17d2 (these two theorems) waits; P20.17d1 (`compile_lookSummary`, `compile_size`, `compile_byteSummary`) does not use them, and P20.17e to P20.17g take `PrefixShape` and `PrefixLooks` as hypotheses. Found by session 381 (P20.17d).
 
-### PR-49 `Cache.new_ok` (P20.17g) lacks a bound on the NFA's size (2026-11-30, session 385, status: proposed, Q-64)
+### PR-49 `Cache.new_ok` (P20.17g) lacks a bound on the NFA's size (2026-11-30, session 385, status: accepted, A-50, option A)
 
 **What is false.** `Cache.new_ok` (PLAN.md P20.17g): `Cache.Ok dfa (Cache.new dfa)` for every `dfa` with `dfa.Wf`, with no bound on `dfa.nfa.states.size` (as PR-36 finding 1 and PR-46). `Cache.new` starts from `SparseSets.new dfa.nfa.states.size`, and `Cache.Ok.sparses_ok` asks both sets to be `Wf` for that capacity (`dense.size = cap`).
 
@@ -4903,7 +4923,7 @@ Until Q-63 is answered P20.17d2 (these two theorems) waits; P20.17d1 (`compile_l
 
 Until Q-64 is answered `Cache.new_ok` (P20.17g2) waits. Found by session 385 (P20.17g).
 
-### PR-50 `Cache.Ok` admits a saved dead state: P20.17g's `Lazy.tryClearCache_spec` is false as printed (2026-11-30, session 385, status: proposed, Q-65)
+### PR-50 `Cache.Ok` admits a saved dead state: P20.17g's `Lazy.tryClearCache_spec` is false as printed (2026-11-30, session 385, status: accepted, A-50, option A)
 
 **What is false.** `Lazy.tryClearCache_spec` (PLAN.md P20.17g), first conjunct (`Cache.Pres`), for a cache whose `stateSaver` is `.toSave id State.dead`. `Cache.Ok.saver_ok` only asks `st.Ok dfa.nfa`, and `State.dead.Ok` holds, so such a cache is `Cache.Ok`. `clearCache` empties the tables, `initCache` maps `State.dead` to `deadId`, and then the saved state goes in with `pushState`, which does `statesToId.insert State.dead newId`: the entry `dead_mapped` asks for is overwritten.
 
@@ -4925,7 +4945,7 @@ What A changes: `Cache.Ok` in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` (on
 
 Until Q-65 is answered `tryClearCache_spec` and everything that uses a cache with a saver (P20.17g2) waits. Found by session 385 (P20.17g).
 
-### PR-51 `Cache.Ok`'s `trans_ok` admits an end-of-input successor in a byte class: P20.17i's `trans_res` and P20.17g's `nextState_spec` are not provable (2026-11-30, session 392, status: proposed, Q-66)
+### PR-51 `Cache.Ok`'s `trans_ok` admits an end-of-input successor in a byte class: P20.17i's `trans_res` and P20.17g's `nextState_spec` are not provable (2026-11-30, session 392, status: accepted, A-50, option A)
 
 **What is not provable.** `trans_res` (PLAN.md P20.17i) and, for a known table entry, `DFA.nextState_spec` (P20.17g): both conclude `NextRes` (the state of the entry is `succState` of the source on a *byte* `b'` of `b`'s class that is no quit byte). `Cache.Ok.trans_ok`'s third disjunct only asks `∃ u : Util.Alphabet.Unit, dfa.classes.getByUnit u = cls ∧ (∀ b, u = .u8 b → quitset.contains b = false) ∧ state = succState … u`. `getByUnit (.eoi s) = s.toNat` and `Unit.eoi` carries any `UInt16`, and `next` treats every `.eoi _` as the end of input (`next_eoi`), so for a byte class `cls < alphabetLen - 1` the entry may be the end-of-input successor, which in general is no byte's successor (it passes a look-ahead such as `\z`). The PLAN text of P20.17i ("`u` is a byte: the end of input's class `alphabetLen - 1` is no byte's") assumed `u = .eoi s` implies `cls = alphabetLen - 1`; `Cache.Ok` does not say it.
 
@@ -4946,7 +4966,7 @@ Until Q-65 is answered `tryClearCache_spec` and everything that uses a cache wit
 
 Until Q-66 is answered `trans_res` (P20.17i2) and `nextState_spec` (P20.17g2) wait. Found by session 392 (P20.17i).
 
-### PR-52 `compile_matchPids` (P20.17i) is stated for every compiler and HIR (2026-11-30, session 392, status: proposed, Q-67)
+### PR-52 `compile_matchPids` (P20.17i) is stated for every compiler and HIR (2026-11-30, session 392, status: accepted, A-50, option A)
 
 **What is wrong.** As PR-47 for `compile_size` and PR-48 for `compile_prefixShape`: the statement is true (every match state's pattern is one `startPattern` assigned, below `hirs.size = nfa.patternLen`), but it is printed with only `hcomp : comp.compile hirs = .ok nfa`, for every `comp : Compiler` (reverse or forward, with or without the unanchored prefix) and every `hirs` (no `WF`), and no fact of block A1 that reaches a match state's pattern is stated that generally: `compileStarts_spec` (`hwf`, `hrevc`, `hpre`), `compile_ok_decomp` (`hrev`), `compile_spec` (`hwf`, `hrev`, `hpre`; its second conjunct `patternLen = hirs.size` and its fifth `AcceptsFrom nfa … nfa.startAnchored pid s e ↔ ∃ hp : pid.asUsize < hirs.size, …`), `compileStarts_G` and `c_G` (`hwf`, `hrevc`; the `Compiler.CLeaves` predicates `SizeW` and `PatW` are proved only under them). The PLAN text of P20.17i ("`build_spec`'s third conjunct and `Builder.Accepts`") uses `build_spec`, whose hypotheses (`Closed`, `GotoEnds`, `SparseSorted`, the sizes) come from `compileStarts_spec`. Same question as Q-63 (the same binders, the same consumer).
 
@@ -4967,7 +4987,7 @@ Until Q-66 is answered `trans_res` (P20.17i2) and `nextState_spec` (P20.17g2) wa
 
 Until Q-67 is answered P20.17i3 (`compile_matchPids`) waits; `FwdNfa.hpid` is a field the loop tasks take as a hypothesis, so none of them waits. Found by session 392 (P20.17i).
 
-### PR-53 `step_nostart` (P20.17i) is false for an always-anchored NFA that is not compiled: `FwdInv.nostart` cannot be kept (2026-11-30, session 392, status: proposed, Q-68)
+### PR-53 `step_nostart` (P20.17i) is false for an always-anchored NFA that is not compiled: `FwdInv.nostart` cannot be kept (2026-11-30, session 392, status: accepted, A-50, option A)
 
 **What fails.** `step_nostart`'s first conjunct for `anch = true` (`dfa.nfa.isAlwaysStartAnchored`, `startAnchored = startUnanchored`): after a recorded match, with `j` no match state, `getCachedState c j` is not a `UStart` state. `step_nostart` takes `FwdNfa dfa` (not `hcomp`), and `FwdNfa` does not say that no state reached after a byte can equal the start state. Counterexample, by the coordinator (`.lake/p20/coord/NoStart.lean` and `.out`, run with `lake env lean`): a hand-built always-anchored NFA whose loop returns to the start state itself (0 `\A` → 1; 1 union(2, 3); 2 `a` → 4; 3 match 0; 4 `b` → 0; both starts 0) meets `FwdNfa`'s checkable fields (`nfaWfB`, `lookSummaryB`, `prefixLooksB`, `byteSummaryB`, `prefixShapeB`, one pattern, `StartsAnchored`: every path from 0 passes `\A` first). On `abab` with the real `nextState`: at k = 1, S = [4] holds `Rep` with the recorded empty match at 0, `j.isMatch = false`, and T = [0] is a `UStart` state (`uStartB` true; `Rep` at 2 holds). A compiled NFA gives every `\A` a fresh state, which is why my search finds nothing (`.lake/p20/P20.17i/Hunt.lean`, `Hunt.out`: 17 always-anchored patterns, every {a,b} haystack to length 6, 642 transitions each, 0 bad; `.lake/p20/P20.17/AdvH1.out`: 13,226 random cases, 4,725 always-anchored, 0 wrong). What the library gives and why it does not close the case: `.lake/p20/P20.17i/finding-nostart.md` (every other case of `step_nostart` is proved: `Work.lean`, kept as evidence).
 

@@ -25520,7 +25520,7 @@ index 3f1d6d2..274a274 100644
 ### P20.17d2 `[ ]` A6: `compile_prefixShape`, `compile_prefixLooks` (split from P20.17d)
 
 - Split from P20.17d in session 381 (Phase 13 rule 7). Depends on: block A1 (`compile_ok_decomp`, `compileStarts_spec`, `Builder.build_shape`, `Builder.build_spec`) and, for the module, P20.17d1 (it comes after it in `Hybrid/Dfa.lean`). The two theorems `compile_prefixShape` and `compile_prefixLooks` of P20.17d's statement block, with the hypotheses PR-48 settles, in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, after P20.17d1's section.
-- Waits for the user's answer to Q-63 (PR-48): as printed they need an invariant over every compiler function in both directions. Option A (recommended) prints them with `(hwf : ∀ h ∈ hirs.toList, h.WF) (hrevc : comp.config.getReverse = false)` after `hirs` (typechecked: `.lake/p20/P20.17d/OptA.lean`); P20.18 has both (A-49).
+- Q-63 answered (A-50: option A of PR-48). Waits until an A-50 session (PROGRESS.md session 393) changes the printed text as PR-48's option A says; that session replaces this line.
 - **How** (under option A; a route, not tried). By `comp.config.getUnanchoredPrefix`: `compile_ok_decomp` gives `compileStarts` and `build`; `compileStarts_decomp` (it takes `hpre`) names the pieces for `hpre = true` (`s0 s1 s2 pr ca anch`: the prefix `cAtLeast (Hir.dot .anyByte) false 0` or `cEmpty`, then `cAltIter (exprs.map comp.compilePattern)`, then `patch pr.end ca.start`); for `hpre = false` the same unfolding of `compileStarts` gives `cEmpty` and `startUnanchored = rm[pr.start]` with the `empty` state's goto chain ending at `ca.start`, so `build_shape`'s goto clause gives `startAnchored = startUnanchored` and `PrefixShape` holds vacuously. `PrefixShape` with the prefix: the prefix's two states are the ones `Compiler.prefix_bundle` describes (check which builder indices they have before relying on them), the states of `[s1.size, s2.size)` have all their successors in that range or in the match states' targets (a `Frag` fact of `cAltIter`/`compilePattern`, P20.13r to P20.13t3b: `Frag.closed`), so none leads to the prefix's states; `build_shape` carries this through `rm` (`rm` is one-to-one on kept states: its last clause). `PrefixLooks`: an invariant of `intoNfa`'s `while` loop (unfolded with `Lean.Loop.forIn_eq_of_monadTail`, as `loopId_inv` of P20.17d1 does): after each `startId` the set `prefixAny` holds the look of every look state reached from `startId` by epsilon moves (`seen` and the stack hold the rest), so `lookSetPrefixAny` holds those of every state eps-reachable from a start pattern; with `PrefixShape` the unanchored start's closure is `{startUnanchored}`, `startAnchored`'s closure and the loop state (a byte range: no moves), and `startAnchored` is the one start pattern or the union of the starts (`compileStarts_spec`, `cAltIter`'s shape), whose targets are `startPatterns` after `remap`.
 - Done when: the two compile with P20.17d's statements as Q-63 settles them and axiom guards; the four commands pass; then P20.17d's marker becomes `[x]`.
 
@@ -25856,9 +25856,9 @@ index 3f1d6d2..274a274 100644
 ### P20.17g2 `[ ]` A6: the cache: `Cache.Ok` holds for a new cache and is kept by every operation, and each answer is the state `next` gives (the other eight theorems of P20.17g)
 
 - Split from P20.17g in session 385 (Phase 13 rule 7). Depends on: P20.17g1 (its helpers), P20.17a to P20.17f, and the user's answers to Q-64 and Q-65.
-- Waits for the user's answer to Q-64 (PR-49): `Cache.new_ok` lacks `hsz`.
-- Waits for the user's answer to Q-65 (PR-50): `Cache.Ok` admits a saved dead state, so `tryClearCache_spec` is false as printed.
-- Also waits for the user's answer to Q-66 (PR-51): `nextState_spec` is not provable from `Cache.Ok` as defined.
+- Q-64 answered (A-50: option A of PR-49). Waits until an A-50 session (PROGRESS.md session 393) changes the printed text as PR-49's option A says; that session replaces this line.
+- Q-65 answered (A-50: option A of PR-50). Waits until an A-50 session (PROGRESS.md session 393) changes the printed text as PR-50's option A says; that session replaces this line.
+- Q-66 answered (A-50: option A of PR-51). Waits until an A-50 session (PROGRESS.md session 393) changes the printed text as PR-51's option A says; that session replaces this line.
 - **Statement**: the eight theorems of P20.17g's block, as printed there (`Cache.new_ok` and `Cache.Ok` are to be changed by the answers; the definitions are P20.17g's).
   ```lean-header
   namespace Leangrep.RegexAutomata.Hybrid
@@ -26093,7 +26093,7 @@ index 3f1d6d2..274a274 100644
 ### P20.17i2 `[ ]` A6: `trans_res` (split from P20.17i)
 
 - Split from P20.17i in session 392 (Phase 13 rule 7). Depends on: P20.17i1 (helpers), P20.17f (`byteClassesFromNfa_quit`), P20.17g's definitions (`Cache.Ok`, `Cache.IdOk`, `NextRes` of P20.17h).
-- Waits for the user's answer to Q-66 (PR-51): as `Cache.Ok` is defined, `trans_ok` admits an end-of-input successor in a byte class, so the statement is not provable.
+- Q-66 answered (A-50: option A of PR-51). Waits until an A-50 session (PROGRESS.md session 393) changes the printed text as PR-51's option A says; that session replaces this line.
 - **Statement**: `trans_res` of P20.17i's block, exactly as printed there.
   ```lean-header
   namespace Leangrep.RegexAutomata.Hybrid
@@ -26115,7 +26115,7 @@ index 3f1d6d2..274a274 100644
 ### P20.17i3 `[ ]` A6: `compile_matchPids` (split from P20.17i)
 
 - Split from P20.17i in session 392 (Phase 13 rule 7). Depends on: block A1 (P20.13p to P20.13t: `compile_spec`, `compileStarts_G`, `build_spec`).
-- Waits for the user's answer to Q-67 (PR-52): `compile_matchPids` is printed for every compiler and HIR (no `hwf`, `hrevc`, `hpre`), and no fact of block A1 reaches it that generally.
+- Q-67 answered (A-50: option A of PR-52). Waits until an A-50 session (PROGRESS.md session 393) changes the printed text as PR-52's option A says; that session replaces this line.
 - **Statement**: `compile_matchPids` of P20.17i's block, exactly as printed there (to be changed by the answer to Q-67).
   ```lean-header
   namespace Leangrep.RegexAutomata.Hybrid
@@ -26137,7 +26137,7 @@ index 3f1d6d2..274a274 100644
 ### P20.17i4 `[ ]` A6: `step_nostart` (split from P20.17i)
 
 - Split from P20.17i in session 392 (Phase 13 rule 7). Depends on: P20.17i1 (`step_rep`, helpers), P20.17c (`Rep.noprefix`, `recomp_blocks`), P20.17e (`startBuilder_spec`), P20.17k1 (`ustart_prefix`).
-- Waits for the user's answer to Q-68 (PR-53): `step_nostart` is false as printed for an always-anchored NFA that is not compiled (`FwdNfa` does not say that no state after a byte equals the start state: `.lake/p20/coord/NoStart.lean`).
+- Q-68 answered (A-50: option A of PR-53). Waits until an A-50 session (PROGRESS.md session 393) changes the printed text as PR-53's option A says; that session replaces this line.
 - **Statement**: `step_nostart` of P20.17i's block, exactly as printed there (to be changed by the answer to Q-68: under option A its first conjunct takes `anch = false →`, as in `.lake/p20/P20.17i/OptNS.lean`).
   ```lean-header
   namespace Leangrep.RegexAutomata.Hybrid
@@ -26479,7 +26479,7 @@ index 3f1d6d2..274a274 100644
 
 ### P20.17m `[ ]` A6: `fwdAfter`: a tagged state is acted on: `fwdAfter_spec`
 
-- Session 392: PR-53: `nostart` fails for an always-anchored NFA that is not compiled; waits for Q-68.
+- Session 392: PR-53: `nostart` fails for an always-anchored NFA that is not compiled. Q-68 answered (A-50: option A of PR-53): `nostart` is kept for `anch = false` only, and an always-anchored NFA has no prefilter (`FwdIn.hapre`); the A-50 session for Q-68 (PROGRESS.md session 393) adjusts this task's text.
 - Split from P20.17 in session 334. Depends on: P20.17h (`FwdMid`, `FwdLoopOk`, `FwdOut`), P20.17h's exits, P20.17k (`jump_none`, `jump_rep`, `ustart_prefix`), P20.17e (`startState_spec` through `Search.prefilterRestart`), P20.17g (`Cache.search_ok`, `startState_spec`, `Cache.Keeps`) and P20.17l (`eoiFwd_spec`: `fwdFinish`).
 - **What it says.** `fwdAfter` is the second half of `find_fwd_imp`'s loop body, on the state `sid` the transition at `k` gave and the record `mat` before it: a start state jumps to the prefilter's next candidate (or goes on), a match state records the match (the end `k`) and either stops (`earliest`) or goes on, the dead state ends the search, the quit state is an error, any other tag is the port's `unreachable` panic (the unknown ID: `FwdMid.id` excludes it); an untagged state goes on. The statement is by the measure: the loop's later positions are `FwdLoopOk` (the induction hypothesis `IH`: `fwdLoop` is right from every `k' > k`), and from `fwdAfter`'s own position the exits and the jump need the lemmas of P20.17h to P20.17l.
 - **Statement**, in `LeangrepProofs/RegexAutomata/Hybrid/Search.lean` (`Search` is `Leangrep.RegexAutomata.Hybrid.Search`; the module imports `LeangrepProofs.RegexAutomata.Hybrid.Dfa`):

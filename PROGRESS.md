@@ -21378,3 +21378,12 @@ Next: by PLAN.md's rule the coordinator picks the next unblocked `[ ]` task (P20
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17i2, P20.17i3 and P20.17i4 wait for Q-66, Q-67 and Q-68; by PLAN.md's rule the coordinator picks the next unblocked `[ ]` task (P20.17j).
+
+## Session 393: 2026-11-30: the user's answers to Q-63 to Q-68 recorded (A-50)
+
+The coordinator of the Phase 20 run put Q-63 to Q-68 (PR-48 to PR-53, written by sessions 381, 385 and 392) to the user when no task of
+the phase was left that did not wait on one. The user chose the recommended option of each: option A of PR-48 to PR-53. Recorded as
+A-50 in DECISIONS.md: Q-63 to Q-68 off the open list, PR-48 to PR-53 accepted with option A. In PLAN.md the 8 lines that said a task
+waits for one of these answers now say the question is answered and the task waits for the change of its text. Three sessions apply it
+(A-50's "How it is applied"). Markdown only: no code, test or proof changed. Stubs: none added or removed. Performance notes: none.
+Next: the A-50 sessions (Q-63, Q-64 and Q-67; then Q-65 and Q-66; then Q-68), then P20.17d2.
