@@ -8509,4 +8509,311 @@ theorem DFA.nextEoiState_spec (dfa : DFA) (sid : LazyStateID) (c : Cache) (hdfa 
 #guard_msgs in
 #print axioms DFA.nextEoiState_spec
 
+/-! ## P20.17g2f (session 416): `DFA.startState_spec`: the start state of a configuration is in the cache -/
+
+theorem runOn_adapt {ε ε' α} (f : ε → ε') (x : LazyM ε α) (c : Cache) :
+    LazyM.runOn (ExceptT.adapt f x : LazyM ε' α) c =
+      (match (x.runOn c).1 with | Except.ok a => Except.ok a | Except.error e => Except.error (f e), (x.runOn c).2) := by
+  unfold LazyM.runOn ExceptT.adapt
+  simp only [Id.run, ExceptT.run, ExceptT.mk]
+  show (Except.mapError f <$> x.run).run c = _
+  rw [StateT.run_map]
+  rcases hh : x.run.run c with ⟨r, c'⟩
+  have h1 : StateT.run x c = (r, c') := hh
+  rw [h1]
+  cases r <;> rfl
+
+/-- The cache `cacheStartOne` hands to `addBuilderState`. -/
+def csoC2 (dfa : DFA) (nfaStartId : StateID) (start : Start) (c : Cache) : Cache :=
+  { c with sparses := { c.sparses with set1 := (startBuilder dfa.nfa nfaStartId start { cap := c.stackCapacity } c.sparses.set1).2.2 },
+           stackCapacity := (startBuilder dfa.nfa nfaStartId start { cap := c.stackCapacity } c.sparses.set1).2.1.cap }
+
+theorem cso_run (dfa : DFA) (nfaStartId : StateID) (start : Start) (c : Cache) :
+    (Lazy.cacheStartOne dfa nfaStartId start).runOn c =
+      (Lazy.addBuilderState dfa (startBuilder dfa.nfa nfaStartId start { cap := c.stackCapacity } c.sparses.set1).1
+        (fun id => if dfa.config.getSpecializeStartStates then id.toStart else id)).runOn (csoC2 dfa nfaStartId start c) := by
+  unfold Lazy.cacheStartOne
+  simp only [runOn_bind, runOn_get, runOn_modify, runOn_modifyGet]
+  rfl
+
+/-- The index `setStartState` writes. -/
+def startIdx (anch : Anchored) (start : Start) : Nat :=
+  match anch with | .yes => Start.len + start.asUsize | _ => start.asUsize
+
+theorem csg_run (dfa : DFA) (anch : Anchored) (hanch : anch = .no ∨ anch = .yes) (start : Start) (c : Cache) :
+    (Lazy.cacheStartGroup dfa anch start).runOn c =
+      match (Lazy.cacheStartOne dfa (dfa.startIdOf anch) start).runOn c with
+      | (.ok j, c3) => (.ok j, { c3 with starts := c3.starts.set! (startIdx anch start) j })
+      | (.error e, c3) => (.error (.cache e), c3) := by
+  rcases hanch with rfl | rfl
+  all_goals
+    unfold Lazy.cacheStartGroup DFA.startIdOf
+    simp only [runOn_bind, runOn_pure, runOn_adapt, runOn_lift]
+    rcases hh : (Lazy.cacheStartOne dfa _ start).runOn c with ⟨r, c3⟩
+    cases r <;> rfl
+
+/-- The start table's entry `startState` reads. -/
+def ssEntry (anch : Anchored) (start : Start) (c : Cache) : LazyStateID :=
+  match anch with | .yes => c.starts[Start.len + start.asUsize]! | _ => c.starts[start.asUsize]!
+
+/-- What `startState` does once the `Start` is known. -/
+def ssCore (dfa : DFA) (anch : Anchored) (start : Start) (c : Cache) : Except StartError LazyStateID × Cache :=
+  if (!(ssEntry anch start c).isUnknown) = true then (.ok (ssEntry anch start c), c)
+  else (Lazy.cacheStartGroup dfa anch start).runOn c
+
+theorem runOn_liftExcept {ε α} (e : Except ε α) (c : Cache) : (liftM e : LazyM ε α).runOn c = (e, c) := by
+  cases e <;> rfl
+
+theorem ite_runOn {ε α} (b : Bool) (x y : LazyM ε α) (c : Cache) :
+    (if b = true then x else y).runOn c = if b = true then x.runOn c else y.runOn c := by
+  cases b <;> rfl
+
+theorem ss_run (dfa : DFA) (config : Util.Start.Config) (c : Cache)
+    (hanch : config.anchored = .no ∨ config.anchored = .yes) :
+    (dfa.startState config).runOn c =
+      match config.lookBehind with
+      | none => ssCore dfa config.anchored Start.text c
+      | some byte =>
+        if (!dfa.quitset.isEmpty && dfa.quitset.contains byte) = true then (.error (.quit byte), c)
+        else ssCore dfa config.anchored (dfa.startMap.get byte) c := by
+  have hlb : config.getLookBehind = config.lookBehind := rfl
+  have hA : config.getAnchored = config.anchored := rfl
+  rcases hanch with h | h <;>
+  · unfold DFA.startState
+    rw [hlb, hA, h]
+    cases config.lookBehind with
+    | none =>
+      simp only [runOn_bind, runOn_pure, runOn_get, DFA.getCachedStartId, runOn_liftExcept, ssCore, ssEntry, ite_runOn]
+      rfl
+    | some byte =>
+      by_cases hq : (!dfa.quitset.isEmpty && dfa.quitset.contains byte) = true
+      · simp only [hq, ite_true, runOn_bind, runOn_throw]
+      · simp only [hq, runOn_bind, runOn_pure, runOn_get, DFA.getCachedStartId, runOn_liftExcept, ssCore, ssEntry, ite_runOn]
+        rfl
+
+theorem ssEntry_eq (anch : Anchored) (start : Start) (c : Cache) : ssEntry anch start c = c.starts[startIdx anch start]! := by
+  cases anch <;> rfl
+
+theorem fromUsize_asUsize (start : Start) : Start.fromUsize start.asUsize = some start := by cases start <;> rfl
+theorem asUsize_lt (start : Start) : start.asUsize < Start.len := by cases start <;> decide
+
+theorem Cache.Ok.setStart (dfa : DFA) (c3 : Cache) (hc3 : Cache.Ok dfa c3) (anch : Anchored)
+    (hanch : anch = .no ∨ anch = .yes) (start : Start) (j : LazyStateID) (hj : Cache.IdOk dfa c3 j)
+    (hjs : dfa.getCachedState c3 j = startState0 dfa.nfa (dfa.startIdOf anch) start) :
+    Cache.Ok dfa { c3 with starts := c3.starts.set! (startIdx anch start) j } := by
+  have hlt := asUsize_lt start
+  have hsz : Start.len * 2 ≤ c3.starts.size := by
+    have := hc3.shape.2.2.2; split at this <;> omega
+  have hfu := fromUsize_asUsize start
+  have hlen : Start.len = 6 := rfl
+  refine { hc3 with shape := ?_, starts_ok := ?_ }
+  · obtain ⟨h1, h2, h3, h4⟩ := hc3.shape
+    refine ⟨h1, h2, h3, ?_⟩
+    show (c3.starts.set! _ j).size = _
+    rw [Array.size_set!]; exact h4
+  · obtain ⟨s1, s2, s3⟩ := hc3.starts_ok
+    refine ⟨?_, ?_, ?_⟩
+    · intro x hx
+      rcases set!_mem _ _ _ _ hx with rfl | h
+      · exact Or.inr (IdOk_of_states dfa c3 _ rfl _ hj)
+      · exact (s1 x h).imp_right (IdOk_of_states dfa c3 _ rfl x)
+    · intro i st hi hst
+      show (c3.starts.set! _ j)[i]! = _ ∨ dfa.getCachedState _ (c3.starts.set! _ j)[i]! = _
+      rw [getElem!_set!']
+      rcases hanch with rfl | rfl
+      · by_cases hh : startIdx .no start = i ∧ startIdx .no start < c3.starts.size
+        · rw [if_pos hh]
+          right
+          change dfa.getCachedState c3 j = _
+          rw [hjs]
+          have : i = start.asUsize := hh.1.symm
+          subst this
+          rw [hfu] at hst
+          cases hst
+          rfl
+        · rw [if_neg hh]
+          rcases s2 i st hi hst with h | h
+          · exact Or.inl h
+          · exact Or.inr h
+      · have hne : ¬ (startIdx .yes start = i ∧ startIdx .yes start < c3.starts.size) := by
+          intro hh; have := hh.1; simp only [startIdx] at this; omega
+        rw [if_neg hne]
+        rcases s2 i st hi hst with h | h
+        · exact Or.inl h
+        · exact Or.inr h
+    · intro i st hi hst
+      show (c3.starts.set! _ j)[Start.len + i]! = _ ∨ dfa.getCachedState _ (c3.starts.set! _ j)[Start.len + i]! = _
+      rw [getElem!_set!']
+      rcases hanch with rfl | rfl
+      · have hne : ¬ (startIdx .no start = Start.len + i ∧ startIdx .no start < c3.starts.size) := by
+          intro hh; have := hh.1; simp only [startIdx] at this; omega
+        rw [if_neg hne]
+        rcases s3 i st hi hst with h | h
+        · exact Or.inl h
+        · exact Or.inr h
+      · by_cases hh : startIdx .yes start = Start.len + i ∧ startIdx .yes start < c3.starts.size
+        · rw [if_pos hh]
+          right
+          change dfa.getCachedState c3 j = _
+          rw [hjs]
+          have : i = start.asUsize := by have := hh.1; simp only [startIdx] at this; omega
+          subst this
+          rw [hfu] at hst
+          cases hst
+          rfl
+        · rw [if_neg hh]
+          rcases s3 i st hi hst with h | h
+          · exact Or.inl h
+          · exact Or.inr h
+
+theorem startTagged_setStart (dfa : DFA) (c3 : Cache) (P : State → Prop) (idx : Nat) (j : LazyStateID)
+    (hK : Cache.StartTagged dfa c3 P) (hjP : j.isStart = true → P (dfa.getCachedState c3 j)) :
+    Cache.StartTagged dfa { c3 with starts := c3.starts.set! idx j } P := by
+  refine ⟨hK.1, ?_, hK.2.2.1, hK.2.2.2⟩
+  intro x hx hxs
+  rcases set!_mem _ _ _ _ hx with rfl | h
+  · exact hjP hxs
+  · exact hK.2.1 x h hxs
+
+theorem csg_spec (dfa : DFA) (anch : Anchored) (hanch : anch = .no ∨ anch = .yes) (start : Start) (c : Cache)
+    (hdfa : dfa.Wf) (hwf : dfa.nfa.WF) (hsz : dfa.nfa.states.size ≤ StateID.LIMIT) (hc : Cache.Ok dfa c) :
+    Cache.Pres dfa c ((Lazy.cacheStartGroup dfa anch start).runOn c).2 ∧
+      (∀ P : State → Prop, (dfa.config.getSpecializeStartStates = false ∨
+          ∀ st, P (startState0 dfa.nfa (dfa.startIdOf anch) st)) →
+        Cache.StartTagged dfa c P → Cache.StartTagged dfa ((Lazy.cacheStartGroup dfa anch start).runOn c).2 P) ∧
+      ∀ j, ((Lazy.cacheStartGroup dfa anch start).runOn c).1 = .ok j →
+        Cache.IdOk dfa ((Lazy.cacheStartGroup dfa anch start).runOn c).2 j ∧
+        Cache.Held dfa ((Lazy.cacheStartGroup dfa anch start).runOn c).2 j ∧
+        dfa.getCachedState ((Lazy.cacheStartGroup dfa anch start).runOn c).2 j =
+          startState0 dfa.nfa (dfa.startIdOf anch) start := by
+  have hid : (dfa.startIdOf anch).asUsize < dfa.nfa.states.size := by
+    rcases hanch with rfl | rfl
+    · exact hwf.unanchored_lt
+    · exact hwf.anchored_lt
+  obtain ⟨hset, -, hbok, -, hbeq⟩ := startBuilder_spec dfa.nfa (dfa.startIdOf anch) start { cap := c.stackCapacity }
+    c.sparses.set1 hwf hsz hc.sparses_ok.1 rfl hid
+  have hc2 : Cache.Ok dfa (csoC2 dfa (dfa.startIdOf anch) start c) := { hc with sparses_ok := ⟨hset, hc.sparses_ok.2⟩ }
+  obtain ⟨hP, hK, hT, hspec⟩ := Lazy.addBuilderState_spec dfa
+    (startBuilder dfa.nfa (dfa.startIdOf anch) start { cap := c.stackCapacity } c.sparses.set1).1
+    (fun id => if dfa.config.getSpecializeStartStates then id.toStart else id) (csoC2 dfa (dfa.startIdOf anch) start c)
+    hdfa hc2 hbok (fun j => by
+      cases dfa.config.getSpecializeStartStates
+      · exact Or.inl rfl
+      · exact Or.inr rfl)
+  rw [csg_run dfa anch hanch start c, cso_run]
+  rcases hR : (Lazy.addBuilderState dfa
+    (startBuilder dfa.nfa (dfa.startIdOf anch) start { cap := c.stackCapacity } c.sparses.set1).1
+    (fun id => if dfa.config.getSpecializeStartStates then id.toStart else id)).runOn
+      (csoC2 dfa (dfa.startIdOf anch) start c) with ⟨r, c3⟩
+  rw [hR] at hP hK hT hspec
+  have hc3 : Cache.Ok dfa c3 := hP.1
+  have hprog : c3.progress.isSome = c.progress.isSome := hP.2
+  have hSt : ∀ P : State → Prop, (dfa.config.getSpecializeStartStates = false ∨
+      ∀ st, P (startState0 dfa.nfa (dfa.startIdOf anch) st)) → Cache.StartTagged dfa c P →
+        Cache.StartTagged dfa c3 P := by
+    intro P hPd hK0
+    cases hS : dfa.config.getSpecializeStartStates
+    · exact hK (fun j => by simp [hS]) P hK0
+    · rcases hPd with h | h
+      · rw [hS] at h; cases h
+      · exact hT P (by rw [hbeq]; exact h start) hK0
+  cases r with
+  | error e => exact ⟨⟨hc3, hprog⟩, hSt, fun j hj => nomatch hj⟩
+  | ok j =>
+    obtain ⟨hI, hS4, hmap⟩ := hspec j rfl
+    have hjs : dfa.getCachedState c3 j = startState0 dfa.nfa (dfa.startIdOf anch) start := by rw [hS4, hbeq]
+    have hOk := Cache.Ok.setStart dfa c3 hc3 anch hanch start j hI hjs
+    have hidxlt : startIdx anch start < c3.starts.size := by
+      have h1 : Start.len * 2 ≤ c3.starts.size := by
+        have := hc3.shape.2.2.2; split at this <;> omega
+      have h2 := asUsize_lt start
+      have h3 : Start.len = 6 := rfl
+      rcases hanch with rfl | rfl <;> simp only [startIdx] <;> omega
+    refine ⟨⟨hOk, hprog⟩, ?_, ?_⟩
+    · intro P hPd hK0
+      have hK3 := hSt P hPd hK0
+      refine startTagged_setStart dfa c3 P _ j hK3 ?_
+      intro hjs'
+      rw [hS4]
+      exact hK3.2.2.1 _ j hmap hjs'
+    · intro j' hj'
+      obtain rfl := Except.ok.inj hj'
+      exact ⟨IdOk_of_states dfa c3 _ rfl _ hI, Or.inr (Or.inl (set!_self_mem _ _ _ hidxlt)), hjs⟩
+
+theorem unknownId_isUnknown (dfa : DFA) : dfa.unknownId.isUnknown = true := by
+  simp [DFA.unknownId]
+
+theorem startIdx_lt (dfa : DFA) (c : Cache) (hc : Cache.Ok dfa c) (anch : Anchored)
+    (hanch : anch = .no ∨ anch = .yes) (start : Start) : startIdx anch start < c.starts.size := by
+  have h1 : Start.len * 2 ≤ c.starts.size := by
+    have := hc.shape.2.2.2; split at this <;> omega
+  have h2 := asUsize_lt start
+  have h3 : Start.len = 6 := rfl
+  rcases hanch with rfl | rfl <;> simp only [startIdx] <;> omega
+
+theorem ssCore_spec (dfa : DFA) (anch : Anchored) (hanch : anch = .no ∨ anch = .yes) (start : Start) (c : Cache)
+    (hdfa : dfa.Wf) (hwf : dfa.nfa.WF) (hsz : dfa.nfa.states.size ≤ StateID.LIMIT) (hc : Cache.Ok dfa c) :
+    Cache.Pres dfa c (ssCore dfa anch start c).2 ∧
+      (∀ P : State → Prop, (dfa.config.getSpecializeStartStates = false ∨
+          ∀ st, P (startState0 dfa.nfa (dfa.startIdOf anch) st)) →
+        Cache.StartTagged dfa c P → Cache.StartTagged dfa (ssCore dfa anch start c).2 P) ∧
+      ∀ j, (ssCore dfa anch start c).1 = .ok j →
+        Cache.IdOk dfa (ssCore dfa anch start c).2 j ∧ Cache.Held dfa (ssCore dfa anch start c).2 j ∧
+        dfa.getCachedState (ssCore dfa anch start c).2 j = startState0 dfa.nfa (dfa.startIdOf anch) start := by
+  unfold ssCore
+  by_cases hk : (!(ssEntry anch start c).isUnknown) = true
+  · rw [if_pos hk]
+    refine ⟨⟨hc, rfl⟩, fun P _ h => h, ?_⟩
+    intro j hj
+    obtain rfl := Except.ok.inj hj
+    have hlt := startIdx_lt dfa c hc anch hanch start
+    have hmem : ssEntry anch start c ∈ c.starts.toList := by
+      rw [ssEntry_eq]; exact getElem!_mem' c.starts _ hlt
+    have hnu : (ssEntry anch start c) ≠ dfa.unknownId := by
+      intro h
+      rw [h, unknownId_isUnknown] at hk
+      cases hk
+    refine ⟨?_, Or.inr (Or.inl hmem), ?_⟩
+    · rcases hc.starts_ok.1 _ hmem with h | h
+      · exact absurd h hnu
+      · exact h
+    · obtain ⟨-, s2, s3⟩ := hc.starts_ok
+      rcases hanch with rfl | rfl
+      · rcases s2 start.asUsize start (asUsize_lt start) (fromUsize_asUsize start) with h | h
+        · exact absurd h hnu
+        · exact h
+      · rcases s3 start.asUsize start (asUsize_lt start) (fromUsize_asUsize start) with h | h
+        · exact absurd h hnu
+        · exact h
+  · rw [if_neg hk]
+    exact csg_spec dfa anch hanch start c hdfa hwf hsz hc
+
+theorem DFA.startState_spec (dfa : DFA) (config : Util.Start.Config) (c : Cache) (hdfa : dfa.Wf)
+    (hwf : dfa.nfa.WF) (hsz : dfa.nfa.states.size ≤ StateID.LIMIT) (hc : Cache.Ok dfa c)
+    (hanch : config.anchored = .no ∨ config.anchored = .yes) :
+    Cache.Pres dfa c ((dfa.startState config).runOn c).2 ∧
+      (∀ P : State → Prop, (dfa.config.getSpecializeStartStates = false ∨
+          ∀ st, P (startState0 dfa.nfa (dfa.startIdOf config.anchored) st)) →
+        Cache.StartTagged dfa c P → Cache.StartTagged dfa ((dfa.startState config).runOn c).2 P) ∧
+      ∀ j, ((dfa.startState config).runOn c).1 = .ok j →
+        Cache.IdOk dfa ((dfa.startState config).runOn c).2 j ∧
+        Cache.Held dfa ((dfa.startState config).runOn c).2 j ∧
+        dfa.getCachedState ((dfa.startState config).runOn c).2 j =
+          startState0 dfa.nfa (dfa.startIdOf config.anchored) (startOfLB dfa.nfa config.lookBehind) := by
+  rw [ss_run dfa config c hanch]
+  cases hlb : config.lookBehind with
+  | none => exact ssCore_spec dfa config.anchored hanch Start.text c hdfa hwf hsz hc
+  | some byte =>
+    dsimp only
+    by_cases hq : (!dfa.quitset.isEmpty && dfa.quitset.contains byte) = true
+    · rw [if_pos hq]
+      exact ⟨⟨hc, rfl⟩, fun P _ h => h, fun j hj => nomatch hj⟩
+    · rw [if_neg hq]
+      rw [hdfa.2.1]
+      exact ssCore_spec dfa config.anchored hanch _ c hdfa hwf hsz hc
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.DFA.startState_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms DFA.startState_spec
+
 end Leangrep.RegexAutomata.Hybrid

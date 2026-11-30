@@ -25885,7 +25885,9 @@ index 3f1d6d2..274a274 100644
 - Done when: `rep_equiv` compiles with the printed statement and an axiom guard; the four commands pass; then P20.17f's marker becomes `[x]`.
 - Session 353: `noprefix` added to the proof (one field, A-48).
 
-### P20.17g `[~]` A6: the cache: `Cache.Ok` holds for a new cache and is kept by every operation, and each answer is the state `next` gives
+### P20.17g `[x]` A6: the cache: `Cache.Ok` holds for a new cache and is kept by every operation, and each answer is the state `next` gives
+
+- Session 416: done (with P20.17g2f).
 
 - Split from P20.17 in session 310 (its item 3). Depends on: P20.17a, P20.17b and P20.17c (`State.Ok`, `next_rep`'s pieces), P20.17e (`startBuilder_spec`, `startState0`) and P20.17f (`succState`, `next_scratch`, `next_eoi`, `next_ok`, `byteClassesFromNfa_quit`, `buildFromNfa_quit`). Takes `NFA.WF`, the state-count bound and the compiler's facts as hypotheses. **None of the statements below depends on the answer to Q-52** (PR-37: `Cache.Ok` holds after an anchored search too, `Adv17e.lean`; the meaning of a start tag is the loop task's predicate `P` in `Cache.StartTagged`). May be split in two if one session is not enough (Phase 13 rule 7): `P20.17g1` (`buildFromNfa_wf`, `Cache.new_ok`, `tryClearCache_spec`, `addBuilderState_spec`, `Cache.search_ok`) and `P20.17g2` (`cacheNextState_spec`, `nextState_spec`, `nextEoiState_spec`, `startState_spec`).
 - Session 353: Q-57 answered by A-48 (PR-42 option A): `trans_ok`'s third disjunct says the entry is not the quit ID; `nextState_spec` stands as printed.
@@ -26017,7 +26019,9 @@ index 3f1d6d2..274a274 100644
 - Done when: `buildFromNfa_wf` compiles with the printed statement and an axiom guard; the four commands pass.
 - Session 385: done.
 
-### P20.17g2 `[~]` A6: the cache: `Cache.Ok` holds for a new cache and is kept by every operation, and each answer is the state `next` gives (the other eight theorems of P20.17g)
+### P20.17g2 `[x]` A6: the cache: `Cache.Ok` holds for a new cache and is kept by every operation, and each answer is the state `next` gives (the other eight theorems of P20.17g)
+
+- Session 416: done (with P20.17g2f).
 
 - Split from P20.17g in session 385 (Phase 13 rule 7). Depends on: P20.17g1 (its helpers), P20.17a to P20.17f, and the user's answers to Q-64 and Q-65.
 - Session 394: Q-64 answered by A-50 (PR-49 option A): `Cache.new_ok` takes `hsz`.
@@ -26497,7 +26501,9 @@ index 3f1d6d2..274a274 100644
 - **Run first**: `lake test -- regex-spec`: `DFA.nextState_spec` (30,581 checks, floor 29,000: at every position: `Pres`, `Keeps`, the ID, quit and non-quit answers, the class's byte `b'`), `DFA.nextEoiState_spec` (14,702 checks, floor 13,900: from the state the walk ended in) (`regex-spec: 187 passed, 0 failed, 0 skipped` in session 403).
 - Done when: `DFA.nextState_spec` and `DFA.nextEoiState_spec` compile with the printed statements (up to `:= by`) and an axiom guard each; `verify-printed.py PLAN.md P20.17g2e` ok; the four commands pass.
 
-### P20.17g2f `[ ]` A6: `DFA.startState_spec`: the start state of a configuration is in the cache (split from P20.17g2)
+### P20.17g2f `[x]` A6: `DFA.startState_spec`: the start state of a configuration is in the cache (split from P20.17g2)
+
+- Session 416: done.
 
 - Split from P20.17g2 in session 403 (Phase 13 rule 7). Depends on: P20.17g2c2 (`Lazy.addBuilderState_spec`), P20.17g2b1, P20.17e (`startBuilder_spec`, `startBuilder_universal`, `start_look`, `startState0`, `startOfLB`), P20.17g1 (`DFA.Wf`: `startMap`, the quit set), the user's answer to Q-69.
 - Session 405: Q-69 answered by A-51 (PR-54 option A): `Cache.Ok`'s unknown entries are `dfa.unknownId` and it has `pad`; this piece no longer waits.
