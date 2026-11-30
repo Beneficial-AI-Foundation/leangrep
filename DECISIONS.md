@@ -2531,6 +2531,24 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   printed blocks of PLAN.md P20.17m and P20.17n, and a session line in each of P20.17m, P20.17n and P20.17o (which passes its `hno` to
   `fwd_spec`). `FwdLoopOk`, `FwdInv`, `FwdMid` and the port do not change; no proved theorem changes. Open questions unchanged;
   numbering continues from Q-71.
+- **A-56 (Q-71; PR-58; PLAN.md P20.17h, P20.17m, P20.17n, P20.17o; 2026-11-30, the coordinator of the Phase 20 run, in the dedicated
+  worktree `phase20`).** The user's review of 2026-11-30 (PLAN.md "Phase 20 review findings", the P20.17m–n item) found `FwdLoopOk`
+  false at the dead ID on a quit byte; session 424 wrote PR-58 and Q-71 (and found the same hole in `FwdMid` at the exits that stop before
+  the byte at `k + 1`). The coordinator reran its evidence (identical outputs; `DfaA.lean` exit 0) and put Q-71 to the user, who chose
+  "A: dead + exits fields (Recommended)".
+  - **The answer.** PR-58's option A, as it prints it (`.lake/p20/P20.17m/DfaA.lean`): `FwdInv` gets the last field `dead`
+    (`input.Valid ∧ input.anchored = .no → sid = dfa.deadId → FwdPost dfa.nfa input mat`); `FwdMid.rep` takes `sid ≠ dfa.deadId →` after
+    `sid.isQuit = false →`; `FwdMid` gets the last field `exits` (the claims of the dead exit, the `earliest` match exit, the start-tagged
+    exit whose prefilter finds no candidate, and the jump to a candidate); `scanFwd_aux` builds `dead` (three lines). No printed
+    statement changes its text; the nine lemmas of PR-58's table (`step_dead_post`, `step_match_some`, `step_start_none`,
+    `step_start_jump`, `start_dead_post`, `entry_jump_rep`, `jump_rep_univ`, `eoiFwd_dead`, `eoiFwd_spec_tagged`) become printed
+    statements of P20.17n's and P20.17o's subtasks. Nothing in the port changes.
+  - **How it is applied.** A fresh worker checked by the coordinator, as sessions 395, 405 and 413: the two definitions and
+    `scanFwd_aux` in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, `loopTrace`'s decidable `FwdInv`/`FwdMid` and a regression check
+    (the review's example must be excluded) in `Tests/RegexSpec.lean`, the definitions' text in PLAN.md P20.17h, the nine statements as
+    subtasks of P20.17n and P20.17o with their checks, and the "waits Q-71" lines replaced by session lines.
+  - Statuses: Q-71 answered here and off the list. PR-58 "accepted (A-56), option A". Open questions: Q-19, Q-42 and Q-43; numbering
+    continues from Q-72.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -3298,19 +3316,10 @@ the answer.` Numbering continues from Q-72.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
-- **Q-71 (PR-58; PLAN.md P20.17m to P20.17o).** The loop contract `FwdLoopOk` is false as printed, so `fwdLoop_spec` and `fwd_spec`
-  (P20.17n) cannot be proved: `FwdInv` admits the dead ID with any record when the byte at `k` is a quit byte (the review's finding), and
-  `FwdMid` gives no evidence at the three exits of `fwdAfter` that stop before they read the byte at `k + 1` (the dead ID, a match ID under
-  `earliest`, a start-tagged ID whose prefilter finds nothing) or for the jump over that byte, which real searches reach with the right answer. Should `FwdInv` get a field
-  `dead` and `FwdMid` a field `exits` and a guard on `rep` (PR-58 option A, recommended: no printed statement changes its text, one proved
-  theorem, `scanFwd_aux`, gets three lines; nine lemmas are added to P20.17n and P20.17o, the largest being `step_start_none`), or
-  `FwdInv.id` lose the dead ID and the dead start state be handled by `findFwdImp_spec` (option B: the same lemmas and two proved
-  theorems edited), or the contract be restricted to reachable loop entries (option C, the review's second suggestion: the same lemmas and
-  an inductive predicate)? P20.17m, P20.17n, P20.17o and P20.18 wait; the cache-only lemma (PR-57's note) does not.
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
-Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-45 and Q-46 as A-46 (their text is this file at commit `e780601`); Q-47 to Q-53 as A-47 (their text is this file at commit `c837517`); Q-54 to Q-61 as A-48 (their text is this file at commit `aeb44c4`); Q-62 as A-49 (its text is PR-47's); Q-63 to Q-68 as A-50 (their text is this file at commit `faa7396`); Q-69 as A-51 (its text is PR-54's); Q-70 as A-52 (its text is PR-55's); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
+Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-45 and Q-46 as A-46 (their text is this file at commit `e780601`); Q-47 to Q-53 as A-47 (their text is this file at commit `c837517`); Q-54 to Q-61 as A-48 (their text is this file at commit `aeb44c4`); Q-62 as A-49 (its text is PR-47's); Q-63 to Q-68 as A-50 (their text is this file at commit `faa7396`); Q-69 as A-51 (its text is PR-54's); Q-70 as A-52 (its text is PR-55's); Q-71 as A-56 (its text is PR-58's); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
 their text is this file at commit `7f4ce99`, and PR-21, PR-22, PR-23, PR-26 and PR-27 hold the measurements behind five of them.)
 
 ### Proposals
@@ -5221,7 +5230,7 @@ already limited `Inv` to unanchored searches: `findFwdImp_spec`, `trySearchFwd_i
 
 Found by the coordinator of the Phase 20 run before dispatching P20.17m (session 423).
 
-### PR-58 The loop contract admits the dead ID at a quit byte, and `FwdMid` has no evidence at the exits that stop before reading the next byte (2026-11-30, session 424, status: proposed, Q-71)
+### PR-58 The loop contract admits the dead ID at a quit byte, and `FwdMid` has no evidence at the exits that stop before reading the next byte (2026-11-30, session 424, status: accepted, A-56, option A)
 
 **What is false.** (1) `FwdLoopOk dfa input anch pre earliest univ k` for every `k ≤ input.end` with `k < input.haystack.size` and a quit byte at `k`, when the input has a match: so `fwdLoop_spec` (its `IH` is vacuous at `k = input.end`) and `fwd_spec` as PLAN.md P20.17n prints them. This is the user's review finding (PLAN.md "Phase 20 review findings (2026-11-30)", the P20.17m–n item), which says the example is at the end of the span; the same holds at every `k` before it. (2) The review's second target, `fwdAfter_spec` (P20.17m), is **not refuted** by the same facts, and its planned proof cannot be carried out at reachable states: see "`FwdMid`" below.
 

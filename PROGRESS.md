@@ -21968,3 +21968,13 @@ the review's finding (PLAN.md "Phase 20 review findings", P20.17m–n) changes d
 
 Next: Q-71 waits for the user's answer. Meanwhile the cache-only lemma of P20.17m's session 423 line (`FwdOut` for every unanchored input from
 a weak invariant; independent of the repair) can be proved.
+
+## Session 425: 2026-11-30: the user's answer to Q-71 recorded (A-56)
+
+The coordinator of the Phase 20 run reran session 424's evidence (`MidDead`, `Contract`, `Contract2`, `Fields`, `DfaA`: identical
+outputs, `DfaA.lean` exit 0, 178 warnings of which 16 `sorry`, no error) and put Q-71 (PR-58) to the user, who chose option A: `FwdInv`
+gets the field `dead`, `FwdMid.rep` excludes the dead ID and `FwdMid` gets the field `exits`. Recorded as A-56 in DECISIONS.md: Q-71 off
+the open list, PR-58 accepted with option A. PLAN.md's "waits Q-71" lines (session 424) stay until the session that applies A-56
+replaces them. Markdown only: no code, test or proof changed. Stubs: none added or removed. Performance notes: none.
+Next: the A-56 session (definitions, `scanFwd_aux`, `loopTrace`'s invariants and the regression check, the nine statements as subtasks),
+then P20.17m.
