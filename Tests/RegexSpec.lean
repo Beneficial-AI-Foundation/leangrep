@@ -3195,8 +3195,51 @@ def hapreFloor : Nat := 89
 def loopNames : Array String := #["rep_post_dead", "rep_post_some", "nextState_dead", "trans_res", "step_rep",
   "step_nostart", "compile_matchPids", "scanFwd_spec", "prefilter_find_le", "ustart_fresh", "jump_none",
   "jump_rep", "final_flag", "eoiFwd_spec", "fwdAfter_spec", "fwdLoop_spec", "fwd_spec", "fwdOut_new",
-  "findFwdImp_spec", "trySearchFwd_inv", "ustart_prefix"]
-def loopFloors : Array Nat := #[2009, 2868, 1495, 3198, 4275, 4275, 1501, 2177, 193, 287, 169, 104, 5684, 1281, 5323, 6807, 2990, 1501, 4503, 4503, 2240]
+  "findFwdImp_spec", "trySearchFwd_inv", "ustart_prefix", "fwdLoop_spec/dead", "FwdInv.dead/review"]
+def loopFloors : Array Nat := #[2009, 2868, 1495, 3198, 4275, 4275, 1501, 2177, 193, 287, 169, 104, 5684, 1281, 5323, 6807, 2990, 1501, 4503, 4503, 2240, 1255, 2]
+
+/-- `FwdInv` without its field `dead`, in decidable form, at `(sid, k, mat)` of the cache `cache` (`repE` is `repB`'s answer, or
+`""` at a quit byte; `full`: also `outB`, which `loopTrace` asks at every other position). -/
+def invCoreB (dfa : Hybrid.DFA) (anch : Bool) (cache : Hybrid.Cache) (sid : Hybrid.LazyStateID) (mat : Option HalfMatch)
+    (repE : String) (full : Bool) : Bool :=
+  let S := stOf dfa cache sid
+  repE == "" && idOkB dfa cache sid &&
+    (decide (3 ≤ sid.asUsizeUntagged / dfa.stride) || sid == dfa.deadId) &&
+    (!mat.isSome || !uStartB dfa S) && cache.progress.isSome && (!full || outB dfa cache) &&
+    (anch || !mat.isSome || !(S.iterNfaStateIds.toList.contains (prefixStateT dfa.nfa)))
+
+/-- `FwdInv`'s field `dead` (A-56, PR-58): the dead ID means `mat` is already the answer. -/
+def invDeadB (dfa : Hybrid.DFA) (input : Input) (ms : Array (Nat × Nat × Nat)) (sid : Hybrid.LazyStateID)
+    (mat : Option HalfMatch) : Bool :=
+  sid != dfa.deadId || postB input ms mat
+
+/-- `FwdInv` in decidable form (`invCoreB` and `dead`). -/
+def invOkB (dfa : Hybrid.DFA) (input : Input) (ms : Array (Nat × Nat × Nat)) (anch : Bool) (cache : Hybrid.Cache)
+    (sid : Hybrid.LazyStateID) (mat : Option HalfMatch) (repE : String) (full : Bool) : Bool :=
+  invCoreB dfa anch cache sid mat repE full && invDeadB dfa input ms sid mat
+
+/-- `fwdLoop_spec/dead` (A-56, PR-58): the regression check for the review's finding. At every position of the span whose
+byte is a quit byte (`input.end` included, when the byte after the span is one), the real `fwdLoop` from the dead ID, with
+`mat = none` and with a match recorded, with and without `earliest`, on `cache` (the walk's): when the decidable `FwdInv` holds
+(with `dead`, for that input), the cache must be `FwdOut` and the answer `ok m` with `postB`. The review's example makes `FwdInv` false for both records, so a state counts
+only if its record is already the answer. -/
+def deadChecks (dfa : Hybrid.DFA) (ms : Array (Nat × Nat × Nat)) (input : Input) (cache : Hybrid.Cache)
+    (tl : Array Tally) (what : String) : Array Tally := Id.run do
+  let mut tl := tl
+  let hay := input.haystack
+  let anch := dfa.nfa.isAlwaysStartAnchored
+  let univ := dfa.nfa.lookSetPrefixAny.isEmpty
+  for k in [input.start:input.end + 1] do
+    if !(decide (k < hay.size) && dfa.quitset.contains hay[k]!) then continue
+    for early in [false, true] do
+      let inp := input.setEarliest early
+      for mat in [none, some (HalfMatch.new PatternID.ZERO 0)] do
+        if !invOkB dfa inp ms anch cache dfa.deadId mat "" true then continue
+        let (rl, cl) := (Hybrid.Search.fwdLoop dfa inp dfa.config.getPrefilter early univ k dfa.deadId mat).runOn cache
+        tl := tl.modify 21 (·.add (outB dfa cl && (match rl with
+          | .ok m => postB inp ms m
+          | .error _ => false)) s!"{what} k={k} early={early} mat={repr mat.isSome}")
+  return tl
 
 /-- The thread list of a state at `k`, each with its smallest start (as `repB` builds it). -/
 def thOf (g : PGhost) (S : DSt) (k : Nat) : List (StateID × Nat) :=
@@ -3213,9 +3256,13 @@ def jumpChecks (dfa : Hybrid.DFA) (g : PGhost) (ms : Array (Nat × Nat × Nat)) 
   let input := g.input
   let hay := input.haystack
   let anch := nfa.isAlwaysStartAnchored
-  if repB g anch k S none none != "" then return tl
-  let th := thOf g S k
-  tl := tl.modify 9 (·.add (th.all fun t => g.path k t.1 k) s!"{what} k={k}")
+  -- A-56, PR-58: the byte at `k` may be a quit byte (`Rep` then says nothing at `k`), and the candidate is checked all the same
+  let quitAt := decide (k < hay.size) && dfa.quitset.contains hay[k]!
+  let repOk := repB g anch k S none none == ""
+  if !repOk && !quitAt then return tl
+  if repOk then
+    let th := thOf g S k
+    tl := tl.modify 9 (·.add (th.all fun t => g.path k t.1 k) s!"{what} k={k}")
   match pre.find hay ⟨p0, input.end⟩ with
   | none => tl := tl.modify 10 (·.add (postB input ms none) s!"{what} p0={p0} k={k}")
   | some span =>
@@ -3288,10 +3335,7 @@ def loopTrace (dfa : Hybrid.DFA) (ms : Array (Nat × Nat × Nat)) (input : Input
     let quitHere := decide (k < hay.size) && dfa.quitset.contains hay[k]!
     let heavy := (k - input.start) % 2 == 0
     let repE := if quitHere then "" else repB g anch k S mat rs
-    let invOk := repE == "" && idOkB dfa cache sid &&
-      (decide (3 ≤ sid.asUsizeUntagged / dfa.stride) || sid == dfa.deadId) &&
-      (!mat.isSome || !uStartB dfa S) && cache.progress.isSome && (!heavy || outB dfa cache) &&
-      (anch || !mat.isSome || !(S.iterNfaStateIds.toList.contains (prefixStateT nfa)))
+    let invOk := invOkB dfa input ms anch cache sid mat repE heavy
     if !invOk then
       tl := tl.modify 4 (·.add false s!"{what} k={k} the invariant is not met: {repE}")
       fin := true; continue
@@ -3357,13 +3401,21 @@ def loopTrace (dfa : Hybrid.DFA) (ms : Array (Nat × Nat × Nat)) (input : Input
       rs' := ((thOf g S k).find? fun t => isMatchSt nfa t.1).map (·.2)
     let S' := stOf dfa c1 j
     let q1 := decide (k + 1 < hay.size) && dfa.quitset.contains hay[k + 1]!
-    let repE' := if quitHere || q1 || j.isQuit then "" else repB g anch (k + 1) S' mat' rs'
+    -- `FwdMid.rep` skips the dead ID (A-56, PR-58)
+    let repE' := if quitHere || q1 || j.isQuit || j == dfa.deadId then "" else repB g anch (k + 1) S' mat' rs'
     if !quitHere && !q1 then
       tl := tl.modify 4 (·.add (nr && repE' == "") s!"{what} k={k} {repE'}")
       tl := tl.modify 5 (·.add ((!(j.isMatch || mat.isSome) || !uStartB dfa S') &&
         (anch || !(j.isMatch || mat.isSome) || !(S'.iterNfaStateIds.toList.contains (prefixStateT nfa)))) s!"{what} k={k}")
     -- fwdAfter_spec: the real `fwdAfter` from the state the transition gave
-    let midOk := nr && idOkB dfa c1 j && !j.isUnknown && repE' == "" &&
+    -- `FwdMid.exits` (A-56, PR-58) before the jump's, which `jumpChecks` checks: the dead exit, the `earliest` match exit and
+    -- the start-tagged exit whose prefilter finds no candidate (a prefilter that meets `PrefilterSkips`)
+    let exitsOk := j.isQuit ||
+      ((j != dfa.deadId || postB input ms mat) && (!j.isMatch || !ms.isEmpty) &&
+       (anch || !j.isStart || mat.isSome || !skOk || (match pre with
+         | some p => (p.find hay ⟨k, input.end⟩).isSome
+         | none => true) || postB input ms none))
+    let midOk := nr && idOkB dfa c1 j && !j.isUnknown && repE' == "" && exitsOk &&
       (decide (3 ≤ j.asUsizeUntagged / dfa.stride) || j == dfa.deadId || j == dfa.quitId) &&
       (!(j.isMatch || mat.isSome) || j.isQuit || !uStartB dfa S') && (!heavy || outB dfa c1) &&
       (anch || !(j.isMatch || mat.isSome) || j.isQuit || !(S'.iterNfaStateIds.toList.contains (prefixStateT nfa)))
@@ -3382,7 +3434,31 @@ def loopTrace (dfa : Hybrid.DFA) (ms : Array (Nat × Nat × Nat)) (input : Input
     if j.isQuit then fin := true; continue
     mat := mat'; rs := rs'
     cache := c1; sid := j; k := k + 1
-  return tl
+  return deadChecks dfa ms input cache tl what
+
+/-- The byte-set prefilter that finds the bytes of `bs`. -/
+def bytePre (bs : List UInt8) : Util.Prefilter :=
+  { pre := .byteSet (ByteArray.mk ((List.range 256).map fun i =>
+      if bs.contains i.toUInt8 then (1 : UInt8) else 0).toArray), isFast := true, maxNeedleLen := 1 }
+
+/-- The lazy DFA of `pat` under `cfg` (no UTF-8 mode) and its HIR, for the spec's matches. -/
+def loopBuild (pat : String) (cfg : Hybrid.Config) : Option (Hybrid.DFA × Array Hir) := Id.run do
+  let .ok dfa := ((Hybrid.Builder.new.configure cfg).syntax { utf8 := false }
+      |>.thompson' { utf8 := some false }).buildMany #[pat] | return none
+  let b := Meta.Regex.builder |>.configure { matchKind := .leftmostFirst, utf8Empty := false, hybrid := true }
+    |>.syntax { utf8 := false }
+  let hirsE : Except String (Array Hir) := #[pat].mapM fun p => do
+    let ast ← (RegexSyntax.Ast.parse b.ast p).mapError (fun _ => "parse")
+    (b.hir.build.translate p ast).mapError (fun _ => "translate")
+  match hirsE with
+  | .ok hirs => return some (dfa, hirs)
+  | .error _ => return none
+
+/-- `loopTrace` of one pattern, configuration and input. -/
+def loopCase (pat : String) (cfg : Hybrid.Config) (input : Input) (tl : Array Tally) (what : String) : Array Tally :=
+  match loopBuild pat cfg with
+  | some (dfa, hirs) => loopTrace dfa (specMatches {} hirs input) input tl what
+  | none => tl
 
 /-- Random cases: a pattern (half of them behind `\A`), a haystack and a byte-set prefilter, with every start state
 tagged (`specializeStartStates`), so that the prefilter's jump is taken. -/
@@ -3397,20 +3473,60 @@ def loopRandom (n : Nat) (tl : Array Tally) : Array Tally := Id.run do
     st := st4
     let pat := if a == 0 then "\\A(?:" ++ pat0 ++ ")" else pat0
     let bs := [97, 98, 10, 32, 95, 0xC3].zip (List.range 6) |>.filter (fun (_, i) => (m / (2 ^ i)) % 2 == 1) |>.map (·.1)
-    let pf : Util.Prefilter := { pre := .byteSet (ByteArray.mk ((List.range 256).map fun i =>
-      if bs.contains i.toUInt8 then (1 : UInt8) else 0).toArray), isFast := true, maxNeedleLen := 1 }
-    let cfg : Hybrid.Config := { pre := some (some pf), specializeStartStates := some true }
-    let .ok dfa := ((Hybrid.Builder.new.configure cfg).syntax { utf8 := false }
-        |>.thompson' { utf8 := some false }).buildMany #[pat] | continue
-    let b := Meta.Regex.builder |>.configure { matchKind := .leftmostFirst, utf8Empty := false, hybrid := true }
-      |>.syntax { utf8 := false }
-    let hirsE : Except String (Array Hir) := #[pat].mapM fun p => do
-      let ast ← (RegexSyntax.Ast.parse b.ast p).mapError (fun _ => "parse")
-      (b.hir.build.translate p ast).mapError (fun _ => "translate")
-    let .ok hirs := hirsE | continue
-    let input := Input.new h
-    let ms := specMatches {} hirs input
-    tl := loopTrace dfa ms input tl s!"random {repr pat} {repr h.toList} pre={bs}"
+    let cfg : Hybrid.Config := { pre := some (some (bytePre bs)), specializeStartStates := some true }
+    tl := loopCase pat cfg (Input.new h) tl s!"random {repr pat} {repr h.toList} pre={bs}"
+  return tl
+
+/-- A-56 (PR-58): random cases with quit bytes. The pattern is `(?:pat)|\bz`, so that the DFA has a Unicode word look and quits
+on every byte from 0x80 (the corpus and `loopRandom` have quit bytes nowhere else); haystack and prefilter as `loopRandom`'s. -/
+def loopRandomQ (n : Nat) (tl : Array Tally) : Array Tally := Id.run do
+  let mut tl := tl
+  let mut st := 54321
+  for _ in [0:n] do
+    let (st1, pat0) := genPat st 3
+    let (st2, h) := genHay st1
+    let (st3, m) := rnd st2 64
+    st := st3
+    let pat := s!"(?:{pat0})|\\bz"
+    let bs := [97, 98, 10, 32, 95, 0xC3].zip (List.range 6) |>.filter (fun (_, i) => (m / (2 ^ i)) % 2 == 1) |>.map (·.1)
+    let cfg : Hybrid.Config := { unicodeWordBoundary := some true, pre := some (some (bytePre bs)), specializeStartStates := some true }
+    tl := loopCase pat cfg (Input.new h) tl s!"randomQ {repr pat} {repr h.toList} pre={bs}"
+  return tl
+
+/-- A-56 (PR-58): the seeds of `Contract.out` (session 424), each on the whole haystack, without its last byte and without
+its first, with and without `earliest`: `a|\bz` on `61 78 79 C3`, on `61 78 C3` (the `earliest` match exit) and on `61 C3` (the
+review's example); `\bzz` with the byte-set prefilter `z` on `78 7A 79 C3` (the start-tagged exit), on `78 7A 79 C3 20 7A 7A`
+(`jump-loop`) and on `C3 20 7A 7A` (`jump-entry`); `zz\b` on `20 C3 A9 7A 7A` (`jump-univ`). -/
+def loopQuitCases (tl : Array Tally) : Array Tally := Id.run do
+  let mut tl := tl
+  let cfgU : Hybrid.Config := { unicodeWordBoundary := some true }
+  let cfgP : Hybrid.Config := { unicodeWordBoundary := some true, pre := some (some (bytePre [0x7A])), specializeStartStates := some true }
+  let seeds : List (String × Hybrid.Config × List UInt8) := [
+    ("a|\\bz", cfgU, [0x61, 0x78, 0x79, 0xC3]), ("a|\\bz", cfgU, [0x61, 0x78, 0xC3]), ("a|\\bz", cfgU, [0x61, 0xC3]),
+    ("\\bzz", cfgP, [0x78, 0x7A, 0x79, 0xC3]), ("\\bzz", cfgP, [0x78, 0x7A, 0x79, 0xC3, 0x20, 0x7A, 0x7A]),
+    ("\\bzz", cfgP, [0xC3, 0x20, 0x7A, 0x7A]), ("zz\\b", cfgP, [0x20, 0xC3, 0xA9, 0x7A, 0x7A])]
+  for (pat, cfg, bs) in seeds do
+    let n := bs.length
+    for (s, e) in [(0, n), (0, n - 1), (1, n)] do
+      for early in [false, true] do
+        let input := ((Input.new ⟨bs.toArray⟩).setSpan ⟨s, e⟩).setEarliest early
+        tl := loopCase pat cfg input tl s!"quit {repr pat} {repr bs} [{s},{e}) early={early}"
+  return tl
+
+/-- `FwdInv.dead/review` (A-56, PR-58): the user's review example, `a|\bz` on `61 C3`, span `[0,1)`, a new cache after
+`searchStart 0`: the dead ID at `k = 1` (a quit byte) with `mat = none`, and with a wrong record, meets everything of `FwdInv`
+but `dead`, so the decidable `FwdInv` must be false for both (two cases). -/
+def deadReview (tl : Array Tally) : Array Tally := Id.run do
+  let some (dfa, hirs) := loopBuild "a|\\bz" { unicodeWordBoundary := some true }
+    | return tl.modify 22 (·.add false "build")
+  let input := (Input.new ⟨#[0x61, 0xC3]⟩).setSpan ⟨0, 1⟩
+  let ms := specMatches {} hirs input
+  let cache := ((Hybrid.Cache.searchStart 0).run (Hybrid.Cache.new dfa)).2
+  let anch := dfa.nfa.isAlwaysStartAnchored
+  let mut tl := tl
+  for mat in [none, some (HalfMatch.new PatternID.ZERO 0)] do
+    tl := tl.modify 22 (·.add (invCoreB dfa anch cache dfa.deadId mat "" true &&
+      !invOkB dfa input ms anch cache dfa.deadId mat "" true) s!"mat={repr mat.isSome}")
   return tl
 
 /-- The checks of P20.17h to P20.17o. -/
@@ -3434,6 +3550,9 @@ def loopTests (tests : Array RegexTest) : TestM Unit := do
     for inp in [input0, { input0 with haystackStart := input0.start }] do
       tl := loopTrace h.forward (specMatches lm hirs inp) inp tl s!"{t.fullName} {repr t.regexes} hs={inp.haystackStart}"
   tl := loopRandom 120 tl
+  tl := loopQuitCases tl
+  tl := loopRandomQ 80 tl
+  tl := deadReview tl
   for i in [0:loopNames.size] do
     report loopNames[i]! (tl[i]?.getD {}) (loopFloors[i]?.getD 0)
 

@@ -165,7 +165,7 @@ start state (`tags`); a start-tagged `sid` is an ID the cache holds (`held`: `Ca
 state can be empty). For a valid unanchored input (only then does `Rep` mean anything): unless the byte at `k` is a
 quit byte (the next transition then errors) the state is `Rep` at `k`; and after a match the state is no start
 state (`nostart`, for `anch = false` only: session 396, A-50, PR-53 option A; an always-anchored NFA has no prefilter, `FwdIn.hapre`), and, with an unanchored prefix, does not hold the prefix's loop state (the match drops it; a start state holds it: the
-jump to the prefilter's next candidate is never taken then, PR-37). -/
+jump to the prefilter's next candidate is never taken then, PR-37); and the dead ID means `mat` is already the answer (`dead`, A-56, PR-58). -/
 structure FwdInv (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid : LazyStateID) (k : Nat)
     (mat : Option HalfMatch) : Prop where
   cache : Cache.Ok dfa c
@@ -180,12 +180,15 @@ structure FwdInv (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid : La
     ¬ dfa.UStart (dfa.getCachedState c sid)
   noprefix : input.Valid ∧ input.anchored = .no → anch = false → mat.isSome = true →
     dfa.nfa.prefixState ∉ (dfa.getCachedState c sid).decode.ids
+  /-- The dead ID ends the search with `mat` (its row loops on every byte, a quit byte included, so `rep`'s quit guard does not
+  stop the search there): `mat` is already the answer (PR-58, Q-71). -/
+  dead : input.Valid ∧ input.anchored = .no → sid = dfa.deadId → FwdPost dfa.nfa input mat
 
 /-- The state of the loop between the transition at `k` and `fwdAfter`'s action on its tag: `sid` is what the
 transition gave (an ID of the cache that is not unknown, and, when start-tagged, one the cache holds: `held`, A-52,
 PR-55 option B2), `mat` the match recorded before it. Unless `sid` is the
 quit ID: the state is `Rep` at `k + 1` with the match the transition records (the exclusive end `k`), unless the
-byte at `k + 1` is a quit byte, and a match or a recorded match means no start state (for `anch = false` only: session 396, A-50, PR-53 option A) and no prefix loop state (as `FwdInv`). -/
+byte at `k + 1` is a quit byte (and `rep` skips the dead ID: `sid ≠ dfa.deadId`, A-56), and a match or a recorded match means no start state (for `anch = false` only: session 396, A-50, PR-53 option A) and no prefix loop state (as `FwdInv`); `exits` is what `fwdAfter` answers before it reads that byte (A-56, PR-58). -/
 structure FwdMid (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid : LazyStateID) (k : Nat)
     (mat : Option HalfMatch) : Prop where
   cache : Cache.Ok dfa c
@@ -194,7 +197,7 @@ structure FwdMid (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid : La
   prog : c.progress.isSome = true
   id : Cache.IdOk dfa c sid ∧ sid.isUnknown = false ∧
     (3 ≤ sid.asUsizeUntagged / dfa.stride ∨ sid = dfa.deadId ∨ sid = dfa.quitId)
-  rep : input.Valid ∧ input.anchored = .no → sid.isQuit = false →
+  rep : input.Valid ∧ input.anchored = .no → sid.isQuit = false → sid ≠ dfa.deadId →
     (k + 1 < input.haystack.size → dfa.quitset.contains input.haystack[k + 1]! = false) →
       ∃ th rs, Rep dfa.nfa input anch (k + 1) (dfa.getCachedState c sid)
         (if sid.isMatch then some (HalfMatch.new (dfa.matchPattern c sid 0) k) else mat) th rs
@@ -202,6 +205,28 @@ structure FwdMid (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid : La
     (sid.isMatch = true ∨ mat.isSome = true) → ¬ dfa.UStart (dfa.getCachedState c sid)
   noprefix : input.Valid ∧ input.anchored = .no → sid.isQuit = false → anch = false →
     (sid.isMatch = true ∨ mat.isSome = true) → dfa.nfa.prefixState ∉ (dfa.getCachedState c sid).decode.ids
+  /-- What `fwdAfter` answers before it reads the byte at `k + 1` (PR-58, Q-71): `rep` says nothing when that byte is a quit
+  byte, and the dead ID, a match ID under `earliest` and a start-tagged ID whose prefilter finds no candidate all end the search
+  without reading it, and the jump to a prefilter candidate past the byte needs `Rep` there. Each is the claim of that exit, from
+  `FwdInv` at `k` and the transition (`step_dead_post`, `step_match_some`, `step_start_none`, `step_start_jump`), or, when the byte
+  is no quit byte, from `rep` (`rep_post_dead`, `rep_post_some`, `jump_none`, `jump_rep_univ`). -/
+  exits : input.Valid ∧ input.anchored = .no → sid.isQuit = false →
+    (sid = dfa.deadId → FwdPost dfa.nfa input mat) ∧
+    (sid.isMatch = true → ∃ pid s e, dfa.nfa.InputMatch input pid s e) ∧
+    (anch = false → sid.isStart = true → mat = none → ∀ p : Util.Prefilter,
+      PrefilterSkips p input (dfa.nfa.Starts input) → p.find input.haystack ⟨k, input.end⟩ = none →
+        FwdPost dfa.nfa input none) ∧
+    (anch = false → sid.isStart = true → mat = none → ∀ (p : Util.Prefilter) (span : Span) (S2 : State),
+      PrefilterSkips p input (dfa.nfa.Starts input) → p.find input.haystack ⟨k, input.end⟩ = some span →
+        k < span.start → span.start ≤ input.end →
+        ((dfa.nfa.lookSetPrefixAny.isEmpty = true ∧ S2 = dfa.getCachedState c sid) ∨
+          S2 = startState0 dfa.nfa dfa.nfa.startUnanchored
+            (startOfLB dfa.nfa (Util.Start.Config.fromInputForward (input.setStart span.start)).lookBehind)) →
+        (dfa.nfa.lookSetAny.containsWordUnicode = true →
+          (span.start < input.haystack.size → input.haystack[span.start]! < 0x80) ∧
+          (dfa.nfa.lookSetPrefixAny.isEmpty = false → input.haystackStart < span.start →
+            input.haystack[span.start - 1]! < 0x80)) →
+        ∃ th rs, Rep dfa.nfa input anch span.start S2 none th rs)
 
 /-- What a finished operation leaves of the cache: `Cache.Ok` and every start tag meaning an unanchored start state
 (`Cache.Pres` without the search in progress, which `searchFinish` ends). -/
@@ -9273,7 +9298,10 @@ theorem scanFwd_aux (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (pos :
           rw [show e.isMatch = false from hfe.2.2.2.2.2.1] at this
           simpa using this
         nostart := fun _ ha hm => hnn.1 ha (Or.inr hm)
-        noprefix := fun _ ha hm => hnn.2 ha (Or.inr hm) }
+        noprefix := fun _ ha hm => hnn.2 ha (Or.inr hm)
+        dead := fun _ h => by
+          have := deadId_isDead dfa
+          rw [← h] at this; rw [hfe.2.2.1] at this; exact absurd this (by decide) }
     obtain ⟨h1, h2, h3, h4⟩ := scanFwd_aux dfa input anch c (pos + 1) e mat hN hv hno hanch (by omega) hinv' ht'
     exact ⟨by omega, h2, h3, h4⟩
 termination_by input.end - pos
