@@ -76,7 +76,7 @@ Run from the repository root.
 
 | Command | Does |
 |---|---|
-| `lake build` | Builds the library, the C shim, `leangrep` and the test driver, and checks the proofs (`LeangrepProofs`). |
+| `lake build` | Builds the library, the C shim and `leangrep`, and checks the proofs (`LeangrepProofs`). The test driver is built by `lake test`. |
 | `lake test` | Runs every Lean test suite. `lake test -- NAME` runs suites whose name starts with NAME. |
 | `scripts/difftest.sh [-v] [FILE...]` | Runs rg and `leangrep` on the same cases and compares. Default: `scripts/difftest-selftest.sh`, then all of `testdata/diff/*.sh`. |
 | `scripts/lint.sh` | Checks rules 3 and the pure-core fence. Must print `lint: ok`. |

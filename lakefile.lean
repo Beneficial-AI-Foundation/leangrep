@@ -27,7 +27,10 @@ lean_lib Tests where globs := #[`Tests.+]
 
 @[default_target] lean_exe leangrep where root := `Main
 
-@[default_target] lean_exe leangrep_test where root := `Tests.Main
+-- Not a default target: `lake test` builds it (`testDriver`). As a default target, probe-lean
+-- (verilib's atomizer) would import `Tests.Main`, which `lean_lib Tests` also owns, and its
+-- `main` next to `Main`'s: both fail probe-lean's checks.
+lean_exe leangrep_test where root := `Tests.Main
 
 target leangrep_os.o pkg : FilePath := do
   let oFile := pkg.buildDir / "c" / "leangrep_os.o"
