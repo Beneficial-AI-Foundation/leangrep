@@ -26449,7 +26449,9 @@ index 3f1d6d2..274a274 100644
 - **Run first**: `lake test -- regex-spec`: `Lazy.cacheNextState_spec` (17,160 checks, floor 16,300: on the byte when it is not a quit byte); (the tags theorem is P20.17g2d1: `regex-spec: 187 passed, 0 failed, 0 skipped` in session 403).
 - Done when: `Lazy.cacheNextState_spec` compiles with the printed statement (up to `:= by`; `he` as A-50 gives it, and the answer to Q-70) and an axiom guard; `verify-printed.py PLAN.md P20.17g2d2` ok; the four commands pass.
 
-### P20.17g2e `[ ]` A6: `DFA.nextState_spec` and `DFA.nextEoiState_spec`: the table's answer, or `cacheNextState`'s (split from P20.17g2)
+### P20.17g2e `[x]` A6: `DFA.nextState_spec` and `DFA.nextEoiState_spec`: the table's answer, or `cacheNextState`'s (split from P20.17g2)
+
+- Session 415: done.
 
 - Split from P20.17g2 in session 403 (Phase 13 rule 7). Depends on: P20.17g2d (`Lazy.cacheNextState_spec`, `Lazy.cacheNextState_tags`), P20.17f (`byteClassesFromNfa_quit`, `next_eoi`), P20.17g1 (`DFA.Wf.facts`, `classes_facts`, `eoi_get`), the user's answers to Q-57 (A-48: `trans_ok` says the entry is not the quit ID), Q-66 (A-50) and Q-69.
 - Session 405: Q-69 answered by A-51 (PR-54 option A): `Cache.Ok`'s unknown entries are `dfa.unknownId` and it has `pad`; this piece no longer waits.

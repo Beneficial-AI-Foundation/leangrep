@@ -8293,4 +8293,220 @@ theorem Lazy.cacheNextState_spec (dfa : DFA) (current : LazyStateID) (u : Util.A
 #guard_msgs in
 #print axioms Lazy.cacheNextState_spec
 
+theorem quitId_idOk (dfa : DFA) (hdfa : dfa.Wf) (c : Cache) (hc : Cache.Ok dfa c) :
+    Cache.IdOk dfa c dfa.quitId := by
+  have hst := quitId_untagged dfa hdfa
+  have hpos : 0 < dfa.stride := stride_pos' dfa
+  have h2 : dfa.quitId.asUsizeUntagged / dfa.stride = 2 := by
+    rw [hst]; exact Nat.mul_div_cancel _ hpos
+  have hget : dfa.getCachedState c dfa.quitId = State.dead := by
+    rw [getCachedState_eq, h2]; exact hc.sentinels.2.2.1
+  obtain ⟨-, -, -, -, -, -, -, -, hm, hd, hu⟩ := sentinel_tags dfa hdfa
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [hst]; exact Nat.mul_mod_left _ _
+  · rw [h2]; have := hc.shape.2.1; omega
+  · rw [hget, hm, dead_isMatch]
+  · intro h; rw [hu] at h; cases h
+  · intro h; rw [hd] at h; cases h
+  · intro _; rfl
+  · intro _; right; right; exact isQuit_toQuit _
+
+theorem getElem!_mem' {α} [Inhabited α] (a : Array α) (k : Nat) (hk : k < a.size) : a[k]! ∈ a.toList := by
+  rw [getElem!_pos a k hk]; exact Array.mem_toList_iff.mpr (Array.getElem_mem hk)
+
+theorem ns_entry (dfa : DFA) (sid : LazyStateID) (c : Cache) (cls : Nat) (hdfa : dfa.Wf) (hc : Cache.Ok dfa c)
+    (hsid : Cache.IdOk dfa c sid ∧ 3 ≤ sid.asUsizeUntagged / dfa.stride) (hcls : cls < dfa.classes.alphabetLen)
+    (hk : (c.trans[sid.asUsizeUntagged + cls]!).isUnknown = false) :
+    Cache.IdOk dfa c (c.trans[sid.asUsizeUntagged + cls]!) ∧ Cache.Held dfa c (c.trans[sid.asUsizeUntagged + cls]!) ∧
+      ((c.trans[sid.asUsizeUntagged + cls]! = dfa.quitId ∧
+          ∃ b0 : UInt8, dfa.quitset.contains b0 = true ∧ (dfa.classes.get b0).toNat = cls) ∨
+        ((c.trans[sid.asUsizeUntagged + cls]!).isQuit = false ∧
+          ∃ u : Util.Alphabet.Unit, dfa.classes.getByUnit u = cls ∧
+            (∀ b, u = .u8 b → dfa.quitset.contains b = false) ∧
+            (∀ s, u = .eoi s → s.toNat = dfa.classes.alphabetLen - 1) ∧
+            dfa.getCachedState c (c.trans[sid.asUsizeUntagged + cls]!) =
+              succState dfa.nfa dfa.config.getMatchKind (dfa.getCachedState c sid) u)) := by
+  obtain ⟨⟨hmod, hlt, -⟩, hi3⟩ := hsid
+  have hsh := hc.shape
+  have hle := hdfa.facts.2.2.1
+  have hmul : sid.asUsizeUntagged = sid.asUsizeUntagged / dfa.stride * dfa.stride :=
+    (Nat.div_mul_cancel (Nat.dvd_of_mod_eq_zero hmod)).symm
+  have hidx : sid.asUsizeUntagged + cls < c.trans.size := by
+    have : (sid.asUsizeUntagged / dfa.stride + 1) * dfa.stride ≤ c.states.size * dfa.stride :=
+      Nat.mul_le_mul_right _ hlt
+    rw [Nat.add_mul, Nat.one_mul] at this
+    rw [hsh.1]
+    omega
+  have hmem := getElem!_mem' c.trans _ hidx
+  have hrow : c.states[sid.asUsizeUntagged / dfa.stride]! = dfa.getCachedState c sid := (getCachedState_eq dfa c sid).symm
+  have key := hc.trans_ok (sid.asUsizeUntagged / dfa.stride) hi3 hlt cls hcls
+  rw [← hmul] at key
+  rcases key with h | ⟨h, b0, hb0, hcl⟩ | ⟨h1, h2, u, hu, hq, he, hs⟩
+  · rw [h] at hk; simp [DFA.unknownId] at hk
+  · refine ⟨?_, Or.inl hmem, Or.inl ⟨h, b0, hb0, hcl⟩⟩
+    rw [h]; exact quitId_idOk dfa hdfa c hc
+  · refine ⟨h2, Or.inl hmem, Or.inr ⟨h1, u, hu, hq, he, ?_⟩⟩
+    rw [hs, hrow]
+
+theorem nextState_run (dfa : DFA) (sid : LazyStateID) (b : UInt8) (c : Cache) :
+    (dfa.nextState sid b).runOn c =
+      if (!(c.trans[sid.asUsizeUntagged + (dfa.classes.get b).toNat]!).isUnknown) = true then
+        (.ok (c.trans[sid.asUsizeUntagged + (dfa.classes.get b).toNat]!), c)
+      else (Lazy.cacheNextState dfa sid (.u8 b)).runOn c := by
+  unfold DFA.nextState LazyM.runOn
+  simp only [Id.run, ExceptT.run, bind, ExceptT.bind, ExceptT.mk, ExceptT.bindCont, StateT.bind, liftM, monadLift,
+    MonadLift.monadLift, ExceptT.lift, StateT.get, StateT.run, pure, ExceptT.pure, get, getThe,
+    MonadStateOf.get, Functor.map, StateT.map]
+  split <;> rfl
+
+theorem nextEoiState_run (dfa : DFA) (sid : LazyStateID) (c : Cache) :
+    (dfa.nextEoiState sid).runOn c =
+      if (!(c.trans[sid.asUsizeUntagged + dfa.classes.eoi.asUsize]!).isUnknown) = true then
+        (.ok (c.trans[sid.asUsizeUntagged + dfa.classes.eoi.asUsize]!), c)
+      else (Lazy.cacheNextState dfa sid dfa.classes.eoi).runOn c := by
+  unfold DFA.nextEoiState LazyM.runOn
+  simp only [Id.run, ExceptT.run, bind, ExceptT.bind, ExceptT.mk, ExceptT.bindCont, StateT.bind, liftM, monadLift,
+    MonadLift.monadLift, ExceptT.lift, StateT.get, StateT.run, pure, ExceptT.pure, get, getThe,
+    MonadStateOf.get, Functor.map, StateT.map]
+  split <;> rfl
+
+theorem classes_quit (dfa : DFA) (hdfa : dfa.Wf) (a b : UInt8) (h : dfa.classes.get a = dfa.classes.get b) :
+    dfa.quitset.contains a = dfa.quitset.contains b := by
+  have hcl := hdfa.2.2.2.1
+  rw [hcl] at h
+  exact byteClassesFromNfa_quit _ _ _ a b h
+
+theorem ns_quit (dfa : DFA) (sid : LazyStateID) (c : Cache) (b : UInt8) (hc : Cache.Ok dfa c)
+    (hsid : Cache.IdOk dfa c sid ∧ 3 ≤ sid.asUsizeUntagged / dfa.stride) (hb : dfa.quitset.contains b = true) :
+    c.trans[sid.asUsizeUntagged + (dfa.classes.get b).toNat]! = dfa.quitId := by
+  obtain ⟨⟨hmod, hlt, -⟩, hi3⟩ := hsid
+  have hmul : sid.asUsizeUntagged = sid.asUsizeUntagged / dfa.stride * dfa.stride :=
+    (Nat.div_mul_cancel (Nat.dvd_of_mod_eq_zero hmod)).symm
+  have key := hc.quit_ok (sid.asUsizeUntagged / dfa.stride) hi3 hlt b hb
+  rw [← hmul] at key
+  exact key
+
+theorem DFA.nextState_spec (dfa : DFA) (sid : LazyStateID) (b : UInt8) (c : Cache) (hdfa : dfa.Wf)
+    (hwf : dfa.nfa.WF) (hsz : dfa.nfa.states.size ≤ StateID.LIMIT) (hc : Cache.Ok dfa c)
+    (hsid : Cache.IdOk dfa c sid ∧ 3 ≤ sid.asUsizeUntagged / dfa.stride)
+    (hheld : sid.isStart = true → Cache.Held dfa c sid) :
+    Cache.Pres dfa c ((dfa.nextState sid b).runOn c).2 ∧ Cache.Keeps dfa c ((dfa.nextState sid b).runOn c).2 ∧
+      ∀ j, ((dfa.nextState sid b).runOn c).1 = .ok j →
+        Cache.IdOk dfa ((dfa.nextState sid b).runOn c).2 j ∧
+        Cache.Held dfa ((dfa.nextState sid b).runOn c).2 j ∧
+        (dfa.quitset.contains b = true → j.isQuit = true) ∧
+        (dfa.quitset.contains b = false → j.isQuit = false ∧ j.isUnknown = false ∧
+          ∃ b' : UInt8, dfa.classes.get b' = dfa.classes.get b ∧ dfa.quitset.contains b' = false ∧
+            dfa.getCachedState ((dfa.nextState sid b).runOn c).2 j =
+              succState dfa.nfa dfa.config.getMatchKind (dfa.getCachedState c sid) (.u8 b')) := by
+  obtain ⟨-, hbd, -, h2, h257, -⟩ := hdfa.facts
+  have hcls : (dfa.classes.get b).toNat < dfa.classes.alphabetLen := by have := hbd b; omega
+  rw [nextState_run]
+  by_cases hk : (c.trans[sid.asUsizeUntagged + (dfa.classes.get b).toNat]!).isUnknown = false
+  · have hk' : (!(c.trans[sid.asUsizeUntagged + (dfa.classes.get b).toNat]!).isUnknown) = true := by simp [hk]
+    rw [if_pos hk']
+    obtain ⟨hI, hH, hcase⟩ := ns_entry dfa sid c _ hdfa hc hsid hcls hk
+    refine ⟨⟨hc, rfl⟩, fun P h => h, ?_⟩
+    intro j hj
+    obtain rfl := Except.ok.inj hj
+    dsimp only
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, hqu⟩ := sentinel_tags dfa hdfa
+    refine ⟨hI, hH, ?_, ?_⟩
+    · intro hqb
+      rw [ns_quit dfa sid c b hc hsid hqb]
+      exact isQuit_toQuit _
+    · intro hqb
+      refine ⟨?_, hk, ?_⟩
+      · rcases hcase with ⟨-, b0, hb0, hcl⟩ | ⟨hq, -⟩
+        · have := classes_quit dfa hdfa b0 b (UInt8.toNat_inj.mp hcl)
+          rw [hb0, hqb] at this; cases this
+        · exact hq
+      · rcases hcase with ⟨-, b0, hb0, hcl⟩ | ⟨-, u, hu, hq, he, hs⟩
+        · have := classes_quit dfa hdfa b0 b (UInt8.toNat_inj.mp hcl)
+          rw [hb0, hqb] at this; cases this
+        · cases u with
+          | u8 b' =>
+            rw [getByUnit_u8] at hu
+            exact ⟨b', UInt8.toNat_inj.mp hu, hq b' rfl, hs⟩
+          | eoi s =>
+            have := he s rfl
+            have h3 := hbd b
+            have hu' : s.toNat = (dfa.classes.get b).toNat := hu
+            omega
+  · have hk0 : (c.trans[sid.asUsizeUntagged + (dfa.classes.get b).toNat]!).isUnknown = true := by simpa using hk
+    have hk' : ¬ (!(c.trans[sid.asUsizeUntagged + (dfa.classes.get b).toNat]!).isUnknown) = true := by simp [hk0]
+    rw [if_neg hk']
+    have hqb : dfa.quitset.contains b = false := by
+      cases hq : dfa.quitset.contains b
+      · rfl
+      · rw [ns_quit dfa sid c b hc hsid hq] at hk0
+        rw [(sentinel_tags dfa hdfa).2.2.2.2.2.2.2.2.2.2] at hk0; cases hk0
+    have hu : dfa.classes.getByUnit (.u8 b) < dfa.classes.alphabetLen := by rw [getByUnit_u8]; exact hcls
+    have hq : ∀ b', Util.Alphabet.Unit.u8 b = .u8 b' → dfa.quitset.contains b' = false := by
+      intro b' h; cases h; exact hqb
+    have he : ∀ s, Util.Alphabet.Unit.u8 b = .eoi s → s.toNat = dfa.classes.alphabetLen - 1 := by
+      intro s h; cases h
+    obtain ⟨hP, hK, hR⟩ := Lazy.cacheNextState_spec dfa sid (.u8 b) c hdfa hwf hsz hc hsid hu hq he hheld
+    refine ⟨hP, hK, ?_⟩
+    intro j hj
+    obtain ⟨hI, hH, hS⟩ := hR j hj
+    obtain ⟨htu, htq⟩ := Lazy.cacheNextState_tags dfa sid (.u8 b) c hdfa hwf hsz hc hsid hu hq he j hj
+    refine ⟨hI, hH, fun (h : dfa.quitset.contains b = true) => (by rw [hqb] at h; cases h), fun _ => ⟨htq, htu, b, rfl, hqb, hS⟩⟩
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.DFA.nextState_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms DFA.nextState_spec
+
+theorem DFA.nextEoiState_spec (dfa : DFA) (sid : LazyStateID) (c : Cache) (hdfa : dfa.Wf)
+    (hwf : dfa.nfa.WF) (hsz : dfa.nfa.states.size ≤ StateID.LIMIT) (hc : Cache.Ok dfa c)
+    (hsid : Cache.IdOk dfa c sid ∧ 3 ≤ sid.asUsizeUntagged / dfa.stride)
+    (hheld : sid.isStart = true → Cache.Held dfa c sid) :
+    Cache.Pres dfa c ((dfa.nextEoiState sid).runOn c).2 ∧ Cache.Keeps dfa c ((dfa.nextEoiState sid).runOn c).2 ∧
+      ∀ j, ((dfa.nextEoiState sid).runOn c).1 = .ok j →
+        Cache.IdOk dfa ((dfa.nextEoiState sid).runOn c).2 j ∧
+        Cache.Held dfa ((dfa.nextEoiState sid).runOn c).2 j ∧
+        dfa.getCachedState ((dfa.nextEoiState sid).runOn c).2 j =
+          succState dfa.nfa dfa.config.getMatchKind (dfa.getCachedState c sid) (.eoi 0) := by
+  obtain ⟨-, hbd, -, h2, h257, -⟩ := hdfa.facts
+  have hasz : dfa.classes.eoi.asUsize = dfa.classes.alphabetLen - 1 := eoi_get _ h257
+  have hcls : dfa.classes.alphabetLen - 1 < dfa.classes.alphabetLen := by omega
+  rw [nextEoiState_run, hasz]
+  by_cases hk : (c.trans[sid.asUsizeUntagged + (dfa.classes.alphabetLen - 1)]!).isUnknown = false
+  · have hk' : (!(c.trans[sid.asUsizeUntagged + (dfa.classes.alphabetLen - 1)]!).isUnknown) = true := by simp [hk]
+    rw [if_pos hk']
+    obtain ⟨hI, hH, hcase⟩ := ns_entry dfa sid c _ hdfa hc hsid hcls hk
+    refine ⟨⟨hc, rfl⟩, fun P h => h, ?_⟩
+    intro j hj
+    obtain rfl := Except.ok.inj hj
+    dsimp only
+    refine ⟨hI, hH, ?_⟩
+    rcases hcase with ⟨-, b0, -, hcl⟩ | ⟨-, u, hu, -, -, hs⟩
+    · have := hbd b0; omega
+    · cases u with
+      | u8 b' =>
+        rw [getByUnit_u8] at hu
+        have := hbd b'; omega
+      | eoi s => rw [hs]; exact next_eoi _ _ _ _
+  · have hk0 : (c.trans[sid.asUsizeUntagged + (dfa.classes.alphabetLen - 1)]!).isUnknown = true := by simpa using hk
+    have hk' : ¬ (!(c.trans[sid.asUsizeUntagged + (dfa.classes.alphabetLen - 1)]!).isUnknown) = true := by simp [hk0]
+    rw [if_neg hk']
+    have hu : dfa.classes.getByUnit dfa.classes.eoi < dfa.classes.alphabetLen := by rw [eoi_get _ h257]; exact hcls
+    have hq : ∀ b', dfa.classes.eoi = Util.Alphabet.Unit.u8 b' → dfa.quitset.contains b' = false := by
+      intro b' h; cases h
+    have he : ∀ s, dfa.classes.eoi = Util.Alphabet.Unit.eoi s → s.toNat = dfa.classes.alphabetLen - 1 := by
+      intro s h
+      have h' : dfa.classes.eoi.asUsize = s.toNat := congrArg Util.Alphabet.Unit.asUsize h
+      omega
+    obtain ⟨hP, hK, hR⟩ := Lazy.cacheNextState_spec dfa sid dfa.classes.eoi c hdfa hwf hsz hc hsid hu hq he hheld
+    refine ⟨hP, hK, ?_⟩
+    intro j hj
+    obtain ⟨hI, hH, hS⟩ := hR j hj
+    refine ⟨hI, hH, ?_⟩
+    rw [hS]
+    exact next_eoi _ _ _ _
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.DFA.nextEoiState_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms DFA.nextEoiState_spec
+
 end Leangrep.RegexAutomata.Hybrid

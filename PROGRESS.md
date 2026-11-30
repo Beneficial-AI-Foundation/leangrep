@@ -21758,3 +21758,20 @@ Started from `b8ca200d8de114289e9e8a09ee7bb49b2db28397`. A worker of the Phase 2
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17g2e (`DFA.nextState_spec` and `DFA.nextEoiState_spec`), then P20.17g2f, by PLAN.md's rule.
+
+## Session 415: 2026-11-30: P20.17g2e: A6: `DFA.nextState_spec` and `DFA.nextEoiState_spec`: the table's answer, or `cacheNextState`'s
+
+Started from `20c0bdae32bd3976258fb2bb4387ce22f16c9dca`. A worker of the Phase 20 run (worktree `phase20`, branch `semaraugusto/phase20`). No port change.
+
+- **Proved** (`LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, at the end): `DFA.nextState_spec` and `DFA.nextEoiState_spec`, statements exactly as printed (`verify-printed.py PLAN.md P20.17g2e`: ok, 2 pieces), each with the axiom guard `[propext, Classical.choice, Quot.sound]`. No lean-regex file is followed (it has no lazy DFA).
+- **Route.** `nextState_run` and `nextEoiState_run` turn the `do` block into `if table entry is known then (ok entry, c) else cacheNextState's run` (`simp only` on the `ExceptT`/`StateT` plumbing, then `split <;> rfl`). Known entry: `ns_entry` reads `trans_ok` at row `sid / stride` and class `cls` (`sid.asUsizeUntagged = row * stride`; the entry is in `c.trans`, so `Held`; `IdOk` from `trans_ok` or `quitId_idOk`) and gives its three disjuncts without the unknown one. `nextState`: a quit byte's entry is the quit ID (`ns_quit`, from `quit_ok`); a non-quit byte excludes the quit disjunct by `classes_quit` (`byteClassesFromNfa_quit` through `DFA.Wf`) and the end-of-input unit by `DFA.Wf.facts` (`cls + 1 < alphabetLen`), so the unit is `.u8 b'` with `b'` in the class of `b`. `nextEoiState`: the class is `alphabetLen - 1` (`eoi_get`): no quit byte or byte has it, so the unit is `.eoi s` and `next_eoi` turns the payload into 0. Unknown entry: `Lazy.cacheNextState_spec` and `_tags` with `u := .u8 b` (`b` is no quit byte: a quit byte's entry is the quit ID, not unknown; `b' := b`) or `u := classes.eoi` (`he` from `asUsize`, then `next_eoi`). A known entry leaves the cache unchanged: `Pres` is `hc`, `Keeps` is the identity.
+- **Helper lemmas:** `quitId_idOk`, `getElem!_mem'`, `ns_entry`, `nextState_run`, `nextEoiState_run`, `classes_quit`, `ns_quit`.
+- **Port definitions changed:** none. No file of `Leangrep/`, `Tests/` or `scripts/` changed.
+- **Run first** (`.lake/p20/P20.17g2e/runfirst.txt`): `regex-spec: 187 passed, 0 failed, 0 skipped`.
+- **Counts before and after** (`four-counts.txt`; all four exits 0): `lake build` 475 jobs (475); `lake test` 76 summary lines, 733,060 passed, 0 failed, 25,968 skipped (same); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed` (same); `lint: ok`; `-- PRIMARY_SPEC (` lines: 11.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`); `leangrep_test` `bea0f6aedbbfcd57e90e2e180e1787056ca014389d4661a9c11ad5e7d129201f`.
+- **PORT_MAP.md:** a P20.17g2e clause on the `hybrid/dfa.rs` row; status unchanged.
+- **Evidence:** `.lake/p20/P20.17g2e/`.
+- Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17g2f (`DFA.startState_spec`), by PLAN.md's rule.
