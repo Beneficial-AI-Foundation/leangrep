@@ -21356,6 +21356,69 @@ The tasks run in file order. The next task is the first whose dependencies are d
 - **The closing tasks.** P20.19 needs P20.4, P20.11, P20.14, P20.16 and P20.18. P20.20 needs P20.5, P20.9,
   P20.12 and P20.19. P20.21 is last.
 
+### Phase 20 review findings (2026-11-30)
+
+Review baseline: the parent of the Phase 20 planning commit (`136b9f07`) through `c237d42`, including inspection of the working tree. At review time `lake build`, `lake test` (including all 187 `regex-spec` checks), and `scripts/lint.sh` passed. Outside the sandbox, `scripts/difftest.sh` passed all 2,903 cases. The following items are open. Two concern statements still to be proved, so a successful build is expected. The printed task statements below record the designs under review. Reconcile the affected statements and their acceptance checks before using them as proof targets.
+
+#### P20.19: the proposed TwoWayAgrees premise is false
+
+`Memchr.memmem.Finder` stores the needle and the search strategy in separate fields. The proposed premise quantifies over every value of that record. It includes a finder with needle `"a"` and strategy `.empty`. Searching `"b"` then returns position zero, while the naive search finds nothing. Lean checked the negation of the exact proposed premise. An implementer could derive any answer from it in both P20.19 search theorems and both P20.20 matcher search theorems.
+
+To reproduce after building, save the following block in a temporary Lean file and run `lake env lean <file>` from the repository root. Expect `(some 0, none)` and successful elaboration of the example.
+
+```lean
+import Leangrep.Memchr
+open Leangrep.Memchr.memmem
+private def f : Finder := ⟨"a".toUTF8, .empty⟩
+#eval (f.find "b".toUTF8 0 1, findNaive "b".toUTF8 f.needle 0 1)
+example : ¬ (∀ (finder : Finder) (h : ByteArray) (start stop : Nat),
+    finder.find h start stop = findNaive h finder.needle start stop) := by
+  intro H
+  have h := H f "b".toUTF8 0 1
+  exact (by decide : f.find "b".toUTF8 0 1 ≠ findNaive "b".toUTF8 f.needle 0 1) h
+```
+
+**Repair and acceptance.** Quantify over needles and compare `(Finder.new needle).find` with `findNaive` on that needle. Alternatively require evidence that the finder came from the actual prefilter constructor. Follow `Choice.find_memmem_exact` in `LeangrepProofs/RegexAutomata/Util/Prefilter.lean`: its use of `Choice.new_eq_memmem` recovers the constructor equation. Show how the revised premise supplies the local `hTW` at that call site. Keep Two-Way agreement explicitly identified as a tested hypothesis, and run the comparison on constructed finders.
+
+#### P20.17m–n: the loop invariant admits a dead state with a wrong answer
+
+At the end of span `[0,1)` in bytes `61 C3`, pattern `a|\bz` matches the first byte. The second byte is a quit byte for the configured DFA. Take `sid = deadId`, `mat = none`, and a new cache after `searchStart 0`. In `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, `FwdInv.id` permits the dead ID. The quit byte disables the `rep` obligation and the absent match disables `nostart` and `noprefix`. Yet `FwdLoopOk` requires a correct answer from every state satisfying this invariant. At the end position the real loop goes straight to `fwdFinish`, and the dead transition preserves the absent answer.
+
+Run this second block in a separate temporary file with the same command. The output contains `(true, true, true, Except.ok none)`: the cache has a search in progress, the prefilter is absent, the byte is a quit byte, and the loop reports no match. This exercises the internal loop at the state quantified over by the proposed theorem. It does not demonstrate a failure starting from the public search entry point.
+
+```lean
+import Tests.RegexSpec
+open Leangrep Leangrep.RegexAutomata
+#eval Id.run do
+  let .ok d := ((Hybrid.Builder.new.configure { unicodeWordBoundary := some true }).«syntax» { utf8 := false }
+    |>.thompson' { utf8 := some false }).buildMany #["a|\\bz"] | return "build failed"
+  let hay : ByteArray := ⟨#[97,195]⟩
+  let i := (Input.new hay).setSpan ⟨0,1⟩
+  let c := ((Hybrid.Cache.searchStart 0).run (Hybrid.Cache.new d)).2
+  let (r, _) := (Hybrid.Search.fwdLoop d i none false d.nfa.lookSetPrefixAny.isEmpty 1 d.deadId none).runOn c
+  return reprStr (c.progress.isSome, d.config.getPrefilter.isNone, d.quitset.contains 195, r)
+```
+
+**Repair and acceptance.** A-53 already restricts the compiled `eoiFwd_spec` to untagged IDs. Splitting the end-of-span proof by tag still leaves the counterexample in the enclosing `FwdLoopOk`. Strengthen loop entry, for example by requiring a correct pending answer for a dead state even on a quit byte, or by restricting the contract to reachable loop entries. Show that initial entry establishes the revised invariant and every recursive call, including a prefilter jump to the end, preserves it. Check the example above is excluded and that valid tagged start states at the end remain covered. Revisit the shared induction hypothesis in P20.17m and the entry proof in P20.17o.
+
+#### P20.20: two gaps in the matcher statements
+
+- **Candidate offsets must be inside the search window.** The proposed `.candidate i` branch constrains only matches with `s < i`. An implementation that always returns `.candidate 0` passes that branch for every window, including one beginning on the second line. The `matcherTests` oracle in `Tests/RegexSpec.lean` repeats the same condition. The consumer `findByLineFast` in `Leangrep/Searcher/Core.lean` uses the offset to locate a line and advance the search. Add `pos ≤ i ∧ i ≤ hay.size` to the candidate branch alongside the existing line-separator guarantee. Test the bounds independently of whether any matches exist. As a negative control, a candidate of zero for a positive window start must fail.
+- **Cache history needs the size of each earlier haystack.** The proposed `RegexMatcher.CacheOf.findAt` admits a previous call on any haystack. Its underlying `Regex.CacheOf` constructor in P20.19 requires that previous input's size to be below `USize.size`. The bound on today's call gives no bound on yesterday's call. Check each matcher-history constructor against the meta search it runs. Carry the corresponding size premise through historical calls, or prove preservation for oversized historical inputs. Validate the bridge claimed under “The caches” below by induction for both the main and fast-line caches, including successive calls on different haystacks.
+
+#### Executable specification and regression checks
+
+All four items are in `Tests/RegexSpec.lean`. The theorem names below also identify the corresponding checks.
+
+- **`halfOk` rejects a valid match.** The fold for the leftmost start begins at `1000000000`. Given the single match `(pid 0, start 1000000001, end 1000000002)`, the minimum stays at the sentinel and the correct half-match is rejected. This test needs only one tuple. Compute the minimum from the actual matches, handle the empty collection explicitly, and use the same operation in the two `matcherTests` folds. Check empty, single large-offset, and competing-start cases.
+- **`final_flag` omits the winning pattern for equivalent bytes.** In `loopTrace`, `okF` checks the actual byte's match bit and pattern ID. `okM` checks only the bit for alternative representatives of its byte class. Factor out the full assertion and run it on each representative. Include competing patterns so an incorrect ID can fail while the match bit stays true.
+- **`nextState_dead` checks only part of cache preservation.** The theorem returns the original cache. Its executable check compares the transition table and the length of the states array. It would accept a replaced state of the same size or a changed start table. Compare the logical cache fields promised unchanged. Verify that a same-length replacement is detected.
+- **A missing tally and floor can report a pass.** The reporting loops use separate name, floor, and tally arrays. A missing floor defaults to zero and a missing tally defaults to an empty tally. Then `report` accepts zero executions and zero failures. Store each name with its required floor and make tally misalignment fail explicitly. Check that adding a positive-floor entry without exercising it fails.
+
+#### Primary-spec inventory at the review baseline
+
+All eleven implemented primary declarations carry the required docstring. Six planned declarations remain: `DFA.trySearchFwd_spec`, `Regex.searchHalfWith_spec`, `Regex.isMatchWith_spec`, `RegexMatcherBuilder.buildMany_built`, `RegexMatcher.findCandidateLineWindow_spec`, and `RegexMatcher.shortestMatchAt_spec`. Add their markers as their proofs land. At close, compare the names with the inventory above as well as checking the count. `Determinize.next_rep` in `LeangrepProofs/RegexAutomata/Util/Determinize.lean` is an important supporting theorem for reviewers: it proves a real DFA transition preserves the relation to the NFA threads. Rule 2 reserves the marker for the seventeen listed declarations.
+
 ### P20.1 `[x]` The specification, its runnable form, suite `regex-spec`, lean-regex pinned
 
 - Depends on: nothing.
@@ -27072,6 +27135,7 @@ index 3f1d6d2..274a274 100644
 
 ### P20.17m `[ ]` A6: `fwdAfter`: a tagged state is acted on: `fwdAfter_spec`
 
+- The shared induction hypothesis depends on the loop-entry repair in [Phase 20 review findings](#phase-20-review-findings-2026-11-30).
 - Session 396: A-50 (PR-53 option A): a start-tagged ID after a match is excluded by `nostart` only for `anch = false`; for `anch = true` there is no prefilter (`FwdIn.hapre`), so the tagged branch takes no jump and goes on with `fwdLoop (k + 1)` whatever `mat` is.
 - Session 423: `fwdAfter_spec` takes `(hno : input.anchored = .no)` after `hanch` (A-55, PR-57): on an anchored input the prefilter restart writes a start-tagged ID of an anchored start state, so `FwdOut` fails (`.lake/p20/coord/AnchRestart.lean`). `FwdOut` must still hold without `FwdIn` (session 396's note: a prefilter that does not meet `PrefilterSkips`, an invalid input, a candidate past `input.end`, where `FwdInv` at the candidate cannot be built and `IH` does not apply): a cache-only induction over `fwdLoop` and `fwdAfter` (helper lemmas, which P20.17n and P20.17o reuse) gives it (PR-57's note).
 - Split from P20.17 in session 334. Depends on: P20.17h (`FwdMid`, `FwdLoopOk`, `FwdOut`), P20.17h's exits, P20.17k (`jump_none`, `jump_rep`, `ustart_prefix`), P20.17e (`startState_spec` through `Search.prefilterRestart`), P20.17g (`Cache.search_ok`, `startState_spec`, `Cache.Keeps`) and P20.17l (`eoiFwd_spec`: `fwdFinish`).
@@ -27105,6 +27169,7 @@ index 3f1d6d2..274a274 100644
 
 ### P20.17n `[ ]` A6: `fwdLoop` and the induction: `fwdLoop_spec`, `fwd_spec`
 
+- Resolve the counterexample to the printed loop contract in [Phase 20 review findings](#phase-20-review-findings-2026-11-30).
 - Split from P20.17 in session 334. Depends on: P20.17m (`fwdAfter_spec`), P20.17j (`scanFwd_spec`), P20.17i (`step_rep`, `step_nostart`, `nextState_dead`), P20.17l (`eoiFwd_spec`), P20.17g (`nextState_spec`, `Cache.search_ok`) and P13.32 (`scanFwdFast_eq`).
 - Session 421: `eoiFwd_spec` takes `hnd : sid.isTagged = false` (A-53): `fwdFinish` with a tagged `sid` (a dead or start-tagged start state on an empty remaining span, a start-tagged state after a jump to the span's end) needs its own argument here.
 - Session 423: `fwdLoop_spec` and `fwd_spec` take `(hno : input.anchored = .no)` after `hanch` (A-55, PR-57); `fwdLoop_spec` passes it to `fwdAfter_spec`, `fwd_spec` to `fwdLoop_spec`.
@@ -27140,6 +27205,7 @@ index 3f1d6d2..274a274 100644
 
 ### P20.17o `[ ]` A6: the entry points: `fwdOut_new`, `findFwdImp_spec`, `trySearchFwd_inv`
 
+- Use the revised loop-entry conditions from [Phase 20 review findings](#phase-20-review-findings-2026-11-30).
 - Split from P20.17 in session 334. Depends on: P20.17n (`fwd_spec`), P20.17k (`jump_none`, `jump_rep`), P20.17e (`startBuilder_rep`, `startBuilder_universal`, `startBuilder_spec`, `start_look`), P20.17g (`Cache.new_ok`, `startState_spec`, `Cache.search_ok`, `Cache.Keeps`) and P20.17h. This task closes P20.17's loop block: P20.18 is the composition of `trySearchFwd_inv` with the hypotheses' proofs (below).
 - Session 421: `eoiFwd_spec` takes `hnd : sid.isTagged = false` (A-53): `fwdFinish` with a tagged `sid` (a dead or start-tagged start state on an empty remaining span, a start-tagged state after a jump to the span's end) needs its own argument here.
 - Session 423: `findFwdImp_spec` passes its `hno` to `fwd_spec` (A-55, PR-57); no statement of this task changes.
@@ -27215,6 +27281,7 @@ index 3f1d6d2..274a274 100644
 
 ### P20.19 `[ ]` The meta regex: `Regex.searchHalfWith_spec` and `Regex.isMatchWith_spec`
 
+- Revise the printed agreement premise before proving the two search theorems. See [Phase 20 review findings](#phase-20-review-findings-2026-11-30).
 - Depends on: P20.4, P20.11, P20.14, P20.16, P20.18.
 - **Statements**, in a new module `LeangrepProofs/RegexAutomata/Meta/Regex.lean` (namespace
   `Leangrep.RegexAutomata.Meta`; `InputMatch` and `HalfSpec` are P20.4's):
@@ -27302,6 +27369,7 @@ index 3f1d6d2..274a274 100644
 
 ### P20.20 `[ ]` The matcher: `buildMany_built`, `findCandidateLineWindow_spec`, `shortestMatchAt_spec`
 
+- Revise the candidate branch and cache history, and use P20.19’s repaired agreement premise. See [Phase 20 review findings](#phase-20-review-findings-2026-11-30).
 - Depends on: P20.5, P20.9, P20.12, P20.19.
 - **Statements**, in a new module `LeangrepProofs/GrepRegex/Matcher.lean`:
   ```lean
@@ -27387,6 +27455,7 @@ index 3f1d6d2..274a274 100644
 
 ### P20.21 `[ ]` The phase's close
 
+- Check the open oracle findings and verify marker names against the inventory in [Phase 20 review findings](#phase-20-review-findings-2026-11-30).
 - Depends on: every other task of the phase.
 - Do:
   1. `grep -rn '^/-- primary-spec (' LeangrepProofs | wc -l` prints `17`.
