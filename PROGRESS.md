@@ -21358,3 +21358,10 @@ Next: P20.17k2b2 (`jump_rep`); by PLAN.md's rule the coordinator picks the next 
 - Stubs: none added or removed. Performance notes: none.
 
 Next: by PLAN.md's rule the coordinator picks the next unblocked `[ ]` task (P20.17l).
+
+## Session 392: 2026-11-30: P20.17i: one transition (in progress)
+
+- **Started from** `462f192b3e9717d1e5ac4a45382b576c0416ce07` (session 391), branch `semaraugusto/phase20`.
+- **Run-first** (`.lake/p20/P20.17i/runfirst.txt`, `date -Is` first line, before any proof): `regex-spec: 186 passed, 0 failed, 0 skipped`.
+- **Finding (PR-51, Q-66):** `trans_res` (and P20.17g's `nextState_spec` for a known entry) is not provable from `Cache.Ok` as defined: `trans_ok`'s third disjunct admits `u = .eoi s` with `s.toNat` the class of a byte, so a byte class may hold the end-of-input successor, and `NextRes` is false for it. Evidence `.lake/p20/P20.17i/finding-eoi.md`, `AdvEoi.lean`, `AdvEoi.out` (pattern `a\z`: `cacheOkB` says `trans_ok i=4 cls=0`, the Lean clause accepts, `nextResB` false, `nextState` returns the entry). Proposal PR-51 in DECISIONS.md part 3 (option A: the clause `(∀ s, u = .eoi s → s.toNat = dfa.classes.alphabetLen - 1)`, typechecked in `OptA.lean`; `Lazy.cacheNextState_spec` gets a binder for it). P20.17i is split in the next commit (`trans_res` waits for Q-66).
+- Nothing in the port, the proofs or the tests changed in this commit. Stubs: none added or removed. Performance notes: none.

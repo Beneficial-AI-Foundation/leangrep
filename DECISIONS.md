@@ -3193,7 +3193,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-66.
+the answer.` Numbering continues from Q-67.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -3222,6 +3222,7 @@ the answer.` Numbering continues from Q-66.
 - **Q-63 (PR-48; PLAN.md P20.17d2).** `compile_prefixShape` and `compile_prefixLooks` are printed for every compiler and HIR, but the facts of block A1 they rest on need `hwf` and `hrevc`: may they take `(hwf : ∀ h ∈ hirs.toList, h.WF) (hrevc : comp.config.getReverse = false)` after `hirs`, as `compile_size` does (option A, recommended; P20.18 already has both), or `hpre` too (A'), or should they be proved for every compiler with no hypotheses (B, more than one session)? P20.17d2 waits on the answer.
 - **Q-64 (PR-49; PLAN.md P20.17g).** `Cache.new_ok` is printed with no bound on the NFA's size, and `SparseSet.resize` panics above `StateID.LIMIT`: may it take `(hsz : dfa.nfa.states.size ≤ StateID.LIMIT)` after `hdfa` (option A, recommended; P20.17o and P20.18 have it)? P20.17g2's `Cache.new_ok` waits.
 - **Q-65 (PR-50; PLAN.md P20.17g).** `Cache.Ok` admits a state saver holding `State.dead`, so `Lazy.tryClearCache_spec` is false as printed: may `Cache.Ok` get the field `rows_ne_dead` (no row past the three sentinels holds `State.dead`) and `saver_ok` a second conjunct `st ≠ State.dead` (option A, recommended), or only the saver conjunct (B), or may `dead_mapped` be weakened (C)? P20.17g2 waits.
+- **Q-66 (PR-51; PLAN.md P20.17g, P20.17i).** `Cache.Ok`'s `trans_ok` admits an end-of-input successor in a byte class, so `trans_res` and `nextState_spec` are not provable: may its third disjunct get the clause `(∀ s, u = .eoi s → s.toNat = dfa.classes.alphabetLen - 1)` (option A, recommended; `cacheOkB` already has it, `Lazy.cacheNextState_spec` gets a binder for it, nothing in the port), or another form (B)?
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
@@ -4921,3 +4922,24 @@ Until Q-64 is answered `Cache.new_ok` (P20.17g2) waits. Found by session 385 (P2
 What A changes: `Cache.Ok` in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` (one field, one conjunct; the theorems that read it are P20.17h's two `rep_post_*` and `FwdInv`'s `cache` field, none builds a `Cache.Ok`), `cacheOkB` in the tests (two clauses longer; counts and floors stay), P20.17g's text, and of its nine statements none (the clauses are in `Cache.Ok`). Nothing in the port.
 
 Until Q-65 is answered `tryClearCache_spec` and everything that uses a cache with a saver (P20.17g2) waits. Found by session 385 (P20.17g).
+
+### PR-51 `Cache.Ok`'s `trans_ok` admits an end-of-input successor in a byte class: P20.17i's `trans_res` and P20.17g's `nextState_spec` are not provable (2026-11-30, session 392, status: proposed, Q-66)
+
+**What is not provable.** `trans_res` (PLAN.md P20.17i) and, for a known table entry, `DFA.nextState_spec` (P20.17g): both conclude `NextRes` (the state of the entry is `succState` of the source on a *byte* `b'` of `b`'s class that is no quit byte). `Cache.Ok.trans_ok`'s third disjunct only asks `∃ u : Util.Alphabet.Unit, dfa.classes.getByUnit u = cls ∧ (∀ b, u = .u8 b → quitset.contains b = false) ∧ state = succState … u`. `getByUnit (.eoi s) = s.toNat` and `Unit.eoi` carries any `UInt16`, and `next` treats every `.eoi _` as the end of input (`next_eoi`), so for a byte class `cls < alphabetLen - 1` the entry may be the end-of-input successor, which in general is no byte's successor (it passes a look-ahead such as `\z`). The PLAN text of P20.17i ("`u` is a byte: the end of input's class `alphabetLen - 1` is no byte's") assumed `u = .eoi s` implies `cls = alphabetLen - 1`; `Cache.Ok` does not say it.
+
+**Evidence.** `.lake/p20/P20.17i/finding-eoi.md`, `AdvEoi.lean`, `AdvEoi.out` (run with `lake env lean`). Pattern `a\z`; the cache after `startStateForward`, `nextState s0 'a'` (`s1`, the state holding the look) and `Lazy.cacheNextState dfa s1 (.eoi 0)`, which writes `trans[s1 + getByUnit (.eoi 0)]`, the slot of class 0 (the class of byte 0x00; `alphabetLen` is 4). `cacheOkB` says `"trans_ok i=4 cls=0"` (the decidable form allows `.eoi` only when `cls == alen - 1`, stricter than the Lean definition); the `trans_ok` clause as `Cache.Ok` states it (any payload) says `""`; the entry of `s1` on byte 0 is a match ID, not quit, not unknown, and `nextResB dfa c3 S1 0 entry = false`; `nextState s1 0` returns that same entry.
+
+**Why the port is not at fault.** Its only end-of-input unit is `classes.eoi` (`nextEoiState`), whose payload is `alphabetLen - 1`, the last class, which no byte has. The cache the evidence builds calls the internal `cacheNextState` with a unit the port never gives it. `Cache.Ok` (a definition of the specification) does not say the unit is real.
+
+**Options.**
+- **A (recommended): one clause in the third disjunct of `trans_ok`**, after the quit clause, as `cacheOkB` already has it (typechecked as a definition: `.lake/p20/P20.17i/OptA.lean`, `Cache.Ok2`):
+  ```lean
+  (∀ b, u = .u8 b → dfa.quitset.contains b = false) ∧
+  (∀ s, u = .eoi s → s.toNat = dfa.classes.alphabetLen - 1) ∧
+  ```
+  With `cls + 1 < alphabetLen` (a byte's class) the unit is then a byte. What else changes: `Lazy.cacheNextState_spec` (P20.17g) needs a hypothesis, since it takes any unit `u` with `getByUnit u < alphabetLen` and would write a state for `.eoi s` into a byte class: a binder `(he : ∀ s, u = .eoi s → s.toNat = dfa.classes.alphabetLen - 1)` after `hq` (typechecked, same file; its callers, `nextState` (`u = .u8 input`) and `nextEoiState` (`u = classes.eoi`, payload `alphabetLen - 1`), meet it). `Cache.new_ok` and the other operations keep the clause (`pushState` and `clearCache` write no entry; `setAllTransitions` writes sentinel rows). `nextState_spec` and `nextEoiState_spec` stay as printed. No test change: `cacheOkB` already checks it. Nothing in the port.
+- **B: another form**, e.g. `u` is a byte (`∃ b, u = .u8 b ∧ …`) or the class's `eoi` unit (`u = dfa.classes.eoi`): then the eoi row of the table needs its own disjunct (`nextEoiState` writes there), longer than A for the same effect.
+
+**Independent of PR-50 (Q-65)** (a different clause of a different field), but it touches the same definition: the session that applies both makes one edit of `Cache.Ok` (`cacheOkB`'s text is already right for this one).
+
+Until Q-66 is answered `trans_res` (P20.17i2) and `nextState_spec` (P20.17g2) wait. Found by session 392 (P20.17i).
