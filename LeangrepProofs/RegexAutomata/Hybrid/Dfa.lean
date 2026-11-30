@@ -3166,3 +3166,582 @@ theorem epsilonClosure_agree (nfa : NFA) (L L' : LookSet) (stack : Stack) (set :
 #print axioms epsilonClosure_agree
 
 end Leangrep.RegexAutomata.Hybrid
+
+/-! ## P20.17k2b1 (session 389): the capture-chain lemma `ec_skip_captures` (the filtered `recomp_start_eq` waits for P20.17k2b12) -/
+
+namespace Leangrep.RegexAutomata.Hybrid
+open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkips)
+open Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+open Leangrep.RegexSyntax.Hir (LookSet)
+open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+
+/-- The test of "not the state `c`", as a predicate for `List.filter`. -/
+def nec (c : StateID) : StateID → Bool := fun q => !(q == c)
+
+theorem nec_iff (c q : StateID) : nec c q = true ↔ q ≠ c := by
+  unfold nec
+  constructor
+  · intro h hq
+    subst hq
+    have : (q == q) = true := StateID.beq_iff.mpr rfl
+    simp [this] at h
+  · intro h
+    cases hb : (q == c)
+    · rfl
+    · exact absurd (StateID.beq_iff.mp hb) h
+
+theorem mem_filter_nec {c q : StateID} {m : List StateID} : q ∈ m.filter (nec c) ↔ q ∈ m ∧ q ≠ c := by
+  simp [List.mem_filter, nec_iff]
+
+theorem skew_mem {c q : StateID} {m0 m1 : List StateID} (h : m1.filter (nec c) = m0.filter (nec c)) (hq : q ≠ c) :
+    q ∈ m1 ↔ q ∈ m0 := by
+  have := congrArg (fun l => q ∈ l) h
+  simp only [eq_iff_iff, mem_filter_nec] at this
+  exact ⟨fun h1 => (this.mp ⟨h1, hq⟩).1, fun h0 => (this.mpr ⟨h0, hq⟩).1⟩
+
+/-- Two runs of the closure's inner loop whose sets differ by one capture state `c`: the second set has it, the first
+has not yet, but has its successor `nx` (or the state in hand is `nx`). -/
+structure SkewI (cap : Nat) (c nx : StateID) (s s' : Stack × SparseSet × StateID) : Prop where
+  items : s.1.items = s'.1.items
+  lt_items : ∀ x ∈ s.1.items, x.asUsize < cap
+  wf : s.2.1.Wf cap
+  wf' : s'.2.1.Wf cap
+  id_eq : s.2.2 = s'.2.2
+  id_lt : s.2.2.asUsize < cap
+  mem : (SparseSet.members s'.2.1).filter (nec c) = (SparseSet.members s.2.1).filter (nec c)
+  hc : c ∈ SparseSet.members s'.2.1
+  hnx : c ∈ SparseSet.members s.2.1 ∨ nx ∈ SparseSet.members s.2.1 ∨ (s.2.2 = nx ∧ nx ≠ c)
+
+/-- What two such runs end in (the state in hand is dropped). -/
+structure SkewQ (cap : Nat) (c nx : StateID) (a b : Stack × SparseSet × StateID) : Prop where
+  items : a.1.items = b.1.items
+  lt_items : ∀ x ∈ a.1.items, x.asUsize < cap
+  wf : a.2.1.Wf cap
+  wf' : b.2.1.Wf cap
+  mem : (SparseSet.members b.2.1).filter (nec c) = (SparseSet.members a.2.1).filter (nec c)
+  hc : c ∈ SparseSet.members b.2.1
+  hnx : c ∈ SparseSet.members a.2.1 ∨ nx ∈ SparseSet.members a.2.1
+
+theorem ecIn_skew (nfa : NFA) (L : LookSet) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT)
+    (c nx : StateID) (hcap : ∃ p g sl, nfa.state c = .capture nx p g sl)
+    (s s' : Stack × SparseSet × StateID) (h : SkewI nfa.states.size c nx s s') :
+    (∃ a b, ecIn nfa L s = .done a ∧ ecIn nfa L s' = .done b ∧ SkewQ nfa.states.size c nx a b ∧
+      ((a.2.1.len = s.2.1.len ∧ a.1.items = s.1.items) ∨ s.2.1.len < a.2.1.len)) ∨
+    (∃ a b, ecIn nfa L s = .yield a ∧ ecIn nfa L s' = .yield b ∧ SkewI nfa.states.size c nx a b ∧
+      s.2.1.len < a.2.1.len) ∨
+    (∃ a b, ecIn nfa L s = .yield a ∧ ecIn nfa L s' = .done b ∧
+      SkewQ nfa.states.size c nx (ecInner nfa L a) b ∧ s.2.1.len < (ecInner nfa L a).2.1.len) := by
+  obtain ⟨stk, S0, id⟩ := s
+  obtain ⟨stk', S1, id'⟩ := s'
+  obtain ⟨hit, hlt, hw, hw', hide, hidlt, hmem, hc, hnx⟩ := h
+  dsimp only at hit hlt hw hw' hide hidlt hmem hc hnx
+  subst hide
+  by_cases hic : id = c
+  · subst hic
+    have hc1 : S1.contains id = true := (SparseSet.contains_iff hw' id).mpr hc
+    by_cases hc0 : S0.contains id = true
+    · left
+      have hc0' := (SparseSet.contains_iff hw id).mp hc0
+      simp only [ecIn, insert_old _ _ hc0, insert_old _ _ hc1]
+      exact ⟨_, _, rfl, rfl, ⟨hit, hlt, hw, hw', hmem, hc, Or.inl hc0'⟩, Or.inl ⟨rfl, rfl⟩⟩
+    · have hc0' : S0.contains id = false := by simpa using hc0
+      have hnm : id ∉ SparseSet.members S0 := fun h => hc0 ((SparseSet.contains_iff hw id).mpr h)
+      obtain ⟨hwa, hma⟩ := SparseSet.add_wf hw hsz hidlt hnm
+      have hnx0 : nx ∈ SparseSet.members S0 := by
+        rcases hnx with h | h | ⟨h1, h2⟩
+        · exact absurd h hnm
+        · exact h
+        · exact absurd h1.symm h2
+      obtain ⟨p, g, sl, hst⟩ := hcap
+      have hlen : (S0.add id).len = S0.len + 1 := by
+        have := congrArg List.length hma
+        simpa [SparseSet.length_members] using this
+      right; right
+      have e1 : ecIn nfa L (stk, S0, id) = .yield (stk, S0.add id, nx) := by
+        rw [ecIn_new _ _ _ _ _ hc0']
+        simp [ecNew, hst]
+      have e2 : ecIn nfa L (stk', S1, id) = .done (stk', S1, id) := by
+        simp only [ecIn, insert_old _ _ hc1]; simp
+      have hnxc : (S0.add id).contains nx = true :=
+        (SparseSet.contains_iff hwa nx).mpr (by rw [hma]; exact List.mem_append_left _ hnx0)
+      have e3 : ecInner nfa L (stk, S0.add id, nx) = (stk, S0.add id, nx) := by
+        apply ecInner_done
+        simp only [ecIn, insert_old _ _ hnxc]; simp
+      refine ⟨_, _, e1, e2, ?_, ?_⟩
+      · rw [e1] at *
+        simp only [e3]
+        refine ⟨hit, hlt, hwa, hw', ?_, hc, Or.inl (by rw [hma]; simp)⟩
+        have hself : (id == id) = true := StateID.beq_iff.mpr rfl
+        rw [hma, hmem]
+        simp [List.filter_append, nec, hself]
+      · simp only [e3]; omega
+  · have hcc : S0.contains id = S1.contains id := by
+      apply Bool.eq_iff_iff.mpr
+      rw [SparseSet.contains_iff hw, SparseSet.contains_iff hw']
+      exact (skew_mem hmem hic).symm
+    by_cases hc0 : S0.contains id = true
+    · have hc1 : S1.contains id = true := by rw [← hcc]; exact hc0
+      left
+      have hc0' := (SparseSet.contains_iff hw id).mp hc0
+      simp only [ecIn, insert_old _ _ hc0, insert_old _ _ hc1]
+      refine ⟨_, _, rfl, rfl, ⟨hit, hlt, hw, hw', hmem, hc, ?_⟩, Or.inl ⟨rfl, rfl⟩⟩
+      rcases hnx with h | h | ⟨h1, h2⟩
+      · exact Or.inl h
+      · exact Or.inr h
+      · exact Or.inr (h1 ▸ hc0')
+    · have hc0' : S0.contains id = false := by simpa using hc0
+      have hc1' : S1.contains id = false := by rw [← hcc]; exact hc0'
+      have hnm : id ∉ SparseSet.members S0 := fun h => hc0 ((SparseSet.contains_iff hw id).mpr h)
+      have hnm' : id ∉ SparseSet.members S1 := fun h => by
+        have := (SparseSet.contains_iff hw' id).mpr h; rw [hc1'] at this; cases this
+      obtain ⟨hwa, hma⟩ := SparseSet.add_wf hw hsz hidlt hnm
+      obtain ⟨hwa', hma'⟩ := SparseSet.add_wf hw' hsz hidlt hnm'
+      have hlen : (S0.add id).len = S0.len + 1 := by
+        have := congrArg List.length hma
+        simpa [SparseSet.length_members] using this
+      have hmem2 : (SparseSet.members (S1.add id)).filter (nec c) = (SparseSet.members (S0.add id)).filter (nec c) := by
+        rw [hma, hma', List.filter_append, List.filter_append, hmem]
+      have hc2 : c ∈ SparseSet.members (S1.add id) := by rw [hma']; exact List.mem_append_left _ hc
+      have hnx2 : c ∈ SparseSet.members (S0.add id) ∨ nx ∈ SparseSet.members (S0.add id) := by
+        rw [hma]
+        rcases hnx with h | h | ⟨h1, h2⟩
+        · exact Or.inl (List.mem_append_left _ h)
+        · exact Or.inr (List.mem_append_left _ h)
+        · exact Or.inr (by rw [← h1]; simp)
+      rw [ecIn_new _ _ _ _ _ hc0', ecIn_new _ _ _ _ _ hc1']
+      rcases ecNew_congr nfa L hwf stk stk' (S0.add id) (S1.add id) id hidlt hit hlt with
+        ⟨h1, h2⟩ | ⟨stk2, stk2', nx', h1, h2, hit2, hlt2, hnx'⟩
+      · left
+        rw [h1, h2]
+        exact ⟨_, _, rfl, rfl, ⟨hit, hlt, hwa, hwa', hmem2, hc2, hnx2⟩, Or.inr (by simp only [hlen]; omega)⟩
+      · right; left
+        rw [h1, h2]
+        exact ⟨_, _, rfl, rfl, ⟨hit2, hlt2, hwa, hwa', rfl, hnx', hmem2, hc2, hnx2.elim Or.inl (fun h => Or.inr (Or.inl h))⟩, by simp only [hlen]; omega⟩
+
+/-- `loop_rel` with a third kind of turn: the first run goes on and the second stops. -/
+theorem loop_rel3 {σ : Type} (r : σ → σ → Prop) (hr : WellFounded r) (R Q : σ → σ → Prop)
+    (F : Unit → σ → Id (ForInStep σ))
+    (hF : ∀ s s', R s s' →
+      (∃ a b, F () s = .done a ∧ F () s' = .done b ∧ Q a b) ∨
+      (∃ a b, F () s = .yield a ∧ F () s' = .yield b ∧ R a b ∧ r a s) ∨
+      (∃ a b, F () s = .yield a ∧ F () s' = .done b ∧ Q (forIn (m := Id) Lean.Loop.mk a F) b)) :
+    ∀ b b', R b b' → Q (forIn (m := Id) Lean.Loop.mk b F) (forIn (m := Id) Lean.Loop.mk b' F) := by
+  intro b
+  induction b using hr.induction with
+  | _ b ih =>
+  intro b' hb
+  simp only [ForIn.forIn]
+  rw [Lean.Loop.forIn_eq_of_monadTail, Lean.Loop.forIn_eq_of_monadTail]
+  rcases hF b b' hb with ⟨a, c, h1, h2, hq⟩ | ⟨a, c, h1, h2, hR, hrr⟩ | ⟨a, c, h1, h2, hq⟩
+  · rw [h1, h2]; exact hq
+  · rw [h1, h2]; exact ih a hrr c hR
+  · rw [h1, h2]; exact hq
+
+theorem ecInner_skew (nfa : NFA) (L : LookSet) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT)
+    (c nx : StateID) (hcap : ∃ p g sl, nfa.state c = .capture nx p g sl)
+    (st0 st0' : Stack × SparseSet × StateID) (h0 : SkewI nfa.states.size c nx st0 st0') :
+    SkewQ nfa.states.size c nx (ecInner nfa L st0) (ecInner nfa L st0') ∧
+      (((ecInner nfa L st0).2.1.len = st0.2.1.len ∧ (ecInner nfa L st0).1.items = st0.1.items) ∨
+        st0.2.1.len < (ecInner nfa L st0).2.1.len) := by
+  let rel : Stack × SparseSet × StateID → Prop := fun s =>
+    (s.2.1.len = st0.2.1.len ∧ s.1.items = st0.1.items) ∨ st0.2.1.len < s.2.1.len
+  have := loop_rel3 (fun s' s : Stack × SparseSet × StateID => nfa.states.size - s'.2.1.len < nfa.states.size - s.2.1.len)
+    (InvImage.wf (fun s : Stack × SparseSet × StateID => nfa.states.size - s.2.1.len) Nat.lt_wfRel.wf)
+    (fun s s' => SkewI nfa.states.size c nx s s' ∧ rel s)
+    (fun s s' => SkewQ nfa.states.size c nx s s' ∧ rel s)
+    (fun _ s => ecIn nfa L s) ?_ st0 st0' ⟨h0, Or.inl ⟨rfl, rfl⟩⟩
+  · exact this
+  rintro s s' ⟨hc, hrel⟩
+  have hlenle := hc.wf.2.2.1
+  rcases ecIn_skew nfa L hwf hsz c nx hcap s s' hc with ⟨a, b, h1, h2, hab, hp⟩ | ⟨a, b, h1, h2, hab, hp⟩ |
+    ⟨a, b, h1, h2, hab, hp⟩
+  · left
+    refine ⟨a, b, h1, h2, hab, ?_⟩
+    simp only [rel] at hrel ⊢
+    rcases hrel with ⟨ha, hb⟩ | hrel <;> rcases hp with ⟨hc, hd⟩ | h3 <;>
+      first | omega | (left; exact ⟨by omega, by rw [hd, hb]⟩)
+  · right; left
+    have := hab.wf.2.2.1
+    refine ⟨a, b, h1, h2, ⟨hab, ?_⟩, by omega⟩
+    simp only [rel] at hrel ⊢
+    right; omega
+  · right; right
+    refine ⟨a, b, h1, h2, ⟨hab, ?_⟩⟩
+    show rel (ecInner nfa L a)
+    simp only [rel] at hrel ⊢
+    right
+    rcases hrel with ⟨ha, hb⟩ | hrel <;> omega
+
+/-- The outer loop of two such runs. -/
+structure SkewO (cap : Nat) (c nx : StateID) (s s' : Stack × SparseSet) : Prop where
+  items : s.1.items = s'.1.items
+  lt_items : ∀ x ∈ s.1.items, x.asUsize < cap
+  wf : s.2.Wf cap
+  wf' : s'.2.Wf cap
+  mem : (SparseSet.members s'.2).filter (nec c) = (SparseSet.members s.2).filter (nec c)
+  hc : c ∈ SparseSet.members s'.2
+  hnx : c ∈ SparseSet.members s.2 ∨ nx ∈ SparseSet.members s.2 ∨ (s.1.items = #[nx] ∧ nx ≠ c)
+
+theorem ecOut_skew (nfa : NFA) (L : LookSet) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT)
+    (c nx : StateID) (hcap : ∃ p g sl, nfa.state c = .capture nx p g sl)
+    (s s' : Stack × SparseSet) (h : SkewO nfa.states.size c nx s s') :
+    (∃ a b, ecOut nfa L s = .done a ∧ ecOut nfa L s' = .done b ∧ SkewO nfa.states.size c nx a b) ∨
+    (∃ a b, ecOut nfa L s = .yield a ∧ ecOut nfa L s' = .yield b ∧ SkewO nfa.states.size c nx a b ∧
+      Prod.Lex (· < ·) (· < ·) (nfa.states.size - a.2.len, a.1.items.size)
+        (nfa.states.size - s.2.len, s.1.items.size)) := by
+  obtain ⟨stk, set⟩ := s
+  obtain ⟨stk', set'⟩ := s'
+  obtain ⟨hit, hlt, hw, hw', hm, hc, hnx⟩ := h
+  dsimp only at hit hlt hw hw' hm hc hnx
+  by_cases hh : stk.items.size > 0
+  · have hh' : stk'.items.size > 0 := by rw [← hit]; exact hh
+    have htop : stk.items[stk.items.size - 1] = stk'.items[stk'.items.size - 1] := by
+      simp only [hit]
+    have hne : stk.items.size ≠ 0 := by omega
+    simp only [ecOut, hh, hh', dite_true]
+    rw [← htop]
+    have hc0 : SkewI nfa.states.size c nx (stk.pop, set, stk.items[stk.items.size - 1])
+        (stk'.pop, set', stk.items[stk.items.size - 1]) := by
+      refine ⟨by simp only [Stack.pop_items, hit], fun x hx => hlt x (mem_of_mem_pop' _ x hx), hw, hw', rfl,
+        hlt _ (Array.getElem_mem _), hm, hc, ?_⟩
+      rcases hnx with h | h | ⟨h1, h2⟩
+      · exact Or.inl h
+      · exact Or.inr (Or.inl h)
+      · refine Or.inr (Or.inr ⟨?_, h2⟩)
+        simp only [h1]; rfl
+    obtain ⟨hr, hp⟩ := ecInner_skew nfa L hwf hsz c nx hcap _ _ hc0
+    right
+    refine ⟨_, _, rfl, rfl, ⟨hr.items, hr.lt_items, hr.wf, hr.wf', hr.mem, hr.hc,
+      hr.hnx.elim Or.inl (fun h => Or.inr (Or.inl h))⟩, ?_⟩
+    have hle := hw.2.2.1
+    have hle' := hr.wf.2.2.1
+    rw [Prod.lex_def]
+    simp only [Stack.pop_items] at hp ⊢
+    rcases hp with ⟨ha, hb⟩ | hlt
+    · right; refine ⟨by omega, ?_⟩; rw [hb]; simp; omega
+    · left; omega
+  · have hh' : ¬ stk'.items.size > 0 := by rw [← hit]; exact hh
+    left
+    simp only [ecOut, hh, hh', dite_false]
+    refine ⟨_, _, rfl, rfl, ⟨hit, hlt, hw, hw', hm, hc, hnx⟩⟩
+
+/-- The closure from the same state `sid`, with an empty stack, from two sets that differ by one capture state `c`
+(the second has it, the first has its successor `nx`, or `sid` is `nx`): the same members apart from `c`. -/
+theorem ec_skew (nfa : NFA) (L : LookSet) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT)
+    (c nx : StateID) (hcap : ∃ p g sl, nfa.state c = .capture nx p g sl) (stack : Stack)
+    (hstack : stack.items = #[]) (S0 S1 : SparseSet) (hw : S0.Wf nfa.states.size) (hw' : S1.Wf nfa.states.size)
+    (hmem : (SparseSet.members S1).filter (nec c) = (SparseSet.members S0).filter (nec c))
+    (hc : c ∈ SparseSet.members S1) (sid : StateID) (hsid : sid.asUsize < nfa.states.size)
+    (hnx : c ∈ SparseSet.members S0 ∨ nx ∈ SparseSet.members S0 ∨ (sid = nx ∧ nx ≠ c)) :
+    (SparseSet.members (epsilonClosure nfa sid L stack S1).2).filter (nec c) =
+      (SparseSet.members (epsilonClosure nfa sid L stack S0).2).filter (nec c) := by
+  rw [epsilonClosure_eq, epsilonClosure_eq]
+  by_cases he : (!(nfa.state sid).isEpsilon) = true
+  · simp only [he, ite_true]
+    have hsc : sid ≠ c := by
+      rintro rfl
+      obtain ⟨p, g, sl, hst⟩ := hcap
+      simp [hst, Leangrep.RegexAutomata.Nfa.Thompson.State.isEpsilon] at he
+    by_cases h0 : S0.contains sid = true
+    · have h1 : S1.contains sid = true := by
+        rw [SparseSet.contains_iff hw', skew_mem hmem hsc]; exact (SparseSet.contains_iff hw sid).mp h0
+      simp only [insert_old _ _ h0, insert_old _ _ h1]
+      exact hmem
+    · have h0' : S0.contains sid = false := by simpa using h0
+      have h1' : S1.contains sid = false := by
+        cases h : S1.contains sid
+        · rfl
+        · exfalso; apply h0
+          rw [SparseSet.contains_iff hw, ← skew_mem hmem hsc]; exact (SparseSet.contains_iff hw' sid).mp h
+      have hnm : sid ∉ SparseSet.members S0 := fun h => h0 ((SparseSet.contains_iff hw sid).mpr h)
+      have hnm' : sid ∉ SparseSet.members S1 := fun h => by
+        have := (SparseSet.contains_iff hw' sid).mpr h; rw [h1'] at this; cases this
+      obtain ⟨_, hma⟩ := SparseSet.add_wf hw hsz hsid hnm
+      obtain ⟨_, hma'⟩ := SparseSet.add_wf hw' hsz hsid hnm'
+      simp only [insert_new _ _ h0', insert_new _ _ h1', hma, hma', List.filter_append, hmem]
+  · simp only [he]
+    have := loop_rel (fun s' s : Stack × SparseSet => Prod.Lex (· < ·) (· < ·) (nfa.states.size - s'.2.len, s'.1.items.size)
+        (nfa.states.size - s.2.len, s.1.items.size))
+      (InvImage.wf (fun s : Stack × SparseSet => (nfa.states.size - s.2.len, s.1.items.size))
+        (Prod.lex Nat.lt_wfRel Nat.lt_wfRel).wf)
+      (fun s s' => SkewO nfa.states.size c nx s s') (fun s s' => SkewO nfa.states.size c nx s s')
+      (fun _ s => ecOut nfa L s) ?_ (stack.push sid, S0) (stack.push sid, S1)
+      ⟨by simp [Stack.push_items], fun x hx => by
+          simp only [Stack.push_items, hstack] at hx
+          have : x = sid := by simpa using hx
+          subst this; exact hsid, hw, hw', hmem, hc, ?_⟩
+    · exact this.mem
+    · intro s s' h
+      rcases ecOut_skew nfa L hwf hsz c nx hcap s s' h with ⟨a, b, h1, h2, hab⟩ | ⟨a, b, h1, h2, hab, hlex⟩
+      · left; exact ⟨a, b, h1, h2, hab⟩
+      · right; exact ⟨a, b, h1, h2, hab, hlex⟩
+    · rcases hnx with h | h | ⟨h1, h2⟩
+      · exact Or.inl h
+      · exact Or.inr (Or.inl h)
+      · exact Or.inr (Or.inr ⟨by simp [Stack.push_items, hstack, h1], h2⟩)
+
+theorem cap_lt (nfa : NFA) (c nx : StateID) (p g sl) (h : nfa.state c = .capture nx p g sl) :
+    c.asUsize < nfa.states.size := by
+  refine Classical.byContradiction fun hn => ?_
+  unfold NFA.state at h
+  rw [getElem!_neg nfa.states c.asUsize hn] at h
+  cases h
+
+theorem stack_reserve_items (s : Stack) (n : Nat) : (s.reserve n).items = s.items := by
+  unfold Stack.reserve; split <;> rfl
+
+theorem stack_pop_push (s : Stack) (a b : StateID) : (s.push a).pop = (s.push b).pop := by
+  simp [Stack.push, Stack.pop]
+
+theorem ecOut_push (nfa : NFA) (L : LookSet) (stk : Stack) (set : SparseSet) (x : StateID) :
+    ecOut nfa L (stk.push x, set) = .yield ((ecInner nfa L ((stk.push x).pop, set, x)).1,
+      (ecInner nfa L ((stk.push x).pop, set, x)).2.1) := by
+  have hs : 0 < (stk.push x).items.size := by simp [Stack.push, Array.size_push]
+  have hl : (stk.push x).items[(stk.push x).items.size - 1] = x := by
+    simp [Stack.push]
+  simp only [ecOut, gt_iff_lt, hs, dite_true, hl]
+
+theorem ecIn_nonEps (nfa : NFA) (L : LookSet) (stk : Stack) (S : SparseSet) (id : StateID)
+    (h : (!(nfa.state id).isEpsilon) = true) :
+    ecIn nfa L (stk, S, id) = .done (stk, (S.insert id).1, id) := by
+  cases hst : nfa.state id <;> simp [hst, Leangrep.RegexAutomata.Nfa.Thompson.State.isEpsilon] at h <;>
+    simp [ecIn, hst]
+
+theorem ecCap_gen (nfa : NFA) (L : LookSet) (c nx : StateID) (p : PatternID) (g sl : SmallIndex)
+    (hst : nfa.state c = .capture nx p g sl) (stack : Stack) (hstack : stack.items = #[]) (set : SparseSet)
+    (hc : c ∉ SparseSet.members set) (hw : set.Wf nfa.states.size) :
+    (epsilonClosure nfa c L stack set).2 = (epsilonClosure nfa nx L stack (set.insert c).1).2 := by
+  have hc0 : set.contains c = false := by
+    cases h : set.contains c
+    · rfl
+    · exact absurd ((SparseSet.contains_iff hw c).mp h) hc
+  have hce : (!(nfa.state c).isEpsilon) = false := by
+    simp [hst, Leangrep.RegexAutomata.Nfa.Thompson.State.isEpsilon]
+  rw [epsilonClosure_eq nfa c, epsilonClosure_eq nfa nx, hce, insert_new _ _ hc0]
+  simp only [Bool.false_eq_true, ite_false]
+  rw [loop_step, ecOut_push]
+  have e1 : ecInner nfa L ((stack.push c).pop, set, c) = ecInner nfa L ((stack.push c).pop, set.add c, nx) := by
+    apply ecInner_yield
+    rw [ecIn_new _ _ _ _ _ hc0]
+    simp [ecNew, hst]
+  rw [e1]
+  by_cases hne : (!(nfa.state nx).isEpsilon) = true
+  · simp only [hne, ite_true]
+    have e2 : ecInner nfa L ((stack.push c).pop, set.add c, nx) =
+        ((stack.push c).pop, ((set.add c).insert nx).1, nx) := by
+      apply ecInner_done; exact ecIn_nonEps nfa L _ _ _ hne
+    rw [e2]
+    simp only
+    rw [loop_step]
+    have : ¬ ((stack.push c).pop.items.size > 0) := by
+      simp [Stack.push, Stack.pop, stack_reserve_items, hstack]
+    simp [ecOut, this]
+  · simp only [hne, Bool.false_eq_true, ite_false]
+    rw [loop_step (fun _ s => ecOut nfa L s) (stack.push nx, set.add c), ecOut_push, stack_pop_push stack nx c]
+
+/-- A chain of capture states from `c` to the first state `f` that is not one: `C` are the capture states passed. -/
+inductive CapPath (nfa : NFA) : StateID → List StateID → StateID → Prop
+  | stop (f : StateID) (hf : nfa.isCaptureState f = false) : CapPath nfa f [] f
+  | cap (c nx : StateID) (C : List StateID) (f : StateID)
+      (h : ∃ p g sl, nfa.state c = .capture nx p g sl) (t : CapPath nfa nx C f) : CapPath nfa c (c :: C) f
+
+theorem capture_isCapture (nfa : NFA) (c nx : StateID) (h : ∃ p g sl, nfa.state c = .capture nx p g sl) :
+    nfa.isCaptureState c = true := by
+  obtain ⟨p, g, sl, hs⟩ := h
+  simp [NFA.isCaptureState, hs]
+
+theorem CapPath.det {nfa : NFA} {a : StateID} {C : List StateID} {f : StateID} (h : CapPath nfa a C f) :
+    ∀ {C' f'}, CapPath nfa a C' f' → C = C' ∧ f = f' := by
+  induction h with
+  | stop f hf =>
+    intro C' f' h'
+    cases h' with
+    | stop _ _ => exact ⟨rfl, rfl⟩
+    | cap c nx C f h t => have := capture_isCapture nfa _ nx h; rw [this] at hf; cases hf
+  | cap c nx C f h t ih =>
+    intro C' f' h'
+    cases h' with
+    | stop _ hf => have := capture_isCapture nfa _ nx h; rw [this] at hf; cases hf
+    | cap _ nx' C2 _ h2 t2 =>
+      obtain ⟨p, g, sl, hs⟩ := h
+      obtain ⟨p', g', sl', hs'⟩ := h2
+      rw [hs] at hs'
+      cases hs'
+      obtain ⟨e1, e2⟩ := ih t2
+      exact ⟨by rw [e1], e2⟩
+
+theorem CapPath.split {nfa : NFA} {a : StateID} {C : List StateID} {f : StateID} (h : CapPath nfa a C f)
+    {x : StateID} (hx : x ∈ C) : ∃ P T, C = P ++ x :: T ∧ CapPath nfa x (x :: T) f := by
+  induction h with
+  | stop f hf => cases hx
+  | cap c nx C f hc t ih =>
+    rcases List.mem_cons.mp hx with rfl | hx
+    · exact ⟨[], C, rfl, CapPath.cap _ nx C f hc t⟩
+    · obtain ⟨P, T, hC, hp⟩ := ih hx
+      exact ⟨c :: P, T, by rw [hC]; rfl, hp⟩
+
+theorem CapPath.nodup {nfa : NFA} {a : StateID} {C : List StateID} {f : StateID} (h : CapPath nfa a C f) :
+    C.Nodup := by
+  induction h with
+  | stop f hf => exact List.nodup_nil
+  | cap c nx C f hc t ih =>
+    refine List.nodup_cons.mpr ⟨fun hcC => ?_, ih⟩
+    obtain ⟨P, T, hC, hp⟩ := t.split hcC
+    have hh := CapPath.cap c nx C f hc t
+    obtain ⟨e1, -⟩ := hh.det hp
+    have e2 : C = T := List.cons.inj e1 |>.2
+    have := congrArg List.length hC
+    simp [← e2] at this
+    omega
+
+theorem CapPath.lt {nfa : NFA} (hw : nfa.WF) {a : StateID} {C : List StateID}
+    {f : StateID} (h : CapPath nfa a C f) :
+    a.asUsize < nfa.states.size → (∀ x ∈ C, x.asUsize < nfa.states.size) ∧ f.asUsize < nfa.states.size := by
+  induction h with
+  | stop f hf => intro ha; exact ⟨nofun, ha⟩
+  | cap c nx C f hc t ih =>
+    intro ha
+    obtain ⟨p, g, sl, hs⟩ := hc
+    have hnx : nx.asUsize < nfa.states.size :=
+      hw.succs_lt c ha nx (by simp [hs, Leangrep.RegexAutomata.Nfa.Thompson.State.succs])
+    obtain ⟨h1, h2⟩ := ih hnx
+    exact ⟨fun x hx => by rcases List.mem_cons.mp hx with rfl | hx; exact ha; exact h1 x hx, h2⟩
+
+theorem contains_false_of_not_mem {s : SparseSet} {cap : Nat} (hw : s.Wf cap) {x : StateID}
+    (h : x ∉ SparseSet.members s) : s.contains x = false := by
+  cases hc : s.contains x
+  · rfl
+  · exact absurd ((SparseSet.contains_iff hw x).mp hc) h
+
+theorem cap_fold (nfa : NFA) (L : LookSet) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT)
+    (stack : Stack) (hstack : stack.items = #[]) {a : StateID} {C : List StateID} {f : StateID}
+    (h : CapPath nfa a C f) : a.asUsize < nfa.states.size →
+    ∀ s : SparseSet, s.Wf nfa.states.size → C.Nodup → (∀ x ∈ C, x ∉ SparseSet.members s) →
+      (epsilonClosure nfa a L stack s).2 =
+        (epsilonClosure nfa f L stack (C.foldl (fun s x => (s.insert x).1) s)).2 := by
+  induction h with
+  | stop f hf => intro _ s _ _ _; rfl
+  | cap c nx C f hc t ih =>
+    intro ha s hw hnd hdis
+    obtain ⟨p, g, sl, hs⟩ := hc
+    have hnxlt : nx.asUsize < nfa.states.size :=
+      hwf.succs_lt c ha nx (by simp [hs, Leangrep.RegexAutomata.Nfa.Thompson.State.succs])
+    have hcn : c ∉ SparseSet.members s := hdis c (List.mem_cons_self ..)
+    rw [ecCap_gen nfa L c nx p g sl hs stack hstack s hcn hw]
+    obtain ⟨hw', hm'⟩ := SparseSet.add_wf hw hsz ha hcn
+    have hcC : c ∉ C := (List.nodup_cons.mp hnd).1
+    simp only [List.foldl_cons, insert_new _ _ (contains_false_of_not_mem hw hcn)]
+    exact ih hnxlt (s.add c) hw' (List.nodup_cons.mp hnd).2 (fun x hx => by
+      rw [hm']
+      intro hm
+      rcases List.mem_append.mp hm with hm | hm
+      · exact hdis x (List.mem_cons_of_mem _ hx) hm
+      · have : x = c := by simpa using hm
+        subst this; exact hcC hx)
+
+theorem filter_nec_self {c : StateID} {l : List StateID} (h : c ∉ l) : l.filter (nec c) = l := by
+  apply List.filter_eq_self.mpr
+  intro x hx
+  exact (nec_iff c x).mpr (fun e => h (e ▸ hx))
+
+theorem filter_cap_nec (nfa : NFA) (c : StateID) (hc : nfa.isCaptureState c = true) (l : List StateID) :
+    l.filter (fun q => nfa.isCaptureState q = false) =
+      (l.filter (nec c)).filter (fun q => nfa.isCaptureState q = false) := by
+  rw [List.filter_filter]
+  apply List.filter_congr
+  intro x _
+  by_cases h : nfa.isCaptureState x = false
+  · have : nec c x = true := (nec_iff c x).mpr (by rintro rfl; rw [hc] at h; cases h)
+    simp [this, h]
+  · simp [h]
+
+theorem cap_strip (nfa : NFA) (L : LookSet) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT)
+    (stack : Stack) (hstack : stack.items = #[]) {a : StateID} {C : List StateID} {f : StateID}
+    (h : CapPath nfa a C f) : a.asUsize < nfa.states.size →
+    ∀ s : SparseSet, s.Wf nfa.states.size → C.Nodup → (∀ x ∈ C, x ∉ SparseSet.members s) →
+      (SparseSet.members (epsilonClosure nfa f L stack (C.foldl (fun s x => (s.insert x).1) s)).2).filter
+          (fun q => nfa.isCaptureState q = false) =
+        (SparseSet.members (epsilonClosure nfa f L stack s).2).filter (fun q => nfa.isCaptureState q = false) := by
+  induction h with
+  | stop f hf => intro _ s _ _ _; rfl
+  | cap c nx C f hc t ih =>
+    intro ha s hw hnd hdis
+    have hc' := hc
+    obtain ⟨p, g, sl, hs⟩ := hc
+    have hnxlt : nx.asUsize < nfa.states.size :=
+      hwf.succs_lt c ha nx (by simp [hs, Leangrep.RegexAutomata.Nfa.Thompson.State.succs])
+    have hcn : c ∉ SparseSet.members s := hdis c (List.mem_cons_self ..)
+    have hcC : c ∉ C := (List.nodup_cons.mp hnd).1
+    have hnd' : C.Nodup := (List.nodup_cons.mp hnd).2
+    have hdisC : ∀ x ∈ C, x ∉ SparseSet.members s := fun x hx => hdis x (List.mem_cons_of_mem _ hx)
+    obtain ⟨hw', hm'⟩ := SparseSet.add_wf hw hsz ha hcn
+    obtain ⟨hltC, hflt⟩ := CapPath.lt hwf t hnxlt
+    have hI0 := insertFold_members nfa.states.size hsz C s hw hnd' hltC hdisC
+    have hI1 := insertFold_members nfa.states.size hsz C (s.add c) hw' hnd' hltC (fun x hx => by
+      rw [hm']
+      intro hm
+      rcases List.mem_append.mp hm with hm | hm
+      · exact hdisC x hx hm
+      · have : x = c := by simpa using hm
+        subst this; exact hcC hx)
+    simp only [List.foldl_cons, insert_new _ _ (contains_false_of_not_mem hw hcn)]
+    rw [filter_cap_nec nfa c (capture_isCapture nfa c nx ⟨p, g, sl, hs⟩),
+      ec_skew nfa L hwf hsz c nx ⟨p, g, sl, hs⟩ stack hstack
+        (C.foldl (fun s x => (s.insert x).1) s) (C.foldl (fun s x => (s.insert x).1) (s.add c)) hI0.1 hI1.1 ?_ ?_ f
+        hflt ?_,
+      ← filter_cap_nec nfa c (capture_isCapture nfa c nx ⟨p, g, sl, hs⟩)]
+    · exact ih hnxlt s hw hnd' hdisC
+    · rw [hI0.2, hI1.2, hm']
+      have hcs : c ∉ SparseSet.members s ++ C := fun hm => by
+        rcases List.mem_append.mp hm with hm | hm
+        · exact hcn hm
+        · exact hcC hm
+      have hself : (c == c) = true := StateID.beq_iff.mpr rfl
+      rw [List.append_assoc, List.filter_append, List.filter_append, filter_nec_self hcn,
+        filter_nec_self hcC]
+      have hs1 : List.filter (nec c) [c] = [] := by simp [nec, hself]
+      rw [hs1, filter_nec_self (fun hm => hcs hm)]
+      simp
+    · rw [hI1.2, hm']; simp
+    · cases t with
+      | stop _ hf =>
+        right; right
+        refine ⟨rfl, ?_⟩
+        intro e
+        have := capture_isCapture nfa c nx ⟨p, g, sl, hs⟩
+        rw [← e, hf] at this; cases this
+      | cap c2 nx2 C2 _ hc2 t2 =>
+        right; left
+        rw [hI0.2]
+        exact List.mem_append_right _ (List.mem_cons_self ..)
+
+/-- The key step of `recomp_start_eq`: the closure from a state `root` that starts a chain of capture states
+(`startAnchored = startUnanchored` allows it) has, without its capture states, the members of the closure from the end
+`f0` of the chain, in the same order, though the second run starts with an empty set. -/
+theorem ec_skip_captures (nfa : NFA) (L : LookSet) (root f0 : StateID) (C : List StateID) (hwf : nfa.WF)
+    (hsz : nfa.states.size ≤ StateID.LIMIT) (hp : CapPath nfa root C f0) :
+    (SparseSet.members (epsilonClosure nfa root L {} (SparseSet.new nfa.states.size)).2).filter
+        (fun q => nfa.isCaptureState q = false) =
+      (SparseSet.members (epsilonClosure nfa f0 L {} (SparseSet.new nfa.states.size)).2).filter
+        (fun q => nfa.isCaptureState q = false) := by
+  have hlt : root.asUsize < nfa.states.size ∨ (C = [] ∧ root = f0) := by
+    cases hp with
+    | stop _ _ => exact Or.inr ⟨rfl, rfl⟩
+    | cap c nx C f hc t =>
+      obtain ⟨p, g, sl, hs⟩ := hc
+      exact Or.inl (cap_lt nfa _ nx p g sl hs)
+  rcases hlt with hlt | ⟨rfl, rfl⟩
+  · have hnew := SparseSet.resize_wf ({ len := 0, dense := #[], sparse := #[] } : SparseSet) nfa.states.size hsz
+    have hN : (SparseSet.new nfa.states.size).Wf nfa.states.size := hnew.1
+    have hNm : SparseSet.members (SparseSet.new nfa.states.size) = [] := hnew.2
+    rw [cap_fold nfa L hwf hsz {} rfl hp hlt _ hN hp.nodup (fun x _ => by rw [hNm]; nofun)]
+    exact cap_strip nfa L hwf hsz {} rfl hp hlt _ hN hp.nodup (fun x _ => by rw [hNm]; nofun)
+  · rfl
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.ec_skip_captures' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms ec_skip_captures
+
+end Leangrep.RegexAutomata.Hybrid
