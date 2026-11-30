@@ -2492,6 +2492,20 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     P20.17g2a to P20.17g2f (session 403 wrote them), which it replaces by a session line.
   - Statuses: Q-69 answered here and off the list. PR-54 "accepted (A-51), option A". Open questions: Q-19, Q-42 and Q-43; numbering
     continues from Q-70.
+- **A-52 (Q-70; PR-55; PLAN.md P20.17g2d2, P20.17g2e, P20.17g2f, P20.17h, P20.17m; 2026-11-30, the coordinator of the Phase 20 run, in
+  the dedicated worktree `phase20`).** The coordinator put Q-70 to the user when session 411 had revised PR-55 (the coordinator found the
+  ok exit after a clear, which rules out option D). The user chose "B2: Held hypothesis (Recommended)".
+  - **The answer.** PR-55's option B2, as it prints it (`.lake/p20/P20.17g2d/OptB2.lean`): a new definition `Cache.Held dfa c j` (the ID is
+    an entry of `c.trans`, of `c.starts`, or a value of `c.statesToId`); `Lazy.cacheNextState_spec`, `DFA.nextState_spec` and
+    `DFA.nextEoiState_spec` take the hypothesis `hheld` (a start-tagged `current`, or `sid`, is `Held`), and they and `DFA.startState_spec`
+    conclude `Cache.Held dfa c' j` beside `Cache.IdOk` for the returned ID; `FwdInv` and `FwdMid` get the field `held` after `tags`.
+    `Cache.Keeps` keeps its printed form. Nothing in the port changes.
+  - **How it is applied.** One session, a fresh worker checked by the coordinator, as sessions 395 and 405: it adds `Cache.Held` and the
+    two fields in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, writes the four statements into PLAN.md (P20.17g2's block and the
+    pieces' blocks), adjusts the text that says where the loop gets `held` (P20.17h, P20.17m), and replaces the "Q-70 answered (A-52)"
+    lines by a session line.
+  - Statuses: Q-70 answered here and off the list. PR-55 "accepted (A-52), option B2". Open questions: Q-19, Q-42 and Q-43; numbering
+    continues from Q-71.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -3259,11 +3273,10 @@ the answer.` Numbering continues from Q-71.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
-- **Q-70 (PR-55; PLAN.md P20.17g2d, P20.17g2e, P20.17g2f, P20.17h).** `Cache.Keeps` is false when `cacheNextState` saves a start-tagged `current` and then fails (the saver keeps a start-tagged ID) or clears (the map gets `S ↦ start-tagged ID`), so `Lazy.cacheNextState_spec`, `DFA.nextState_spec`, `DFA.nextEoiState_spec` and the loop statements over them cannot be proved as printed; should they take the hypothesis `current.isStart = true → Cache.Held dfa c current`, with `Cache.Held dfa c' j` added to the answers of these and of `DFA.startState_spec` and a field `held` added to `FwdInv`/`FwdMid` (PR-55 option B2, recommended; no proved theorem breaks)? `Lazy.cacheNextState_tags` does not wait.
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
-Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-45 and Q-46 as A-46 (their text is this file at commit `e780601`); Q-47 to Q-53 as A-47 (their text is this file at commit `c837517`); Q-54 to Q-61 as A-48 (their text is this file at commit `aeb44c4`); Q-62 as A-49 (its text is PR-47's); Q-63 to Q-68 as A-50 (their text is this file at commit `faa7396`); Q-69 as A-51 (its text is PR-54's); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
+Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-45 and Q-46 as A-46 (their text is this file at commit `e780601`); Q-47 to Q-53 as A-47 (their text is this file at commit `c837517`); Q-54 to Q-61 as A-48 (their text is this file at commit `aeb44c4`); Q-62 as A-49 (its text is PR-47's); Q-63 to Q-68 as A-50 (their text is this file at commit `faa7396`); Q-69 as A-51 (its text is PR-54's); Q-70 as A-52 (its text is PR-55's); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
 their text is this file at commit `7f4ce99`, and PR-21, PR-22, PR-23, PR-26 and PR-27 hold the measurements behind five of them.)
 
 ### Proposals
@@ -5061,7 +5074,7 @@ Until Q-68 is answered P20.17i4 (`step_nostart`) waits; so does everything that 
 
 **Touches the same definition as PR-50 and PR-51** (the fields `saver_ok`, `rows_ne_dead` and `trans_ok`'s third disjunct, already applied by session 395); this edits other clauses of `trans_ok` and `starts_ok` and adds one field. Until Q-69 is answered the five conjuncts above (P20.17g2c2, P20.17g2d, P20.17g2e and P20.17g2f of the split) wait; `Cache.new_ok`, `Cache.search_ok`, `tryClearCache_spec` and the helpers of the pieces before them do not use the changed clauses. Found by session 403 (P20.17g2).
 
-### PR-55 `cacheNextState` can leave a start-tagged ID for the saved state in the cache: `Cache.Keeps` is false on an error exit and on an ok exit after a clear (2026-11-30, session 411, status: proposed, Q-70; revised the same session)
+### PR-55 `cacheNextState` can leave a start-tagged ID for the saved state in the cache: `Cache.Keeps` is false on an error exit and on an ok exit after a clear (2026-11-30, session 411, status: accepted, A-52, option B2; revised the same session)
 
 **What is false.** The `Cache.Keeps` conjunct of `Lazy.cacheNextState_spec` (P20.17g2d), of `DFA.nextState_spec` and `DFA.nextEoiState_spec` (P20.17g2e: each calls `cacheNextState` with `current := sid` for an unknown entry, and `hsid` is only `Cache.IdOk` and a row of at least 3), and through them every statement that keeps `Cache.StartTagged` over a call of `nextState` or `nextEoiState`, `FwdOut` holding `StartTagged` on every exit: `eoiFwd_spec` (P20.17l), `fwdAfter_spec` (P20.17m), `fwdLoop_spec` and `fwd_spec` (P20.17n), `findFwdImp_spec` and `trySearchFwd_inv` (P20.17o). It is false when `current.isStart = true` and `saving = true`, in two ways: (1) an **error exit**: `tryClearCache` throws inside `addBuilderState`, and the cache returned has the saver `.toSave current S`; (2) an **ok exit after a clear**: `tryClearCache` clears, `clearCache` puts the saved state back with `pushState dfa state (if oldId.isStart then id.toStart else id)` (port `Leangrep/RegexAutomata/Hybrid/Dfa.lean` line 536), and `pushState` does `statesToId.insert state id` with that start-tagged ID (line 494); `savedStateId` empties the saver, but the map keeps `S ↦ newId`. `Cache.StartTagged`'s saver conjunct (1) and map conjunct (2) then ask `P S` for the start-tagged `current`, which `StartTagged c P` does not give. The `Pres` conjunct, `Lazy.cacheNextState_tags`, the ok exits without a clear and `DFA.startState_spec` (`cacheStartOne` saves nothing) are not affected; with `saving = false` the call cannot fail and clears nothing (`trans.size < MAX` and the state fits).
 

@@ -21712,3 +21712,12 @@ Next: P20.17g2d (`Lazy.cacheNextState_tags` and the rest of its piece), then e, 
 - Stubs: none added or removed. Performance notes: none.
 
 Next: the A-52 session (session 412: PR-55 option B2 changes the statements of P20.17g2d2, P20.17g2e, P20.17g2f and `FwdInv`/`FwdMid`), then P20.17g2d2, e, f.
+
+## Session 412: 2026-11-30: the user's answer to Q-70 recorded (A-52)
+
+The coordinator of the Phase 20 run put Q-70 (PR-55, written and revised by session 411) to the user, who chose option B2: `Cache.Held`,
+the hypothesis `hheld` on `cacheNextState_spec`, `nextState_spec` and `nextEoiState_spec`, `Cache.Held` of the returned ID in those
+three and `startState_spec`, and the field `held` of `FwdInv` and `FwdMid`. Recorded as A-52 in DECISIONS.md: Q-70 off the open list,
+PR-55 accepted with option B2. PLAN.md's lines on P20.17g2d2, P20.17g2e and P20.17g2f already say Q-70 is answered (session 411 wrote
+them); one session applies it. Markdown only: no code, test or proof changed. Stubs: none added or removed. Performance notes: none.
+Next: the A-52 session, then P20.17g2d2.
