@@ -26227,10 +26227,11 @@ index 3f1d6d2..274a274 100644
 - **Run first**: `lake test -- regex-spec`: `Lazy.tryClearCache_spec` (36,532 checks, floor 34,700); `Lazy.tryClearCache_small` has no check of its own (the same calls) (`regex-spec: 187 passed, 0 failed, 0 skipped` in session 403).
 - Done when: `Lazy.tryClearCache_spec` and `Lazy.tryClearCache_small` compile with the printed statements (up to `:= by`) and an axiom guard each; `verify-printed.py PLAN.md P20.17g2b2` ok; the four commands pass.
 
-### P20.17g2c1 `[ ]` A6: `Cache.Frame`, `Lazy.nextStateId_spec` and `Lazy.addState_spec`: room for one more state (split from P20.17g2)
+### P20.17g2c1 `[x]` A6: `Cache.Frame`, `Lazy.nextStateId_spec` and `Lazy.addState_spec`: room for one more state (split from P20.17g2)
 
 - Split from P20.17g2 in session 403 (Phase 13 rule 7). Depends on: P20.17g2b1 (`Lazy.pushState_ok`, `Cache.IdOk_mono`), P20.17g2b2 (`Lazy.tryClearCache_spec`, `Lazy.tryClearCache_small`), P20.17g1 (`nextStateIdFresh_run`, `DFA.Wf.facts`, `LazyStateID.new`'s two cases).
 - Session 405: Q-69 answered by A-51 (PR-54 option A): `Cache.Ok`'s unknown entries are `dfa.unknownId` and it has `pad`; this piece no longer waits.
+- Session 409: done.
 - **Statement**, at the end of `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, under P20.17g's `lean-header` (the module's own `State` is `Util.Determinize.State`; every statement of the block is pasted as printed, a helper statement included, and the proofs are yours). The helper statements were typechecked in `.lake/p20/P20.17g2/StmtsSplit.lean` (`StmtsSplit.out`: exit 0, only `declaration uses sorry`, one per theorem; each piece in its own sub-namespace there, which the module does not have):
   ```lean-header
   namespace Leangrep.RegexAutomata.Hybrid

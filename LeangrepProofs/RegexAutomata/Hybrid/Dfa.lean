@@ -7252,4 +7252,244 @@ theorem Lazy.tryClearCache_small (dfa : DFA) (c : Cache) (hdfa : dfa.Wf) (hc : C
 #guard_msgs in
 #print axioms Lazy.tryClearCache_small
 
+/-- What an operation that may clear the cache did to the tables, on an `ok` exit: it did not clear (the count is
+the same; the rows and table entries it had are unchanged, and a state waiting in the saver still waits), or it
+cleared once (the count is one more, at most five rows are left, and a state that was waiting in the saver is
+`saved` under an ID of the new cache that names it, with the start tag it had). -/
+def Cache.Frame (dfa : DFA) (c c' : Cache) : Prop :=
+  (c'.clearCount = c.clearCount ∧ c.states.size ≤ c'.states.size ∧
+    (∀ i, i < c.states.size → c'.states[i]! = c.states[i]!) ∧ (∀ i, i < c.trans.size → c'.trans[i]! = c.trans[i]!) ∧
+    ∀ id st, c.stateSaver = .toSave id st → c'.stateSaver = .toSave id st) ∨
+  (c'.clearCount = c.clearCount + 1 ∧ c'.states.size ≤ 5 ∧
+    ∀ id st, c.stateSaver = .toSave id st →
+      ∃ new, c'.stateSaver = .saved new ∧ Cache.IdOk dfa c' new ∧ dfa.getCachedState c' new = st ∧
+        new.isStart = id.isStart)
+
+/-- `Cache.Frame`, with at most four rows left after a clear (the pushed state of `addState` is the fifth). -/
+def Cache.Frame4 (dfa : DFA) (c c' : Cache) : Prop :=
+  Cache.Frame dfa c c' ∧ (c'.clearCount = c.clearCount + 1 → c'.states.size ≤ 4)
+
+theorem nextStateId_big (dfa : DFA) (c : Cache) (h : LazyStateID.MAX < c.trans.size) :
+    (Lazy.nextStateId dfa).runOn c =
+      (Lazy.tryClearCache dfa >>= fun _ => Lazy.nextStateIdFresh : LazyM CacheError LazyStateID).runOn c := by
+  unfold Lazy.nextStateId
+  simp only [runOn_bind, runOn_get, LazyStateID.new, show c.trans.size > LazyStateID.MAX from h, ite_true]
+
+/-- What `nextStateId` does, in the three ways it can go: it fails (the clear failed), it takes the ID without
+clearing, or it clears (and then the table is small). -/
+theorem nextStateId_cases (dfa : DFA) (c : Cache) (hdfa : dfa.Wf) (hc : Cache.Ok dfa c) :
+    (∃ e, (Lazy.nextStateId dfa).runOn c = (.error e, c)) ∨
+    (c.trans.size ≤ LazyStateID.MAX ∧
+      (Lazy.nextStateId dfa).runOn c = (.ok (newUnchecked c.trans.size), c)) ∨
+    (LazyStateID.MAX < c.trans.size ∧ ∃ c', Cache.Pres dfa c c' ∧
+      (∀ P, Cache.StartTagged dfa c P → Cache.StartTagged dfa c' P) ∧
+      c'.states.size ≤ 4 ∧ c'.clearCount = c.clearCount + 1 ∧ c'.trans.size ≤ LazyStateID.MAX ∧
+      (∀ old st, c.stateSaver = .toSave old st → ∃ new, c'.stateSaver = .saved new ∧
+        Cache.IdOk dfa c' new ∧ dfa.getCachedState c' new = st ∧ new.isStart = old.isStart) ∧
+      (Lazy.nextStateId dfa).runOn c = (.ok (newUnchecked c'.trans.size), c')) := by
+  by_cases h : c.trans.size ≤ LazyStateID.MAX
+  · right; left
+    refine ⟨h, ?_⟩
+    unfold Lazy.nextStateId
+    simp only [runOn_bind, runOn_get, LazyStateID.new, show ¬ (c.trans.size > LazyStateID.MAX) from by omega,
+      ite_false, runOn_pure]
+  · have hgt : LazyStateID.MAX < c.trans.size := by omega
+    rw [nextStateId_big dfa c hgt]
+    rcases tryClear_cases dfa c with ⟨e, he⟩ | hcl
+    · left
+      refine ⟨e, ?_⟩
+      rw [runOn_bind, he]
+    · right; right
+      refine ⟨hgt, ?_⟩
+      obtain ⟨c', hr, hpres, hkeep, hsz, hcc, -, hsaved⟩ := clearCache_spec dfa c hdfa hc
+      have h4 := hdfa.facts.2.2.2.2.2
+      have hle : c'.trans.size ≤ LazyStateID.MAX := by
+        rw [hpres.1.shape.1]
+        exact Nat.le_trans (Nat.mul_le_mul_right _ hsz) h4
+      refine ⟨c', hpres, hkeep, hsz, hcc, hle, hsaved, ?_⟩
+      rw [runOn_bind, hcl, hr]
+      exact nextStateIdFresh_run c' hle
+
+theorem Lazy.nextStateId_spec (dfa : DFA) (c : Cache) (hdfa : dfa.Wf) (hc : Cache.Ok dfa c) :
+    Cache.Pres dfa c ((Lazy.nextStateId dfa).runOn c).2 ∧ Cache.Keeps dfa c ((Lazy.nextStateId dfa).runOn c).2 ∧
+      ∀ id, ((Lazy.nextStateId dfa).runOn c).1 = .ok id →
+        id.asUsizeUntagged = ((Lazy.nextStateId dfa).runOn c).2.trans.size ∧ id.isUnknown = false ∧
+        id.isDead = false ∧ id.isQuit = false ∧ id.isMatch = false ∧ id.isStart = false ∧
+        Cache.Frame dfa c ((Lazy.nextStateId dfa).runOn c).2 ∧
+        (c.trans.size ≤ LazyStateID.MAX → ((Lazy.nextStateId dfa).runOn c).2 = c) := by
+  have hM : LazyStateID.MAX < 2^27 := by decide
+  rcases nextStateId_cases dfa c hdfa hc with ⟨e, he⟩ | ⟨hle, hr⟩ | ⟨hgt, c', hP, hK, hsz, hcc, hle', hsv, hr⟩
+  · rw [he]
+    refine ⟨⟨hc, rfl⟩, fun P hP => hP, ?_⟩
+    intro id hid
+    cases hid
+  · rw [hr]
+    obtain ⟨hu, h1, h2, h3, h4, h5⟩ := freshId_facts c.trans.size (by omega) false
+    simp only [Bool.false_eq_true, ite_false] at hu h1 h2 h3 h4 h5
+    refine ⟨⟨hc, rfl⟩, fun P hP => hP, ?_⟩
+    intro id hid
+    obtain rfl := Except.ok.inj hid
+    exact ⟨hu, h1, h2, h3, h4, h5, Or.inl ⟨rfl, Nat.le_refl _, fun _ _ => rfl, fun _ _ => rfl, fun _ _ h => h⟩,
+      fun _ => rfl⟩
+  · rw [hr]
+    obtain ⟨hu, h1, h2, h3, h4, h5⟩ := freshId_facts c'.trans.size (by omega) false
+    simp only [Bool.false_eq_true, ite_false] at hu h1 h2 h3 h4 h5
+    refine ⟨hP, hK, ?_⟩
+    intro id hid
+    obtain rfl := Except.ok.inj hid
+    exact ⟨hu, h1, h2, h3, h4, h5, Or.inr ⟨hcc, by show c'.states.size ≤ 5; omega, hsv⟩, fun h => absurd h (by omega)⟩
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.Lazy.nextStateId_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Lazy.nextStateId_spec
+
+theorem addState_fits (dfa : DFA) (state : State) (idmap : LazyStateID → LazyStateID) (c : Cache)
+    (h : dfa.stateFitsInCache c state.memoryUsage = true) :
+    (Lazy.addState dfa state idmap).runOn c =
+      (Lazy.nextStateId dfa >>= fun id => Lazy.pushState dfa state (idmap id) :
+        LazyM CacheError LazyStateID).runOn c := by
+  unfold Lazy.addState
+  simp only [runOn_bind, runOn_get, h, Bool.not_true, Bool.false_eq_true, ite_false]
+
+theorem addState_nofit (dfa : DFA) (state : State) (idmap : LazyStateID → LazyStateID) (c : Cache)
+    (h : dfa.stateFitsInCache c state.memoryUsage = false) :
+    (Lazy.addState dfa state idmap).runOn c =
+      (Lazy.tryClearCache dfa >>= fun _ => Lazy.nextStateId dfa >>= fun id => Lazy.pushState dfa state (idmap id) :
+        LazyM CacheError LazyStateID).runOn c := by
+  unfold Lazy.addState
+  simp only [runOn_bind, runOn_get, h, Bool.not_false, ite_true]
+
+theorem small_trans (dfa : DFA) (hdfa : dfa.Wf) (c : Cache) (hc : Cache.Ok dfa c) (hsz : c.states.size ≤ 4) :
+    c.trans.size ≤ LazyStateID.MAX := by
+  have h4 := hdfa.facts.2.2.2.2.2
+  rw [hc.shape.1]
+  exact Nat.le_trans (Nat.mul_le_mul_right _ hsz) h4
+
+theorem fresh0 (n : Nat) (h : n ≤ LazyStateID.MAX) :
+    (newUnchecked n).asUsizeUntagged = n ∧ (newUnchecked n).isUnknown = false ∧ (newUnchecked n).isDead = false ∧
+      (newUnchecked n).isQuit = false ∧ (newUnchecked n).isMatch = false ∧ (newUnchecked n).isStart = false := by
+  have hM : LazyStateID.MAX < 2^27 := by decide
+  have := freshId_facts n (by omega) false
+  simpa using this
+
+/-- The last step of `addState`: `pushState` with the ID `idmap id₀`, where `id₀` is a fresh ID. -/
+theorem addTail_spec (dfa : DFA) (state : State) (idmap : LazyStateID → LazyStateID) (c2 : Cache) (id0 : LazyStateID)
+    (hdfa : dfa.Wf) (hc2 : Cache.Ok dfa c2) (hs : state.Ok dfa.nfa) (hne : state ≠ State.dead)
+    (hid : ∀ j, idmap j = j ∨ idmap j = j.toStart)
+    (h0 : id0.asUsizeUntagged = c2.trans.size ∧ id0.isUnknown = false ∧ id0.isDead = false ∧ id0.isQuit = false ∧
+      id0.isMatch = false) :
+    ∃ j c3, (Lazy.pushState dfa state (idmap id0)).runOn c2 = (.ok j, c3) ∧ Cache.Ok dfa c3 ∧
+      c3.progress = c2.progress ∧
+      (∀ P : State → Prop, P state → Cache.StartTagged dfa c2 P → Cache.StartTagged dfa c3 P) ∧
+      Cache.IdOk dfa c3 j ∧ dfa.getCachedState c3 j = state ∧ c3.statesToId.get? state = some j ∧
+      j.isStart = (idmap id0).isStart ∧ c3.states.size = c2.states.size + 1 ∧
+      (∀ i, i < c2.states.size → c3.states[i]! = c2.states[i]!) ∧
+      (∀ i, i < c2.trans.size → c3.trans[i]! = c2.trans[i]!) ∧ c3.stateSaver = c2.stateSaver ∧
+      c3.clearCount = c2.clearCount := by
+  have hid' : (idmap id0).asUsizeUntagged = c2.trans.size ∧ (idmap id0).isUnknown = false ∧
+      (idmap id0).isDead = false ∧ (idmap id0).isQuit = false ∧ (idmap id0).isMatch = false := by
+    obtain ⟨a, b, c, d, e⟩ := h0
+    rcases hid id0 with h | h <;> rw [h]
+    · exact ⟨a, b, c, d, e⟩
+    · exact ⟨by rw [untagged_toStart]; exact a, by simp [b], by simp [c], by simp [d], by simp [e]⟩
+  obtain ⟨j, c3, hr, hOk, hIdOk, hget, hmap, hstart, hsz, hrows, htr, hsv, hprog, hcc, hSt⟩ :=
+    Lazy.pushState_ok dfa state (idmap id0) c2 hdfa hc2 hs hne hid'
+  exact ⟨j, c3, hr, hOk, hprog, hSt, hIdOk, hget, hmap, hstart, hsz, hrows, htr, hsv, hcc⟩
+
+/-- A `Frame4` from `c` to `c2`, then a `pushState` from `c2` to `c3`: a `Frame` from `c` to `c3`. -/
+theorem Frame4.push (dfa : DFA) (c c2 c3 : Cache) (hc : Cache.Ok dfa c) (hc2 : Cache.Ok dfa c2)
+    (hF : Cache.Frame4 dfa c c2) (hsz : c3.states.size = c2.states.size + 1)
+    (hrows : ∀ i, i < c2.states.size → c3.states[i]! = c2.states[i]!)
+    (htr : ∀ i, i < c2.trans.size → c3.trans[i]! = c2.trans[i]!) (hsv : c3.stateSaver = c2.stateSaver)
+    (hcc : c3.clearCount = c2.clearCount) : Cache.Frame dfa c c3 := by
+  obtain ⟨hFr, h4⟩ := hF
+  rcases hFr with ⟨hcc2, hs, hr, ht, hsave⟩ | ⟨hcc2, -, hsave⟩
+  · refine Or.inl ⟨by omega, by omega, fun i hi => (hrows i (by omega)).trans (hr i hi), fun i hi => ?_,
+      fun id st h => by rw [hsv]; exact hsave id st h⟩
+    have : c.trans.size ≤ c2.trans.size := by
+      rw [hc.shape.1, hc2.shape.1]; exact Nat.mul_le_mul_right _ hs
+    exact (htr i (by omega)).trans (ht i hi)
+  · refine Or.inr ⟨by omega, by have := h4 hcc2; omega, fun id st h => ?_⟩
+    obtain ⟨new, hsvd, hIdOk, hget, hstart⟩ := hsave id st h
+    refine ⟨new, by rw [hsv]; exact hsvd, Cache.IdOk_mono dfa c2 c3 new hIdOk (by omega) hrows, ?_, hstart⟩
+    rw [getCachedState_mono dfa c2 c3 new hIdOk.2.1 hrows]; exact hget
+
+/-- `addState` up to the push: it fails, or it ends with a fresh ID `id₀` in a cache `c2` that `pushState` extends. -/
+theorem addState_pre (dfa : DFA) (state : State) (idmap : LazyStateID → LazyStateID) (c : Cache)
+    (hdfa : dfa.Wf) (hc : Cache.Ok dfa c) :
+    (∃ e c', (Lazy.addState dfa state idmap).runOn c = (.error e, c') ∧ Cache.Pres dfa c c' ∧ Cache.Keeps dfa c c') ∨
+    (∃ id0 c2, (Lazy.addState dfa state idmap).runOn c = (Lazy.pushState dfa state (idmap id0)).runOn c2 ∧
+      Cache.Pres dfa c c2 ∧ Cache.Keeps dfa c c2 ∧
+      (id0.asUsizeUntagged = c2.trans.size ∧ id0.isUnknown = false ∧ id0.isDead = false ∧ id0.isQuit = false ∧
+        id0.isMatch = false ∧ id0.isStart = false) ∧
+      Cache.Frame4 dfa c c2 ∧
+      (dfa.stateFitsInCache c state.memoryUsage = true → c.trans.size ≤ LazyStateID.MAX → c2 = c)) := by
+  by_cases hf : dfa.stateFitsInCache c state.memoryUsage = true
+  · rw [addState_fits dfa state idmap c hf, runOn_bind]
+    rcases nextStateId_cases dfa c hdfa hc with ⟨e, he⟩ | ⟨hle, hr⟩ | ⟨hgt, c', hP, hK, hsz, hcc, hle', hsv, hr⟩
+    · rw [he]
+      exact Or.inl ⟨e, c, rfl, ⟨hc, rfl⟩, fun P h => h⟩
+    · rw [hr]
+      exact Or.inr ⟨_, c, rfl, ⟨hc, rfl⟩, fun P h => h, fresh0 _ hle,
+        ⟨Or.inl ⟨rfl, Nat.le_refl _, fun _ _ => rfl, fun _ _ => rfl, fun _ _ h => h⟩, fun h => absurd h (by omega)⟩,
+        fun _ _ => rfl⟩
+    · rw [hr]
+      exact Or.inr ⟨_, c', rfl, hP, hK, fresh0 _ hle', ⟨Or.inr ⟨hcc, by omega, hsv⟩, fun _ => hsz⟩,
+        fun _ h => absurd h (by omega)⟩
+  · have hf' : dfa.stateFitsInCache c state.memoryUsage = false := by
+      cases h : dfa.stateFitsInCache c state.memoryUsage
+      · rfl
+      · exact absurd h hf
+    rw [addState_nofit dfa state idmap c hf', runOn_bind]
+    rcases tryClear_cases dfa c with ⟨e, he⟩ | hcl
+    · rw [he]
+      exact Or.inl ⟨e, c, rfl, ⟨hc, rfl⟩, fun P h => h⟩
+    · rw [hcl]
+      obtain ⟨c1, hr1, hpres, hkeep, hsz, hcc, -, hsaved⟩ := clearCache_spec dfa c hdfa hc
+      rw [hr1]
+      dsimp only
+      rw [runOn_bind]
+      rcases nextStateId_cases dfa c1 hdfa hpres.1 with ⟨e, he⟩ | ⟨hle, hr⟩ | ⟨hgt, c', -, -, hsz', -, hle', -, -⟩
+      · rw [he]
+        exact Or.inl ⟨e, c1, rfl, hpres, hkeep⟩
+      · rw [hr]
+        exact Or.inr ⟨_, c1, rfl, hpres, hkeep, fresh0 _ hle, ⟨Or.inr ⟨hcc, by omega, hsaved⟩, fun _ => hsz⟩,
+          fun h => by rw [hf'] at h; cases h⟩
+      · exact absurd (small_trans dfa hdfa c1 hpres.1 hsz) (by omega)
+
+theorem Lazy.addState_spec (dfa : DFA) (state : State) (idmap : LazyStateID → LazyStateID) (c : Cache)
+    (hdfa : dfa.Wf) (hc : Cache.Ok dfa c) (hs : state.Ok dfa.nfa) (hne : state ≠ State.dead)
+    (hid : ∀ j, idmap j = j ∨ idmap j = j.toStart) :
+    Cache.Pres dfa c ((Lazy.addState dfa state idmap).runOn c).2 ∧
+      (∀ P : State → Prop, P state → Cache.StartTagged dfa c P →
+        Cache.StartTagged dfa ((Lazy.addState dfa state idmap).runOn c).2 P) ∧
+      ∀ j, ((Lazy.addState dfa state idmap).runOn c).1 = .ok j →
+        Cache.IdOk dfa ((Lazy.addState dfa state idmap).runOn c).2 j ∧
+        dfa.getCachedState ((Lazy.addState dfa state idmap).runOn c).2 j = state ∧
+        ((Lazy.addState dfa state idmap).runOn c).2.statesToId.get? state = some j ∧
+        ((∀ j, idmap j = j) → j.isStart = false) ∧
+        Cache.Frame dfa c ((Lazy.addState dfa state idmap).runOn c).2 ∧
+        (dfa.stateFitsInCache c state.memoryUsage = true → c.trans.size ≤ LazyStateID.MAX →
+          ((Lazy.addState dfa state idmap).runOn c).2.clearCount = c.clearCount) := by
+  rcases addState_pre dfa state idmap c hdfa hc with ⟨e, c', hrun, hP, hK⟩ | ⟨id0, c2, hrun, hP, hK, h0, hF, hfit⟩
+  · rw [hrun]
+    refine ⟨hP, fun P _ hSt => hK P hSt, ?_⟩
+    intro j hj
+    cases hj
+  · obtain ⟨j', c3, hpush, hOk3, hprog, hSt, hIdOk, hget, hmap, hstart, hsz3, hrows, htr, hsv, hcc3⟩ :=
+      addTail_spec dfa state idmap c2 id0 hdfa hP.1 hs hne hid ⟨h0.1, h0.2.1, h0.2.2.1, h0.2.2.2.1, h0.2.2.2.2.1⟩
+    rw [hrun, hpush]
+    refine ⟨⟨hOk3, by rw [hprog]; exact hP.2⟩, fun P hPs hStt => hSt P hPs (hK P hStt), ?_⟩
+    intro j hj
+    obtain rfl := Except.ok.inj hj
+    refine ⟨hIdOk, hget, hmap, fun hall => ?_, Frame4.push dfa c c2 c3 hc hP.1 hF hsz3 hrows htr hsv hcc3,
+      fun hf hle => ?_⟩
+    · rw [hstart, hall id0]; exact h0.2.2.2.2.2
+    · show c3.clearCount = c.clearCount
+      rw [hcc3, hfit hf hle]
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.Lazy.addState_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Lazy.addState_spec
+
 end Leangrep.RegexAutomata.Hybrid
