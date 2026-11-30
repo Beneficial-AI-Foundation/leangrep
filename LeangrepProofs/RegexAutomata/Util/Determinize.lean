@@ -8885,3 +8885,143 @@ theorem next_covers (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S : Sta
 #print axioms next_covers
 
 end Leangrep.RegexAutomata.Util.Determinize
+
+namespace Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+open Leangrep.RegexSyntax.Hir (LookSet)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+
+/-! ## P20.17c22: `next_record` (session 379) -/
+
+/-- With a match state in `R`, `prefix_last` (the loop state is last) and `PrefixShape` (the loop state is no match
+state) say the loop state is not among the states before the first match state: the loop is not stepped. -/
+theorem loop_not_stepped_of_match (nfa : NFA) (R : List StateID) (hpre : nfa.PrefixShape) (hnd : R.Nodup)
+    (hlast : nfa.startAnchored ≠ nfa.startUnanchored → nfa.prefixState ∈ R → R.getLast? = some nfa.prefixState)
+    (m : StateID) (hm : m ∈ R) (hmm : nfa.isMatchState m = true) : LoopStepped nfa R → False := by
+  rintro ⟨hne, hp⟩
+  have hpR : nfa.prefixState ∈ R := (List.takeWhile_sublist _).subset hp
+  obtain ⟨L0, hL⟩ := List.getLast?_eq_some_iff.mp (hlast hne hpR)
+  have hpm : nfa.isMatchState nfa.prefixState = false := by
+    have := (hpre hne).2.1
+    simp [NFA.isMatchState, this]
+  subst hL
+  have hnot : nfa.prefixState ∉ L0 := by
+    intro h
+    have := List.nodup_append.mp hnd
+    exact this.2.2 _ h _ (List.mem_singleton_self _) rfl
+  have hmL0 : m ∈ L0 := by
+    rcases List.mem_append.mp hm with h | h
+    · exact h
+    · have : m = nfa.prefixState := List.mem_singleton.mp h
+      rw [this, hpm] at hmm
+      cases hmm
+  exact takeWhile_snoc_not_mem (fun q => !nfa.isMatchState q) nfa.prefixState L0 ⟨m, hmL0, by simp [hmm]⟩ hnot hp
+
+theorem next_record (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S : State) (mat : Option HalfMatch)
+    (th th' : List (StateID × Nat)) (rs : Option Nat) (S' : State) (hwf : nfa.WF)
+    (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hv : input.Valid) (hno : input.anchored = .no)
+    (hsa : nfa.StartsAnchored) (hanch : anch = nfa.isAlwaysStartAnchored) (hk : k < input.end)
+    (hrep : Rep nfa input anch k S mat th rs)
+    (hstep : StepOf nfa input k (recomp nfa S (unitAt input.haystack k)) th th')
+    (hM : S'.isMatch = ((recomp nfa S (unitAt input.haystack k)).find? nfa.isMatchState).isSome)
+    (hP : ∀ m pid, (recomp nfa S (unitAt input.haystack k)).find? nfa.isMatchState = some m →
+      nfa.state m = .match pid → S'.matchPattern 0 = pid) :
+    ((matAfter S' k mat = none ∧ rsAfter nfa th rs = none) ∨
+      ∃ r p e, matAfter S' k mat = some (HalfMatch.new p e) ∧ rsAfter nfa th rs = some r ∧
+        nfa.InputMatch input p r e ∧ e < k + 1 ∧ ∀ t ∈ th', t.2 ≤ r) ∧
+      nfa.Accounted input (k + 1) (rsAfter nfa th rs) := by
+  have hsorted := hrep.threads.1
+  have hrec : ∀ r, rs = some r → ∀ t ∈ th, t.2 ≤ r := by
+    intro r hr
+    rcases hrep.record with ⟨_, h⟩ | ⟨r0, p, e, _, h1, _, _, h2⟩
+    · rw [h] at hr; cases hr
+    · rw [h1] at hr; cases hr; exact h2
+  obtain ⟨hR1, hR3, hR3'⟩ := rsAfter_spec nfa th rs hsorted hrec
+  obtain ⟨hnd, -, -, -⟩ := recomp_blocks nfa S (unitAt input.haystack k) hwf hsz hrep.ok
+  have hacc : nfa.Accounted input (k + 1) (rsAfter nfa th rs) := by
+    intro pid s e hm he
+    by_cases hek : e < k
+    · obtain ⟨r, hr, hle⟩ := hrep.accounted pid s e hm hek
+      obtain ⟨r', hr', hle'⟩ := hR1 r hr
+      exact ⟨r', hr', by omega⟩
+    · have hek' : e = k := by omega
+      subst hek'
+      have hanch' := NFA.anch_start hv hno hsa hanch hm
+      have hsle : s ≤ e := hm.start_le
+      obtain ⟨hs1, hend, hacc⟩ := hm
+      rw [hno] at hacc
+      obtain ⟨m, hpath, hstate⟩ := hacc
+      have hu : nfa.Useful input m e := ⟨pid, e, hend, m, NFA.Path.refl _, hstate⟩
+      have hcap : nfa.isCaptureState m = false := by simp [NFA.isCaptureState, hstate]
+      rcases hrep.covers s m hs1 (by omega) hanch' hcap hpath hu with ⟨s'', hmem, hle⟩ | ⟨r, hr, hrs⟩
+      · have hnot : (m, s'') ∉ th.takeWhile (fun t => !nfa.isMatchState t.1) := by
+          intro hin
+          have := Nfa.Thompson.list_mem_takeWhile _ _ _ hin
+          simp [NFA.isMatchState, hstate] at this
+        obtain ⟨r', hr', hle'⟩ := hR3 _ hmem hnot
+        exact ⟨r', hr', Nat.le_trans hle' hle⟩
+      · obtain ⟨r', hr', hle'⟩ := hR1 r hr
+        exact ⟨r', hr', Nat.le_trans hle' hrs⟩
+  refine ⟨?_, hacc⟩
+  cases hf : (recomp nfa S (unitAt input.haystack k)).find? nfa.isMatchState with
+  | none =>
+    have hMf : S'.isMatch = false := by rw [hM, hf]; rfl
+    have hmat : matAfter S' k mat = mat := by simp [matAfter, hMf]
+    have hrsA : rsAfter nfa th rs = rs := by
+      have hf' : th.find? (fun t => nfa.isMatchState t.1) = none := by
+        rw [List.find?_eq_none]
+        intro t ht hmt
+        have h1 : t.1 ∈ (recomp nfa S (unitAt input.haystack k)).filter
+            (fun q => !nfa.isPrefixState q && !nfa.isCaptureState q) := by
+          rw [hrep.ids]; exact List.mem_map_of_mem ht
+        have h2 := (List.mem_filter.mp h1).1
+        have := List.find?_eq_none.mp hf t.1 h2
+        simp [hmt] at this
+      simp [rsAfter, hf']
+    rw [hmat, hrsA]
+    rcases hrep.record with ⟨h1, h2⟩ | ⟨r, p, e, h1, h2, h3, h4, h5⟩
+    · exact Or.inl ⟨h1, h2⟩
+    · refine Or.inr ⟨r, p, e, h1, h2, h3, by omega, ?_⟩
+      intro t ht
+      rcases hstep.tags t ht with ⟨q, hq⟩ | ⟨-, hls⟩
+      · exact h5 (q, t.2) ((List.takeWhile_sublist _).subset hq)
+      · exact (hrep.noprefix hls.1 (by simp [h1]) ((List.takeWhile_sublist _).subset hls.2)).elim
+  | some m =>
+    have hmR := List.mem_of_find?_eq_some hf
+    have hmm : nfa.isMatchState m = true := List.find?_some hf
+    obtain ⟨pid, hpid⟩ : ∃ pid, nfa.state m = .match pid := by
+      unfold NFA.isMatchState at hmm
+      split at hmm <;> simp_all
+    have hPm := hP m pid hf hpid
+    have hMt : S'.isMatch = true := by rw [hM, hf]; rfl
+    have hmat : matAfter S' k mat = some (HalfMatch.new pid k) := by simp [matAfter, hMt, hPm]
+    have e1 : (th.map (·.1)).find? nfa.isMatchState = some m := by
+      rw [← hrep.ids, List.find?_filter]
+      rw [← hf]
+      congr 1
+      funext a
+      cases h : nfa.isMatchState a
+      · simp
+      · simp [matchState_F nfa hpre a h]
+    rw [List.find?_map] at e1
+    obtain ⟨x, hx0, hxm⟩ := Option.map_eq_some_iff.mp e1
+    have hx : th.find? (fun t => nfa.isMatchState t.1) = some x := hx0
+    have hxmem := List.mem_of_find?_eq_some hx
+    have hrsA : rsAfter nfa th rs = some x.2 := by simp [rsAfter, hx]
+    rw [hmat, hrsA]
+    refine Or.inr ⟨x.2, pid, k, rfl, rfl, ?_, Nat.lt_succ_self _, ?_⟩
+    · obtain ⟨hs1, hle, hpath⟩ := hrep.threads.2 x hxmem
+      refine ⟨hs1, Nat.le_of_lt hk, ?_⟩
+      rw [hno]
+      exact ⟨x.1, hpath, by rw [hxm]; exact hpid⟩
+    · intro t ht
+      rcases hstep.tags t ht with ⟨q, hq⟩ | ⟨-, hls⟩
+      · exact hR3' x.2 (by simp [hx]) (q, t.2) hq
+      · exact (loop_not_stepped_of_match nfa _ hpre hnd (fun hne => hrep.prefix_last hne) m hmR hmm hls).elim
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.next_record' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms next_record
+
+end Leangrep.RegexAutomata.Util.Determinize

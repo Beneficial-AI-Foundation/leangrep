@@ -21149,3 +21149,19 @@ Next: by PLAN.md's rule the first unblocked `[ ]` task: P20.17c21 (`rsAfter_spec
 - Stubs: none added or removed. Performance notes: none.
 
 Next: by PLAN.md's rule the first unblocked `[ ]` task: P20.17c22 (`next_record`), then P20.17c23 (`next_rep`).
+
+## Session 379: 2026-11-29: P20.17c22: A6: `record` and `accounted` at `k + 1`: `next_record` (split from P20.17c)
+
+- **Started from** commit `fa0a9da4554f5006096d78a0fa65874e9b0705a1`, branch `semaraugusto/phase20`.
+- **Run first** (`.lake/p20/P20.17c22/runfirst.txt`, `date -Is` first line): `regex-spec: 186 passed, 0 failed, 0 skipped` (`0 failed`: the check `Determinize.next_record` passed). It was started in the background before any proof was written.
+- **Proved** (`LeangrepProofs/RegexAutomata/Util/Determinize.lean`, appended at the end in a new section with the task's `namespace`/`open` lines): `next_record`, axiom guard `[propext, Classical.choice, Quot.sound]`. No `PRIMARY_SPEC`; no lean-regex file followed as a source (the proof of `accounted` for a match ending at `k` is the argument of P20.15's `NFA.round_end`, the repo's own lemma, in the `CoversNC` form). `verify-printed.py PLAN.md P20.17c22` on the module: `ok`, `blocks 1 bad 0`.
+- **How.** `accounted` does not depend on the case: a match ending before `k` is `Rep.accounted` and `rsAfter_spec` (1); one ending at `k` is `round_end`'s argument (`NFA.anch_start` gives the start condition, the match state is a non-capture useful state, `Rep.covers` gives a thread of `th` or `rs`, a match thread is not before the first match thread so `rsAfter_spec` (2), else (1)). `record`, case `R.find? isMatchState = none`: `S'.isMatch = false`, `matAfter = mat`; `th` has no match thread (`Rep.ids`), so `rsAfter = rs`; `Rep.record` gives the left disjunct, or the right one with `StepOf.tags` (a start of `th`, `≤ r`, or `k + 1` with `LoopStepped`, which `Rep.noprefix` refutes since `mat.isSome`). Case `some m`: `hP` gives the pattern, `matAfter = some ⟨pid, k⟩`; `Rep.ids` with `List.find?_filter`, `List.find?_map` and `matchState_F` make the first match thread of `th` hold the same `m`, so `rsAfter = some x.2` and `InputMatch input pid x.2 k` is the thread's path (`hno`); the threads of `th'` start at most `x.2` by `rsAfter_spec` (3), the case `k + 1` with `LoopStepped` being refuted by `loop_not_stepped_of_match`.
+- **Helper lemmas:** `loop_not_stepped_of_match` (`Rep.prefix_last` with a match state in `R`: `takeWhile_snoc_not_mem`).
+- **Port definitions changed:** none. No file of `Leangrep/`, `Tests/` or `scripts/` changed. PLAN.md: P20.17c22 is `[x]`.
+- **Counts before and after** (`four-counts.txt`; all four exits 0): `lake build` 475 jobs (475); `lake test` 76 summary lines, 733,059 passed, 0 failed, 25,968 skipped (same), `regex-spec: 186 passed, 0 failed, 0 skipped`; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before and after (`four-sha.txt`). `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` prints 11.
+- **PORT_MAP.md:** the `util/determinize/` row's P20.17 note gets a P20.17c22 (session 379) clause naming `next_record` and its helper; status unchanged.
+- **Evidence:** `.lake/p20/P20.17c22/`: `runfirst.txt`, `four-*`, `four.sh`, `stmt.lean`, `head.lean`, `body.lean`, `Scratch.lean` (the proof as first checked), `append.lean` (what was appended), `Determinize.before`, `modbuild.txt`.
+- Stubs: none added or removed. Performance notes: none.
+
+Next: by PLAN.md's rule the first unblocked `[ ]` task: P20.17c23 (`next_rep`, the assembly).
