@@ -21695,3 +21695,13 @@ Next: P20.17g2c2 (`Lazy.addBuilderState_spec`, `Lazy.addBuilderState_frame`, `La
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17g2d (`Lazy.cacheNextState_tags` and the rest of its piece), then e, f, unless the coordinator picks otherwise by PLAN.md's rule.
+
+## Session 411: 2026-11-30: P20.17g2d: A6: `Lazy.cacheNextState_tags` and `Lazy.cacheNextState_spec`: the `Keeps` conjunct is false on an error exit (in progress)
+
+- **Started from** `13256bfefba1717f4ef3de324bc47db11673b96f` (session 410), branch `semaraugusto/phase20`. Evidence: `.lake/p20/P20.17g2d/` (`runfirst.txt`, `Counter.lean`, `Counter.out`, `OptB.lean`, `OptB.out`, `OptD.lean`, `OptD.out`).
+- **Run-first** (`.lake/p20/P20.17g2d/runfirst.txt`, `date -Is` first line, before any proof): `regex-spec: 187 passed, 0 failed, 0 skipped`.
+- **Found** (Phase 13 rule 2): `Lazy.cacheNextState_spec`'s `Cache.Keeps` conjunct is false on an error exit when `current` is start-tagged: the port saves `current` (`stateSaver := .toSave current S`), `tryClearCache` throws inside `addBuilderState`, and the saver, which `Cache.StartTagged`'s fourth conjunct constrains, keeps a start-tagged ID that nothing in `Cache.Ok` or `hcur` ties to the cache's tables. Rust does the same (`dfa.rs` lines 2149 to 2160, 2578). `DFA.nextState_spec` and `DFA.nextEoiState_spec` (P20.17g2e) have the same failure, and so do the loop statements that keep `StartTagged` on every exit (P20.17l to P20.17o). The evidence is `Counter.lean`/`Counter.out` (`cacheNextState` and `nextState` return an error with a start-tagged saver; `nextEoiState` was not reached by that input). Written up as DECISIONS.md PR-55 (options D, B, C, A; D recommended) and Q-70. `Lazy.cacheNextState_tags` and the `Pres` conjunct do not depend on it.
+- **Port definitions changed:** none. No file of `Leangrep/`, `Tests/` or `scripts/` changed. No proof added yet.
+- Stubs: none added or removed. Performance notes: none.
+
+Next: split P20.17g2d into P20.17g2d1 (`Lazy.cacheNextState_tags`) and P20.17g2d2 (`Lazy.cacheNextState_spec`, waits for Q-70).
