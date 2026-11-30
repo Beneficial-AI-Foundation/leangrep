@@ -819,3 +819,789 @@ theorem rep_post_some (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S : S
 #print axioms rep_post_some
 
 end Leangrep.RegexAutomata.Hybrid
+
+/-! ## P20.17d1: the compiler's facts the lazy DFA reads (PLAN.md P20.17d1, session 381)
+
+`compile_lookSummary`, `compile_size` and `compile_byteSummary`. `Builder.build`'s first loop only calls `NFA.add`, so
+for every builder an invariant of the loop (`NfaGood`: every byte range and sparse state's boundaries and every look in
+`lookSetAny` are marked in `byteClassSet`, every look state's look is in `lookSetAny`) holds of the NFA `build` gives
+(`build_good`); `compile_build` takes any successful `compile` to a `build`. `ByteClassSet.byteClasses` gives byte `b` the
+class `cntM set b` (the number of marked bytes below it: `byteClasses_get`), so two bytes of one class have no mark
+between them (`unm_of_eq`) and a marked range, line terminator, `\r`, `\n` or word boundary does not separate them
+(`NfaGood.byteEquiv`). The word looks' marks come from the nested `while` loop of `LookMatcher.addToByteset`
+(`wordRes_marks`). `compile_prefixShape` and `compile_prefixLooks` (P20.17d2) wait for Q-63 (DECISIONS.md PR-48).
+No lean-regex file is followed: lean-regex has no byte classes or lazy DFA. -/
+namespace Leangrep.RegexAutomata.Hybrid
+open Leangrep.RegexAutomata (StateID)
+open Leangrep.RegexAutomata.Nfa.Thompson
+open Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata.Util.Alphabet Leangrep.RegexAutomata.Util.Look Leangrep.RegexSyntax.Hir
+
+
+
+/-- The number of marked bytes below `i` (the byte 255 never counts: `byteClasses` does not read it). -/
+def cntM (s : ByteSet) (i : Nat) : Nat :=
+  ((List.range i).filter (fun c => decide (c < 255) && s.contains c.toUInt8)).length
+
+theorem cntM_succ (s : ByteSet) (i : Nat) :
+    cntM s (i + 1) = cntM s i + if (decide (i < 255) && s.contains i.toUInt8) = true then 1 else 0 := by
+  unfold cntM
+  rw [List.range_succ, List.filter_append]
+  by_cases h : (decide (i < 255) && s.contains i.toUInt8) = true
+  · simp [h]
+  · simp [h]
+
+theorem cntM_le (s : ByteSet) (i : Nat) : cntM s i ≤ i := by
+  induction i with
+  | zero => simp [cntM]
+  | succ i ih => rw [cntM_succ]; split <;> omega
+
+theorem cntM_mono (s : ByteSet) {i j : Nat} (h : i ≤ j) : cntM s i ≤ cntM s j := by
+  induction j with
+  | zero => obtain rfl : i = 0 := by omega
+            exact Nat.le_refl _
+  | succ j ih =>
+    by_cases hij : i ≤ j
+    · have := ih hij; rw [cntM_succ]; omega
+    · obtain rfl : i = j + 1 := by omega
+      exact Nat.le_refl _
+
+theorem byteClasses_loop (s : ByteSet) (m : Nat) : ∀ (k : Nat) (st : ByteClasses × UInt8),
+    st.1.classes.size = 256 → st.2.toNat = cntM s k → (∀ j, j < k → st.1.classes[j]! = (cntM s j).toUInt8) →
+    k + m ≤ 256 →
+    let r := forIn (m := Id) (List.range' k m) st (fun b __s =>
+          if (decide (b < 255) && s.contains b.toUInt8) = true then
+            pure (ForInStep.yield (__s.fst.set b.toUInt8 __s.snd, __s.snd + 1))
+          else pure (ForInStep.yield (__s.fst.set b.toUInt8 __s.snd, __s.snd)))
+    r.1.classes.size = 256 ∧ (∀ j, j < k + m → r.1.classes[j]! = (cntM s j).toUInt8) := by
+  induction m with
+  | zero =>
+    intro k st h1 h2 h3 _
+    simp only [List.range'_zero, List.forIn_nil]
+    exact ⟨h1, fun j hj => h3 j (by omega)⟩
+  | succ m ih =>
+    intro k st h1 h2 h3 hk
+    simp only [List.range'_succ, List.forIn_cons]
+    have hk' : k < 256 := by omega
+    have hcls : st.2 = (cntM s k).toUInt8 := by
+      rw [← h2]; exact (UInt8.ofNat_toNat).symm
+    have hnb : (k.toUInt8).toNat = k := by simp [Nat.mod_eq_of_lt hk']
+    have hset : ∀ cls : UInt8, ((st.1.set k.toUInt8 cls).classes.size = 256) ∧
+        (∀ j, j < k + 1 → (st.1.set k.toUInt8 cls).classes[j]! = if j = k then cls else (cntM s j).toUInt8) := by
+      intro cls
+      refine ⟨?_, fun j hj => ?_⟩
+      · simp [ByteClasses.set, ByteArray.size_set!, h1]
+      · simp only [ByteClasses.set]
+        rw [ByteArray.getElem!_set! _ _ _ _ (by rw [hnb, h1]; exact hk'), hnb]
+        by_cases hjk : j = k
+        · simp [hjk]
+        · have : ¬ (k = j) := fun h => hjk h.symm
+          simp only [this, hjk, ite_false]
+          exact h3 j (by omega)
+    by_cases hc : (decide (k < 255) && s.contains k.toUInt8) = true
+    · simp only [hc, ite_true]
+      obtain ⟨hs1, hs2⟩ := hset st.2
+      have hlt : k < 255 := by simpa using (Bool.and_eq_true_iff.1 hc).1
+      have hc2 : st.2.toNat + 1 < 256 := by have := cntM_le s k; omega
+      have := ih (k + 1) (st.1.set k.toUInt8 st.2, st.2 + 1) hs1
+        (by simp only [UInt8.toNat_add, cntM_succ, hc, ite_true, h2]; simp; omega)
+        (fun j hj => by rw [hs2 j hj]; split <;> simp_all) (by omega)
+      rw [show k + (m + 1) = k + 1 + m by omega]; exact this
+    · simp only [hc]
+      obtain ⟨hs1, hs2⟩ := hset st.2
+      have := ih (k + 1) (st.1.set k.toUInt8 st.2, st.2) hs1
+        (by simp only [cntM_succ, hc, h2]; simp)
+        (fun j hj => by rw [hs2 j hj]; split <;> simp_all) (by omega)
+      rw [show k + (m + 1) = k + 1 + m by omega]; exact this
+
+theorem byteClasses_get (self : ByteClassSet) (b : UInt8) :
+    self.byteClasses.get b = (cntM self.set b.toNat).toUInt8 := by
+  have key := byteClasses_loop self.set 256 0 (ByteClasses.empty, 0) (by show (Array.replicate 256 (0 : UInt8)).size = 256; simp) (by simp [cntM])
+    (fun j hj => by omega) (by omega)
+  unfold ByteClassSet.byteClasses
+  simp only [Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size, Id.run]
+  simp only [ByteClasses.get]
+  have := key.2 b.toNat (by have := b.toNat_lt; omega)
+  exact this
+
+
+theorem sparse_matchesByte_congr (s : SparseTransitions) (a b : UInt8)
+    (h : ∀ t ∈ s.transitions.toList, (t.start > a ↔ t.start > b) ∧ t.matchesByte a = t.matchesByte b) :
+    s.matchesByte a = s.matchesByte b := by
+  unfold SparseTransitions.matchesByte
+  simp only [Id.run, ← Array.forIn_toList]
+  have key : ∀ L : List Transition, (∀ t ∈ L, (t.start > a ↔ t.start > b) ∧ t.matchesByte a = t.matchesByte b) →
+      forIn (m := Id) L ((none : Option (Option StateID)), ()) (fun t __s =>
+          if t.start > a then pure (ForInStep.done (some none, ()))
+          else if t.matchesByte a = true then pure (ForInStep.done (some (some t.next), ()))
+            else pure (ForInStep.yield (none, ()))) =
+      forIn (m := Id) L ((none : Option (Option StateID)), ()) (fun t __s =>
+          if t.start > b then pure (ForInStep.done (some none, ()))
+          else if t.matchesByte b = true then pure (ForInStep.done (some (some t.next), ()))
+            else pure (ForInStep.yield (none, ()))) := by
+    intro L
+    induction L with
+    | nil => intro _; rfl
+    | cons t l ih =>
+      intro hL
+      obtain ⟨h1, h2⟩ := hL t (List.mem_cons_self)
+      have ih' := ih (fun t ht => hL t (List.mem_cons_of_mem _ ht))
+      simp only [List.forIn_cons]
+      by_cases c1 : t.start > a
+      · have c2 : t.start > b := h1.1 c1
+        simp [c1, c2]
+      · have c2 : ¬ t.start > b := fun x => c1 (h1.2 x)
+        by_cases c3 : t.matchesByte b = true
+        · simp [c1, c2, c3, h2]
+        · simp [c1, c2, c3, h2, ih']
+  rw [key _ h]
+
+
+def BcMk (b : ByteClassSet) (i : Nat) : Prop := b.set.toNat.testBit i = true
+def BcSub (b b' : ByteClassSet) : Prop := ∀ i, BcMk b i → BcMk b' i
+
+theorem bcMk_setRange (b : ByteClassSet) (s e : UInt8) (i : Nat) :
+    BcMk (b.setRange s e) i ↔ BcMk b i ∨ (0 < s.toNat ∧ i = s.toNat - 1) ∨ i = e.toNat := by
+  unfold ByteClassSet.setRange BcMk
+  by_cases h : s > 0
+  · have h' : 0 < s.toNat := UInt8.lt_iff_toNat_lt.1 h
+    have hs : (s - 1).toNat = s.toNat - 1 := by rw [UInt8.toNat_sub_of_le] <;> simp [UInt8.le_iff_toNat_le] <;> omega
+    simp only [h, ite_true, ByteSet.testBit_add, Bool.or_eq_true, decide_eq_true_eq, hs]
+    constructor
+    · rintro ((h1 | h1) | h1)
+      · exact Or.inl h1
+      · exact Or.inr (Or.inl ⟨h', h1.symm⟩)
+      · exact Or.inr (Or.inr h1.symm)
+    · rintro (h1 | ⟨_, h1⟩ | h1)
+      · exact Or.inl (Or.inl h1)
+      · exact Or.inl (Or.inr h1.symm)
+      · exact Or.inr h1.symm
+  · have h' : ¬ 0 < s.toNat := fun x => h (UInt8.lt_iff_toNat_lt.2 x)
+    simp only [h, ite_false, ByteSet.testBit_add, Bool.or_eq_true, decide_eq_true_eq]
+    constructor
+    · rintro (h1 | h1)
+      · exact Or.inl h1
+      · exact Or.inr (Or.inr h1.symm)
+    · rintro (h1 | ⟨h1, _⟩ | h1)
+      · exact Or.inl h1
+      · exact absurd h1 h'
+      · exact Or.inr h1.symm
+
+theorem BcSub.refl (b : ByteClassSet) : BcSub b b := fun _ h => h
+theorem BcSub.trans {a b c : ByteClassSet} (h1 : BcSub a b) (h2 : BcSub b c) : BcSub a c := fun i h => h2 i (h1 i h)
+theorem BcSub.setRange (b : ByteClassSet) (s e : UInt8) : BcSub b (b.setRange s e) :=
+  fun i h => (bcMk_setRange b s e i).2 (Or.inl h)
+
+/-- A `while` loop in `Id` whose body yields only to a state of smaller measure. -/
+theorem loopId_inv {β : Type} (f : _root_.Unit → β → Id (ForInStep β)) (I : β → Prop) (Q : β → Prop) (μ : β → Nat)
+    (hy : ∀ b b', I b → f () b = ForInStep.yield b' → I b' ∧ μ b' < μ b)
+    (hd : ∀ b b', I b → f () b = ForInStep.done b' → Q b') :
+    ∀ (n : Nat) (b : β), μ b = n → I b → Q (forIn (m := Id) Lean.Loop.mk b f) := by
+  intro n
+  induction n using Nat.strongRecOn with
+  | _ n ih =>
+    intro b hn hI
+    simp only [ForIn.forIn]
+    rw [Lean.Loop.forIn_eq_of_monadTail]
+    cases hfb : f () b with
+    | done b' =>
+      simp only [bind, pure]
+      exact hd b b' hI hfb
+    | yield b' =>
+      simp only [bind]
+      obtain ⟨h1, h2⟩ := hy b b' hI hfb
+      exact ih (μ b') (by omega) b' rfl h1
+
+/-- The word looks' inner loop: the end of the run of bytes that are word bytes like `b1`. -/
+theorem word_inner (b1 : Nat) (hb1 : b1 ≤ 255) :
+    let r : Nat := forIn (m := Id) Lean.Loop.mk (b1 + 1) (fun (_ : _root_.Unit) (__s_1 : Nat) =>
+      if (decide (__s_1 ≤ 255) &&
+          RegexSyntax.isWordByte b1.toUInt8 == RegexSyntax.isWordByte __s_1.toUInt8) = true then
+        (pure (ForInStep.yield (__s_1 + 1)) : Id (ForInStep Nat))
+      else pure (ForInStep.done __s_1))
+    b1 < r ∧ r ≤ 256 ∧ (∀ c, b1 ≤ c → c < r → RegexSyntax.isWordByte c.toUInt8 = RegexSyntax.isWordByte b1.toUInt8) ∧
+      (r = 256 ∨ RegexSyntax.isWordByte b1.toUInt8 ≠ RegexSyntax.isWordByte r.toUInt8) := by
+  intro r
+  refine loopId_inv _ (fun b2 => b1 < b2 ∧ b2 ≤ 256 ∧
+      ∀ c, b1 ≤ c → c < b2 → RegexSyntax.isWordByte c.toUInt8 = RegexSyntax.isWordByte b1.toUInt8)
+    (fun r => b1 < r ∧ r ≤ 256 ∧ (∀ c, b1 ≤ c → c < r → RegexSyntax.isWordByte c.toUInt8 = RegexSyntax.isWordByte b1.toUInt8) ∧
+      (r = 256 ∨ RegexSyntax.isWordByte b1.toUInt8 ≠ RegexSyntax.isWordByte r.toUInt8))
+    (fun b2 => 256 - b2) ?_ ?_ (256 - (b1 + 1)) (b1 + 1) rfl
+    ⟨by omega, by omega, fun c h1 h2 => by have : c = b1 := by omega
+                                           subst this; rfl⟩
+  · intro b2 b2' hI hf
+    by_cases hc : (decide (b2 ≤ 255) &&
+          RegexSyntax.isWordByte b1.toUInt8 == RegexSyntax.isWordByte b2.toUInt8) = true
+    · simp only [hc, ite_true] at hf
+      cases hf
+      simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hc
+      obtain ⟨h1, h2, h3⟩ := hI
+      refine ⟨⟨by omega, by omega, fun c hc1 hc2 => ?_⟩, by omega⟩
+      by_cases hcb : c < b2
+      · exact h3 c hc1 hcb
+      · have : c = b2 := by omega
+        subst this; exact hc.2.symm
+    · simp [hc] at hf
+  · intro b2 b2' hI hf
+    by_cases hc : (decide (b2 ≤ 255) &&
+          RegexSyntax.isWordByte b1.toUInt8 == RegexSyntax.isWordByte b2.toUInt8) = true
+    · simp [hc] at hf
+    · simp only [hc] at hf
+      cases hf
+      obtain ⟨h1, h2, h3⟩ := hI
+      refine ⟨h1, h2, h3, ?_⟩
+      simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hc
+      by_cases h255 : b2 ≤ 255
+      · exact Or.inr (fun h => hc ⟨h255, h⟩)
+      · exact Or.inl (by omega)
+
+def wordSet (set : ByteClassSet) : ByteClassSet := Id.run do
+    let iswb (b : Nat) : Bool := RegexSyntax.isWordByte b.toUInt8
+    let mut set := set
+    let mut b1 := 0
+    while b1 ≤ 255 do
+      let mut b2 := b1 + 1
+      while b2 ≤ 255 && iswb b1 == iswb b2 do
+        b2 := b2 + 1
+      set := set.setRange b1.toUInt8 (b2 - 1).toUInt8
+      b1 := b2
+    return set
+
+/-- The outer loop of `wordSet`: the set and the next byte to start a run from. -/
+def wordRes (set : ByteClassSet) : ByteClassSet × Nat :=
+  forIn (m := Id) Lean.Loop.mk (set, 0) (fun (_ : _root_.Unit) (__s : ByteClassSet × Nat) =>
+    if __s.snd ≤ 255 then do
+      let __s_1 ← forIn (m := Id) Lean.Loop.mk (__s.snd + 1) (fun (_ : _root_.Unit) (__s_1 : Nat) =>
+        if (decide (__s_1 ≤ 255) &&
+            RegexSyntax.isWordByte __s.snd.toUInt8 == RegexSyntax.isWordByte __s_1.toUInt8) = true then
+          (pure (ForInStep.yield (__s_1 + 1)) : Id (ForInStep Nat))
+        else pure (ForInStep.done __s_1))
+      pure (ForInStep.yield (__s.fst.setRange __s.snd.toUInt8 (__s_1 - 1).toUInt8, __s_1))
+    else pure (ForInStep.done (__s.fst, __s.snd)))
+
+theorem wordSet_eq (set : ByteClassSet) : wordSet set = (wordRes set).1 := rfl
+
+theorem wordRes_marks (set : ByteClassSet) : BcSub set (wordRes set).1 ∧
+    ∀ c, c < 255 → RegexSyntax.isWordByte c.toUInt8 ≠ RegexSyntax.isWordByte (c + 1).toUInt8 →
+      BcMk (wordRes set).1 c := by
+  have := loopId_inv (fun (_ : _root_.Unit) (__s : ByteClassSet × Nat) =>
+    if __s.snd ≤ 255 then do
+      let __s_1 ← forIn (m := Id) Lean.Loop.mk (__s.snd + 1) (fun (_ : _root_.Unit) (__s_1 : Nat) =>
+        if (decide (__s_1 ≤ 255) &&
+            RegexSyntax.isWordByte __s.snd.toUInt8 == RegexSyntax.isWordByte __s_1.toUInt8) = true then
+          (pure (ForInStep.yield (__s_1 + 1)) : Id (ForInStep Nat))
+        else pure (ForInStep.done __s_1))
+      pure (ForInStep.yield (__s.fst.setRange __s.snd.toUInt8 (__s_1 - 1).toUInt8, __s_1))
+    else pure (ForInStep.done (__s.fst, __s.snd)))
+    (fun st => BcSub set st.1 ∧ st.2 ≤ 256 ∧ ∀ c, c < 255 → c + 1 ≤ st.2 →
+      RegexSyntax.isWordByte c.toUInt8 ≠ RegexSyntax.isWordByte (c + 1).toUInt8 → BcMk st.1 c)
+    (fun st => BcSub set st.1 ∧ ∀ c, c < 255 →
+      RegexSyntax.isWordByte c.toUInt8 ≠ RegexSyntax.isWordByte (c + 1).toUInt8 → BcMk st.1 c)
+    (fun st => 256 - st.2) ?_ ?_ (256 - 0) (set, 0) rfl ⟨BcSub.refl _, by simp, fun c _ h => by omega⟩
+  · exact this
+  · rintro ⟨s1, b1⟩ ⟨s2, b2⟩ ⟨hsub, hb, hmk⟩ hf
+    by_cases h255 : b1 ≤ 255
+    · simp only [h255, ite_true] at hf
+      have hr := word_inner b1 h255
+      dsimp only at hr
+      obtain ⟨r, hrr⟩ : ∃ r : Nat, (forIn (m := Id) Lean.Loop.mk (b1 + 1) (fun (_ : _root_.Unit) (__s_1 : Nat) =>
+        if (decide (__s_1 ≤ 255) &&
+            RegexSyntax.isWordByte b1.toUInt8 == RegexSyntax.isWordByte __s_1.toUInt8) = true then
+          (pure (ForInStep.yield (__s_1 + 1)) : Id (ForInStep Nat))
+        else pure (ForInStep.done __s_1))) = r := ⟨_, rfl⟩
+      rw [hrr] at hr hf
+      obtain ⟨hr1, hr2, hr3, -⟩ := hr
+      have hf' : (ForInStep.yield (s1.setRange b1.toUInt8 (r - 1).toUInt8, r) : ForInStep (ByteClassSet × Nat)) =
+          ForInStep.yield (s2, b2) := hf
+      simp only [ForInStep.yield.injEq, Prod.mk.injEq] at hf'
+      obtain ⟨rfl, rfl⟩ := hf'
+      simp only at hsub hb hmk ⊢
+      refine ⟨⟨hsub.trans (BcSub.setRange _ _ _), hr2, fun c hc255 hc1 hne => ?_⟩, by omega⟩
+      by_cases hcb : c + 1 ≤ b1
+      · exact (BcSub.setRange _ _ _) c (hmk c hc255 hcb hne)
+      · by_cases hcr : c + 1 < r
+        · exact absurd ((hr3 (c + 1) (by omega) hcr).trans (hr3 c (by omega) (by omega)).symm) (fun h => hne h.symm)
+        · have hcr' : c = r - 1 := by omega
+          rw [bcMk_setRange]
+          right; right
+          have : (r - 1).toUInt8.toNat = r - 1 := by simp [Nat.mod_eq_of_lt (show r - 1 < 256 by omega)]
+          omega
+    · simp [h255] at hf
+  · rintro ⟨s1, b1⟩ ⟨s2, b2⟩ ⟨hsub, hb, hmk⟩ hf
+    by_cases h255 : b1 ≤ 255
+    · simp [h255] at hf
+    · simp only [h255, ite_false] at hf
+      have hf' : (ForInStep.done (s1, b1) : ForInStep (ByteClassSet × Nat)) = ForInStep.done (s2, b2) := hf
+      simp only [ForInStep.done.injEq, Prod.mk.injEq] at hf'
+      obtain ⟨rfl, rfl⟩ := hf'
+      exact ⟨hsub, fun c hc hne => hmk c hc (by omega) hne⟩
+
+def BcRng (b : ByteClassSet) (s e : UInt8) : Prop := (0 < s.toNat → BcMk b (s.toNat - 1)) ∧ BcMk b e.toNat
+
+theorem BcRng.mono {b b' : ByteClassSet} {s e : UInt8} (h : BcSub b b') (r : BcRng b s e) : BcRng b' s e :=
+  ⟨fun h0 => h _ (r.1 h0), h _ r.2⟩
+
+theorem rngMk_setRange (b : ByteClassSet) (s e : UInt8) : BcRng (b.setRange s e) s e :=
+  ⟨fun h0 => (bcMk_setRange b s e _).2 (Or.inr (Or.inl ⟨h0, rfl⟩)), (bcMk_setRange b s e _).2 (Or.inr (Or.inr rfl))⟩
+
+/-- What `addToByteset` marks for a look: the boundaries `ByteEquiv` reads. -/
+def LookMarks (lm : LookMatcher) (b : ByteClassSet) : Look → Prop
+  | .start | .end => True
+  | .startLF | .endLF => BcRng b lm.getLineTerminator lm.getLineTerminator
+  | .startCRLF | .endCRLF => BcRng b '\r'.toUInt8 '\r'.toUInt8 ∧ BcRng b '\n'.toUInt8 '\n'.toUInt8
+  | _ => ∀ c, c < 255 → RegexSyntax.isWordByte c.toUInt8 ≠ RegexSyntax.isWordByte (c + 1).toUInt8 → BcMk b c
+
+theorem LookMarks.mono {lm : LookMatcher} {b b' : ByteClassSet} (h : BcSub b b') {l : Look}
+    (hl : LookMarks lm b l) : LookMarks lm b' l := by
+  cases l <;> simp only [LookMarks] at hl ⊢
+  all_goals first
+    | trivial
+    | exact hl.mono h
+    | exact ⟨hl.1.mono h, hl.2.mono h⟩
+    | exact fun c h1 h2 => h _ (hl c h1 h2)
+
+theorem addToByteset_marks (lm : LookMatcher) (l : Look) (b : ByteClassSet) :
+    BcSub b (lm.addToByteset l b) ∧ LookMarks lm (lm.addToByteset l b) l := by
+  cases l
+  · exact ⟨BcSub.refl _, trivial⟩
+  · exact ⟨BcSub.refl _, trivial⟩
+  · exact ⟨BcSub.setRange _ _ _, rngMk_setRange _ _ _⟩
+  · exact ⟨BcSub.setRange _ _ _, rngMk_setRange _ _ _⟩
+  · exact ⟨(BcSub.setRange _ _ _).trans (BcSub.setRange _ _ _),
+        (rngMk_setRange _ _ _).mono (BcSub.setRange _ _ _), rngMk_setRange _ _ _⟩
+  · exact ⟨(BcSub.setRange _ _ _).trans (BcSub.setRange _ _ _),
+        (rngMk_setRange _ _ _).mono (BcSub.setRange _ _ _), rngMk_setRange _ _ _⟩
+  all_goals exact ⟨(wordRes_marks b).1, (wordRes_marks b).2⟩
+
+
+theorem u32_or_and_distrib (b r r' : UInt32) : (b ||| r) &&& r' = (b &&& r') ||| (r &&& r') := by
+  apply UInt32.toNat_inj.1
+  simp only [UInt32.toNat_and, UInt32.toNat_or]
+  apply Nat.eq_of_testBit_eq; intro i
+  simp only [Nat.testBit_and, Nat.testBit_or]
+  cases Nat.testBit b.toNat i <;> cases Nat.testBit r.toNat i <;> cases Nat.testBit r'.toNat i <;> rfl
+
+theorem u32_and_or_self (x b : UInt32) : (x &&& b) ||| b = b := by
+  apply UInt32.toNat_inj.1
+  simp only [UInt32.toNat_and, UInt32.toNat_or]
+  apply Nat.eq_of_testBit_eq; intro i
+  simp only [Nat.testBit_and, Nat.testBit_or]
+  cases Nat.testBit x.toNat i <;> cases Nat.testBit b.toNat i <;> rfl
+
+theorem asRepr_ne_zero (l : Look) : l.asRepr ≠ 0 := by cases l <;> decide
+
+theorem contains_insert (s : LookSet) (l l' : Look) :
+    (s.insert l).contains l' = (s.contains l' || decide (l' = l)) := by
+  unfold LookSet.contains LookSet.insert
+  rw [u32_or_and_distrib]
+  by_cases hll : l' = l
+  · subst hll
+    rw [UInt32.and_self, u32_and_or_self]
+    simp [asRepr_ne_zero]
+  · have h0 : l.asRepr &&& l'.asRepr = 0 := by
+      cases l <;> cases l' <;> first | exact absurd rfl hll | decide
+    rw [h0]
+    simp [hll]
+
+theorem contains_insert_self (s : LookSet) (l : Look) : (s.insert l).contains l = true := by
+  simp [contains_insert]
+
+theorem contains_insert_mono (s : LookSet) (l l' : Look) (h : s.contains l' = true) :
+    (s.insert l).contains l' = true := by
+  simp [contains_insert, h]
+
+
+/-- What `NFA.add` marks in `byteClassSet` for a state: the boundaries of its byte ranges. -/
+def StMarks (b : ByteClassSet) : Nfa.Thompson.State → Prop
+  | .byteRange t => BcRng b t.start t.end
+  | .sparse s => ∀ t ∈ s.transitions.toList, BcRng b t.start t.end
+  | _ => True
+
+/-- The invariant of `Builder.build`'s first loop (for the facts of P20.17d): the look matcher is `lm`, every byte range
+and sparse state's boundaries are marked, every look state's look is in `lookSetAny`, and every look in `lookSetAny` has
+its marks. -/
+structure NfaGood (lm : LookMatcher) (nfa : NFA) : Prop where
+  lm_eq : nfa.lookMatcher = lm
+  marks : ∀ i (h : i < nfa.states.size), StMarks nfa.byteClassSet nfa.states[i]
+  looks : ∀ (q : Nat) (l : Look) (n : StateID), nfa.states[q]? = some (Nfa.Thompson.State.look l n) → nfa.lookSetAny.contains l = true
+  lsa : ∀ l, nfa.lookSetAny.contains l = true → LookMarks lm nfa.byteClassSet l
+
+theorem StMarks.mono {b b' : ByteClassSet} (h : BcSub b b') {st : Nfa.Thompson.State} (hs : StMarks b st) :
+    StMarks b' st := by
+  cases st <;> simp only [StMarks] at hs ⊢
+  · exact hs.mono h
+  · exact fun t ht => (hs t ht).mono h
+
+theorem NfaGood.update {lm : LookMatcher} {nfa : NFA} (hg : NfaGood lm nfa) (st : Nfa.Thompson.State)
+    (bcs' : ByteClassSet) (lsa' : LookSet) (hc : Bool)
+    (c1 : BcSub nfa.byteClassSet bcs') (c2 : StMarks bcs' st)
+    (c3 : ∀ l n, st = Nfa.Thompson.State.look l n → lsa'.contains l = true)
+    (c4 : ∀ l', nfa.lookSetAny.contains l' = true → lsa'.contains l' = true)
+    (c5 : ∀ l', lsa'.contains l' = true → nfa.lookSetAny.contains l' = true ∨ LookMarks lm bcs' l') :
+    NfaGood lm { nfa with byteClassSet := bcs', lookSetAny := lsa', hasCapture := hc, states := nfa.states.push st } := by
+  refine ⟨hg.lm_eq, fun i hi => ?_, fun q l n hq => ?_, fun l hl => ?_⟩
+  · simp only [Array.size_push] at hi
+    by_cases hlt : i < nfa.states.size
+    · simp only [Array.getElem_push_lt hlt]
+      exact (hg.marks i hlt).mono c1
+    · have : i = nfa.states.size := by omega
+      subst this
+      simp only [Array.getElem_push_eq]
+      exact c2
+  · simp only [Array.getElem?_push] at hq
+    by_cases hlt : q = nfa.states.size
+    · simp only [hlt, ite_true, Option.some.injEq] at hq
+      exact c3 l n hq
+    · simp only [hlt, ite_false] at hq
+      exact c4 l (hg.looks q l n hq)
+  · rcases c5 l hl with h | h
+    · exact (hg.lsa l h).mono c1
+    · exact h
+
+theorem sparse_foldl_marks (l : List Nfa.Thompson.Transition) (acc : ByteClassSet) :
+    BcSub acc (l.foldl (fun (a : ByteClassSet) (t : Nfa.Thompson.Transition) => a.setRange t.start t.end) acc) ∧
+    ∀ t ∈ l, BcRng (l.foldl (fun (a : ByteClassSet) (t : Nfa.Thompson.Transition) => a.setRange t.start t.end) acc)
+      t.start t.end := by
+  induction l generalizing acc with
+  | nil => exact ⟨BcSub.refl _, fun t ht => by simp at ht⟩
+  | cons t l ih =>
+    simp only [List.foldl_cons]
+    obtain ⟨h1, h2⟩ := ih (acc.setRange t.start t.end)
+    refine ⟨(BcSub.setRange _ _ _).trans h1, fun t' ht' => ?_⟩
+    rcases List.mem_cons.1 ht' with rfl | ht'
+    · exact (rngMk_setRange acc _ _).mono h1
+    · exact h2 t' ht'
+
+theorem NfaGood.add {lm : LookMatcher} {nfa : NFA} (hg : NfaGood lm nfa) (st : Nfa.Thompson.State) :
+    NfaGood lm (nfa.add st).1 := by
+  have hlm := hg.lm_eq
+  unfold NFA.add
+  cases st with
+  | byteRange t =>
+    exact hg.update _ _ _ _ (BcSub.setRange _ _ _) (rngMk_setRange _ _ _) (by intros; contradiction)
+      (fun _ h => h) (fun _ h => Or.inl h)
+  | sparse s =>
+    simp only [← Array.foldl_toList]
+    obtain ⟨h1, h2⟩ := sparse_foldl_marks s.transitions.toList nfa.byteClassSet
+    exact hg.update _ _ _ _ h1 h2 (by intros; contradiction) (fun _ h => h) (fun _ h => Or.inl h)
+  | look lk n =>
+    subst hlm
+    obtain ⟨h1, h2⟩ := addToByteset_marks nfa.lookMatcher lk nfa.byteClassSet
+    refine hg.update (Nfa.Thompson.State.look lk n) (nfa.lookMatcher.addToByteset lk nfa.byteClassSet)
+      (nfa.lookSetAny.insert lk) _ h1
+      (by simp only [StMarks]) (fun l n' h => by cases h; exact contains_insert_self _ _)
+      (fun l' h => contains_insert_mono _ _ _ h) (fun l' h => ?_)
+    rw [contains_insert] at h
+    simp only [Bool.or_eq_true, decide_eq_true_eq] at h
+    rcases h with h | h
+    · exact Or.inl h
+    · subst h; exact Or.inr h2
+  | union alts => exact hg.update _ _ _ _ (BcSub.refl _) trivial (by intros; contradiction) (fun _ h => h) (fun _ h => Or.inl h)
+  | binaryUnion a b => exact hg.update _ _ _ _ (BcSub.refl _) trivial (by intros; contradiction) (fun _ h => h) (fun _ h => Or.inl h)
+  | capture next pid g slot => exact hg.update _ _ _ _ (BcSub.refl _) trivial (by intros; contradiction) (fun _ h => h) (fun _ h => Or.inl h)
+  | fail => exact hg.update _ _ _ _ (BcSub.refl _) trivial (by intros; contradiction) (fun _ h => h) (fun _ h => Or.inl h)
+  | «match» pid => exact hg.update _ _ _ _ (BcSub.refl _) trivial (by intros; contradiction) (fun _ h => h) (fun _ h => Or.inl h)
+
+theorem NfaGood.remap {lm : LookMatcher} {nfa : NFA} (hg : NfaGood lm nfa) (m : Array StateID) :
+    NfaGood lm (nfa.remap m) := by
+  refine ⟨hg.lm_eq, fun i hi => ?_, fun q l n hq => ?_, fun l hl => hg.lsa l hl⟩
+  · have hi' : i < nfa.states.size := by simpa [NFA.remap] using hi
+    have := hg.marks i hi'
+    have e : (nfa.remap m).states[i] = nfa.states[i].remap m := by simp [NFA.remap]
+    show StMarks nfa.byteClassSet (nfa.remap m).states[i]
+    rw [e]
+    revert this
+    generalize nfa.states[i] = st
+    cases st <;> simp only [StMarks, Nfa.Thompson.State.remap]
+    · exact id
+    · intro h t ht
+      simp only [Array.toList_map, List.mem_map] at ht
+      obtain ⟨t0, ht0, rfl⟩ := ht
+      exact h t0 ht0
+    all_goals (intro _; trivial)
+  · simp only [NFA.remap, Array.getElem?_map] at hq
+    cases hs : nfa.states[q]? with
+    | none => simp [hs] at hq
+    | some st =>
+      rw [hs] at hq
+      cases st <;> simp [Nfa.Thompson.State.remap] at hq
+      rename_i l0 n0
+      exact hg.looks q l n0 (by rw [hs, hq.1])
+
+/-- The loop invariant in `build_good`: the NFA of the state is `NfaGood`, and has at most one state for each builder
+state handled so far. -/
+def BuildInv (lm : LookMatcher) (i : Nat) (a : NFA × Array (Nat × StateID) × Array StateID) : Prop :=
+  NfaGood lm a.1 ∧ a.1.states.size ≤ i
+
+theorem BuildInv.add {lm : LookMatcher} {i : Nat} {nfa : NFA} {em : Array (Nat × StateID)} {rm : Array StateID}
+    (h : BuildInv lm i (nfa, em, rm)) (ps : Nfa.Thompson.State) {em' : Array (Nat × StateID)} {rm' : Array StateID} :
+    BuildInv lm (i + 1) ((nfa.add ps).1, em', rm') := by
+  refine ⟨h.1.add ps, ?_⟩
+  obtain ⟨b, l, c, h1, -⟩ := Nfa.Thompson.Builder.nfa_add_spec nfa ps
+  simp only [h1, Array.size_push]
+  have := h.2
+  simp only at this
+  omega
+
+theorem BuildInv.keep {lm : LookMatcher} {i : Nat} {nfa : NFA} {em : Array (Nat × StateID)} {rm : Array StateID}
+    (h : BuildInv lm i (nfa, em, rm)) {em' : Array (Nat × StateID)} {rm' : Array StateID} :
+    BuildInv lm (i + 1) (nfa, em', rm') := ⟨h.1, by have := h.2; simp only at this ⊢; omega⟩
+
+theorem build_good (b : Nfa.Thompson.Builder) (a u : StateID) (nfa : NFA) (h : b.build a u = .ok nfa) :
+    nfa.states.size ≤ b.states.size ∧ NfaGood b.lookMatcher nfa := by
+  unfold Nfa.Thompson.Builder.build at h
+  simp only [bind, Except.bind, pure, Except.pure] at h
+  split at h
+  · rename_i hpat
+    exfalso
+    split at h
+    · cases h
+    · rename_i v hv
+      simp [panicWithPosWithDecl, panic, panicCore] at hv
+  · rename_i hpat
+    split at h
+    · rename_i n hn
+      split at h
+      · cases h
+      · rename_i v hv
+        split at h
+        · cases h
+        · rename_i v2 hv2
+          injection h with h
+          obtain ⟨gi, hn'⟩ := Nfa.Thompson.Builder.setCaptures_form hn
+          have hn1 : n.states = #[] := by rw [hn']; rfl
+          have hn2 : n.lookMatcher = b.lookMatcher := by rw [hn']; rfl
+          have hn3 : n.lookSetAny = LookSet.empty := by rw [hn']; rfl
+          have hn0 : BuildInv b.lookMatcher 0 (n, #[], Array.replicate b.states.size StateID.ZERO) := by
+            refine ⟨⟨hn2, fun i hi => ?_, fun q l n' hq => ?_, fun l hl => ?_⟩, by simp [hn1]⟩
+            · simp only [hn1] at hi; simp at hi
+            · simp only [hn1] at hq; simp at hq
+            · simp only [hn3, LookSet.contains_empty] at hl; simp at hl
+          have L1v : BuildInv b.lookMatcher b.states.size v := by
+            refine Nfa.Thompson.Builder.forIn'_range_inv b.states.size _ (fun i a => BuildInv b.lookMatcher i a) ?_ _ _ hn0 hv
+            intro i hi s hP
+            obtain ⟨nfa1, em, rm⟩ := s
+            simp only []
+            split
+            all_goals (try split)
+            all_goals (try split)
+            all_goals (try split)
+            all_goals first | exact ⟨_, rfl, hP.add _⟩ | exact ⟨_, rfl, hP.keep⟩
+          obtain ⟨bc, he, ls, hI⟩ := Nfa.Thompson.Builder.intoNfa_form (v.fst.remap v2.fst)
+          have hg := L1v.1.remap v2.fst
+          subst h
+          rw [hI]
+          refine ⟨?_, hg.lm_eq, hg.marks, hg.looks, hg.lsa⟩
+          have := L1v.2
+          simpa [NFA.remap] using this
+    · cases h
+
+/-- A compile that succeeds ends in a `build` (for every configuration: `compile_ok_decomp` assumes a forward one). -/
+theorem compile_build (comp : Compiler) (hirs : Array RegexSyntax.Hir) (nfa : NFA)
+    (hok : comp.compile hirs = .ok nfa) :
+    ∃ (b : Nfa.Thompson.Builder) (a u : StateID), b.build a u = .ok nfa := by
+  rw [Compiler.compile_eq] at hok
+  by_cases h1 : hirs.size > PatternID.LIMIT
+  · simp only [h1, ↓reduceIte] at hok; cases hok
+  · by_cases h2 : (comp.config.getReverse && comp.config.getWhichCaptures.isAny) = true
+    · simp only [h1, h2, ↓reduceIte] at hok; cases hok
+    · simp only [h1, h2, Bool.false_eq_true, ↓reduceIte] at hok
+      obtain ⟨s', hs'⟩ := Compiler.run'_ok hok
+      rw [Compiler.bind_ok] at hs'
+      obtain ⟨_, s1, h1, h2⟩ := hs'
+      rw [Compiler.bind_ok] at h2
+      obtain ⟨⟨a, u⟩, s2, h3, h4⟩ := h2
+      refine ⟨s2, a, u, ?_⟩
+      simp only [Nfa.Thompson.Builder.buildM] at h4
+      cases hb : s2.build a u with
+      | error e => rw [hb] at h4; cases h4
+      | ok n => rw [hb] at h4; injection h4 with h4; injection h4 with h4 _; rw [h4]
+
+/-- No byte between `a` and `b` (either way round) is marked. -/
+def BcUnm (bcs : ByteClassSet) (a b : Nat) : Prop :=
+  (∀ c, a ≤ c → c < b → ¬ BcMk bcs c) ∧ (∀ c, b ≤ c → c < a → ¬ BcMk bcs c)
+
+theorem unm_of_le (bcs : ByteClassSet) (a b : UInt8)
+    (h : bcs.byteClasses.get a = bcs.byteClasses.get b) : ∀ c, a.toNat ≤ c → c < b.toNat → ¬ BcMk bcs c := by
+  intro c hc1 hc2 hm
+  rw [byteClasses_get, byteClasses_get] at h
+  have ha := cntM_le bcs.set a.toNat
+  have hb := cntM_le bcs.set b.toNat
+  have ha' := a.toNat_lt
+  have hb' := b.toNat_lt
+  have h2 := congrArg UInt8.toNat h
+  simp [Nat.toUInt8] at h2
+  have h3 : cntM bcs.set a.toNat = cntM bcs.set b.toNat := by omega
+  have hc3 : c < 255 := by omega
+  have hmc : bcs.set.contains c.toUInt8 = true := by
+    rw [ByteSet.contains_eq]
+    have : c.toUInt8.toNat = c := by simp [Nat.mod_eq_of_lt (show c < 256 by omega)]
+    rw [this]; exact hm
+  have h4 := cntM_succ bcs.set c
+  have h5 : (decide (c < 255) && bcs.set.contains c.toUInt8) = true := by simp [hc3, hmc]
+  simp only [h5, ↓reduceIte] at h4
+  have h6 := cntM_mono bcs.set hc1
+  have h7 := cntM_mono bcs.set (show c + 1 ≤ b.toNat by omega)
+  omega
+
+theorem unm_of_eq (bcs : ByteClassSet) (a b : UInt8) (h : bcs.byteClasses.get a = bcs.byteClasses.get b) :
+    BcUnm bcs a.toNat b.toNat :=
+  ⟨fun c h1 h2 => by
+    by_cases hab : a.toNat ≤ b.toNat
+    · exact unm_of_le bcs a b h c h1 h2
+    · omega,
+   fun c h1 h2 => by
+    by_cases hba : b.toNat ≤ a.toNat
+    · exact unm_of_le bcs b a h.symm c h1 h2
+    · omega⟩
+
+/-- A marked range does not separate two bytes with no mark between them. -/
+theorem rngMk_iff (bcs : ByteClassSet) (s e a b : UInt8) (hr : BcRng bcs s e) (hu : BcUnm bcs a.toNat b.toNat) :
+    ((s.toNat ≤ a.toNat ∧ a.toNat ≤ e.toNat) ↔ (s.toNat ≤ b.toNat ∧ b.toNat ≤ e.toNat)) ∧
+    (s.toNat > a.toNat ↔ s.toNat > b.toNat) := by
+  obtain ⟨h1, h2⟩ := hu
+  have f3 : ¬ (a.toNat ≤ e.toNat ∧ e.toNat < b.toNat) := fun h => h1 _ h.1 h.2 hr.2
+  have f4 : ¬ (b.toNat ≤ e.toNat ∧ e.toNat < a.toNat) := fun h => h2 _ h.1 h.2 hr.2
+  by_cases hs : 0 < s.toNat
+  · have m := hr.1 hs
+    have f1 : ¬ (a.toNat ≤ s.toNat - 1 ∧ s.toNat - 1 < b.toNat) := fun h => h1 _ h.1 h.2 m
+    have f2 : ¬ (b.toNat ≤ s.toNat - 1 ∧ s.toNat - 1 < a.toNat) := fun h => h2 _ h.1 h.2 m
+    constructor <;> constructor <;> intros <;> omega
+  · have hs0 : s.toNat = 0 := by omega
+    constructor <;> constructor <;> intros <;> omega
+
+theorem word_chain (bcs : ByteClassSet) (hw : ∀ c, c < 255 → RegexSyntax.isWordByte c.toUInt8 ≠
+      RegexSyntax.isWordByte (c + 1).toUInt8 → BcMk bcs c) (a : Nat) :
+    ∀ d, a + d ≤ 255 → (∀ c, a ≤ c → c < a + d → ¬ BcMk bcs c) →
+      RegexSyntax.isWordByte a.toUInt8 = RegexSyntax.isWordByte (a + d).toUInt8 := by
+  intro d
+  induction d with
+  | zero => intros; rfl
+  | succ d ih =>
+    intro h1 h2
+    have e1 := ih (by omega) (fun c hc1 hc2 => h2 c hc1 (by omega))
+    have e2 : RegexSyntax.isWordByte (a + d).toUInt8 = RegexSyntax.isWordByte (a + d + 1).toUInt8 := by
+      by_cases hne : RegexSyntax.isWordByte (a + d).toUInt8 = RegexSyntax.isWordByte (a + d + 1).toUInt8
+      · exact hne
+      · exact (h2 (a + d) (by omega) (by omega) (hw (a + d) (by omega) hne)).elim
+    rw [e1, e2]
+    rfl
+
+theorem beq_of_rng (bcs : ByteClassSet) (t a b : UInt8) (hr : BcRng bcs t t) (hu : BcUnm bcs a.toNat b.toNat) :
+    (a == t) = (b == t) := by
+  have := (rngMk_iff bcs t t a b hr hu).1
+  rw [Bool.eq_iff_iff]
+  simp only [beq_iff_eq]
+  constructor
+  · intro h; subst h; apply UInt8.toNat_inj.1; omega
+  · intro h; subst h; apply UInt8.toNat_inj.1; omega
+
+theorem NfaGood.byteEquiv {lm : LookMatcher} {nfa : NFA} (hg : NfaGood lm nfa) (a b : UInt8)
+    (h : nfa.byteClassSet.byteClasses.get a = nfa.byteClassSet.byteClasses.get b) : nfa.ByteEquiv a b := by
+  have hu := unm_of_eq _ a b h
+  refine ⟨fun q hq => ?_, fun hlf => ?_, fun hcr => ?_, fun hw => ?_⟩
+  · have hm := hg.marks q.asUsize hq
+    have e : nfa.state q = nfa.states[q.asUsize] := by
+      simp [NFA.state, getElem!_pos, hq]
+    rw [e]
+    revert hm
+    generalize nfa.states[q.asUsize] = st
+    cases st <;> simp only [StMarks]
+    · intro hr
+      obtain ⟨i1, i2⟩ := rngMk_iff _ _ _ a b hr hu
+      rw [Bool.eq_iff_iff]
+      simp only [Nfa.Thompson.Transition.matchesByte, Bool.and_eq_true, decide_eq_true_eq, UInt8.le_iff_toNat_le]
+      exact i1
+    · intro hr
+      rename_i s
+      refine sparse_matchesByte_congr s a b (fun t ht => ⟨?_, ?_⟩)
+      · obtain ⟨i1, i2⟩ := rngMk_iff _ _ _ a b (hr t ht) hu
+        simp only [gt_iff_lt, UInt8.lt_iff_toNat_lt]
+        exact i2
+      · obtain ⟨i1, i2⟩ := rngMk_iff _ _ _ a b (hr t ht) hu
+        rw [Bool.eq_iff_iff]
+        simp only [Nfa.Thompson.Transition.matchesByte, Bool.and_eq_true, decide_eq_true_eq, UInt8.le_iff_toNat_le]
+        exact i1
+    all_goals (intro _; trivial)
+  · simp only [LookSet.containsAnchorLf, Bool.or_eq_true] at hlf
+    rw [← hg.lm_eq] at *
+    rcases hlf with hl | hl
+    · exact beq_of_rng _ _ a b (hg.lsa .startLF hl) hu
+    · exact beq_of_rng _ _ a b (hg.lsa .endLF hl) hu
+  · simp only [LookSet.containsAnchorCrlf, Bool.or_eq_true] at hcr
+    rcases hcr with hl | hl
+    · exact ⟨beq_of_rng _ _ a b (hg.lsa .startCRLF hl).1 hu, beq_of_rng _ _ a b (hg.lsa .startCRLF hl).2 hu⟩
+    · exact ⟨beq_of_rng _ _ a b (hg.lsa .endCRLF hl).1 hu, beq_of_rng _ _ a b (hg.lsa .endCRLF hl).2 hu⟩
+  · have key : (∀ c, c < 255 → RegexSyntax.isWordByte c.toUInt8 ≠ RegexSyntax.isWordByte (c + 1).toUInt8 →
+        BcMk nfa.byteClassSet c) → RegexSyntax.isWordByte a = RegexSyntax.isWordByte b := by
+      intro hwm
+      have ha := a.toNat_lt
+      have hb := b.toNat_lt
+      have e1 : ∀ x : UInt8, x.toNat.toUInt8 = x := fun x => by simp
+      rw [← e1 a, ← e1 b]
+      obtain ⟨u1, u2⟩ := hu
+      by_cases hab : a.toNat ≤ b.toNat
+      · have := word_chain nfa.byteClassSet hwm a.toNat (b.toNat - a.toNat) (by omega)
+          (fun c h1 h2 => u1 c h1 (by omega))
+        rw [show a.toNat + (b.toNat - a.toNat) = b.toNat by omega] at this
+        exact this
+      · have := word_chain nfa.byteClassSet hwm b.toNat (a.toNat - b.toNat) (by omega)
+          (fun c h1 h2 => u2 c h1 (by omega))
+        rw [show b.toNat + (a.toNat - b.toNat) = a.toNat by omega] at this
+        exact this.symm
+    simp only [LookSet.containsWord, LookSet.containsWordUnicode, LookSet.containsWordAscii, Bool.or_eq_true] at hw
+    rcases hw with (((((hl|hl)|hl)|hl)|hl)|hl)|(((((hl|hl)|hl)|hl)|hl)|hl)
+    · exact key (hg.lsa .wordUnicode hl)
+    · exact key (hg.lsa .wordUnicodeNegate hl)
+    · exact key (hg.lsa .wordStartUnicode hl)
+    · exact key (hg.lsa .wordEndUnicode hl)
+    · exact key (hg.lsa .wordStartHalfUnicode hl)
+    · exact key (hg.lsa .wordEndHalfUnicode hl)
+    · exact key (hg.lsa .wordAscii hl)
+    · exact key (hg.lsa .wordAsciiNegate hl)
+    · exact key (hg.lsa .wordStartAscii hl)
+    · exact key (hg.lsa .wordEndAscii hl)
+    · exact key (hg.lsa .wordStartHalfAscii hl)
+    · exact key (hg.lsa .wordEndHalfAscii hl)
+
+theorem compile_lookSummary (comp : Compiler) (hirs : Array RegexSyntax.Hir) (nfa : NFA)
+    (hcomp : comp.compile hirs = .ok nfa) : nfa.LookSummary := by
+  obtain ⟨b, a, u, hb⟩ := compile_build comp hirs nfa hcomp
+  obtain ⟨-, hg⟩ := build_good b a u nfa hb
+  intro q l n hq
+  by_cases h : q.asUsize < nfa.states.size
+  · refine hg.looks q.asUsize l n ?_
+    rw [Array.getElem?_eq_getElem h]
+    rw [NFA.state, getElem!_pos nfa.states q.asUsize h] at hq
+    rw [hq]
+  · exfalso
+    rw [NFA.state, getElem!_neg nfa.states q.asUsize h] at hq
+    cases hq
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.compile_lookSummary' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms compile_lookSummary
+
+theorem compile_size (comp : Compiler) (hirs : Array RegexSyntax.Hir)
+    (hwf : ∀ h ∈ hirs.toList, h.WF) (hrevc : comp.config.getReverse = false) (nfa : NFA)
+    (hcomp : comp.compile hirs = .ok nfa) : nfa.states.size ≤ StateID.LIMIT := by
+  obtain ⟨a, u, b, hcs, hbuild⟩ := Compiler.compile_ok_decomp comp hirs nfa hcomp hrevc
+  have hsz := Compiler.compileStarts_size comp hirs hwf hrevc rfl (Nat.zero_le _) hcs
+  have := (build_good b a u nfa hbuild).1
+  omega
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.compile_size' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms compile_size
+
+theorem compile_byteSummary (comp : Compiler) (hirs : Array RegexSyntax.Hir) (nfa : NFA)
+    (hcomp : comp.compile hirs = .ok nfa) : nfa.ByteSummary := by
+  obtain ⟨b, a, u, hb⟩ := compile_build comp hirs nfa hcomp
+  obtain ⟨-, hg⟩ := build_good b a u nfa hb
+  exact fun x y h => hg.byteEquiv x y h
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.compile_byteSummary' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms compile_byteSummary
+
+end Leangrep.RegexAutomata.Hybrid
