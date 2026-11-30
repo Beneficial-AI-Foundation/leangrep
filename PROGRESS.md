@@ -21632,3 +21632,19 @@ Next: P20.17g2a (`Cache.new_ok`, `Cache.search_ok`, `Lazy.initCache_ok`), then P
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17g2b1 (`Cache.IdOk_mono`, `Lazy.pushState_ok`), then b2, c1, c2, d, e, f, unless the coordinator picks otherwise by PLAN.md's rule. The user said to stop the implementation once P20.17g is done.
+
+## Session 407: 2026-11-30: P20.17g2b1: A6: `Cache.IdOk_mono` and `Lazy.pushState_ok`: a row pushed keeps `Cache.Ok`
+
+Started from commit `e75ef0917067907411dfd925d65d9e5ac956f201` (branch `semaraugusto/phase20`).
+
+- **Run first** (`.lake/p20/P20.17g2b1/runfirst.txt`): `regex-spec: 187 passed, 0 failed, 0 skipped` (no check names these two lemmas).
+- **Proved** (`LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, a new block at the end under P20.17g's `lean-header`): `Cache.IdOk_mono` and `Lazy.pushState_ok`, statements exactly as printed (`verify-printed.py PLAN.md P20.17g2b1` on the module: two pieces ok, bad 0), each with the axiom guard `[propext, Classical.choice, Quot.sound]`. No `PRIMARY_SPEC` line (count 11); no lean-regex file followed (none cited).
+- **Helper lemmas:** `iter_mem` (`b ∈ q.iter.toList ↔ q.contains b`), `getCachedState_eq` (`getCachedState c j = c.states[untagged / stride]!`: `>>> stride2` is `/ stride`), `getByUnit_u8`, `getCachedState_mono`, `qsetT_get` (entry `j` of `qsetT`: the quit ID at the class of a quit byte, else unchanged), `pt_get` (the same for the whole `if`: no quit bytes or a non-sentinel ID), `qsetT_size`, `mem_get_of_toList`, `trans_mem` (every entry of the table is the unknown, dead or quit ID or an ID with `Cache.IdOk`: rows 0 to 2 from `sentinels`, padding from `pad`, the rest from `trans_ok`), `get?_insert_cases`, `get?_insert_self`, `get?_insert_ne`, `pushId_facts` (the tags and the untagged part of `id'`), `notSentinel` (`id'` at row `n ≥ 3` is not a sentinel).
+- **Routes.** `IdOk_mono`: `getCachedState` of an index below the old size is unchanged, the other clauses do not read the cache. `pushState_ok`: `pushState_run` with `id' = if state.isMatch then id.toMatch else id`; the new table `pt` has `pt[j]! = c.trans[j]!` below the old size (`hold`), `unknownId` or `quitId` in the new row (`hnew`, `hnewQ`: all quit writes are in `[n*S, n*S + α)`), and `unknownId` in the padding (`hnewU`); the twelve `Cache.Ok` clauses then read `hold`, `hst` (old states unchanged), `IdOk_mono`, `get?_insert_*` (`LawfulBEq State`) and `hne`; `StartTagged` reads `trans_mem` (an old table entry is a sentinel, with no start bit, or an ID whose state is unchanged), `hnewAny` (new-row entries are the unknown or quit ID) and `P state` for the new map binding.
+- **Port definitions changed:** none. No file of `Leangrep/`, `Tests/` or `scripts/` changed.
+- **Counts before and after** (`.lake/p20/P20.17g2b1/four-counts.txt`; all four exits 0): `lake build` 475 jobs (475); `lake test` 76 summary lines, 733,060 passed, 0 failed, 25,968 skipped (same); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. Same as before.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`).
+- **PORT_MAP.md:** a P20.17g2b1 clause on the `hybrid/dfa.rs` row; status unchanged.
+- Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17g2b2 (`Lazy.tryClearCache_spec`, `Lazy.tryClearCache_small`), then c1, c2, d, e, f, unless the coordinator picks otherwise by PLAN.md's rule.

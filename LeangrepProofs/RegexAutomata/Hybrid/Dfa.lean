@@ -6616,4 +6616,401 @@ theorem Cache.search_ok (dfa : DFA) (c : Cache) (pos : Nat) (hc : Cache.Ok dfa c
 #guard_msgs in
 #print axioms Cache.search_ok
 
+
+/-! ## P20.17g2b1: a row pushed keeps `Cache.Ok` (session 407) -/
+
+theorem iter_mem (q : Util.Alphabet.ByteSet) (b : UInt8) : b ∈ q.iter.toList ↔ q.contains b = true := by
+  unfold Util.Alphabet.ByteSet.iter
+  rw [Array.toList_filterMap]
+  simp [List.mem_filterMap, Array.toList_range]
+  constructor
+  · rintro ⟨a, -, h, rfl⟩; exact h
+  · intro h; exact ⟨b.toNat, b.toNat_lt, by simpa using h, by simp⟩
+
+theorem getCachedState_eq (dfa : DFA) (c : Cache) (j : LazyStateID) :
+    dfa.getCachedState c j = c.states[j.asUsizeUntagged / dfa.stride]! := by
+  unfold DFA.getCachedState
+  rw [Nat.shiftRight_eq_div_pow]
+  have : dfa.stride = 2 ^ dfa.stride2 := by
+    show 1 <<< dfa.stride2 = _; rw [Nat.shiftLeft_eq]; omega
+  rw [this]
+
+theorem getByUnit_u8 (cl : Util.Alphabet.ByteClasses) (b : UInt8) : cl.getByUnit (.u8 b) = (cl.get b).toNat := by
+  unfold Util.Alphabet.ByteClasses.getByUnit; rfl
+
+theorem getCachedState_mono (dfa : DFA) (c c' : Cache) (j : LazyStateID) (hlt : j.asUsizeUntagged / dfa.stride < c.states.size)
+    (hst : ∀ i, i < c.states.size → c'.states[i]! = c.states[i]!) :
+    dfa.getCachedState c' j = dfa.getCachedState c j := by
+  rw [getCachedState_eq, getCachedState_eq, hst _ hlt]
+
+/-- A cache with at least these states, the first ones unchanged, accepts every ID this one accepts. -/
+theorem Cache.IdOk_mono (dfa : DFA) (c c' : Cache) (j : LazyStateID) (hj : Cache.IdOk dfa c j)
+    (hsz : c.states.size ≤ c'.states.size) (hst : ∀ i, i < c.states.size → c'.states[i]! = c.states[i]!) :
+    Cache.IdOk dfa c' j := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := hj
+  refine ⟨h1, by omega, ?_, h4, h5, h6, h7⟩
+  rw [getCachedState_mono dfa c c' j h2 hst]; exact h3
+
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.Cache.IdOk_mono' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Cache.IdOk_mono
+
+open Classical in
+theorem qsetT_get (dfa : DFA) (id : LazyStateID) (T : Array LazyStateID) (j : Nat) :
+    (qsetT dfa id T)[j]! = if (∃ b : UInt8, dfa.quitset.contains b = true ∧
+        id.asUsizeUntagged + (dfa.classes.get b).toNat = j) ∧ j < T.size then dfa.quitId else T[j]! := by
+  unfold qsetT
+  rw [foldl_set_get (fun b => id.asUsizeUntagged + dfa.classes.getByUnit (.u8 b))]
+  simp only [getByUnit_u8, iter_mem]
+
+open Classical in
+theorem pt_get (dfa : DFA) (id' : LazyStateID) (T : Array LazyStateID) (j : Nat)
+    (hS : dfa.isSentinel id' = false) :
+    ((if (!dfa.quitset.isEmpty && !dfa.isSentinel id') = true then qsetT dfa id' else fun t => t) T)[j]! =
+      if (∃ b : UInt8, dfa.quitset.contains b = true ∧
+        id'.asUsizeUntagged + (dfa.classes.get b).toNat = j) ∧ j < T.size then dfa.quitId else T[j]! := by
+  by_cases he : dfa.quitset.isEmpty = true
+  · have hc := isEmpty_contains _ he
+    have : ¬ ((∃ b : UInt8, dfa.quitset.contains b = true ∧
+        id'.asUsizeUntagged + (dfa.classes.get b).toNat = j) ∧ j < T.size) := by
+      rintro ⟨⟨b, hb, -⟩, -⟩; rw [hc b] at hb; cases hb
+    rw [if_neg this]
+    simp [he]
+  · have : (!dfa.quitset.isEmpty && !dfa.isSentinel id') = true := by
+      simp at he; simp [he, hS]
+    rw [if_pos this, qsetT_get]
+
+theorem qsetT_size (dfa : DFA) (id : LazyStateID) (T : Array LazyStateID) : (qsetT dfa id T).size = T.size := by
+  unfold qsetT
+  suffices ∀ (l : List UInt8) (t : Array LazyStateID),
+      (l.foldl (fun t b => t.set! (id.asUsizeUntagged + dfa.classes.getByUnit (.u8 b)) dfa.quitId) t).size = t.size from this _ _
+  intro l
+  induction l with
+  | nil => intro t; rfl
+  | cons u l ih => intro t; simp only [List.foldl_cons]; rw [ih, Array.size_set!]
+
+theorem mem_get_of_toList {α} [Inhabited α] (a : Array α) (j : α) (h : j ∈ a.toList) : ∃ k, k < a.size ∧ a[k]! = j := by
+  obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem h
+  have hk' : k < a.size := by simpa using hk
+  exact ⟨k, hk', by rw [getElem!_pos a k hk']; simp⟩
+
+theorem trans_mem (dfa : DFA) (hdfa : dfa.Wf) (c : Cache) (hc : Cache.Ok dfa c) :
+    ∀ j ∈ c.trans.toList, j = dfa.unknownId ∨ j = dfa.deadId ∨ j = dfa.quitId ∨ Cache.IdOk dfa c j := by
+  intro j hj
+  obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hj
+  have hk' : k < c.trans.size := by simpa using hk
+  have hg : c.trans.toList[k] = c.trans[k]! := by
+    rw [getElem!_pos c.trans k hk']; simp
+  rw [hg]
+  obtain ⟨⟨hsh1, hsh2, hsh3, hsh4⟩, hsent, -, -, -, htr, -, -, -, -, -, hpad⟩ := hc
+  have hpos : 0 < dfa.stride := by have := hdfa.facts.2.2.2.1; omega
+  have hkk := Nat.div_add_mod k dfa.stride
+  have hr : k / dfa.stride < c.states.size := by
+    rw [hsh1] at hk'; exact (Nat.div_lt_iff_lt_mul hpos).2 hk'
+  have hc2 : k % dfa.stride < dfa.stride := Nat.mod_lt _ hpos
+  have hk2 : k = k / dfa.stride * dfa.stride + k % dfa.stride := by rw [Nat.mul_comm]; exact hkk.symm
+  generalize k / dfa.stride = i at hr hk2
+  generalize k % dfa.stride = cls at hc2 hk2
+  subst hk2
+  by_cases hcls : cls < dfa.classes.alphabetLen
+  · by_cases hi3 : 3 ≤ i
+    · rcases htr i hi3 hr cls hcls with h | ⟨h, -⟩ | ⟨-, h, -⟩
+      · exact Or.inl h
+      · exact Or.inr (Or.inr (Or.inl h))
+      · exact Or.inr (Or.inr (Or.inr h))
+    · have := (hsent.2.2.2 cls hcls)
+      have hi : i = 0 ∨ i = 1 ∨ i = 2 := by omega
+      rcases hi with rfl | rfl | rfl
+      · left; simpa using this.1
+      · right; left; simpa using this.2.1
+      · right; right; left; simpa [Nat.two_mul, Nat.add_assoc] using this.2.2
+  · left; exact hpad i hr cls (by omega) hc2
+
+theorem get?_insert_cases (m : Std.HashMap State LazyStateID) (a s : State) (v j : LazyStateID)
+    (h : (m.insert a v).get? s = some j) : (s = a ∧ j = v) ∨ (s ≠ a ∧ m.get? s = some j) := by
+  rw [Std.HashMap.get?_insert] at h
+  by_cases hb : (a == s) = true
+  · rw [if_pos hb] at h; left; exact ⟨(eq_of_beq hb).symm, (Option.some.inj h).symm⟩
+  · rw [if_neg hb] at h; right
+    exact ⟨fun e => hb (by rw [e]; exact beq_self_eq_true _), h⟩
+
+theorem get?_insert_self (m : Std.HashMap State LazyStateID) (a : State) (v : LazyStateID) :
+    (m.insert a v).get? a = some v := by
+  rw [Std.HashMap.get?_insert, if_pos (beq_self_eq_true _)]
+
+theorem get?_insert_ne (m : Std.HashMap State LazyStateID) (a s : State) (v : LazyStateID) (h : a ≠ s) :
+    (m.insert a v).get? s = m.get? s := by
+  rw [Std.HashMap.get?_insert, if_neg (fun hb => h (eq_of_beq hb))]
+
+theorem pushId_facts (state : State) (id id' : LazyStateID) (hid' : id' = if state.isMatch then id.toMatch else id)
+    (hid : id.isUnknown = false ∧ id.isDead = false ∧ id.isQuit = false ∧ id.isMatch = false) :
+    id'.asUsizeUntagged = id.asUsizeUntagged ∧ id'.isUnknown = false ∧ id'.isDead = false ∧ id'.isQuit = false ∧
+      id'.isMatch = state.isMatch ∧ id'.isStart = id.isStart := by
+  cases hm : state.isMatch
+  · rw [hm] at hid'; simp only [Bool.false_eq_true, ite_false] at hid'; subst hid'
+    exact ⟨rfl, hid.1, hid.2.1, hid.2.2.1, hid.2.2.2, rfl⟩
+  · rw [hm] at hid'; simp only [ite_true] at hid'; subst hid'
+    exact ⟨LazyStateID.untagged_toMatch _, by simp [hid.1], by simp [hid.2.1], by simp [hid.2.2.1], by simp, by simp⟩
+
+theorem notSentinel (dfa : DFA) (hdfa : dfa.Wf) (id' : LazyStateID) (n : Nat) (hn : 3 ≤ n)
+    (hu : id'.asUsizeUntagged = n * dfa.stride) : dfa.isSentinel id' = false := by
+  have hpos : 0 < dfa.stride := by have := hdfa.facts.2.2.2.1; have := hdfa.facts.2.2.1; omega
+  have h3 : 3 * dfa.stride ≤ n * dfa.stride := Nat.mul_le_mul_right _ hn
+  unfold DFA.isSentinel
+  have e1 : (id' == dfa.unknownId) = false := by
+    cases hb : (id' == dfa.unknownId); rfl
+    exfalso; have := eq_of_beq hb
+    rw [this, unknownId_untagged] at hu; omega
+  have e2 : (id' == dfa.deadId) = false := by
+    cases hb : (id' == dfa.deadId); rfl
+    exfalso; have := eq_of_beq hb
+    rw [this, deadId_untagged dfa hdfa] at hu; omega
+  have e3 : (id' == dfa.quitId) = false := by
+    cases hb : (id' == dfa.quitId); rfl
+    exfalso; have := eq_of_beq hb
+    rw [this, quitId_untagged dfa hdfa] at hu; omega
+  rw [e1, e2, e3]; rfl
+
+/-- `pushState` adds one row (the unknown ID in every entry, the quit ID at the classes of the quit bytes unless the ID
+is a sentinel's) and one state, and keeps `Cache.Ok`; the old rows and states are unchanged, and a start tag satisfies
+`P` in the new cache when it did in the old one and the new state satisfies `P`. -/
+theorem Lazy.pushState_ok (dfa : DFA) (state : State) (id : LazyStateID) (c : Cache) (hdfa : dfa.Wf)
+    (hc : Cache.Ok dfa c) (hs : state.Ok dfa.nfa) (hne : state ≠ State.dead)
+    (hid : id.asUsizeUntagged = c.trans.size ∧ id.isUnknown = false ∧ id.isDead = false ∧ id.isQuit = false ∧
+      id.isMatch = false) :
+    ∃ j c', (Lazy.pushState dfa state id).runOn c = (.ok j, c') ∧ Cache.Ok dfa c' ∧ Cache.IdOk dfa c' j ∧
+      dfa.getCachedState c' j = state ∧ c'.statesToId.get? state = some j ∧ j.isStart = id.isStart ∧
+      c'.states.size = c.states.size + 1 ∧ (∀ i, i < c.states.size → c'.states[i]! = c.states[i]!) ∧
+      (∀ i, i < c.trans.size → c'.trans[i]! = c.trans[i]!) ∧ c'.stateSaver = c.stateSaver ∧
+      c'.progress = c.progress ∧ c'.clearCount = c.clearCount ∧
+      ∀ P : State → Prop, P state → Cache.StartTagged dfa c P → Cache.StartTagged dfa c' P := by
+  obtain ⟨hcov, hbd, hα, h2, h257, h4⟩ := hdfa.facts
+  have hTM := trans_mem dfa hdfa c hc
+  obtain ⟨⟨hsh1, hsh2, hsh3, hsh4⟩, hsent, hstok, hmap, hdead, htr, hqok, hstarts, hsp, hsav, hrne, hpad⟩ := hc
+  have hpos : 0 < dfa.stride := by omega
+  obtain ⟨hu0, hunk, hdd, hqq, hmm, hstt⟩ := pushId_facts state id _ rfl hid.2
+  generalize hid' : (if state.isMatch then id.toMatch else id) = id' at hu0 hunk hdd hqq hmm hstt
+  have hrun := pushState_run dfa state id id' c hid'.symm
+  have hu : id'.asUsizeUntagged = c.states.size * dfa.stride := by rw [hu0, hid.1, hsh1]
+  have hsentF := notSentinel dfa hdfa id' c.states.size hsh2 hu
+  have hnS : c.trans.size = c.states.size * dfa.stride := hsh1
+  -- the new table
+  obtain ⟨T, hT⟩ : ∃ T, T = c.trans ++ Array.replicate dfa.stride dfa.unknownId := ⟨_, rfl⟩
+  rw [← hT] at hrun
+  have hTsz : T.size = c.trans.size + dfa.stride := by rw [hT, Array.size_append, Array.size_replicate]
+  obtain ⟨pt, hpt⟩ : ∃ pt, pt = (if (!dfa.quitset.isEmpty && !dfa.isSentinel id') = true then qsetT dfa id' else fun t => t) T := ⟨_, rfl⟩
+  rw [← hpt] at hrun
+  have hptsz : pt.size = c.trans.size + dfa.stride := by
+    rw [hpt]; split
+    · rw [qsetT_size, hTsz]
+    · exact hTsz
+  have hptget := pt_get dfa id' T
+  have hW : ∀ j, (∃ b : UInt8, dfa.quitset.contains b = true ∧ id'.asUsizeUntagged + (dfa.classes.get b).toNat = j) →
+      c.states.size * dfa.stride ≤ j ∧ j < c.states.size * dfa.stride + dfa.classes.alphabetLen := by
+    rintro j ⟨b, -, rfl⟩; have := hbd b; rw [hu]; omega
+  have hold : ∀ j, j < c.trans.size → pt[j]! = c.trans[j]! := by
+    intro j hj
+    rw [hpt, hptget _ hsentF, if_neg, hT, getElem!_append_l _ _ _ hj]
+    rintro ⟨hw, -⟩; have := (hW j hw).1; omega
+  have hnewU : ∀ cls, cls < dfa.stride → (∀ b : UInt8, dfa.quitset.contains b = true → (dfa.classes.get b).toNat ≠ cls) →
+      pt[c.states.size * dfa.stride + cls]! = dfa.unknownId := by
+    intro cls hcls hno
+    rw [hpt, hptget _ hsentF, if_neg, hT, getElem!_append_r _ _ _ (by omega)]
+    · have : c.states.size * dfa.stride + cls - c.trans.size = cls := by omega
+      rw [this]; exact getElem!_replicate' _ _ _ hcls
+    · rintro ⟨⟨b, hb, he⟩, -⟩; rw [hu] at he; exact hno b hb (by omega)
+  have hnewQ : ∀ b : UInt8, dfa.quitset.contains b = true → pt[c.states.size * dfa.stride + (dfa.classes.get b).toNat]! = dfa.quitId := by
+    intro b hb
+    rw [hpt, hptget _ hsentF, if_pos]
+    refine ⟨⟨b, hb, by rw [hu]⟩, ?_⟩
+    have := hbd b; rw [hTsz]; omega
+  have hnew : ∀ cls, cls < dfa.classes.alphabetLen → pt[c.states.size * dfa.stride + cls]! = dfa.unknownId ∨
+      (pt[c.states.size * dfa.stride + cls]! = dfa.quitId ∧ ∃ b : UInt8, dfa.quitset.contains b = true ∧ (dfa.classes.get b).toNat = cls) := by
+    intro cls hcls
+    by_cases hex : ∃ b : UInt8, dfa.quitset.contains b = true ∧ (dfa.classes.get b).toNat = cls
+    · obtain ⟨b, hb, rfl⟩ := hex
+      exact Or.inr ⟨hnewQ b hb, b, hb, rfl⟩
+    · left; apply hnewU cls (by omega)
+      intro b hb e; exact hex ⟨b, hb, e⟩
+  -- the new cache
+  obtain ⟨c', hc'⟩ : ∃ c' : Cache, c' = { c with
+      trans := pt
+      memoryUsageState := c.memoryUsageState + state.memoryUsage
+      states := c.states.push state
+      statesToId := c.statesToId.insert state id' } := ⟨_, rfl⟩
+  rw [← hc'] at hrun
+  have hc'T : c'.trans = pt := by rw [hc']
+  have hc'S : c'.states = c.states.push state := by rw [hc']
+  have hc'M : c'.statesToId = c.statesToId.insert state id' := by rw [hc']
+  have hc'St : c'.starts = c.starts := by rw [hc']
+  have hc'Sv : c'.stateSaver = c.stateSaver := by rw [hc']
+  have hc'Sp : c'.sparses = c.sparses := by rw [hc']
+  have hnewAny : ∀ k, c.trans.size ≤ k → k < pt.size → pt[k]! = dfa.unknownId ∨ pt[k]! = dfa.quitId := by
+    intro k hk1 hk2
+    rw [hpt, hptget _ hsentF]
+    split
+    · right; rfl
+    · left; rw [hT, getElem!_append_r _ _ _ hk1]
+      rw [hptsz] at hk2
+      exact getElem!_replicate' _ _ _ (by omega)
+  have hc'sz : c'.states.size = c.states.size + 1 := by rw [hc'S, Array.size_push]
+  have hst : ∀ i, i < c.states.size → c'.states[i]! = c.states[i]! := by
+    intro i hi; rw [hc'S]; exact getElem!_push_l _ _ _ hi
+  have hstn : c'.states[c.states.size]! = state := by rw [hc'S]; exact getElem!_push_eq _ _
+  have hmono : ∀ j, Cache.IdOk dfa c j → Cache.IdOk dfa c' j := fun j hj =>
+    Cache.IdOk_mono dfa c c' j hj (by omega) hst
+  have hgmono : ∀ j, Cache.IdOk dfa c j → dfa.getCachedState c' j = dfa.getCachedState c j := fun j hj =>
+    getCachedState_mono dfa c c' j hj.2.1 hst
+  have hdiv : id'.asUsizeUntagged / dfa.stride = c.states.size := by rw [hu]; exact Nat.mul_div_cancel _ hpos
+  have hgnew : dfa.getCachedState c' id' = state := by rw [getCachedState_eq, hdiv, hstn]
+  have hidok : Cache.IdOk dfa c' id' := by
+    refine ⟨by rw [hu]; exact Nat.mul_mod_left _ _, by rw [hdiv]; omega, ?_, ?_, ?_, ?_, ?_⟩
+    · rw [hgnew, hmm]
+    · intro h; rw [hunk] at h; cases h
+    · intro h; rw [hdd] at h; cases h
+    · intro h; rw [hqq] at h; cases h
+    · intro h; rw [hdiv] at h; omega
+  have hmapnew : c'.statesToId.get? state = some id' := by rw [hc'M]; exact get?_insert_self _ _ _
+  refine ⟨id', c', hrun, ?_, hidok, hgnew, hmapnew, hstt, hc'sz, ?_, fun i hi => by rw [hc'T]; exact hold i hi, by rw [hc'], by rw [hc'], by rw [hc'], ?_⟩
+  · -- Cache.Ok
+    refine ⟨⟨?_, by omega, hα, by rw [hc'St]; exact hsh4⟩, ⟨?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · rw [hc'T, hptsz, hc'sz, hnS, Nat.succ_mul]
+    · rw [hst 0 (by omega)]; exact hsent.1
+    · rw [hst 1 (by omega)]; exact hsent.2.1
+    · rw [hst 2 (by omega)]; exact hsent.2.2.1
+    · intro cls hcls
+      have h3 : 3 * dfa.stride ≤ c.states.size * dfa.stride := Nat.mul_le_mul_right _ hsh2
+      obtain ⟨e1, e2, e3⟩ := hsent.2.2.2 cls hcls
+      refine ⟨?_, ?_, ?_⟩
+      · rw [hc'T, hold _ (by omega)]; exact e1
+      · rw [hc'T, hold _ (by omega)]; exact e2
+      · rw [hc'T, hold _ (by omega)]; exact e3
+    · intro i hi
+      by_cases hin : i < c.states.size
+      · rw [hst i hin]; exact hstok i hin
+      · have : i = c.states.size := by omega
+        subst this; rw [hstn]; exact hs
+    · intro s j hj
+      rw [hc'M] at hj
+      rcases get?_insert_cases _ _ _ _ _ hj with ⟨rfl, rfl⟩ | ⟨-, hj⟩
+      · exact ⟨hidok, hgnew⟩
+      · obtain ⟨h1, h2⟩ := hmap s j hj
+        exact ⟨hmono j h1, by rw [hgmono j h1]; exact h2⟩
+    · rw [hc'M, get?_insert_ne _ _ _ _ hne]; exact hdead
+    · intro i hi3 hi cls hcls
+      rw [hc'sz] at hi
+      by_cases hin : i < c.states.size
+      · have hlt : i * dfa.stride + cls < c.trans.size := by
+          rw [hnS]
+          have : (i + 1) * dfa.stride ≤ c.states.size * dfa.stride := Nat.mul_le_mul_right _ hin
+          rw [Nat.succ_mul] at this; omega
+        rw [hc'T, hold _ hlt, hst i hin]
+        rcases htr i hi3 hin cls hcls with h | h | ⟨h1, h2, h3⟩
+        · exact Or.inl h
+        · exact Or.inr (Or.inl h)
+        · refine Or.inr (Or.inr ⟨h1, hmono _ h2, ?_⟩)
+          obtain ⟨u, hu1, hu2, hu3, hu4⟩ := h3
+          refine ⟨u, hu1, hu2, hu3, ?_⟩
+          rw [hgmono _ h2, hu4]
+      · have : i = c.states.size := by omega
+        subst this
+        rw [hc'T]
+        rcases hnew cls hcls with h | h
+        · exact Or.inl h
+        · exact Or.inr (Or.inl h)
+    · intro i hi3 hi b hb
+      rw [hc'sz] at hi
+      by_cases hin : i < c.states.size
+      · have hlt : i * dfa.stride + (dfa.classes.get b).toNat < c.trans.size := by
+          rw [hnS]
+          have : (i + 1) * dfa.stride ≤ c.states.size * dfa.stride := Nat.mul_le_mul_right _ hin
+          have := hbd b
+          rw [Nat.succ_mul] at *; omega
+        rw [hc'T, hold _ hlt]; exact hqok i hi3 hin b hb
+      · have : i = c.states.size := by omega
+        subst this
+        rw [hc'T]; exact hnewQ b hb
+    · obtain ⟨hs1, hs2, hs3⟩ := hstarts
+      have hsz6 : Start.len ≤ c.starts.size := by rw [hsh4]; omega
+      have hmem : ∀ i, i < Start.len → c.starts[i]! ∈ c.starts.toList := by
+        intro i hi
+        rw [getElem!_pos c.starts i (by omega)]; simp
+      have hmem2 : ∀ i, i < Start.len → c.starts[Start.len + i]! ∈ c.starts.toList := by
+        intro i hi
+        rw [getElem!_pos c.starts _ (by rw [hsh4]; omega)]; simp
+      refine ⟨fun j hj => ?_, fun i st hi hst' => ?_, fun i st hi hst' => ?_⟩
+      · rw [hc'St] at hj
+        rcases hs1 j hj with h | h
+        · exact Or.inl h
+        · exact Or.inr (hmono j h)
+      · rw [hc'St]
+        rcases hs2 i st hi hst' with h | h
+        · exact Or.inl h
+        · rcases hs1 _ (hmem i hi) with h' | h'
+          · exact Or.inl h'
+          · exact Or.inr (by rw [hgmono _ h']; exact h)
+      · rw [hc'St]
+        rcases hs3 i st hi hst' with h | h
+        · exact Or.inl h
+        · rcases hs1 _ (hmem2 i hi) with h' | h'
+          · exact Or.inl h'
+          · exact Or.inr (by rw [hgmono _ h']; exact h)
+    · rw [hc'Sp]; exact hsp
+    · intro id st h; rw [hc'Sv] at h; exact hsav id st h
+    · intro i hi3 hi
+      rw [hc'sz] at hi
+      by_cases hin : i < c.states.size
+      · rw [hst i hin]; exact hrne i hi3 hin
+      · have : i = c.states.size := by omega
+        subst this; rw [hstn]; exact hne
+    · intro i hi cls h1 h2
+      rw [hc'sz] at hi
+      by_cases hin : i < c.states.size
+      · have hlt : i * dfa.stride + cls < c.trans.size := by
+          rw [hnS]
+          have : (i + 1) * dfa.stride ≤ c.states.size * dfa.stride := Nat.mul_le_mul_right _ hin
+          rw [Nat.succ_mul] at this; omega
+        rw [hc'T, hold _ hlt]; exact hpad i hin cls h1 h2
+      · have : i = c.states.size := by omega
+        subst this
+        rw [hc'T]
+        exact hnewU cls h2 (fun b _ e => by have := hbd b; omega)
+  · intro i hi; exact hst i hi
+  · intro P hP hST
+    obtain ⟨hA, hB, hC, hD⟩ := hST
+    obtain ⟨u1, -, -, -, d1, -, -, q1, -, -, -⟩ := sentinel_tags dfa hdfa
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · intro j hj hjs
+      obtain ⟨k, hk, rfl⟩ := mem_get_of_toList c'.trans j hj
+      rw [hc'T] at hk hjs ⊢
+      by_cases hko : k < c.trans.size
+      · rw [hold k hko] at hjs ⊢
+        have hm : c.trans[k]! ∈ c.trans.toList := by rw [getElem!_pos c.trans k hko]; simp
+        rcases hTM _ hm with h | h | h | h
+        · rw [h, u1] at hjs; cases hjs
+        · rw [h, d1] at hjs; cases hjs
+        · rw [h, q1] at hjs; cases hjs
+        · rw [hgmono _ h]; exact hA _ hm hjs
+      · rcases hnewAny k (by omega) hk with h | h
+        · rw [h, u1] at hjs; cases hjs
+        · rw [h, q1] at hjs; cases hjs
+    · intro j hj hjs
+      rw [hc'St] at hj
+      rcases hstarts.1 j hj with h | h
+      · rw [h, u1] at hjs; cases hjs
+      · rw [hgmono _ h]; exact hB j hj hjs
+    · intro s j hj hjs
+      rw [hc'M] at hj
+      rcases get?_insert_cases _ _ _ _ _ hj with ⟨rfl, rfl⟩ | ⟨-, hj⟩
+      · exact hP
+      · exact hC s j hj hjs
+    · intro i st hi hjs
+      rw [hc'Sv] at hi
+      exact hD i st hi hjs
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.Lazy.pushState_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Lazy.pushState_ok
+
 end Leangrep.RegexAutomata.Hybrid
