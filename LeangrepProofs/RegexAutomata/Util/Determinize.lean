@@ -8581,3 +8581,188 @@ theorem next_th_grow (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Bool
 #print axioms next_th_grow
 
 end Leangrep.RegexAutomata.Util.Determinize
+namespace Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+open Leangrep.RegexSyntax.Hir (LookSet)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+
+/-! ## P20.17c20: `next_prefix` (session 377) -/
+
+/-- Filtering keeps the last element when it satisfies the predicate. -/
+theorem getLast?_filter_of {α : Type} (p : α → Bool) (X : List α) (l : α) (hX : X.getLast? = some l)
+    (hp : p l = true) : (X.filter p).getLast? = some l := by
+  obtain ⟨L0, rfl⟩ := List.getLast?_eq_some_iff.mp hX
+  simp [List.filter_append, hp]
+
+/-- A list all of whose members satisfy the predicate is its own `takeWhile`. -/
+theorem takeWhile_of_all' {α : Type} (f : α → Bool) : ∀ L : List α, (∀ x ∈ L, f x = true) → L.takeWhile f = L := by
+  intro L
+  induction L with
+  | nil => intro _; rfl
+  | cons y L ih =>
+    intro h
+    simp only [List.takeWhile_cons, h y (List.mem_cons_self ..), ite_true]
+    rw [ih (fun x hx => h x (List.mem_cons_of_mem _ hx))]
+
+theorem next_prefix (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Bool) (k : Nat) (S : State)
+    (mat : Option HalfMatch) (th : List (StateID × Nat)) (rs : Option Nat) (b : UInt8) (s1 s2 : SparseSet)
+    (stack : Stack) (S' : State) (hS' : S' = tailState nfa kind b s1 s2 stack) (hwf : nfa.WF)
+    (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary)
+    (hkind : kind = .leftmostFirst) (hrev : nfa.reverse = false) (hv : input.Valid)
+    (hanch : anch = nfa.isAlwaysStartAnchored) (hk : k < input.end) (hb : input.haystack[k]! = b)
+    (hs1 : s1.Wf nfa.states.size) (hs2 : s2.Wf nfa.states.size) (hs2e : s2.len = 0) (hstack : stack.items = #[])
+    (hmem : SparseSet.members s1 = recomp nfa S (unitAt input.haystack k))
+    (hrep : Rep nfa input anch k S mat th rs) :
+    (anch = false → matAfter S' k mat = none → nfa.prefixState ∈ S'.decode.ids) ∧
+      (nfa.startAnchored ≠ nfa.startUnanchored → nfa.prefixState ∈ recomp nfa S' (unitAt input.haystack (k + 1)) →
+        (recomp nfa S' (unitAt input.haystack (k + 1))).getLast? = some nfa.prefixState) ∧
+      (nfa.startAnchored ≠ nfa.startUnanchored → (matAfter S' k mat).isSome = true →
+        nfa.prefixState ∉ recomp nfa S' (unitAt input.haystack (k + 1))) := by
+  have hksz : k < input.haystack.size := Nat.lt_of_lt_of_le hk hv.end_le
+  subst hb
+  obtain ⟨hnd, hlt, hsub, -⟩ := recomp_blocks nfa S (unitAt input.haystack k) hwf hsz hrep.ok
+  obtain ⟨hOk, -, -, -, hids', hmatch, -⟩ := nextTail_state nfa kind (.u8 input.haystack[k]!) s1 s2 stack hwf hsz hkind
+    hs1 hs2 hstack
+  have hOk' : S'.Ok nfa := by rw [hS']; exact hOk
+  have hflags := nextTail_flags nfa kind input.haystack[k]! hrev s1 s2 stack
+  have hflags' : S'.lookNeed.isEmpty = false → S'.lookHave = behindLook nfa input.haystack[k]! := by
+    rw [hS']; exact fun h => (hflags h).2.2
+  obtain ⟨hidlt, -⟩ := Ok_facts nfa S' hOk' hsz
+  obtain ⟨-, hlt2, -, hrb2⟩ := recomp_blocks nfa S' (unitAt input.haystack (k + 1)) hwf hsz hOk'
+  have hblk := nextTail_blocks nfa kind input.haystack[k]! s1 s2 stack hwf hsz hkind hrev hs1 hs2 hstack
+  have hm2 : SparseSet.members s2 = [] := by simp [SparseSet.members, hs2e]
+  rw [hmem, hm2] at hblk
+  have hWcl := hblk.closed (fun x hx => by simp at hx)
+  have hids'' : S'.decode.ids = (SparseSet.members (nextTail nfa kind (.u8 input.haystack[k]!)
+      StateBuilderEmpty.new s1 s2 stack).2.1.set2).filter (fun q => nfa.isCaptureState q = false) := by
+    rw [hS']; exact hids'
+  have hmatch' : S'.isMatch = ((recomp nfa S (unitAt input.haystack k)).find? nfa.isMatchState).isSome := by
+    rw [hS', ← hmem]; exact hmatch
+  have hlast := nextTail_last nfa kind input.haystack[k]! s1 s2 stack hwf hsz hkind hrev hs1 hs2 hs2e hstack hpre
+  generalize SparseSet.members (nextTail nfa kind (.u8 input.haystack[k]!) StateBuilderEmpty.new s1 s2 stack).2.1.set2
+    = W at hblk hWcl hids'' hlast
+  have hsuP : ∀ hne : nfa.startAnchored ≠ nfa.startUnanchored, nfa.startUnanchored ∈ W → nfa.prefixState ∈ W := by
+    intro hne hx
+    refine hWcl _ hx _ ?_
+    simp [NFA.EpsStepL, (hpre hne).1]
+  have hpcap : nfa.startAnchored ≠ nfa.startUnanchored → nfa.isCaptureState nfa.prefixState = false := by
+    intro hne
+    simp [NFA.isCaptureState, (hpre hne).2.1]
+  refine ⟨?_, ?_, ?_⟩
+  · -- alive
+    intro hanch0 hmat
+    have hne : nfa.startAnchored ≠ nfa.startUnanchored := by
+      have h := hanch
+      rw [hanch0] at h
+      simp only [NFA.isAlwaysStartAnchored] at h
+      exact (stateID_beq_false_iff _ _).mp h.symm
+    have hm : S'.isMatch = false ∧ mat = none := by
+      unfold matAfter at hmat
+      by_cases hm : S'.isMatch = true
+      · simp [hm] at hmat
+      · simp only [hm, Bool.false_eq_true, ite_false] at hmat
+        exact ⟨by simpa using hm, hmat⟩
+    rw [hm.1] at hmatch'
+    have hnm : ∀ x ∈ recomp nfa S (unitAt input.haystack k), nfa.isMatchState x = false := by
+      have h : (recomp nfa S (unitAt input.haystack k)).find? nfa.isMatchState = none := by
+        cases h : (recomp nfa S (unitAt input.haystack k)).find? nfa.isMatchState
+        · rfl
+        · rw [h] at hmatch'; simp at hmatch'
+      intro x hx
+      have := List.find?_eq_none.mp h x hx
+      simpa using this
+    have hpR : nfa.prefixState ∈ recomp nfa S (unitAt input.haystack k) :=
+      hsub _ (hrep.alive hanch0 hm.2)
+    have hpT : nfa.prefixState ∈ (recomp nfa S (unitAt input.haystack k)).takeWhile
+        (fun q => !nfa.isMatchState q) := by
+      rw [takeWhile_of_all' _ _ (fun x hx => by simp [hnm x hx])]
+      exact hpR
+    have hsuW : nfa.startUnanchored ∈ W := by
+      refine hblk.root_mem _ (List.mem_flatMap.mpr ⟨nfa.prefixState, hpT, ?_⟩)
+      exact (loop_targets nfa _ hpre hne _).mpr rfl
+    have := hsuP hne hsuW
+    rw [hids'']
+    exact List.mem_filter.mpr ⟨this, by simp [hpcap hne]⟩
+  · -- prefix_last
+    intro hne hp'
+    have hpW : nfa.prefixState ∈ W := by
+      rcases hrb2 with ⟨he, _⟩ | ⟨_, _, h⟩
+      · rw [he, hids''] at hp'
+        exact (List.mem_filter.mp hp').1
+      · refine Classical.byContradiction fun hnW => ?_
+        have hsuW : nfa.startUnanchored ∉ W := fun h => hnW (hsuP hne h)
+        have hidnp : ∀ x ∈ S'.decode.ids, nfa.isPrefixState x = false := by
+          intro x hx
+          have hxW := (List.mem_filter.mp (hids'' ▸ hx)).1
+          refine (isPrefixState_false_iff nfa x hne).mpr ⟨?_, ?_⟩
+          · rintro rfl; exact hsuW hxW
+          · rintro rfl; exact hnW hxW
+        have := h.noprefix hwf hpre hne (fun x hx => by simp at hx)
+          (fun r hr => ⟨hidlt r hr, hidnp r hr⟩) _ hp'
+        rw [isPrefixState_prefixState nfa hne] at this
+        exact absurd this (by decide)
+    obtain ⟨A, X, hW, hX, hreach⟩ := hlast hne (by rw [hmem]; exact hrep.prefix_last hne) hpW
+    have hsucap : nfa.isCaptureState nfa.startUnanchored = false := by
+      simp [NFA.isCaptureState, (hpre hne).1]
+    have hX' : (X.filter (fun q => nfa.isCaptureState q = false)).getLast? = some nfa.prefixState :=
+      getLast?_filter_of _ X _ hX (by simp [hpcap hne])
+    have hids3 : S'.decode.ids = A.filter (fun q => nfa.isCaptureState q = false) ++ nfa.startUnanchored ::
+        X.filter (fun q => nfa.isCaptureState q = false) := by
+      rw [hids'', hW, List.filter_append, List.filter_cons_of_pos (by simp [hsucap])]
+    rcases hrb2 with ⟨he, _⟩ | ⟨h1, h2, _⟩
+    · rw [he, hids3]; exact getLast?_mid _ _ _ _ hX'
+    · refine recomp_last nfa S' _ _ _ hwf hsz hOk' hpre hne hids3 hX' ?_
+      intro x hx
+      rw [hflags' h1]
+      exact hreach x (List.mem_filter.mp hx).1
+  · -- noprefix
+    intro hne hsome
+    have hpnot : nfa.prefixState ∉ (recomp nfa S (unitAt input.haystack k)).takeWhile
+        (fun q => !nfa.isMatchState q) := by
+      have hpm : nfa.isMatchState nfa.prefixState = false := by
+        simp [NFA.isMatchState, (hpre hne).2.1]
+      by_cases hm : S'.isMatch = true
+      · intro hp
+        have hpR := (List.takeWhile_sublist _).subset hp
+        have hl := hrep.prefix_last hne hpR
+        rw [hm] at hmatch'
+        obtain ⟨m, hmR, hmm⟩ := List.find?_isSome.mp hmatch'.symm
+        obtain ⟨L0, hL⟩ := List.getLast?_eq_some_iff.mp hl
+        have hmne : m ≠ nfa.prefixState := by rintro rfl; rw [hpm] at hmm; exact absurd hmm (by decide)
+        have hmL0 : m ∈ L0 := by
+          rw [hL] at hmR
+          rcases List.mem_append.mp hmR with h | h
+          · exact h
+          · exact absurd (List.mem_singleton.mp h) hmne
+        have hpL0 : nfa.prefixState ∉ L0 := by
+          have := hnd
+          rw [hL] at this
+          exact fun h => (List.nodup_append.mp this).2.2 _ h _ (by simp) rfl
+        rw [hL] at hp
+        exact takeWhile_snoc_not_mem _ _ L0 ⟨m, hmL0, by simp [hmm]⟩ hpL0 hp
+      · have hmat : mat.isSome = true := by
+          unfold matAfter at hsome
+          simpa [hm] using hsome
+        exact fun hp => hrep.noprefix hne hmat ((List.takeWhile_sublist _).subset hp)
+    have hroots := roots_noprefix nfa (.u8 input.haystack[k]!) hwf hpre hne _
+      (fun q hq => hlt q ((List.takeWhile_sublist _).subset hq)) hpnot
+    have hWnp := hblk.noprefix hwf hpre hne (fun x hx => by simp at hx) hroots
+    have hidnp : ∀ x ∈ S'.decode.ids, nfa.isPrefixState x = false := fun x hx =>
+      hWnp x (List.mem_filter.mp (hids'' ▸ hx)).1
+    intro hp
+    rcases hrb2 with ⟨he, _⟩ | ⟨_, _, h⟩
+    · rw [he] at hp
+      have := hidnp _ hp
+      rw [isPrefixState_prefixState nfa hne] at this
+      exact absurd this (by decide)
+    · have := h.noprefix hwf hpre hne (fun x hx => by simp at hx)
+        (fun r hr => ⟨hidlt r hr, hidnp r hr⟩) _ hp
+      rw [isPrefixState_prefixState nfa hne] at this
+      exact absurd this (by decide)
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.next_prefix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms next_prefix
+
+end Leangrep.RegexAutomata.Util.Determinize
