@@ -3186,6 +3186,9 @@ def skipsOkB (pre : Util.Prefilter) (input : Input) (starts : List Nat) : Bool �
       if sp.start > input.end then inside := false
   return (ok, inside)
 
+/-- The floor of `hapre`: 95% of its count, rounded down (session 396). -/
+def hapreFloor : Nat := 89
+
 def loopNames : Array String := #["rep_post_dead", "rep_post_some", "nextState_dead", "trans_res", "step_rep",
   "step_nostart", "compile_matchPids", "scanFwd_spec", "prefilter_find_le", "ustart_fresh", "jump_none",
   "jump_rep", "final_flag", "eoiFwd_spec", "fwdAfter_spec", "fwdLoop_spec", "fwd_spec", "fwdOut_new",
@@ -3431,6 +3434,25 @@ def loopTests (tests : Array RegexTest) : TestM Unit := do
   for i in [0:loopNames.size] do
     report loopNames[i]! (tl[i]?.getD {}) (loopFloors[i]?.getD 0)
 
+/-- Session 396 (A-50, PR-53 option A), `FwdIn.hapre`: on the corpus's Core regexes (as `dfaTests` builds them), every
+one whose forward lazy DFA has an always-anchored NFA (`startAnchored = startUnanchored`) has no prefilter in that DFA's
+config, as Rust's Core builds none for an always-anchored regex. Only the always-anchored ones are counted. -/
+def hapreTests (tests : Array RegexTest) : TestM Unit := do
+  let mut t : Tally := {}
+  for test in tests do
+    if test.matchKind != .leftmostFirst || test.searchKind == .overlapping || test.haystack.size > 8 then continue
+    let b := Meta.Regex.builder
+      |>.configure { matchKind := .leftmostFirst, utf8Empty := false, lineTerminator := test.lineTerminator, hybrid := true }
+      |>.syntax { caseInsensitive := test.caseInsensitive, unicode := test.unicode, utf8 := test.utf8, lineTerminator := test.lineTerminator }
+    let .ok re := b.buildMany test.regexes | continue
+    let .core core := re.strat | continue
+    let input0 := createInput test
+    if input0.anchored != .no || !(input0.start ≤ input0.end && input0.end ≤ test.haystack.size) then continue
+    let some h := core.hybrid | continue
+    if h.forward.nfa.isAlwaysStartAnchored then
+      t := t.add h.forward.config.getPrefilter.isNone s!"{test.fullName} {repr test.regexes}"
+  report "hapre" t hapreFloor
+
 end dfaLoop
 
 def run : TestM Unit := do
@@ -3440,6 +3462,7 @@ def run : TestM Unit := do
   dfaTests tests
   cacheTests tests
   loopTests tests
+  hapreTests tests
   engineTests tests
   wfTests tests
   matcherTests

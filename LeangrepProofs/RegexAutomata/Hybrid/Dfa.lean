@@ -151,7 +151,7 @@ match recorded so far. The cache is `Cache.Ok` with a search in progress and eve
 start state; `sid` is a row of the cache that is no sentinel (the dead ID is allowed: an always-anchored NFA's start
 state can be empty). For a valid unanchored input (only then does `Rep` mean anything): unless the byte at `k` is a
 quit byte (the next transition then errors) the state is `Rep` at `k`; and after a match the state is no start
-state, and, with an unanchored prefix, does not hold the prefix's loop state (the match drops it; a start state holds it: the
+state (`nostart`, for `anch = false` only: session 396, A-50, PR-53 option A; an always-anchored NFA has no prefilter, `FwdIn.hapre`), and, with an unanchored prefix, does not hold the prefix's loop state (the match drops it; a start state holds it: the
 jump to the prefilter's next candidate is never taken then, PR-37). -/
 structure FwdInv (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid : LazyStateID) (k : Nat)
     (mat : Option HalfMatch) : Prop where
@@ -162,7 +162,7 @@ structure FwdInv (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid : La
   rep : input.Valid ∧ input.anchored = .no →
     (k < input.haystack.size → dfa.quitset.contains input.haystack[k]! = false) →
       ∃ th rs, Rep dfa.nfa input anch k (dfa.getCachedState c sid) mat th rs
-  nostart : input.Valid ∧ input.anchored = .no → mat.isSome = true →
+  nostart : input.Valid ∧ input.anchored = .no → anch = false → mat.isSome = true →
     ¬ dfa.UStart (dfa.getCachedState c sid)
   noprefix : input.Valid ∧ input.anchored = .no → anch = false → mat.isSome = true →
     dfa.nfa.prefixState ∉ (dfa.getCachedState c sid).decode.ids
@@ -170,7 +170,7 @@ structure FwdInv (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid : La
 /-- The state of the loop between the transition at `k` and `fwdAfter`'s action on its tag: `sid` is what the
 transition gave (an ID of the cache that is not unknown), `mat` the match recorded before it. Unless `sid` is the
 quit ID: the state is `Rep` at `k + 1` with the match the transition records (the exclusive end `k`), unless the
-byte at `k + 1` is a quit byte, and a match or a recorded match means no start state and no prefix loop state (as `FwdInv`). -/
+byte at `k + 1` is a quit byte, and a match or a recorded match means no start state (for `anch = false` only: session 396, A-50, PR-53 option A) and no prefix loop state (as `FwdInv`). -/
 structure FwdMid (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid : LazyStateID) (k : Nat)
     (mat : Option HalfMatch) : Prop where
   cache : Cache.Ok dfa c
@@ -182,8 +182,8 @@ structure FwdMid (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid : La
     (k + 1 < input.haystack.size → dfa.quitset.contains input.haystack[k + 1]! = false) →
       ∃ th rs, Rep dfa.nfa input anch (k + 1) (dfa.getCachedState c sid)
         (if sid.isMatch then some (HalfMatch.new (dfa.matchPattern c sid 0) k) else mat) th rs
-  nostart : input.Valid ∧ input.anchored = .no → sid.isQuit = false → (sid.isMatch = true ∨ mat.isSome = true) →
-    ¬ dfa.UStart (dfa.getCachedState c sid)
+  nostart : input.Valid ∧ input.anchored = .no → sid.isQuit = false → anch = false →
+    (sid.isMatch = true ∨ mat.isSome = true) → ¬ dfa.UStart (dfa.getCachedState c sid)
   noprefix : input.Valid ∧ input.anchored = .no → sid.isQuit = false → anch = false →
     (sid.isMatch = true ∨ mat.isSome = true) → dfa.nfa.prefixState ∉ (dfa.getCachedState c sid).decode.ids
 
@@ -211,13 +211,16 @@ structure FwdNfa (dfa : DFA) : Prop where
   hquit : dfa.nfa.lookSetAny.containsWordUnicode = true → ∀ b : UInt8, 0x80 ≤ b → dfa.quitset.contains b = true
 
 /-- What the answer's claim needs of the input and the prefilter: the input is valid and unanchored, and the
-prefilter meets `PrefilterSkips` and stays inside the span (P20.18's `hskip`; `prefilter_find_le`). -/
+prefilter meets `PrefilterSkips` and stays inside the span (P20.18's `hskip`; `prefilter_find_le`), and there is none
+when the NFA is always anchored (`hapre`, P20.18's `hapre`: the loop's `anch` is `dfa.nfa.isAlwaysStartAnchored`; as Rust's
+Core, which builds no prefilter for an always-anchored regex; session 396, A-50, PR-53 option A). -/
 structure FwdIn (dfa : DFA) (input : Input) (pre : Option Util.Prefilter) : Prop where
   hv : input.Valid
   hno : input.anchored = .no
   hskip : ∀ p, pre = some p → PrefilterSkips p input (dfa.nfa.Starts input)
   hle : ∀ p, pre = some p → ∀ pos sp, input.start ≤ pos → pos ≤ input.end →
     p.find input.haystack ⟨pos, input.end⟩ = some sp → sp.start ≤ input.end
+  hapre : dfa.nfa.isAlwaysStartAnchored = true → pre = none
 
 /-- `fwdLoop` is right from position `k ≤ input.end`, for every state it can be in there: it leaves the cache
 `FwdOut`, and (for the input `FwdIn` describes) every answer it gives is `FwdPost`. `anch`, `earliest` and `univ` are
