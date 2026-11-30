@@ -24453,11 +24453,12 @@ index 3f1d6d2..274a274 100644
 - **Run first**: `lake test -- regex-spec`: `Determinize.next_flags` (34,002 checks, floor 32,300).
 - Done when: `next_flags` compiles with P20.17b's printed statement and an axiom guard; the four commands pass; then P20.17b's marker becomes `[x]` and a line under its session 312 line names this session.
 
-### P20.17c `[~]` A6: `epsilonClosure` and `next` of `Util/Determinize.lean`: the state after one unit is a thread list again
+### P20.17c `[x]` A6: `epsilonClosure` and `next` of `Util/Determinize.lean`: the state after one unit is a thread list again
 
 - Split from P20.17 in session 309 (its items 2 and 3). Depends on: P20.15 (`PikeVM.epsilonClosure_spec`'s shape: `NFA.EpsReach`, `ClosureInv`, `Frame`), P20.17a and P20.17b. Takes `NFA.PrefixShape` and `NFA.LookSummary` as hypotheses until P20.17d proves them of a compiled NFA.
 - Session 324: Q-53 answered by A-47 (PR-38 option A): `Rep` has the field `prefix_last`; `next_rep` stands as printed.
 - Session 353: Q-58 answered by A-48 (PR-43 option N1): `Rep` has the field `noprefix`; `next_rep` stands as printed.
+- Session 380: `next_rep` proved by P20.17c23 (the assembly of P20.17c16 to P20.17c22); `epsilonClosure_spec`, `epsReachL_iff` and `next_rep` are all proved with axiom guards: P20.17c is done.
 - **Definitions** (compiled in the module in session 309; `LeangrepProofs/RegexAutomata/Util/Determinize.lean`):
   - `recomp nfa S u`: the NFA states `next` holds in `set1` before it steps them: the state's own IDs in order, or, when a look-around the state needs became true with `u` (`lookAfter`), the closure (`epsilonClosure`, the port's) of each of them again, in order, with the grown `lookHave`. Copied from the first half of `next`.
   - `NFA.EpsStepL nfa lookHave a b` and `NFA.EpsReachL`: `NFA.EpsStep` and `NFA.EpsReach` with a look state passed when `lookHave` holds its assertion (the DFA's closure), not when the look matcher says so.
@@ -25409,7 +25410,7 @@ index 3f1d6d2..274a274 100644
 - **Evidence**: `.lake/p20/P20.17c2/p3/` (session 371: the directory is `p3/` because session 315's files are at the top of `.lake/p20/P20.17c2/` and session 336's in `p2/`): `Stmts-c2p3.lean` and `Stmts-c2p3.out` (every statement block of P20.17a to P20.17c23 typechecked, only `declaration uses 'sorry'` warnings, one per theorem), `AdvC2p3.lean` and `AdvC2p3.out` (the adversarial inputs and the enumeration, run with `lake env lean`), `tests-p3.diff` (`git diff` of `Tests/RegexSpec.lean`: the checks as added), `floors.txt`, `defs-p3.lean` (the definitions as appended to the module), `c23-skeleton.lean` and `Scratch-asm.lean` (the assembly, compiled with the lemmas of P20.17c16 to P20.17c22 sorried), `runfirst.txt`, `time-before.txt`, `timing2-*.txt`, `time-after.txt`, `time-after-noisy.txt`.
 - Done when: `next_record` compiles with the printed statement (up to `:= by`) and an axiom guard; the four commands pass.
 
-### P20.17c23 `[ ]` A6: `next_rep`: the assembly (split from P20.17c)
+### P20.17c23 `[x]` A6: `next_rep`: the assembly (split from P20.17c)
 
 - Split from P20.17c in session 371 (P20.17c2, part 3). Depends on: P20.17c16 to P20.17c22, P20.17c5 (`next_head`), P20.17c7 (`nextTail_state`), P20.17b2 (`nextTail_flags`), P20.17b1 (`look_step`), P20.17c9 (`recomp_blocks`). Proves P20.17c's `next_rep` exactly as printed there (P20.17c is done when it compiles with an axiom guard).
 - **What it says.** No new idea: `next_head` reduces `next` to `nextTail` on the sets `headOf` gives, whose `s1`, `s2`, `stk` are valid, with `members s1 = recomp nfa S u` (`u = unitAt input.haystack k`, `= .u8 b` with `b = input.haystack[k]!` by `unitAt_eq`); the three conjuncts before the `∃` and `ok`, `isMatch` are `nextTail_state`, `look` is `look_step` with `nextTail_flags` (`next_look` at the leaf), `ids`, `threads`, `closed` come from `next_th_same` or `next_th_grow` (by `recomp_blocks` on `S'`), `alive`, `prefix_last`, `noprefix` from `next_prefix`, `covers` from `next_covers`, `record` and `accounted` from `next_record`; `rs'` is `rsAfter nfa th rs`.

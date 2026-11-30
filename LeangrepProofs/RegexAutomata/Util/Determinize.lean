@@ -9025,3 +9025,82 @@ theorem next_record (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S : Sta
 #print axioms next_record
 
 end Leangrep.RegexAutomata.Util.Determinize
+
+namespace Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+open Leangrep.RegexSyntax.Hir (LookSet)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+
+theorem next_rep (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Bool) (k : Nat) (S : State)
+    (mat : Option HalfMatch) (th : List (StateID × Nat)) (rs : Option Nat)
+    (sparses : SparseSets) (stack : Stack)
+    (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary)
+    (hrev : nfa.reverse = false) (hkind : kind = .leftmostFirst) (hv : input.Valid) (hno : input.anchored = .no)
+    (hsa : nfa.StartsAnchored)
+    (hanch : anch = nfa.isAlwaysStartAnchored) (hk : k < input.end)
+    (hq : nfa.lookSetAny.containsWordUnicode = true →
+      input.haystack[k]! < 0x80 ∧ (k + 1 < input.haystack.size → input.haystack[k + 1]! < 0x80))
+    (hs1 : sparses.set1.Wf nfa.states.size) (hs2 : sparses.set2.Wf nfa.states.size) (hstack : stack.items = #[])
+    (hrep : Rep nfa input anch k S mat th rs) :
+    (next nfa kind sparses stack S (unitAt input.haystack k) StateBuilderEmpty.new).2.1.set1.Wf nfa.states.size ∧
+      (next nfa kind sparses stack S (unitAt input.haystack k) StateBuilderEmpty.new).2.1.set2.Wf nfa.states.size ∧
+      (next nfa kind sparses stack S (unitAt input.haystack k) StateBuilderEmpty.new).2.2.items = #[] ∧
+      ∃ th' rs', Rep nfa input anch (k + 1) (next nfa kind sparses stack S (unitAt input.haystack k) StateBuilderEmpty.new).1.toState
+        (if (next nfa kind sparses stack S (unitAt input.haystack k) StateBuilderEmpty.new).1.toState.isMatch then
+          some (HalfMatch.new
+            ((next nfa kind sparses stack S (unitAt input.haystack k) StateBuilderEmpty.new).1.toState.matchPattern 0) k)
+         else mat) th' rs' := by
+  have hksz : k < input.haystack.size := Nat.lt_of_lt_of_le hk hv.end_le
+  have hu : unitAt input.haystack k = .u8 input.haystack[k]! := unitAt_eq _ _ hksz
+  have hhs : input.haystackStart ≤ k := Nat.le_trans hv.hs_le hrep.pos_range.1
+  refine next_head nfa kind sparses stack S (unitAt input.haystack k) StateBuilderEmpty.new
+    (fun r => r.2.1.set1.Wf nfa.states.size ∧ r.2.1.set2.Wf nfa.states.size ∧ r.2.2.items = #[] ∧
+      ∃ th' rs', Rep nfa input anch (k + 1) r.1.toState (matAfter r.1.toState k mat) th' rs')
+    hwf hsz hrep.ok hs1 hs2 hstack ?_
+  intro s1 s2 stk h1 h2 h2e hstk hmem
+  obtain ⟨b, hb⟩ : ∃ b, input.haystack[k]! = b := ⟨_, rfl⟩
+  rw [hu, hb]
+  obtain ⟨hS'ok0, hset1, hset2, hstk', hids0, hM0, hP0⟩ := nextTail_state nfa kind (.u8 b) s1 s2 stk hwf hsz hkind h1 h2 hstk
+  have hflags := nextTail_flags nfa kind b hrev s1 s2 stk
+  obtain ⟨S', hS'⟩ : ∃ S', S' = tailState nfa kind b s1 s2 stk := ⟨_, rfl⟩
+  have e : (nextTail nfa kind (.u8 b) StateBuilderEmpty.new s1 s2 stk).1.toState = S' := hS'.symm
+  rw [e]
+  have hS'ok : S'.Ok nfa := by rw [hS']; exact hS'ok0
+  have hids : S'.decode.ids = (SparseSet.members (nextTail nfa kind (.u8 b) StateBuilderEmpty.new s1 s2 stk).2.1.set2).filter
+      (fun q => nfa.isCaptureState q = false) := by rw [hS']; exact hids0
+  have hM : S'.isMatch = ((SparseSet.members s1).find? nfa.isMatchState).isSome := by rw [hS']; exact hM0
+  have hP : ∀ m pid, (SparseSet.members s1).find? nfa.isMatchState = some m → nfa.state m = .match pid →
+      S'.matchPattern 0 = pid := by rw [hS']; exact hP0
+  have hlook : LookOk nfa input (k + 1) S' := by
+    subst hS'
+    refine look_step nfa input k _ hsum hrev hhs hksz hq ?_
+    rw [hb]; exact hflags
+  obtain ⟨th', hids', hthr', hcl', hstep'⟩ : ∃ th' : List (StateID × Nat),
+      (recomp nfa S' (unitAt input.haystack (k + 1))).filter
+          (fun q => !nfa.isPrefixState q && !nfa.isCaptureState q) = th'.map (·.1) ∧
+        nfa.Threads input (k + 1) th' ∧
+        nfa.EpsClosedNC input.haystack input.haystackStart (k + 1) (th'.map (·.1)) ∧
+        StepOf nfa input k (recomp nfa S (unitAt input.haystack k)) th th' := by
+    rcases (recomp_blocks nfa S' (unitAt input.haystack (k + 1)) hwf hsz hS'ok).2.2.2 with hc | ⟨hc1, hc2, _⟩
+    · exact next_th_same nfa kind input anch k S mat th rs b s1 s2 stk S' hS' hwf hsz hpre hsum hkind hrev hv hk hb hq
+        h1 h2 h2e hstk hmem hrep hc
+    · exact next_th_grow nfa kind input anch k S mat th rs b s1 s2 stk S' hS' hwf hsz hpre hsum hkind hrev hv hk hb hq
+        h1 h2 h2e hstk hmem hrep ⟨hc1, hc2⟩
+  obtain ⟨halive, hplast, hnopre⟩ := next_prefix nfa kind input anch k S mat th rs b s1 s2 stk S' hS' hwf hsz hpre hsum
+    hkind hrev hv hanch hk hb h1 h2 h2e hstk hmem hrep
+  have hcov := next_covers nfa input anch k S mat th th' rs hwf hsz hpre hanch hk hrep hstep'
+  obtain ⟨hrecord, hacc⟩ := next_record nfa input anch k S mat th th' rs S' hwf hsz hpre hv hno hsa hanch hk hrep hstep'
+    (by rw [hM, hmem]) (fun m pid hm1 hm2 => hP m pid (by rw [hmem]; exact hm1) hm2)
+  refine ⟨?_, hset2, hstk', th', rsAfter nfa th rs, ?_⟩
+  · rw [hset1]; exact h1
+  · have hpr := hrep.pos_range
+    exact { pos_range := ⟨by omega, by omega⟩, ok := hS'ok, ids := hids', alive := halive, threads := hthr',
+            closed := hcl', record := hrecord, covers := hcov, look := hlook, accounted := hacc,
+            prefix_last := hplast, noprefix := hnopre }
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.next_rep' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms next_rep
+
+end Leangrep.RegexAutomata.Util.Determinize

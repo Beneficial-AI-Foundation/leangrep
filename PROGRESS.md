@@ -21165,3 +21165,18 @@ Next: by PLAN.md's rule the first unblocked `[ ]` task: P20.17c22 (`next_record`
 - Stubs: none added or removed. Performance notes: none.
 
 Next: by PLAN.md's rule the first unblocked `[ ]` task: P20.17c23 (`next_rep`, the assembly).
+
+## Session 380: 2026-11-29: P20.17c23: A6: `next_rep`: the assembly (split from P20.17c)
+
+- **Started from** commit `1c2e66595ba8e5ed7f41f5646c634c29291fed0d`, branch `semaraugusto/phase20`.
+- **Run first** (`.lake/p20/P20.17c23/runfirst.txt`, `date -Is` first line): `regex-spec: 186 passed, 0 failed, 0 skipped` (`0 failed`: the check `Determinize.next_rep` passed). It was started in the background before the proof was appended.
+- **Proved** (`LeangrepProofs/RegexAutomata/Util/Determinize.lean`, appended at the end in a new section with the task's `namespace`/`open` lines): `next_rep`, axiom guard `[propext, Classical.choice, Quot.sound]`. No `PRIMARY_SPEC`; no lean-regex file followed. The statement is P20.17c's, cut from PLAN.md by script; the proof is the skeleton of P20.17c23, cut from PLAN.md by script and unchanged (session 371's assembly compiled as it stood against the proved lemmas of P20.17c16 to P20.17c22). `verify-printed.py PLAN.md P20.17c` on the module: `epsilonClosure_spec`, `epsReachL_iff`, `next_rep` ok, `blocks 1 bad 0`.
+- **Helper lemmas:** none.
+- **Port definitions changed:** none. No file of `Leangrep/`, `Tests/` or `scripts/` changed. PLAN.md: P20.17c23 is `[x]`, P20.17c is `[x]` (a Session 380 line added to it).
+- **Counts before and after** (`four-counts.txt`; all four exits 0): `lake build` 475 jobs (475); `lake test` 76 summary lines, 733,059 passed, 0 failed, 25,968 skipped (same); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before and after (`sha-before.txt`, `four-sha.txt`). `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` prints 11.
+- **PORT_MAP.md:** the `util/determinize/` row's P20.17 note gets a P20.17c23 (session 380) clause naming `next_rep`; status unchanged.
+- **Evidence:** `.lake/p20/P20.17c23/`: `runfirst.txt`, `four-*`, `four.sh`, `mk.py` (cuts the statement and proof from PLAN.md), `tail.lean` (what was appended), `Scratch.lean`, `Scratch2.lean`, `rec.py`.
+- Stubs: none added or removed. Performance notes: none.
+
+Next: by PLAN.md's rule the first unblocked `[ ]` task after P20.17c23: P20.17d depends on P20.13p to P20.13t, which wait for the user's answers (Q-47 to Q-50); the coordinator picks the next one.
