@@ -7013,4 +7013,243 @@ theorem Lazy.pushState_ok (dfa : DFA) (state : State) (id : LazyStateID) (c : Ca
 #guard_msgs in
 #print axioms Lazy.pushState_ok
 
+theorem tryClear_cases (dfa : DFA) (c : Cache) :
+    (∃ e, (Lazy.tryClearCache dfa).runOn c = (.error e, c)) ∨
+      (Lazy.tryClearCache dfa).runOn c = (Lazy.clearCache dfa).runOn c := by
+  unfold Lazy.tryClearCache
+  simp only [runOn_bind, runOn_get]
+  split
+  · split
+    · split
+      · split
+        · left; exact ⟨_, rfl⟩
+        · right; rfl
+      · left; exact ⟨_, rfl⟩
+    · right; rfl
+  · right; rfl
+
+/-- Changing the saver to one that holds no bad state keeps `Cache.Ok`. -/
+theorem Cache.Ok.setSaver {dfa : DFA} {c : Cache} (h : Cache.Ok dfa c) (sv : StateSaver)
+    (hsv : ∀ id st, sv = .toSave id st → st.Ok dfa.nfa ∧ st ≠ State.dead) :
+    Cache.Ok dfa { c with stateSaver := sv } :=
+  { h with saver_ok := hsv }
+
+theorem tagged_of (dfa : DFA) (c : Cache) (P : State → Prop) (h1 : ∀ x ∈ c.trans.toList, x.isStart = false)
+    (h2 : ∀ x ∈ c.starts.toList, x.isStart = false)
+    (h3 : ∀ s j, c.statesToId.get? s = some j → j.isStart = true → P s)
+    (h4 : ∀ id st, c.stateSaver = .toSave id st → id.isStart = true → P st) : Cache.StartTagged dfa c P := by
+  refine ⟨?_, ?_, h3, h4⟩
+  · intro j hj hs; rw [h1 j hj] at hs; cases hs
+  · intro j hj hs; rw [h2 j hj] at hs; cases hs
+
+theorem initT_noStart (dfa : DFA) (hdfa : dfa.Wf) (j : LazyStateID) (hj : j ∈ (initT dfa).toList) : j.isStart = false := by
+  obtain ⟨u1, -, -, -, d1, -, -, q1, -⟩ := sentinel_tags dfa hdfa
+  rcases initT_mem dfa hdfa j hj with rfl | rfl | rfl <;> assumption
+
+theorem initMap_noStart (dfa : DFA) (hdfa : dfa.Wf) (s : State) (j : LazyStateID)
+    (h : (initMap dfa).get? s = some j) : j.isStart = false := by
+  obtain ⟨u1, -, -, -, d1, -, -, q1, -⟩ := sentinel_tags dfa hdfa
+  by_cases hs : s = State.dead
+  · subst hs; rw [initMap_dead] at h; cases h; exact d1
+  · rw [initMap_ne dfa s hs] at h; cases h
+
+theorem starts_noStart (dfa : DFA) (hdfa : dfa.Wf) (j : LazyStateID)
+    (h : j ∈ (Array.replicate (startsLen dfa) dfa.unknownId).toList) : j.isStart = false := by
+  obtain ⟨u1, -⟩ := sentinel_tags dfa hdfa
+  rw [Array.toList_replicate, List.mem_replicate] at h
+  rw [h.2]; exact u1
+
+/-- The ID a fresh row gets: untagged `n`, no sentinel or match tag, a start tag as `b` says. -/
+theorem freshId_facts (n : Nat) (h : n < 2^27) (b : Bool) :
+    (if b = true then (newUnchecked n).toStart else newUnchecked n).asUsizeUntagged = n ∧
+    (if b = true then (newUnchecked n).toStart else newUnchecked n).isUnknown = false ∧
+    (if b = true then (newUnchecked n).toStart else newUnchecked n).isDead = false ∧
+    (if b = true then (newUnchecked n).toStart else newUnchecked n).isQuit = false ∧
+    (if b = true then (newUnchecked n).toStart else newUnchecked n).isMatch = false ∧
+    (if b = true then (newUnchecked n).toStart else newUnchecked n).isStart = b := by
+  have hu : (newUnchecked n).asUsizeUntagged = n := by
+    rw [LazyStateID.untagged_eq, LazyStateID.newUnchecked_val _ (by omega)]; exact Nat.mod_eq_of_lt h
+  have t := fun k hk1 hk2 => newUnchecked_tag n h k hk1 hk2
+  have e1 : (newUnchecked n).isUnknown = false := by rw [isUnknown_eq]; exact t 31 (by decide) (by decide)
+  have e2 : (newUnchecked n).isDead = false := by rw [isDead_eq]; exact t 30 (by decide) (by decide)
+  have e3 : (newUnchecked n).isQuit = false := by rw [isQuit_eq]; exact t 29 (by decide) (by decide)
+  have e4 : (newUnchecked n).isMatch = false := by rw [isMatch_eq]; exact t 27 (by decide) (by decide)
+  have e5 : (newUnchecked n).isStart = false := by rw [isStart_eq]; exact t 28 (by decide) (by decide)
+  cases b
+  · simp only [Bool.false_eq_true, ite_false]; exact ⟨hu, e1, e2, e3, e4, e5⟩
+  · simp only [ite_true]
+    exact ⟨by rw [untagged_toStart, hu], by simp [e1], by simp [e2], by simp [e3], by simp [e4], by simp⟩
+
+/-- What `pushState` leaves besides what `Lazy.pushState_ok` says: the start table, the map, and the new row. -/
+theorem pushState_struct (dfa : DFA) (hdfa : dfa.Wf) (state : State) (id j : LazyStateID) (c c' : Cache) (n : Nat)
+    (hn : 3 ≤ n) (hid : id.asUsizeUntagged = n * dfa.stride ∧ id.isUnknown = false ∧ id.isDead = false ∧
+      id.isQuit = false ∧ id.isMatch = false)
+    (hrun : (Lazy.pushState dfa state id).runOn c = (.ok j, c')) :
+    c'.starts = c.starts ∧ c'.statesToId = c.statesToId.insert state j ∧
+      (∀ k, c.trans.size ≤ k → k < c'.trans.size → c'.trans[k]! = dfa.unknownId ∨ c'.trans[k]! = dfa.quitId) ∧
+      c'.trans.size = c.trans.size + dfa.stride ∧ j.asUsizeUntagged = n * dfa.stride := by
+  have hrun' := pushState_run dfa state id _ c rfl
+  rw [hrun] at hrun'
+  obtain ⟨hj1, hj2⟩ := Prod.mk.inj hrun'
+  have hj1 := Except.ok.inj hj1
+  subst hj1 hj2
+  obtain ⟨hu0, -⟩ := pushId_facts state id _ rfl hid.2
+  generalize (if state.isMatch then id.toMatch else id) = id' at hu0 ⊢
+  have hj : dfa.isSentinel id' = false := notSentinel dfa hdfa id' n hn (by rw [hu0]; exact hid.1)
+  obtain ⟨T, hT⟩ : ∃ T, T = c.trans ++ Array.replicate dfa.stride dfa.unknownId := ⟨_, rfl⟩
+  rw [← hT]
+  have hTsz : T.size = c.trans.size + dfa.stride := by rw [hT, Array.size_append, Array.size_replicate]
+  obtain ⟨pt, hpt⟩ : ∃ pt, pt = (if (!dfa.quitset.isEmpty && !dfa.isSentinel id') = true then qsetT dfa id' else fun t => t) T := ⟨_, rfl⟩
+  rw [← hpt]
+  have hptsz : pt.size = c.trans.size + dfa.stride := by
+    rw [hpt]; split
+    · rw [qsetT_size, hTsz]
+    · exact hTsz
+  have hptget := pt_get dfa id' T
+  refine ⟨rfl, rfl, ?_, hptsz, by rw [hu0]; exact hid.1⟩
+  intro k hk1 hk2
+  show pt[k]! = _ ∨ pt[k]! = _
+  rw [hpt, hptget _ hj]
+  split
+  · right; rfl
+  · left; rw [hT, getElem!_append_r _ _ _ hk1]
+    rw [hptsz] at hk2
+    exact getElem!_replicate' _ _ _ (by omega)
+
+theorem clearCache_spec (dfa : DFA) (c : Cache) (hdfa : dfa.Wf) (hc : Cache.Ok dfa c) :
+    ∃ c', (Lazy.clearCache dfa).runOn c = (.ok (), c') ∧ Cache.Pres dfa c c' ∧
+      (∀ P, Cache.StartTagged dfa c P → Cache.StartTagged dfa c' P) ∧ c'.states.size ≤ 4 ∧
+      c'.clearCount = c.clearCount + 1 ∧ (∀ id st, c'.stateSaver ≠ .toSave id st) ∧
+      ∀ old st, c.stateSaver = .toSave old st → ∃ new, c'.stateSaver = .saved new ∧
+        Cache.IdOk dfa c' new ∧ dfa.getCachedState c' new = st ∧ new.isStart = old.isStart := by
+  obtain ⟨c1, hr, hT, hS, hst, hM, hsp', hsv', hpr, hcc, -⟩ := initCache_explicit dfa { c with
+    trans := #[], starts := #[], states := #[], statesToId := {}, memoryUsageState := 0
+    clearCount := c.clearCount + 1
+    bytesSearched := 0
+    progress := c.progress.map fun p => { p with start := p.pos } } hdfa ⟨rfl, rfl, rfl, rfl⟩
+  have hsv1 : c1.stateSaver = c.stateSaver := hsv'
+  have hpr1 : c1.progress = c.progress.map fun p => { p with start := p.pos } := hpr
+  have hcc1 : c1.clearCount = c.clearCount + 1 := hcc
+  have hOk1 : Cache.Ok dfa c1 := initOk dfa hdfa c1 hT hS hst hM (by rw [hsp']; exact hc.sparses_ok)
+    (fun id st h => hc.saver_ok id st (by rw [← hsv1]; exact h))
+  have hOk2 : Cache.Ok dfa { c1 with stateSaver := .none } := hOk1.setSaver _ (fun id st h => by cases h)
+  have hprog : c1.progress.isSome = c.progress.isSome := by rw [hpr1, Option.isSome_map]
+  unfold Lazy.clearCache
+  simp only [runOn_bind, runOn_modify]
+  rw [hr]
+  dsimp only
+  simp only [runOn_get]
+  rw [hsv1]
+  have hTag : ∀ P, Cache.StartTagged dfa { c1 with stateSaver := .none } P := by
+    intro P
+    refine tagged_of dfa _ P ?_ ?_ ?_ (fun id st h => by cases h)
+    · intro j hj; exact initT_noStart dfa hdfa j (by rw [← hT]; exact hj)
+    · intro j hj; exact starts_noStart dfa hdfa j (by rw [← hst]; exact hj)
+    · intro s j hj hs
+      rw [initMap_noStart dfa hdfa s j (by rw [← hM]; exact hj)] at hs; cases hs
+  cases hsc : c.stateSaver with
+  | none =>
+    dsimp only
+    refine ⟨_, rfl, ⟨hOk2, hprog⟩, fun P _ => hTag P, ?_, hcc1, ?_, ?_⟩
+    · show c1.states.size ≤ 4; rw [hS]; decide
+    · intro id st h; cases h
+    · intro old st h; cases h
+  | saved i =>
+    dsimp only
+    refine ⟨_, rfl, ⟨hOk2, hprog⟩, fun P _ => hTag P, ?_, hcc1, ?_, ?_⟩
+    · show c1.states.size ≤ 4; rw [hS]; decide
+    · intro id st h; cases h
+    · intro old st h; cases h
+  | toSave i s =>
+    dsimp only
+    obtain ⟨hs1, hs2⟩ := hc.saver_ok i s hsc
+    have hsz : c1.trans.size = 3 * dfa.stride := by rw [hT, initT_size]
+    have hfacts := hdfa.facts.2.2.2.2.2
+    have hM27 : LazyStateID.MAX < 2^27 := by decide
+    have hlt : c1.trans.size < 2^27 := by omega
+    simp only [runOn_bind]
+    rw [nextStateIdFresh_run { c1 with stateSaver := .none } (by show c1.trans.size ≤ _; omega)]
+    dsimp only
+    obtain ⟨hu, hu1, hu2, hu3, hu4, hu5⟩ := freshId_facts c1.trans.size hlt i.isStart
+    obtain ⟨j, c3, hp, hOk3, hIdOk, hget, hmap, hjs, hsz3, hst3, htr3, hsv3, hpr3, hcc3, -⟩ :=
+      Lazy.pushState_ok dfa s _ { c1 with stateSaver := .none } hdfa hOk2 hs1 hs2 ⟨hu, hu1, hu2, hu3, hu4⟩
+    obtain ⟨hst3', hmap3, hnew3, htsz3, hju⟩ := pushState_struct dfa hdfa s _ j { c1 with stateSaver := .none } c3 3
+      (Nat.le_refl _) ⟨by rw [hu]; exact hsz, hu1, hu2, hu3, hu4⟩ hp
+    rw [hp]
+    dsimp only
+    have hjs' : j.isStart = i.isStart := by rw [hjs, hu5]
+    obtain ⟨u1, -, -, -, d1, -, -, q1, -⟩ := sentinel_tags dfa hdfa
+    have hnoS : ∀ x, x ∈ c3.trans.toList → x.isStart = false := by
+      intro x hx
+      obtain ⟨k, hk, rfl⟩ := mem_get_of_toList c3.trans x hx
+      by_cases hko : k < c1.trans.size
+      · rw [htr3 k hko]
+        have : c1.trans[k]! ∈ (initT dfa).toList := by
+          rw [← hT, getElem!_pos c1.trans k hko]; simp
+        exact initT_noStart dfa hdfa _ this
+      · rcases hnew3 k (by show c1.trans.size ≤ k; omega) hk with h | h
+        · rw [h]; exact u1
+        · rw [h]; exact q1
+    refine ⟨_, rfl, ⟨hOk3.setSaver _ (fun id st h => by cases h), ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
+    · show c3.progress.isSome = _
+      rw [hpr3]; exact hprog
+    · intro P hP
+      refine tagged_of dfa _ P hnoS ?_ ?_ (fun id st h => by cases h)
+      · intro x hx
+        rw [hst3'] at hx
+        exact starts_noStart dfa hdfa x (by rw [← hst]; exact hx)
+      · intro s' j' hj' hs'
+        rw [hmap3] at hj'
+        rcases get?_insert_cases _ _ _ _ _ hj' with ⟨h1, h2⟩ | ⟨-, hj'⟩
+        · rw [h1]; rw [h2] at hs'
+          exact hP.2.2.2 i s hsc (by rw [← hjs']; exact hs')
+        · rw [initMap_noStart dfa hdfa s' j' (by rw [← hM]; exact hj')] at hs'; cases hs'
+    · show c3.states.size ≤ 4
+      rw [hsz3]; show c1.states.size + 1 ≤ 4; rw [hS]; decide
+    · show c3.clearCount = _
+      rw [hcc3]; exact hcc1
+    · intro id st h; cases h
+    · intro old st h
+      cases h
+      exact ⟨j, rfl, hIdOk, hget, hjs'⟩
+
+theorem Lazy.tryClearCache_spec (dfa : DFA) (c : Cache) (hdfa : dfa.Wf) (hc : Cache.Ok dfa c) :
+    Cache.Pres dfa c ((Lazy.tryClearCache dfa).runOn c).2 ∧ Cache.Keeps dfa c ((Lazy.tryClearCache dfa).runOn c).2 ∧
+      ∀ x, ((Lazy.tryClearCache dfa).runOn c).1 = .ok x → ∀ old st, c.stateSaver = .toSave old st →
+        ∃ new, ((Lazy.tryClearCache dfa).runOn c).2.stateSaver = .saved new ∧
+          Cache.IdOk dfa ((Lazy.tryClearCache dfa).runOn c).2 new ∧
+          dfa.getCachedState ((Lazy.tryClearCache dfa).runOn c).2 new = st ∧ new.isStart = old.isStart := by
+  rcases tryClear_cases dfa c with ⟨e, he⟩ | h
+  · rw [he]
+    refine ⟨⟨hc, rfl⟩, fun P hP => hP, ?_⟩
+    intro x hx
+    cases hx
+  · rw [h]
+    obtain ⟨c', hr, hpres, hkeep, -, -, -, hsaved⟩ := clearCache_spec dfa c hdfa hc
+    rw [hr]
+    exact ⟨hpres, hkeep, fun x _ => hsaved⟩
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.Lazy.tryClearCache_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Lazy.tryClearCache_spec
+
+
+theorem Lazy.tryClearCache_small (dfa : DFA) (c : Cache) (hdfa : dfa.Wf) (hc : Cache.Ok dfa c) :
+    ∀ x, ((Lazy.tryClearCache dfa).runOn c).1 = .ok x →
+      ((Lazy.tryClearCache dfa).runOn c).2.states.size ≤ 4 ∧
+      ((Lazy.tryClearCache dfa).runOn c).2.clearCount = c.clearCount + 1 ∧
+      ∀ id st, ((Lazy.tryClearCache dfa).runOn c).2.stateSaver ≠ .toSave id st := by
+  intro x hx
+  rcases tryClear_cases dfa c with ⟨e, he⟩ | h
+  · rw [he] at hx
+    cases hx
+  · rw [h] at hx ⊢
+    obtain ⟨c', hr, -, -, hsz, hcc, hsv, -⟩ := clearCache_spec dfa c hdfa hc
+    rw [hr]
+    exact ⟨hsz, hcc, hsv⟩
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.Lazy.tryClearCache_small' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Lazy.tryClearCache_small
+
 end Leangrep.RegexAutomata.Hybrid

@@ -26193,10 +26193,11 @@ index 3f1d6d2..274a274 100644
 - **Run first**: `lake test -- regex-spec`: no check names these two lemmas (`Cache.Ok` after every call is checked by the checks of P20.17g2b2 to P20.17g2f) (`regex-spec: 187 passed, 0 failed, 0 skipped` in session 403).
 - Done when: `Cache.IdOk_mono` and `Lazy.pushState_ok` compile with the printed statements (up to `:= by`) and an axiom guard each; `verify-printed.py PLAN.md P20.17g2b1` ok; the four commands pass.
 
-### P20.17g2b2 `[ ]` A6: `Lazy.tryClearCache_spec` and `Lazy.tryClearCache_small`: a clear rebuilds the cache and keeps the saved state (split from P20.17g2)
+### P20.17g2b2 `[x]` A6: `Lazy.tryClearCache_spec` and `Lazy.tryClearCache_small`: a clear rebuilds the cache and keeps the saved state (split from P20.17g2)
 
 - Split from P20.17g2 in session 403 (Phase 13 rule 7). Depends on: P20.17g2a (`Lazy.initCache_ok`), P20.17g2b1 (`Lazy.pushState_ok`, `Cache.IdOk_mono`), P20.17g1 (`nextStateIdFresh_run`, `DFA.Wf.facts`: `4 * stride ≤ LazyStateID.MAX`), the user's answer to Q-65 (A-50: `rows_ne_dead`, `saver_ok` with `st ≠ State.dead`, applied).
 - Session 405: Q-69 answered by A-51 (PR-54 option A): `Cache.Ok`'s unknown entries are `dfa.unknownId` and it has `pad`; this piece no longer waits.
+- Session 408: done.
 - What it reads of A: `Lazy.tryClearCache_spec` proves `Cache.Ok` of the cleared cache through `Lazy.initCache_ok` and `Lazy.pushState_ok`, so it inherits `pad` and the exact `unknownId` from them; its `Keeps` conjunct is provable either way. `Lazy.tryClearCache_small` is the helper P20.17g2c1 uses (after an `ok` clear the table is small enough for `nextStateIdFresh`, the count went up by one, and no state waits in the saver).
 - **Statement**, at the end of `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, under P20.17g's `lean-header` (the module's own `State` is `Util.Determinize.State`; every statement of the block is pasted as printed, a helper statement included, and the proofs are yours). The helper statements were typechecked in `.lake/p20/P20.17g2/StmtsSplit.lean` (`StmtsSplit.out`: exit 0, only `declaration uses sorry`, one per theorem; each piece in its own sub-namespace there, which the module does not have):
   ```lean-header
