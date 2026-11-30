@@ -26694,7 +26694,7 @@ index 3f1d6d2..274a274 100644
 - Done when: `trans_res` compiles with the printed statement (up to `:= by`) and an axiom guard; `verify-printed.py PLAN.md P20.17i2` on `Hybrid/Dfa.lean` finds it; `PRIMARY_SPEC` count `11`; the four commands pass.
 - Session 417: done.
 
-### P20.17i3 `[ ]` A6: `compile_matchPids` (split from P20.17i)
+### P20.17i3 `[x]` A6: `compile_matchPids` (split from P20.17i)
 
 - Split from P20.17i in session 392 (Phase 13 rule 7). Depends on: block A1 (P20.13p to P20.13t: `compile_spec`, `compileStarts_G`, `build_spec`).
 - Session 394: Q-67 answered by A-50 (PR-52 option A): the theorem takes `hwf` and `hrevc`.
@@ -26716,6 +26716,7 @@ index 3f1d6d2..274a274 100644
   ```
 - **How.** PR-52's option A (`hwf` and `hrevc` after `hirs`). A `Compiler.CLeaves` predicate (as `PatW`): every `.match pid` state of the builder has `pid.asUsize < startPatterns.size` (`addMatch` takes the pid of `patternId`, which `startPattern` sets below the new size; `patch` and the other leaves keep match states), through `compileStarts_G` (so for `getUnanchoredPrefix = false` as well, which `compileStarts_spec` does not cover), then `compile_ok_decomp` for the builder and `startPatterns.size = hirs.size`. For `build`: a lemma, over its first loop (as `build_good`), that a `.match pid` NFA state comes from a builder `.match pid` state with `nfa.patternLen = b.patternLen`, so that a path of `AcceptsFrom` ending at one has `pid` below `patternLen`. About one session.
 - Done when: `compile_matchPids` compiles with the statement of the answer to Q-67 and an axiom guard; the four commands pass.
+- Session 418: done.
 
 ### P20.17i4 `[ ]` A6: `step_nostart` (split from P20.17i)
 

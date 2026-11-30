@@ -8853,3 +8853,166 @@ theorem trans_res (dfa : DFA) (c : Cache) (sid : LazyStateID) (b : UInt8) (hdfa 
 #print axioms trans_res
 
 end Leangrep.RegexAutomata.Hybrid
+
+-- ===== P20.17i3 (session 418): `compile_matchPids` =====
+
+namespace Leangrep.RegexAutomata.Hybrid
+open Leangrep.RegexAutomata (StateID)
+open Leangrep.RegexAutomata.Nfa.Thompson
+open Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata (PatternID)
+open Leangrep.RegexAutomata.Util.Alphabet Leangrep.RegexAutomata.Util.Look Leangrep.RegexSyntax.Hir
+
+/-- `compileStarts` for any `hpre`: the start patterns are states of the builder, there are `exprs.size` of them, and a
+path from the anchored start `a` to a match state of pattern `pid` has `pid` below `exprs.size`
+(`compileStarts_spec`'s proof as far as `hlangA`, from `compileStarts_decompAny` instead of the `hpre` decomposition). -/
+theorem compileStarts_accAny (comp : Compiler) (exprs : Array RegexSyntax.Hir)
+    (hwf : ∀ h ∈ exprs.toList, h.WF) (hrevc : comp.config.getReverse = false) {b0 b : Nfa.Thompson.Builder} {a u : StateID}
+    (hb0 : b0.states = #[] ∧ b0.startPatterns = #[] ∧ b0.patternId = none ∧ b0.reverse = false)
+    (h : comp.compileStarts exprs b0 = .ok ((a, u), b)) :
+    (∀ x ∈ b.startPatterns.toList, x.asUsize < b.states.size) ∧ b.startPatterns.size = exprs.size ∧
+      (∀ (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (pid : PatternID) (s e : Nat),
+        Builder.Accepts lm hay hs b.states a pid s e → pid.asUsize < exprs.size) := by
+  obtain ⟨s0, s1, s2, pr, ca, anch, ⟨l, hs0def⟩, hanch, hpr, hca, hpatch, rfl, rfl⟩ :=
+    compileStarts_decompAny comp exprs hrevc h
+  obtain ⟨hb0s, hb0sp, hb0pat, hb0rev⟩ := hb0
+  have hs0s : s0.states = #[] := by rw [hs0def]; exact hb0s
+  have hs0rev : s0.reverse = false := by rw [hs0def]; exact hb0rev
+  obtain ⟨hN1, hprse, hpr0, hrev1, hlm1, hpat1', hsp1', hnomatch, hss1, hPF, hPG, hPlast⟩ :=
+    Compiler.prefix_bundle comp anch hs0s hs0rev hpr
+  have hpat1 : s1.patternId = none := by rw [hpat1', hs0def]; exact hb0pat
+  have hsp1 : s1.startPatterns = #[] := by rw [hsp1', hs0def]; exact hb0sp
+  have hitS : ∀ (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (i : Nat) (m : BuilderM ThompsonRef)
+      (a a' : Nfa.Thompson.Builder) (ra : ThompsonRef), (exprs.map comp.compilePattern)[i]? = some m → a.reverse = false →
+      a.patternId = none → a.startPatterns.size = s1.startPatterns.size + i → m a = .ok (ra, a') →
+      Nfa.Thompson.Builder.Accepting lm hay hs a'.states ra a.states.size a'.states.size (Compiler.startsR exprs lm hay hs i) ∧
+        (∃ pid, a'.states[ra.end.asUsize]? = some (Nfa.Thompson.Builder.State.match pid)) ∧
+        a.states.size ≤ a'.states.size ∧ (∀ u, u < a.states.size → a'.states[u]? = a.states[u]?) ∧
+        a'.reverse = a.reverse ∧ a'.lookMatcher = a.lookMatcher ∧
+        (Nfa.Thompson.Builder.SparseSorted a.states → Nfa.Thompson.Builder.SparseSorted a'.states) ∧
+        (∀ (u : Nat) (st : Nfa.Thompson.Builder.State), a.states.size ≤ u → u < a'.states.size →
+          a'.states[u]? = some st → ∀ n ∈ st.succs, a.states.size ≤ n.asUsize ∧ n.asUsize < a'.states.size) ∧
+        a'.patternId = none ∧ a'.startPatterns.size = a.startPatterns.size + 1 ∧
+        a'.startPatterns = a.startPatterns.push ra.start ∧ Compiler.pidQ a.startPatterns.size := by
+    intro lm hay hs i m a a' ra hm hr hp hsz hrun
+    obtain ⟨e, he, rfl⟩ : ∃ e, exprs[i]? = some e ∧ comp.compilePattern e = m := by
+      simpa [Array.getElem?_map] using hm
+    have hwe : e.WF := hwf e (Array.mem_toList_iff.2 (Array.mem_of_getElem? he))
+    obtain ⟨-, hacc, hmatch, hg, hfr, hrv, hlm, hspar, hcl, hpat', hsz'⟩ :=
+      Compiler.compilePattern_member comp lm hay hs e hwe hrevc hr hrun
+    obtain ⟨-, hsp', -⟩ := Compiler.compilePattern_accepting comp lm hay hs e hwe hrevc hr hp hrun
+    have hia : a.startPatterns.size = i := by rw [hsz, hsp1]; simp
+    refine ⟨hacc.congr (fun pid x y => ?_), hmatch, hg, hfr, hrv, hlm, hspar, hcl, hpat', hsz', hsp',
+      Compiler.compilePattern_pid comp e hp hrun⟩
+    rw [hia]
+    constructor
+    · rintro ⟨h1, h2, h3⟩; exact ⟨e, he, h1, h2, h3⟩
+    · rintro ⟨e', he', h1, h2, h3⟩
+      rw [he] at he'
+      cases he'
+      exact ⟨h1, h2, h3⟩
+  obtain ⟨hAcc, hG2, hF2, hV2, hL2, hP2, ⟨hX0, hPat2, hSz2⟩, hid2, hmem2⟩ :=
+    Compiler.Compiler.cAltIter_acceptingS default ByteArray.empty 0 (exprs.map comp.compilePattern)
+      (Compiler.startsR exprs default ByteArray.empty 0) Compiler.pidQ hrev1 hpat1
+      (hitS default ByteArray.empty 0) hca
+  obtain ⟨X, hXca, hXrng, hXcl⟩ := hX0
+  obtain ⟨hbst, hbrev, hblm⟩ := Nfa.Thompson.Builder.patch_meta hpatch
+  obtain ⟨hbpat, hbsp⟩ := Nfa.Thompson.Builder.patch_fields hpatch
+  have hitsz : (exprs.map comp.compilePattern).size = exprs.size := by simp
+  have hNa := hAcc.start_mem
+  have hbsz : b.states.size = s2.states.size := by rw [hbst, Nfa.Thompson.Builder.patchAt_size]
+  have hpe : pr.end.asUsize = 0 := by rw [← hprse]; exact hpr0
+  have hagr : ∀ u, u ≠ 0 → b.states[u]? = s2.states[u]? := by
+    intro u hu
+    rw [hbst, Nfa.Thompson.Builder.patchAt_getElem?, hpe, Nfa.Thompson.Builder.ifNeg (Ne.symm hu)]
+  have hagP : ∀ u, u < s1.states.size → b.states[u]? = (Nfa.Thompson.Builder.patchAt s1.states pr.end ca.start)[u]? := by
+    intro u hu
+    rw [hbst, Nfa.Thompson.Builder.patchAt_getElem?, Nfa.Thompson.Builder.patchAt_getElem?, hF2 u hu]
+  have hclP : ∀ u, u < s1.states.size → ∀ st, b.states[u]? = some st → ∀ n ∈ st.succs,
+      n.asUsize < s1.states.size ∨ n = ca.start := by
+    intro u hu st hst n hn
+    rw [hagP u hu] at hst
+    rcases (hPF default ByteArray.empty 0).closed ca.start u (Nat.zero_le _) hu st hst n hn with h | h
+    · exact Or.inl h.2
+    · exact Or.inr h
+  have hbSz : b.startPatterns.size = exprs.size := by rw [hbsp, hSz2, hsp1, hitsz]; simp
+  have hAS := fun (lm : LookMatcher) (hay : ByteArray) (hs : Nat) =>
+    Compiler.Compiler.cAltIter_acceptingS lm hay hs (exprs.map comp.compilePattern) (Compiler.startsR exprs lm hay hs)
+      Compiler.pidQ hrev1 hpat1 (hitS lm hay hs) hca
+  have hlangA : ∀ (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (pid : PatternID) (s e : Nat),
+      Nfa.Thompson.Builder.Accepts lm hay hs b.states ca.start pid s e ↔
+        ∃ hp : pid.asUsize < exprs.size, Matches lm hay hs exprs[pid.asUsize] s e := by
+    intro lm hay hs pid s e
+    rw [(hAS lm hay hs).1.sem b.states (fun u h1 h2 => hagr u (by omega)) pid s e]
+    constructor
+    · rintro ⟨i, hi, e', he', hpid, hpid', hm⟩
+      simp only [Array.size_map] at hi
+      subst hpid'
+      rw [Array.getElem?_eq_getElem hi] at he'
+      cases Option.some.inj he'
+      exact ⟨hi, hm⟩
+    · rintro ⟨hp, hm⟩
+      exact ⟨pid.asUsize, by simpa using hp, exprs[pid.asUsize], Array.getElem?_eq_getElem hp,
+        (Compiler.pid_roundtrip pid).symm, rfl, hm⟩
+  refine ⟨?_, hbSz, fun lm hay hs pid s e hacc => ((hlangA lm hay hs pid s e).1 hacc).1⟩
+  · intro x hx
+    rw [hbsz]
+    obtain ⟨i, hi, hix⟩ := List.mem_iff_getElem.1 hx
+    have hi1 : i < b.startPatterns.size := by simpa using hi
+    have hi2 : i < exprs.size := by rw [← hbSz]; exact hi1
+    obtain ⟨-, -, -, -, -, -, -, -, hmem⟩ := hAS default ByteArray.empty 0
+    obtain ⟨ra, lo, hi3, hq, hlo, hA, hQ⟩ := hmem i (by rw [hitsz]; exact hi2)
+    have hq' : b.startPatterns[i]? = some ra.start := by
+      rw [hbsp]; simpa [hsp1] using hq
+    rw [Array.getElem?_eq_getElem hi1] at hq'
+    have hxe : x = ra.start := by
+      rw [← hix]; simpa [Array.getElem_toList] using Option.some.inj hq'
+    rw [hxe]
+    have := hA.start_mem
+    have := hA.hi_le
+    omega
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.compileStarts_accAny' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms compileStarts_accAny
+
+end Leangrep.RegexAutomata.Hybrid
+
+namespace Leangrep.RegexAutomata.Hybrid
+open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkips)
+open Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+
+theorem compile_matchPids (comp : Nfa.Thompson.Compiler) (hirs : Array RegexSyntax.Hir)
+    (hwf : ∀ h ∈ hirs.toList, h.WF) (hrevc : comp.config.getReverse = false) (nfa : NFA)
+    (hcomp : comp.compile hirs = .ok nfa) :
+    ∀ (hay : ByteArray) (hs : Nat) (pid : PatternID) (s e : Nat),
+      NFA.AcceptsFrom nfa hay hs nfa.startAnchored pid s e → pid.asUsize < nfa.patternLen := by
+  obtain ⟨a, u, b, hcs, hbuild⟩ := Nfa.Thompson.Compiler.compile_ok_decomp comp hirs nfa hcomp hrevc
+  have hb0' : ((Nfa.Thompson.Builder.new.clear.setUtf8 comp.config.getUtf8).setReverse false
+        |>.setLookMatcher comp.config.getLookMatcher).states = #[] ∧
+      ((Nfa.Thompson.Builder.new.clear.setUtf8 comp.config.getUtf8).setReverse false
+        |>.setLookMatcher comp.config.getLookMatcher).startPatterns = #[] ∧
+      ((Nfa.Thompson.Builder.new.clear.setUtf8 comp.config.getUtf8).setReverse false
+        |>.setLookMatcher comp.config.getLookMatcher).patternId = none ∧
+      ((Nfa.Thompson.Builder.new.clear.setUtf8 comp.config.getUtf8).setReverse false
+        |>.setLookMatcher comp.config.getLookMatcher).reverse = false := ⟨rfl, rfl, rfl, rfl⟩
+  obtain ⟨hcl, hge, hss, ha, hu, -⟩ := compileStarts_closedAny comp hirs hwf hrevc hb0' hcs
+  obtain ⟨hsp, hsz', hacc⟩ := compileStarts_accAny comp hirs hwf hrevc hb0' hcs
+  have hsz : b.states.size ≤ StateID.LIMIT :=
+    Nfa.Thompson.Compiler.compileStarts_size comp hirs hwf hrevc rfl (Nat.zero_le _) hcs
+  have hpn : b.startPatterns.size ≤ Leangrep.RegexAutomata.PatternID.LIMIT :=
+    Nfa.Thompson.Compiler.compileStarts_patterns comp hirs hwf hrevc rfl (Nat.zero_le _) hcs
+  obtain ⟨-, hpl, hA, -, -⟩ :=
+    Nfa.Thompson.Builder.build_spec b a u nfa hbuild hcl hge hsz hpn hss ha hu hsp
+  intro hay hs pid s e h
+  have := hacc _ hay hs pid s e ((hA hay hs pid s e).1 h)
+  rw [hpl]
+  simpa [Nfa.Thompson.Builder.patternLen, hsz'] using this
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.compile_matchPids' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms compile_matchPids
+
+end Leangrep.RegexAutomata.Hybrid

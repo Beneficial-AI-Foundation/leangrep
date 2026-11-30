@@ -21811,3 +21811,21 @@ Started from `4f67cf1b5ee9206db4b9f2102489aa7a91e9ec99`. A worker of the Phase 2
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17i3 (`compile_matchPids`), by PLAN.md's rule (the first `[ ]` under P20.17i's split; it may wait for the user's answers).
+
+## Session 418: 2026-11-30: P20.17i3: A6: `compile_matchPids` (split from P20.17i)
+
+Started from `70c64f7fff3f6e1607d8bc9aa2481828360c820e`. A worker of the Phase 20 run (worktree `phase20`, branch `semaraugusto/phase20`). No port change.
+
+- **Proved** (`LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, at the end): `compile_matchPids`, statement exactly as printed (`verify-printed.py PLAN.md P20.17i3`: ok, 1 piece), with the axiom guard `[propext, Classical.choice, Quot.sound]`. No lean-regex file is followed (it has no lazy DFA).
+- **Route (not the `Compiler.CLeaves` route of PLAN.md's "How").** A relation on builders for `compileStarts_G` cannot say "every `.match pid` state has `pid` below `startPatterns.size`": `CLeaves` asks the relation of `Builder.addMatch` from every builder, and `addMatch` from a builder with no pattern started adds `.match currentPatternId`, the `panic!` default, which is pid 0 with `startPatterns.size = 0` for the cleared builder `compileStarts` begins with. So the proof goes through what `compileStarts_spec` proves, for any `getUnanchoredPrefix`: `compileStarts_accAny` (the proof of `compileStarts_spec` as far as its `hlangA`, from `compileStarts_decompAny` instead of the `hpre` decomposition: the start patterns are states of the builder, `startPatterns.size = exprs.size`, and `Builder.Accepts` from the alternation's start `a` has `pid.asUsize < exprs.size`, by `cAltIter_acceptingS` with `startsR`). The theorem: `compile_ok_decomp` (the builder and `b.build a u = .ok nfa`), `compileStarts_closedAny`, `compileStarts_size`, `compileStarts_patterns`, `compileStarts_accAny`, then `Builder.build_spec` (`nfa.patternLen = b.patternLen`, and `AcceptsFrom nfa startAnchored` iff `Builder.Accepts` from `a`).
+- **Helper lemmas:** `compileStarts_accAny` (with its own axiom guard).
+- **Port definitions changed:** none. No file of `Leangrep/`, `Tests/` or `scripts/` changed.
+- **Run first** (`.lake/p20/P20.17i3/runfirst.txt`): `regex-spec: 187 passed, 0 failed, 0 skipped`.
+- **Counts before and after** (`four-counts.txt`; all four exits 0): `lake build` 475 jobs (475); `lake test` 76 summary lines, 733,060 passed, 0 failed, 25,968 skipped (same); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed` (same); `lint: ok`; `-- PRIMARY_SPEC (` lines: 11.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`); `leangrep_test` `bea0f6aedbbfcd57e90e2e180e1787056ca014389d4661a9c11ad5e7d129201f`.
+- **PLAN.md:** P20.17i3 is `[x]` with a `Session 418: done.` line (P20.17i stays `[~]` until i4).
+- **PORT_MAP.md:** a P20.17i3 clause on the `hybrid/dfa.rs` row; status unchanged.
+- **Evidence:** `.lake/p20/P20.17i3/` (`Scratch.lean`: the development file; `append.lean`: the text appended to the module; `Dfa.before`: the module before).
+- Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17i4 (`step_nostart`), by PLAN.md's rule (the first `[ ]` under P20.17i's split).
