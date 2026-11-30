@@ -26748,7 +26748,7 @@ index 3f1d6d2..274a274 100644
 - Done when: `step_nostart` compiles with the statement of the answer to Q-68 and an axiom guard; the four commands pass.
 - Session 419: done.
 
-### P20.17j `[ ]` A6: the table walk: `scanFwd_spec`
+### P20.17j `[x]` A6: the table walk: `scanFwd_spec`
 
 - Split from P20.17 in session 334. Depends on: P20.17i (`trans_res`, `step_rep`, `step_nostart`), P20.17h (`FwdInv`), P13.32 (`scanFwdFast_eq`: the loop calls `scanFwdFast`, which is `scanFwd`).
 - **What it says.** `scanFwd` follows the table from `pos` while the state is untagged and the transition known; it writes nothing, so the cache `c` is the one the loop's invariant names. It stops at `stop = input.end` (the span ran out: `stopped = false`, `pos = input.end`, the state `next = prev` is untagged) or at a transition whose entry is tagged (`stopped`: the state before it `prev` and the entry `next`, at `pos < input.end`). The statement: every state the walk visits keeps `FwdInv` (an untagged ID is a row past the sentinels, so its transition is `NextRes` when known: `trans_res`; a known entry on a quit byte is the quit ID, which is tagged, so the walk stops there), and what it stops with is `NextRes` or unknown. The match record does not change (an untagged ID is no match ID: `IdOk`).
@@ -26791,6 +26791,7 @@ index 3f1d6d2..274a274 100644
 - **Independent of Q-55** (PR-40): no statement here takes `hun`. The loop's proof goes through `Rep` and `NFA.PrefixShape`, whose threads are paths from `startAnchored` (`NFA.InputMatch` is stated with `startAnchored`), never through `startUnanchored`'s acceptance; every position a statement reads is a position of a valid input (`input.start ≤ k ≤ input.end ≤ hay.size`), where PR-40's options A and B agree with the printed form anyway. So these tasks hold under either answer, and P20.18's `hun` is not used by them.
 - **Evidence**: `.lake/p20/P20.17/` (session 334): `Stmts-p4.lean` and `Stmts-p4.out` (the statements of this task and its siblings P20.17h to P20.17o, each task in its own sub-namespace, typechecked: exit 0, 21 `declaration uses 'sorry'` warnings and no other; `blocks4/mk.py` extracts them), `AdvH.lean` and `AdvH.out` (the adversarial inputs, run with `lake env lean`), `AdvH0.lean`, `AdvH1.lean` and `AdvH1.out` (a search for a counterexample to `trySearchFwd_spec` itself: below), `runfirst-p4.txt` (the run first), `loop5.txt` and `loop6.txt` (the suite with the counts), `counts-p4.txt` and `floors-p4.txt`, `after.txt` (the suite at the end), `tests-p4.lean` (the checks as added to `Tests/RegexSpec.lean`), `defs-p4.lean` (the definitions as appended to the module).
 - Done when: `scanFwd_spec` compiles with the printed statement (up to `:= by`) and an axiom guard; the four commands pass.
+- Session 420: done (helpers `next_noprefix`, `step_nostart_nq`: no `hq1`).
 
 ### P20.17k `[x]` A6: the start-tagged state and the prefilter's jump: `prefilter_find_le`, `ustart_prefix`, `ustart_fresh`, `jump_none`, `jump_rep`
 
