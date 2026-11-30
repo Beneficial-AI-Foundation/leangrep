@@ -21927,3 +21927,44 @@ Started from `176a3722570099ebeb54c72368d3e13e303ad1c7`. The coordinator of the 
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17m (`fwdAfter_spec`, with `hno`).
+
+## Session 424: 2026-11-30: P20.17m: the loop-entry repair (PR-58, Q-71)
+
+Started from `7245a3f51ead3b6f9ce1bd35aa118748447e6eed` (worktree `phase20`, branch `semaraugusto/phase20`). Step 1 of P20.17m, a proposal:
+the review's finding (PLAN.md "Phase 20 review findings", P20.17m–n) changes definitions printed by P20.17h (`FwdInv`, `FwdMid`), a redesign
+(CLAUDE.md rule 4). No proof, no `.lean` file of the tree, no test changed. P20.17m stays `[ ]`.
+
+- **Finding (DECISIONS.md PR-58, Q-71).** `FwdInv` admits the dead ID with any record when the byte at `k` is a quit byte (`rep` is guarded,
+  `nostart` and `noprefix` need `mat.isSome`), and the real `fwdLoop` from the dead ID returns `ok mat`: `FwdLoopOk` is false at every such
+  `k` of an input with a match, so `fwdLoop_spec` and `fwd_spec` are false as printed (`ReviewDead.rerun.out`: the review's example,
+  reproduced; `Contract.out`: also at `k < input.end`). `FwdMid` is as weak at the three exits of `fwdAfter` that stop before they read the
+  byte at `k + 1` (dead ID, `earliest` match, start-tagged ID with no prefilter candidate) and for the prefilter's jump over a quit byte (in the loop and at
+  the entry), which real searches reach with the right answer (`Contract.out`: `a|\bz` on `61 78 79 C3`, on `61 78 C3` with `earliest`,
+  `\bzz` with a byte-set prefilter on `78 7A 79 C3`; the jumps: `\bzz` on `78 7A 79 C3 20 7A 7A` and on `C3 20 7A 7A`, `zz\b` on
+  `20 C3 A9 7A 7A`). The jump with `lookSetPrefixAny` empty also shows `jump_rep` over-hypothesised: its `hq` asks the byte before the candidate
+  to be ASCII and `Rep` holds without it (`repB`).
+- **`fwdAfter_spec` is not refuted.** `MidDead.out` shows `FwdMid` admitting a wrong dead answer, but `IH (k + 1)` is contradictory at a quit
+  byte (`FwdInv … deadId (k + 1) m` holds for `m = none` and `m = some x`, `fwdLoop` returns `m`: `Contract.out` first block), so the
+  printed `fwdAfter_spec` is true there by a false hypothesis. A repair of `FwdInv` alone would make it false: the repair covers `FwdMid`.
+  (The coordinator's brief expected a refutation; the check shows none, and PR-58 says so.)
+- **Options (PR-58).** A (recommended): `FwdInv.dead` (`sid = deadId → FwdPost nfa input mat`), `FwdMid.exits` (the claims of the three exits and the jump) and
+  `FwdMid.rep` excludes the dead ID; nine lemmas (`step_dead_post`, `step_match_some`, `step_start_none`, `step_start_jump`,
+  `start_dead_post`, `entry_jump_rep`, `jump_rep_univ`, `eoiFwd_dead`, `eoiFwd_spec_tagged`; statements only). B: `FwdInv.id` loses the dead ID, the dead start state is `findFwdImp_spec`'s case, `FwdMid` as
+  A; two proved theorems edited (`eoiFwd_spec`, `scanFwd_aux`). C (the review's reachable entries) and D (`Rep` for the dead ID whatever the
+  byte): analysed, not typechecked, not preferred.
+- **Typechecked** (`.lake/p20/P20.17m/`): `DfaA.lean`/`DfaA.out` (`Hybrid/Dfa.lean` with option A's edits, `scanFwd_aux`'s three lines, the
+  statements of P20.17m to P20.17o and P20.18 cut out of PLAN.md by script, and the nine lemma statements, `sorry`): exit 0, 178 warnings =
+  the unchanged module's 162 (`Dfa0.out`) + 16 `sorry`; every axiom guard still passes. `DfaB.lean`/`DfaB.out`: the same for option B (two
+  proofs edited): exit 0, 178. `Fields.out`: A's fields in decidable form keep the reachable states and exclude the unreachable ones.
+  P20.18's statement needs `Compiler` opened in its own module.
+- **Side note.** `jump_none` needs `input.start ≤ k` (the prefilter is called from `k`); the printed `FwdMid` gives `Rep` at `k + 1`, whose
+  `pos_range` is only `input.start ≤ k + 1`. Option A settles it (`step_start_none` reads `FwdInv`'s `Rep` at `k`).
+- **Why the suite passes:** `loopTrace` walks only reachable states. The check that would have caught it is in PR-58 (`fwdLoop` from the dead
+  ID at every position with a quit byte, both records, counted when the decidable `FwdInv` holds); the change to `Tests/RegexSpec.lean` is
+  described there and not made.
+- Counts: Markdown only (DECISIONS.md, PLAN.md, PROGRESS.md): no code, test or proof changed, the four commands not run (the coordinator's
+  baseline at `176a372` stands: build 475 jobs; `lake test` 733,060 passed, 0 failed, 25,968 skipped; difftest 2903; `lint: ok`). Stubs: none
+  added or removed. Performance notes: none.
+
+Next: Q-71 waits for the user's answer. Meanwhile the cache-only lemma of P20.17m's session 423 line (`FwdOut` for every unanchored input from
+a weak invariant; independent of the repair) can be proved.

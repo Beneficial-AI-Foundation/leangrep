@@ -27136,6 +27136,7 @@ index 3f1d6d2..274a274 100644
 ### P20.17m `[ ]` A6: `fwdAfter`: a tagged state is acted on: `fwdAfter_spec`
 
 - The shared induction hypothesis depends on the loop-entry repair in [Phase 20 review findings](#phase-20-review-findings-2026-11-30).
+- Session 424: waits Q-71 (PR-58): `FwdMid.rep` is vacuous at a quit byte at `k + 1`, where `fwdAfter`'s dead, `earliest`-match and start-tagged exits are reached with the right answer; option A (recommended) gives `FwdMid` a field `exits` they read.
 - Session 396: A-50 (PR-53 option A): a start-tagged ID after a match is excluded by `nostart` only for `anch = false`; for `anch = true` there is no prefilter (`FwdIn.hapre`), so the tagged branch takes no jump and goes on with `fwdLoop (k + 1)` whatever `mat` is.
 - Session 423: `fwdAfter_spec` takes `(hno : input.anchored = .no)` after `hanch` (A-55, PR-57): on an anchored input the prefilter restart writes a start-tagged ID of an anchored start state, so `FwdOut` fails (`.lake/p20/coord/AnchRestart.lean`). `FwdOut` must still hold without `FwdIn` (session 396's note: a prefilter that does not meet `PrefilterSkips`, an invalid input, a candidate past `input.end`, where `FwdInv` at the candidate cannot be built and `IH` does not apply): a cache-only induction over `fwdLoop` and `fwdAfter` (helper lemmas, which P20.17n and P20.17o reuse) gives it (PR-57's note).
 - Split from P20.17 in session 334. Depends on: P20.17h (`FwdMid`, `FwdLoopOk`, `FwdOut`), P20.17h's exits, P20.17k (`jump_none`, `jump_rep`, `ustart_prefix`), P20.17e (`startState_spec` through `Search.prefilterRestart`), P20.17g (`Cache.search_ok`, `startState_spec`, `Cache.Keeps`) and P20.17l (`eoiFwd_spec`: `fwdFinish`).
@@ -27170,6 +27171,7 @@ index 3f1d6d2..274a274 100644
 ### P20.17n `[ ]` A6: `fwdLoop` and the induction: `fwdLoop_spec`, `fwd_spec`
 
 - Resolve the counterexample to the printed loop contract in [Phase 20 review findings](#phase-20-review-findings-2026-11-30).
+- Session 424: waits Q-71 (PR-58): `FwdLoopOk` is false at the dead ID on a quit byte; option A (recommended) adds `FwdInv.dead` and `FwdMid.exits`, and `step_dead_post`, `step_match_some`, `step_start_none`, `step_start_jump`, `eoiFwd_dead` and `eoiFwd_spec_tagged` (statements in `.lake/p20/P20.17m/DfaA.lean`) build them, so this task probably splits.
 - Split from P20.17 in session 334. Depends on: P20.17m (`fwdAfter_spec`), P20.17j (`scanFwd_spec`), P20.17i (`step_rep`, `step_nostart`, `nextState_dead`), P20.17l (`eoiFwd_spec`), P20.17g (`nextState_spec`, `Cache.search_ok`) and P13.32 (`scanFwdFast_eq`).
 - Session 421: `eoiFwd_spec` takes `hnd : sid.isTagged = false` (A-53): `fwdFinish` with a tagged `sid` (a dead or start-tagged start state on an empty remaining span, a start-tagged state after a jump to the span's end) needs its own argument here.
 - Session 423: `fwdLoop_spec` and `fwd_spec` take `(hno : input.anchored = .no)` after `hanch` (A-55, PR-57); `fwdLoop_spec` passes it to `fwdAfter_spec`, `fwd_spec` to `fwdLoop_spec`.
@@ -27206,6 +27208,7 @@ index 3f1d6d2..274a274 100644
 ### P20.17o `[ ]` A6: the entry points: `fwdOut_new`, `findFwdImp_spec`, `trySearchFwd_inv`
 
 - Use the revised loop-entry conditions from [Phase 20 review findings](#phase-20-review-findings-2026-11-30).
+- Session 424: waits Q-71 (PR-58): under option A the entry in the dead ID (an always-anchored NFA with an empty start closure) needs `start_dead_post` (no match, even with a quit byte at `input.start`) for `FwdInv.dead`, and the first jump over a quit byte at `input.start` needs `entry_jump_rep` and `jump_rep_univ` (`startBuilder_rep` and `jump_rep` need `hq` there).
 - Split from P20.17 in session 334. Depends on: P20.17n (`fwd_spec`), P20.17k (`jump_none`, `jump_rep`), P20.17e (`startBuilder_rep`, `startBuilder_universal`, `startBuilder_spec`, `start_look`), P20.17g (`Cache.new_ok`, `startState_spec`, `Cache.search_ok`, `Cache.Keeps`) and P20.17h. This task closes P20.17's loop block: P20.18 is the composition of `trySearchFwd_inv` with the hypotheses' proofs (below).
 - Session 421: `eoiFwd_spec` takes `hnd : sid.isTagged = false` (A-53): `fwdFinish` with a tagged `sid` (a dead or start-tagged start state on an empty remaining span, a start-tagged state after a jump to the span's end) needs its own argument here.
 - Session 423: `findFwdImp_spec` passes its `hno` to `fwd_spec` (A-55, PR-57); no statement of this task changes.
