@@ -8766,3 +8766,122 @@ theorem next_prefix (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Bool)
 #print axioms next_prefix
 
 end Leangrep.RegexAutomata.Util.Determinize
+namespace Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+open Leangrep.RegexSyntax.Hir (LookSet)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+
+/-! ## P20.17c21: `rsAfter_spec`, `next_covers` (session 378) -/
+
+theorem rsAfter_spec (nfa : NFA) (th : List (StateID × Nat)) (rs : Option Nat)
+    (hsorted : th.Pairwise (fun a c => a.2 ≤ c.2)) (hrec : ∀ r, rs = some r → ∀ t ∈ th, t.2 ≤ r) :
+    (∀ r, rs = some r → ∃ r', rsAfter nfa th rs = some r' ∧ r' ≤ r) ∧
+      (∀ t ∈ th, t ∉ th.takeWhile (fun t => !nfa.isMatchState t.1) →
+        ∃ r', rsAfter nfa th rs = some r' ∧ r' ≤ t.2) ∧
+      (∀ r', (th.find? (fun t => nfa.isMatchState t.1)).map (·.2) = some r' →
+        ∀ t ∈ th.takeWhile (fun t => !nfa.isMatchState t.1), t.2 ≤ r') := by
+  refine ⟨?_, ?_, ?_⟩
+  · intro r hr
+    cases hf : th.find? (fun t => nfa.isMatchState t.1) with
+    | none => exact ⟨r, by simp [rsAfter, hf, hr], Nat.le_refl _⟩
+    | some x => exact ⟨x.2, by simp [rsAfter, hf], hrec r hr x (List.mem_of_find?_eq_some hf)⟩
+  · intro t ht htn
+    obtain ⟨x, hx, hle⟩ := Nfa.Thompson.list_find_sorted hsorted t ht htn
+    exact ⟨x.2, by simp [rsAfter, hx], hle⟩
+  · intro r' hr' t ht
+    cases hf : th.find? (fun t => nfa.isMatchState t.1) with
+    | none => simp [hf] at hr'
+    | some x =>
+      simp only [hf, Option.map_some, Option.some.injEq] at hr'
+      subst hr'
+      exact Nfa.Thompson.list_sorted_before hsorted hf t ht
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.rsAfter_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms rsAfter_spec
+
+theorem next_covers (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S : State) (mat : Option HalfMatch)
+    (th th' : List (StateID × Nat)) (rs : Option Nat) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT)
+    (hpre : nfa.PrefixShape) (hanch : anch = nfa.isAlwaysStartAnchored) (hk : k < input.end)
+    (hrep : Rep nfa input anch k S mat th rs)
+    (hstep : StepOf nfa input k (recomp nfa S (unitAt input.haystack k)) th th') :
+    nfa.CoversNC input anch (k + 1) (k + 1 + 1) th' (rsAfter nfa th rs) := by
+  have hsorted := hrep.threads.1
+  have hrec : ∀ r, rs = some r → ∀ t ∈ th, t.2 ≤ r := by
+    intro r hr
+    rcases hrep.record with ⟨_, h⟩ | ⟨r0, p, e, _, h1, _, _, h2⟩
+    · rw [h] at hr; cases hr
+    · rw [h1] at hr; cases hr; exact h2
+  obtain ⟨hR1, hR3, -⟩ := rsAfter_spec nfa th rs hsorted hrec
+  intro s q hs1 hs2 hanc hcap hp hu
+  by_cases hsk : s ≤ k
+  · obtain ⟨q0, t, hp0, hst, hee⟩ := NFA.Path.byte_split hp hsk
+    have hu0 := NFA.Useful.of_step hu hst hee
+    have hcap0 : nfa.isCaptureState q0 = false := by
+      rcases NFA.Step.succ_cases hst with ⟨tr, b, h, _⟩ | ⟨sp, tr, b, h, _⟩ <;>
+        simp [NFA.isCaptureState, h]
+    rcases hrep.covers s q0 hs1 (by omega) hanc hcap0 hp0 hu0 with ⟨s'', hmem, hle⟩ | ⟨r, hr, hrs⟩
+    · by_cases hin : (q0, s'') ∈ th.takeWhile (fun t => !nfa.isMatchState t.1)
+      · obtain ⟨s', hs', hle'⟩ := hstep.cover _ hin t q hst hee hcap
+        exact Or.inl ⟨s', hs', Nat.le_trans hle' hle⟩
+      · obtain ⟨r', hr', hle'⟩ := hR3 _ hmem hin
+        exact Or.inr ⟨r', hr', Nat.le_trans hle' hle⟩
+    · obtain ⟨r', hr', hle'⟩ := hR1 r hr
+      exact Or.inr ⟨r', hr', Nat.le_trans hle' hrs⟩
+  · have hsk' : s = k + 1 := by omega
+    subst hsk'
+    have hee := NFA.Path.eps hp
+    have hrange := hrep.pos_range
+    have hanc0 : anch = false := by
+      cases anch with
+      | false => rfl
+      | true => have := hanc rfl; omega
+    by_cases hls : LoopStepped nfa (recomp nfa S (unitAt input.haystack k))
+    · obtain ⟨s', hs', hle⟩ := hstep.start hls q hee hcap
+      exact Or.inl ⟨s', hs', hle⟩
+    · obtain ⟨-, -, hsub, -⟩ := recomp_blocks nfa S (unitAt input.haystack k) hwf hsz hrep.ok
+      by_cases hm : ∃ m ∈ recomp nfa S (unitAt input.haystack k), nfa.isMatchState m = true
+      · obtain ⟨m, hmR, hmm⟩ := hm
+        have hmids : m ∈ th.map (·.1) := by
+          rw [← hrep.ids]
+          exact List.mem_filter.mpr ⟨hmR, matchState_F nfa hpre m hmm⟩
+        obtain ⟨t, htm, rfl⟩ := List.mem_map.mp hmids
+        have hsome : (th.find? (fun t => nfa.isMatchState t.1)).isSome = true :=
+          List.find?_isSome.mpr ⟨t, htm, hmm⟩
+        obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp hsome
+        have hxm := List.mem_of_find?_eq_some hx
+        have := (hrep.threads.2 x hxm).2.1
+        exact Or.inr ⟨x.2, by simp [rsAfter, hx], by omega⟩
+      · have hnm : ∀ m ∈ recomp nfa S (unitAt input.haystack k), nfa.isMatchState m = false := by
+          intro m hm'
+          cases h : nfa.isMatchState m
+          · rfl
+          · exact absurd ⟨m, hm', h⟩ hm
+        have htw : (recomp nfa S (unitAt input.haystack k)).takeWhile (fun q => !nfa.isMatchState q) =
+            recomp nfa S (unitAt input.haystack k) := by
+          apply takeWhile_of_all'
+          intro x hx; simp [hnm x hx]
+        have hne : nfa.startAnchored ≠ nfa.startUnanchored := by
+          intro h
+          have : nfa.isAlwaysStartAnchored = true := (stateID_beq_iff _ _).mpr h
+          rw [hanc0] at hanch
+          rw [this] at hanch
+          cases hanch
+        have hpR : nfa.prefixState ∉ recomp nfa S (unitAt input.haystack k) := by
+          intro h
+          exact hls ⟨hne, by rw [htw]; exact h⟩
+        have hmat : mat ≠ none := by
+          intro hm0
+          exact hpR (hsub _ (hrep.alive hanc0 hm0))
+        rcases hrep.record with ⟨h1, _⟩ | ⟨r, p, e, _, h1, hmatch, he, _⟩
+        · exact absurd h1 hmat
+        · obtain ⟨r', hr', hle'⟩ := hR1 r h1
+          have := hmatch.start_le
+          exact Or.inr ⟨r', hr', by omega⟩
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.next_covers' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms next_covers
+
+end Leangrep.RegexAutomata.Util.Determinize

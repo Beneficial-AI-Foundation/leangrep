@@ -21133,3 +21133,19 @@ Next: by PLAN.md's rule the first unblocked `[ ]` task: P20.17c20 (`next_prefix`
 - Stubs: none added or removed. Performance notes: none.
 
 Next: by PLAN.md's rule the first unblocked `[ ]` task: P20.17c21 (`rsAfter_spec`, `next_covers`), then P20.17c22, P20.17c23.
+
+## Session 378: 2026-11-29: P20.17c21: A6: the recorded start and `covers` at `k + 1`: `rsAfter_spec`, `next_covers` (split from P20.17c)
+
+- **Started from** commit `63a3510d0904234d223b5351b704672bb1badb77`, branch `semaraugusto/phase20`.
+- **Run first** (`.lake/p20/P20.17c21/runfirst.txt`, `date -Is` first line): `regex-spec: 186 passed, 0 failed, 0 skipped`, exit 0 (`0 failed`: the checks `Determinize.rsAfter_spec` and `Determinize.next_covers` passed). It was started in the background before any proof was written; the proof was drafted in a scratch file while it ran and put into the module after it finished.
+- **Proved** (`LeangrepProofs/RegexAutomata/Util/Determinize.lean`, appended at the end in a new section with the task's `namespace`/`open` lines): `rsAfter_spec` and `next_covers`, each with the axiom guard `[propext, Classical.choice, Quot.sound]`. No `PRIMARY_SPEC`. `verify-printed.py PLAN.md P20.17c21` on the module: `ok`, `blocks 1 bad 0`. lean-regex: no file followed as a source; the proof of the case `s ≤ k` has the shape of P20.15's `NFA.round_covers` (the repo's own lemma, reused: `NFA.Path.byte_split`, `NFA.Useful.of_step`, `list_find_sorted`, `list_sorted_before`).
+- **How.** `rsAfter_spec`: (1) `find?` none gives `rs`, some gives the thread's start by `hrec`; (2) is `list_find_sorted`; (3) is `list_sorted_before`. `next_covers`: case `s ≤ k` is `round_covers`'s argument in the `CoversNC` form (`q0` is a byte range or sparse state by `NFA.Step.succ_cases`, so no capture state; `StepOf.cover` for a thread before the first match, `rsAfter_spec` (2) and (1) otherwise). Case `s = k + 1`: `NFA.Path.eps`; `anch = false` (`Rep.pos_range`); `LoopStepped` gives `StepOf.start`; else if `recomp` has a match state it is in `th` (`Rep.ids`, `matchState_F` with `hpre`), so `rsAfter` is that thread's start, at most `k`; else `takeWhile` is all of `recomp`, `¬LoopStepped` makes `startAnchored ≠ startUnanchored` (`anch = false`, `hanch`) and the loop state absent from `recomp`, so `Rep.alive` with `recomp_blocks`'s `S.decode.ids ⊆ recomp` gives `mat ≠ none`, so `rs = some r` with `r ≤ e` (`InputMatch.start_le`) and `rsAfter_spec` (1). The hypothesis `hk` is not used by the proof (Lean's unused-variable warning only); the statement is as printed.
+- **Helper lemmas:** none.
+- **Port definitions changed:** none. No file of `Leangrep/`, `Tests/` or `scripts/` changed. PLAN.md: P20.17c21 is `[x]`.
+- **Counts before and after** (`four-counts.txt`; all four exits 0): `lake build` 475 jobs (475); `lake test` 76 summary lines, 733,059 passed, 0 failed, 25,968 skipped (same), `regex-spec: 186 passed, 0 failed, 0 skipped`; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`). `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` prints 11.
+- **PORT_MAP.md:** the `util/determinize/` row's P20.17 note gets a P20.17c21 (session 378) clause naming `rsAfter_spec` and `next_covers`; status unchanged.
+- **Evidence:** `.lake/p20/P20.17c21/`: `runfirst.txt`, `sha-before.txt`, `four-*`, `four.sh`, `body.lean`, `Scratch.lean` (the proof as first checked), `append.lean` (what was appended), `Determinize.before`, `modbuild.txt`.
+- Stubs: none added or removed. Performance notes: none.
+
+Next: by PLAN.md's rule the first unblocked `[ ]` task: P20.17c22 (`next_record`), then P20.17c23 (`next_rep`).
