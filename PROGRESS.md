@@ -22460,3 +22460,21 @@ No binder of a printed statement turned out unused beyond what the statements pr
 **Changed:** `LeangrepProofs/RegexAutomata/Meta/Regex.lean`, `PLAN.md` (P20.19c's marker and its session line), `PORT_MAP.md` (the `meta/regex.rs` row's note), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
 
 Next: P20.19d (PLAN.md's order: the first task whose dependencies are done).
+
+## Session 443: 2026-12-01: P20.19d: the meta regex, piece d: what the port builds (`strategyNew`, `Core.new`, `hybridEngineNew`, `trySearch`)
+
+Started from `971a78596ddb5c7cc94f0e0526067cbc4b79c89f`.
+
+**Run first** (`.lake/p20/P20.19d/runfirst.txt`, started before any proof was written): `regex-spec: 201 passed, 0 failed, 0 skipped`. No check runs these statements (structure of the port); `Regex.searchHalfWith_spec` runs what they build.
+
+**Proved**, in `LeangrepProofs/RegexAutomata/Meta/Regex.lean`, appended after piece c (a new `namespace` block, nothing earlier changed), the printed text as printed (`CorePre` a definition), each theorem with its axiom guard (`[propext, Classical.choice, Quot.sound]`):
+`strategyNew_cases`, `prefixes_nil`, `Core.new_facts`, `hybridEngineNew_forward`, `Hybrid.Regex.trySearch_forward`.
+Helper lemmas: `mapError_eq_ok`, `Core.new_pre`, `minimize_nil_true`, `seqEmpty_optimizeForPrefixByPreference`, `prefixes_nil_aux`, `CorePre.none`.
+Route: `strategyNew_cases` and `Core.new_facts` unfold the `Except` `do` blocks (`dsimp only [bind, Except.bind, pure, Except.pure]`, then one `split at h` per branch); `Core.new_pre` (the prefilter `Core.new` keeps is its argument) is above `strategyNew_cases` because `Core.new_facts` is printed after it; the `CorePre` cases: no prefilter in the anchored and `autoPrefilter`-off branches, and in the prefix branch `Option.bind_eq_some_iff` and `Option.map_eq_some_iff` give the literals and the choice (`fromChoice`'s `pre` is `rfl`), and for `hirs = #[]` `prefixes_nil_aux` and `Choice.new` of no needle. `Core.new_facts`: the configuration getters of `Compiler.new.configure` and the NFA, PikeVM and lazy DFA components are all `rfl` after the splits (`mapError_eq_ok` for the two `mapError`s). `prefixes_nil`: `Array.foldl_empty`, then `.all`: `Array.qsort` unfolds on the empty array, `.leftmostFirst`: `simp` evaluates `Seq.empty.optimizeForPrefixByPreference` (the empty literal list has no poisonous literal). `hybridEngineNew_forward`: the `match` of `hybridEngineNew`, the forward `buildFromNfa` equation is the witness (configuration unified). `trySearch_forward`: `obtain ⟨f, r⟩ := rc`, then the forward search result and every branch of `trySearch` leaves `⟨fc, _⟩` (`rfl`).
+No printed statement was false and none needed a different port text. No split was needed.
+
+**Port definitions changed:** none. **lean-regex citations:** none: the task names no lean-regex file. `verify-printed.py PLAN.md P20.19d …/Meta/Regex.lean`: 6 pieces ok, 0 bad. `primary-spec` docstring lines: 12 (unchanged).
+**Counts, before and after** (`.lake/p20/P20.19d/four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 476 jobs (476); `lake test` 76 summary lines, 733,074 passed (the same), 0 failed, 25,968 skipped (the same), `regex-spec: 201 passed, 0 failed, 0 skipped` (the same); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed` (the same); `lint: ok`. `leangrep` sha256 before and after: `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (unchanged); `leangrep_test`: `1af3b5e21a3aface381440428d89e5fc1ed8b74c4d543d23b690798d9569e491` (unchanged). Evidence: `.lake/p20/P20.19d/` (not committed).
+**Changed:** `LeangrepProofs/RegexAutomata/Meta/Regex.lean`, `PLAN.md` (P20.19d's marker and its session line), `PORT_MAP.md` (the `meta/regex.rs` row's note), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.19e (PLAN.md's order: the first task whose dependencies are done).

@@ -744,3 +744,224 @@ theorem NFA.halfSpec_meta (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈ 
 #print axioms NFA.halfSpec_meta
 
 end Leangrep.RegexAutomata.Meta
+
+namespace Leangrep.RegexAutomata.Meta
+open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkips)
+
+/-! ### P20.19d: what the port builds (`strategyNew`, `Core.new`, `hybridEngineNew`, `trySearch`)
+
+Structural facts, read off the port's text: the `do` blocks of `strategyNew` and `Core.new` unfold in the `Except`
+monad, and `Hybrid.Regex.trySearch` returns the forward cache its forward search left in every branch. `prefixes_nil`
+evaluates the extractor's optimisation of the empty sequence. -/
+
+/-- A `mapError` that gives `ok a` leaves the unmapped result the same `ok a`. -/
+theorem mapError_eq_ok {ε ε' α : Type} {f : ε → ε'} {e : Except ε α} {a : α}
+    (h : Except.mapError f e = .ok a) : e = .ok a := by
+  cases e <;> simp_all [Except.mapError]
+
+/-- The prefilter `Core.new` keeps is its argument. -/
+theorem Core.new_pre (info : RegexInfo) (pre : Option Util.Prefilter) (hirs : Array Hir) (core : Core)
+    (h : Core.new info pre hirs = .ok core) : core.pre = pre := by
+  unfold Core.new at h
+  dsimp only [bind, Except.bind, pure, Except.pure] at h
+  split at h
+  · cases h
+  · split at h
+    · cases h
+    · split at h
+      · cases h; rfl
+      · split at h
+        · cases h
+        · cases h; rfl
+
+theorem minimize_nil_true : Hir.Literal.PreferenceTrie.minimize #[] true = #[] := by
+  simp [Hir.Literal.PreferenceTrie.minimize]
+
+theorem seqEmpty_optimizeForPrefixByPreference :
+    Hir.Literal.Seq.empty.optimizeForPrefixByPreference = Hir.Literal.Seq.empty := by
+  simp [Hir.Literal.Seq.optimizeForPrefixByPreference, Hir.Literal.Seq.optimizeByPreference,
+    Hir.Literal.Seq.empty, Hir.Literal.Seq.len, Hir.Literal.Seq.minLiteralLen, minimize_nil_true,
+    Hir.Literal.Seq.longestCommonPrefix, Hir.Literal.Seq.isExact, Hir.Literal.Seq.isFinite]
+  split
+  · rename_i hh
+    obtain ⟨i, x, -⟩ := hh
+    simp at x
+  · rfl
+
+theorem prefixes_nil_aux (kind : MatchKind) (lits : Array Hir.Literal.Literal)
+    (h : (Util.Prefilter.prefixes kind #[]).literals = some lits) : lits = #[] := by
+  unfold Util.Prefilter.prefixes at h
+  simp only [Array.foldl_empty] at h
+  cases kind
+  · have : Hir.Literal.Seq.empty.sort.dedup = Hir.Literal.Seq.empty := by
+      simp [Hir.Literal.Seq.sort, Hir.Literal.Seq.dedup, Hir.Literal.Seq.empty, Array.qsort]
+    simp only [this] at h
+    simpa [Hir.Literal.Seq.empty, eq_comm] using h
+  · simp only [seqEmpty_optimizeForPrefixByPreference] at h
+    simpa [Hir.Literal.Seq.empty, eq_comm] using h
+
+/-- What `strategyNew` gives `Core.new` as its prefilter: none when every pattern begins with `\A` (or there is no
+pattern), else one built from the prefix literals. -/
+def CorePre (info : RegexInfo) (hirs : Array Hir) (pre : Option Util.Prefilter) : Prop :=
+  ((info.isAlwaysAnchoredStart = true ∨ hirs = #[]) → pre = none) ∧
+  ∀ pf, pre = some pf → ∃ lits c, (Util.Prefilter.prefixes info.config.matchKind hirs).literals = some lits ∧
+    Util.Prefilter.Choice.new info.config.matchKind (Util.Prefilter.needles lits) = some c ∧ pf.pre = c
+
+/-- No prefilter meets `CorePre`. -/
+theorem CorePre.none (info : RegexInfo) (hirs : Array Hir) : CorePre info hirs none :=
+  ⟨fun _ => rfl, fun _ h => by cases h⟩
+
+/-- The strategy `strategyNew` builds is a `Pre` (from the prefixes or from an alternation of literals) or a `Core`
+with the prefilter `CorePre` describes. -/
+theorem strategyNew_cases (cfg : Config) (hirs : Array Hir) (strat : Strategy)
+    (h : strategyNew (RegexInfo.new cfg hirs) hirs = .ok strat) :
+    (∃ p, strat = .pre p ∧
+      (Pre.fromPrefixes (RegexInfo.new cfg hirs) (Util.Prefilter.prefixes cfg.matchKind hirs) = some p ∨
+        Pre.fromAlternationLiterals (RegexInfo.new cfg hirs) hirs = some p)) ∨
+    ∃ core, strat = .core core ∧ Core.new (RegexInfo.new cfg hirs) core.pre hirs = .ok core ∧
+      CorePre (RegexInfo.new cfg hirs) hirs core.pre := by 
+  unfold strategyNew at h
+  dsimp only [bind, Except.bind, pure, Except.pure] at h
+  split at h
+  · split at h
+    · cases h
+    · rename_i core hc
+      cases h
+      have hp := Core.new_pre _ _ _ _ hc
+      exact Or.inr ⟨core, rfl, by rw [hp]; exact hc, by rw [hp]; exact CorePre.none _ _⟩
+  · rename_i hna
+    split at h
+    · split at h
+      · rename_i p hp
+        cases h
+        exact Or.inl ⟨p, rfl, Or.inl hp⟩
+      · split at h
+        · rename_i p hp
+          cases h
+          exact Or.inl ⟨p, rfl, Or.inr hp⟩
+        · split at h
+          · cases h
+          · rename_i core hc
+            cases h
+            have hp := Core.new_pre _ _ _ _ hc
+            refine Or.inr ⟨core, rfl, by rw [hp]; exact hc, ?_⟩
+            rw [hp]
+            refine ⟨?_, ?_⟩
+            · rintro (ha | hh)
+              · exact absurd ha hna
+              · subst hh
+                cases hl : (Util.Prefilter.prefixes (RegexInfo.new cfg #[]).config.matchKind #[]).literals with
+                | none => rfl
+                | some lits =>
+                  have := prefixes_nil_aux _ _ hl
+                  subst this
+                  simp [Util.Prefilter.new, Util.Prefilter.Choice.new, Util.Prefilter.needles]
+            · intro pf hpf
+              obtain ⟨lits, hl, hn⟩ := Option.bind_eq_some_iff.1 hpf
+              obtain ⟨c, hcc, hpc⟩ := Option.map_eq_some_iff.1 hn
+              subst hpc
+              exact ⟨lits, c, hl, hcc, rfl⟩
+    · split at h
+      · cases h
+      · rename_i core hc
+        cases h
+        have hp := Core.new_pre _ _ _ _ hc
+        exact Or.inr ⟨core, rfl, by rw [hp]; exact hc, by rw [hp]; exact CorePre.none _ _⟩
+
+/-- info: 'Leangrep.RegexAutomata.Meta.strategyNew_cases' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms strategyNew_cases
+
+/-- The prefix literals of no pattern are no needle, so there is no prefilter. -/
+theorem prefixes_nil (kind : MatchKind) (lits : Array Hir.Literal.Literal)
+    (h : (Util.Prefilter.prefixes kind #[]).literals = some lits) : lits = #[] := by 
+  exact prefixes_nil_aux kind lits h
+
+/-- info: 'Leangrep.RegexAutomata.Meta.prefixes_nil' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms prefixes_nil
+
+/-- What `Core.new` builds: the compiler's configuration, its NFA, the PikeVM, the lazy DFA's NFA. -/
+theorem Core.new_facts (info : RegexInfo) (pre : Option Util.Prefilter) (hirs : Array Hir) (core : Core)
+    (h : Core.new info pre hirs = .ok core) :
+    core.info = info ∧ core.pre = pre ∧
+    ∃ comp : Compiler, comp.compile hirs = .ok core.nfa ∧ comp.config.getReverse = false ∧
+      comp.config.getUnanchoredPrefix = true ∧ comp.config.getUtf8 = info.config.utf8Empty ∧
+      comp.config.getLookMatcher = ({} : LookMatcher).setLineTerminator info.config.lineTerminator ∧
+      (PikeVM.Builder.new.configure { matchKind := some info.config.matchKind, pre := some pre }).buildFromNfa core.nfa
+        = .ok core.pikevm ∧
+      ∀ hy, core.hybrid = some hy → ∃ nfarev, hybridEngineNew info pre core.nfa nfarev = some hy := by 
+  unfold Core.new at h
+  dsimp only [bind, Except.bind, pure, Except.pure] at h
+  split at h
+  · cases h
+  · rename_i nfa hn
+    split at h
+    · cases h
+    · rename_i pv hpv
+      split at h
+      · cases h
+        refine ⟨rfl, rfl, _, mapError_eq_ok hn, rfl, rfl, rfl, rfl, mapError_eq_ok hpv, ?_⟩
+        intro hy hh
+        simp at hh
+      · split at h
+        · cases h
+        · rename_i v hv
+          cases h
+          refine ⟨rfl, rfl, _, mapError_eq_ok hn, rfl, rfl, rfl, rfl, mapError_eq_ok hpv, ?_⟩
+          intro hy hh
+          obtain ⟨nr, -, hnr⟩ := Option.bind_eq_some_iff.1 hh
+          exact ⟨nr, hnr⟩
+
+/-- info: 'Leangrep.RegexAutomata.Meta.Core.new_facts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Core.new_facts
+
+/-- The forward lazy DFA of `hybridEngineNew` is built from the NFA by `buildFromNfa` with a configuration that has the
+regex's match kind and `Core`'s prefilter. -/
+theorem hybridEngineNew_forward (info : RegexInfo) (pre : Option Util.Prefilter) (nfa nfarev : NFA)
+    (hy : Hybrid.Regex) (h : hybridEngineNew info pre nfa nfarev = some hy) :
+    ∃ cfg : Hybrid.Config, (Hybrid.Builder.new.configure cfg).buildFromNfa nfa = .ok hy.forward ∧
+      cfg.getMatchKind = info.config.matchKind ∧ cfg.getPrefilter = pre := by 
+  unfold hybridEngineNew at h
+  split at h
+  · cases h
+  · dsimp only at h
+    split at h
+    · rename_i f r hf hr
+      cases h
+      exact ⟨_, hf, rfl, rfl⟩
+    · cases h
+
+/-- info: 'Leangrep.RegexAutomata.Meta.hybridEngineNew_forward' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms hybridEngineNew_forward
+
+/-- The lazy DFA's `trySearch` leaves the forward cache as its forward search does (the reverse search has a cache of
+its own). -/
+theorem Hybrid.Regex.trySearch_forward (hy : Hybrid.Regex) (input : Input) (rc : Hybrid.Regex.Cache) :
+    (Hybrid.Regex.M.runOn (hy.trySearch input) rc).2.forward = ((hy.forward.trySearchFwd input).runOn rc.forward).2 := by
+  obtain ⟨f, r⟩ := rc
+  unfold Hybrid.Regex.M.runOn Hybrid.Regex.trySearch
+  simp only [ExceptT.run, ExceptT.mk, StateT.run]
+  generalize (hy.forward.trySearchFwd input).runOn f = s
+  obtain ⟨res, fc⟩ := s
+  rcases res with e | _ | hm
+  · rfl
+  · rfl
+  · dsimp only
+    split
+    · rfl
+    · split
+      · rfl
+      · generalize (hy.reverse.trySearchRev _).runOn r = t
+        obtain ⟨res2, rc2⟩ := t
+        rcases res2 with e | _ | st <;> rfl
+
+/-- info: 'Leangrep.RegexAutomata.Meta.Hybrid.Regex.trySearch_forward' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Hybrid.Regex.trySearch_forward
+
+end Leangrep.RegexAutomata.Meta

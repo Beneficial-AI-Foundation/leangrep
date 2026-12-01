@@ -27795,7 +27795,7 @@ index 3f1d6d2..274a274 100644
 - Done when: the six theorems compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass.
 - Session 442: done. Helper lemmas in the module: `uint32_and_one_testBit`, `lookSet_contains_start_intersect`, `union_prefix_start`, `patternID_asUsize_newUnchecked`, `compile_pats_le`. `compile_reverse` runs through `compileStarts_closedAny` and `compileStarts_G` with `CLeaves.utf` (no `hpre` needed); `compile_starts_eq` reuses `compileStarts_altFrame` (the prefix's `unionReverse` survives `cAltIter`) and `compile_spec`'s last-conjunct argument.
 
-### P20.19d `[ ]` The meta regex, piece d: what the port builds (`strategyNew`, `Core.new`, `hybridEngineNew`, `trySearch`)
+### P20.19d `[x]` The meta regex, piece d: what the port builds (`strategyNew`, `Core.new`, `hybridEngineNew`, `trySearch`)
 
 - Depends on: nothing proved here (unfolding of `Leangrep/RegexAutomata/Meta/Strategy.lean` and `Hybrid/Regex.lean`); `Choice.new` of no needle is `none` for `prefixes_nil`.
 - **Statements** (`CorePre` is a definition):
@@ -27855,6 +27855,7 @@ index 3f1d6d2..274a274 100644
 - **How.** `strategyNew_cases`: unfold the `do` block of the `Except` monad; the early `return .pre p` of each of the two `if let`; `Core.new`'s `pre` is the argument (`Core.new_facts`). `prefixes_nil`: `prefixes kind #[]` is the empty sequence's preference optimisation (evaluate: no literal; `.literals` is `some #[]`); `rfl` and `decide` do not reduce it, so unfold `Prefilter.prefixes`, `Seq.optimizeForPrefixByPreference` and the lemmas of `LeangrepProofs/RegexSyntax/Hir/Literal.lean`. `Core.new_facts`: `Core.new`'s `do` block, `Compiler.new.configure` and the configuration getters. `hybridEngineNew_forward`: the `match` of `hybridEngineNew`. `Hybrid.Regex.trySearch_forward`: every branch of `trySearch` returns `⟨fc, _⟩` with `fc` from `(trySearchFwd input).runOn rc.forward`.
 - **Run first**: none runs these (structure of the port, unfolding); `Regex.searchHalfWith_spec` runs what they build.
 - Done when: the six theorems compile with the printed statements (up to `:= by`) and axiom guards (`CorePre` pasted as printed); the four commands pass.
+- Session 443: done. Helper lemmas in the module: `mapError_eq_ok`, `Core.new_pre`, `minimize_nil_true`, `seqEmpty_optimizeForPrefixByPreference`, `prefixes_nil_aux` (`prefixes_nil` is it), `CorePre.none`. The theorems are read off the port's text: `strategyNew_cases` and `Core.new_facts` unfold the `Except` `do` blocks by `split`, `Core.new_pre` giving `strategyNew_cases` the prefilter `Core.new` keeps; `prefixes_nil` evaluates `Seq.empty.optimizeForPrefixByPreference` by `simp` (and `Array.qsort`'s empty case for `MatchKind.all`).
 
 ### P20.19e `[ ]` The meta regex, piece e: `Core.spec`
 
