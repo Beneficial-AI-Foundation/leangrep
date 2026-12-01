@@ -22805,3 +22805,5 @@ Stubs: none added or removed. Performance notes: none added (nothing is on the t
 Next: P21.1 (the first `[ ]` task).
 
 **The user's answer to Q-76, the same session** (DECISIONS.md A-62, a commit of documents only): "lets try the equality route". Step 2's read-only entry into the lazy DFA is to be proved equal to `findFwdImp`, result and cache counters; its planning session probes the induction first, and the specification route is the fallback only through a proposal. No open question of PR-62 is left. Next is unchanged: P21.1.
+
+**The user's answer on P21.2's gate, the same session** (DECISIONS.md A-63, documents only): the gain requirement of Phase 18's rule 4 is dropped for P21.2 ("we may ignore this rule for that task"). PLAN.md: P21.2's gate reads regressions only and records its six cases; rules 4 to 6 of Phase 21 and P21.3's step 3 say so; over the cap both tasks close and P21.3's table is the regression check. Next is unchanged: P21.1.

@@ -28452,12 +28452,14 @@ from a brief.
    - **Time** (Phase 18 "Paired timing and safe task rollback", A-35): one schedule A, B, B, A of the gate script,
      both suites, nine runs a batch; A is the binary before the patch, B after. No eligible regression (rule 3 of
      Phase 18) and an eligible gain on a named target (rule 4 of Phase 18). "One confirmation schedule" and "No
-     discretionary discards" apply.
+     discretionary discards" apply. **For P21.2 the gain is not required** (A-63, the user: the change is proved, and
+     its estimate sits at the bar): its schedule is read for regressions only, and its targets' numbers are recorded.
    - **Start-up instructions** (A-59, the answer to Q-78): the script below prints, for each binary, the user-space
      instructions of three commands, ten runs each. The task names which of the three must fall and by how much.
      A start-up task also runs the time schedule, for the regression check only (no gain to show: its cases are
      under the 30 ms floor of A-34).
-5. **A regression or a missing gain means not done**: undo the patch (`git apply -R`), mark the task `[~]`, and write
+5. **A regression means not done** (and a missing gain, for a task whose gate asks for one: none of this step does,
+   since A-63): undo the patch (`git apply -R`), mark the task `[~]`, and write
    the table and the case in PROGRESS.md and as a proposal in DECISIONS.md part 3. The two patches of this step touch
    different files, so P21.2 can be built whether or not P21.1 was kept; P21.3 records which were.
 6. **A wait over the cap** of the gate script (`overcap.log`: the 1-minute load never fell under 2 in 45 minutes; the
@@ -28466,11 +28468,8 @@ from a brief.
    - **P21.1**, whose deciding reading is the instruction count, which the load does not move: the task is `[x]` on
      its start-up line and its other lines. PROGRESS.md says "not timed: load", and P21.3's table carries its
      regression check (as Phase 19's rule 5 left an untimed task to P19.14's table).
-   - **P21.2**, which needs the time gate: commit the applied patch with the task marked `[~]` and "not timed: load"
-     in PROGRESS.md (the four commands pass and the patch is proved, so the tree is sound). The next session does
-     only the gate, with the `.lake/p21/P21.2/A` and `B` it finds (check both hashes against the entry; if `.lake/p21`
-     is gone, rebuild `A` by step 5 of "The steps of a task"), and then marks `[x]` or undoes by rule 5. A session
-     never waits twice in a row on the same task without recording the load it found.
+   - **P21.2**, whose schedule is read for regressions only since A-63: the same. The task is `[x]` on its other
+     lines, PROGRESS.md says "not timed: load", and P21.3's table carries its regression check.
 7. **One commit for a task**, with its PROGRESS.md entry and the PLAN.md marker, on the branch of the checkout the
    session runs in. Add the files by name (the paths the patch touches, PLAN.md, PROGRESS.md), never `git add -A`.
    Do not push. PORT_MAP.md's status column does not change in this step.
@@ -28775,7 +28774,8 @@ the 54 cases 0.963 of before on the geometric mean. The targets: `tree_literal` 
 informational: `one_dense` 28.9 to 25.6, `one_literal_word` 14.9 to 12.9, `one_surrounding_words` 26.4 to 24.3,
 `one_alternate` 22.5 to 20.7. **The gain on the targets is 3.6 to 4.5 ms, near rule 4's bar of 8%, and that table had
 cases this patch cannot reach moving by as much** (`walk_ignore_rules` -8.3%, `compile_words_10k` -10.4%: the load).
-The task's own schedule decides; if it shows no eligible target gain, rule 5 applies and the numbers are recorded.
+That is why the user dropped the gain requirement for this task (A-63): the task's schedule is read for regressions,
+and its numbers on these cases are recorded whatever they are.
 
 **Steps.** "The steps of a task", with `T` = `P21.2`. Before step 2, the failure to see first: `lake test --
 searcher-lines` prints its summary line; note its count. The three commands of step 2:
@@ -28791,14 +28791,16 @@ floor of `lineCountWords`), so the total passed is one more; skipped unchanged, 
 `difftest` and `lint` as before. `lake build` builds `LeangrepProofs.Searcher.Lines` with the guard of
 `countFromWords_eq` printing `[propext, Classical.choice, Quot.sound]`.
 
-**Gate (rule 4): time.** Targets, each a search with `-n` over the tree: `tree_literal`, `tree_literal_pipe`,
-`tree_word`, `tree_literal_casei`, `tree_re_literal_suffix`, `tree_alternates`. In `.lake/p21/P21.2/pooled.hist.txt`:
-at least one target among `ELIGIBLE TARGET GAINS`, and `ELIGIBLE REGRESSIONS: none.` in both pooled readings.
+**Gate (rule 4): time, for regressions only (A-63).** `ELIGIBLE REGRESSIONS: none.` in `.lake/p21/P21.2/pooled.hist.txt`
+and in `pooled.ctl.txt`. No gain is required. The cases to report, each a search with `-n` over the tree:
+`tree_literal`, `tree_literal_pipe`, `tree_word`, `tree_literal_casei`, `tree_re_literal_suffix`, `tree_alternates`
+(their before and after medians, and whether each is among `ELIGIBLE TARGET GAINS`).
 
 **Done when:** the patch is applied as printed; `lake test -- searcher-lines` passes with one check more;
 `/usr/bin/grep -c 'countFromWords_eq' LeangrepProofs/Searcher/Lines.lean` prints at least 3 (the theorem, its guard, its
-use in `countRange_eq`); the four commands pass with the counts above; the gate holds; PROGRESS.md has both pooled
-tables' gate readings, the targets' before and after medians, the batch start loads and the two hashes.
+use in `countRange_eq`); the four commands pass with the counts above; the gate holds or the schedule went over the
+cap (rule 6); PROGRESS.md has both pooled tables' gate readings, the six cases' before and after medians and the batch
+start loads (or "not timed: load"), and the two hashes.
 
 The patch:
 
@@ -29265,8 +29267,7 @@ index 0903a27..1814920 100644
 
 ### P21.3 `[ ]` The step's table, and the close of step 1
 
-**Depends on:** P21.1 and P21.2, each `[x]` or recorded as undone (P21.2 `[~]` is neither: its gate comes first,
-rule 6). **Files:** PLAN.md, PROGRESS.md (no port file).
+**Depends on:** P21.1 and P21.2, each `[x]` or recorded as undone. **Files:** PLAN.md, PROGRESS.md (no port file).
 
 1. One schedule of the gate script with A = `.lake/p21/P21.1/A` (the binary before the step; check its hash against
    P21.1's PROGRESS.md entry) and B = the binary of the tree as it is now: `mkdir -p .lake/p21/table && cp
@@ -29274,9 +29275,10 @@ rule 6). **Files:** PLAN.md, PROGRESS.md (no port file).
    `.lake/p21/gate.sh .lake/p21/table` in the background. If neither task was kept, there is no table: say so and go
    to step 5. This schedule has no "not timed": over the cap, try again later in the session or in the next.
 2. `.lake/p21/startup.sh .lake/p21/table/A .lake/p21/table/B /usr/bin/rg > .lake/p21/table/startup.txt`.
-3. If P21.1 was "not timed: load", this table is its regression check: an eligible regression here in a case P21.2's
-   own gate did not show regressing is P21.1's, and rule 5 applies to P21.1 (undo its patch, a proposal in
-   DECISIONS.md).
+3. If a task was "not timed: load", this table is its regression check. An eligible regression here is traced to its
+   task with the binaries each kept (`.lake/p21/P21.1/A` and `B`, `.lake/p21/P21.2/A` and `B`: time the pair on the
+   regressing case, `LEANGREP=<binary> scripts/bench.sh -n 9 -t 300 CASE` for each), and rule 5 applies to that task
+   (undo its patch, a proposal in DECISIONS.md).
 4. Record in PROGRESS.md: both pooled tables (`mean-table.py`'s whole output), the geometric means against rg (session
    453's survey: 3.17 on the 54 cases, 2.93 on the first 47), `startup.txt`, the batch start loads, the hashes, and a
    bullet under "Performance notes" with the step's result in two sentences.

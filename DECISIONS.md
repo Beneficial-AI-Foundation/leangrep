@@ -2638,6 +2638,19 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     "nothing changed") and needs the searcher lemma Q-76 named.
   - Statuses: Q-76 answered here and off the list. PR-62 item 3a: "equality with `findFwdImp` (A-62)". Step 2 of Phase 21 no longer
     waits for an answer; it waits for its planning session. Open questions: Q-19, Q-42 and Q-43; numbering continues from Q-79.
+- **A-63 (PLAN.md P21.2, Phase 21 rules 4 to 6; Phase 18 rule 4; 2026-12-01, the user, session 453).** The session reported that
+  P21.2's estimate puts its targets at 8 to 11%, at rule 4's bar of 8% with unrelated cases moving as much under load, so that a
+  proved change could be undone by its own gate, and asked whether the rule should be kept for this task. The user: "no we may
+  ignore this rule for that task".
+  - **The answer.** For P21.2, Phase 18's rule 4 (a gain strictly over 8% on a named target, or the task is dropped) does not
+    apply. The session's reading of what stays (its own): rule 3 does, so the task's schedule is still run and read for eligible
+    regressions, and the numbers of the six `-n` tree cases are recorded whatever they are; rule 1 does (the proof ships with the
+    patch). The waiver is for P21.2 only: later tasks of Phase 21 are gated as their planning sessions write, by Phase 18's rules
+    unless the user says otherwise then.
+  - **What the session changed with it, for the user to overrule**: with no gain to show, P21.2's schedule has the standing of
+    P21.1's (regressions only), so rule 6 treats both alike: over the cap, the task is done on its other lines and P21.3's table
+    is its regression check. No task of step 1 can now wait on the machine's load except P21.3.
+  - Statuses: no proposal. Open questions: Q-19, Q-42 and Q-43; numbering continues from Q-79.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
