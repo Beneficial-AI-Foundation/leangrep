@@ -22347,3 +22347,48 @@ option A. PLAN.md's "waits Q-72"/"waits Q-73" lines (session 437) stay until the
 no code, test or proof changed. Stubs: none added or removed. Performance notes: none.
 Next: the A-58 session (Phase 13's three statements and their printed blocks, P20.19's and P20.20's blocks, the candidate oracle), then
 P20.19.
+
+## Session 439: 2026-12-01: A-58 applied (PR-60, PR-61): `TwoWayAgrees` bounded, Phase 13's `hTW` bounded, P20.19's and P20.20's blocks, the candidate oracle
+
+Started from commit `94385727c8e029266b5249689e3f208d13b09af9` (session 438), on the branch `semaraugusto/phase20`. Not a PLAN.md task: the session that applies
+the user's answers to Q-72 and Q-73 (DECISIONS.md A-58, PR-60 and PR-61 option A), as session 426 applied A-56. No theorem of a task is proved.
+
+**Phase 13's three statements** (`LeangrepProofs/RegexAutomata/Util/Prefilter.lean`): `Choice.find_memmem_exact` (the local `hTW` bounded by `h.size < USize.size →`, and a new last
+binder `hsz : hay.size < USize.size`; proof `rw [hTW _ _ _ hsz, …]`), `Choice.find_exact` (the local `hTW` bounded; the `.memmem` case passes `hsz` to `find_memmem_exact`) and
+`Choice.find_sound_skip` (the local `hTW` bounded; proof unchanged). The module is the first 1,530 lines of `.lake/p20/R20/PrefilterBdd.lean` (the typechecked result), applied as a
+`diff` (six lines: 1199, 1201, 1211, 1377, 1389, 1410; `EV/prefilter.patch`), plus one clause in the module's header (the bound, A-58; `EV/prefilter.diff` shows only those lines). The appended part
+of `PrefilterBdd.lean` (`TwoWayAgrees`, `TwoWayAgrees.hTW`) is not copied: it belongs to P20.19. `lake env lean` on the module from scratch: exit 0, no output (every axiom guard passes);
+`lake build LeangrepProofs`: 188 jobs, exit 0. Nothing else reads the three theorems (`Hybrid/Dfa.lean`: a comment; `Tests/AutomataPrefilter.lean`: docstrings).
+
+**PLAN.md** (`EV/edit_plan.py`, every replacement asserting that its old text is there the stated number of times; the Lean text of P20.19 and P20.20 comes from `.lake/p20/R20/blocks/`, which `R20/mk.py` cut
+from PLAN.md itself): the five Phase 13 copies of the three statements (P13.13 twice, P13.25, P13.26, P13.27) and `Choice.find_start_ge` of P20.19 are the module's text; one session line in each of
+P13.25, P13.26 and P13.27 (a P13.13 copy gets none). P20.19: `TwoWayAgrees` (the needle form, `0 < needle.size`, `h.size < USize.size`, its doc comment), the new lemma `TwoWayAgrees.hTW` printed with
+`sorry` directly after it and before `Regex.CacheOf`, the "How" (`htw.hTW kind needles c hc` as `find_exact`'s `hTW`; `TwoWayAgrees.hTW` in the `hmono` bullet), "Run first" (the two tested checks
+`automata-prefilter/contracts/memmem/two-way` and suite `memchr`), "Done when" (the lemma too; the three Phase 13 theorems edited here). P20.20: the five `RegexMatcher.CacheOf` search constructors with
+`(hsz : hay.size < USize.size)`, `RegexMatcher.CacheOf.bridge` printed after the inductive (with `sorry`), the `.candidate i` branch with `pos ≤ i ∧ i ≤ hay.size ∧`, "How" (the bridge in "The caches"; a bullet that
+`pos ≤ i ∧ i ≤ hay.size` comes from P20.19's `HalfSpec` on the half search that gave `i`), "Run first" (also names the new control check; not in PR-61's list), "Done when" (the bridge compiles too). The
+introduction's list of tested hypotheses: `TwoWayAgrees` "on the finders `Finder.new` builds, for haystacks of fewer than `USize.size` bytes" and the haystack bound "of each haystack in a cache's history as well as of
+the one searched". The two "Session 437: waits Q-72/Q-73" lines are one "Session 439: Q-72 and Q-73 answered by A-58 …; this task no longer waits" line each (P20.19, P20.20). The "Revise …"/"Use …" lead bullets stay, as in
+session 426. No marker changes.
+
+**`Tests/RegexSpec.lean`:** `candidateOk hay pos i ms` (the new function: `pos ≤ i && i ≤ hay.size && ms.all …`, the bound outside `ms.all`), used by `matcherTests`' `.candidate` branch; a tally
+`candidateControl` and the check `findCandidateLineWindow_spec/control`, which requires `!candidateOk hay pos 0 ms` at every window with `pos > 0`, floor 20,400. Counts (read with the floors raised, `EV/counts-probe.txt`):
+`findCandidateLineWindow_spec` 23,172 checks (floor 22,000, unchanged, 0 wrong), `findCandidateLineWindow_spec/control` 21,531 checks (0 wrong). **The control's count is not PR-61's 35,396**:
+`Candidate.lean`'s corpus had 38,093 windows (35,396 with `pos > 0`), `matcherTests`' loop has 23,172 (21,531 with `pos > 0`; one window with `pos = 0` per matcher, so 1,641 matchers against `Candidate.lean`'s 2,697; the difference was not investigated);
+the floor is 95% of what the suite sees (20,454), 20,400, not 33,600. **Negative control** (evidence, not committed; `EV/negcontrol.txt`): with `candidateOk`'s bounds removed (the old oracle's text), the check fails:
+`regex-spec/findCandidateLineWindow_spec/control: 21531 checks (floor 20400), 21531 wrong`, `regex-spec: 198 passed, 1 failed, 0 skipped`.
+
+**Typecheck** (`EV/Stmts.lean`, `.out`, `.exit`): P20.19's and P20.20's blocks as PLAN.md now prints them, cut out by `EV/mkstmts.py` (the layout of `StmtsR20.lean`): exit 0, 8 `declaration uses sorry` warnings and no other
+output; the file is byte-identical to `.lake/p20/R20/StmtsR20.lean`. `verify-printed.py` (`EV/verify-before.txt`, `EV/verify-after.txt`, the same output before and after, since PLAN.md and the module changed together): for P13.25,
+P13.26 and P13.27 the statement piece is `ok` on `Prefilter.lean` (before: the same). The helper pieces `go_succ`, `go_zero` (P13.25), `exists_least` (P13.27) and P13.13's two docstring-plus-statement pieces
+are `MISSING` on `Prefilter.lean` before and after, with the same output: `go_succ` and `go_zero` are printed with `memmem.findNaive.go` under an `open`, where the module writes `Memchr.memmem.findNaive.go`; `exists_least` is in `LeangrepProofs/Basic.lean`; P13.13's two docstrings are not the module's. Nothing here touches them.
+
+**Port definitions changed:** none (no file under `Leangrep/` or `scripts/`). **lean-regex citations:** none: no theorem is written. **Run first** (`EV/runfirst.txt`): `regex-spec: 198 passed, 0 failed, 0 skipped`.
+**Counts, before and after** (`EV/four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 475 jobs (475); `lake test` 76 summary lines, 733,071 passed (733,072), 0 failed, 25,968 skipped (the same),
+`regex-spec: 199 passed, 0 failed, 0 skipped` (198); `difftest-selftest: 26 passed, 0 failed` (the same), `difftest: 2903 passed, 0 failed` (the same); `lint: ok`. `leangrep` sha256 before and after:
+`e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (unchanged); `leangrep_test` after: `dd74810facc00e2e9074c3cd8f615966324ea34bfceb65f548c9af7941c065ad` (the test file changed).
+`primary-spec` docstring lines: 12 (unchanged). Evidence: `.lake/p20/A58/` (EV, not committed).
+
+**Changed:** `LeangrepProofs/RegexAutomata/Util/Prefilter.lean`, `Tests/RegexSpec.lean`, `PLAN.md`, `PROGRESS.md`. `PORT_MAP.md`: none (no note names `hTW`). Stubs: none added or removed. Performance notes: none.
+
+Next: P20.19 (PLAN.md's order; it adds `TwoWayAgrees`, `TwoWayAgrees.hTW`, `Regex.CacheOf`, the two closing theorems and `Choice.find_start_ge` in `Meta/Regex.lean`).

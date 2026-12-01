@@ -7361,7 +7361,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
       (hc : Prefilter.Choice.new kind needles = some c) (hay : ByteArray) (span sp : Span)
       (hsz : hay.size < USize.size)
       (hTW : ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat),
-        finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop) :
+        h.size < USize.size → finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop) :
       c.find hay span = some sp ↔
         ∃ id, id < needles.size ∧ OccursIn needles[id]! hay span sp.start ∧
           sp.end = sp.start + needles[id]!.size ∧
@@ -7376,7 +7376,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
       (hid : id < needles.size) (hocc : OccursIn needles[id]! hay span p)
       (hsz : hay.size < USize.size)
       (hTW : ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat),
-        finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop) :
+        h.size < USize.size → finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop) :
       ∃ sp, c.find hay span = some sp ∧ sp.start ≤ p := by sorry
   ```
 - Do: (1) run both statements: an executable form in `automata-prefilter`, for every `Choice`
@@ -7546,9 +7546,9 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   theorem Choice.find_memmem_exact (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
       (hc : Prefilter.Choice.new kind needles = some c) (finder : Memchr.memmem.Finder)
       (hb : c = .memmem finder)
-      (hTW : ∀ (h : ByteArray) (start stop : Nat),
+      (hTW : ∀ (h : ByteArray) (start stop : Nat), h.size < USize.size →
         finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop)
-      (hay : ByteArray) (span sp : Span) :
+      (hay : ByteArray) (span sp : Span) (hsz : hay.size < USize.size) :
       c.find hay span = some sp ↔
         ∃ id, id < needles.size ∧ OccursIn needles[id]! hay span sp.start ∧
           sp.end = sp.start + needles[id]!.size ∧
@@ -7584,6 +7584,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
      empty on both sides, since the needle has at least one byte). The id is 0.
 - Done when: `Choice.find_memmem_exact` is proved as printed, with its axiom guard; the four commands pass; nothing
   under `Leangrep/` changes.
+- Session 439: the local `hTW` is bounded by `h.size < USize.size` (and `Choice.find_memmem_exact` takes `hsz`) (A-58, PR-60): an unbounded `hTW` cannot hold for a real Two-Way finder (`.lake/p20/R20/Oversized.lean`).
 
 ### P13.26 `[x]` `Choice.find_exact`: the assembled theorem (Q-27 answered yes, option A: A-26)
 - Depends on: P13.13, P13.22, P13.23, P13.24, P13.25. The user's answer to Q-27 (DECISIONS.md PR-17) came in session 195:
@@ -7602,7 +7603,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
       (hc : Prefilter.Choice.new kind needles = some c) (hay : ByteArray) (span sp : Span)
       (hsz : hay.size < USize.size)
       (hTW : ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat),
-        finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop) :
+        h.size < USize.size → finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop) :
       c.find hay span = some sp ↔
         ∃ id, id < needles.size ∧ OccursIn needles[id]! hay span sp.start ∧
           sp.end = sp.start + needles[id]!.size ∧
@@ -7616,6 +7617,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
 - Done when: `Choice.find_exact` is proved as printed, with its axiom guard; the four commands pass; nothing under
   `Leangrep/` changes; P13.13's printed `find_exact` is replaced by this text and the note "stay as written until the
   user answers" is removed.
+- Session 439: the local `hTW` is bounded by `h.size < USize.size` (and `Choice.find_memmem_exact` takes `hsz`) (A-58, PR-60): an unbounded `hTW` cannot hold for a real Two-Way finder (`.lake/p20/R20/Oversized.lean`).
 
 ### P13.27 `[x]` `Choice.find_sound_skip`: a candidate is not after the first occurrence (Q-27 answered yes, option A: A-26)
 - Depends on: P13.26 (Q-27 was answered yes, PR-17 option A, A-26; the statement below is PR-17's amended `find_sound_skip`).
@@ -7635,7 +7637,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
       (hid : id < needles.size) (hocc : OccursIn needles[id]! hay span p)
       (hsz : hay.size < USize.size)
       (hTW : ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat),
-        finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop) :
+        h.size < USize.size → finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop) :
       ∃ sp, c.find hay span = some sp ∧ sp.start ≤ p := by sorry
   ```
 - How:
@@ -7664,6 +7666,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
      `c.find hay span = some sp`, and `q ≤ p`.
 - Done when: `Choice.find_sound_skip` is proved as printed, with its axiom guard; the four commands pass; nothing under
   `Leangrep/` changes; P13.13's printed `find_sound_skip` is replaced by this text.
+- Session 439: the local `hTW` is bounded by `h.size < USize.size` (and `Choice.find_memmem_exact` takes `hsz`) (A-58, PR-60): an unbounded `hTW` cannot hold for a real Two-Way finder (`.lake/p20/R20/Oversized.lean`).
 
 ### P13.28 `[x]` The packed-pair prefilter's candidate is not after the first occurrence (the port change: `Prefilter.find` total)
 - Depends on: P13.9 (`memchr_eq_some_iff`, `memchr_eq_none_iff`). Independent of Q-27: the statements carry `hsz` as new
@@ -21195,8 +21198,8 @@ PROGRESS.md, and DECISIONS.md PR-29 records them.
   `Hyp.agrees` and `HypHalf.agrees` of P13.14 and P13.30 (the lazy DFA gives exactly the PikeVM's end) are
   priority statements, so they stay hypotheses there. The closing theorems of this phase do not need them.
 - **Hypotheses that stay tested.** `TranslatesWF` (the translator's output is a well-formed HIR, below;
-  suite `regex-spec`, check `TranslatesWF`), `TwoWayAgrees` (Phase 13's `hTW`), and the haystack bound
-  `hay.size < USize.size` (Phase 13's `hsz`).
+  suite `regex-spec`, check `TranslatesWF`), `TwoWayAgrees` (Phase 13's `hTW`: on the finders `Finder.new` builds, for haystacks of fewer than `USize.size` bytes), and the haystack bound
+  `hay.size < USize.size` (Phase 13's `hsz`), of each haystack in a cache's history as well as of the one searched.
 - **The parser and the translator are not proved.** The HIR is the specification; the golden corpora
   already compare the parser and translator with Rust.
 - **Search modes outside the closing theorem.** Anchored searches and earliest half searches are outside
@@ -27527,15 +27530,21 @@ index 3f1d6d2..274a274 100644
 ### P20.19 `[ ]` The meta regex: `Regex.searchHalfWith_spec` and `Regex.isMatchWith_spec`
 
 - Revise the printed agreement premise before proving the two search theorems. See [Phase 20 review findings](#phase-20-review-findings-2026-11-30).
-- Session 437: waits Q-72 (PR-60): `TwoWayAgrees` as printed is false, and so is the review's repair without a bound on the haystack (`memchr` wraps `stop.toUSize`); PR-60 proposes the needle form with `h.size < USize.size`, a lemma `TwoWayAgrees.hTW`, and the same bound on the local `hTW` of three Phase 13 theorems. The block below is not final.
+- Session 439: Q-72 and Q-73 answered by A-58 (PR-60, PR-61, option A): `TwoWayAgrees` quantifies over needles (`0 < needle.size`, `h.size < USize.size`, `(Finder.new needle).find h start stop = findNaive h needle start stop`), the new lemma `TwoWayAgrees.hTW` gives the local `hTW` of `Choice.find_exact` and `Choice.find_start_ge` (printed below, with `sorry`), the local `hTW` of the three Phase 13 theorems and of `find_start_ge` is bounded by `h.size < USize.size`; this task no longer waits.
 - Depends on: P20.4, P20.11, P20.14, P20.16, P20.18.
 - **Statements**, in a new module `LeangrepProofs/RegexAutomata/Meta/Regex.lean` (namespace
   `Leangrep.RegexAutomata.Meta`; `InputMatch` and `HalfSpec` are P20.4's):
   ```lean
-  /-- Memchr's Two-Way search agrees with the naive one: tested, not proved (PLAN.md Phase 13, `hTW`). -/
+  /-- Memchr's Two-Way search agrees with the naive one on every finder `Finder.new` builds, on every haystack a `USize` can index:
+  tested, not proved (PLAN.md Phase 13, `hTW`; PR-60). -/
   def TwoWayAgrees : Prop :=
-    ∀ (finder : Memchr.memmem.Finder) (h : ByteArray) (start stop : Nat),
-      finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop
+    ∀ (needle h : ByteArray) (start stop : Nat), 0 < needle.size → h.size < USize.size →
+      (Memchr.memmem.Finder.new needle).find h start stop = Memchr.memmem.findNaive h needle start stop
+  /-- `TwoWayAgrees` gives the local `hTW` of `Choice.find_exact` and `Choice.find_start_ge`, for a choice `Choice.new` built (PR-60). -/
+  theorem TwoWayAgrees.hTW (htw : TwoWayAgrees) (kind : MatchKind) (needles : Array ByteArray)
+      (c : Util.Prefilter.Choice) (hc : Util.Prefilter.Choice.new kind needles = some c) :
+      ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat),
+        h.size < USize.size → finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop := by sorry
   /-- The caches a regex's own searches make and leave. -/
   inductive Regex.CacheOf (re : Regex) : Cache → Prop
     | create : Regex.CacheOf re re.createCache
@@ -27577,13 +27586,13 @@ index 3f1d6d2..274a274 100644
       (hc : Prefilter.Choice.new kind needles = some c) (hay : ByteArray) (span sp : Span)
       (hsz : hay.size < USize.size)
       (hTW : ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat),
-        finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop)
+        h.size < USize.size → finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop)
       (h : c.find hay span = some sp) : span.start ≤ sp.start := by
     sorry
   ```
 - **How.** `isImpossible` first (P20.4). Then by the strategy `strategyNew` chose.
   - **`Pre.fromPrefixes`.** `Pre.search` is the prefilter's `find`, the leftmost-first occurrence of a
-    needle (`Choice.find_exact`, with `TwoWayAgrees` as its `hTW` and `Input.Valid`'s bound as its `hsz`).
+    needle (`Choice.find_exact`, with `htw.hTW kind needles c hc` as its `hTW` and `Input.Valid`'s bound as its `hsz`).
     An occurrence is a match (`prefixes_exact`). Every match starts with a needle (`prefixes_sound`), so
     no match starts before it.
   - **`Pre.fromAlternationLiterals`.** `Pre.fromAlternationLiterals_find` gives the leftmost-first
@@ -27598,7 +27607,7 @@ index 3f1d6d2..274a274 100644
     - `DFA.trySearchFwd_spec`'s `hapre` (A-50, PR-53 option A) comes from the Core's construction (`Strategy.lean` line 436: no prefilter when `info.isAlwaysAnchoredStart`, that is, every HIR's prefix look set has `Start`) and the link "the forward NFA is always anchored (`startAnchored = startUnanchored`) only if every HIR's prefix look set has `Start`": `compileStarts_spec`'s unanchored-start disjunct says that when the unanchored start is no union the compiler added no prefix and every match starts at the haystack's start (`props_sound`, P20.3), but a lemma from the builder's two starts to the NFA's `startAnchored`/`startUnanchored` (through `build_spec`) is needed and not proved.
     - `compile_size`'s `hwf` is this task's `hwf`, and its `hrevc` (`comp.config.getReverse = false`), like `DFA.trySearchFwd_spec`'s `hwfh` and `hrevc` (A-49, PR-47 option B), is the `Core` configuration's: `Core` builds a forward NFA.
     - `PikeVM.search_spec`'s `hsz` (`nfa.states.size ≤ StateID.LIMIT`) is P20.17d's `compile_size`. Its `hmono` (A-48, PR-39 option X: for
-      `hay.size < USize.size`) is discharged by `Choice.find_start_ge` above: `htw : TwoWayAgrees` gives its `hTW`, and `Core`'s `pre` is
+      `hay.size < USize.size`) is discharged by `Choice.find_start_ge` above: `htw : TwoWayAgrees` gives its `hTW` by `TwoWayAgrees.hTW`, and `Core`'s `pre` is
       `Prefilter.new`, whose `find` is the choice's (`Pre.fromAlternationLiterals`'s prefilter is a `Choice.new` too). The `hsz` of
       `find_start_ge` is the bound of `search_spec`'s conjuncts 2 and 3 and of `CacheOf`'s constructors.
     - `PrefilterSkips` for `Core`'s prefilter comes from `prefixes_sound` and `Choice.find_sound_skip`.
@@ -27607,8 +27616,8 @@ index 3f1d6d2..274a274 100644
     proved here (`searchWith`, `searchSlotsWith`) only have to keep `Inv`. The reverse lazy DFA's cache is
     a separate field (`Hybrid.Regex.Cache.reverse`), so its search cannot break the forward one's.
 - **Run first**: `regex-spec` checks `Regex.searchHalfWith_spec`, `Regex.isMatchWith_spec` and
-  `Regex.CacheOf`.
-- Done when: both theorems and `Choice.find_start_ge` compile, with axiom guards (the two theorems with their `primary-spec` docstrings); the four commands pass.
+  `Regex.CacheOf`. The two tested checks behind `TwoWayAgrees` are `automata-prefilter/contracts/memmem/two-way` (`Finder.find` against `findNaive` for the finders `Choice.new` builds, every `start` and `stop`: 94,648 comparisons, 0 mismatches) and suite `memchr` (`generated`: `(Finder.new needle).find` against `findNaive`).
+- Done when: both theorems, `TwoWayAgrees.hTW` and `Choice.find_start_ge` compile, with axiom guards (the two theorems with their `primary-spec` docstrings); the four commands pass. The three Phase 13 theorems `Choice.find_memmem_exact`, `Choice.find_exact` and `Choice.find_sound_skip` were edited in session 439 (A-58: the bound on their local `hTW`, and `hsz` on the first), so this task does not edit them; their axiom guards in `Prefilter.lean` still hold, and stay so.
 - Session 324: `CacheOf`'s four search constructors take `hno` (A-47, PR-37 option A). Q-54 (PR-39) may add a size hypothesis to the same constructors.
 - Session 352: `CacheOf`'s four search constructors take `hsz` (A-48, PR-39 option X); `Choice.find_start_ge` printed.
 - Session 363: P20.19 supplies `compile_size`'s `hwf`/`hrevc` and `DFA.trySearchFwd_spec`'s `hwfh`/`hrevc` (A-49, PR-47 option B); the statements are unchanged.
@@ -27616,7 +27625,7 @@ index 3f1d6d2..274a274 100644
 ### P20.20 `[ ]` The matcher: `buildMany_built`, `findCandidateLineWindow_spec`, `shortestMatchAt_spec`
 
 - Revise the candidate branch and cache history, and use P20.19’s repaired agreement premise. See [Phase 20 review findings](#phase-20-review-findings-2026-11-30).
-- Session 437: waits Q-73 (PR-61): the `.candidate i` branch gets `pos ≤ i ∧ i ≤ hay.size ∧`, and each of `RegexMatcher.CacheOf`'s five search constructors gets `(hsz : hay.size < USize.size)`, with the bridge lemma `RegexMatcher.CacheOf.bridge` printed (proved in scratch). The block below is not final; it also waits Q-72 through P20.19.
+- Session 439: Q-72 and Q-73 answered by A-58 (PR-60, PR-61, option A): the `.candidate i` branch has `pos ≤ i ∧ i ≤ hay.size ∧`, each of `RegexMatcher.CacheOf`'s five search constructors takes `(hsz : hay.size < USize.size)`, `RegexMatcher.CacheOf.bridge` is printed after the inductive (it was proved in scratch, `.lake/p20/R20/BridgeR20.lean`), and the statements that take `htw` take P20.19's repaired `TwoWayAgrees`; this task no longer waits.
 - Depends on: P20.5, P20.9, P20.12, P20.19.
 - **Statements**, in a new module `LeangrepProofs/GrepRegex/Matcher.lean`:
   ```lean
@@ -27644,16 +27653,22 @@ index 3f1d6d2..274a274 100644
   /-- The caches the matcher's own searches make and leave (`Matcher` methods only). -/
   inductive RegexMatcher.CacheOf (m : RegexMatcher) : RegexCache → Prop
     | create : RegexMatcher.CacheOf m (Matcher.newCache m)
-    | findAt (hay : ByteArray) (pos : Nat) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
+    | findAt (hay : ByteArray) (pos : Nat) (hsz : hay.size < USize.size) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
         RegexMatcher.CacheOf m (Matcher.findAt m hay pos c).1
-    | shortestMatchAt (hay : ByteArray) (pos : Nat) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
+    | shortestMatchAt (hay : ByteArray) (pos : Nat) (hsz : hay.size < USize.size) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
         RegexMatcher.CacheOf m (Matcher.shortestMatchAt m hay pos c).1
-    | capturesAt (hay : ByteArray) (pos : Nat) (caps : RegexCaptures) (c : RegexCache)
+    | capturesAt (hay : ByteArray) (pos : Nat) (hsz : hay.size < USize.size) (caps : RegexCaptures) (c : RegexCache)
         (h : RegexMatcher.CacheOf m c) : RegexMatcher.CacheOf m (Matcher.capturesAt m hay pos caps c).1
-    | findWindow (hay : ByteArray) (start : Nat) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
+    | findWindow (hay : ByteArray) (start : Nat) (hsz : hay.size < USize.size) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
         RegexMatcher.CacheOf m (Matcher.findWindow m hay start c).1
-    | findCandidateLineWindow (hay : ByteArray) (start : Nat) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
+    | findCandidateLineWindow (hay : ByteArray) (start : Nat) (hsz : hay.size < USize.size) (c : RegexCache)
+          (h : RegexMatcher.CacheOf m c) :
         RegexMatcher.CacheOf m (Matcher.findCandidateLineWindow m hay start c).1
+  /-- The history of a matcher's cache is a history of each regex's cache (PR-61): the main regex's, and the fast line regex's when
+  the matcher has one. -/
+  theorem RegexMatcher.CacheOf.bridge (m : RegexMatcher) (c : RegexCache) (h : m.CacheOf c) :
+      Meta.Regex.CacheOf m.regex c.regex ∧
+      ∀ re, m.fastLineRegex = some re → ∃ fc, c.fastLine = some fc ∧ Meta.Regex.CacheOf re fc := by sorry
   /-- `hir` matches `[s, e)` of `hay` read from `pos` on (the window `hay[pos..]`). -/
   def WindowMatch (hir : Hir) (hay : ByteArray) (pos s e : Nat) : Prop :=
     pos ≤ s ∧ e ≤ hay.size ∧ Matches ({} : LookMatcher) hay pos hir s e
@@ -27666,7 +27681,8 @@ index 3f1d6d2..274a274 100644
       match (Matcher.findCandidateLineWindow m hay pos c).2 with
       | .ok none => ∀ s e, ¬ WindowMatch hir hay pos s e
       | .ok (some (.confirmed i)) => ∃ s, WindowMatch hir hay pos s i ∧ ∀ s' e', WindowMatch hir hay pos s' e' → s ≤ s'
-      | .ok (some (.candidate i)) => ∀ s e, WindowMatch hir hay pos s e → s < i → ∀ j, s ≤ j → j < i → hay[j]! ≠ b
+      | .ok (some (.candidate i)) => pos ≤ i ∧ i ≤ hay.size ∧
+          ∀ s e, WindowMatch hir hay pos s e → s < i → ∀ j, s ≤ j → j < i → hay[j]! ≠ b
       | .error _ => False := by sorry
   /-- primary-spec (closing): `shortestMatchAt`, which `isMatch` and `shortestMatch` call on a line, meets the HIR's specification. -/
   theorem RegexMatcher.shortestMatchAt_spec (m : RegexMatcher) (hir : Hir) (hb : m.Built hir)
@@ -27693,11 +27709,12 @@ index 3f1d6d2..274a274 100644
       (P20.19 on the literals' alternation). Every match contains an occurrence at some `k ≥ k0`.
     - A match that starts before `i` therefore runs from its start to `k0` inside itself, which has no
       byte `b`, then through the literal, which has none either.
+    - `pos ≤ i ∧ i ≤ hay.size` (A-58, PR-61) comes from P20.19's `HalfSpec` on the half search that gave `i`, with or without a fast regex: its `some` case has `InputMatch` (the bounds `input.start ≤ s` and `hm.offset ≤ input.end`, here `pos` and `hay.size`) and `Matches.le` gives `s ≤ hm.offset`.
   - **`shortestMatchAt_spec`.** It is P20.19 on `(Input.new hay).setRange pos`.
-  - **The caches.** `RegexMatcher.CacheOf` gives `Regex.CacheOf` for each of the two `Meta.Cache`s.
+  - **The caches.** `RegexMatcher.CacheOf.bridge` (printed above, proved by induction on the history; each constructor's `hsz` gives the `Regex.CacheOf` constructor's; `hno` is free, every input the matcher builds has `anchored = .no`; the fast cache is `some` whenever the matcher has a fast regex) gives `Regex.CacheOf` for each of the two `Meta.Cache`s.
 - **Run first**: `regex-spec` checks `buildMany_built/lineTerm`, `buildMany_built/nonMatching`,
-  `buildMany_built/innerBytes`, `findCandidateLineWindow_spec` and `shortestMatchAt_spec`.
-- Done when: the three theorems compile, with axiom guards and `primary-spec` docstrings; the four commands
+  `buildMany_built/innerBytes`, `findCandidateLineWindow_spec` (and its negative control `findCandidateLineWindow_spec/control`: the offset `0` is rejected at every window with `pos > 0`, session 439) and `shortestMatchAt_spec`.
+- Done when: the three theorems and `RegexMatcher.CacheOf.bridge` compile, with axiom guards (the three theorems with their `primary-spec` docstrings); the four commands
   pass.
 
 ### P20.21 `[ ]` The phase's close

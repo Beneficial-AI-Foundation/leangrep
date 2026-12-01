@@ -522,6 +522,12 @@ def eqbTests (tests : Array RegexTest) : TestM Unit := do
       pool := pool ++ subs.toArray.extract 0 3
   report "Hir.eqb" eqb 1400000
 
+/-- The `.candidate i` branch of `findCandidateLineWindow_spec` (PLAN.md P20.20; PR-61, A-58): the offset is inside the window
+(`pos ≤ i ∧ i ≤ hay.size`), and no match that starts before it has the line terminator between its start and `i`. The bound is
+outside `ms.all`, so a window with no match is checked too. -/
+def candidateOk (hay : ByteArray) (pos i : Nat) (ms : Array (Nat × Nat)) : Bool :=
+  pos ≤ i && i ≤ hay.size && ms.all fun (s, _) => !(s < i) || (List.range (i - s)).all fun j => hay[s + j]! != 10
+
 /-- The matcher (`RegexMatcherBuilder.buildMany_built`, `findCandidateLineWindow_spec`,
 `shortestMatchAt_spec`) on 3,000 random patterns, haystacks with a line terminator, `-w`, `-x` and
 smart case, one cache threaded through every call (`RegexMatcher.CacheOf`). -/
@@ -530,6 +536,7 @@ def matcherTests : TestM Unit := do
   let mut nonMatching : Tally := {}
   let mut innerBytes : Tally := {}
   let mut candidate : Tally := {}
+  let mut candidateControl : Tally := {}
   let mut shortest : Tally := {}
   let mut st := 777
   for _ in [0:3000] do
@@ -570,9 +577,13 @@ def matcherTests : TestM Unit := do
         let ok := match r with
           | .ok none => ms.isEmpty
           | .ok (some (.confirmed i)) => ms.any fun (s, e) => s == s0 && e == i
-          | .ok (some (.candidate i)) => ms.all fun (s, _) => !(s < i) || (List.range (i - s)).all fun j => hay[s + j]! != 10
+          | .ok (some (.candidate i)) => candidateOk hay pos i ms
           | .error _ => false
         candidate := candidate.add ok s!"{repr pat} pos={pos}"
+        -- negative control (PR-61): a matcher that always answered `.candidate 0` must not pass the oracle at a window that
+        -- starts after the haystack's start (`s < 0` is never true, so only the bound can refuse it)
+        if pos > 0 then
+          candidateControl := candidateControl.add (!candidateOk hay pos 0 ms) s!"{repr pat} pos={pos}"
       let (cache', r) := Matcher.shortestMatchAt m hay pos cache
       cache := cache'
       let ms0 := all0.filter fun (s, _) => pos ≤ s
@@ -588,6 +599,7 @@ def matcherTests : TestM Unit := do
   report "buildMany_built/nonMatching" nonMatching 2550
   report "buildMany_built/innerBytes" innerBytes 180
   report "findCandidateLineWindow_spec" candidate 22000
+  report "findCandidateLineWindow_spec/control" candidateControl 20400
   report "shortestMatchAt_spec" shortest 36100
 
 /-! ### P20.13b to P20.13r: the compiler's fragments, the UTF-8 compiler, the literal trie, `Builder.build`

@@ -30,8 +30,10 @@ by `RabinKarp.new`). `find` is `findAtSkip` (when the skip table exists) or `fin
 both `findAt`, and `findAt_spec` (P13.4) is `IsLeftmostFirst`, whose six fields are the six conjuncts. No `hsz`.
 
 P13.25 adds `Choice.find_memmem_exact` for `.memmem finder` (one needle of two or more bytes, Two-Way behind the
-packed-pair prefilter). Two-Way is not proved: the theorem takes `hTW`, `finder.find = findNaive` for every haystack and
-range (run by the suite: 94,648 comparisons, 0 mismatches), and proves everything else: `findNaive_eq_some_iff` (the
+packed-pair prefilter). Two-Way is not proved: the theorem takes `hTW`, `finder.find = findNaive` for every haystack of
+fewer than `USize.size` bytes and every range (bounded since session 439, A-58, PR-60: `memchr` reads `stop.toUSize`, so an
+unbounded `hTW` cannot hold; the theorem also takes `hsz` for the haystack it searches) (run by the suite: 94,648
+comparisons, 0 mismatches), and proves everything else: `findNaive_eq_some_iff` (the
 naive search is the leftmost occurrence in the clamped range, from the `rfl` lemmas `go_succ` and `go_zero` and an
 induction on the loop), then the id is 0. No `hsz`.
 
@@ -1196,9 +1198,9 @@ proved (PLAN.md "What the phase does not plan"); the suite `automata-prefilter` 
 theorem Choice.find_memmem_exact (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
     (hc : Prefilter.Choice.new kind needles = some c) (finder : Memchr.memmem.Finder)
     (hb : c = .memmem finder)
-    (hTW : ∀ (h : ByteArray) (start stop : Nat),
+    (hTW : ∀ (h : ByteArray) (start stop : Nat), h.size < USize.size →
       finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop)
-    (hay : ByteArray) (span sp : Span) :
+    (hay : ByteArray) (span sp : Span) (hsz : hay.size < USize.size) :
     c.find hay span = some sp ↔
       ∃ id, id < needles.size ∧ OccursIn needles[id]! hay span sp.start ∧
         sp.end = sp.start + needles[id]!.size ∧
@@ -1208,7 +1210,7 @@ theorem Choice.find_memmem_exact (kind : MatchKind) (needles : Array ByteArray) 
   obtain ⟨hs, hne, hf⟩ := Choice.new_eq_memmem kind needles finder hc
   have hneedle : finder.needle = needles[0]! := by rw [hf]; rfl
   simp only [Prefilter.Choice.find]
-  rw [hTW, hneedle, Option.map_eq_some_iff]
+  rw [hTW _ _ _ hsz, hneedle, Option.map_eq_some_iff]
   have hfind := findNaive_eq_some_iff hay needles[0]! span.start span.end
   constructor
   · rintro ⟨a, ha, rfl⟩
@@ -1374,7 +1376,7 @@ theorem Choice.find_exact (kind : MatchKind) (needles : Array ByteArray) (c : Pr
     (hc : Prefilter.Choice.new kind needles = some c) (hay : ByteArray) (span sp : Span)
     (hsz : hay.size < USize.size)
     (hTW : ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat),
-      finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop) :
+      h.size < USize.size → finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop) :
     c.find hay span = some sp ↔
       ∃ id, id < needles.size ∧ OccursIn needles[id]! hay span sp.start ∧
         sp.end = sp.start + needles[id]!.size ∧
@@ -1386,7 +1388,7 @@ theorem Choice.find_exact (kind : MatchKind) (needles : Array ByteArray) (c : Pr
   | memchr3 b1 b2 b3 =>
     exact Choice.find_memchr3_exact kind needles _ hc b1 b2 b3 rfl hay span sp hsz
   | memmem finder =>
-    exact Choice.find_memmem_exact kind needles _ hc finder rfl (hTW finder rfl) hay span sp
+    exact Choice.find_memmem_exact kind needles _ hc finder rfl (hTW finder rfl) hay span sp hsz
   | byteSet set => exact Choice.find_byteSet_exact kind needles _ hc set rfl hay span sp
   | rabinKarp rk skip =>
     exact Choice.find_rabinKarp_exact kind needles _ hc rk skip rfl hay span sp
@@ -1407,7 +1409,7 @@ theorem Choice.find_sound_skip (kind : MatchKind) (needles : Array ByteArray) (c
     (hid : id < needles.size) (hocc : OccursIn needles[id]! hay span p)
     (hsz : hay.size < USize.size)
     (hTW : ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat),
-      finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop) :
+      h.size < USize.size → finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop) :
     ∃ sp, c.find hay span = some sp ∧ sp.start ≤ p := by
   obtain ⟨q, hqp, ⟨id1, hid1, hocc1⟩, hminq⟩ := Leangrep.Proofs.exists_least
     (fun q => ∃ id, id < needles.size ∧ OccursIn needles[id]! hay span q) p ⟨id, hid, hocc⟩
