@@ -22757,3 +22757,45 @@ Stubs: none added or removed. Performance notes: one added ("A profile of every 
 **The user's answers, the same session** (DECISIONS.md A-59): Q-74 yes (a round planned from PR-62's items 1 to 6, each step in a planning session of its own), Q-75 "sure" to the recommendation (a `read(2)` in the shim if item 9 is planned; no C line count; SIMD not asked), Q-78 yes (start-up gated on instruction counts). Q-76 and Q-77 "need further explanation": explained, rewritten in DECISIONS.md, still open. Third commit of the session: documents only.
 
 Next: a planning session for the round's first step (PR-62 items 1 and 2: lazy start-up constants, the line count eight bytes a step), which writes its tasks into PLAN.md with exact text. Q-76 is needed before item 3a's theorem can be printed. Q-77 was answered after the explanation (A-60, a fourth commit, documents only): PR-25's "same cache at the stop" may be weakened to "a valid cache" where the design that needs it is measured to be faster; items 1 to 6 do not use it.
+
+## Session 453, continued: 2026-12-01: Phase 21 planned: step 1 in exact text (P21.1 to P21.3), the later steps as briefs
+
+Asked by the user after A-60: "ok so lets plan the performance round properly now" (DECISIONS.md A-61). Started from `9c07e56`. **Changed: `PLAN.md` (Phase 21, before "Needs planning"; a row in the table of phases; a line in "How to use this file" and in the dependencies), `DECISIONS.md` (A-61; PR-62's status), this file. No file under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `scripts/` or `c/`**: the two patches are printed in PLAN.md and applied by P21.1 and P21.2, not by this session. `PORT_MAP.md` unchanged.
+
+**What is planned.** Step 1 of A-59's order, PR-62's items 1 and 2, as Phase 19's tasks were: each task one printed patch.
+- **P21.1**: `Unicode.SimpleCaseFolder.new`, `Ignore.excludesFileRe` and `Dfa.Dense.DFA.alwaysMatch`/`neverMatch` become functions of `Unit` (they were constants, computed before `main` on every run). 6 files, 121 patch lines. Gate: start-up instructions (A-59), and the time schedule for regressions only.
+- **P21.2**: `Lines.countFromWords`, eight bytes a step (`word8`, `zeroBytes`), which `countRange` now calls; `countFrom` stays and is what it is proved equal to (`countFromWords_eq`, in `LeangrepProofs/Searcher/Lines.lean`, guard `[propext, Classical.choice, Quot.sound]`; `countRange_eq`'s statement unchanged, one `rw` more in its proof); the run-first check `lineCountWords`. 3 files, 447 patch lines. Gate: time, targets the six `-n` searches of the tree.
+- **P21.3**: the step's table.
+- **Briefs** (no markers): step 2 (a line without allocation: PR-62 items 3 and 4; waits for Q-76), step 3 (the match iterator), step 4 (the printing sinks), a probe of a word-at-a-time needle scan, system calls per file, and two found here: start-up under `-i`, and the rest of start-up.
+
+**Built and checked in a scratch worktree of `9c07e56`** (`/home/semar/.cache/leangrep-baselines/phase21-plan/`: `wt/`, `P21.1.patch`, `P21.2.patch`, `proof/`, `four/`, `startup.txt`, `estimate/`; evidence, not a dependency):
+- **The proof was written here, not left to the task.** The word step goes to `Nat` as eight byte lanes (`Lanes.L`); `&&&`, `|||`, `^^^` lane by lane through `Nat.testBit`; additions and the complement by `omega`; one byte's flag by `decide` over its 256 values; the multiply that adds the flags by `decide` over the 256 flag patterns (`omega` alone did not close it: Lean's `omega` is not complete for this size); eight unfoldings of `countFrom` against one word step; a strong induction for the loop. No `bv_decide`. What did not work on the way: a `decide` over 256 values needs `maxRecDepth` raised; `(1 : USize) + 1 = 2` is not `rfl`, `decide` or `simp`, and is `grind`; `a &&& b + c` parses as `a &&& (b + c)`.
+- **Two cheaper forms of the line count were measured and dropped**: eight per-byte tests a step with no word arithmetic (2.80 ms the file against the word step's 1.08 and the byte loop's 4.12), and the word step with the lanes added by shifts in place of the multiply (3.13 ms).
+- **The four commands on the tree with both patches** (`four/`, all exits 0): `lake build` 482 jobs; `lake test` 76 summary lines, 733,081 passed, 0 failed, 25,968 skipped (733,080 before: `searcher-lines` 99,853 to 99,854, the floor of `lineCountWords`); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed`; `lint: ok`. Binary with both: `506c0a592a5bd06c`; with P21.1 alone: `aff36ace1899ccee`; before: `e0f1032e37dbbbb7`.
+- **The plan's blocks were run as printed** on a second fresh worktree with this PLAN.md (`dry.sh`): the two scripts extracted and parsed, both patches extracted, `git apply --check` and `git apply` of each, and the nine files they leave are byte for byte the scratch tree's.
+
+**Start-up, by the plan's script as extracted** (`startup.txt`; user-space instructions, ten runs a reading):
+
+| Command | before `e0f1032e` | P21.1 `aff36ace` | both `506c0a59` | rg |
+|---|---:|---:|---:|---:|
+| `--version` | 19,357,542 | 4,323,647 | 4,323,648 | 958,427 |
+| a literal in an empty file | 22,708,385 | 7,676,790 | 7,676,502 | 4,284,883 |
+| the same under `-i` | 27,172,981 | 24,405,033 | 24,406,178 | 6,730,503 |
+
+So start-up is 22% of what it was, 1.8 times rg's for a search; under `-i` the case-folding table is still decoded (a brief).
+
+**Time, an estimate only** (`estimate/`; six batches A, B1, B2, B2, B1, A of the 54 cases, five runs a batch, 1-minute loads 2.9 to 5.1; `mean-table.py` on the pooled ten samples; every row `ok`, every exit 0):
+
+| Comparison | geometric mean, after ÷ before (54; first 47) | after ÷ rg (54; first 47) | eligible regressions | eligible gains on its cases |
+|---|---|---|---|---|
+| P21.1 against before | 0.981; 0.983 | 3.10; 2.87 | none | none eligible (`start_literal` 7.89 to 7.32 ms, `one_literal` 11.4 to 9.8, `tree_files` 18.7 to 17.3, `one_miss` 10.8 to 10.1) |
+| P21.2 against P21.1 | 0.963; 0.960 | 2.98; 2.74 | none | `tree_literal` -9.0%, `tree_literal_pipe` -10.9%, `tree_word` -9.3%, `tree_alternates` -8.2% (`tree_literal_casei` -6.8%, `tree_re_literal_suffix` -6.6%; under the floor `one_dense` 28.9 to 25.6 ms) |
+| both against before | 0.944; 0.943 | 3.00; 2.77 | none | `tree_literal` 42.9 to 37.6 ms (-12.2%), `tree_type` -12.2% |
+
+Two things the estimate says and the plan records. P21.1's gain in time (0.6 to 1.7 ms a run) is smaller than its gain in instructions (15 M): the rest of start-up is not user-space instructions (a brief). P21.2's gain on its targets (3.6 to 4.5 ms) is near rule 4's bar, and at this load cases neither patch reaches moved by 8 to 10% (`walk_ignore_rules`, `compile_words_10k`, `one_needles_dense`): the tasks' own schedules, on a quiet machine, decide.
+
+**Not done, and why.** No gate schedule: the gate script waited for a 1-minute load under 2 and the machine stayed near 4 with other work (it was stopped after 13 minutes; the tasks run their own schedules, which decide). The later steps have no tasks (A-59). Q-76 is still open; step 2's planning session needs it.
+
+Stubs: none added or removed. Performance notes: none added (nothing is on the tree yet; P21.3 adds the step's).
+
+Next: P21.1 (the first `[ ]` task).

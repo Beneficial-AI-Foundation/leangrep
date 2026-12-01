@@ -2611,6 +2611,21 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     not used there. Q-76 (equality or specification for item 3a's read-only entry) is not answered by this.
   - Statuses: Q-77 answered here and off the list. PR-25 "accepted in principle (A-35); obligation (c) may be weakened where it is
     measured to gain (A-60); not planned". Open questions: Q-19, Q-42, Q-43 and Q-76; numbering continues from Q-79.
+- **A-61 (PR-62; A-59; PLAN.md Phase 21; 2026-12-01, the user, session 453, after A-60).** The user: "ok so lets plan the performance
+  round properly now."
+  - **What the session did with it.** It wrote PLAN.md "Phase 21: performance, round three": the rules, the first step in exact
+    text (P21.1, P21.2, P21.3), and the later steps as briefs. The session's reading (its own, from A-59's "each step is planned in a
+    session of its own, with exact text, before any implementation", which this answer does not withdraw): "properly" means the
+    step that can be planned now is planned to the standard of Phase 19 (each task one printed patch, built, proved, run through
+    the four commands and timed in a scratch worktree before it was printed), and the steps that cannot be yet (step 2 waits for
+    Q-76; steps 3 and 4 have counts and no prototype) get a brief that says what their planning session does first, not tasks
+    written from estimates.
+  - **Decided in the planning, for the user to overrule**: the tasks commit on the branch of the checkout they run in, one commit a
+    task, no worktree of their own (the patches are small and each is undone with `git apply -R`; Phase 19's model, not Phase 18's
+    rule 5). P21.1's gate is A-59's instruction reading with fixed thresholds (below half on two commands, not above on the third),
+    and the time schedule for regressions only. P21.2's targets are the six `-n` searches of the tree.
+  - Statuses: PR-62 "accepted for planning (A-59): items 1 and 2 planned as PLAN.md P21.1 to P21.3 (A-61); items 3 to 6, 8 and 9
+    are briefs of Phase 21; Q-76 open". Open questions: Q-19, Q-42, Q-43 and Q-76; numbering continues from Q-79.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -5563,7 +5578,7 @@ The introduction's list of tested hypotheses: "the haystack bound `hay.size < US
 
 **Until Q-73 is answered** P20.20 waits (it prints both). Found by the user's review; the table, the proved bridge and the checks by session 437.
 
-### PR-62 Where the port still loses to rg, by unit cost, and what would close it: a profile of every cost class, three prototypes, eleven candidates (2026-12-01, session 453, status: accepted for planning, A-59: items 1 to 6 and item 8's probe, none planned yet; Q-77 answered, A-60; Q-76 open)
+### PR-62 Where the port still loses to rg, by unit cost, and what would close it: a profile of every cost class, three prototypes, eleven candidates (2026-12-01, session 453, status: accepted for planning, A-59: items 1 and 2 planned as PLAN.md P21.1 to P21.3, A-61; items 3 to 6, 8 and 9 are briefs of Phase 21; Q-77 answered, A-60; Q-76 open)
 
 Asked by the user: "profile and evaluate the execution of leangrep. The goal is to find ways to optimize the code to at least ripgrep's
 performance, if not better for a single thread at least. If possible, take advantage of the proven theorems". A measurement session, as

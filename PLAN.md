@@ -24,7 +24,8 @@ Contents: [how to use](#how-to-use-this-file) · [survey](#survey) ·
   File order is the order of work, not of phase numbers: Phases 14 to 16 (session 80) stand
   before Phase 11, P11.4b stands inside Phase 15, after the task that unblocks it, and Phase
   17 (session 149) stands after Phase 12. Phase 18 (session 220) stands after them, then Phase 19
-  (session 257, A-41), and Phase 20 (session 272, A-45) last. Each of Phase 18's steps
+  (session 257, A-41), Phase 20 (session 272, A-45), and Phase 21 (session 453, A-59) last: its step 1 is P21.1 to
+  P21.3, and its later steps are briefs until each has had its planning session. Each of Phase 18's steps
   was planned by the user in a session of its own before it was built (A-29). P18.2
   was planned in session 221 (A-30) as P18.2a to P18.2e, P18.3 in session 222 (A-31) as
   P18.3a to P18.3c, P18.4 in session 223 (A-32) as P18.4a and P18.4b, P18.5 in session 237
@@ -152,6 +153,7 @@ is about what the pool does), `lazy.rs`.
 | 18 | Performance, round two (A-29, PR-20; planned in session 220): each fast path proved equal to the code it replaces. P18.1 adds seven bench cases (dense matches, `-F -f` word lists searched) and records the 54-case baseline. P18.2, the sink and printer path, was planned in session 221 (A-30) as P18.2a to P18.2e: attributes that inline one line's path, the search compiled once for each printer's sink, `trimLineTerminator` without its copy, then the table and the merge. P18.3, the search entry, was planned in session 222 (A-31) as P18.3a to P18.3c: attributes that inline the lazy DFA's entry, the fast path's loop as a recursion proved equal to the `for` loop, then the table, the merge and rule 7. P18.4, two needle items, was planned in session 223 (A-32) as P18.4a and P18.4b: `verify` as a loop over machine words proved equal to its first form, then the table and the merge; the brief's second item, no Rabin-Karp prefilter above 64 needles, was measured and is not planned (Q-34). Session 235 (A-35) added P18.1b (the timing protocol: nine runs, medians, a RAM disk) and P18.4c (P18.4a timed again under it). P18.5, regex compile, was planned in session 237 (A-36) as P18.5a to P18.5c: `ByteSet` as four machine words, each operation proved to be the one it was on the 256-bit number; the UTF-8 sequences of a range in one loop, proved equal to `toArray`; then the table and the merge. P18.6, a port of Aho-Corasick, was planned in session 242 (A-37) as P18.6a to P18.6j: the noncontiguous NFA and the DFA, not used; a specification of a leftmost-first automaton and the search proved from it; five proof tasks that the two automata meet it; shared checked construction; the prefilter of more than 64 needles and the strategy from 3,000 literals switched to it; then the table and the merge. Each step is built on its own branch and merged only if it makes a target case faster | 27 tasks | not estimated |
 | 19 | Totality (A-41; planned in session 257): every `partial def` that can be total is made total, 78 of 83, in 13 tasks of whole files, each one printed patch; the five that read unbounded input stay, and `scripts/partial-allowed.txt`, which lint checks, lists them. P19.14 times the phase | 14 | 14 (done: sessions 258 to 271) |
 | 20 | The regex engine proved correct, tier A (A-45, PR-29; planned in session 272): what decides which lines rg prints, against one specification, the HIR's semantics over bytes (`Hir.Matches`, with a runnable form run by suite `regex-spec`). Seventeen primary theorems, each marked `primary-spec` in its docstring: the spec's runnable form, the HIR's properties and `isImpossible` (A5), `nonMatchingBytes`, the strip and the configured HIR (A3), the prefix and inner literals (A4), the compiler (A1), the PikeVM (A2), the forward lazy DFA (A6), the meta regex's half search and `isMatch`, and the matcher's candidate-line search and `shortestMatchAt`. Two port changes, each waiting for the user (Q-45: `Hir.eqb`; Q-46: the PikeVM's half search). Three opening tasks write the intermediate statements of the compiler, the PikeVM and the lazy DFA. Tier B is NP-7 | 21, and the tasks P20.13, P20.15 and P20.17 write | not estimated |
+| 21 | Performance, round three (A-59, A-60, PR-62; planned in session 453): the costs of a run, a line and a match. Step 1 is planned: three constants computed before `main` become functions (P21.1, gated on start-up instructions), the line count of `-n` eight bytes a step, proved equal to the byte loop (P21.2), the step's table (P21.3); each a printed patch. Steps 2 to 4 (a line without allocation, the match iterator, the printing sinks) and two probes are briefs, each planned in a session of its own; step 2 waits for Q-76 | 3, and briefs | 3, then a planning session a step |
 | later | **Needs planning** (A-43, session 256 continued): six things ripgrep has that the port lacks (the one-pass DFA and the bounded backtracker; SIMD searchers; the reverse strategies of `meta`; Aho-Corasick's contiguous NFA and prefilters; threads and memory maps; and, since A-44, a dense DFA in `meta` that is fast), as briefs NP-1 to NP-6 at the end of this file; and, since A-45, tier B of the regex engine's proof (NP-7). No task: each needs a planning session first | - | - |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
@@ -199,6 +201,9 @@ not planned (its "Depends on" says so), so the next task is P19.1.
 Phase 20 (session 272, A-45) needs the phases before it only for their code; its own section, "Order and dependencies", gives
 the order inside it. P20.1 is first. P20.6 (and P20.7 to P20.9) wait for the user's answer to Q-45, P20.15 (and P20.16, P20.19)
 for Q-46; the tasks that need neither answer run meanwhile. P18.3b stays as A-42 left it, so after P19.14 the next task is P20.1.
+Phase 21 (session 453, A-59) needs the phases before it only for their code: P21.1, P21.2 and P21.3 in file order (P21.2 needs P21.1
+done or recorded as undone; their patches touch different files). Its briefs are not tasks: step 2 needs the user's answer to Q-76
+and a planning session, steps 3 and 4 a planning session each.
 
 ---
 
@@ -28389,6 +28394,959 @@ index 3f1d6d2..274a274 100644
 - Done when: the five steps are done, and the four commands pass.
 - Session 452: the review's four oracle findings repaired (`Tests/RegexSpec.lean`: `halfOk` and the two `matcherTests` folds through `minStart`; `final_flag` through `flagOk` on every representative of the byte's class, with competing patterns (`loopCompeting`); `nextState_dead` through `sameCache` of every field of the cache; each name with its floor and `reportAll`; `regex-spec` 203 to 207 checks, the four `regex-spec/oracle/*` unit checks, each with its negative control).
 - Session 452: done (Part 2: the five steps: 17 `primary-spec` markers, each guard `[propext, Classical.choice, Quot.sound]`; a header line added to `LiteralTrie.lean`, the "none" lines of `Bytes.lean` and `HirBytesCtor.lean` reworded; "What the phase does not prove" gained "What the phase found"; PROGRESS.md session 452).
+
+## Phase 21: performance, round three: the costs of a run, a line and a match
+
+Planned in session 453 from the user's request, "lets plan the performance round properly now", after a profile of
+every cost class (DECISIONS.md PR-62) and the user's answers to its questions (A-59, A-60). PR-62 has the
+measurements, the prototypes and the eleven candidates; PROGRESS.md "Session 453" has the tables. This section is what
+binds a session.
+
+**Why.** The port is 3.17 times rg on the geometric mean of the 54 cases, and no case is at rg. PR-62 split the gap by
+unit cost: start-up (4 ms against 1, on every run), a matching line (560 ns and 36 allocations against 33 ns), a printed
+line, an iterated match, the line count of `-n`, a file of a tree search. Where the port has rg's algorithm it has rg's
+speed for a byte; what it pays is allocation on the paths that run once a line or once a match, and work done before
+`main`. The round takes those costs in the order A-59 fixed.
+
+**The steps** (A-59: each step is planned in a session of its own, with exact text, before it is built; items are
+PR-62's):
+
+| Step | PR-62 items | State |
+|---|---|---|
+| 1 | 1 (start-up constants) and 2 (the line count eight bytes a step) | **planned here: P21.1, P21.2, P21.3** |
+| 2 | 3 and 4: an entry into the matcher that allocates nothing, and the searcher's round without the monad's cells | a brief below; **Q-76 first** |
+| 3 | 5: the match iterator | a brief below |
+| 4 | 6: the printing sinks | a brief below |
+| beside them | 8: a probe of a word-at-a-time scan for small needle sets; 9: system calls per file | briefs below |
+
+**The tasks a session may take from this phase are P21.1, P21.2 and P21.3**, in that order. A session that finds
+them `[x]` stops and reports that the next step needs its planning session. It does not plan a step and does not build
+from a brief.
+
+**What was checked in session 453, on a scratch worktree of `9c07e56`** (evidence, not a dependency:
+`/home/semar/.cache/leangrep-baselines/phase21-plan/`):
+
+- Both patches printed below were applied, built and linted there; then they were extracted **from this file** with the
+  commands each task prints and applied to a fresh worktree, and gave the same files.
+- On the tree with both: `lake build` (482 jobs; the proof library with `countFromWords_eq` and its axiom guard
+  included); `lake test` 76 summary lines, 733,081 passed, 0 failed, 25,968 skipped (the tree before:
+  76 lines, 733,080 passed, 25,968 skipped; the difference is P21.2's suite line, `searcher-lines` 99,853 to 99,854); `difftest-selftest: 26
+  passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`.
+- The start-up reading and one timing schedule for each task: the numbers are in each task's "Measured" line, and they
+  are the planning session's, not the task's gate.
+
+### Rules for every task of this phase
+
+1. **Phase 18's rules 1 to 4 and 9 stand** ("Rules for every step of this phase" under Phase 18): no fast path without
+   a proof; Phase 13's rules for every theorem and port change; the exact binaries measured; a gain required. Rule 9
+   ("no new C and no SIMD") stands as A-59 amended it: a `read(2)` in the shim may be planned with PR-62's item 9, and
+   nothing else.
+2. **The change is the task's patch, applied as printed**, as Phase 19's rule 1 says: extract it with the command the
+   task prints, check it with `git apply --check`, apply it, and edit nothing else but PLAN.md's marker and
+   PROGRESS.md. **If `git apply --check` fails, stop**: write which file and hunk failed, leave the task `[ ]`, end
+   the session.
+3. **The counts.** The four commands of CLAUDE.md "Build and test" give the counts of the tree before the task, except
+   where the task says which line moves and by how much. A count that moves otherwise means not done: find out why, or
+   undo the patch (`git apply -R` with the same file) and record it.
+4. **The gate of a task is what its "Gate" line says**, one of two readings:
+   - **Time** (Phase 18 "Paired timing and safe task rollback", A-35): one schedule A, B, B, A of the gate script,
+     both suites, nine runs a batch; A is the binary before the patch, B after. No eligible regression (rule 3 of
+     Phase 18) and an eligible gain on a named target (rule 4 of Phase 18). "One confirmation schedule" and "No
+     discretionary discards" apply.
+   - **Start-up instructions** (A-59, the answer to Q-78): the script below prints, for each binary, the user-space
+     instructions of three commands, ten runs each. The task names which of the three must fall and by how much.
+     A start-up task also runs the time schedule, for the regression check only (no gain to show: its cases are
+     under the 30 ms floor of A-34).
+5. **A regression or a missing gain means not done**: undo the patch (`git apply -R`), mark the task `[~]`, and write
+   the table and the case in PROGRESS.md and as a proposal in DECISIONS.md part 3. The two patches of this step touch
+   different files, so P21.2 can be built whether or not P21.1 was kept; P21.3 records which were.
+6. **A wait over the cap** of the gate script (`overcap.log`: the load never fell under 2 in 45 minutes) is not a
+   failure of the patch: leave the task `[~]` with its patch applied and its other lines recorded, say "not timed:
+   load" in PROGRESS.md, and run the schedule first thing in the next session. The task is `[x]` only with its gate.
+7. **One commit for a task**, with its PROGRESS.md entry and the PLAN.md marker, on the branch of the checkout the
+   session runs in. Add the files by name (the paths the patch touches, PLAN.md, PROGRESS.md), never `git add -A`.
+   Do not push. PORT_MAP.md's status column does not change in this step.
+8. **Every command names its directory.** The agent shell starts each call in the checkout's root; a block below is
+   written to be run from there, one line at a time. Nothing in this step needs another worktree.
+
+### The two scripts (rule 4)
+
+Extract both once, copied and not retyped, from the repository root:
+
+```
+mkdir -p .lake/p21
+awk '$0 == "```bash P19-gate" {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p21/gate.sh
+awk '$0 == "```bash P21-startup" {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p21/startup.sh
+chmod +x .lake/p21/gate.sh .lake/p21/startup.sh
+```
+
+The first is Phase 19's gate script, unchanged (its block is under "Phase 19", "The gate script"): `.lake/p21/gate.sh
+OUTDIR` runs one schedule of `OUTDIR/A` and `OUTDIR/B` and writes `OUTDIR/pooled.hist.txt`, `OUTDIR/pooled.ctl.txt`
+and `OUTDIR/DONE`, or `OUTDIR/overcap.log`. The second:
+
+```bash P21-startup
+#!/usr/bin/env bash
+# .lake/p21/startup.sh BIN... : for each binary, the user-space instructions (perf stat, ten runs,
+# the mean) of three commands: `--version` (only start-up), a literal searched in an empty file,
+# and the same under -i (which decodes the case-folding table). One line a reading:
+#   SHA16  COMMAND  COUNT instructions:u
+# perf's own output goes to a file: the binary's stdout must not reach the parser.
+set -u
+empty=$(mktemp); trap 'rm -f "$empty" "$empty.p"' EXIT
+for bin in "$@"; do
+  for args in "--version" "-j1 --no-mmap Utf8Sequences $empty" "-j1 --no-mmap -i Utf8Sequences $empty"; do
+    # shellcheck disable=SC2086
+    perf stat -x, -r 10 -e instructions:u -o "$empty.p" env -i PATH=/usr/bin:/bin "$bin" $args >/dev/null 2>&1
+    awk -F, -v b="$(sha256sum "$bin" | cut -c1-16)" -v a="${args%% /*}" \
+      '/instructions/ {printf "%s  %-32s %12d instructions:u\n", b, a, $1}' "$empty.p"
+  done
+done
+```
+
+`perf stat` of a program's own user-space instructions needs no privilege here (`/proc/sys/kernel/perf_event_paranoid`
+is 2). The counts repeat to within 0.02% between invocations (session 453, the second command: 22,694,312,
+22,694,838, 22,693,991, 22,709,253 and 22,708,385), so one invocation is the reading.
+
+### The steps of a task (P21.1 and P21.2)
+
+With `T` the task's ID, from the repository root, in this order:
+
+1. On the tree before the patch: `mkdir -p .lake/p21/T && lake build && cp .lake/build/bin/leangrep .lake/p21/T/A`.
+   Extract the two scripts if `.lake/p21/gate.sh` does not exist.
+2. Extract, check and apply the patch (the three commands the task prints).
+3. `lake build && cp .lake/build/bin/leangrep .lake/p21/T/B`, then the four commands (rule 3).
+4. The gate (rule 4): `.lake/p21/startup.sh .lake/p21/T/A .lake/p21/T/B > .lake/p21/T/startup.txt` where the task has
+   that reading; then `.lake/p21/gate.sh .lake/p21/T` in the background, and wait for `.lake/p21/T/DONE` or
+   `.lake/p21/T/overcap.log` (wait on the file, not on the process).
+5. If step 1 was forgotten: `git apply -R .lake/p21/T.patch`, `lake build`, copy the binary to `.lake/p21/T/A`, apply
+   the patch again and go on from step 3.
+
+### P21.1 `[ ]` Start-up: three constants computed before `main` become functions
+
+**Depends on:** nothing of this phase. **Files:** `Leangrep/RegexSyntax/Unicode.lean`,
+`Leangrep/RegexSyntax/Hir/Translate.lean`, `Leangrep/Ignore/Gitignore.lean`,
+`Leangrep/RegexAutomata/Dfa/Determinize.lean`, `Tests/SyntaxUnicode.lean`, `Tests/AutomataDfa.lean`.
+
+**Why.** Lean computes every top-level constant that is not a function when the program starts. Three of the port's
+do real work there, on every run, `--version` included (PR-62 prototype 3: 16.5 M of a run's 19.4 M instructions are
+module initialisers, and these three are two thirds of their allocations):
+
+| Constant | What it computed at start | In Rust |
+|---|---|---|
+| `Unicode.SimpleCaseFolder.new` | forced the thunk `caseFoldingSimple`: the case-folding table decoded from its text | `SimpleCaseFolder::new()`, a function |
+| `Ignore.excludesFileRe` (private) | compiled the regex of `parse_excludes_file` | a lazy static, built at first use |
+| `Dfa.Dense.DFA.alwaysMatch`, `neverMatch` | determinized two NFAs | `always_match()`, `never_match()`, functions |
+
+**What the patch does.** Each becomes a function of `Unit` (`def new (_ : Unit) : SimpleCaseFolder`), and its callers
+pass `()`: two in the port (`Hir.ClassUnicodeRange.caseFoldSimple`, `Translate.caseFoldChar`), one in `Gitignore.lean`,
+five in the two test files. No body changes. Lean still builds each value once: the body does not use the argument, so
+the compiler keeps it as a closed term that is computed at its first use (`lean_obj_once` in the generated C).
+`LeangrepProofs` names none of the three, and builds unchanged. `Hybrid.DFA.alwaysMatch` and `neverMatch` are left as
+they are: building a lazy DFA determinizes nothing, and they did not show in the measurement.
+
+**What it does not reach.** A search under `-i` still decodes the table, because `caseFoldChar` asks the folder
+whenever the flag is set (the third reading below hardly moves). That is a brief ("Start-up under `-i`").
+
+**Measured in session 453** (the scratch tree; `.lake/p21/startup.sh`, ten runs a reading; rg for comparison):
+
+| Command | before | after | rg |
+|---|---:|---:|---:|
+| `--version` | 19,360,450 | 4,328,311 | 958,550 |
+| a literal in an empty file | 22,709,253 | 7,678,236 | 4,283,254 |
+| the same under `-i` | 27,170,975 | 24,403,794 | 6,732,736 |
+
+**Time, an estimate** (session 453: six batches before, P21.1, both, both, P21.1, before, five runs a batch, the 54
+cases, at a 1-minute load of 2.9 to 5.1 with other work on the machine; not a gate schedule): no eligible regression;
+the 54 cases 0.981 of before on the geometric mean; `start_literal` 7.89 to 7.32 ms, `one_literal` 11.4 to 9.8,
+`tree_files` 18.7 to 17.3, `one_miss` 10.8 to 10.1 (medians of ten). **The time gained, 0.6 to 1.7 ms a run, is less
+than the instructions suggest**: what is left of start-up is not user-space instructions (a brief, "The rest of
+start-up").
+
+**Steps.** "The steps of a task", with `T` = `P21.1`. The three commands of step 2:
+
+```
+awk -v id="P21.1" '$0 == "```diff " id {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p21/P21.1.patch
+git apply --check .lake/p21/P21.1.patch
+git apply .lake/p21/P21.1.patch
+```
+
+**Counts (rule 3).** The four commands give the counts of the tree before the task, every line: no check is added or
+removed.
+
+**Gate (rule 4): start-up instructions, and time for regressions only.**
+- In `.lake/p21/P21.1/startup.txt`, B's count is **below half of A's** on the first reading (`--version`) and on the
+  second (a literal in an empty file), and **not above A's** on the third (`-i`).
+- In `.lake/p21/P21.1/pooled.hist.txt` and `pooled.ctl.txt`: `ELIGIBLE REGRESSIONS: none.` No gain is asked of the
+  time schedule.
+
+**Done when:** the patch is applied as printed; the four commands pass with the counts before the task; the gate's two
+lines hold; PROGRESS.md has the six counts of `startup.txt`, both pooled tables' gate readings, the batch start loads
+and the two hashes.
+
+The patch:
+
+```diff P21.1
+diff --git a/Leangrep/Ignore/Gitignore.lean b/Leangrep/Ignore/Gitignore.lean
+index 1548e59..68daaff 100644
+--- a/Leangrep/Ignore/Gitignore.lean
++++ b/Leangrep/Ignore/Gitignore.lean
+@@ -217,8 +217,10 @@ def expandTilde (home : Option String) (path : String) : String :=
+   | some home => path.replace "~" (Bstr.ByteSlice.toStrLossy (Os.encode home))
+ 
+ open RegexAutomata in
+-/-- The regex of `parse_excludes_file`, built once. `none` cannot happen (Rust `unwrap`s). -/
+-private def excludesFileRe : Option Meta.Regex :=
++/-- The regex of `parse_excludes_file`. `none` cannot happen (Rust `unwrap`s). A function, as
++Rust's lazy static is built at its first use: as a constant it was compiled when the program
++started, on every run (PLAN.md P21.1). `parseExcludesFile` runs at most once a run. -/
++private def excludesFileRe (_ : Unit) : Option Meta.Regex :=
+   let syn : SyntaxConfig := { utf8 := false }
+   let config : Config := { utf8Empty := false }
+   (Meta.Regex.builder.«syntax» syn |>.configure config
+@@ -228,7 +230,7 @@ open RegexAutomata in
+ /-- `parse_excludes_file`: git's `core.excludesFile` from a config file's raw contents, with
+ `~` expanded to `home`. A lazy regex, not an INI parser, exactly as in Rust. -/
+ def parseExcludesFile (home : Option String) (data : ByteArray) : Option String := do
+-  let re ← excludesFileRe
++  let re ← excludesFileRe ()
+   let caps := re.captures (Input.new data) re.createCaptures
+   let span ← caps.getGroup 1
+   let candidate ← String.fromUTF8? (data.extract span.start span.end)
+diff --git a/Leangrep/RegexAutomata/Dfa/Determinize.lean b/Leangrep/RegexAutomata/Dfa/Determinize.lean
+index d1b91ae..f8b76dd 100644
+--- a/Leangrep/RegexAutomata/Dfa/Determinize.lean
++++ b/Leangrep/RegexAutomata/Dfa/Determinize.lean
+@@ -273,10 +273,10 @@ def new (pattern : String) : Except BuildError DFA := Builder.new.build pattern
+ def newMany (patterns : Array String) : Except BuildError DFA := Builder.new.buildMany patterns
+ 
+ /-- `always_match`: a DFA that matchMap every position. -/
+-def alwaysMatch : Except BuildError DFA := Builder.new.buildFromNfa NFA.alwaysMatch
++def alwaysMatch (_ : Unit) : Except BuildError DFA := Builder.new.buildFromNfa NFA.alwaysMatch
+ 
+ /-- `never_match`: a DFA that matchMap nothing. -/
+-def neverMatch : Except BuildError DFA := Builder.new.buildFromNfa NFA.neverMatch
++def neverMatch (_ : Unit) : Except BuildError DFA := Builder.new.buildFromNfa NFA.neverMatch
+ 
+ end DFA
+ 
+diff --git a/Leangrep/RegexSyntax/Hir/Translate.lean b/Leangrep/RegexSyntax/Hir/Translate.lean
+index d919e98..85758a0 100644
+--- a/Leangrep/RegexSyntax/Hir/Translate.lean
++++ b/Leangrep/RegexSyntax/Hir/Translate.lean
+@@ -123,7 +123,7 @@ def caseFoldChar (_span : Ast.Span) (c : Char) : M (Option Hir) := do
+   if !f.caseInsensitive? then return none
+   if f.unicode? then
+     -- If case folding won't do anything, then don't bother trying.
+-    if !Unicode.SimpleCaseFolder.new.overlaps c c then return none
++    if !(Unicode.SimpleCaseFolder.new ()).overlaps c c then return none
+     let cls := (ClassUnicode.new #[.new c c]).caseFoldSimple
+     return some (Hir.class (.unicode cls))
+   else
+diff --git a/Leangrep/RegexSyntax/Unicode.lean b/Leangrep/RegexSyntax/Unicode.lean
+index 7323838..c146e15 100644
+--- a/Leangrep/RegexSyntax/Unicode.lean
++++ b/Leangrep/RegexSyntax/Unicode.lean
+@@ -56,7 +56,9 @@ structure SimpleCaseFolder where
+ 
+ namespace SimpleCaseFolder
+ 
+-def new : SimpleCaseFolder := { table := caseFoldingSimple.get }
++/-- A function, as Rust's `new()`: as a constant it decoded the case folding table when the
++program started, on every run (PLAN.md P21.1). -/
++def new (_ : Unit) : SimpleCaseFolder := { table := caseFoldingSimple.get }
+ 
+ /-- Rust's `binary_search_by_key` on the keys: `.ok i` if `c` is the key at `i`, else `.error i`
+ with `i` the index where `c` would be inserted. -/
+@@ -303,7 +305,7 @@ open Unicode
+ of the range, as single-value ranges (Rust's `Interval::case_fold_simple` for this type). -/
+ def Hir.ClassUnicodeRange.caseFoldSimple (self : ClassUnicodeRange)
+     (ranges : Array ClassUnicodeRange) : Array ClassUnicodeRange := Id.run do
+-  let mut folder := SimpleCaseFolder.new
++  let mut folder := SimpleCaseFolder.new ()
+   if !folder.overlaps self.start self.end then return ranges
+   let mut ranges := ranges
+   -- ponytail: asks the folder about every scalar value of the range, as Rust does (about
+diff --git a/Tests/AutomataDfa.lean b/Tests/AutomataDfa.lean
+index e3474a2..a737625 100644
+--- a/Tests/AutomataDfa.lean
++++ b/Tests/AutomataDfa.lean
+@@ -597,9 +597,9 @@ def denseTests : TestM Unit := do
+   let search (d : Except _ Dense.DFA) (hay : String) := match d with
+     | .ok d => searchResult (trySearchFwd d (Input.new hay.toUTF8))
+     | .error e => s!"build error {e}"
+-  checkEq "always_match doc" ([search Dense.DFA.alwaysMatch "", search Dense.DFA.alwaysMatch "foo"])
++  checkEq "always_match doc" ([search (Dense.DFA.alwaysMatch ()) "", search (Dense.DFA.alwaysMatch ()) "foo"])
+     ["match 0 0", "match 0 0"]
+-  checkEq "never_match doc" ([search Dense.DFA.neverMatch "", search Dense.DFA.neverMatch "foo"])
++  checkEq "never_match doc" ([search (Dense.DFA.neverMatch ()) "", search (Dense.DFA.neverMatch ()) "foo"])
+     ["null", "null"]
+   -- `quit_fwd` of `tests/dfa/api.rs` (its first assertion; the second is an overlapping search).
+   let quitX : Leangrep.RegexAutomata.Dfa.Dense.Config :=
+diff --git a/Tests/SyntaxUnicode.lean b/Tests/SyntaxUnicode.lean
+index 20a2194..37bb255 100644
+--- a/Tests/SyntaxUnicode.lean
++++ b/Tests/SyntaxUnicode.lean
+@@ -76,9 +76,9 @@ def manifest : TestM Unit := do
+     ((List.range (cf.size - 1)).all fun i => cf[i]!.1 < cf[i + 1]!.1)
+   check "case_folding_simple: no empty class" (cf.all (!·.2.isEmpty))
+ 
+-def simpleFoldOk (ch : Char) : List Char := (SimpleCaseFolder.new.mapping ch).1.toList
++def simpleFoldOk (ch : Char) : List Char := ((SimpleCaseFolder.new ()).mapping ch).1.toList
+ 
+-def containsCaseMap (s e : Char) : Bool := SimpleCaseFolder.new.overlaps s e
++def containsCaseMap (s e : Char) : Bool := (SimpleCaseFolder.new ()).overlaps s e
+ 
+ def simpleFold : TestM Unit := do
+   checkEq "simple_fold_k 1" (simpleFoldOk 'k') ['K', c 0x212A]
+@@ -98,7 +98,7 @@ def simpleFold : TestM Unit := do
+   -- The folder's fast path (lookups in increasing order) gives what a search of the table
+   -- gives, for every scalar value up to U+1FFFF (every key of the table is below it).
+   let table := UnicodeTables.caseFoldingSimple.get
+-  let mut folder := SimpleCaseFolder.new
++  let mut folder := SimpleCaseFolder.new ()
+   let mut bad : Option Nat := none
+   for cp in [0:0x20000] do
+     if cp.isValidChar && bad.isNone then
+```
+
+### P21.2 `[ ]` The line count of `-n`, eight bytes a step, proved equal to the byte loop
+
+**Depends on:** P21.1 `[x]` or recorded as undone (rule 5; the files are disjoint). **Files:**
+`Leangrep/Searcher/Lines.lean`, `LeangrepProofs/Searcher/Lines.lean`, `Tests/SearcherLines.lean`.
+
+**Why.** `Lines.countRange` counts line terminators for `-n` over every byte the searcher passes: `Lines.countFrom`,
+one read, one compare and one branch a byte, 267 ps a byte. It is 20% of `tree_literal`'s samples, 29% of
+`one_alternate`'s, 24% of `one_surrounding_words`' (PR-62). rg counts with a vector loop.
+
+**What the patch does.**
+- `Leangrep/Searcher/Lines.lean`: three new definitions and two private lemmas for their bounds, and one word
+  changed in `countRange` (it calls `countFromWords` where it called `countFrom`). **`countFrom` stays as it is**: it
+  is what the new loop runs for the last bytes and what it is proved equal to.
+  - `word8 bytes i stop h8 h : UInt64`: the eight bytes from `i`, the byte at `i` lowest, as eight `uget`s joined by
+    `|||` and `<<<`. clang compiles it to one eight-byte load.
+  - `zeroBytes w : UInt64`: how many of `w`'s eight bytes are zero.
+    `y = ((w &&& 0x7f7f7f7f7f7f7f7f) + 0x7f7f7f7f7f7f7f7f) ||| w` has the high bit of a byte clear exactly when the byte
+    is zero; `((~~~y &&& 0x8080808080808080) >>> 7) * 0x0101010101010101 >>> 56` adds the eight flags.
+  - `countFromWords t bytes i stop h acc`: while `i < stop` and `8 ≤ stop - i`, one step is
+    `acc + (zeroBytes (word8 .. ^^^ (t.toUInt64 * 0x0101010101010101))).toUSize` and `i + 8`; then `countFrom` for
+    what is left. Total, by `stop.toNat - i.toNat`.
+- `LeangrepProofs/Searcher/Lines.lean`: a section before `countRange_eq`, and one line in `countRange_eq`'s proof
+  (`rw [countFromWords_eq t bytes _ hle _ _ _ rfl]` after the `unfold`). The statement of `countRange_eq` does not
+  change. The new theorem, with its axiom guard:
+
+  ```lean
+  theorem countFromWords_eq (t : UInt8) (bytes : ByteArray) (stop : USize) (h : stop.toNat ≤ bytes.size) :
+      ∀ (n : Nat) (i acc : USize), stop.toNat - i.toNat = n →
+        Lines.countFromWords t bytes i stop h acc = Lines.countFrom t bytes i stop h acc
+  ```
+
+  How it is proved, for whoever must repair it: the word goes to `Nat` as eight byte lanes
+  (`Lanes.L a0 .. a7 = a0 + 256 * (a1 + 256 * (..))`); `&&&`, `|||` and `^^^` act lane by lane (`and_lane`, `or_lane`,
+  `xor_lane`, each by `Nat.eq_of_testBit_eq` and `Nat.testBit_two_pow_mul_add`); the additions and the complement
+  are linear arithmetic on lanes (`omega`); one byte's flag is decided for its 256 values (`byte_flag`, `decide` with
+  `maxRecDepth` raised) and the multiply for the 256 patterns of eight flags (`sum_L`, eight `rcases` and `decide`:
+  `omega` alone does not close it); `count8` puts them together; `countFrom_eight` unfolds `countFrom` eight times
+  (`i + 1 + 1 = i + 2` by `grind`) and meets it; the loop is a strong induction on `stop.toNat - i.toNat`. No
+  `bv_decide` (Phase 13 rule 5).
+- `Tests/SearcherLines.lean`: `lineCountWords`, the run-first check (Phase 13 rule 3). Haystacks of 0 to 40 bytes made
+  of the values the word step could take for the terminator (`0x8a`, `0x0b`, `0x09`, `0x00`, `0x80`, `0xff`, `0x7f`)
+  and terminators at every residue: `countRange` against a count byte by byte on every range that starts in the
+  first 9 bytes and ends in the last 9, and `countFromWords` against `countFrom`. It reports one check (a floor of
+  10,000 comparisons) and a line for any comparison that fails.
+
+**Measured in session 453.** In a scratch program (`session453-profile/swar/`): the 797,435 terminators of `one.txt`
+(15,593,146 bytes) in 1.06 to 1.13 ms against 4.10 to 4.17 ms for `countFrom`'s loop. Eight per-byte tests a step
+without the word arithmetic: 2.80 ms; the word step with the lanes added by shifts and no multiply: 3.13 ms. So the
+multiply stays.
+
+**Time, an estimate** (the same six batches; P21.1's binary against the binary with both): no eligible regression;
+the 54 cases 0.963 of before on the geometric mean. The targets: `tree_literal` 41.4 to 37.6 ms (-9.0%),
+`tree_literal_pipe` 40.8 to 36.4 (-10.9%), `tree_word` 45.6 to 41.4 (-9.3%), `tree_alternates` 49.4 to 45.3 (-8.2%),
+`tree_literal_casei` 52.4 to 48.8 (-6.8%), `tree_re_literal_suffix` 47.1 to 44.0 (-6.6%). Under the floor, so
+informational: `one_dense` 28.9 to 25.6, `one_literal_word` 14.9 to 12.9, `one_surrounding_words` 26.4 to 24.3,
+`one_alternate` 22.5 to 20.7. **The gain on the targets is 3.6 to 4.5 ms, near rule 4's bar of 8%, and that table had
+cases this patch cannot reach moving by as much** (`walk_ignore_rules` -8.3%, `compile_words_10k` -10.4%: the load).
+The task's own schedule decides; if it shows no eligible target gain, rule 5 applies and the numbers are recorded.
+
+**Steps.** "The steps of a task", with `T` = `P21.2`. Before step 2, the failure to see first: `lake test --
+searcher-lines` prints its summary line; note its count. The three commands of step 2:
+
+```
+awk -v id="P21.2" '$0 == "```diff " id {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p21/P21.2.patch
+git apply --check .lake/p21/P21.2.patch
+git apply .lake/p21/P21.2.patch
+```
+
+**Counts (rule 3).** `lake test`: the same number of summary lines; `searcher-lines` (99,853 before) passes one check more than before (the
+floor of `lineCountWords`), so the total passed is one more; skipped unchanged, 0 failed. `difftest-selftest`,
+`difftest` and `lint` as before. `lake build` builds `LeangrepProofs.Searcher.Lines` with the guard of
+`countFromWords_eq` printing `[propext, Classical.choice, Quot.sound]`.
+
+**Gate (rule 4): time.** Targets, each a search with `-n` over the tree: `tree_literal`, `tree_literal_pipe`,
+`tree_word`, `tree_literal_casei`, `tree_re_literal_suffix`, `tree_alternates`. In `.lake/p21/P21.2/pooled.hist.txt`:
+at least one target among `ELIGIBLE TARGET GAINS`, and `ELIGIBLE REGRESSIONS: none.` in both pooled readings.
+
+**Done when:** the patch is applied as printed; `lake test -- searcher-lines` passes with one check more;
+`/usr/bin/grep -c 'countFromWords_eq' LeangrepProofs/Searcher/Lines.lean` prints at least 3 (the theorem, its guard, its
+use in `countRange_eq`); the four commands pass with the counts above; the gate holds; PROGRESS.md has both pooled
+tables' gate readings, the targets' before and after medians, the batch start loads and the two hashes.
+
+The patch:
+
+```diff P21.2
+diff --git a/Leangrep/Searcher/Lines.lean b/Leangrep/Searcher/Lines.lean
+index 3becbcf..cf9d21c 100644
+--- a/Leangrep/Searcher/Lines.lean
++++ b/Leangrep/Searcher/Lines.lean
+@@ -131,12 +131,72 @@ decreasing_by
+   have := USize.lt_iff_toNat_lt.mp hi
+   omega
+ 
++/-- `i + k` does not wrap when eight bytes are left below `stop` (for `word8`'s reads and for
++`countFromWords`' step). -/
++private theorem toNat_add_of_room (i stop k : USize) (hk : k.toNat ≤ 8)
++    (h8 : i.toNat + 8 ≤ stop.toNat) : (i + k).toNat = i.toNat + k.toNat := by
++  have hsz := stop.toNat_lt_size
++  have := USize.size_eq_two_pow
++  rw [USize.toNat_add]
++  exact Nat.mod_eq_of_lt (by omega)
++
++/-- Eight bytes are left: `8 ≤ stop - i` on machine words, below `stop`, as a fact about `Nat`s. -/
++private theorem room_of_le_sub (i stop : USize) (hi : i < stop) (h8 : 8 ≤ stop - i) :
++    i.toNat + 8 ≤ stop.toNat := by
++  have h2 := USize.lt_iff_toNat_lt.mp hi
++  have h1 := USize.le_iff_toNat_le.mp h8
++  rw [USize.toNat_sub_of_le _ _ (USize.le_iff_toNat_le.mpr (Nat.le_of_lt h2))] at h1
++  have h3 : (8 : USize).toNat = 8 := by simp
++  omega
++
++/-- The eight bytes from `i` as one word, the byte at `i` lowest. The compiled code is one
++eight-byte load (clang joins the eight reads). -/
++@[inline]
++def word8 (bytes : @& ByteArray) (i stop : USize) (h8 : i.toNat + 8 ≤ stop.toNat)
++    (h : stop.toNat ≤ bytes.size) : UInt64 :=
++  (bytes.uget i (by omega)).toUInt64 |||
++  ((bytes.uget (i + 1) (by rw [toNat_add_of_room i stop 1 (by simp) h8]; simp; omega)).toUInt64 <<< 8) |||
++  ((bytes.uget (i + 2) (by rw [toNat_add_of_room i stop 2 (by simp) h8]; simp; omega)).toUInt64 <<< 16) |||
++  ((bytes.uget (i + 3) (by rw [toNat_add_of_room i stop 3 (by simp) h8]; simp; omega)).toUInt64 <<< 24) |||
++  ((bytes.uget (i + 4) (by rw [toNat_add_of_room i stop 4 (by simp) h8]; simp; omega)).toUInt64 <<< 32) |||
++  ((bytes.uget (i + 5) (by rw [toNat_add_of_room i stop 5 (by simp) h8]; simp; omega)).toUInt64 <<< 40) |||
++  ((bytes.uget (i + 6) (by rw [toNat_add_of_room i stop 6 (by simp) h8]; simp; omega)).toUInt64 <<< 48) |||
++  ((bytes.uget (i + 7) (by rw [toNat_add_of_room i stop 7 (by simp) h8]; simp; omega)).toUInt64 <<< 56)
++
++/-- How many of the eight bytes of `w` are zero. Per byte: the low seven bits plus `0x7f`
++carry into the high bit unless they are all zero, and `||| w` sets the high bit when it was set;
++so the high bit of `y` is clear exactly for a zero byte. The multiply adds the eight flags into
++the top byte (at most 8, so nothing carries out of a byte on the way). -/
++@[inline]
++def zeroBytes (w : UInt64) : UInt64 :=
++  let y := ((w &&& 0x7f7f7f7f7f7f7f7f) + 0x7f7f7f7f7f7f7f7f) ||| w
++  ((((~~~y) &&& 0x8080808080808080) >>> 7) * 0x0101010101010101) >>> 56
++
++/-- `countFrom`, eight bytes a step while eight are left, then `countFrom` for the rest
++(PLAN.md P21.2): 4.1 to 1.1 ms on a 15 MB file. Equal to `countFrom`
++(`LeangrepProofs/Searcher/Lines.lean`, `countFromWords_eq`). -/
++def countFromWords (t : UInt8) (bytes : @& ByteArray) (i stop : USize)
++    (h : stop.toNat ≤ bytes.size) (acc : USize) : USize :=
++  if hi : i < stop then
++    if h8 : 8 ≤ stop - i then
++      have hroom : i.toNat + 8 ≤ stop.toNat := room_of_le_sub i stop hi h8
++      let w := word8 bytes i stop hroom h ^^^ (t.toUInt64 * 0x0101010101010101)
++      countFromWords t bytes (i + 8) stop h (acc + (zeroBytes w).toUSize)
++    else countFrom t bytes i stop h acc
++  else acc
++termination_by stop.toNat - i.toNat
++decreasing_by
++  have hroom := room_of_le_sub i stop hi h8
++  have := toNat_add_of_room i stop 8 (by simp) hroom
++  have h3 : (8 : USize).toNat = 8 := by simp
++  omega
++
+ /-- The number of bytes equal to `t` in `bytes[start : stop]` (bounds clamped), without a copy. -/
+ def countRange (bytes : ByteArray) (t : UInt8) (start : Nat := 0) (stop : Nat := bytes.size) : Nat :=
+   let stop := min stop bytes.size
+   let start := min start stop
+   if h : stop.toUSize.toNat ≤ bytes.size then
+-    (countFrom t bytes start.toUSize stop.toUSize h 0).toNat
++    (countFromWords t bytes start.toUSize stop.toUSize h 0).toNat
+   else 0 -- unreachable: a `ByteArray`'s size fits in a `USize`
+ 
+ /-- The number of occurrences of `lineTerm` in `bytes`: now the loop `countRange`. -/
+diff --git a/LeangrepProofs/Searcher/Lines.lean b/LeangrepProofs/Searcher/Lines.lean
+index afe8eec..9e4619c 100644
+--- a/LeangrepProofs/Searcher/Lines.lean
++++ b/LeangrepProofs/Searcher/Lines.lean
+@@ -17,6 +17,7 @@ Main theorems:
+ * `countRange_eq` and `count_eq` (P13.11): `Lines.countRange` and `Lines.count` count the bytes equal
+   to the terminator in the range, by induction on the `USize` loop `Lines.countFrom` (its result is
+   `acc` plus the matches, and does not wrap).
++* `countFromWords_eq` (P21.2): the loop `countRange` runs, eight bytes a step, is `Lines.countFrom`.
+ 
+ The two line theorems go through `memchr_eq_some_iff`, `memchr_eq_none_iff`, `memrchr_eq_some_iff` and
+ `memrchr_eq_none_iff` of `LeangrepProofs/Memchr.lean`.
+@@ -178,6 +179,307 @@ private theorem countFrom_spec (t : UInt8) (bytes : ByteArray) (stop : USize)
+       simp only [e, hb', Bool.false_eq_true, ite_false, Nat.add_zero]
+       omega
+ 
++/-! ### `countFromWords` is `countFrom` (PLAN.md P21.2)
++
++`Lines.countFromWords` reads eight bytes as one word (`word8`) and counts its bytes equal to the
++terminator with `zeroBytes`. The proof moves the word to `Nat` as eight byte lanes (`Lanes.L`): `&&&`,
++`|||` and `^^^` act lane by lane (`and_lane`, `or_lane`, `xor_lane`, by `Nat.testBit`), the additions
++and the complement are linear arithmetic on the lanes (`omega`), one byte's flag is decided for all
++256 values (`byte_flag`), and the multiply that adds the eight flags is decided for the 256 flag
++patterns (`sum_L`). Then eight steps of `countFrom` are one word step (`countFrom_eight`). -/
++
++namespace Lanes
++
++/-- Eight byte lanes as one number, the first lowest. -/
++def L (a0 a1 a2 a3 a4 a5 a6 a7 : Nat) : Nat :=
++  a0 + 256 * (a1 + 256 * (a2 + 256 * (a3 + 256 * (a4 + 256 * (a5 + 256 * (a6 + 256 * a7))))))
++
++theorem lane_testBit (a A i : Nat) (ha : a < 256) :
++    (a + 256 * A).testBit i = if i < 8 then a.testBit i else A.testBit (i - 8) := by
++  have h : a + 256 * A = 2 ^ 8 * A + a := by omega
++  rw [h, Nat.testBit_two_pow_mul_add _ (by omega)]
++
++theorem and_lane (a c A C : Nat) (ha : a < 256) (hc : c < 256) :
++    (a + 256 * A) &&& (c + 256 * C) = (a &&& c) + 256 * (A &&& C) := by
++  apply Nat.eq_of_testBit_eq; intro i
++  rw [Nat.testBit_and, lane_testBit _ _ _ ha, lane_testBit _ _ _ hc,
++    lane_testBit _ _ _ (Nat.lt_of_le_of_lt Nat.and_le_left ha)]
++  split <;> simp [Nat.testBit_and]
++
++theorem or_lane (a c A C : Nat) (ha : a < 256) (hc : c < 256) :
++    (a + 256 * A) ||| (c + 256 * C) = (a ||| c) + 256 * (A ||| C) := by
++  apply Nat.eq_of_testBit_eq; intro i
++  rw [Nat.testBit_or, lane_testBit _ _ _ ha, lane_testBit _ _ _ hc,
++    lane_testBit _ _ _ (Nat.or_lt_two_pow (n := 8) ha hc)]
++  split <;> simp [Nat.testBit_or]
++
++theorem xor_lane (a c A C : Nat) (ha : a < 256) (hc : c < 256) :
++    (a + 256 * A) ^^^ (c + 256 * C) = (a ^^^ c) + 256 * (A ^^^ C) := by
++  apply Nat.eq_of_testBit_eq; intro i
++  rw [Nat.testBit_xor, lane_testBit _ _ _ ha, lane_testBit _ _ _ hc,
++    lane_testBit _ _ _ (Nat.xor_lt_two_pow (n := 8) ha hc)]
++  split <;> simp [Nat.testBit_xor]
++
++set_option maxRecDepth 100000 in
++/-- One byte of `zeroBytes`' flag word: `0x80` for a zero byte, else 0. -/
++theorem byte_flag : ∀ a, a < 256 →
++    (255 - (((a &&& 127) + 127) ||| a)) &&& 128 = if a = 0 then 128 else 0 := by decide
++
++/-- `zeroBytes`' flag word on numbers. -/
++def zl (x : Nat) : Nat :=
++  (2 ^ 64 - 1 - (((x &&& 0x7f7f7f7f7f7f7f7f) + 0x7f7f7f7f7f7f7f7f) ||| x)) &&& 0x8080808080808080
++
++def flag (a : Nat) : Nat := if a = 0 then 1 else 0
++
++theorem L_and (a0 a1 a2 a3 a4 a5 a6 a7 c0 c1 c2 c3 c4 c5 c6 c7 : Nat)
++    (h0 : a0 < 256) (h1 : a1 < 256) (h2 : a2 < 256) (h3 : a3 < 256) (h4 : a4 < 256) (h5 : a5 < 256) (h6 : a6 < 256)
++    (k0 : c0 < 256) (k1 : c1 < 256) (k2 : c2 < 256) (k3 : c3 < 256) (k4 : c4 < 256) (k5 : c5 < 256) (k6 : c6 < 256) :
++    L a0 a1 a2 a3 a4 a5 a6 a7 &&& L c0 c1 c2 c3 c4 c5 c6 c7 =
++      L (a0 &&& c0) (a1 &&& c1) (a2 &&& c2) (a3 &&& c3) (a4 &&& c4) (a5 &&& c5) (a6 &&& c6) (a7 &&& c7) := by
++  unfold L
++  rw [and_lane _ _ _ _ h0 k0, and_lane _ _ _ _ h1 k1, and_lane _ _ _ _ h2 k2, and_lane _ _ _ _ h3 k3,
++    and_lane _ _ _ _ h4 k4, and_lane _ _ _ _ h5 k5, and_lane _ _ _ _ h6 k6]
++
++theorem L_or (a0 a1 a2 a3 a4 a5 a6 a7 c0 c1 c2 c3 c4 c5 c6 c7 : Nat)
++    (h0 : a0 < 256) (h1 : a1 < 256) (h2 : a2 < 256) (h3 : a3 < 256) (h4 : a4 < 256) (h5 : a5 < 256) (h6 : a6 < 256)
++    (k0 : c0 < 256) (k1 : c1 < 256) (k2 : c2 < 256) (k3 : c3 < 256) (k4 : c4 < 256) (k5 : c5 < 256) (k6 : c6 < 256) :
++    L a0 a1 a2 a3 a4 a5 a6 a7 ||| L c0 c1 c2 c3 c4 c5 c6 c7 =
++      L (a0 ||| c0) (a1 ||| c1) (a2 ||| c2) (a3 ||| c3) (a4 ||| c4) (a5 ||| c5) (a6 ||| c6) (a7 ||| c7) := by
++  unfold L
++  rw [or_lane _ _ _ _ h0 k0, or_lane _ _ _ _ h1 k1, or_lane _ _ _ _ h2 k2, or_lane _ _ _ _ h3 k3,
++    or_lane _ _ _ _ h4 k4, or_lane _ _ _ _ h5 k5, or_lane _ _ _ _ h6 k6]
++
++theorem L_xor (a0 a1 a2 a3 a4 a5 a6 a7 c0 c1 c2 c3 c4 c5 c6 c7 : Nat)
++    (h0 : a0 < 256) (h1 : a1 < 256) (h2 : a2 < 256) (h3 : a3 < 256) (h4 : a4 < 256) (h5 : a5 < 256) (h6 : a6 < 256)
++    (k0 : c0 < 256) (k1 : c1 < 256) (k2 : c2 < 256) (k3 : c3 < 256) (k4 : c4 < 256) (k5 : c5 < 256) (k6 : c6 < 256) :
++    L a0 a1 a2 a3 a4 a5 a6 a7 ^^^ L c0 c1 c2 c3 c4 c5 c6 c7 =
++      L (a0 ^^^ c0) (a1 ^^^ c1) (a2 ^^^ c2) (a3 ^^^ c3) (a4 ^^^ c4) (a5 ^^^ c5) (a6 ^^^ c6) (a7 ^^^ c7) := by
++  unfold L
++  rw [xor_lane _ _ _ _ h0 k0, xor_lane _ _ _ _ h1 k1, xor_lane _ _ _ _ h2 k2, xor_lane _ _ _ _ h3 k3,
++    xor_lane _ _ _ _ h4 k4, xor_lane _ _ _ _ h5 k5, xor_lane _ _ _ _ h6 k6]
++
++/-- The low seven bits plus 127 stay in the byte. -/
++theorem low7 (a : Nat) : (a &&& 127) + 127 < 256 := by
++  have : a &&& 127 ≤ 127 := Nat.and_le_right
++  omega
++
++theorem mid_lt (a : Nat) (ha : a < 256) : ((a &&& 127) + 127) ||| a < 256 :=
++  Nat.or_lt_two_pow (n := 8) (low7 a) ha
++
++/-- The flag word of eight lanes: `0x80` in the lane of each zero byte. -/
++theorem zl_L (a0 a1 a2 a3 a4 a5 a6 a7 : Nat)
++    (h0 : a0 < 256) (h1 : a1 < 256) (h2 : a2 < 256) (h3 : a3 < 256) (h4 : a4 < 256) (h5 : a5 < 256) (h6 : a6 < 256)
++    (h7 : a7 < 256) :
++    zl (L a0 a1 a2 a3 a4 a5 a6 a7) =
++      L (128 * flag a0) (128 * flag a1) (128 * flag a2) (128 * flag a3) (128 * flag a4) (128 * flag a5)
++        (128 * flag a6) (128 * flag a7) := by
++  have e7 : (0x7f7f7f7f7f7f7f7f : Nat) = L 127 127 127 127 127 127 127 127 := by decide
++  have e8 : (0x8080808080808080 : Nat) = L 128 128 128 128 128 128 128 128 := by decide
++  unfold zl
++  rw [e7, e8, L_and _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 h5 h6 (by decide) (by decide) (by decide)
++    (by decide) (by decide) (by decide) (by decide)]
++  have s : ∀ u0 u1 u2 u3 u4 u5 u6 u7 : Nat, L u0 u1 u2 u3 u4 u5 u6 u7 + L 127 127 127 127 127 127 127 127 =
++      L (u0 + 127) (u1 + 127) (u2 + 127) (u3 + 127) (u4 + 127) (u5 + 127) (u6 + 127) (u7 + 127) := by
++    intros; unfold L; omega
++  rw [s, L_or _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ (low7 a0) (low7 a1) (low7 a2) (low7 a3) (low7 a4) (low7 a5) (low7 a6)
++    h0 h1 h2 h3 h4 h5 h6]
++  have n : ∀ g0 g1 g2 g3 g4 g5 g6 g7 : Nat, g0 < 256 → g1 < 256 → g2 < 256 → g3 < 256 → g4 < 256 → g5 < 256 →
++      g6 < 256 → g7 < 256 → 2 ^ 64 - 1 - L g0 g1 g2 g3 g4 g5 g6 g7 =
++        L (255 - g0) (255 - g1) (255 - g2) (255 - g3) (255 - g4) (255 - g5) (255 - g6) (255 - g7) := by
++    intros; unfold L; omega
++  rw [n _ _ _ _ _ _ _ _ (mid_lt a0 h0) (mid_lt a1 h1) (mid_lt a2 h2) (mid_lt a3 h3) (mid_lt a4 h4) (mid_lt a5 h5)
++    (mid_lt a6 h6) (mid_lt a7 h7),
++    L_and _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
++      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
++    byte_flag a0 h0, byte_flag a1 h1, byte_flag a2 h2, byte_flag a3 h3, byte_flag a4 h4, byte_flag a5 h5,
++    byte_flag a6 h6, byte_flag a7 h7]
++  simp only [flag]
++  congr 1 <;> split <;> rfl
++
++/-- The multiply adds the eight flags into the top byte. -/
++theorem sum_L (e0 e1 e2 e3 e4 e5 e6 e7 : Nat) (h0 : e0 ≤ 1) (h1 : e1 ≤ 1) (h2 : e2 ≤ 1) (h3 : e3 ≤ 1)
++    (h4 : e4 ≤ 1) (h5 : e5 ≤ 1) (h6 : e6 ≤ 1) (h7 : e7 ≤ 1) :
++    (L (128 * e0) (128 * e1) (128 * e2) (128 * e3) (128 * e4) (128 * e5) (128 * e6) (128 * e7) / 128 *
++      0x0101010101010101 % 2 ^ 64) / 2 ^ 56 = e0 + e1 + e2 + e3 + e4 + e5 + e6 + e7 := by
++  have c0 : e0 = 0 ∨ e0 = 1 := by omega
++  have c1 : e1 = 0 ∨ e1 = 1 := by omega
++  have c2 : e2 = 0 ∨ e2 = 1 := by omega
++  have c3 : e3 = 0 ∨ e3 = 1 := by omega
++  have c4 : e4 = 0 ∨ e4 = 1 := by omega
++  have c5 : e5 = 0 ∨ e5 = 1 := by omega
++  have c6 : e6 = 0 ∨ e6 = 1 := by omega
++  have c7 : e7 = 0 ∨ e7 = 1 := by omega
++  rcases c0 with rfl | rfl <;> rcases c1 with rfl | rfl <;> rcases c2 with rfl | rfl <;>
++    rcases c3 with rfl | rfl <;> rcases c4 with rfl | rfl <;> rcases c5 with rfl | rfl <;>
++    rcases c6 with rfl | rfl <;> rcases c7 with rfl | rfl <;> decide
++
++
++open Lines
++
++theorem zeroBytes_toNat (w : UInt64) :
++    (zeroBytes w).toNat = (zl w.toNat / 128 * 0x0101010101010101 % 2 ^ 64) / 2 ^ 56 := by
++  have hw := w.toNat_lt
++  have hand : w.toNat &&& 0x7f7f7f7f7f7f7f7f ≤ 0x7f7f7f7f7f7f7f7f := Nat.and_le_right
++  simp only [zeroBytes, zl, UInt64.toNat_shiftRight, UInt64.toNat_mul, UInt64.toNat_and, UInt64.toNat_not,
++    UInt64.toNat_or, UInt64.toNat_add, UInt64.toNat_ofNat, Nat.shiftRight_eq_div_pow]
++  have e : ((w.toNat &&& 0x7f7f7f7f7f7f7f7f) + 0x7f7f7f7f7f7f7f7f) % 18446744073709551616 =
++      (w.toNat &&& 0x7f7f7f7f7f7f7f7f) + 0x7f7f7f7f7f7f7f7f := Nat.mod_eq_of_lt (by omega)
++  simp [e]
++
++/-- A byte widened and shifted into lane `k`. -/
++theorem lane_shift (b : UInt8) (k : UInt64) (n : Nat) (hn : k.toNat = n) (hk : n ≤ 56) :
++    (b.toUInt64 <<< k).toNat = b.toNat * 2 ^ n := by
++  have hb := b.toNat_lt
++  have hk' : k.toNat % 64 = n := by rw [hn]; exact Nat.mod_eq_of_lt (by omega)
++  rw [UInt64.toNat_shiftLeft, UInt8.toNat_toUInt64, hk', Nat.shiftLeft_eq]
++  apply Nat.mod_eq_of_lt
++  calc b.toNat * 2 ^ n ≤ 255 * 2 ^ 56 :=
++        Nat.mul_le_mul (by omega) (Nat.pow_le_pow_right (by decide) hk)
++    _ < 2 ^ 64 := by decide
++
++/-- Eight bytes joined by `|||` are the eight lanes. -/
++theorem join8 (b0 b1 b2 b3 b4 b5 b6 b7 : UInt8) :
++    (b0.toUInt64 ||| (b1.toUInt64 <<< 8) ||| (b2.toUInt64 <<< 16) ||| (b3.toUInt64 <<< 24) |||
++      (b4.toUInt64 <<< 32) ||| (b5.toUInt64 <<< 40) ||| (b6.toUInt64 <<< 48) ||| (b7.toUInt64 <<< 56)).toNat =
++      L b0.toNat b1.toNat b2.toNat b3.toNat b4.toNat b5.toNat b6.toNat b7.toNat := by
++  have h0 := b0.toNat_lt; have h1 := b1.toNat_lt; have h2 := b2.toNat_lt; have h3 := b3.toNat_lt
++  have h4 := b4.toNat_lt; have h5 := b5.toNat_lt; have h6 := b6.toNat_lt; have h7 := b7.toNat_lt
++  simp only [UInt64.toNat_or, lane_shift _ 8 8 rfl (by decide), lane_shift _ 16 16 rfl (by decide),
++    lane_shift _ 24 24 rfl (by decide), lane_shift _ 32 32 rfl (by decide), lane_shift _ 40 40 rfl (by decide),
++    lane_shift _ 48 48 rfl (by decide), lane_shift _ 56 56 rfl (by decide), UInt8.toNat_toUInt64]
++  have o : ∀ (x y n : Nat), x < 2 ^ n → x ||| y * 2 ^ n = x + y * 2 ^ n := by
++    intro x y n hx
++    rw [Nat.or_comm, Nat.mul_comm, ← Nat.two_pow_add_eq_or_of_lt hx, Nat.add_comm]
++  rw [o b0.toNat b1.toNat 8 (by omega), o _ b2.toNat 16 (by omega), o _ b3.toNat 24 (by omega),
++    o _ b4.toNat 32 (by omega), o _ b5.toNat 40 (by omega), o _ b6.toNat 48 (by omega),
++    o _ b7.toNat 56 (by omega)]
++  unfold L; omega
++
++theorem flag_xor (b t : UInt8) : flag (b.toNat ^^^ t.toNat) = if b == t then 1 else 0 := by
++  have h : (b.toNat ^^^ t.toNat = 0) ↔ b = t := by
++    rw [← UInt8.toNat_xor, ← UInt8.xor_eq_zero_iff, ← UInt8.toNat_inj]; rfl
++  unfold flag
++  by_cases hb : b = t
++  · simp [hb]
++  · have : ¬ (b.toNat ^^^ t.toNat = 0) := fun e => hb (h.mp e)
++    simp [this, hb]
++
++/-- The word step counts the bytes equal to `t` among the eight. -/
++theorem count8 (t b0 b1 b2 b3 b4 b5 b6 b7 : UInt8) :
++    (zeroBytes ((b0.toUInt64 ||| (b1.toUInt64 <<< 8) ||| (b2.toUInt64 <<< 16) ||| (b3.toUInt64 <<< 24) |||
++      (b4.toUInt64 <<< 32) ||| (b5.toUInt64 <<< 40) ||| (b6.toUInt64 <<< 48) ||| (b7.toUInt64 <<< 56)) ^^^
++        (t.toUInt64 * 0x0101010101010101))).toNat =
++      (if b0 == t then 1 else 0) + (if b1 == t then 1 else 0) + (if b2 == t then 1 else 0) +
++      (if b3 == t then 1 else 0) + (if b4 == t then 1 else 0) + (if b5 == t then 1 else 0) +
++      (if b6 == t then 1 else 0) + (if b7 == t then 1 else 0) := by
++  have ht := t.toNat_lt
++  have h0 := b0.toNat_lt; have h1 := b1.toNat_lt; have h2 := b2.toNat_lt; have h3 := b3.toNat_lt
++  have h4 := b4.toNat_lt; have h5 := b5.toNat_lt; have h6 := b6.toNat_lt; have h7 := b7.toNat_lt
++  have hp : (t.toUInt64 * 0x0101010101010101).toNat =
++      L t.toNat t.toNat t.toNat t.toNat t.toNat t.toNat t.toNat t.toNat := by
++    rw [UInt64.toNat_mul, UInt8.toNat_toUInt64]
++    show t.toNat * 0x0101010101010101 % 2 ^ 64 = _
++    unfold L; omega
++  have x : ∀ b : UInt8, b.toNat ^^^ t.toNat < 256 := fun b => Nat.xor_lt_two_pow (n := 8) b.toNat_lt ht
++  have f : ∀ a, flag a ≤ 1 := by intro a; unfold flag; split <;> omega
++  rw [zeroBytes_toNat, UInt64.toNat_xor, join8, hp,
++    L_xor _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 h5 h6 ht ht ht ht ht ht ht,
++    zl_L _ _ _ _ _ _ _ _ (x b0) (x b1) (x b2) (x b3) (x b4) (x b5) (x b6) (x b7),
++    sum_L _ _ _ _ _ _ _ _ (f _) (f _) (f _) (f _) (f _) (f _) (f _) (f _)]
++  simp only [flag_xor]
++
++end Lanes
++
++open Lines Lanes
++
++/-- One step of `countFrom`, the count as a sum. -/
++private theorem countFrom_step (t : UInt8) (bytes : ByteArray) (i stop : USize) (h : stop.toNat ≤ bytes.size)
++    (acc : USize) (hi : i < stop) :
++    Lines.countFrom t bytes i stop h acc =
++      Lines.countFrom t bytes (i + 1) stop h
++        (acc + (if bytes.uget i (Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hi) h) == t then 1 else 0)) := by
++  rw [Lines.countFrom]
++  simp only [hi, dite_true]
++  split <;> simp
++
++private theorem toNat_add_room (i stop k : USize) (n : Nat) (hn : k.toNat = n) (hk : n ≤ 8)
++    (h8 : i.toNat + 8 ≤ stop.toNat) : (i + k).toNat = i.toNat + n := by
++  have hsz := stop.toNat_lt_size
++  have := USize.size_eq_two_pow
++  rw [USize.toNat_add, hn]
++  exact Nat.mod_eq_of_lt (by omega)
++
++private theorem ofNat_flag (c : Bool) : USize.ofNat (if c then 1 else 0) = if c then 1 else 0 := by
++  cases c <;> rfl
++
++/-- Eight steps of `countFrom` are one word step. -/
++private theorem countFrom_eight (t : UInt8) (bytes : ByteArray) (i stop : USize) (h : stop.toNat ≤ bytes.size)
++    (acc : USize) (hroom : i.toNat + 8 ≤ stop.toNat) :
++    Lines.countFrom t bytes i stop h acc =
++      Lines.countFrom t bytes (i + 8) stop h
++        (acc + (zeroBytes (word8 bytes i stop hroom h ^^^ (t.toUInt64 * 0x0101010101010101))).toUSize) := by
++  have n1 := toNat_add_room i stop 1 1 (by simp) (by omega) hroom
++  have n2 := toNat_add_room i stop 2 2 (by simp) (by omega) hroom
++  have n3 := toNat_add_room i stop 3 3 (by simp) (by omega) hroom
++  have n4 := toNat_add_room i stop 4 4 (by simp) (by omega) hroom
++  have n5 := toNat_add_room i stop 5 5 (by simp) (by omega) hroom
++  have n6 := toNat_add_room i stop 6 6 (by simp) (by omega) hroom
++  have n7 := toNat_add_room i stop 7 7 (by simp) (by omega) hroom
++  have l0 : i < stop := USize.lt_iff_toNat_lt.mpr (by omega)
++  have l1 : i + 1 < stop := USize.lt_iff_toNat_lt.mpr (by omega)
++  have l2 : i + 2 < stop := USize.lt_iff_toNat_lt.mpr (by omega)
++  have l3 : i + 3 < stop := USize.lt_iff_toNat_lt.mpr (by omega)
++  have l4 : i + 4 < stop := USize.lt_iff_toNat_lt.mpr (by omega)
++  have l5 : i + 5 < stop := USize.lt_iff_toNat_lt.mpr (by omega)
++  have l6 : i + 6 < stop := USize.lt_iff_toNat_lt.mpr (by omega)
++  have l7 : i + 7 < stop := USize.lt_iff_toNat_lt.mpr (by omega)
++  have e2 : i + 1 + 1 = i + 2 := by grind
++  have e3 : i + 2 + 1 = i + 3 := by grind
++  have e4 : i + 3 + 1 = i + 4 := by grind
++  have e5 : i + 4 + 1 = i + 5 := by grind
++  have e6 : i + 5 + 1 = i + 6 := by grind
++  have e7 : i + 6 + 1 = i + 7 := by grind
++  have e8 : i + 7 + 1 = i + 8 := by grind
++  rw [countFrom_step t bytes i stop h acc l0, countFrom_step t bytes (i + 1) stop h _ l1, e2,
++    countFrom_step t bytes (i + 2) stop h _ l2, e3, countFrom_step t bytes (i + 3) stop h _ l3, e4,
++    countFrom_step t bytes (i + 4) stop h _ l4, e5, countFrom_step t bytes (i + 5) stop h _ l5, e6,
++    countFrom_step t bytes (i + 6) stop h _ l6, e7, countFrom_step t bytes (i + 7) stop h _ l7, e8]
++  congr 1
++  have hz : ∀ x : UInt64, x.toUSize = USize.ofNat x.toNat := fun _ => rfl
++  unfold word8
++  rw [hz, count8]
++  simp only [USize.ofNat_add, ofNat_flag, USize.add_assoc]
++
++/-- The word loop is the byte loop (PLAN.md P21.2). -/
++theorem countFromWords_eq (t : UInt8) (bytes : ByteArray) (stop : USize) (h : stop.toNat ≤ bytes.size) :
++    ∀ (n : Nat) (i acc : USize), stop.toNat - i.toNat = n →
++      Lines.countFromWords t bytes i stop h acc = Lines.countFrom t bytes i stop h acc := by
++  intro n
++  induction n using Nat.strongRecOn with
++  | _ n ih =>
++    intro i acc hn
++    rw [Lines.countFromWords]
++    split
++    · rename_i hi
++      split
++      · rename_i h8
++        have h2 := USize.lt_iff_toNat_lt.mp hi
++        have h1 := USize.le_iff_toNat_le.mp h8
++        rw [USize.toNat_sub_of_le _ _ (USize.le_iff_toNat_le.mpr (Nat.le_of_lt h2))] at h1
++        have h3 : (8 : USize).toNat = 8 := by simp
++        have hroom : i.toNat + 8 ≤ stop.toNat := by omega
++        have n8 := toNat_add_room i stop 8 8 (by simp) (by omega) hroom
++        rw [ih (stop.toNat - (i + 8).toNat) (by omega) (i + 8) _ rfl]
++        exact (countFrom_eight t bytes i stop h acc hroom).symm
++      · rfl
++    · rename_i hi
++      rw [Lines.countFrom]; simp [hi]
++
++/-- info: 'Leangrep.Searcher.countFromWords_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms countFromWords_eq
++
++
+ theorem countRange_eq (bytes : ByteArray) (t : UInt8) (start stop : Nat) (hsz : bytes.size < USize.size) :
+     Lines.countRange bytes t start stop =
+       ((List.range (min stop bytes.size - start)).filter fun d => bytes[start + d]! == t).length := by
+@@ -190,6 +492,7 @@ theorem countRange_eq (bytes : ByteArray) (t : UInt8) (start stop : Nat) (hsz :
+   have hle : (min stop bytes.size).toUSize.toNat ≤ bytes.size := by omega
+   unfold Lines.countRange
+   simp only [hle, dite_true]
++  rw [countFromWords_eq t bytes _ hle _ _ _ rfl]
+   have hn : (min stop bytes.size).toUSize.toNat - (min start (min stop bytes.size)).toUSize.toNat =
+       min stop bytes.size - start := by rw [e1, e2]; omega
+   rw [countFrom_spec t bytes _ hle (min stop bytes.size - start) _ 0 hn (by rw [e1, e2]; omega) (by simp; omega), e2]
+diff --git a/Tests/SearcherLines.lean b/Tests/SearcherLines.lean
+index 0903a27..1814920 100644
+--- a/Tests/SearcherLines.lean
++++ b/Tests/SearcherLines.lean
+@@ -234,6 +234,29 @@ def lineCountRange : TestM Unit := do
+     let rhs := ((List.range bytes.size).filter fun i => bytes[i]! == nl).length
+     checkEq s!"count_eq {bytes.toList}" (Lines.count bytes nl) rhs
+ 
++/-- P21.2: `countRange` is `countFromWords`, eight bytes a step. Haystacks of 0 to 40 bytes whose
++bytes come from the values the word step could confuse with the terminator `0x0a` (`0x8a`: the
++same low seven bits; `0x0b`, `0x09`: one off; `0x00`, `0x80`, `0xff`, `0x7f`), with terminators
++at every residue, each on every range that starts in its first 9 bytes: the count against a
++count byte by byte, and `countFromWords` against `countFrom`. -/
++def lineCountWords : TestM Unit := do
++  let vals : Array UInt8 := #[nl, 0x8a, 0x0b, 0x09, 0x00, 0x80, 0xff, 0x7f, nl, 0x61]
++  let mut n := 0
++  for len in [0:41] do
++    for seed in [0:7] do
++      let bytes : ByteArray := ⟨(Array.range len).map fun k => vals[(k * (seed + 1) + seed * k * k) % vals.size]!⟩
++      for start in [0:min 9 (len + 1)] do
++        for stop in [len - min len 9:len + 1] do
++          let rhs := ((List.range (min stop bytes.size - start)).filter fun d => bytes[start + d]! == nl).length
++          if Lines.countRange bytes nl start stop != rhs then
++            check s!"countRange words {bytes.toList} {start} {stop}" false
++          n := n + 1
++      if h : bytes.size.toUSize.toNat ≤ bytes.size then
++        if Lines.countFromWords nl bytes 0 bytes.size.toUSize h 5 != Lines.countFrom nl bytes 0 bytes.size.toUSize h 5 then
++          check s!"countFromWords_eq {bytes.toList}" false
++        n := n + 1
++  check s!"countFromWords: at least 10000 comparisons ({n})" (n ≥ 10000)
++
+ def run : TestM Unit := do
+   lineCount
+   lineLocate
+@@ -248,5 +271,6 @@ def run : TestM Unit := do
+   extra
+   lineSpecs
+   lineCountRange
++  lineCountWords
+ 
+ end Tests.SearcherLines
+```
+
+### P21.3 `[ ]` The step's table, and the close of step 1
+
+**Depends on:** P21.1 and P21.2, each `[x]` or recorded as undone. **Files:** PLAN.md, PROGRESS.md (no port file).
+
+1. One schedule of the gate script with A = `.lake/p21/P21.1/A` (the binary before the step; check its hash against
+   P21.1's PROGRESS.md entry) and B = the binary of the tree as it is now: `mkdir -p .lake/p21/table && cp
+   .lake/p21/P21.1/A .lake/p21/table/A && lake build && cp .lake/build/bin/leangrep .lake/p21/table/B`, then
+   `.lake/p21/gate.sh .lake/p21/table` in the background. If neither task was kept, there is no table: say so and go
+   to step 4.
+2. `.lake/p21/startup.sh .lake/p21/table/A .lake/p21/table/B /usr/bin/rg > .lake/p21/table/startup.txt`.
+3. Record in PROGRESS.md: both pooled tables (`mean-table.py`'s whole output), the geometric means against rg (session
+   453's survey: 3.17 on the 54 cases, 2.93 on the first 47), `startup.txt`, the batch start loads, the hashes, and a
+   bullet under "Performance notes" with the step's result in two sentences.
+4. In PLAN.md's table of phases, Phase 21's row says which of step 1's tasks were kept. The next step is not planned
+   by this task: its brief says what its planning session does first.
+
+**Done when:** the table and `startup.txt` are in PROGRESS.md (or the reason there is none); the four commands pass
+with the counts P21.2 recorded.
+
+### The later steps: briefs, not tasks
+
+Nothing below has a status marker, so the next-task rule never picks it. Each is built only after a planning session
+of its own has measured it and written its tasks here in exact text (A-59; A-29 answer 11). Each brief says what that
+session does first. The numbers are PR-62's (survey quality) unless a line says otherwise.
+
+#### Step 2: a line without allocation (PR-62 items 3 and 4)
+
+- **The cost.** A matching line costs 560 ns and 36.2 allocations (rg 33 ns): the searcher's round 14.2
+  (`matchByLineFast`, `findByLineFast`, `callMatcher`), the lazy DFA's search 10.1, the matcher's wrappers 6, the sink
+  3.9, `Lines.locate` 2. Cases: `one_every_line`, `ctl_short_lines`, `one_count_dense`, `one_count_invert_dense`, and the
+  line search of `one_only_matching_dense`.
+- **What exists.** A scratch prototype (`session453-profile/floor/Floor.lean`, `fastGo` and `fastFwd`): the lazy DFA's
+  `cache.starts`, `cache.trans` and `classes` read without a write, answering 0 "not decided", 1 no match, `n + 2` a
+  match ending at `n`. For a `Core` without a prefilter it takes the matcher's entry from 219 to 26 ns a line (`''`) and
+  returned the port's offset on each of 1,650,292 calls. It is not a design: its byte loop is slower than
+  `scanFwdFast`, and it does not keep `Cache.bytesSearched` and `progress`.
+- **Item 3a, the read-only entry.** A definition beside `Hybrid.Search.findFwdImp` that answers when every transition it
+  meets is in the cache and hands over to the present search otherwise, called from `Core.searchHalf`'s lazy DFA branch
+  or above it. `Core.searchHalf`'s body is named by `HypHalf` and `Core.searchHalf_eq_nofail`: where the call goes in is
+  the planning session's first design question.
+- **Item 3b, the same for `Pre` and for a `Core` with a prefilter**: most patterns of the bench. The port's entry for
+  `e` costs 90 to 128 ns a line; two `memchr`s a matching line cost 22. Nothing prototyped.
+- **Item 4, the round.** `matchByLineFast`, `findByLineFast` and the calls into the matcher and the sink as a recursion
+  whose state is its arguments, for the shape with no context, no `-m` and no `--passthru`; the present loop stays for
+  the rest. A control-flow equality with the present loop (Phase 18 rule 1; it may quantify over instances). P18.3b
+  (not built; A-42 put it with this step) is the outer loop alone and measured 7%: the gain is in the whole round.
+  The `Matcher` `Api` does not change; PR-25's batched scan is the alternative if this does not reach the floor, and
+  A-60 says when its cache obligation may be weakened.
+- **First**, in this order: (1) **the user's answer to Q-76** (equality with `findFwdImp`, or the specification route),
+  without which item 3a's theorem cannot be printed; (2) a prototype of items 3a and 4 together in a scratch worktree,
+  on the real searcher and `SummarySink`, timed on `one_every_line` and `ctl_short_lines` against the floor (about
+  30 ms for `one_every_line` with start-up and the read; rg 28 to 31); (3) a run-first check of item 3a's statement,
+  cache counters included, on the patterns of `Tests/RegexSpec.lean`; (4) the same prototype for one `Pre` pattern
+  (`-c e`). Neither item reaches rg alone: plan them as one step with one merge gate, as Phase 18's steps were.
+- **Its gate's targets**: `one_every_line`, `ctl_short_lines`, `one_count_dense`, `one_count_invert_dense`. Not to
+  regress: every case whose pattern has a prefilter (the read-only entry must cost nothing where it does not apply).
+
+#### Step 3: the match iterator (PR-62 item 5)
+
+- **The cost.** 24 allocations a match on the prefilter path (`--count-matches e`: 470 ns a match, rg 31), more on the
+  lazy DFA (`-c -o '[A-Z]\w+'`: 1.9 µs, rg 177 ns; `fwdAfter` makes a `some (HalfMatch ..)` for every byte read in a
+  match state, PR-22 item 2). Cases: `one_count_matches_dense`, `one_only_matching_dense`, `one_dense_captures`,
+  `ml_dense_1m`, `ml_dense_4m`.
+- **Where.** `Matcher.tryFindIterAt` and `findIterAt` (`Leangrep/Matcher.lean`), `Printer.findIterAtInContext`, the
+  `Input` rebuilt for every match (`RegexMatcher.input`), `Meta.Strategy.search`, `Pre.search` and `Choice.find`'s
+  `Option`s and `Span`s, `Hybrid.Regex.trySearch` (forward, then reverse).
+- **First**: the allocation sample of `session453-profile/alloc.py` on `--count-matches e` and on `-c -o '[A-Z]\w+'`
+  with depth 6, to see which of the 24 belong to the iterator and which to the engines; then a prototype of the
+  iterator as a recursion (the engines untouched) timed on `one_count_matches_dense`. The whole match is needed here,
+  so step 2's half search does not serve it. `Util.Iter.collect` is still `partial` (Phase 19): a proof about an
+  iteration needs it total or avoided.
+
+#### Step 4: the printing sinks (PR-62 item 6; PR-21 items 3 and 4, accepted, A-42)
+
+- **The cost.** A printed line costs 550 ns and 25.8 allocations (rg 70 ns): `StandardSink.matched` 12, the invert
+  loop 5. The JSON sink runs 2.2 times rg's instructions. Cases: `one_invert`, `out_invert_2m`, `out_invert_8m`,
+  `json_invert_2m`, `json_invert_8m`, `one_dense`.
+- **First**: PR-21's two accepted candidates read again against step 2's result (the invert loop is part of the
+  round); a prototype of `StandardSink.matched` writing the line into the output buffer it owns, timed on
+  `out_invert_8m`.
+
+#### Beside the steps
+
+- **A word-at-a-time scan for small needle sets** (PR-62 item 8; PR-23 item 2). Seven cases are 2.5 to 6 times rg on
+  the Rabin-Karp skip scan where rg runs Teddy: `one_literal_casei`, `one_alternate`, `one_alternate_casei`,
+  `tree_alternates`, `tree_alternates_casei`, `one_needles_dense`, `one_needles_long`. In Lean a word step finds any of
+  two bytes at 81 ps a byte and any of four at 119 (`session453-profile/swar/`); the skip scan runs at about 550.
+  **First**: a scratch probe that runs the whole search (candidates verified) on those seven patterns. If it reaches
+  rg's order, a step is planned from it, and P21.2's lane lemmas (`LeangrepProofs/Searcher/Lines.lean`, `Lanes`) are
+  its proof's start. If it does not, the question of SIMD goes to the user then (A-59: not asked before).
+- **System calls per file** (PR-62 item 9; A-59 allows a `read(2)` in `c/leangrep_os.c` for it). 9,300 calls where rg
+  makes 5,700 on the tree search: 2,516 `stat`, 939 `fstat`, 778 `fcntl`. **First**: which call each comes from
+  (`strace -k` or a breakpoint), and a prototype timed on `tree_literal`; an estimate of 2 to 3 ms a tree case.
+- **Start-up under `-i`** (found while planning P21.1). After P21.1 a literal search starts in 7.7 M instructions (rg
+  4.3 M), and the same search under `-i` in 24.4 M (rg 6.7 M): `caseFoldingSimple`'s table is decoded from text, about
+  2,900 rows, whenever a pattern is case-insensitive. **First**: a count of what the decode costs by row, and whether a
+  literal's characters could be folded without the whole table (an ASCII letter needs three rows).
+- **The rest of start-up** (found while planning P21.1). P21.1 takes `--version` from 19.4 M to 4.3 M user-space
+  instructions, and the time of a run that only starts falls by about 0.6 ms of 7.9 (rg: 4 to 5 ms): most of what is
+  left is not the program's own instructions. **First**: where a 7 ms start goes (`strace -c -f` and `-T`, the page
+  faults of an 11 MB binary, the runtime's threads and `io_uring_setup`, `perf stat -e task-clock,page-faults`),
+  against a Lean program that prints one line.
+- **Regex compile, the one-pass DFA and backtracker, the contiguous NFA**: PR-26, NP-1 and NP-4 stand as they are.
+- **The dense DFA in `meta`** (NP-6): measure again only after step 2 (PR-62 item 10).
 
 ## Needs planning (a later tier, A-43): briefs, not tasks
 
