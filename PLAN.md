@@ -28717,7 +28717,7 @@ index 20a2194..37bb255 100644
      if cp.isValidChar && bad.isNone then
 ```
 
-### P21.2 `[ ]` The line count of `-n`, eight bytes a step, proved equal to the byte loop
+### P21.2 `[x]` The line count of `-n`, eight bytes a step, proved equal to the byte loop
 
 **Depends on:** P21.1 `[x]` or recorded as undone (rule 5; the files are disjoint). **Files:**
 `Leangrep/Searcher/Lines.lean`, `LeangrepProofs/Searcher/Lines.lean`, `Tests/SearcherLines.lean`.

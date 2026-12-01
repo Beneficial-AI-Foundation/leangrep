@@ -234,6 +234,29 @@ def lineCountRange : TestM Unit := do
     let rhs := ((List.range bytes.size).filter fun i => bytes[i]! == nl).length
     checkEq s!"count_eq {bytes.toList}" (Lines.count bytes nl) rhs
 
+/-- P21.2: `countRange` is `countFromWords`, eight bytes a step. Haystacks of 0 to 40 bytes whose
+bytes come from the values the word step could confuse with the terminator `0x0a` (`0x8a`: the
+same low seven bits; `0x0b`, `0x09`: one off; `0x00`, `0x80`, `0xff`, `0x7f`), with terminators
+at every residue, each on every range that starts in its first 9 bytes: the count against a
+count byte by byte, and `countFromWords` against `countFrom`. -/
+def lineCountWords : TestM Unit := do
+  let vals : Array UInt8 := #[nl, 0x8a, 0x0b, 0x09, 0x00, 0x80, 0xff, 0x7f, nl, 0x61]
+  let mut n := 0
+  for len in [0:41] do
+    for seed in [0:7] do
+      let bytes : ByteArray := ⟨(Array.range len).map fun k => vals[(k * (seed + 1) + seed * k * k) % vals.size]!⟩
+      for start in [0:min 9 (len + 1)] do
+        for stop in [len - min len 9:len + 1] do
+          let rhs := ((List.range (min stop bytes.size - start)).filter fun d => bytes[start + d]! == nl).length
+          if Lines.countRange bytes nl start stop != rhs then
+            check s!"countRange words {bytes.toList} {start} {stop}" false
+          n := n + 1
+      if h : bytes.size.toUSize.toNat ≤ bytes.size then
+        if Lines.countFromWords nl bytes 0 bytes.size.toUSize h 5 != Lines.countFrom nl bytes 0 bytes.size.toUSize h 5 then
+          check s!"countFromWords_eq {bytes.toList}" false
+        n := n + 1
+  check s!"countFromWords: at least 10000 comparisons ({n})" (n ≥ 10000)
+
 def run : TestM Unit := do
   lineCount
   lineLocate
@@ -248,5 +271,6 @@ def run : TestM Unit := do
   extra
   lineSpecs
   lineCountRange
+  lineCountWords
 
 end Tests.SearcherLines

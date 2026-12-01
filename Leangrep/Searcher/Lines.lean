@@ -13,6 +13,10 @@ Deliberate differences from Rust:
   `while let` and mutates the stepper.
 - `count` returns `Nat` (D-021).
 - Rust slices `bytes[..end]` and panics if `end` is past the end; here the byte search clamps.
+- `count` and `countRange` run `countFromWords` (PLAN.md P21.2): eight bytes a step as one machine
+  word, where Rust calls `memchr`'s vector count. It is proved equal to the byte loop `countFrom`
+  (`LeangrepProofs/Searcher/Lines.lean`, `countFromWords_eq`), which stays as its definition's last
+  step and as what the proofs of `countRange` read.
 -/
 namespace Leangrep.Searcher
 
@@ -131,12 +135,72 @@ decreasing_by
   have := USize.lt_iff_toNat_lt.mp hi
   omega
 
+/-- `i + k` does not wrap when eight bytes are left below `stop` (for `word8`'s reads and for
+`countFromWords`' step). -/
+private theorem toNat_add_of_room (i stop k : USize) (hk : k.toNat ≤ 8)
+    (h8 : i.toNat + 8 ≤ stop.toNat) : (i + k).toNat = i.toNat + k.toNat := by
+  have hsz := stop.toNat_lt_size
+  have := USize.size_eq_two_pow
+  rw [USize.toNat_add]
+  exact Nat.mod_eq_of_lt (by omega)
+
+/-- Eight bytes are left: `8 ≤ stop - i` on machine words, below `stop`, as a fact about `Nat`s. -/
+private theorem room_of_le_sub (i stop : USize) (hi : i < stop) (h8 : 8 ≤ stop - i) :
+    i.toNat + 8 ≤ stop.toNat := by
+  have h2 := USize.lt_iff_toNat_lt.mp hi
+  have h1 := USize.le_iff_toNat_le.mp h8
+  rw [USize.toNat_sub_of_le _ _ (USize.le_iff_toNat_le.mpr (Nat.le_of_lt h2))] at h1
+  have h3 : (8 : USize).toNat = 8 := by simp
+  omega
+
+/-- The eight bytes from `i` as one word, the byte at `i` lowest. The compiled code is one
+eight-byte load (clang joins the eight reads). -/
+@[inline]
+def word8 (bytes : @& ByteArray) (i stop : USize) (h8 : i.toNat + 8 ≤ stop.toNat)
+    (h : stop.toNat ≤ bytes.size) : UInt64 :=
+  (bytes.uget i (by omega)).toUInt64 |||
+  ((bytes.uget (i + 1) (by rw [toNat_add_of_room i stop 1 (by simp) h8]; simp; omega)).toUInt64 <<< 8) |||
+  ((bytes.uget (i + 2) (by rw [toNat_add_of_room i stop 2 (by simp) h8]; simp; omega)).toUInt64 <<< 16) |||
+  ((bytes.uget (i + 3) (by rw [toNat_add_of_room i stop 3 (by simp) h8]; simp; omega)).toUInt64 <<< 24) |||
+  ((bytes.uget (i + 4) (by rw [toNat_add_of_room i stop 4 (by simp) h8]; simp; omega)).toUInt64 <<< 32) |||
+  ((bytes.uget (i + 5) (by rw [toNat_add_of_room i stop 5 (by simp) h8]; simp; omega)).toUInt64 <<< 40) |||
+  ((bytes.uget (i + 6) (by rw [toNat_add_of_room i stop 6 (by simp) h8]; simp; omega)).toUInt64 <<< 48) |||
+  ((bytes.uget (i + 7) (by rw [toNat_add_of_room i stop 7 (by simp) h8]; simp; omega)).toUInt64 <<< 56)
+
+/-- How many of the eight bytes of `w` are zero. Per byte: the low seven bits plus `0x7f`
+carry into the high bit unless they are all zero, and `||| w` sets the high bit when it was set;
+so the high bit of `y` is clear exactly for a zero byte. The multiply adds the eight flags into
+the top byte (at most 8, so nothing carries out of a byte on the way). -/
+@[inline]
+def zeroBytes (w : UInt64) : UInt64 :=
+  let y := ((w &&& 0x7f7f7f7f7f7f7f7f) + 0x7f7f7f7f7f7f7f7f) ||| w
+  ((((~~~y) &&& 0x8080808080808080) >>> 7) * 0x0101010101010101) >>> 56
+
+/-- `countFrom`, eight bytes a step while eight are left, then `countFrom` for the rest
+(PLAN.md P21.2): 4.1 to 1.1 ms on a 15 MB file. Equal to `countFrom`
+(`LeangrepProofs/Searcher/Lines.lean`, `countFromWords_eq`). -/
+def countFromWords (t : UInt8) (bytes : @& ByteArray) (i stop : USize)
+    (h : stop.toNat ≤ bytes.size) (acc : USize) : USize :=
+  if hi : i < stop then
+    if h8 : 8 ≤ stop - i then
+      have hroom : i.toNat + 8 ≤ stop.toNat := room_of_le_sub i stop hi h8
+      let w := word8 bytes i stop hroom h ^^^ (t.toUInt64 * 0x0101010101010101)
+      countFromWords t bytes (i + 8) stop h (acc + (zeroBytes w).toUSize)
+    else countFrom t bytes i stop h acc
+  else acc
+termination_by stop.toNat - i.toNat
+decreasing_by
+  have hroom := room_of_le_sub i stop hi h8
+  have := toNat_add_of_room i stop 8 (by simp) hroom
+  have h3 : (8 : USize).toNat = 8 := by simp
+  omega
+
 /-- The number of bytes equal to `t` in `bytes[start : stop]` (bounds clamped), without a copy. -/
 def countRange (bytes : ByteArray) (t : UInt8) (start : Nat := 0) (stop : Nat := bytes.size) : Nat :=
   let stop := min stop bytes.size
   let start := min start stop
   if h : stop.toUSize.toNat ≤ bytes.size then
-    (countFrom t bytes start.toUSize stop.toUSize h 0).toNat
+    (countFromWords t bytes start.toUSize stop.toUSize h 0).toNat
   else 0 -- unreachable: a `ByteArray`'s size fits in a `USize`
 
 /-- The number of occurrences of `lineTerm` in `bytes`: now the loop `countRange`. -/
