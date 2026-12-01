@@ -489,3 +489,258 @@ theorem Pre.fromAlternationLiterals_half (cfg : Config) (hirs : Array Hir) (pre 
 #print axioms Pre.fromAlternationLiterals_half
 
 end Leangrep.RegexAutomata.Meta
+
+namespace Leangrep.RegexAutomata.Meta
+open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkips)
+
+-- ===== P20.19c: the compiler's NFA, seen from the HIRs =====
+
+/-- A forward NFA the compiler built is forward. -/
+theorem compile_reverse (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF)
+    (hrevc : comp.config.getReverse = false) (nfa : NFA) (hcomp : comp.compile hirs = .ok nfa) :
+    nfa.reverse = false := by
+  obtain ⟨a, u, b, hcs, hbuild⟩ := Compiler.compile_ok_decomp comp hirs nfa hcomp hrevc
+  have hb0 : ((Nfa.Thompson.Builder.new.clear.setUtf8 comp.config.getUtf8).setReverse false
+        |>.setLookMatcher comp.config.getLookMatcher).states = #[] ∧
+      ((Nfa.Thompson.Builder.new.clear.setUtf8 comp.config.getUtf8).setReverse false
+        |>.setLookMatcher comp.config.getLookMatcher).startPatterns = #[] ∧
+      ((Nfa.Thompson.Builder.new.clear.setUtf8 comp.config.getUtf8).setReverse false
+        |>.setLookMatcher comp.config.getLookMatcher).patternId = none ∧
+      ((Nfa.Thompson.Builder.new.clear.setUtf8 comp.config.getUtf8).setReverse false
+        |>.setLookMatcher comp.config.getLookMatcher).reverse = false := ⟨rfl, rfl, rfl, rfl⟩
+  obtain ⟨hcl, hge, -⟩ := Hybrid.compileStarts_closedAny comp hirs hwf hrevc hb0 hcs
+  have hsz : b.states.size ≤ StateID.LIMIT :=
+    Compiler.compileStarts_size comp hirs hwf hrevc rfl (Nat.zero_le _) hcs
+  obtain ⟨rm, -, -, -, -, -, -, hrev, -⟩ := Nfa.Thompson.Builder.build_shape b a u nfa hbuild hcl hge hsz
+  have hbr : b.reverse = false :=
+    (Compiler.compileStarts_G Nfa.Thompson.Compiler.CLeaves.utf comp hrevc hirs hwf _ (a, u) b hcs rfl).2
+  rw [hrev, hbr]
+
+/-- info: 'Leangrep.RegexAutomata.Meta.compile_reverse' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms compile_reverse
+
+/-- `DFA.trySearchFwd_spec`'s `hun`: from `compile_spec`'s anchored and unanchored conjuncts. -/
+theorem compile_hun (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (nfa : NFA)
+    (hcomp : comp.compile hirs = .ok nfa) (hrevc : comp.config.getReverse = false)
+    (hpre : comp.config.getUnanchoredPrefix = true) :
+    ∀ (hay : ByteArray) (hs s0 e : Nat) (pid : PatternID), hs ≤ s0 →
+      (NFA.AcceptsFrom nfa hay hs nfa.startUnanchored pid s0 e ↔
+        ∃ s, s0 ≤ s ∧ (s = s0 ∨ s ≤ hay.size) ∧ NFA.AcceptsFrom nfa hay hs nfa.startAnchored pid s e) := by
+  obtain ⟨-, -, -, -, -, hA, hU, -⟩ := Compiler.compile_spec comp hirs hwf nfa hcomp hrevc hpre
+  intro hay hs s0 e pid hle
+  rw [hU hay hs s0 e pid hle]
+  constructor
+  · rintro ⟨hp, s, h1, h2, hm⟩
+    exact ⟨s, h1, h2, (hA hay hs s e pid).2 ⟨hp, hm⟩⟩
+  · rintro ⟨s, h1, h2, hacc⟩
+    obtain ⟨hp, hm⟩ := (hA hay hs s e pid).1 hacc
+    exact ⟨hp, s, h1, h2, hm⟩
+
+/-- info: 'Leangrep.RegexAutomata.Meta.compile_hun' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms compile_hun
+
+/-- The link behind `DFA.trySearchFwd_spec`'s `hapre`: a forward NFA with one start state for both searches was compiled
+from HIRs that all begin with `\A` (the compiler adds the unanchored prefix, a union state, unless every pattern's prefix
+look set has `Start`; `build_shape`'s renumbering keeps the two starts apart). -/
+theorem compile_starts_eq (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (nfa : NFA)
+    (hcomp : comp.compile hirs = .ok nfa) (hrevc : comp.config.getReverse = false)
+    (hpre : comp.config.getUnanchoredPrefix = true) (heq : nfa.startAnchored = nfa.startUnanchored) :
+    ∀ h ∈ hirs.toList, h.properties.lookSetPrefix.contains .start = true := by
+  obtain ⟨a, u, b, hcs, hbuild⟩ := Compiler.compile_ok_decomp comp hirs nfa hcomp hrevc
+  have hb0 : ((Nfa.Thompson.Builder.new.clear.setUtf8 comp.config.getUtf8).setReverse false
+        |>.setLookMatcher comp.config.getLookMatcher).states = #[] ∧
+      ((Nfa.Thompson.Builder.new.clear.setUtf8 comp.config.getUtf8).setReverse false
+        |>.setLookMatcher comp.config.getLookMatcher).startPatterns = #[] ∧
+      ((Nfa.Thompson.Builder.new.clear.setUtf8 comp.config.getUtf8).setReverse false
+        |>.setLookMatcher comp.config.getLookMatcher).patternId = none ∧
+      ((Nfa.Thompson.Builder.new.clear.setUtf8 comp.config.getUtf8).setReverse false
+        |>.setLookMatcher comp.config.getLookMatcher).reverse = false := ⟨rfl, rfl, rfl, rfl⟩
+  obtain ⟨s0, s1, s2, pr, ca, anch, ⟨l, hs0def⟩, hanch, hpr, hca, hpatch, hau, huu⟩ :=
+    Hybrid.compileStarts_decompAny comp hirs hrevc hcs
+  by_cases hat : anch = true
+  · rcases hanch.1 hat with h | h
+    · rw [hpre] at h; cases h
+    · exact h
+  exfalso
+  have hanf : anch = false := by simpa using hat
+  subst hanf
+  obtain ⟨hb0s, hb0sp, hb0pat, hb0rev⟩ := id hb0
+  have hs0s : s0.states = #[] := by rw [hs0def]; exact hb0s
+  have hs0rev : s0.reverse = false := by rw [hs0def]; exact hb0rev
+  obtain ⟨hN1, hprse, hpr0, hrev1, -, hpat1', hsp1', -, -, -, -, hPlast⟩ :=
+    Compiler.prefix_bundle comp false hs0s hs0rev hpr
+  have hpat1 : s1.patternId = none := by rw [hpat1', hs0def]; exact hb0pat
+  have hsp1 : s1.startPatterns = #[] := by rw [hsp1', hs0def]; exact hb0sp
+  obtain ⟨-, -, hF2⟩ := Hybrid.compileStarts_altFrame comp hirs hwf hrevc hrev1 hpat1 hsp1 hca
+  obtain ⟨hbst, -, -⟩ := Nfa.Thompson.Builder.patch_meta hpatch
+  have hpe : pr.end.asUsize = 0 := by rw [← hprse]; exact hpr0
+  rcases hPlast with ⟨h, -⟩ | ⟨-, x, h0⟩
+  · cases h
+  have hbu : b.states[u.asUsize]? = some (Nfa.Thompson.Builder.State.unionReverse #[x, ca.start]) := by
+    rw [huu, hpr0, hbst, Nfa.Thompson.Builder.patchAt_getElem?, hpe, Nfa.Thompson.Builder.ifPos rfl, hF2 0 hN1, h0]
+    simp [Nfa.Thompson.Builder.patchState]
+  obtain ⟨hcl, hge, hss, ha, hu, -, hsp', hsp, hlm, hutf, -, hA, hU, hP, hlast⟩ :=
+    Compiler.compileStarts_spec comp hirs hwf hrevc hpre hb0 hcs
+  have hsz : b.states.size ≤ StateID.LIMIT :=
+    Compiler.compileStarts_size comp hirs hwf hrevc rfl (Nat.zero_le _) hcs
+  obtain ⟨rm, -, hSA, hSU, -, hL, hUt, -, -, hgo, honto, hinj⟩ :=
+    Nfa.Thompson.Builder.build_shape b a u nfa hbuild hcl hge hsz
+  have hsh : Nfa.Thompson.Builder.Shaped b.states nfa rm := by
+    refine ⟨?_, ?_, honto⟩
+    · intro sid n st hst hg
+      have := hgo sid st hst
+      rw [hg] at this
+      exact this
+    · intro sid st hst hg
+      have := hgo sid st hst
+      rw [hg] at this
+      exact this
+  rcases hlast with ⟨hu1, -⟩ | ⟨-, hne⟩
+  · cases Option.some.inj (hbu.symm.trans hu1)
+  · obtain ⟨z, hz, hzl, hzn⟩ := hge a ha
+    obtain ⟨sz, hsz'⟩ : ∃ sz, b.states[z.asUsize]? = some sz := ⟨_, Array.getElem?_eq_getElem hzl⟩
+    rw [hsz'] at hzn
+    have hsu : (Nfa.Thompson.Builder.State.unionReverse #[x, ca.start]).goto = none := by
+      simp [Nfa.Thompson.Builder.State.goto]
+    have h1 : rm[z.asUsize]! = rm[u.asUsize]! := by
+      rw [← hsh.gotoPath_eq hz, ← hSA, heq, hSU]
+    exact hne z hz (hinj _ _ sz _ hsz' hbu hzn hsu h1)
+
+/-- info: 'Leangrep.RegexAutomata.Meta.compile_starts_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms compile_starts_eq
+
+/-- `Start` is bit 0, so a bit set in both words survives the `&&&` (the bit test of `LookSet.contains .start`). -/
+theorem uint32_and_one_testBit (x : UInt32) : (x &&& 1 = 0) ↔ x.toNat.testBit 0 = false := by
+  have h1 : UInt32.toNat 1 = 1 := rfl
+  have h0 : UInt32.toNat 0 = 0 := rfl
+  constructor
+  · intro h
+    have := congrArg UInt32.toNat h
+    rw [UInt32.toNat_and, h1, h0, Nat.and_one_is_mod] at this
+    rw [Nat.testBit_zero]; simpa using this
+  · intro h
+    apply UInt32.toNat_inj.1
+    rw [UInt32.toNat_and, h1, h0, Nat.and_one_is_mod]
+    rw [Nat.testBit_zero] at h; simpa using h
+
+/-- `LookSet.intersect` keeps `Start` when both sets have it (the converse of `LookSet.contains_intersect`, for `Start`). -/
+theorem lookSet_contains_start_intersect {a b : LookSet}
+    (ha : a.contains .start = true) (hb : b.contains .start = true) :
+    (a.intersect b).contains .start = true := by
+  simp only [LookSet.contains, LookSet.intersect, bne_iff_ne, ne_eq, Look.asRepr] at ha hb ⊢
+  rw [uint32_and_one_testBit] at ha hb ⊢
+  rw [UInt32.toNat_and, Nat.testBit_and]
+  simp_all
+
+/-- `Properties.union`'s prefix look set has `Start` when the array is not empty and every member's has (the fold of
+`union_inv` read in the other direction: it starts at `LookSet.full` and intersects). -/
+theorem union_prefix_start (props : Array Properties) (hne : props ≠ #[])
+    (h : ∀ q ∈ props.toList, q.lookSetPrefix.contains .start = true) :
+    (Properties.union props).lookSetPrefix.contains .start = true := by
+  simp only [Properties.union, Id.run, bind, pure, ← Array.forIn_toList]
+  refine forIn_post _ (fun (l : List Properties) (b r : Properties × Bool × Bool) => b.1.lookSetPrefix.contains .start = true →
+      (∀ q ∈ l, q.lookSetPrefix.contains .start = true) → r.1.lookSetPrefix.contains .start = true)
+    ?_ ?_ ?_ _ _ (fun (r : Properties × Bool × Bool) => r.1.lookSetPrefix.contains .start = true) ?_
+  · intro b hb _
+    exact hb
+  · intro x xs b b' r hf hr hb hq
+    have key : b'.1.lookSetPrefix = b.1.lookSetPrefix.intersect x.lookSetPrefix := by
+      clear hr hb hq
+      repeat' split at hf
+      all_goals (cases hf; simp_all)
+    apply hr
+    · rw [key]
+      exact lookSet_contains_start_intersect hb (hq x (List.mem_cons_self ..))
+    · exact fun q hq' => hq q (List.mem_cons_of_mem _ hq')
+  · intro x xs b b' hf
+    repeat' split at hf
+    all_goals simp at hf
+  · intro r hr
+    apply hr _ h
+    have : props.isEmpty = false := by simpa [Array.isEmpty_iff] using hne
+    simp [this]
+    decide
+
+/-- `RegexInfo.isAlwaysAnchoredStart` is the conjunction of the patterns' own (and false for no pattern). -/
+theorem RegexInfo.isAlwaysAnchoredStart_of (config : Config) (hirs : Array Hir) (hne : hirs ≠ #[])
+    (h : ∀ h ∈ hirs.toList, h.properties.lookSetPrefix.contains .start = true) :
+    (RegexInfo.new config hirs).isAlwaysAnchoredStart = true := by
+  unfold RegexInfo.isAlwaysAnchoredStart RegexInfo.new
+  refine union_prefix_start _ ?_ ?_
+  · intro h0
+    apply hne
+    exact Array.eq_empty_of_size_eq_zero (by simpa using congrArg Array.size h0)
+  · intro q hq
+    obtain ⟨x, hx, rfl⟩ : ∃ a, a ∈ hirs ∧ a.properties = q := by simpa [Array.toList_map] using hq
+    exact h x (by simpa using hx)
+
+/-- info: 'Leangrep.RegexAutomata.Meta.RegexInfo.isAlwaysAnchoredStart_of' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms RegexInfo.isAlwaysAnchoredStart_of
+
+/-- The NFA's `InputMatch` is the HIRs' (`compile_spec`'s anchored conjunct), for an unanchored search. -/
+theorem NFA.inputMatch_iff (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (nfa : NFA)
+    (hcomp : comp.compile hirs = .ok nfa) (hrevc : comp.config.getReverse = false)
+    (hpre : comp.config.getUnanchoredPrefix = true) (input : Input) (hno : input.anchored = .no)
+    (pid : PatternID) (s e : Nat) :
+    nfa.InputMatch input pid s e ↔ InputMatch nfa.lookMatcher hirs input pid.asUsize s e := by
+  obtain ⟨-, -, -, -, -, hA, -, -⟩ := Compiler.compile_spec comp hirs hwf nfa hcomp hrevc hpre
+  simp only [NFA.InputMatch, InputMatch, hno]
+  rw [hA input.haystack input.haystackStart s e pid]
+  constructor
+  · rintro ⟨h1, h2, hp, hm⟩
+    exact ⟨hp, h1, h2, trivial, hm⟩
+  · rintro ⟨hp, h1, h2, -, hm⟩
+    exact ⟨h1, h2, hp, hm⟩
+
+/-- info: 'Leangrep.RegexAutomata.Meta.NFA.inputMatch_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms NFA.inputMatch_iff
+
+/-- A pattern index below `PatternID.LIMIT` survives `PatternID.newUnchecked` and `asUsize`. -/
+theorem patternID_asUsize_newUnchecked {k : Nat} (h : k < PatternID.LIMIT) :
+    (PatternID.newUnchecked k).asUsize = k := by
+  simp [PatternID.newUnchecked, Leangrep.RegexAutomata.SmallIndex.newUnchecked, PatternID.asUsize,
+    Leangrep.RegexAutomata.SmallIndex.asUsize]
+  have : PatternID.LIMIT ≤ 4294967296 := by decide
+  omega
+
+/-- A successful compile has at most `PatternID.LIMIT` patterns (`Compiler.compile` checks it first). -/
+theorem compile_pats_le (comp : Compiler) (hirs : Array Hir) (nfa : NFA) (hcomp : comp.compile hirs = .ok nfa) :
+    hirs.size ≤ PatternID.LIMIT := by
+  refine Nat.le_of_not_gt (fun h1' => ?_)
+  rw [Compiler.compile_eq] at hcomp
+  simp only [h1', ↓reduceIte] at hcomp
+  cases hcomp
+
+/-- A half search's answer that meets the NFA's specification meets the HIRs'. -/
+theorem NFA.halfSpec_meta (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (nfa : NFA)
+    (hcomp : comp.compile hirs = .ok nfa) (hrevc : comp.config.getReverse = false)
+    (hpre : comp.config.getUnanchoredPrefix = true) (input : Input) (hno : input.anchored = .no)
+    (m : Option HalfMatch) (h : nfa.HalfSpec input m) : HalfSpec nfa.lookMatcher hirs input m := by
+  have hle := compile_pats_le comp hirs nfa hcomp
+  have hiff := fun pid s e => NFA.inputMatch_iff comp hirs hwf nfa hcomp hrevc hpre input hno pid s e
+  have hback : ∀ (pid : Nat) s e, InputMatch nfa.lookMatcher hirs input pid s e →
+      nfa.InputMatch input (PatternID.newUnchecked pid) s e := by
+    intro pid s e hm
+    obtain ⟨hp, -⟩ := id hm
+    rw [hiff, patternID_asUsize_newUnchecked (by omega)]
+    exact hm
+  cases m with
+  | none => intro pid s e hm; exact h _ s e (hback pid s e hm)
+  | some hm =>
+    obtain ⟨s, h1, h2⟩ := h
+    exact ⟨s, (hiff _ _ _).1 h1, fun pid s' e' hm' => h2 _ s' e' (hback pid s' e' hm')⟩
+
+/-- info: 'Leangrep.RegexAutomata.Meta.NFA.halfSpec_meta' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms NFA.halfSpec_meta
+
+end Leangrep.RegexAutomata.Meta

@@ -22439,3 +22439,24 @@ Route: `Pre.fromPrefixes_half` is `Choice.find_exact` (with `TwoWayAgrees.hTW`, 
 **Changed:** `LeangrepProofs/RegexAutomata/Meta/Regex.lean`, `Tests/RegexSpec.lean`, `PLAN.md`, `PORT_MAP.md` (the `meta/regex.rs` row's note), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
 
 Next: P20.19c (PLAN.md's order: the first task whose dependencies are done).
+
+## Session 442: 2026-12-01: P20.19c: the meta regex, piece c: the compiler's NFA, seen from the HIRs
+
+Started from `2d8c665ae70f97e2503b03cecb1ada9d1d20dbee`.
+
+**Run first** (`.lake/p20/P20.19c/runfirst.txt`, started before any proof was written): `regex-spec: 201 passed, 0 failed, 0 skipped` (`compile_spec/unanchored`, `compile_spec/anchored`, `PikeVM.search_spec/half` and `hapre` pass).
+
+**Proved**, in `LeangrepProofs/RegexAutomata/Meta/Regex.lean`, appended after piece b (a new `namespace` block, nothing earlier changed), the six statements as printed, each with its axiom guard (`[propext, Classical.choice, Quot.sound]`):
+`compile_reverse`, `compile_hun`, `compile_starts_eq`, `RegexInfo.isAlwaysAnchoredStart_of`, `NFA.inputMatch_iff`, `NFA.halfSpec_meta`.
+Helper lemmas: `uint32_and_one_testBit`, `lookSet_contains_start_intersect`, `union_prefix_start`, `patternID_asUsize_newUnchecked`, `compile_pats_le`.
+Route: `compile_reverse` does not go through `compileStarts_spec` (it needs `hpre`, which the statement lacks): `compile_ok_decomp`, `compileStarts_closedAny` (Closed, GotoEnds, any `hpre`), `compileStarts_size`, `build_shape` (`nfa.reverse = b.reverse`) and `compileStarts_G` with `CLeaves.utf` (`.2`: the builder stays forward).
+`compile_hun` and `NFA.inputMatch_iff` are `compile_spec`'s conjuncts (`inputMatch_iff` by `simp only [NFA.InputMatch, InputMatch, hno]`). `NFA.halfSpec_meta`: `inputMatch_iff`, and the pattern id of an index `pid < hirs.size ≤ PatternID.LIMIT` (`compile_pats_le`, from `compile_eq`'s size check; `patternID_asUsize_newUnchecked`).
+`compile_starts_eq`: `compileStarts_decompAny` gives `anch`; `anch = true` is the conclusion (`hpre` rules out the other disjunct); for `anch = false`, `prefix_bundle` puts a `unionReverse #[x]` at state 0, `compileStarts_altFrame` (Hybrid/Dfa.lean) keeps it through `cAltIter`, `patch` makes it `unionReverse #[x, ca.start]`, which excludes the first disjunct of `compileStarts_spec`'s last conjunct (`empty a`), and the second disjunct with `build_shape`'s renumbering and injectivity gives `startAnchored ≠ startUnanchored`, as `compile_spec`'s last conjunct argues.
+`isAlwaysAnchoredStart_of`: `union_prefix_start` is `union_inv`'s `forIn_post` induction read the other way (`LookSet.full` intersected with sets that contain `Start`; `hne` for the non-empty case); `Start` is bit 0, so the bit test goes through `Nat.testBit`.
+No binder of a printed statement turned out unused beyond what the statements print. No split was needed.
+
+**Port definitions changed:** none. **lean-regex citations:** none: the meta regex has no counterpart there and no proof follows a lean-regex file. `verify-printed.py PLAN.md P20.19c …/Meta/Regex.lean`: 6 pieces ok, 0 bad. `primary-spec` docstring lines: 12 (unchanged).
+**Counts, before and after** (`.lake/p20/P20.19c/four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 476 jobs (476); `lake test` 76 summary lines, 733,074 passed (the same), 0 failed, 25,968 skipped (the same), `regex-spec: 201 passed, 0 failed, 0 skipped` (the same); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed` (the same); `lint: ok`. `leangrep` sha256 before and after: `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (unchanged); `leangrep_test`: `1af3b5e21a3aface381440428d89e5fc1ed8b74c4d543d23b690798d9569e491` (unchanged). Evidence: `.lake/p20/P20.19c/` (not committed).
+**Changed:** `LeangrepProofs/RegexAutomata/Meta/Regex.lean`, `PLAN.md` (P20.19c's marker and its session line), `PORT_MAP.md` (the `meta/regex.rs` row's note), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.19d (PLAN.md's order: the first task whose dependencies are done).
