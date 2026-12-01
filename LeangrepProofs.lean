@@ -10,6 +10,7 @@ import LeangrepProofs.Globset
 import LeangrepProofs.Globset.Glob
 import LeangrepProofs.GrepRegex.Config
 import LeangrepProofs.GrepRegex.Literal
+import LeangrepProofs.GrepRegex.Matcher
 import LeangrepProofs.GrepRegex.NonMatching
 import LeangrepProofs.GrepRegex.Strip
 import LeangrepProofs.Ignore.Dir

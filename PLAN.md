@@ -28026,7 +28026,7 @@ index 3f1d6d2..274a274 100644
 - Done when: the three theorems and `RegexMatcher.CacheOf.bridge` compile, with axiom guards (the three theorems with their `primary-spec` docstrings); the four commands
   pass.
 
-### P20.20a `[ ]` The matcher, piece a: `Built`, the caches, and the two closing theorems
+### P20.20a `[x]` The matcher, piece a: `Built`, the caches, and the two closing theorems
 
 - Split from P20.20 in session 446 (checkpoint: the coordinator read `.lake/p20/P20.20/Stmts.lean`, `Stmts.out`, `survey.md`). The pieces P20.20a to P20.20e are in file order; P20.20 is closed by P20.20e, as P20.19 was by P20.19f. Why the split: `RegexMatcher.Built.fast` says every byte of every extracted inner literal is non-matching and not the line terminator, which is a fact about where the literals came from (`HirBytes`, P20.20b to P20.20d2), not about matches (P20.12). The closing theorems and the bridge need only `Built` as a definition, so they come first.
 - Depends on: P20.19 (`Regex.searchHalfWith_spec`, `Regex.CacheOf`, `TwoWayAgrees`), P20.12 (`InnerSound`).
@@ -28144,6 +28144,7 @@ index 3f1d6d2..274a274 100644
   - `findCandidateLineWindow_spec`: `candidateLine` on the window. Without a fast regex: `Regex.searchHalfWith_spec` on the main regex, `.confirmed offset`, `inputMatch_window_iff` (the `s` of `HalfSpec`'s `some` case is the printed `∃ s`; its bounds give no extra obligation). With one, from `Built.fast` (`lits`, `cfg`, the byte clause, `hb.fast re`) and `bridge` (`∃ fc, c.fastLine = some fc`): `Regex.searchHalfWith_spec` on `#[Hir.alternation (lits.map Hir.literal)]` (`litAlt_spec` for WF and matches). `none`: a match of `hir` in the window contains an occurrence (`InnerSound`), which the alternation matches: contradiction. `some i`: `pos ≤ i ∧ i ≤ hay.size` from `InputMatch` (the bounds `pos ≤ s ≤ i` by `Matches.le`, `i ≤ hay.size`); the occurrence `[s0, i)` is the leftmost (`HalfSpec`), so `candidate_core` with `hlit` from `hb.fast` and `hlb` (`x ≠ lt.asByte = b`, or `contains x = false` against `contains b = true`) and `hmatch` from `hb.lineTerm` or `hb.nonMatching`.
 - **Run first**: `regex-spec` checks `findCandidateLineWindow_spec`, `findCandidateLineWindow_spec/control` and `shortestMatchAt_spec`.
 - Done when: `RegexMatcher.Built`, `RegexMatcher.CacheOf`, `RegexMatcher.CacheOf.bridge`, `WindowMatch`, `RegexMatcher.findCandidateLineWindow_spec` and `RegexMatcher.shortestMatchAt_spec` and the helpers above compile with the printed statements (up to `:= by`) and axiom guards (the two theorems with their `primary-spec` docstrings: `/usr/bin/grep -rn '^/-- primary-spec (' LeangrepProofs | wc -l` prints `16`); `python3 -I /home/semar/.cache/leangrep-baselines/phase20-run/verify-printed.py PLAN.md P20.20a LeangrepProofs/GrepRegex/Matcher.lean` is ok (`verify-printed.py PLAN.md P20.20` shows `buildMany_built` MISSING until P20.20e); the four commands pass (`lake build` 477 jobs).
+- Session 446: done. Helper lemmas in the module: `setRange_eq` (and the printed helpers `inputNew_ok` to `candidate_core`, each with an axiom guard). `verify-printed.py PLAN.md P20.20a` ok; `PLAN.md P20.20` shows `buildMany_built` MISSING until P20.20e.
 
 
 ### P20.20b `[ ]` The matcher, piece b: what `buildMany` makes, and `HirBytes`
