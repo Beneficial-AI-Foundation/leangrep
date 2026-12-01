@@ -2595,6 +2595,22 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   - Statuses: Q-74, Q-75 and Q-78 answered here and off the list. PR-62 "accepted for planning (A-59): items 1 to 6 and item 8's probe;
     Q-76 and Q-77 open". Nothing is planned yet: PLAN.md has no task of the round. Open questions: Q-19, Q-42, Q-43, Q-76 and Q-77;
     numbering continues from Q-79.
+- **A-60 (Q-77; PR-62; PR-25; 2026-12-01, the user, session 453, after the explanation of Q-76 and Q-77).** The user: "on Q-77, yes,
+  it may be weakened if the performance gets improved with this change."
+  - **The answer.** PR-25's obligation (c), the cache at the stop equal to the per-line loop's, may be weakened to "the cache it leaves
+    is a valid one", **on a condition: the design that needs the weakening is faster**. The session reads the condition as Phase 18's
+    rule 4 read it (its reading, not the user's words): a design that keeps the exact cache is tried or estimated first, and the
+    weakened obligation is used only where a prototype of the design that needs it shows a gain the exact one does not reach. Without
+    such a measurement PR-25's obligation stands as accepted (A-35).
+  - **What it brings with it**, as Q-77 said and the user accepted with the answer: for such a design "same output" is "correct lines"
+    by the specification and tests, not a theorem of equality; and the closing theorems of the matcher are restated over the property
+    of the tables (`Cache.Ok` and its companions) where they now say `RegexMatcher.CacheOf`. That restatement is a change of fixed
+    statements (Phase 13 rule 1), allowed by this answer for that purpose only, and written out in the planning session of the step
+    that uses it.
+  - **What it does not change.** PR-62's items 1 to 6 as proposed: item 4 keeps the caches of the present loop, so the weakening is
+    not used there. Q-76 (equality or specification for item 3a's read-only entry) is not answered by this.
+  - Statuses: Q-77 answered here and off the list. PR-25 "accepted in principle (A-35); obligation (c) may be weakened where it is
+    measured to gain (A-60); not planned". Open questions: Q-19, Q-42, Q-43 and Q-76; numbering continues from Q-79.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -3379,20 +3395,9 @@ the answer.` Numbering continues from Q-74.
     the same line). And the two closing theorems about the matcher would be proved again for the changed matcher, not inherited.
   - **In short**: A proves "nothing changed"; B proves "still correct" and leaves "unchanged" to the tests. Recommended: A, and B only
     if a probe of A's induction fails.
-- **Q-77 (PR-62; PR-25, accepted in principle, A-35; rewritten after A-59).** This is about a later design (PR-25's batched scan, or
-  any loop that searches several lines in one call), not about items 1 to 6 as proposed: item 4 calls the same matcher on the same
-  cache in the same order, so its caches are the present ones and the question does not arise. PR-25 requires that, wherever such a
-  scan stops, the cache it leaves is exactly the cache the present line-by-line loop would have left. That is the hard part of PR-25:
-  a scan that runs ahead leaves other counters, and perhaps more states. Phase 20 suggests the requirement is stronger than
-  correctness needs: the specification holds whatever valid cache a search starts from. Should the requirement be weakened to "the
-  cache it leaves is a valid one"? What it costs: (1) as in Q-76 option B, "same output" stops being a theorem and becomes "correct
-  lines", because a different cache may make a later search take another engine (the lazy DFA gives up by its counters and the PikeVM
-  answers), which the specification allows; (2) the present theorems say "valid" as "made by the matcher's own searches"
-  (`RegexMatcher.CacheOf` is that list of searches, not a property of the tables), so a cache made another way is outside them and the
-  closing theorems would be restated over the property of the tables (`Cache.Ok` and its companions): a change of fixed statements
-  (Phase 13 rule 1). Recommended: no decision now. It matters only if PR-25 is built or Q-76 is answered B.
 Q-35 was settled for this phase in A-33.
 Q-74, Q-75 and Q-78 were answered as A-59 (their text is this file at commit `92605a1`); Q-76 and Q-77 were rewritten there.
+Q-77 was answered as A-60 (its text is this file at commit `c47cc15`).
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
 Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-45 and Q-46 as A-46 (their text is this file at commit `e780601`); Q-47 to Q-53 as A-47 (their text is this file at commit `c837517`); Q-54 to Q-61 as A-48 (their text is this file at commit `aeb44c4`); Q-62 as A-49 (its text is PR-47's); Q-63 to Q-68 as A-50 (their text is this file at commit `faa7396`); Q-69 as A-51 (its text is PR-54's); Q-70 as A-52 (its text is PR-55's); Q-71 as A-56 (its text is PR-58's); Q-72 and Q-73 as A-58 (their text is PR-60's and PR-61's); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
@@ -4117,7 +4122,7 @@ says what Aho-Corasick takes over.
    the cursor strictly or terminates, covering rejection, invert runs, EOF and slow-path
    transfer. These propositions complement the existing equalities to the old implementations.
 
-### PR-25 Variant B: a stoppable batched candidate scan behind `Matcher`'s `Api` (2026-11-25, session 232, status: accepted in principle, A-35; not planned)
+### PR-25 Variant B: a stoppable batched candidate scan behind `Matcher`'s `Api` (2026-11-25, session 232, status: accepted in principle, A-35; obligation (c) may be weakened where it is measured to gain, A-60; not planned)
 
 Written by P18.3c as Phase 18 rule 7 requires: after the merge of P18.3 (binary `43538b2d89d10579`) `one_every_line` (`-c ''`, 797,435 matching lines) is
 **13.277 times rg**: 441.9636 ms against rg's 33.2881 ms (the leangrep mean of the two B batches, ten samples; rg pooled over all four batches, twenty
@@ -5558,7 +5563,7 @@ The introduction's list of tested hypotheses: "the haystack bound `hay.size < US
 
 **Until Q-73 is answered** P20.20 waits (it prints both). Found by the user's review; the table, the proved bridge and the checks by session 437.
 
-### PR-62 Where the port still loses to rg, by unit cost, and what would close it: a profile of every cost class, three prototypes, eleven candidates (2026-12-01, session 453, status: accepted for planning, A-59: items 1 to 6 and item 8's probe, none planned yet; Q-76 and Q-77 open)
+### PR-62 Where the port still loses to rg, by unit cost, and what would close it: a profile of every cost class, three prototypes, eleven candidates (2026-12-01, session 453, status: accepted for planning, A-59: items 1 to 6 and item 8's probe, none planned yet; Q-77 answered, A-60; Q-76 open)
 
 Asked by the user: "profile and evaluate the execution of leangrep. The goal is to find ways to optimize the code to at least ripgrep's
 performance, if not better for a single thread at least. If possible, take advantage of the proven theorems". A measurement session, as
