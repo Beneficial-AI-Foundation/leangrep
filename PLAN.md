@@ -27623,7 +27623,7 @@ index 3f1d6d2..274a274 100644
 - Session 352: `CacheOf`'s four search constructors take `hsz` (A-48, PR-39 option X); `Choice.find_start_ge` printed.
 - Session 363: P20.19 supplies `compile_size`'s `hwf`/`hrevc` and `DFA.trySearchFwd_spec`'s `hwfh`/`hrevc` (A-49, PR-47 option B); the statements are unchanged.
 
-### P20.19a `[ ]` The meta regex, piece a: `TwoWayAgrees`, `TwoWayAgrees.hTW`, `Regex.CacheOf`, `Choice.find_start_ge` and the prefilter facts
+### P20.19a `[x]` The meta regex, piece a: `TwoWayAgrees`, `TwoWayAgrees.hTW`, `Regex.CacheOf`, `Choice.find_start_ge` and the prefilter facts
 
 - Split from P20.19 in session 440 (checkpoint: the coordinator read `.lake/p20/P20.19/Checkpoint.lean`). The pieces P20.19a to P20.19f are in file order, all in `LeangrepProofs/RegexAutomata/Meta/Regex.lean`, each appending to it; P20.19 itself is closed by P20.19f, as P20.17n5 closed P20.17n.
 - Depends on: P20.11 (`Choice.find_exact`, `Choice.find_sound_skip`, `prefixes_sound`), P13.25 to P13.27 (the three Phase 13 prefilter theorems, edited by A-58).
