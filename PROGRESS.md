@@ -22754,4 +22754,6 @@ Also (two runs of the probe): `Lines.countRange` 4.04 to 4.21 ms; a line by `Mem
 
 Stubs: none added or removed. Performance notes: one added ("A profile of every cost class").
 
-Next: the user's answers to Q-74 to Q-78. Until then no task: Phase 20 has none left, and PR-62's candidates are proposals.
+**The user's answers, the same session** (DECISIONS.md A-59): Q-74 yes (a round planned from PR-62's items 1 to 6, each step in a planning session of its own), Q-75 "sure" to the recommendation (a `read(2)` in the shim if item 9 is planned; no C line count; SIMD not asked), Q-78 yes (start-up gated on instruction counts). Q-76 and Q-77 "need further explanation": explained, rewritten in DECISIONS.md, still open. Third commit of the session: documents only.
+
+Next: a planning session for the round's first step (PR-62 items 1 and 2: lazy start-up constants, the line count eight bytes a step), which writes its tasks into PLAN.md with exact text. Q-76 is needed before item 3a's theorem can be printed; Q-77 before PR-25 is built, not before.
