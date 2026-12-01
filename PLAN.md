@@ -27133,7 +27133,9 @@ index 3f1d6d2..274a274 100644
 - Done when: the theorems above compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass.
 - Session 421: done (helpers `eoiFwd_run_lt`, `eoiFwd_run_ge`, `eoi_cases`, `eoi_post`, `eoi_answer`; the statements changed: A-53, PR-56).
 
-### P20.17m `[ ]` A6: `fwdAfter`: a tagged state is acted on: `fwdAfter_spec`
+### P20.17m `[x]` A6: `fwdAfter`: a tagged state is acted on: `fwdAfter_spec`
+
+- Session 428: done. `fwdAfter_spec` in `LeangrepProofs/RegexAutomata/Hybrid/Search.lean` (that module now imports `LeangrepProofs.RegexAutomata.Hybrid.Dfa`). The cache conjunct is a cache-only induction (PR-57's note) from the weak invariant `FwdWk` (no `Rep`): `fwdLoop_out`, `fwdAfter_out`, with helpers `FwdOp`, `FwdWk.out`, `FwdWk.of_op`, `FwdWk.cases`, `nextState_quit`, `nextEoiState_sentinel`, `wk_next`, `wk_step`, `wk_nextEoi`, `wk_eoi`, `fwdFinish_out`, `idOk_map_notUnknown`, `csg_notUnknown`, `ss_notUnknown` (the ID `startState` gives is not the unknown ID), `setStart_anchored`, `wk_restart`, `wk_update`, `wk_finish`, `wk_scan`, `tagged_flags`, `fwd_out_aux`, `FwdMid.wk`, `FwdInv.wk`; P20.17n and P20.17o call them. The answer conjunct reads `FwdMid.exits` and `IH`, with helpers `held_ustart`, `start_info`, `mid_inv`, `lb_eq`, `ss_lb_quit`, `restart_spec`, `lt128`, `row_of_ne_dead`, `jump_inv`; `span.start ≤ input.end` is `prefilter_find_le` with `Input.Valid.size_lt`, not `FwdIn.hle` (which needs `input.start ≤ k`).
 
 - The shared induction hypothesis depends on the loop-entry repair in [Phase 20 review findings](#phase-20-review-findings-2026-11-30).
 - Session 426: Q-71 answered by A-56 (PR-58 option A): `FwdMid.rep` now skips the dead ID and is vacuous at a quit byte at `k + 1`, and the new field `FwdMid.exits` holds the claims of `fwdAfter`'s dead, `earliest`-match and start-tagged exits (and of the jump over the quit byte), so the proof reads them from `exits`, not from `rep`; this task no longer waits.
