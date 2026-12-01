@@ -27488,7 +27488,7 @@ index 3f1d6d2..274a274 100644
 - **Evidence**: P20.17o's, and `.lake/p20/A56b/` (the checks of the entry lemmas).
 - Done when: `fwdOut_new`, `findFwdImp_spec` and `trySearchFwd_inv` compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass; then P20.17o's marker becomes `[x]`. Then P20.18 is the composition; it keeps its own `Done when`.
 
-### P20.18 `[ ]` A6, the closing task: `DFA.trySearchFwd_spec`
+### P20.18 `[x]` A6, the closing task: `DFA.trySearchFwd_spec`
 
 - Depends on: P20.17 and the tasks it writes.
 - Session 324: Q-52 answered by A-47 (PR-37 option A): `Inv` is kept by unanchored searches; the statement below is the corrected one.
@@ -27496,6 +27496,7 @@ index 3f1d6d2..274a274 100644
 - Session 363: the statement takes `hwfh` and `hrevc` (A-49, PR-47 option B).
 - Session 394: where `FwdNfa`'s new fields come from (A-50): `hpre` is `compile_prefixShape`, `hpl` is `compile_prefixLooks` and `hpid` is `compile_matchPids`, each applied to `hcomp` with this statement's `hwfh` and `hrevc` (PR-48, PR-52); `Cache.new_ok`'s `hsz` is `compile_size` (PR-49). The statement is unchanged.
 - Session 396: the statement takes `hapre` (A-50, PR-53 option A): an always-anchored NFA has no prefilter, as Rust's Core. `hapre` gives `FwdIn.hapre` (`dfa.config = cfg` from `buildFromNfa_wf`, `dfa.nfa = nfa`, `isAlwaysStartAnchored` is `startAnchored == startUnanchored`).
+- Session 436: done. `DFA.trySearchFwd_spec` at the end of `LeangrepProofs/RegexAutomata/Hybrid/Search.lean`, as printed; no helper lemma (it is the composition of `fwdOut_new`, `trySearchFwd_inv`, `buildFromNfa_wf`, `buildFromNfa_quit`, `prefilter_find_le` and the `compile_*` lemmas).
 - **Statement**, in `LeangrepProofs/RegexAutomata/Hybrid/Search.lean` (the module of P13.32's
   `scanFwdFast_eq`):
   ```lean

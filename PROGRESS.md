@@ -22292,3 +22292,30 @@ neither. The cache half of `findFwdImp_spec` goes through `fwdLoop_out` (a weak 
 `PORT_MAP.md` (the `hybrid/dfa.rs` and `hybrid/search.rs` notes; status unchanged), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
 
 Next: P20.18 (`DFA.trySearchFwd_spec`, the composition).
+
+## Session 436: 2026-12-01: P20.18: A6, the closing task: `DFA.trySearchFwd_spec`
+
+Started from commit `d02e9824e77fb0a10b6fb935c8ca380a68fd3fe7` (session 435), on the branch `semaraugusto/phase20`.
+
+**Proved:** `DFA.trySearchFwd_spec` (A6's primary theorem, with its `primary-spec` docstring and axiom guard `[propext, Classical.choice, Quot.sound]`), in
+`LeangrepProofs/RegexAutomata/Hybrid/Search.lean`, as printed. Helper lemmas: none. The last section's `open` of `Nfa.Thompson` is extended to `(NFA PrefilterSkips Compiler)`; the module header got one paragraph.
+
+**The proof** (the composition of session 334's line, as the definitions are now; no difference from it): `buildFromNfa_wf` gives `dfa.nfa = nfa`, `dfa.config = cfg` and `dfa.Wf` (both equations used by `subst`);
+`FwdNfa dfa` is `⟨buildFromNfa_wf's Wf, hwf, compile_size, compile_prefixShape, compile_lookSummary, compile_prefixLooks, compile_byteSummary, hrev, hkind, hsa, compile_matchPids, buildFromNfa_quit⟩`
+(`DFA.patternLen` is `nfa.patternLen` by definition, so `hpid` needs no conversion). `Inv := FwdOut dfa`; `Inv (Cache.new dfa)` is `fwdOut_new`. For an input with `anchored = .no`, `trySearchFwd_inv dfa input c hN hutf8 hno hc`
+gives the cache conjunct, and the answer conjunct from `FwdIn dfa input dfa.config.getPrefilter`: `hv`, `hno`, `hskip` are the statement's, `hle` is `prefilter_find_le` with `Valid.end_le` and `Valid.size_lt`, and `hapre` is the statement's
+`hapre` through `stateID_beq_iff` (`isAlwaysStartAnchored` is `startAnchored == startUnanchored`). The statement's `.run c` and `trySearchFwd_inv`'s `.runOn c` agree by `rfl` (the `Id.run`), so no rewriting is needed.
+`hun` is not used (P20.17's line says why); the unused-variable linter does not flag a theorem's hypothesis.
+
+**Port definitions changed:** none (no file under `Leangrep/`, `Tests/` or `scripts/` changed). **lean-regex citations:** none: the task names no lean-regex file.
+
+**Run first** (`.lake/p20/P20.18/runfirst.txt`): `regex-spec: 198 passed, 0 failed, 0 skipped`. **Counts, before and after** (`four-*.txt`, `four-counts.txt`; all four exits 0):
+`lake build` 475 jobs (475); `lake test` 76 summary lines, 733,071 passed, 0 failed, 25,968 skipped (the same), `regex-spec: 198 passed, 0 failed, 0 skipped`;
+`difftest-selftest: 26 passed, 0 failed` (the same), `difftest: 2903 passed, 0 failed` (the same); `lint: ok`. `leangrep` sha256 before and after:
+`e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (unchanged); `leangrep_test`: `5f393f7c74d17e32d68acd46bd1cca6ab602e7e6787daa6d5619f15b3b14b435`.
+`primary-spec` docstring lines: 12 (was 11): `/usr/bin/grep -rn '^/-- primary-spec (' LeangrepProofs` prints 12 lines, the last in `Hybrid/Search.lean`. `verify-printed.py PLAN.md P20.18` on `Search.lean`: ok (1 block, 0 bad).
+Evidence: `.lake/p20/P20.18/` (`Scratch.lean` is the file the proof was developed in).
+
+**Changed:** `LeangrepProofs/RegexAutomata/Hybrid/Search.lean`, `PLAN.md` (P20.18 `[x]`, the session line), `PORT_MAP.md` (the `hybrid/search.rs` note; status unchanged), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.19 (PLAN.md's order; it needs P20.4, P20.11, P20.14, P20.16 and P20.18).
