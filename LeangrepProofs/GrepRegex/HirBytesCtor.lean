@@ -19,7 +19,7 @@ literal (the bytes of its one member, `classBytes_literal` and `classUnicode_lit
 member of the class is a scalar value (or byte) some member matches at a haystack of its UTF-8 bytes, and `HirBytes.matches`
 (P20.20b) of that member gives `P` of the bytes (`hasU_bytes`, `hasB_bytes`); no look inside the leaves is needed.
 
-Structure after lean-regex: none (no file of `reference/lean-regex` is followed).
+No lean-regex file is followed (PLAN.md Phase 20 rule 3: a module that follows none cites none).
 -/
 
 namespace Leangrep.GrepRegex

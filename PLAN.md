@@ -21200,6 +21200,41 @@ PROGRESS.md, and DECISIONS.md PR-29 records them.
 - **Hypotheses that stay tested.** `TranslatesWF` (the translator's output is a well-formed HIR, below;
   suite `regex-spec`, check `TranslatesWF`), `TwoWayAgrees` (Phase 13's `hTW`: on the finders `Finder.new` builds, for haystacks of fewer than `USize.size` bytes), and the haystack bound
   `hay.size < USize.size` (Phase 13's `hsz`), of each haystack in a cache's history as well as of the one searched.
+- **What the phase found (session 452, P20.21 step 4).** Statements of this plan were false as printed, or too weak, and were
+  corrected by a proposal and its answer (DECISIONS.md A-47 to A-58, PR-32 to PR-61) or by the user's review of 2026-11-30
+  ("Phase 20 review findings"). Each proved theorem holds under the hypotheses below, which a caller or an earlier theorem
+  discharges; none of them is a tested hypothesis but the three named above. No port text changed for any of them.
+  - **Bounds the proofs carry.** `hsz`, `nfa.states.size ≤ StateID.LIMIT` (`Builder.build_shape`, `build_spec`, `PikeVM.search_spec`,
+    `next_scratch`, `epsStep_agree`, `Cache.new_ok`, `fwdOut_new`: PR-35, PR-44, PR-46, PR-49, A-50), and `hpn`,
+    `startPatterns.size ≤ PatternID.LIMIT` (PR-41). `compileStarts_size` and `compileStarts_patterns` prove both of the compiler's
+    builders, for well-formed HIRs and a forward compile (`hwf`, `hrevc`, `hrev`: PR-47, PR-48, PR-52), so the reverse compile is not
+    covered. The PikeVM's `hsz` and `hmono` and each search constructor of `Regex.CacheOf` and `RegexMatcher.CacheOf` carry
+    `hay.size < USize.size` (PR-39, PR-61): the bound is on every haystack in a cache's history, not only the one searched.
+  - **Anchored searches.** The loop lemmas `fwdAfter_spec`, `fwdLoop_spec` and `fwd_spec` take `hno : input.anchored = .no` (PR-57, A-55:
+    a prefilter restart writes a start-tagged ID of an anchored start state), as do `trySearchFwd_spec`'s preservation of the cache
+    invariant (PR-37, A-47) and the search constructors of `Regex.CacheOf`. A forward lazy DFA search that is anchored is outside the
+    theorems; rg's line path never anchors one.
+  - **A start past the end.** `compile_spec`'s unanchored conjunct and `trySearchFwd_spec`'s `hun` bound the start,
+    `s0 ≤ s ∧ (s = s0 ∨ s ≤ hay.size)`: a match of the empty string may start past the haystack's end only at the input's own start
+    (PR-32, PR-40). `start_look` and `startBuilder_rep` take `input.start ≤ input.end` (PR-45).
+  - **No prefilter on an always-anchored NFA** (`hapre`, PR-53, A-50, `trySearchFwd_spec`'s binder): the Core builds none, as Rust's
+    `meta/strategy.rs` does, and suite `regex-spec` checks it on the corpus's Core regexes (`hapre`).
+  - **Invariants strengthened, with no scope limit.** `Cache.Ok` (PR-42, PR-50, PR-51, PR-54: the quit ID, a saved dead state, an
+    end-of-input successor, the padding entries), `Cache.Held` and its hypothesis `hheld` (PR-55, A-52: a start-tagged ID is an entry the
+    cache holds), `Rep`'s fields `prefix_last` and `noprefix` (PR-38, PR-43), `FwdInv.dead` and `FwdMid.exits` (PR-58, A-56: at the dead
+    ID the pending answer is already the answer; the loop lemma `FwdLoopOk` speaks of the loop entries that satisfy `FwdInv`, and the
+    initial entry and every recursive call, a prefilter jump to the end included, keep it; the public entry `trySearchFwd_spec` is
+    unchanged), `final_flag`'s `hpre` and `eoiFwd_spec`'s `hnd` (PR-56, A-53: untagged IDs; the dead and tagged IDs have their own
+    lemmas, `eoiFwd_dead` and `eoiFwd_spec_tagged`), and `hU` (PR-59, A-57: `step_start_none` and `step_start_jump` take `UStart` of the
+    state of the start-tagged ID, since `Cache.IdOk` does not read the start bit).
+  - **The matcher and the two-way search.** `TwoWayAgrees` quantifies over needles with `h.size < USize.size` and the finder
+    `Finder.new` builds (PR-60, A-58: the finder record with another strategy than its needle's is no constructor's, and an unbounded
+    haystack is false for `memchr`, which reads `stop.toUSize`); the three proved Phase 13 theorems `Choice.find_memmem_exact`,
+    `Choice.find_exact` and `Choice.find_sound_skip` gained the same bound. The candidate branch of `findCandidateLineWindow_spec` says
+    `pos ≤ i ∧ i ≤ hay.size` (PR-61), so a candidate of zero for a window that starts later is wrong.
+  - **The oracles** (session 452): the four findings of the review's "Executable specification and regression checks" are repaired
+    (`halfOk`, `final_flag`, `nextState_dead`, the name, floor and tally arrays), so that the checks that stay tested cannot pass
+    vacuously; `regex-spec/oracle/*` run each repaired oracle on damaged data.
 - **The parser and the translator are not proved.** The HIR is the specification; the golden corpora
   already compare the parser and translator with Rust.
 - **Search modes outside the closing theorem.** Anchored searches and earliest half searches are outside
@@ -28338,7 +28373,7 @@ index 3f1d6d2..274a274 100644
 - Done when: `RegexMatcherBuilder.buildMany_built` compiles with the printed statement (up to `:= by`) and axiom guard and the `primary-spec` docstring (`/usr/bin/grep -rn '^/-- primary-spec (' LeangrepProofs | wc -l` prints `17`); `python3 -I /home/semar/.cache/leangrep-baselines/phase20-run/verify-printed.py PLAN.md P20.20 LeangrepProofs/GrepRegex/Matcher.lean` is ok (no `MISSING`); P20.20's marker becomes `[x]`; the four commands pass.
 
 
-### P20.21 `[ ]` The phase's close
+### P20.21 `[x]` The phase's close
 
 - Check the open oracle findings and verify marker names against the inventory in [Phase 20 review findings](#phase-20-review-findings-2026-11-30).
 - Depends on: every other task of the phase.
@@ -28353,6 +28388,7 @@ index 3f1d6d2..274a274 100644
      tested, and `regex-spec`'s counts.
 - Done when: the five steps are done, and the four commands pass.
 - Session 452: the review's four oracle findings repaired (`Tests/RegexSpec.lean`: `halfOk` and the two `matcherTests` folds through `minStart`; `final_flag` through `flagOk` on every representative of the byte's class, with competing patterns (`loopCompeting`); `nextState_dead` through `sameCache` of every field of the cache; each name with its floor and `reportAll`; `regex-spec` 203 to 207 checks, the four `regex-spec/oracle/*` unit checks, each with its negative control).
+- Session 452: done (Part 2: the five steps: 17 `primary-spec` markers, each guard `[propext, Classical.choice, Quot.sound]`; a header line added to `LiteralTrie.lean`, the "none" lines of `Bytes.lean` and `HirBytesCtor.lean` reworded; "What the phase does not prove" gained "What the phase found"; PROGRESS.md session 452).
 
 ## Needs planning (a later tier, A-43): briefs, not tasks
 

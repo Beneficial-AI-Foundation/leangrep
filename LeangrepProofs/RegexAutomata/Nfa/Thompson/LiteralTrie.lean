@@ -15,6 +15,12 @@ the trie in which `p` has a child for the next byte, again with `WF` (a variant 
 leaf with no chunks at the current state, the one `add` has just created), the same strings, and the
 path extended (`Reach`). The last step, `markMatch` (`State.addMatch` on the end state), gives `WF`
 back and adds the strings that reach the end state, which are the one string, by `parent_unique`.
+
+Structure after lean-regex (`reference/lean-regex`, commit `b268c97`, Apache-2.0): the proofs of the
+trie's loops follow `correctness/RegexCorrectness/NFA/Semantics/ProofData/Compile.lean`
+(`Path.eq_or_path_next`) and `correctness/RegexCorrectness/NFA/Semantics/ProofData/Loop.lean`
+(`Loop.introAux`), as the theorems say. Nothing is copied: that NFA is compiled over a `String`
+semantics, and its library needs Mathlib (D-020).
 -/
 namespace Leangrep.RegexAutomata.Nfa.Thompson
 

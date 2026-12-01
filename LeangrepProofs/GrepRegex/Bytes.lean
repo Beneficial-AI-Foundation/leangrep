@@ -22,7 +22,7 @@ fixed-strings alternation of literals has no terminator byte (`fixed_aux`, `hasL
 `stripFromMatch_bytes` (for CRLF only the second strip, of `\n`, which is `asByte`, is needed). `wrapped_bytes`: the two looks
 consume nothing (`HirBytes.look`).
 
-Structure after lean-regex: none (no file of `reference/lean-regex` is followed).
+No lean-regex file is followed (PLAN.md Phase 20 rule 3: a module that follows none cites none).
 -/
 
 namespace Leangrep.GrepRegex
