@@ -22092,3 +22092,53 @@ Started from commit `59cc0e4c000a9214d0ba7ac2eadb48223799d44d` (session 429), on
 **Changed:** `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, `PLAN.md` (P20.17n2 `[x]`), `PORT_MAP.md` (the `hybrid/dfa.rs` note names `step_dead_post` and its helpers; status unchanged), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17n3, P20.17n4 and P20.17o1 (the first `[ ]` tasks in file order whose dependencies are `[x]`; P20.17n4 uses `jump_rep_univ`), then P20.17n5, then P20.17o2.
+
+## Session 431: 2026-11-30: P20.17n3: A6: the start exit that finds no candidate: `step_start_none` (split from P20.17n, A-56)
+
+Started from commit `c02caaa93a7d680313401b2a63228a3c8df4968e` (session 430), on the branch `semaraugusto/phase20`.
+
+**Finding (A-57, PR-59).** `step_start_none` as printed was false: its hypotheses on `j` are `NextRes` and `hj : j.isStart = true`, and
+`Cache.IdOk` does not read the start bit while `LazyStateID.toStart` keeps every other flag, so `j0.toStart` of a real ID of a non-start state
+met them. The counterexample (`ab` on `ab`, byte-set prefilter `{a}`, `k = 1`, `j` the real transition on `b` with the start bit set: the premises
+hold, `postB none` is false) is in `.lake/p20/P20.17n3/finding.txt`; the coordinator reproduced it on one cache with every hypothesis in decidable
+form (`.lake/p20/coord/ForgedStart.lean`, `.out`) and the user chose option A: both `step_start_none` and `step_start_jump` (P20.17n4, same gap)
+take `(hU : dfa.UStart (dfa.getCachedState c j))` right after `hj`. Applied here: the two printed blocks in PLAN.md and session lines in P20.17n3,
+P20.17n4 and P20.17n5 (which gives `hU` from `FwdMid.held`, `FwdMid.tags` and `held_ustart`); `DECISIONS.md` A-57 and PR-59; the checks 25
+(`step_start_none`) and 26 (`step_start_jump`) of `Tests/RegexSpec.lean` add `uStartB dfa S'` to their hypothesis test (one condition on the line
+`if skOk && !anch && j.isStart && mat.isNone`). **Their counts do not change** (the run with the floors raised to 999999999, so that every check prints
+its count; `.lake/p20/P20.17n3/counts-before.txt` and `counts-after.txt`): `step_start_none` 175 checks, 17 at the quit byte, before and after;
+`step_start_jump` 71 and 8, before and after. The floors are as they were. The typecheck of the two changed statements: `.lake/p20/P20.17n3/Stmts.lean`,
+`Stmts.out` (exit 0, two `declaration uses 'sorry'` warnings; P20.17n5's parent block, P20.17n's `fwdLoop_spec`/`fwd_spec`, names neither lemma and
+was not retypechecked).
+
+**Theorem proved**, in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` (appended after `step_dead_post`'s guard; nothing earlier changed), with its axiom
+guard (`propext`, `Classical.choice`, `Quot.sound`): `step_start_none`. **Helper lemmas** (five): `path_first_nc'`, `match_cut''`,
+`epsReachL_nonprefix`, `next_start_facts`, `ustart_ids_fresh`.
+
+**Proof.** `jump_none`'s argument at `k`. `Rep` at `k` comes from `hinv.rep` (`hq`); `hU` and `NextRes` make the state `succState S (.u8 b')` an
+`startState0 .. st`, and `next_class` moves that to the byte `b` at `k` (`isMatch` false by `ustart_nomatch`: no match state in `recomp`, via
+`next_start_facts`). With `mat = none` (`rs = none`) every match `(pid, s, e)`: `k <= s` is `hskip` with the prefilter's `none` from `k`
+(`input.start <= k` is `Rep.pos_range`); `e < k` is `Rep.accounted`; `s < k <= e` is `match_cut''` and `Rep.covers`: a thread `(q, s')` of `th`
+with `q` a match state is denied by `next_start_facts`, else it has a byte move to `y` and a path from `y` to a match, whose first non-capture state `x`
+(`path_first_nc'`) is an ID of the new state (`next_start_facts`: `next_stage1`'s `Wt` and `nextTail_state`), hence an ID of `startState0 .. st`;
+`ustart_ids_fresh` (`startNew`, `epsReachL_toTrue`, `prefix_closure_true`) makes it a fresh start, a path from `startAnchored` at `k + 1`, and that gives
+an `InputMatch` from `k + 1`, which `hskip` excludes. The look-behind facts of the start state at `k + 1` are `behindLook_sound` (the byte at `k`:
+`next_flags`, `State.Equiv`'s `lookHave` clause, `FwdNfa.hquit` for the Unicode word look): the byte at `k + 1` is never read, and `next_rep` at `k + 1` is
+not used. `x` is no prefix state (`succ_not_prefix`, `epsReachL_nonprefix`: `q` is a thread, so not a prefix state). `hj` is not used (the printed
+binder stays; `hU` carries the tag's meaning).
+
+**Port definitions changed:** none (no file under `Leangrep/` or `scripts/` changed; `Tests/RegexSpec.lean` changed by the one condition above).
+**lean-regex citations:** none: the task names no lean-regex file (lean-regex has no lazy DFA).
+
+**Run first** (`.lake/p20/P20.17n3/runfirst.txt`): `regex-spec: 198 passed, 0 failed, 0 skipped` (the check `step_start_none` is among them; the suite prints
+only its summary). **Counts, before and after** (`four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 475 jobs (475); `lake test` 76 summary
+lines, 733,071 passed, 0 failed, 25,968 skipped (the same), `regex-spec: 198 passed, 0 failed, 0 skipped`; `difftest-selftest: 26 passed, 0 failed` (the same),
+`difftest: 2903 passed, 0 failed` (the same); `lint: ok`. `leangrep` sha256 before and after: `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205`
+(unchanged); `leangrep_test` after: `5f393f7c74d17e32d68acd46bd1cca6ab602e7e6787daa6d5619f15b3b14b435`. `primary-spec` docstring lines: 11 (unchanged).
+`verify-printed.py PLAN.md P20.17n3 LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`: ok. Evidence: `.lake/p20/P20.17n3/`.
+
+**Changed:** `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, `Tests/RegexSpec.lean` (one condition), `PLAN.md` (P20.17n3 `[x]`, the printed blocks of P20.17n3 and
+P20.17n4, session lines), `DECISIONS.md` (A-57, PR-59), `PORT_MAP.md` (the `hybrid/dfa.rs` note names `step_start_none` and its helpers; status unchanged),
+`PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17n4 (`step_start_jump`, now with `hU`; it uses `jump_rep_univ`, `step_start_none`'s argument and its helpers) and P20.17o1, then P20.17n5, then P20.17o2.

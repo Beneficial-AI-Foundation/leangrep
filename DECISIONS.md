@@ -2549,6 +2549,15 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     subtasks of P20.17n and P20.17o with their checks, and the "waits Q-71" lines replaced by session lines.
   - Statuses: Q-71 answered here and off the list. PR-58 "accepted (A-56), option A". Open questions: Q-19, Q-42 and Q-43; numbering
     continues from Q-72.
+- **A-57 (PR-59; PLAN.md P20.17n3, P20.17n4, P20.17n5; 2026-11-30, the coordinator of the Phase 20 run, in the dedicated worktree `phase20`).**
+  Session 431 found `step_start_none` (P20.17n3) false as printed, and `step_start_jump` (P20.17n4) with it (PR-59): `hj : j.isStart = true` and
+  `NextRes` do not say the start tag is the cache's, since `Cache.IdOk` does not read the start bit, so `j0.toStart` of a real non-start ID
+  met every hypothesis. The coordinator reproduced it (`.lake/p20/coord/ForgedStart.lean`, `ForgedStart.out`) and put the fix to the user
+  directly (no question number), who chose "A: hU, the UStart state (Recommended)": both statements take
+  `(hU : dfa.UStart (dfa.getCachedState c j))` immediately after `(hj : j.isStart = true)`; P20.17n5 gives it from `FwdMid.held`,
+  `FwdMid.tags` and `held_ustart` (`Hybrid/Search.lean`). Applied in session 431 by its worker: the two printed blocks and session lines in
+  PLAN.md, PR-59 here, the checks `step_start_none` and `step_start_jump` of `Tests/RegexSpec.lean` test `uStartB` of the state of `j` (their
+  counts do not change). Nothing in the port changes; no proved theorem changes. Open questions unchanged; numbering continues from Q-72.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -5305,3 +5314,27 @@ Found by the coordinator of the Phase 20 run before dispatching P20.17m (session
 **Note (found while reading `jump_none`; settled by A, a latent gap otherwise).** `jump_none` takes `hp0 : input.start ≤ p0`, with `p0 = k` (the prefilter is called from `k`). The printed `FwdMid` gives `Rep` at `k + 1`, whose `pos_range` is `input.start ≤ k + 1`, so at `k + 1 = input.start` the start-tagged exit has no `input.start ≤ k` (no real loop is there: a transition at `k < input.start` is never made). Under A `step_start_none` takes `input.start ≤ k` from `FwdInv` at `k` (`Rep.pos_range`), and `FwdMid.exits` carries the claim.
 
 **Until Q-71 is answered** P20.17m, P20.17n and P20.17o wait (their `IH` and their entry proof read the definitions), and with them P20.18. The cache-only lemma of PR-57's note (`FwdOut` from `Cache.Ok` and `StartTagged` alone, for every unanchored input, whatever `FwdInv` says) does not read `FwdInv` or `FwdMid` and can be proved meanwhile. Found by the user's review; `FwdMid`, the reachable exits and the `IH` argument by session 424.
+
+### PR-59 `step_start_none` and `step_start_jump` (P20.17n3, P20.17n4) are false for a forged start tag (2026-11-30, session 431, status: accepted, A-57)
+
+**What is false.** `step_start_none` and `step_start_jump` as PLAN.md P20.17n3 and P20.17n4 first printed them: their hypotheses on `j` are
+`hnext : NextRes dfa c (dfa.getCachedState c sid) input.haystack[k]! j` and `hj : j.isStart = true`, and the conclusion (`FwdPost none`, and
+`Rep` at the candidate) needs the state of `j` to be an unanchored start state.
+
+**Why.** `NextRes` gives `Cache.IdOk dfa c j`, the quit and unknown flags and `getCachedState c j = succState … S (.u8 b')`. `Cache.IdOk` does
+not read the start bit, and `LazyStateID.toStart` keeps `asUsizeUntagged`, `isUnknown`, `isDead` and `isQuit` (and the match bit), so
+`j0.toStart` of a real ID `j0` of a non-start state meets `NextRes` and `hj`. `UStart (getCachedState c j)` would come from
+`Cache.StartTagged … UStart` only for an ID the cache holds (`Cache.Held`), which `NextRes` does not give.
+
+**Evidence.** `.lake/p20/P20.17n3/finding.txt` (the worker's argument) and the coordinator's `.lake/p20/coord/ForgedStart.lean` and
+`ForgedStart.out`: the pattern `ab` on `ab`, a byte-set prefilter `{a}` (it meets `PrefilterSkips`), specialised start states, `k = 1`,
+`anch = false`, `mat = none`, `sid` the state after `a`, `j` the real transition on `b` with the start bit set: `invOkB` (`FwdInv` at 1) true,
+`nextResB` true, no quit byte, `skipsOkB` true, the prefilter finds nothing from 1, `postB none` false (`ab` matches `[0, 2)`), and `uStartB`
+of the state of `j` false.
+
+**Why the port is not at fault.** `nextState` returns an ID the cache holds (`Cache.Held`), and with `Cache.StartTagged … UStart` a start-tagged
+held ID names a `UStart` state; the loop never forges a tag. `regex-spec`'s checks visit only the walk's real IDs, so they cannot see it.
+
+**The fix (accepted, A-57).** Both statements take `(hU : dfa.UStart (dfa.getCachedState c j))` immediately after `(hj : j.isStart = true)`.
+The caller P20.17n5 has it from `FwdMid.held` and `FwdMid.tags` through `held_ustart` (`Hybrid/Search.lean`, session 428). The alternative
+`hheld : Cache.Held dfa c j` (with `held_ustart` restated in `Dfa.lean`) was offered and not chosen.

@@ -27302,7 +27302,11 @@ index 3f1d6d2..274a274 100644
 - **Evidence**: `.lake/p20/A56b/` (session 427): `blocks.lean` (the statements as cut out of `.lake/p20/P20.17m/DfaA.lean` by `mkplan.py`), `blocks.diff` (each block of this file against `DfaA.lean`: empty but the list indentation), `Stmts.lean` and `Stmts.out` (every statement block of P20.17h to P20.17o, their new pieces and P20.18, cut out of this file and typechecked: exit 0, only `declaration uses 'sorry'` warnings, one per theorem), `Stmts-h.lean` and `Stmts-h.out` (the new pieces alone under exactly P20.17h's header), `counts.txt` (the nine checks' counts), `negctl-V1.txt` to `negctl-V9.txt` (the wrong variants of the checks, each of which fails), `runfirst.txt` (the run first), `edit_tests.py` (the checks as added to `Tests/RegexSpec.lean`), `verify-before.txt` and `verify-after.txt`.
 - Done when: `step_dead_post` compiles with the printed statement (up to `:= by`) and an axiom guard; the four commands pass.
 
-### P20.17n3 `[ ]` A6: the start exit that finds no candidate: `step_start_none` (split from P20.17n, A-56)
+### P20.17n3 `[x]` A6: the start exit that finds no candidate: `step_start_none` (split from P20.17n, A-56)
+
+- Session 431: done. `step_start_none` in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, after `step_dead_post`, with the printed statement (A-57's `hU`); helpers `path_first_nc'` (`path_first_nc` with the path from the first non-capture state on), `match_cut''` (`match_cut'` with the end `e` itself in the path after the byte move), `epsReachL_nonprefix` (an `EpsReachL` chain from a non-prefix state ends in one), `next_start_facts` (`next_dead_facts` for a start state: no match state in `recomp`, and a non-capture state reached under `behindLook` from a byte move's target of a thread is an ID of the new state) and `ustart_ids_fresh` (the non-prefix IDs of an unanchored start state are fresh starts at `pos`, given the state's look-behind facts there: `ustart_fresh` without `LookOk`). `next_rep` at `k + 1` is not used.
+
+- Session 431: the statement takes `hU : dfa.UStart (dfa.getCachedState c j)` after `hj` (A-57, PR-59): `j.isStart` and `NextRes` do not say the start tag is the cache's (`Cache.IdOk` does not read the start bit), so a forged tag met the hypotheses (`.lake/p20/coord/ForgedStart.lean`).
 
 - Split from P20.17n in session 427 (A-56, PR-58 option A). Depends on: P20.17k1 (`jump_none`, `ustart_fresh`, `ustart_prefix`, `prefilter_find_le`), P20.17h (`FwdInv`, `FwdPost`, `PrefilterSkips`'s use), P20.17i (`step_nostart_nq`), P20.17c (`next_covers`, `next_record`, `next_prefix`: they do not read the byte at `k + 1`), P20.17e (`start_look`, `startBuilder_spec`) and P20.17g (`Cache.StartTagged`, `UStart`). P20.17n5 uses it for `FwdMid.exits`'s third conjunct. The largest of the four step lemmas.
 - **What it says.** A start state after a transition at `k`, no match recorded, and a prefilter that finds no candidate from `k` (and skips only what no match starts at): no match at all. `jump_none` with the facts of `Rep` at `k` and `next`'s seeds in place of `Rep` at `k + 1`: every NFA state the byte moves reach is in the start closure, which holds under the look-behind facts only, so a thread that started before `k` and is alive at `k + 1` is a thread a fresh start at `k + 1` has, and a match it makes is a match from `k + 1`, which `PrefilterSkips` excludes (`Contract.out`: `\bzz` on `78 7A 79 C3` with the byte-set prefilter `z` and `specializeStartStates`: the start-tagged exit at `k = 2`, the prefilter finds none from 2, answer `none`, and `trySearchFwd` is `ok none`, no quit error).
@@ -27317,7 +27321,8 @@ index 3f1d6d2..274a274 100644
       (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (hk : k < input.end)
       (hinv : FwdInv dfa input anch c sid k mat)
       (hnext : NextRes dfa c (dfa.getCachedState c sid) input.haystack[k]! j)
-      (hq : dfa.quitset.contains input.haystack[k]! = false) (hj : j.isStart = true) (hm : mat = none)
+      (hq : dfa.quitset.contains input.haystack[k]! = false) (hj : j.isStart = true)
+      (hU : dfa.UStart (dfa.getCachedState c j)) (hm : mat = none)
       (hf : anch = false) (p : Util.Prefilter) (hskip : PrefilterSkips p input (dfa.nfa.Starts input))
       (hnone : p.find input.haystack ⟨k, input.end⟩ = none) :
       FwdPost dfa.nfa input none := by
@@ -27331,6 +27336,8 @@ index 3f1d6d2..274a274 100644
 
 ### P20.17n4 `[ ]` A6: the prefilter's jump over a quit byte: `step_start_jump` (split from P20.17n, A-56)
 
+- Session 431: the statement takes `hU : dfa.UStart (dfa.getCachedState c j)` after `hj` (A-57, PR-59): `j.isStart` and `NextRes` do not say the start tag is the cache's (`Cache.IdOk` does not read the start bit), so a forged tag met the hypotheses (`.lake/p20/coord/ForgedStart.lean`).
+
 - Split from P20.17n in session 427 (A-56, PR-58 option A). Depends on: P20.17n1 (`jump_rep_univ`), P20.17n3 (`step_start_none`: the same argument), P20.17k1 (`ustart_fresh`, `jump_none`'s route), P20.17h and P20.17i as P20.17n3. P20.17n5 uses it for `FwdMid.exits`'s fourth conjunct.
 - **What it says.** The prefilter's jump from a start-tagged state at `k`, over a quit byte at `k + 1` (the fourth cell: `Contract.out` `jump-loop`, `\bzz` on `78 7A 79 C3 20 7A 7A` with the byte-set prefilter `z`: at `k = 2` the state is start-tagged, the byte at 3 is a quit byte, the prefilter finds 5, the restart at 5 is fine, the answer is `some 7`): `Rep` at the candidate, from `FwdInv` at `k` and the transition, as `jump_rep_univ` gets it from `Rep` at `k + 1`. The restart case's `hq` second conjunct is `startState`'s refusal of a quit byte before the new start; the no-restart case drops it (`jump_rep_univ`).
 - **Statement**, in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, after P20.17n3's statement (under P20.17h's `lean-header` (printed there; no other `open` is needed), inside `namespace Leangrep.RegexAutomata.Hybrid`), cut out of `.lake/p20/P20.17m/DfaA.lean` by script:
@@ -27343,7 +27350,8 @@ index 3f1d6d2..274a274 100644
       (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (hk : k < input.end)
       (hinv : FwdInv dfa input anch c sid k mat)
       (hnext : NextRes dfa c (dfa.getCachedState c sid) input.haystack[k]! j)
-      (hq : dfa.quitset.contains input.haystack[k]! = false) (hj : j.isStart = true) (hm : mat = none)
+      (hq : dfa.quitset.contains input.haystack[k]! = false) (hj : j.isStart = true)
+      (hU : dfa.UStart (dfa.getCachedState c j)) (hm : mat = none)
       (hf : anch = false) (p : Util.Prefilter) (span : Span) (S2 : State)
       (hskip : PrefilterSkips p input (dfa.nfa.Starts input))
       (hfind : p.find input.haystack ⟨k, input.end⟩ = some span) (hjump : k < span.start) (hle : span.start ≤ input.end)
@@ -27364,6 +27372,8 @@ index 3f1d6d2..274a274 100644
 - Done when: `step_start_jump` compiles with the printed statement (up to `:= by`) and an axiom guard; the four commands pass.
 
 ### P20.17n5 `[ ]` A6: `fwdLoop_spec` and `fwd_spec` with the repair (split from P20.17n, A-56)
+
+- Session 431: `step_start_none` and `step_start_jump` take `hU` (A-57, PR-59): P20.17n5 gives it from `FwdMid.held`, `FwdMid.tags` and `held_ustart` (session 428, `Hybrid/Search.lean`).
 
 - Split from P20.17n in session 427 (A-56, PR-58 option A). Depends on: P20.17m (`fwdAfter_spec`), P20.17n1 (`eoiFwd_dead`, `eoiFwd_spec_tagged`), P20.17n2 (`step_dead_post`), P20.17n3 (`step_start_none`), P20.17n4 (`step_start_jump`; and `step_match_some` of P20.17n1), and P20.17n's own dependencies: P20.17j (`scanFwd_spec`), P20.17i (`step_rep`, `step_nostart`, `nextState_dead`), P20.17l (`eoiFwd_spec`), P20.17g (`nextState_spec`, `Cache.search_ok`) and P13.32 (`scanFwdFast_eq`). Closes P20.17n.
 - **What it says.** The statements are P20.17n's printed block (`fwdLoop_spec` and `fwd_spec`, in `LeangrepProofs/RegexAutomata/Hybrid/Search.lean`, under that block's `lean-header`), with the meaning of `FwdInv` and `FwdMid` of session 426 (A-56): there is no block of its own here, and the proof is P20.17n's "How" with the changes below.

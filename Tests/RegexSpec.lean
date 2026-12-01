@@ -3521,7 +3521,7 @@ def loopTrace (dfa : Hybrid.DFA) (ms : Array (Nat × Nat × Nat)) (input : Input
         tl := tl.modify 24 (·.add (!ms.isEmpty) s!"{what} k={k}")
         tl := addQ tl 24 q1
       if let some p := pre then
-        if skOk && !anch && j.isStart && mat.isNone then
+        if skOk && !anch && j.isStart && mat.isNone && uStartB dfa S' then
           match p.find hay ⟨k, input.end⟩ with
           | none =>
             tl := tl.modify 25 (·.add (postB input ms none) s!"{what} k={k}")
