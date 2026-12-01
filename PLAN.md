@@ -27527,11 +27527,12 @@ index 3f1d6d2..274a274 100644
 - Done when: the theorem compiles, with its axiom guard and its `primary-spec` docstring; the four commands
   pass.
 
-### P20.19 `[~]` The meta regex: `Regex.searchHalfWith_spec` and `Regex.isMatchWith_spec`
+### P20.19 `[x]` The meta regex: `Regex.searchHalfWith_spec` and `Regex.isMatchWith_spec`
 
 - Revise the printed agreement premise before proving the two search theorems. See [Phase 20 review findings](#phase-20-review-findings-2026-11-30).
 - Session 439: Q-72 and Q-73 answered by A-58 (PR-60, PR-61, option A): `TwoWayAgrees` quantifies over needles (`0 < needle.size`, `h.size < USize.size`, `(Finder.new needle).find h start stop = findNaive h needle start stop`), the new lemma `TwoWayAgrees.hTW` gives the local `hTW` of `Choice.find_exact` and `Choice.find_start_ge` (printed below, with `sorry`), the local `hTW` of the three Phase 13 theorems and of `find_start_ge` is bounded by `h.size < USize.size`; this task no longer waits.
 - Session 440: split into P20.19a to P20.19f (after this section; the checkpoint statements were read by the coordinator). The printed blocks below are unchanged and are pasted into the module by the pieces (a: `TwoWayAgrees`, `TwoWayAgrees.hTW`, `Regex.CacheOf`, `Choice.find_start_ge`; f: the two primary theorems). The marker becomes `[x]` with P20.19f.
+- Session 445: done (its pieces P20.19a to P20.19f).
 - Depends on: P20.4, P20.11, P20.14, P20.16, P20.18.
 - **Statements**, in a new module `LeangrepProofs/RegexAutomata/Meta/Regex.lean` (namespace
   `Leangrep.RegexAutomata.Meta`; `InputMatch` and `HalfSpec` are P20.4's):
@@ -27890,7 +27891,7 @@ index 3f1d6d2..274a274 100644
 - Done when: `Core.spec` compiles with the printed statement (up to `:= by`) and axiom guard; the four commands pass.
 - Session 444: done. Helper lemmas in the module: `CorePre.mono`, `CorePre.skips`, `NFA.exists_inputMatch_meta`, `Core.nfa_facts`, `Core.pre_skips`, `Core.pike_parts`, `Core.dfa_parts`, `Core.searchHalfNofail_run`, `Core.isMatchNofail_run`, `Core.searchSlotsNofail_run`, `Core.searchNofail_run`, `Core.withHybrid_run`, `Hybrid.Regex.onForward_runOn`, `Core.searchHalf_run_some`, `Core.isMatch_run_some`, `Core.search_run_some`, `Core.trySearchMayfail_run_some`, `Core.Parts`, `Core.CInv` (with `create`, `searchHalf`, `isMatch`, `searchNofail`, `searchSlotsNofail`, `withHybridCache`, `search`, `trySearchMayfail`, `searchSlots`), `Core.spec_of`. The PikeVM's invariant is `PikeVM.Cache.Wf` itself, not `PikeVM.search_spec`'s `∃ Inv` (that theorem says nothing of `isMatch` keeping its invariant, which `Core.isMatchNofail` needs): `Core.pike_parts` repeats its proof with `Cache.Wf`.
 
-### P20.19f `[ ]` The meta regex, piece f: `Regex.spec`, `Regex.CacheOf.inv` and the two primary theorems
+### P20.19f `[x]` The meta regex, piece f: `Regex.spec`, `Regex.CacheOf.inv` and the two primary theorems
 
 - Depends on: P20.19a to P20.19e, P20.4 (`isImpossible_spec`).
 - **Statements**: P20.19's printed block (`Regex.searchHalfWith_spec` and `Regex.isMatchWith_spec`, with their `primary-spec` docstrings, pasted exactly as P20.19 prints them; the `primary-spec` count goes from 12 to 14), and these two helpers, before them:
@@ -27926,6 +27927,7 @@ index 3f1d6d2..274a274 100644
 - **How.** `Regex.spec`: `hok` unfolds to `re.info = RegexInfo.new cfg hirs` and `strategyNew … = .ok re.strat`; `Regex.searchHalfWith` and `Regex.isMatchWith` are `isImpossible` (`isImpossible_spec` with `hin`, `hwf`; `Input.Valid` and `InputMatch` do not read `earliest`, so `input.setEarliest true` is as `input`) and then the strategy; `strategyNew_cases`: for `Pre` the cache is untouched (`pure`), `Pre.fromPrefixes_half`, `Pre.fromAlternationLiterals_half`, and `isMatch` is `(p.search input).isSome` (from `HalfSpec`); for `Core`, `Core.spec`. The invariant for `Pre` is `True`. `Regex.CacheOf.inv`: induction on the history. The two primary theorems: `Regex.spec`'s `Inv` with `Regex.CacheOf.inv` (`hkeep` from `Regex.spec`; `hc`), then its last two conjuncts.
 - **Run first**: `regex-spec` checks `Regex.searchHalfWith_spec`, `Regex.isMatchWith_spec` and `Regex.CacheOf`.
 - Done when: `Regex.spec`, `Regex.CacheOf.inv`, `Regex.searchHalfWith_spec` and `Regex.isMatchWith_spec` compile with the printed statements (up to `:= by`) and axiom guards (the two primary theorems with their `primary-spec` docstrings; `/usr/bin/grep -rn '^/-- primary-spec (' LeangrepProofs | wc -l` prints `14`); P20.19's four theorems (`TwoWayAgrees.hTW`, `Choice.find_start_ge`, and the two) and all printed blocks are in the module (`verify-printed.py PLAN.md P20.19 LeangrepProofs/RegexAutomata/Meta/Regex.lean`: ok, the order caveat of P20.19a aside); the four commands pass; then P20.19's marker becomes `[x]`.
+- Session 445: done. Helper lemmas in the module: `Regex.searchHalfWith_run`, `Regex.isMatchWith_run`, `Regex.searchWith_run`, `Regex.searchSlotsWith_run`, `valid_setEarliest`, `Regex.spec_of_strat` (the `isImpossible` layer), `Pre.isSome_iff`.
 
 
 ### P20.20 `[ ]` The matcher: `buildMany_built`, `findCandidateLineWindow_spec`, `shortestMatchAt_spec`
