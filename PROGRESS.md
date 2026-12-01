@@ -22850,7 +22850,7 @@ Started from `bb3d378fabce9a3b6a9134feb50afe542059ad03` (`main`). Patch `.lake/p
 
 ## Session 456: 2026-12-01: P21.3: the step's table, and the close of step 1
 
-Started from `97574a0b` (`main`; P21.2's commit). No patch: this task times step 1 as a whole once and records it. Edited: PLAN.md (P21.3's marker; Phase 21's row in the table of phases and step 1's row in Phase 21's table of steps: both tasks kept) and this file. Evidence: `.lake/p21/table/`.
+Started from `97574a0013524593570005cda2c02407d1e2bae0` (`main`; P21.2's commit). No patch: this task times step 1 as a whole once and records it. Edited: PLAN.md (P21.3's marker; Phase 21's row in the table of phases and step 1's row in Phase 21's table of steps: both tasks kept) and this file. Evidence: `.lake/p21/table/`.
 
 - **Binaries.** A = `.lake/p21/P21.1/A`, sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205`, P21.1's "before" (session 454), checked before copying to `.lake/p21/table/A`. B = the tree as it is now (`lake build`, 353 jobs, then `.lake/build/bin/leangrep`), sha256 `506c0a592a5bd06cbe5d4c2b41477124c6e4bf41d36a2460d17144750007e587`, P21.2's "after" (session 455). rg: `/usr/bin/rg` 15.2.0, sha256 prefix `d006acfe51619144`.
 - **Both tasks were kept and both were timed in their own sessions**, so no task was "not timed: load" and step 3 (tracing a regression to its task) had nothing to trace: this table has no eligible regression.
@@ -23025,7 +23025,7 @@ d006acfe51619144  -j1 --no-mmap -i Utf8Sequences        6728127 instructions:u
   | a literal in an empty file | 22,696,907 | 7,665,288 | 4,280,547 | 0.338 | 1.79 |
   | the same under `-i` | 27,162,541 | 24,394,485 | 6,728,127 | 0.898 | 3.63 |
 
-  A and B are session 454's readings of the same binaries to within 0.02%.
+  A is the binary session 454 read as its A, and its counts agree with that reading to within 0.02%. B's agree to within 0.02% with session 454's reading of its B, `aff36ace` (P21.1 alone): P21.2 does not touch start-up.
 - **The four commands** (`.lake/p21/table/four/`, all four exits 0), the counts P21.2 recorded: `lake build` 353 jobs; `lake test` 76 summary lines, 733,081 passed, 0 failed, 25,968 skipped (every summary line identical to `.lake/p21/P21.2/four/test.txt`'s); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. Run after the schedule, not during it.
 - The collaborator's uncommitted edit of `Leangrep/AhoCorasick/Packed/RabinKarp.lean` (`hj` renamed `_hj`) was present in B's build, as in sessions 454 and 455, and is not committed; `.verilib/`, `bench.txt`, `bench-ctl.txt` and `install.sh` left alone. `PORT_MAP.md` unchanged (Phase 21 rule 7).
 - Stubs: none added or removed. Performance notes: one bullet added, "Phase 21, after step 1 (session 456)".
