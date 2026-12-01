@@ -22218,3 +22218,34 @@ all four exits 0): `lake build` 475 jobs (475); `lake test` 76 summary lines, 73
 note names `fwdLoop_spec` and `fwd_spec`; status unchanged), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17o1 (`start_dead_post`, `entry_jump_rep`), then P20.17o2.
+
+## Session 434: 2026-12-01: P20.17o1: A6: the entry: `start_dead_post` and `entry_jump_rep` (split from P20.17o, A-56)
+
+Started from commit `26261f10635bdb0b1399d45bde0d30d0a575c4ef`. **Proved**, in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` after `step_start_jump`
+(statements as printed; axioms `propext`, `Classical.choice`, `Quot.sound`): `start_dead_post` and `entry_jump_rep`. **Helper lemmas:** none.
+
+**Proof of `start_dead_post`.** `startRep` (P20.17k2a) at `k2 = input.start` with the start state of the search: `hlook` is vacuous (`rw [hd]`, then
+`dead_lookNeed`: `State.dead.lookNeed` is empty, so `LookOk`'s hypothesis `lookNeed.isEmpty = false` is absurd), `hold` is vacuous (`input.start ≤ s < input.start`),
+`hacc` is `hm.1` (`input.start ≤ s`) with `hm.start_le`; the `Rep` it gives is turned into the dead ID's state by `hd`, and `rep_post_dead` (P20.17h) finishes. The
+first try worked: `hlook` was vacuous in the form `startRep` takes it.
+
+**Proof of `entry_jump_rep`.** `jump_rep_univ`'s `hlook2` copied (`S2` is a start state, from `hS` or `hS2`; with `lookSetPrefixAny` empty `startBuilder_universal` gives no
+`lookNeed`, otherwise `start_look` with `hq'`), then `startRep` at `span.start` for every case, with `hold` and `hacc` taken from `PrefilterSkips` at `input.start`
+and `hfind` (`hskip0 : ∀ q, input.start ≤ q → q < span.start → ¬ Starts input q`): a match starting in `[input.start, span.start)` is a start there, one starting later
+ends at or after `span.start`. No `Rep` at `input.start` is read (so no `startBuilder_rep` and no bound on the byte at `input.start`), and `ustart_fresh`'s facts are not
+needed either; `hf : anch = false` is not used (referenced once so the unused-variable linter stays quiet).
+
+**Port definitions changed:** none (no file under `Leangrep/`, `Tests/` or `scripts/` changed).
+**lean-regex citations:** none: the task names no lean-regex file (lean-regex has no lazy DFA).
+
+**Run first** (`.lake/p20/P20.17o1/runfirst.txt`): `regex-spec: 198 passed, 0 failed, 0 skipped`. **Counts, before and after** (`four-*.txt`, `four-counts.txt`; all four exits 0):
+`lake build` 475 jobs (475); `lake test` 76 summary lines, 733,071 passed, 0 failed, 25,968 skipped (the same), `regex-spec: 198 passed, 0 failed, 0 skipped`;
+`difftest-selftest: 26 passed, 0 failed` (the same), `difftest: 2903 passed, 0 failed` (the same); `lint: ok`. `leangrep` sha256 before and after:
+`e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (unchanged); `leangrep_test`: `5f393f7c74d17e32d68acd46bd1cca6ab602e7e6787daa6d5619f15b3b14b435`.
+`primary-spec` docstring lines: 11 (unchanged). `verify-printed.py PLAN.md P20.17o1 LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`: ok (1 block, 2 pieces, 0 bad). Evidence:
+`.lake/p20/P20.17o1/`.
+
+**Changed:** `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, `PLAN.md` (P20.17o1 `[x]`, the session line), `PORT_MAP.md` (the `hybrid/dfa.rs` note names the two lemmas; status
+unchanged), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17o2 (`fwdOut_new`, `findFwdImp_spec`, `trySearchFwd_inv`).

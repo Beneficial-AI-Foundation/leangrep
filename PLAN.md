@@ -27431,7 +27431,9 @@ index 3f1d6d2..274a274 100644
 - Done when: `fwdOut_new`, `findFwdImp_spec` and `trySearchFwd_inv` compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass. Then P20.18 is the composition below; it keeps its own `Done when`.
 - Session 394: `fwdOut_new` takes `hsz` (A-50, Q-64: the user's answer to the coordinator's follow-up).
 
-### P20.17o1 `[ ]` A6: the entry: `start_dead_post` and `entry_jump_rep` (split from P20.17o, A-56)
+### P20.17o1 `[x]` A6: the entry: `start_dead_post` and `entry_jump_rep` (split from P20.17o, A-56)
+
+- Session 434: done. `start_dead_post` and `entry_jump_rep` in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, after `step_start_jump`; no helper lemma was needed (`start_dead_post`: `startRep` at `input.start`, `dead_lookNeed`, `rep_post_dead`; `entry_jump_rep`: `jump_rep_univ`'s `hlook2` and `startRep` at `span.start`, with `hold` and `hacc` from `PrefilterSkips` and `hfind`).
 
 - Split from P20.17o in session 427 (A-56, PR-58 option A). Depends on: P20.17n1 (`jump_rep_univ`), P20.17k2a (`startRep`), P20.17k1 (`ustart_fresh`), P20.17h (`rep_post_dead`), P20.17e (`startBuilder_spec`, `startBuilder_universal`, `start_look`, `startBuilder_rep`). P20.17o2 uses both.
 - **What it says.** `start_dead_post`: the loop's entry in the dead ID (an always-anchored NFA whose start closure is empty: none of the corpus's NFAs has one, so the hand-built ones of `loopDeadHand` are its inputs) means no match, whatever the byte at `input.start` is (the dead state's `LookOk` is empty: `startBuilder_rep` is not needed, and its `hq` is what a quit byte there denies). `entry_jump_rep`: the first prefilter call of `findFwdImp`, from the start state of the search: `Rep` at the first candidate without `Rep` at `input.start` (`startBuilder_rep` needs the byte at `input.start` to be no quit byte; `Contract.out` `jump-entry`, `\bzz` on `C3 20 7A 7A`: the first candidate is 2, the answer `some 4`).

@@ -10772,4 +10772,107 @@ theorem step_start_jump (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (s
 #guard_msgs in
 #print axioms step_start_jump
 
+/-! ## P20.17o1: the entry (session 434)
+
+`start_dead_post`: `startRep` at `input.start` with the dead state, whose `LookOk` is vacuous (`dead_lookNeed`), then
+`rep_post_dead`. `entry_jump_rep`: `jump_rep_univ`'s proof with the start state's facts in place of `Rep` at `input.start`: no
+`Rep` at the old position is read, the prefilter's skip (`PrefilterSkips` at `input.start` and `hfind`) gives `hold` and
+`hacc` for `startRep` at `span.start` directly. No lean-regex file is followed. -/
+
+/-- The loop's entry in the dead ID (an always-anchored NFA whose start closure is empty): no match, whatever the byte at
+`input.start` is (the dead state's `LookOk` is empty: `startBuilder_rep` is not needed, and its `hq` is what a quit byte
+there denies). -/
+theorem start_dead_post (dfa : DFA) (input : Input) (anch : Bool) (hN : FwdNfa dfa) (hv : input.Valid)
+    (hno : input.anchored = .no) (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (hse : input.start ≤ input.end)
+    (hd : startState0 dfa.nfa dfa.nfa.startUnanchored
+      (startOfLB dfa.nfa (Util.Start.Config.fromInputForward input).lookBehind) = State.dead) :
+    FwdPost dfa.nfa input none := by
+  obtain ⟨th, hth⟩ := startRep dfa.nfa input anch input.start
+    (startOfLB dfa.nfa (Util.Start.Config.fromInputForward input).lookBehind) hN.hwf hN.hsz hN.hpre hN.hsum hN.hrev hv hno
+    hN.hsa hanch ⟨Nat.le_refl _, hse⟩
+    (by rw [hd]; intro h; rw [dead_lookNeed] at h; cases h)
+    (fun s q hs1 hs2 => by omega)
+    (fun pid s e hm => Nat.le_trans hm.1 hm.start_le)
+  rw [hd] at hth
+  exact rep_post_dead dfa.nfa input anch input.start none th none hN.hsa hanch hv hno hth
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.start_dead_post' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms start_dead_post
+
+
+/-- The same at the entry (`findFwdImp`'s first prefilter call): `Rep` at the first candidate from the start state of the search,
+without `Rep` at `input.start` (`startBuilder_rep` needs the byte at `input.start` to be no quit byte: `Contract.out` `jump-entry`,
+`\bzz` on `C3 sp z z`: the first candidate is 2, the answer `some 4`). -/
+theorem entry_jump_rep (dfa : DFA) (input : Input) (anch : Bool) (p : Util.Prefilter) (span : Span) (S S2 : State)
+    (hN : FwdNfa dfa) (hv : input.Valid) (hno : input.anchored = .no) (hanch : anch = dfa.nfa.isAlwaysStartAnchored)
+    (hse : input.start ≤ input.end) (hf : anch = false)
+    (hskip : PrefilterSkips p input (dfa.nfa.Starts input))
+    (hS : S = startState0 dfa.nfa dfa.nfa.startUnanchored
+      (startOfLB dfa.nfa (Util.Start.Config.fromInputForward input).lookBehind))
+    (hfind : p.find input.haystack ⟨input.start, input.end⟩ = some span) (hjump : input.start ≤ span.start)
+    (hle : span.start ≤ input.end)
+    (hS2 : (dfa.nfa.lookSetPrefixAny.isEmpty = true ∧ S2 = S) ∨
+      S2 = startState0 dfa.nfa dfa.nfa.startUnanchored
+        (startOfLB dfa.nfa (Util.Start.Config.fromInputForward (input.setStart span.start)).lookBehind))
+    (hq' : dfa.nfa.lookSetAny.containsWordUnicode = true →
+      (span.start < input.haystack.size → input.haystack[span.start]! < 0x80) ∧
+      (dfa.nfa.lookSetPrefixAny.isEmpty = false → input.haystackStart < span.start →
+        input.haystack[span.start - 1]! < 0x80)) :
+    ∃ th rs, Rep dfa.nfa input anch span.start S2 none th rs := by
+  have _ := hf
+  have hwf := hN.hwf
+  have hsz := hN.hsz
+  have hsl : dfa.nfa.startUnanchored.asUsize < dfa.nfa.states.size := hwf.unanchored_lt
+  have hnw := (sparseSet_new_wf dfa.nfa.states.size hsz).1
+  have hskip0 : ∀ q, input.start ≤ q → q < span.start → ¬ dfa.nfa.Starts input q := by
+    have h := hskip input.start (Nat.le_refl _) hse
+    rw [hfind] at h
+    exact h.2
+  obtain ⟨st', hS2'⟩ : ∃ st', S2 = startState0 dfa.nfa dfa.nfa.startUnanchored st' := by
+    rcases hS2 with ⟨-, rfl⟩ | h
+    · exact ⟨_, hS⟩
+    · exact ⟨_, h⟩
+  have hlook2 : LookOk dfa.nfa input span.start S2 := by
+    by_cases huni : dfa.nfa.lookSetPrefixAny.isEmpty = true
+    · have := (startBuilder_universal dfa.nfa st' st' hwf hsz hN.hpl huni).1
+      intro hne
+      rw [hS2', this] at hne
+      cases hne
+    · rcases hS2 with ⟨h, -⟩ | h
+      · exact absurd h huni
+      · have hset : input.setStart span.start = { input with span := { input.span with start := span.start } } := by
+          have hc : (input.span.end ≤ input.haystack.size && span.start ≤ input.span.end + 1) = true := by
+            have := hv.end_le
+            simp only [Bool.and_eq_true, decide_eq_true_eq]
+            exact ⟨this, by have h2 : input.end = input.span.end := rfl; omega⟩
+          simp only [Input.setStart, Input.setSpan, hc, ↓reduceIte]
+        rw [hset] at h
+        have hv' : ({ input with span := { input.span with start := span.start } } : Input).Valid :=
+          ⟨hv.end_le, by have := hv.hs_le; show input.haystackStart ≤ span.start; omega, hv.size_lt⟩
+        rw [h]
+        exact start_look dfa.nfa { input with span := { input.span with start := span.start } } dfa.nfa.startUnanchored {}
+          (SparseSet.new dfa.nfa.states.size) hwf hsz hN.hsum hN.hrev hv' (by show span.start ≤ input.end; exact hle) hsl hnw rfl
+          (fun hw => ⟨(hq' hw).1, (hq' hw).2 (by simpa using huni)⟩)
+  have hk2 : input.start ≤ span.start ∧ span.start ≤ input.end := ⟨hjump, hle⟩
+  have hold : ∀ s q, input.start ≤ s → s < span.start → dfa.nfa.isCaptureState q = false →
+      NFA.Path dfa.nfa input.haystack input.haystackStart (dfa.nfa.startAnchored, s) (q, span.start) →
+      dfa.nfa.Useful input q span.start → False := by
+    intro s q hs1 hs2 _ hp hu
+    obtain ⟨pid, e, he, m, hp2, hm⟩ := hu
+    have hm' : dfa.nfa.InputMatch input pid s e := ⟨hs1, he, by rw [hno]; exact ⟨m, hp.trans hp2, hm⟩⟩
+    exact hskip0 s hs1 hs2 ⟨pid, e, hm'⟩
+  have hacc : ∀ pid s e, dfa.nfa.InputMatch input pid s e → span.start ≤ e := by
+    intro pid s e hm
+    refine Nat.le_of_not_lt (fun hlt => ?_)
+    have hse' := hm.start_le
+    exact hskip0 s hm.1 (by omega) ⟨pid, e, hm⟩
+  obtain ⟨th2, hth2⟩ := startRep dfa.nfa input anch span.start st' hwf hsz hN.hpre hN.hsum hN.hrev hv hno hN.hsa hanch hk2
+    (by rw [← hS2']; exact hlook2) hold hacc
+  exact ⟨th2, none, by rw [hS2']; exact hth2⟩
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.entry_jump_rep' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms entry_jump_rep
+
 end Leangrep.RegexAutomata.Hybrid
