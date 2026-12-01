@@ -22764,7 +22764,7 @@ Asked by the user after A-60: "ok so lets plan the performance round properly no
 
 **What is planned.** Step 1 of A-59's order, PR-62's items 1 and 2, as Phase 19's tasks were: each task one printed patch.
 - **P21.1**: `Unicode.SimpleCaseFolder.new`, `Ignore.excludesFileRe` and `Dfa.Dense.DFA.alwaysMatch`/`neverMatch` become functions of `Unit` (they were constants, computed before `main` on every run). 6 files, 121 patch lines. Gate: start-up instructions (A-59), and the time schedule for regressions only.
-- **P21.2**: `Lines.countFromWords`, eight bytes a step (`word8`, `zeroBytes`), which `countRange` now calls; `countFrom` stays and is what it is proved equal to (`countFromWords_eq`, in `LeangrepProofs/Searcher/Lines.lean`, guard `[propext, Classical.choice, Quot.sound]`; `countRange_eq`'s statement unchanged, one `rw` more in its proof); the run-first check `lineCountWords`. 3 files, 447 patch lines. Gate: time, targets the six `-n` searches of the tree.
+- **P21.2**: `Lines.countFromWords`, eight bytes a step (`word8`, `zeroBytes`), which `countRange` now calls; `countFrom` stays and is what it is proved equal to (`countFromWords_eq`, in `LeangrepProofs/Searcher/Lines.lean`, guard `[propext, Classical.choice, Quot.sound]`; `countRange_eq`'s statement unchanged, one `rw` more in its proof); the run-first check `lineCountWords`. 3 files, 458 patch lines. Gate: time, targets the six `-n` searches of the tree.
 - **P21.3**: the step's table.
 - **Briefs** (no markers): step 2 (a line without allocation: PR-62 items 3 and 4; waits for Q-76), step 3 (the match iterator), step 4 (the printing sinks), a probe of a word-at-a-time needle scan, system calls per file, and two found here: start-up under `-i`, and the rest of start-up.
 
@@ -22795,6 +22795,10 @@ So start-up is 22% of what it was, 1.8 times rg's for a search; under `-i` the c
 Two things the estimate says and the plan records. P21.1's gain in time (0.6 to 1.7 ms a run) is smaller than its gain in instructions (15 M): the rest of start-up is not user-space instructions (a brief). P21.2's gain on its targets (3.6 to 4.5 ms) is near rule 4's bar, and at this load cases neither patch reaches moved by 8 to 10% (`walk_ignore_rules`, `compile_words_10k`, `one_needles_dense`): the tasks' own schedules, on a quiet machine, decide.
 
 **Not done, and why.** No gate schedule: the gate script waited for a 1-minute load under 2 and the machine stayed near 4 with other work (it was stopped after 13 minutes; the tasks run their own schedules, which decide). The later steps have no tasks (A-59). Q-76 is still open; step 2's planning session needs it.
+
+**A second commit, after a review of the plan** (the first was `d7a12da`). (1) Rule 6 could stall the phase on this machine: an untimed P21.1 stayed `[~]` and P21.2 would not start. Now P21.1 closes on its instruction reading when the schedule goes over the cap (P21.3's table carries its regression check), and P21.2 is committed `[~]` and the next session does only its gate. (2) P21.2's patch gained the line CLAUDE.md asks for in the port module's header (`Leangrep/Searcher/Lines.lean`, "Deliberate differences from Rust"): the scratch tree was rebuilt with it (482 jobs, `lint: ok`), the binary is the same `506c0a592a5bd06c` (a comment), so the four commands' counts above stand; the patch is now 458 lines, and the extraction was run again as printed on a fresh worktree (nine files, byte for byte). (3) P21.1's claim that each value is still built once was read in the generated C (`lean_obj_once` on the closed terms of `SimpleCaseFolder.new` and `excludesFileRe`), not inferred.
+
+**On this checkout** the four commands were not run again for the plan's commits: no file they read has changed since the run recorded in "Session 453" (`lint` was run before each commit: `lint: ok`).
 
 Stubs: none added or removed. Performance notes: none added (nothing is on the tree yet; P21.3 adds the step's).
 

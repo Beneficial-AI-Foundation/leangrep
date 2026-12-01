@@ -28460,9 +28460,17 @@ from a brief.
 5. **A regression or a missing gain means not done**: undo the patch (`git apply -R`), mark the task `[~]`, and write
    the table and the case in PROGRESS.md and as a proposal in DECISIONS.md part 3. The two patches of this step touch
    different files, so P21.2 can be built whether or not P21.1 was kept; P21.3 records which were.
-6. **A wait over the cap** of the gate script (`overcap.log`: the load never fell under 2 in 45 minutes) is not a
-   failure of the patch: leave the task `[~]` with its patch applied and its other lines recorded, say "not timed:
-   load" in PROGRESS.md, and run the schedule first thing in the next session. The task is `[x]` only with its gate.
+6. **A wait over the cap** of the gate script (`overcap.log`: the 1-minute load never fell under 2 in 45 minutes; the
+   machine is shared, and in session 453 it stayed near 4 for the whole session) is not a failure of the patch, and
+   it must not stop the phase:
+   - **P21.1**, whose deciding reading is the instruction count, which the load does not move: the task is `[x]` on
+     its start-up line and its other lines. PROGRESS.md says "not timed: load", and P21.3's table carries its
+     regression check (as Phase 19's rule 5 left an untimed task to P19.14's table).
+   - **P21.2**, which needs the time gate: commit the applied patch with the task marked `[~]` and "not timed: load"
+     in PROGRESS.md (the four commands pass and the patch is proved, so the tree is sound). The next session does
+     only the gate, with the `.lake/p21/P21.2/A` and `B` it finds (check both hashes against the entry; if `.lake/p21`
+     is gone, rebuild `A` by step 5 of "The steps of a task"), and then marks `[x]` or undoes by rule 5. A session
+     never waits twice in a row on the same task without recording the load it found.
 7. **One commit for a task**, with its PROGRESS.md entry and the PLAN.md marker, on the branch of the checkout the
    session runs in. Add the files by name (the paths the patch touches, PLAN.md, PROGRESS.md), never `git add -A`.
    Do not push. PORT_MAP.md's status column does not change in this step.
@@ -28540,7 +28548,8 @@ module initialisers, and these three are two thirds of their allocations):
 **What the patch does.** Each becomes a function of `Unit` (`def new (_ : Unit) : SimpleCaseFolder`), and its callers
 pass `()`: two in the port (`Hir.ClassUnicodeRange.caseFoldSimple`, `Translate.caseFoldChar`), one in `Gitignore.lean`,
 five in the two test files. No body changes. Lean still builds each value once: the body does not use the argument, so
-the compiler keeps it as a closed term that is computed at its first use (`lean_obj_once` in the generated C).
+the compiler keeps it as a closed term that is computed at its first use (`lean_obj_once` in the generated C: read in
+`.lake/build/ir/Leangrep/RegexSyntax/Unicode.c` and `Ignore/Gitignore.c` of the scratch tree).
 `LeangrepProofs` names none of the three, and builds unchanged. `Hybrid.DFA.alwaysMatch` and `neverMatch` are left as
 they are: building a lazy DFA determinizes nothing, and they did not show in the measurement.
 
@@ -28579,9 +28588,9 @@ removed.
 - In `.lake/p21/P21.1/pooled.hist.txt` and `pooled.ctl.txt`: `ELIGIBLE REGRESSIONS: none.` No gain is asked of the
   time schedule.
 
-**Done when:** the patch is applied as printed; the four commands pass with the counts before the task; the gate's two
-lines hold; PROGRESS.md has the six counts of `startup.txt`, both pooled tables' gate readings, the batch start loads
-and the two hashes.
+**Done when:** the patch is applied as printed; the four commands pass with the counts before the task; the gate's
+first line holds, and its second holds or the schedule went over the cap (rule 6); PROGRESS.md has the six counts of
+`startup.txt`, both pooled tables' gate readings and the batch start loads (or "not timed: load"), and the two hashes.
 
 The patch:
 
@@ -28719,8 +28728,8 @@ one read, one compare and one branch a byte, 267 ps a byte. It is 20% of `tree_l
 `one_alternate`'s, 24% of `one_surrounding_words`' (PR-62). rg counts with a vector loop.
 
 **What the patch does.**
-- `Leangrep/Searcher/Lines.lean`: three new definitions and two private lemmas for their bounds, and one word
-  changed in `countRange` (it calls `countFromWords` where it called `countFrom`). **`countFrom` stays as it is**: it
+- `Leangrep/Searcher/Lines.lean`: a line in the module header's list of differences from Rust, three new definitions
+  and two private lemmas for their bounds, and one word changed in `countRange` (it calls `countFromWords` where it called `countFrom`). **`countFrom` stays as it is**: it
   is what the new loop runs for the last bytes and what it is proved equal to.
   - `word8 bytes i stop h8 h : UInt64`: the eight bytes from `i`, the byte at `i` lowest, as eight `uget`s joined by
     `|||` and `<<<`. clang compiles it to one eight-byte load.
@@ -28795,10 +28804,21 @@ The patch:
 
 ```diff P21.2
 diff --git a/Leangrep/Searcher/Lines.lean b/Leangrep/Searcher/Lines.lean
-index 3becbcf..cf9d21c 100644
+index 3becbcf..2a8409f 100644
 --- a/Leangrep/Searcher/Lines.lean
 +++ b/Leangrep/Searcher/Lines.lean
-@@ -131,12 +131,72 @@ decreasing_by
+@@ -13,6 +13,10 @@ Deliberate differences from Rust:
+   `while let` and mutates the stepper.
+ - `count` returns `Nat` (D-021).
+ - Rust slices `bytes[..end]` and panics if `end` is past the end; here the byte search clamps.
++- `count` and `countRange` run `countFromWords` (PLAN.md P21.2): eight bytes a step as one machine
++  word, where Rust calls `memchr`'s vector count. It is proved equal to the byte loop `countFrom`
++  (`LeangrepProofs/Searcher/Lines.lean`, `countFromWords_eq`), which stays as its definition's last
++  step and as what the proofs of `countRange` read.
+ -/
+ namespace Leangrep.Searcher
+ 
+@@ -131,12 +135,72 @@ decreasing_by
    have := USize.lt_iff_toNat_lt.mp hi
    omega
  
@@ -29245,18 +29265,22 @@ index 0903a27..1814920 100644
 
 ### P21.3 `[ ]` The step's table, and the close of step 1
 
-**Depends on:** P21.1 and P21.2, each `[x]` or recorded as undone. **Files:** PLAN.md, PROGRESS.md (no port file).
+**Depends on:** P21.1 and P21.2, each `[x]` or recorded as undone (P21.2 `[~]` is neither: its gate comes first,
+rule 6). **Files:** PLAN.md, PROGRESS.md (no port file).
 
 1. One schedule of the gate script with A = `.lake/p21/P21.1/A` (the binary before the step; check its hash against
    P21.1's PROGRESS.md entry) and B = the binary of the tree as it is now: `mkdir -p .lake/p21/table && cp
    .lake/p21/P21.1/A .lake/p21/table/A && lake build && cp .lake/build/bin/leangrep .lake/p21/table/B`, then
    `.lake/p21/gate.sh .lake/p21/table` in the background. If neither task was kept, there is no table: say so and go
-   to step 4.
+   to step 5. This schedule has no "not timed": over the cap, try again later in the session or in the next.
 2. `.lake/p21/startup.sh .lake/p21/table/A .lake/p21/table/B /usr/bin/rg > .lake/p21/table/startup.txt`.
-3. Record in PROGRESS.md: both pooled tables (`mean-table.py`'s whole output), the geometric means against rg (session
+3. If P21.1 was "not timed: load", this table is its regression check: an eligible regression here in a case P21.2's
+   own gate did not show regressing is P21.1's, and rule 5 applies to P21.1 (undo its patch, a proposal in
+   DECISIONS.md).
+4. Record in PROGRESS.md: both pooled tables (`mean-table.py`'s whole output), the geometric means against rg (session
    453's survey: 3.17 on the 54 cases, 2.93 on the first 47), `startup.txt`, the batch start loads, the hashes, and a
    bullet under "Performance notes" with the step's result in two sentences.
-4. In PLAN.md's table of phases, Phase 21's row says which of step 1's tasks were kept. The next step is not planned
+5. In PLAN.md's table of phases, Phase 21's row says which of step 1's tasks were kept. The next step is not planned
    by this task: its brief says what its planning session does first.
 
 **Done when:** the table and `startup.txt` are in PROGRESS.md (or the reason there is none); the four commands pass
