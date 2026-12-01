@@ -1,5 +1,7 @@
 import Leangrep.GrepRegex.Matcher
 import LeangrepProofs.GrepRegex.Literal
+import LeangrepProofs.GrepRegex.Bytes
+import LeangrepProofs.GrepRegex.LiteralBytes
 import LeangrepProofs.GrepRegex.NonMatching
 import LeangrepProofs.RegexAutomata.Meta.Regex
 
@@ -37,6 +39,96 @@ structure RegexMatcher.Built (m : RegexMatcher) (hir : Hir) : Prop where
     Matches lm hay hs hir s e → ∀ j, s ≤ j → j < e → hay[j]! ≠ lt.asByte
   nonMatching : ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat), Matches lm hay hs hir s e →
     ∀ j, s ≤ j → j < e → m.nonMatchingBytes.contains hay[j]! = false
+/-- `buildMany_built`'s content for one wrapped configured HIR `c'`: the regexes `toRegex` and `oneRegex` made, and the line terminator `c'` supports. -/
+theorem built_aux (c' : ConfiguredHIR) (cfg0 : Config) (hwf : c'.hir.WF)
+    (hbytes : ∀ lt, c'.lineTerminator = some lt → HirBytes (· ≠ lt.asByte) c'.hir)
+    (re : Meta.Regex) (hre : c'.toRegex = .ok re) (fre : Option Meta.Regex)
+    (hfre : (InnerLiterals.new c' re).oneRegex = .ok fre) :
+    RegexMatcher.Built (RegexMatcher.mk { cfg0 with lineTerminator := c'.lineTerminator } re fre c'.nonMatchingBytes)
+      c'.hir where
+  wf := hwf
+  regex := ConfiguredHIR.toRegex_spec c' re hre
+  fast := by
+    intro re' hre'
+    have hre'' : fre = some re' := hre'
+    subst hre''
+    obtain ⟨lits, cfg, h0, h1, h2, h3, h4⟩ := InnerLiterals.oneRegex_spec c' re re' hwf hfre
+    refine ⟨lits.map (·.bytes), cfg, ?_, ?_, ?_, ?_, ?_⟩
+    · exact h1
+    · exact h2
+    · exact h3
+    · intro lit hlit x hx
+      simp only [Array.toList_map, List.mem_map] at hlit
+      obtain ⟨l, hl, rfl⟩ := hlit
+      refine ⟨Extractor.extractUntagged_bytes (fun x => (nonMatchingBytes c'.hir).contains x = false) c'.hir
+        (nonMatchingBytes_hirBytes c'.hir hwf) lits h0 l hl x hx, ?_⟩
+      intro lt hlt
+      exact Extractor.extractUntagged_bytes (· ≠ lt.asByte) c'.hir (hbytes lt hlt) lits h0 l hl x hx
+    · exact h4
+  lineTerm := fun lt hlt lm hay hs s e hm j h1 h2 =>
+    HirBytes.matches _ c'.hir (hbytes lt hlt) lm hay hs s e hm j h1 h2
+  nonMatching := fun lm hay hs s e hm j h1 h2 => nonMatchingBytes_spec c'.hir hwf lm hay hs s e hm j h1 h2
+
+/-- primary-spec (A3, A4): a matcher `buildMany` makes is `Built` from the HIR its configuration gives. -/
+theorem RegexMatcherBuilder.buildMany_built (htr : TranslatesWF) (b : RegexMatcherBuilder) (patterns : Array String)
+    (m : RegexMatcher) (hok : b.buildMany patterns = .ok m) :
+    ∃ chir : ConfiguredHIR, b.config.buildMany patterns = .ok chir ∧
+      m.Built (if chir.config.wholeLine then chir.intoWholeLine.hir
+               else if chir.config.word then chir.intoWord.hir else chir.hir) := by
+  unfold RegexMatcherBuilder.buildMany at hok
+  simp only [bind, Except.bind, pure, Except.pure] at hok
+  cases hc : b.config.buildMany patterns with
+  | error e => rw [hc] at hok; cases hok
+  | ok chir =>
+    rw [hc] at hok
+    have hnew : ConfiguredHIR.new b.config patterns = .ok chir := hc
+    obtain ⟨hwf, _⟩ := ConfiguredHIR.new_wf htr _ _ chir hnew
+    refine ⟨chir, rfl, ?_⟩
+    dsimp only at hok
+    by_cases hw : chir.config.wholeLine = true
+    · simp only [hw, ite_true] at hok ⊢
+      split at hok
+      · cases hok
+      · rename_i re hre
+        split at hok
+        · cases hok
+        · rename_i fre hfre
+          have hm := Except.ok.inj hok
+          subst hm
+          refine built_aux chir.intoWholeLine b.config (ConfiguredHIR.wrapped_wf chir hwf _ _) ?_ re hre fre hfre
+          intro lt hlt
+          exact ConfiguredHIR.wrapped_bytes _ chir hwf _ _
+            (ConfiguredHIR.new_bytes htr _ _ chir hnew lt (lineTerminator_config chir.intoWholeLine lt hlt))
+    · by_cases hd : chir.config.word = true
+      · simp only [hw, hd, ite_true, Bool.false_eq_true, ite_false] at hok ⊢
+        split at hok
+        · cases hok
+        · rename_i re hre
+          split at hok
+          · cases hok
+          · rename_i fre hfre
+            have hm := Except.ok.inj hok
+            subst hm
+            refine built_aux chir.intoWord b.config (ConfiguredHIR.wrapped_wf chir hwf _ _) ?_ re hre fre hfre
+            intro lt hlt
+            exact ConfiguredHIR.wrapped_bytes _ chir hwf _ _
+              (ConfiguredHIR.new_bytes htr _ _ chir hnew lt (lineTerminator_config chir.intoWord lt hlt))
+      · simp only [hw, hd, Bool.false_eq_true, ite_false] at hok ⊢
+        split at hok
+        · cases hok
+        · rename_i re hre
+          split at hok
+          · cases hok
+          · rename_i fre hfre
+            have hm := Except.ok.inj hok
+            subst hm
+            refine built_aux chir b.config hwf ?_ re hre fre hfre
+            intro lt hlt
+            exact ConfiguredHIR.new_bytes htr _ _ chir hnew lt (lineTerminator_config chir lt hlt)
+
+/-- info: 'Leangrep.GrepRegex.RegexMatcherBuilder.buildMany_built' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RegexMatcherBuilder.buildMany_built
 /-- The caches the matcher's own searches make and leave (`Matcher` methods only). -/
 inductive RegexMatcher.CacheOf (m : RegexMatcher) : RegexCache → Prop
   | create : RegexMatcher.CacheOf m (Matcher.newCache m)

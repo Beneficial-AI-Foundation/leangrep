@@ -22599,3 +22599,20 @@ No printed statement was false and none needed a different port text.
 **Changed:** `LeangrepProofs/GrepRegex/Bytes.lean` (new), `LeangrepProofs.lean`, `PLAN.md` (P20.20d2 `[x]`, its session line), `PORT_MAP.md` (the `non_matching.rs`, `strip.rs` and `config.rs` rows' notes), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
 
 Next: P20.20e (P20.20 stays `[~]`; the first `[ ]` in file order with its dependencies done).
+
+## Session 451: 2026-12-01: P20.20e: the matcher, piece e: `buildMany_built`
+
+Started from `9fd00221980fc165831fac2bbe29eaea9ce8237f`.
+
+**Run first** (`.lake/p20/P20.20e/runfirst.txt`, before any proof): `regex-spec: 203 passed, 0 failed, 0 skipped` (`buildMany_built/lineTerm`, `/nonMatching` and `/innerBytes` among them).
+
+**Proved**, in `LeangrepProofs/GrepRegex/Matcher.lean`, between `RegexMatcher.Built` and `RegexMatcher.CacheOf` (an insertion; the module now imports `LeangrepProofs.GrepRegex.Bytes` and `LeangrepProofs.GrepRegex.LiteralBytes`, neither of which imports `Matcher.lean`): `RegexMatcherBuilder.buildMany_built` (printed text as printed, `primary-spec` docstring, axiom guard `[propext, Classical.choice, Quot.sound]`).
+Helper lemma: `built_aux` (what `RegexMatcher.Built` needs of one wrapped configured HIR `c'`, given `c'.hir.WF`, `HirBytes (· ≠ lt.asByte) c'.hir` for its line terminator, and the two regexes `toRegex` and `oneRegex` made).
+Route: `buildMany_built` unfolds `buildMany`, peels the `Except` binds and splits the printed `if` three ways (`intoWholeLine`, `intoWord`, the configured HIR itself); each branch is `built_aux` with `ConfiguredHIR.new_wf` and `wrapped_wf` (`wf`), `toRegex_spec` (`regex`), `oneRegex_spec` and `extractUntagged_bytes` twice (`fast`: `nonMatchingBytes_hirBytes`; `new_bytes` and `wrapped_bytes` through `lineTerminator_config`), `HirBytes.matches` (`lineTerm`) and `nonMatchingBytes_spec` (`nonMatching`). Lean detail: `refine ⟨_, cfg, h1, h2, h3, ?_, h4⟩` for the `fast` existential timed out in `whnf` (heartbeats); `refine ⟨_, cfg, ?_, ?_, ?_, ?_, ?_⟩` and one `exact` per goal does not.
+No printed statement was false and none needed a different port text.
+
+**Port definitions changed:** none. **lean-regex citations:** none: the task names no lean-regex file and no proof follows one. `verify-printed.py PLAN.md P20.20 …/Matcher.lean` (7 pieces) and `PLAN.md P20.20e` (1 piece): ok, 0 bad, no `MISSING`. `primary-spec` docstring lines: 17 (16 before).
+**Counts, before and after** (`.lake/p20/P20.20e/four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 482 jobs (482); `lake test` 76 summary lines, 733,076 passed, 0 failed, 25,968 skipped (all the same), `regex-spec: 203 passed, 0 failed, 0 skipped` (the same); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed` (the same); `lint: ok`. `leangrep` sha256 before and after: `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (unchanged).
+**Changed:** `LeangrepProofs/GrepRegex/Matcher.lean`, `PLAN.md` (P20.20e `[x]`, P20.20 `[x]` with its session line), `PORT_MAP.md` (the `matcher.rs` row's note), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.21 is the first `[ ]` in file order whose dependencies are done (P20.20 is closed).

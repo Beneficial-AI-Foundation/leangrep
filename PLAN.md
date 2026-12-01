@@ -27930,11 +27930,12 @@ index 3f1d6d2..274a274 100644
 - Session 445: done. Helper lemmas in the module: `Regex.searchHalfWith_run`, `Regex.isMatchWith_run`, `Regex.searchWith_run`, `Regex.searchSlotsWith_run`, `valid_setEarliest`, `Regex.spec_of_strat` (the `isImpossible` layer), `Pre.isSome_iff`.
 
 
-### P20.20 `[~]` The matcher: `buildMany_built`, `findCandidateLineWindow_spec`, `shortestMatchAt_spec`
+### P20.20 `[x]` The matcher: `buildMany_built`, `findCandidateLineWindow_spec`, `shortestMatchAt_spec`
 
 - Revise the candidate branch and cache history, and use P20.19’s repaired agreement premise. See [Phase 20 review findings](#phase-20-review-findings-2026-11-30).
 - Session 439: Q-72 and Q-73 answered by A-58 (PR-60, PR-61, option A): the `.candidate i` branch has `pos ≤ i ∧ i ≤ hay.size ∧`, each of `RegexMatcher.CacheOf`'s five search constructors takes `(hsz : hay.size < USize.size)`, `RegexMatcher.CacheOf.bridge` is printed after the inductive (it was proved in scratch, `.lake/p20/R20/BridgeR20.lean`), and the statements that take `htw` take P20.19's repaired `TwoWayAgrees`; this task no longer waits.
 - Session 446: split into P20.20a to P20.20e (after this section; the checkpoint statements were read by the coordinator: `.lake/p20/P20.20/Stmts.lean`). The printed blocks below are unchanged and are pasted into `Matcher.lean` by P20.20a and P20.20e; P20.20 is closed by P20.20e. Why: `RegexMatcher.Built.fast`'s byte clause is about where the literals came from, so it needs a syntactic invariant `HirBytes` (P20.20b to P20.20d2); the closing theorems and the bridge need only `Built` (P20.20a).
+- Session 451: done (its pieces P20.20a to P20.20e).
 - Depends on: P20.5, P20.9, P20.12, P20.19.
 - **Statements**, in a new module `LeangrepProofs/GrepRegex/Matcher.lean`:
   ```lean
@@ -28313,7 +28314,7 @@ index 3f1d6d2..274a274 100644
 - Session 450: done. The module `LeangrepProofs/GrepRegex/Bytes.lean` (imported by `LeangrepProofs.lean`). Helpers: `HirBytes.mono`, `rmb_bytes`, `f2_all`, `enc_ne_byte`, `strip_bytes_aux`, `fixed_bytes`, `stripFromMatch_bytes`. `verify-printed.py PLAN.md P20.20d2` ok.
 
 
-### P20.20e `[ ]` The matcher, piece e: `buildMany_built`
+### P20.20e `[x]` The matcher, piece e: `buildMany_built`
 
 - Depends on: P20.20a (`Built`), P20.20b (`new_wf`, `wrapped_wf`, `toRegex_spec`, `oneRegex_spec`, `HirBytes.matches`), P20.20c, P20.20d1, P20.20d2, P20.5 (`nonMatchingBytes_spec`).
 - Inserts, in `LeangrepProofs/GrepRegex/Matcher.lean` between `RegexMatcher.Built` and `RegexMatcher.CacheOf`, P20.20's printed `RegexMatcherBuilder.buildMany_built` with its `primary-spec` docstring (the count goes from 16 to 17), and closes P20.20.
