@@ -22408,3 +22408,34 @@ Started from `0277e73c401961cc982680ddf26d3f149ec09c6b`. The session did two thi
 Route for the next pieces: P20.19b needs `Tests/RegexSpec.lean` checks first (generated alternations of at least 3,000 literals, `strategyNew` picking `Pre.fromAlternationLiterals`), each with a floor and a negative control; P20.19d's `prefixes_nil` does not reduce by `rfl` or `decide` (unfold `Prefilter.prefixes` and the `Seq` lemmas); `Core.spec`'s `panic!` steps are `pure default` in `StateM` (state kept, evaluated), the proof is `simp [panic, panicWithPosWithDecl, panicCore]`.
 
 Next: P20.19b (PLAN.md's order: the first task whose dependencies are done).
+
+## Session 441: 2026-12-01: P20.19b: the meta regex, piece b: the `Pre` strategy
+
+Started from `c9bcc17ae2e369abc0bb72b84c193b6d511f34a7`.
+
+**The checks first** (`Tests/RegexSpec.lean`, `altTests`, called last in `run`; `.lake/p20/P20.19b/`): the generators `randBytes`, `concatRaw`, `altRaw`, `altSet`, `shortenAlt`, `altInputs`. Four sets of 3,000 alternates
+(random literals of 2 to 7 bytes over `a` to `d`; the same with a third of the alternates concatenations of two or three literals; two sparse sets, `z100000`... behind `abc`, `ab` and the concatenation `x`·`ab`, in both orders),
+haystacks 9 to 11 fixed ones and three random each, windows: the whole haystack, from a third of it, and a third cut at both ends, each also with `haystackStart` at the window's start.
+`Pre.fromAlternationLiterals_half`: the regex is built by `buildManyFromHir`, `re.strat` must be `.pre` over `Choice.ahoCorasick` (part of each check, so the suite's check count moves by two only), `re.searchHalf` against
+`specMatches` with `halfOk`: 240 checks (floor 228), 0 wrong. `AltDenotes.matches_iff`: for each alternate `alts[i]` with the bytes `lits[i]` of `alternationLiterals`, for each haystack, `hs` in {0, size/2} and each position
+0 to size + 1, `(matchEndsB alts[i] s).eraseDups` is `[s + len]` when the bytes occur at `s` and `[]` otherwise: 2,544,000 checks (floor 2,410,000), 0 wrong (counts read with the floors raised, `try2.txt`).
+**Negative controls** (evidence, not committed; `control.txt`, `altTests (control := true)`): the regex built from alternates one byte shorter (the first 50) and the literal one byte shorter:
+`regex-spec/Pre.fromAlternationLiterals_half: 240 checks (floor 228), 108 wrong` and `regex-spec/AltDenotes.matches_iff: 2544000 checks (floor 2410000), 38542 wrong`; `regex-spec: 199 passed, 2 failed, 0 skipped`.
+**Suite time:** the test binary's `regex-spec` run took 114.59 s without `altTests` and 115.08 s with it (`/usr/bin/time` on `.lake/build/bin/leangrep_test regex-spec`): no sampling needed.
+**`Pre.fromPrefixes_half`'s share in the corpus** (`Share.lean`, which replays `engineTests`' loop): 17,700 unanchored half searches, 884 of them on a `Pre` strategy (8 over aho-corasick, from `Pre.fromPrefixes`), so `Regex.searchHalfWith_spec`'s count includes them.
+
+**Run first** (`runfirst0.txt` before the test change: `regex-spec: 199 passed, 0 failed, 0 skipped`; `runfirst.txt` with the checks: `regex-spec: 201 passed, 0 failed, 0 skipped`).
+
+**Proved**, in `LeangrepProofs/RegexAutomata/Meta/Regex.lean` after piece a, the three statements as printed, each with its axiom guard (`[propext, Classical.choice, Quot.sound]`): `AltDenotes.matches_iff`, `Pre.fromPrefixes_half`,
+`Pre.fromAlternationLiterals_half`. Helper lemmas: `LitChildren.seq_iff` (a literal concatenation matches where its bytes stand), `Pre.half_of_find` (a `Pre`'s unanchored half search meets `HalfSpec` when its choice's `find` is
+the leftmost match or none and there is no match), `bytesAt_of_get`, `occurs_iff_bytesAt` (Rabin-Karp's `Occurs` as room and `BytesAt`), `Pre.fromPrefixes_some` (what `Pre.fromPrefixes` returning a `Pre` says).
+Route: `Pre.fromPrefixes_half` is `Choice.find_exact` (with `TwoWayAgrees.hTW`, `hin.size_lt`) for the `some` case, `prefixes_exact` for the match, `prefixes_sound` and `Choice.find_sound_skip` for the start bound and for none;
+`Pre.fromAlternationLiterals_half` is `Pre.fromAlternationLiterals_spec` with `findAt_spec` and `findAt_none_spec` (Rabin-Karp) and `AltDenotes.matches_iff`; neither needs `isImpossible`.
+**Port definitions changed:** none (no file under `Leangrep/` or `scripts/`). **lean-regex citations:** none: the task names no lean-regex file. `primary-spec` docstring lines: 12 (unchanged).
+**Counts, before and after** (`four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 476 jobs (476); `lake test` 76 summary lines, 733,074 passed (733,072), 0 failed, 25,968 skipped (the same),
+`regex-spec: 201 passed, 0 failed, 0 skipped` (199); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed` (the same); `lint: ok`. `leangrep` sha256 before and after:
+`e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (unchanged); `leangrep_test` before `dd74810facc00e2e9074c3cd8f615966324ea34bfceb65f548c9af7941c065ad`, after
+`1af3b5e21a3aface381440428d89e5fc1ed8b74c4d543d23b690798d9569e491` (the test file changed). Evidence: `.lake/p20/P20.19b/` (not committed).
+**Changed:** `LeangrepProofs/RegexAutomata/Meta/Regex.lean`, `Tests/RegexSpec.lean`, `PLAN.md`, `PORT_MAP.md` (the `meta/regex.rs` row's note), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.19c (PLAN.md's order: the first task whose dependencies are done).

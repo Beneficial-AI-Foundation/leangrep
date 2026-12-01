@@ -27699,7 +27699,7 @@ index 3f1d6d2..274a274 100644
 - **Run first**: `regex-spec` checks `Prefilter.find_mono` (`Prefilter.new_mono`: 35,240 comparisons) and `PrefilterSkips` (`prefixPrefilter_skips`: 4,600); the two tested checks behind `TwoWayAgrees` are P20.19's. `Regex.CacheOf` is run by `Regex.CacheOf` (16,800).
 - Done when: `TwoWayAgrees.hTW`, `Choice.find_start_ge`, `Prefilter.new_mono` and `prefixPrefilter_skips` compile with the printed statements (up to `:= by`) and axiom guards; `TwoWayAgrees` and `Regex.CacheOf` are pasted as printed; the four commands pass.
 
-### P20.19b `[ ]` The meta regex, piece b: the `Pre` strategy
+### P20.19b `[x]` The meta regex, piece b: the `Pre` strategy
 
 - Depends on: P20.19a, P20.11, P18.6i's `Pre.fromAlternationLiterals_find` and `AltDenotes` (`LeangrepProofs/RegexAutomata/Meta/Literal.lean`).
 - **First, the checks (Phase 20 rule 5: every statement that can be run is run).** No `regex-spec` check runs `AltDenotes.matches_iff` or `Pre.fromAlternationLiterals_half` (a `Pre` of an alternation needs 3,000 alternates, so the corpus has none; A-38 tests the link in `Tests/AutomataPrefilter.lean`, `alternationLiterals`). Before proving, add to `Tests/RegexSpec.lean` (the only file besides PLAN.md, PROGRESS.md and the proof module that this piece changes; `scripts/lint.sh` and the four commands as always) a check named after each:
@@ -27737,6 +27737,7 @@ index 3f1d6d2..274a274 100644
 - **How.** `AltDenotes.matches_iff`: by cases on `AltDenotes`; `Matches` of a literal and of a concatenation of literals (`LitChildren`; the `Hir` of each child is `⟨.literal lit, _⟩` by its `kind`; `BytesAt` of an append). `Pre.fromPrefixes_half`: `Pre.search` is `none` when `input.isDone` (no `InputMatch`: `start ≤ s ≤ e ≤ end`) and, `hno`, the prefilter's `find` on `input.getSpan`; `Choice.find_exact` (with `htw.hTW`, `hin.size_lt`) gives the leftmost needle occurrence, `prefixes_exact` (one pattern: `info.patternLen == 1`, no look-around, exact) makes it a match, `prefixes_sound` says every match starts with a needle so none starts before; `none` by `Choice.find_sound_skip`. `Pre.fromAlternationLiterals_half`: `Pre.fromAlternationLiterals_find` and `AltDenotes.matches_iff`; `IsLeftmostFirst` gives the start bound. Neither needs `isImpossible`: it is `Regex.spec`'s.
 - **Run first**: the checks above; `Regex.searchHalfWith_spec`.
 - Done when: the checks exist, pass, have floors and negative controls (the run first before the proofs); `AltDenotes.matches_iff`, `Pre.fromPrefixes_half` and `Pre.fromAlternationLiterals_half` compile with the printed statements and axiom guards; the four commands pass.
+- Session 441: done. The checks `Pre.fromAlternationLiterals_half` (240 checks, floor 228) and `AltDenotes.matches_iff` (2,544,000 checks, floor 2,410,000) in `Tests/RegexSpec.lean` (`altTests`), each with a negative control (evidence only). Helper lemmas in the module: `LitChildren.seq_iff`, `Pre.half_of_find`, `bytesAt_of_get`, `occurs_iff_bytesAt`, `Pre.fromPrefixes_some`.
 
 ### P20.19c `[ ]` The meta regex, piece c: the compiler's NFA, seen from the HIRs
 

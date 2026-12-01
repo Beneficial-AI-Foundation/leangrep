@@ -3747,6 +3747,119 @@ def hapreTests (tests : Array RegexTest) : TestM Unit := do
 
 end dfaLoop
 
+/-- A random string of `len` bytes over `a` to `d`. -/
+def randBytes (st : Nat) (len : Nat) : Nat × ByteArray := Id.run do
+  let mut st := st
+  let mut out := ByteArray.empty
+  for _ in [0:len] do
+    let (st', c) := rnd st 4
+    st := st'
+    out := out.push (97 + c.toUInt8)
+  return (st, out)
+
+/-- A concatenation of literals built by hand (the smart constructor `Hir.concat` fuses them). -/
+def concatRaw (parts : Array ByteArray) : Hir :=
+  let subs := parts.map Hir.literal
+  ⟨.concat subs, Hir.Properties.concat subs⟩
+
+/-- An alternation built by hand (`Hir.alternation` may make a class of it or lift a common prefix). -/
+def altRaw (subs : Array Hir) : Hir := ⟨.alternation subs, Hir.Properties.alternation subs⟩
+
+/-- The 3,000 alternates of a plain alternation (P20.19b): `front`, then `z100000`, `z100001`, ... when `sparse`, else
+random literals of 2 to 7 bytes over `a` to `d` (and, when `concats`, a third of them concatenations of two or three
+literals of 1 to 3 bytes), so that many are prefixes of others, in both orders, and some are equal. -/
+def altSet (seed : Nat) (concats sparse : Bool) (front : Array Hir) : Array Hir := Id.run do
+  let mut st := seed
+  let mut out := front
+  for i in [0:3000 - front.size] do
+    if sparse then
+      out := out.push (Hir.literal s!"z{i + 100000}".toUTF8)
+    else
+      let (st1, k) := rnd st 3
+      st := st1
+      if concats && k == 0 then
+        let (st2, np) := rnd st 2
+        st := st2
+        let mut parts : Array ByteArray := #[]
+        for _ in [0:np + 2] do
+          let (st3, l) := rnd st 3
+          let (st4, bs) := randBytes st3 (l + 1)
+          st := st4
+          parts := parts.push bs
+        out := out.push (concatRaw parts)
+      else
+        let (st2, l) := rnd st 6
+        let (st3, bs) := randBytes st2 (l + 2)
+        st := st3
+        out := out.push (Hir.literal bs)
+  return out
+
+/-- The negative controls' damage: a literal one byte shorter. -/
+def shortenAlt (h : Hir) : Hir :=
+  match h with
+  | ⟨.literal l, _⟩ => Hir.literal (l.bytes.extract 0 (l.bytes.size - 1))
+  | _ => h
+
+/-- The windows of a haystack the half searches run on: the whole haystack, from a third of it, and a third of it
+cut at both ends; each also with the logical start of the haystack at the window's. -/
+def altInputs (hay : ByteArray) : Array Input := Id.run do
+  let n := hay.size
+  let mut out := #[]
+  for (a, b) in [(0, n), (n / 3, n), (n / 3, n - n / 3)] do
+    let i := (Input.new hay).setRange a b
+    out := out.push i
+    if a > 0 then out := out.push { i with haystackStart := a }
+  return out
+
+/-- P20.19b: the two statements about a plain alternation of 3,000 alternates or more, which the corpus has none of
+(`Pre.fromAlternationLiterals` needs 3,000): `AltDenotes.matches_iff` (an alternate matches exactly the occurrences of
+the literal `alternationLiterals` reads from it) and `Pre.fromAlternationLiterals_half` (the `Pre` the meta regex builds
+for the alternation, aho-corasick, answers an unanchored half search as `halfOk` says of every match `matchEndsB` gives).
+With `control`, the checks run on damaged data and must fail: the regex is built from alternates one byte shorter
+(half), and the literal is one byte shorter (`matches_iff`). -/
+def altTests (control : Bool := false) : TestM Unit := do
+  let lm : LookMatcher := {}
+  let lit (s : String) := Hir.literal s.toUTF8
+  let plain := #["", "x", "ab", "abcd", "xxabcdxx", "dcbadcba", "zxzx", "aabbccdd", "abcabcab"]
+  let sparse := #["", "xabc", "abc", "ab", "zabcab", "abab", "z100000", "xz100001abc", "qqqq", "xab", "abz100002"]
+  let sets : Array (Array Hir × Array String) := #[
+    (altSet 11 false false #[], plain), (altSet 12 true false #[], plain),
+    (altSet 0 false true #[lit "abc", lit "ab", concatRaw #["x".toUTF8, "ab".toUTF8]], sparse),
+    (altSet 0 false true #[lit "ab", lit "abc", concatRaw #["x".toUTF8, "ab".toUTF8]], sparse)]
+  let mut half : Tally := {}
+  let mut iff : Tally := {}
+  for (alts, hays0) in sets do
+    let hirs := #[altRaw alts]
+    let damaged := if control then #[altRaw (alts.mapIdx fun i h => if i < 50 then shortenAlt h else h)] else hirs
+    let mut hays := hays0.map String.toUTF8
+    let mut st := 77 + alts.size
+    for _ in [0:3] do
+      let (st1, l) := rnd st 9
+      let (st2, bs) := randBytes st1 (l + 6)
+      st := st2
+      hays := hays.push bs
+    let .ok re := (Meta.Regex.builder.configure { matchKind := .leftmostFirst }).buildManyFromHir damaged
+      | half := half.add false "does not build"; continue
+    let isAho := match re.strat with
+      | .pre p => match p.pre with | .ahoCorasick .. => true | _ => false
+      | .core _ => false
+    let some lits := Meta.alternationLiterals (Meta.RegexInfo.new {} hirs) hirs
+      | iff := iff.add false "alternationLiterals is none"; continue
+    for hay in hays do
+      for input in altInputs hay do
+        let ms := specMatches lm hirs input
+        let ok := isAho && halfOk ms (re.searchHalf input)
+        half := half.add ok (if ok then "" else s!"aho={isAho} hay={repr hay.toList} window=[{input.start},{input.end}) hs={input.haystackStart}")
+      for hs in [0, hay.size / 2] do
+        for i in [0:alts.size] do
+          let bs := if control then lits[i]!.extract 0 (lits[i]!.size - 1) else lits[i]!
+          for s in [0:hay.size + 2] do
+            let ok := (Hir.matchEndsB lm hay hs alts[i]! s).eraseDups ==
+              (if occursAt hay s bs then [s + bs.size] else [])
+            iff := iff.add ok (if ok then "" else s!"alt {i} hay={repr hay.toList} hs={hs} s={s}")
+  report "Pre.fromAlternationLiterals_half" half 228
+  report "AltDenotes.matches_iff" iff 2410000
+
 def run : TestM Unit := do
   let tests ← corpus
   halfNofailTests tests
@@ -3760,5 +3873,6 @@ def run : TestM Unit := do
   matcherTests
   eqbTests tests
   fragTests tests
+  altTests
 
 end Tests.RegexSpec
