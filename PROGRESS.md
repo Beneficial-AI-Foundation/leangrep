@@ -22335,3 +22335,15 @@ Started from commit `06d7b6a90fabf164f02ef7a57ac5cf0a6b5aca09` (session 436), on
 **Counts: Markdown only** (no build, test or difftest run; no `.lean` file of the tree changed: `git diff --cached --name-only` lists `DECISIONS.md`, `PLAN.md`, `PROGRESS.md`). `lake test -- memchr` and `lake test -- automata-prefilter` were run for the counts above, both exit 0. Stubs: none added or removed. Performance notes: none. PORT_MAP.md: unchanged.
 
 Next: Q-72 and Q-73 wait for the user (P20.19 and P20.20 wait for them; P20.21 is last). Whichever options the user takes, P20.19's and P20.20's printed text is replaced by the blocks in `.lake/p20/R20/blocks/new19.lean`, `newge.lean` and `new20.lean` (cut from PLAN.md by `mk.py`).
+
+## Session 438: 2026-12-01: the user's answers to Q-72 and Q-73 recorded (A-58)
+
+The coordinator of the Phase 20 run reran session 437's evidence (`TwoWayFalse`, `NotTwoWayOld`, `Oversized`, `DeriveTWUnbounded`,
+`PrefilterBdd`, `BridgeR20`, `StmtsR20`, `StmtsOld`: identical exits, no error, no `sorryAx` in any axiom list) and put Q-72 (PR-60) and
+Q-73 (PR-61) to the user, who chose option A for both: `TwoWayAgrees` over needles with `0 < needle.size` and `h.size < USize.size`, the
+same bound in the local `hTW` of the three Phase 13 theorems; the candidate bounds, `hsz` in `RegexMatcher.CacheOf`'s five search
+constructors and the printed bridge. Recorded as A-58 in DECISIONS.md: Q-72 and Q-73 off the open list, PR-60 and PR-61 accepted with
+option A. PLAN.md's "waits Q-72"/"waits Q-73" lines (session 437) stay until the session that applies A-58 replaces them. Markdown only:
+no code, test or proof changed. Stubs: none added or removed. Performance notes: none.
+Next: the A-58 session (Phase 13's three statements and their printed blocks, P20.19's and P20.20's blocks, the candidate oracle), then
+P20.19.

@@ -2558,6 +2558,25 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   `FwdMid.tags` and `held_ustart` (`Hybrid/Search.lean`). Applied in session 431 by its worker: the two printed blocks and session lines in
   PLAN.md, PR-59 here, the checks `step_start_none` and `step_start_jump` of `Tests/RegexSpec.lean` test `uStartB` of the state of `j` (their
   counts do not change). Nothing in the port changes; no proved theorem changes. Open questions unchanged; numbering continues from Q-72.
+- **A-58 (Q-72, Q-73; PR-60, PR-61; PLAN.md P13.25 to P13.27, P20.19, P20.20, the Phase 20 introduction; 2026-12-01, the coordinator of
+  the Phase 20 run, in the dedicated worktree `phase20`).** The user's review of 2026-11-30 (PLAN.md "Phase 20 review findings") found
+  P20.19's `TwoWayAgrees` false and two gaps in P20.20; session 437 wrote PR-60 and PR-61 (and found the review's repair of `TwoWayAgrees`
+  false too without a bound on the haystack: `memchr` reads `stop.toUSize`, `.lake/p20/R20/Oversized.lean`). The coordinator reran its
+  evidence (identical exits, no `sorryAx`) and put Q-72 and Q-73 to the user, who chose "A: bounded, fix Phase 13 (Recommended)" for Q-72
+  and "A: bounds + hsz + bridge (Recommended)" for Q-73.
+  - **The answers.** PR-60's option A, as it prints it: `TwoWayAgrees` quantifies over needles (`0 < needle.size`, `h.size <
+    USize.size`, `(Memchr.memmem.Finder.new needle).find h start stop = Memchr.memmem.findNaive h needle start stop`), the lemma
+    `TwoWayAgrees.hTW` gives the local `hTW`, and the local `hTW` of the three proved Phase 13 theorems `Choice.find_memmem_exact` (which
+    also gains the binder `hsz`), `Choice.find_exact` and `Choice.find_sound_skip` takes the same bound (`.lake/p20/R20/PrefilterBdd.lean`
+    is the typechecked module), as does `Choice.find_start_ge`'s. PR-61's option A for both points: the `.candidate i` branch of
+    `RegexMatcher.findCandidateLineWindow_spec` gets `pos ≤ i ∧ i ≤ hay.size ∧`, each of `RegexMatcher.CacheOf`'s five search constructors
+    gets `(hsz : hay.size < USize.size)`, and `RegexMatcher.CacheOf.bridge` is printed in P20.20. Nothing in the port changes.
+  - **How it is applied.** A fresh worker checked by the coordinator, as sessions 426 and 427: the three Phase 13 statements in
+    `LeangrepProofs/RegexAutomata/Util/Prefilter.lean` (their proofs one token each) and every PLAN.md block that prints them (P13.25 to
+    P13.27), P20.19's and P20.20's printed blocks and text, the introduction's list of tested hypotheses, `matcherTests`' candidate oracle
+    and its negative control in `Tests/RegexSpec.lean`, and the "waits Q-72"/"waits Q-73" lines replaced by session lines.
+  - Statuses: Q-72 and Q-73 answered here and off the list. PR-60 and PR-61 "accepted (A-58), option A". Open questions: Q-19, Q-42 and
+    Q-43; numbering continues from Q-74.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -3325,19 +3344,10 @@ the answer.` Numbering continues from Q-74.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
-- **Q-72 (PR-60; PLAN.md P20.19, P20.20).** P20.19's `TwoWayAgrees` is false as printed (it quantifies over every `Finder` record, so over `⟨"a", .empty⟩`; the
-  four theorems that take it are vacuous), and the repair the review suggests first (quantify over needles) is false too, for a haystack of `USize.size + 1` bytes, because
-  `memchr`'s Lean body reads `stop.toUSize` (proved: `.lake/p20/R20/Oversized.lean`). Do you accept option A: `TwoWayAgrees` over needles with `0 < needle.size` and `h.size < USize.size`, a
-  lemma `TwoWayAgrees.hTW` that gives the local `hTW`, and the bound added to the local `hTW` of the three finished Phase 13 theorems `Choice.find_memmem_exact`, `Choice.find_exact` and
-  `Choice.find_sound_skip` (one hypothesis each, proofs by one token, typechecked)? Or A′ (the same premise, those three left alone, bounded copies added in P20.19), or B (a `Finder` that came from the
-  constructor)? P20.19 and P20.20 wait.
-- **Q-73 (PR-61; PLAN.md P20.20).** The `.candidate i` branch of `findCandidateLineWindow_spec` holds of `.candidate 0` for every window, and `RegexMatcher.CacheOf` lets a history contain a search
-  on a haystack of any size, which `Regex.CacheOf` does not allow. Do you accept option A for both: `pos ≤ i ∧ i ≤ hay.size ∧` in the candidate branch (true of all 38,093 windows of `matcherTests`' corpus), and
-  `(hsz : hay.size < USize.size)` in each of `CacheOf`'s five search constructors with the bridge lemma `RegexMatcher.CacheOf.bridge` printed (proved in scratch)? P20.20 waits.
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
-Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-45 and Q-46 as A-46 (their text is this file at commit `e780601`); Q-47 to Q-53 as A-47 (their text is this file at commit `c837517`); Q-54 to Q-61 as A-48 (their text is this file at commit `aeb44c4`); Q-62 as A-49 (its text is PR-47's); Q-63 to Q-68 as A-50 (their text is this file at commit `faa7396`); Q-69 as A-51 (its text is PR-54's); Q-70 as A-52 (its text is PR-55's); Q-71 as A-56 (its text is PR-58's); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
+Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-45 and Q-46 as A-46 (their text is this file at commit `e780601`); Q-47 to Q-53 as A-47 (their text is this file at commit `c837517`); Q-54 to Q-61 as A-48 (their text is this file at commit `aeb44c4`); Q-62 as A-49 (its text is PR-47's); Q-63 to Q-68 as A-50 (their text is this file at commit `faa7396`); Q-69 as A-51 (its text is PR-54's); Q-70 as A-52 (its text is PR-55's); Q-71 as A-56 (its text is PR-58's); Q-72 and Q-73 as A-58 (their text is PR-60's and PR-61's); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
 their text is this file at commit `7f4ce99`, and PR-21, PR-22, PR-23, PR-26 and PR-27 hold the measurements behind five of them.)
 
 ### Proposals
@@ -5348,7 +5358,7 @@ held ID names a `UStart` state; the loop never forges a tag. `regex-spec`'s chec
 The caller P20.17n5 has it from `FwdMid.held` and `FwdMid.tags` through `held_ustart` (`Hybrid/Search.lean`, session 428). The alternative
 `hheld : Cache.Held dfa c j` (with `held_ustart` restated in `Dfa.lean`) was offered and not chosen.
 
-### PR-60 `TwoWayAgrees` (P20.19) is false as printed, and the review's repair is false too unless the haystack is bounded (2026-12-01, session 437, status: proposed, Q-72)
+### PR-60 `TwoWayAgrees` (P20.19) is false as printed, and the review's repair is false too unless the haystack is bounded (2026-12-01, session 437, status: accepted, A-58, option A)
 
 **What is false.** `Meta.TwoWayAgrees` as PLAN.md P20.19 prints it quantifies over every `Memchr.memmem.Finder` record, so over the record `⟨"a", .empty⟩`:
 searching `"b"` on `[0, 1)` gives `some 0` and `findNaive` gives `none`. Its negation is provable, so `Regex.searchHalfWith_spec`, `Regex.isMatchWith_spec` (P20.19) and
@@ -5431,7 +5441,7 @@ P20.19 may add a named, floored check for the premise in suite `memchr` (a tally
 
 **Until Q-72 is answered** P20.19 and P20.20 wait (they print `TwoWayAgrees`); everything before them is unaffected. Found by the user's review (the false record); the oversized-haystack fact and the repair by session 437.
 
-### PR-61 The candidate offset has no bounds, and the matcher's cache history has no size premise (P20.20) (2026-12-01, session 437, status: proposed, Q-73)
+### PR-61 The candidate offset has no bounds, and the matcher's cache history has no size premise (P20.20) (2026-12-01, session 437, status: accepted, A-58, option A)
 
 **What is too weak.** Two statements of P20.20, both from the user's review ("P20.20: two gaps in the matcher statements").
 (1) The `.candidate i` branch of `RegexMatcher.findCandidateLineWindow_spec` says only `∀ s e, WindowMatch hir hay pos s e → s < i → ∀ j, s ≤ j → j < i → hay[j]! ≠ b`. A matcher that always answers `.candidate 0` meets it for every window with `pos > 0` (`s < 0` is never true), whether or not the window has a match.
