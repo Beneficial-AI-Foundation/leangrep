@@ -27527,10 +27527,11 @@ index 3f1d6d2..274a274 100644
 - Done when: the theorem compiles, with its axiom guard and its `primary-spec` docstring; the four commands
   pass.
 
-### P20.19 `[ ]` The meta regex: `Regex.searchHalfWith_spec` and `Regex.isMatchWith_spec`
+### P20.19 `[~]` The meta regex: `Regex.searchHalfWith_spec` and `Regex.isMatchWith_spec`
 
 - Revise the printed agreement premise before proving the two search theorems. See [Phase 20 review findings](#phase-20-review-findings-2026-11-30).
 - Session 439: Q-72 and Q-73 answered by A-58 (PR-60, PR-61, option A): `TwoWayAgrees` quantifies over needles (`0 < needle.size`, `h.size < USize.size`, `(Finder.new needle).find h start stop = findNaive h needle start stop`), the new lemma `TwoWayAgrees.hTW` gives the local `hTW` of `Choice.find_exact` and `Choice.find_start_ge` (printed below, with `sorry`), the local `hTW` of the three Phase 13 theorems and of `find_start_ge` is bounded by `h.size < USize.size`; this task no longer waits.
+- Session 440: split into P20.19a to P20.19f (after this section; the checkpoint statements were read by the coordinator). The printed blocks below are unchanged and are pasted into the module by the pieces (a: `TwoWayAgrees`, `TwoWayAgrees.hTW`, `Regex.CacheOf`, `Choice.find_start_ge`; f: the two primary theorems). The marker becomes `[x]` with P20.19f.
 - Depends on: P20.4, P20.11, P20.14, P20.16, P20.18.
 - **Statements**, in a new module `LeangrepProofs/RegexAutomata/Meta/Regex.lean` (namespace
   `Leangrep.RegexAutomata.Meta`; `InputMatch` and `HalfSpec` are P20.4's):
@@ -27621,6 +27622,307 @@ index 3f1d6d2..274a274 100644
 - Session 324: `CacheOf`'s four search constructors take `hno` (A-47, PR-37 option A). Q-54 (PR-39) may add a size hypothesis to the same constructors.
 - Session 352: `CacheOf`'s four search constructors take `hsz` (A-48, PR-39 option X); `Choice.find_start_ge` printed.
 - Session 363: P20.19 supplies `compile_size`'s `hwf`/`hrevc` and `DFA.trySearchFwd_spec`'s `hwfh`/`hrevc` (A-49, PR-47 option B); the statements are unchanged.
+
+### P20.19a `[ ]` The meta regex, piece a: `TwoWayAgrees`, `TwoWayAgrees.hTW`, `Regex.CacheOf`, `Choice.find_start_ge` and the prefilter facts
+
+- Split from P20.19 in session 440 (checkpoint: the coordinator read `.lake/p20/P20.19/Checkpoint.lean`). The pieces P20.19a to P20.19f are in file order, all in `LeangrepProofs/RegexAutomata/Meta/Regex.lean`, each appending to it; P20.19 itself is closed by P20.19f, as P20.17n5 closed P20.17n.
+- Depends on: P20.11 (`Choice.find_exact`, `Choice.find_sound_skip`, `prefixes_sound`), P13.25 to P13.27 (the three Phase 13 prefilter theorems, edited by A-58).
+- This piece creates the module (header doc comment naming `regex-automata` `meta/regex.rs`, `meta/strategy.rs` and P20.19; `import LeangrepProofs.RegexAutomata.Meta.Regex` in `LeangrepProofs.lean`), and pastes P20.19's printed `TwoWayAgrees`, `TwoWayAgrees.hTW` and `Regex.CacheOf` (a definition) first, in the printed order, then `Choice.find_start_ge` (its own block and namespace, printed under P20.19), then its own two statements. The coordinator's `verify-printed.py` may report P20.19's primary theorems as out of order after `find_start_ge`: structural, accepted.
+- **Statements** (the printed text of P20.19, then two new statements):
+
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Meta
+  open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+  open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+  open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkips)
+  ```
+  ```lean
+  /-- Memchr's Two-Way search agrees with the naive one on every finder `Finder.new` builds, on every haystack a `USize` can index:
+  tested, not proved (PLAN.md Phase 13, `hTW`; PR-60). -/
+  def TwoWayAgrees : Prop :=
+    ∀ (needle h : ByteArray) (start stop : Nat), 0 < needle.size → h.size < USize.size →
+      (Memchr.memmem.Finder.new needle).find h start stop = Memchr.memmem.findNaive h needle start stop
+  /-- `TwoWayAgrees` gives the local `hTW` of `Choice.find_exact` and `Choice.find_start_ge`, for a choice `Choice.new` built (PR-60). -/
+  theorem TwoWayAgrees.hTW (htw : TwoWayAgrees) (kind : MatchKind) (needles : Array ByteArray)
+      (c : Util.Prefilter.Choice) (hc : Util.Prefilter.Choice.new kind needles = some c) :
+      ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat),
+        h.size < USize.size → finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop := by sorry
+  /-- The caches a regex's own searches make and leave. -/
+  inductive Regex.CacheOf (re : Regex) : Cache → Prop
+    | create : Regex.CacheOf re re.createCache
+    | searchHalf (input : Input) (hsz : input.haystack.size < USize.size) (c : Cache) (h : Regex.CacheOf re c)
+        (hno : input.anchored = .no) :
+        Regex.CacheOf re ((re.searchHalfWith input).run c).2
+    | isMatch (input : Input) (hsz : input.haystack.size < USize.size) (c : Cache) (h : Regex.CacheOf re c)
+        (hno : input.anchored = .no) :
+        Regex.CacheOf re ((re.isMatchWith input).run c).2
+    | search (input : Input) (hsz : input.haystack.size < USize.size) (c : Cache) (h : Regex.CacheOf re c)
+        (hno : input.anchored = .no) :
+        Regex.CacheOf re ((re.searchWith input).run c).2
+    | searchSlots (input : Input) (hsz : input.haystack.size < USize.size) (slots : Array (Option Nat)) (c : Cache)
+        (h : Regex.CacheOf re c) (hno : input.anchored = .no) :
+        Regex.CacheOf re ((re.searchSlotsWith input slots).run c).2
+  ```
+  `Choice.find_start_ge`, as P20.19 prints it:
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Util
+  ```
+  ```lean
+  theorem Choice.find_start_ge (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
+      (hc : Prefilter.Choice.new kind needles = some c) (hay : ByteArray) (span sp : Span)
+      (hsz : hay.size < USize.size)
+      (hTW : ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat),
+        h.size < USize.size → finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop)
+      (h : c.find hay span = some sp) : span.start ≤ sp.start := by
+    sorry
+  ```
+  Then, in the namespace `Leangrep.RegexAutomata.Meta` again (the `lean-header` above):
+  ```lean
+  /-- The prefilter `Prefilter.new` builds never returns a start before the span's, on a haystack a `USize` can index
+  (A-48, PR-39 option X: `PikeVM.search_spec`'s `hmono`, for `Core`'s prefilter). -/
+  theorem Prefilter.new_mono (htw : TwoWayAgrees) (kind : MatchKind) (needles : Array ByteArray)
+      (pf : Util.Prefilter) (hpf : Util.Prefilter.new kind needles = some pf) :
+      ∀ (hay : ByteArray) (span sp : Span), hay.size < USize.size → pf.find hay span = some sp →
+        span.start ≤ sp.start := by sorry
+
+  /-- The prefilter built from the prefix literals skips only where no match starts (`PrefilterSkips`, for `Core`'s
+  prefilter), on an input a `USize` can index; `Starts` is any set of positions where a match of the HIRs starts inside
+  the search. -/
+  theorem prefixPrefilter_skips (htw : TwoWayAgrees) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF)
+      (lits : Array Hir.Literal.Literal) (hl : (Util.Prefilter.prefixes .leftmostFirst hirs).literals = some lits)
+      (pf : Util.Prefilter) (hpf : Util.Prefilter.new .leftmostFirst (Util.Prefilter.needles lits) = some pf)
+      (lm : LookMatcher) (input : Input) (hin : input.Valid) (Starts : Nat → Prop)
+      (hS : ∀ p, Starts p → ∃ pid e, InputMatch lm hirs input pid p e) :
+      PrefilterSkips pf input Starts := by sorry
+  ```
+- **How.** `TwoWayAgrees.hTW`: session 437 proved it in `.lake/p20/R20/PrefilterBdd.lean` (`Choice.new_eq_memmem` gives the finder `Finder.new needles[0]!` and a needle of size at least one: `Choice.new` has no choice for an empty needle). `Choice.find_start_ge`: `Choice.find_exact`'s `→` direction gives `OccursIn needles[id]! hay span sp.start`, whose first conjunct is `span.start ≤ sp.start`. `Prefilter.new_mono`: `Prefilter.new` is `Choice.new` mapped (`pf.pre = c`), `Prefilter.find` is the choice's `find`; `find_start_ge` with `htw.hTW`. `prefixPrefilter_skips`: `Starts p` gives a match at `p` (`hS`), so a needle occurs at `p` (`prefixes_sound`; `OccursIn`'s bounds from `Input.Valid`: `end_le`), so `find` is not `none` and its start is at most `p` (`Choice.find_sound_skip`); a candidate is not before `pos` (`new_mono`).
+- **Run first**: `regex-spec` checks `Prefilter.find_mono` (`Prefilter.new_mono`: 35,240 comparisons) and `PrefilterSkips` (`prefixPrefilter_skips`: 4,600); the two tested checks behind `TwoWayAgrees` are P20.19's. `Regex.CacheOf` is run by `Regex.CacheOf` (16,800).
+- Done when: `TwoWayAgrees.hTW`, `Choice.find_start_ge`, `Prefilter.new_mono` and `prefixPrefilter_skips` compile with the printed statements (up to `:= by`) and axiom guards; `TwoWayAgrees` and `Regex.CacheOf` are pasted as printed; the four commands pass.
+
+### P20.19b `[ ]` The meta regex, piece b: the `Pre` strategy
+
+- Depends on: P20.19a, P20.11, P18.6i's `Pre.fromAlternationLiterals_find` and `AltDenotes` (`LeangrepProofs/RegexAutomata/Meta/Literal.lean`).
+- **First, the checks (Phase 20 rule 5: every statement that can be run is run).** No `regex-spec` check runs `AltDenotes.matches_iff` or `Pre.fromAlternationLiterals_half` (a `Pre` of an alternation needs 3,000 alternates, so the corpus has none; A-38 tests the link in `Tests/AutomataPrefilter.lean`, `alternationLiterals`). Before proving, add to `Tests/RegexSpec.lean` (the only file besides PLAN.md, PROGRESS.md and the proof module that this piece changes; `scripts/lint.sh` and the four commands as always) a check named after each:
+  - `Pre.fromAlternationLiterals_half`: generated alternations of literals (and of concatenations of literals) with at least 3,000 alternates, so that `strategyNew` picks `Pre.fromAlternationLiterals` (assert it: `re.strat` is a `.pre` whose `pre.pre` is `Choice.ahoCorasick`), a few haystacks each (matches at the start, in the middle, overlapping prefixes of two literals, none), the half search of `Regex.searchHalfWith` against `specMatches` with `halfOk`, the unanchored searches, from the haystack's start and from a window;
+  - `AltDenotes.matches_iff`: on the alternates of those HIRs (`alts[i]` with the bytes `lits[i]` of `alternationLiterals`), for every position of every haystack, `matchEndsB` of the alternate equals the occurrence test, as the statement says.
+  - Counts and floors (about 95% of the count), the run first passing, and a negative control each (a variant that fails: say, a literal one byte shorter). If the checks make the suite slower by more than about 30 s, sample, and say so in PROGRESS.md.
+  - `Pre.fromPrefixes_half` is run by `Regex.searchHalfWith_spec` (16,800) on the corpus's `Pre` regexes: assert in the entry that the counts include some (the check's `Pre` share, if the suite does not already count it).
+- **Statements** (new module section after piece a's):
+
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Meta
+  open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+  open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+  open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkips)
+  ```
+  ```lean
+  /-- An alternate that denotes the bytes `bs` (`AltDenotes`, P18.6i) matches exactly the occurrences of `bs`
+  (A-38's link, tested until now). -/
+  theorem AltDenotes.matches_iff {alt : Hir} {bs : List UInt8} (h : AltDenotes alt bs) (lm : LookMatcher)
+      (hay : ByteArray) (hs s e : Nat) : Matches lm hay hs alt s e ↔ BytesAt hay s bs ∧ e = s + bs.length := by sorry
+
+  /-- `Pre` from `Pre.fromPrefixes` answers a half search as the HIRs' specification says. -/
+  theorem Pre.fromPrefixes_half (htw : TwoWayAgrees) (cfg : Config) (hirs : Array Hir)
+      (hwf : ∀ h ∈ hirs.toList, h.WF) (pre : Pre)
+      (h : Pre.fromPrefixes (RegexInfo.new cfg hirs) (Util.Prefilter.prefixes (RegexInfo.new cfg hirs).config.matchKind hirs) = some pre)
+      (lm : LookMatcher) (input : Input) (hin : input.Valid) (hno : input.anchored = .no) :
+      HalfSpec lm hirs input ((pre.search input).map fun m => HalfMatch.new m.pattern m.end) := by sorry
+
+  /-- `Pre` from `Pre.fromAlternationLiterals` answers a half search as the HIRs' specification says. -/
+  theorem Pre.fromAlternationLiterals_half (cfg : Config) (hirs : Array Hir) (pre : Pre)
+      (h : Pre.fromAlternationLiterals (RegexInfo.new cfg hirs) hirs = some pre)
+      (lm : LookMatcher) (input : Input) (hin : input.Valid) (hno : input.anchored = .no) :
+      HalfSpec lm hirs input ((pre.search input).map fun m => HalfMatch.new m.pattern m.end) := by sorry
+  ```
+- **How.** `AltDenotes.matches_iff`: by cases on `AltDenotes`; `Matches` of a literal and of a concatenation of literals (`LitChildren`; the `Hir` of each child is `⟨.literal lit, _⟩` by its `kind`; `BytesAt` of an append). `Pre.fromPrefixes_half`: `Pre.search` is `none` when `input.isDone` (no `InputMatch`: `start ≤ s ≤ e ≤ end`) and, `hno`, the prefilter's `find` on `input.getSpan`; `Choice.find_exact` (with `htw.hTW`, `hin.size_lt`) gives the leftmost needle occurrence, `prefixes_exact` (one pattern: `info.patternLen == 1`, no look-around, exact) makes it a match, `prefixes_sound` says every match starts with a needle so none starts before; `none` by `Choice.find_sound_skip`. `Pre.fromAlternationLiterals_half`: `Pre.fromAlternationLiterals_find` and `AltDenotes.matches_iff`; `IsLeftmostFirst` gives the start bound. Neither needs `isImpossible`: it is `Regex.spec`'s.
+- **Run first**: the checks above; `Regex.searchHalfWith_spec`.
+- Done when: the checks exist, pass, have floors and negative controls (the run first before the proofs); `AltDenotes.matches_iff`, `Pre.fromPrefixes_half` and `Pre.fromAlternationLiterals_half` compile with the printed statements and axiom guards; the four commands pass.
+
+### P20.19c `[ ]` The meta regex, piece c: the compiler's NFA, seen from the HIRs
+
+- Depends on: P20.14 (`compile_spec`, `compileStarts_spec`, `Builder.build_shape`, `compile_ok_decomp`), P20.17d (`compile_build`, `compileStarts_decompAny`), P20.13's `prefix_bundle`. May be split into P20.19c1 (`compile_reverse`, `compile_hun`, `NFA.inputMatch_iff`, `NFA.halfSpec_meta`: corollaries of `compile_spec`) and P20.19c2 (`compile_starts_eq`, `RegexInfo.isAlwaysAnchoredStart_of`) by Phase 13 rule 7, if one session does not hold both.
+- **Statements**:
+
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Meta
+  open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+  open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+  open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkips)
+  ```
+  ```lean
+  /-- A forward NFA the compiler built is forward. -/
+  theorem compile_reverse (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF)
+      (hrevc : comp.config.getReverse = false) (nfa : NFA) (hcomp : comp.compile hirs = .ok nfa) :
+      nfa.reverse = false := by sorry
+
+  /-- `DFA.trySearchFwd_spec`'s `hun`: from `compile_spec`'s anchored and unanchored conjuncts. -/
+  theorem compile_hun (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (nfa : NFA)
+      (hcomp : comp.compile hirs = .ok nfa) (hrevc : comp.config.getReverse = false)
+      (hpre : comp.config.getUnanchoredPrefix = true) :
+      ∀ (hay : ByteArray) (hs s0 e : Nat) (pid : PatternID), hs ≤ s0 →
+        (NFA.AcceptsFrom nfa hay hs nfa.startUnanchored pid s0 e ↔
+          ∃ s, s0 ≤ s ∧ (s = s0 ∨ s ≤ hay.size) ∧ NFA.AcceptsFrom nfa hay hs nfa.startAnchored pid s e) := by sorry
+
+  /-- The link behind `DFA.trySearchFwd_spec`'s `hapre`: a forward NFA with one start state for both searches was compiled
+  from HIRs that all begin with `\A` (the compiler adds the unanchored prefix, a union state, unless every pattern's prefix
+  look set has `Start`; `build_shape`'s renumbering keeps the two starts apart). -/
+  theorem compile_starts_eq (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (nfa : NFA)
+      (hcomp : comp.compile hirs = .ok nfa) (hrevc : comp.config.getReverse = false)
+      (hpre : comp.config.getUnanchoredPrefix = true) (heq : nfa.startAnchored = nfa.startUnanchored) :
+      ∀ h ∈ hirs.toList, h.properties.lookSetPrefix.contains .start = true := by sorry
+
+  /-- `RegexInfo.isAlwaysAnchoredStart` is the conjunction of the patterns' own (and false for no pattern). -/
+  theorem RegexInfo.isAlwaysAnchoredStart_of (config : Config) (hirs : Array Hir) (hne : hirs ≠ #[])
+      (h : ∀ h ∈ hirs.toList, h.properties.lookSetPrefix.contains .start = true) :
+      (RegexInfo.new config hirs).isAlwaysAnchoredStart = true := by sorry
+
+  /-- The NFA's `InputMatch` is the HIRs' (`compile_spec`'s anchored conjunct), for an unanchored search. -/
+  theorem NFA.inputMatch_iff (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (nfa : NFA)
+      (hcomp : comp.compile hirs = .ok nfa) (hrevc : comp.config.getReverse = false)
+      (hpre : comp.config.getUnanchoredPrefix = true) (input : Input) (hno : input.anchored = .no)
+      (pid : PatternID) (s e : Nat) :
+      nfa.InputMatch input pid s e ↔ InputMatch nfa.lookMatcher hirs input pid.asUsize s e := by sorry
+
+  /-- A half search's answer that meets the NFA's specification meets the HIRs'. -/
+  theorem NFA.halfSpec_meta (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (nfa : NFA)
+      (hcomp : comp.compile hirs = .ok nfa) (hrevc : comp.config.getReverse = false)
+      (hpre : comp.config.getUnanchoredPrefix = true) (input : Input) (hno : input.anchored = .no)
+      (m : Option HalfMatch) (h : nfa.HalfSpec input m) : HalfSpec nfa.lookMatcher hirs input m := by sorry
+  ```
+- **How.** `compile_reverse`: `compile_ok_decomp`, `compileStarts_spec` (`b.reverse = b0.reverse`; this is where `hwf` is used) and `build_shape` (`nfa.reverse = b.reverse`). `compile_hun`: `compile_spec`'s two conjuncts (`∃ s` over the same `Matches`). `NFA.inputMatch_iff`: unfold both; `compile_spec`'s anchored conjunct, `nfa.lookMatcher`. `NFA.halfSpec_meta`: `inputMatch_iff`, and the pattern id of an HIR index (`pid < hirs.size ≤ PatternID.LIMIT` from the successful compile: `Compiler.pid_roundtrip`). `compile_starts_eq`: `compile_ok_decomp` and `compileStarts_decompAny` (`anch = true ↔ ∀ e, e.properties.lookSetPrefix.contains .start`, given `hpre`); when `anch = false`, `prefix_bundle` gives a `unionReverse` at the prefix's start, which the patch keeps (`patchAt`), and `compileStarts_spec`'s last conjunct (no `goto` path from `a` to `u`) with `build_shape`'s renumbering and its injectivity keeps `startAnchored` and `startUnanchored` apart, as `compile_spec`'s own last conjunct argues. `RegexInfo.isAlwaysAnchoredStart_of`: the fold of `Properties.union` (as `union_facts` of `Meta/Strategy.lean` reads it, in the other direction): `LookSet.full` intersected with sets that contain `Start`.
+- **Run first**: `regex-spec` checks `compile_spec/unanchored`, `compile_spec/anchored`, `PikeVM.search_spec/half` and `hapre` (end to end). `.lake/p20/P20.19/hapre-link-eval.txt`: twelve patterns, `startAnchored == startUnanchored` exactly when every prefix look set has `Start`, but for no pattern at all (`#[]`: equal starts, `isAlwaysAnchoredStart` false; hence `hne` of `isAlwaysAnchoredStart_of`).
+- Done when: the six theorems compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass.
+
+### P20.19d `[ ]` The meta regex, piece d: what the port builds (`strategyNew`, `Core.new`, `hybridEngineNew`, `trySearch`)
+
+- Depends on: nothing proved here (unfolding of `Leangrep/RegexAutomata/Meta/Strategy.lean` and `Hybrid/Regex.lean`); `Choice.new` of no needle is `none` for `prefixes_nil`.
+- **Statements** (`CorePre` is a definition):
+
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Meta
+  open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+  open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+  open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkips)
+  ```
+  ```lean
+  /-- What `strategyNew` gives `Core.new` as its prefilter: none when every pattern begins with `\A` (or there is no
+  pattern), else one built from the prefix literals. -/
+  def CorePre (info : RegexInfo) (hirs : Array Hir) (pre : Option Util.Prefilter) : Prop :=
+    ((info.isAlwaysAnchoredStart = true ∨ hirs = #[]) → pre = none) ∧
+    ∀ pf, pre = some pf → ∃ lits c, (Util.Prefilter.prefixes info.config.matchKind hirs).literals = some lits ∧
+      Util.Prefilter.Choice.new info.config.matchKind (Util.Prefilter.needles lits) = some c ∧ pf.pre = c
+
+  /-- The strategy `strategyNew` builds is a `Pre` (from the prefixes or from an alternation of literals) or a `Core`
+  with the prefilter `CorePre` describes. -/
+  theorem strategyNew_cases (cfg : Config) (hirs : Array Hir) (strat : Strategy)
+      (h : strategyNew (RegexInfo.new cfg hirs) hirs = .ok strat) :
+      (∃ p, strat = .pre p ∧
+        (Pre.fromPrefixes (RegexInfo.new cfg hirs) (Util.Prefilter.prefixes cfg.matchKind hirs) = some p ∨
+          Pre.fromAlternationLiterals (RegexInfo.new cfg hirs) hirs = some p)) ∨
+      ∃ core, strat = .core core ∧ Core.new (RegexInfo.new cfg hirs) core.pre hirs = .ok core ∧
+        CorePre (RegexInfo.new cfg hirs) hirs core.pre := by sorry
+
+  /-- The prefix literals of no pattern are no needle, so there is no prefilter. -/
+  theorem prefixes_nil (kind : MatchKind) (lits : Array Hir.Literal.Literal)
+      (h : (Util.Prefilter.prefixes kind #[]).literals = some lits) : lits = #[] := by sorry
+
+  /-- What `Core.new` builds: the compiler's configuration, its NFA, the PikeVM, the lazy DFA's NFA. -/
+  theorem Core.new_facts (info : RegexInfo) (pre : Option Util.Prefilter) (hirs : Array Hir) (core : Core)
+      (h : Core.new info pre hirs = .ok core) :
+      core.info = info ∧ core.pre = pre ∧
+      ∃ comp : Compiler, comp.compile hirs = .ok core.nfa ∧ comp.config.getReverse = false ∧
+        comp.config.getUnanchoredPrefix = true ∧ comp.config.getUtf8 = info.config.utf8Empty ∧
+        comp.config.getLookMatcher = ({} : LookMatcher).setLineTerminator info.config.lineTerminator ∧
+        (PikeVM.Builder.new.configure { matchKind := some info.config.matchKind, pre := some pre }).buildFromNfa core.nfa
+          = .ok core.pikevm ∧
+        ∀ hy, core.hybrid = some hy → ∃ nfarev, hybridEngineNew info pre core.nfa nfarev = some hy := by sorry
+
+  /-- The forward lazy DFA of `hybridEngineNew` is built from the NFA by `buildFromNfa` with a configuration that has the
+  regex's match kind and `Core`'s prefilter. -/
+  theorem hybridEngineNew_forward (info : RegexInfo) (pre : Option Util.Prefilter) (nfa nfarev : NFA)
+      (hy : Hybrid.Regex) (h : hybridEngineNew info pre nfa nfarev = some hy) :
+      ∃ cfg : Hybrid.Config, (Hybrid.Builder.new.configure cfg).buildFromNfa nfa = .ok hy.forward ∧
+        cfg.getMatchKind = info.config.matchKind ∧ cfg.getPrefilter = pre := by sorry
+
+  /-- The lazy DFA's `trySearch` leaves the forward cache as its forward search does (the reverse search has a cache of
+  its own). -/
+  theorem Hybrid.Regex.trySearch_forward (hy : Hybrid.Regex) (input : Input) (rc : Hybrid.Regex.Cache) :
+      (Hybrid.Regex.M.runOn (hy.trySearch input) rc).2.forward = ((hy.forward.trySearchFwd input).runOn rc.forward).2 := by
+    sorry
+  ```
+- **How.** `strategyNew_cases`: unfold the `do` block of the `Except` monad; the early `return .pre p` of each of the two `if let`; `Core.new`'s `pre` is the argument (`Core.new_facts`). `prefixes_nil`: `prefixes kind #[]` is the empty sequence's preference optimisation (evaluate: no literal; `.literals` is `some #[]`); `rfl` and `decide` do not reduce it, so unfold `Prefilter.prefixes`, `Seq.optimizeForPrefixByPreference` and the lemmas of `LeangrepProofs/RegexSyntax/Hir/Literal.lean`. `Core.new_facts`: `Core.new`'s `do` block, `Compiler.new.configure` and the configuration getters. `hybridEngineNew_forward`: the `match` of `hybridEngineNew`. `Hybrid.Regex.trySearch_forward`: every branch of `trySearch` returns `⟨fc, _⟩` with `fc` from `(trySearchFwd input).runOn rc.forward`.
+- **Run first**: none runs these (structure of the port, unfolding); `Regex.searchHalfWith_spec` runs what they build.
+- Done when: the six theorems compile with the printed statements (up to `:= by`) and axiom guards (`CorePre` pasted as printed); the four commands pass.
+
+### P20.19e `[ ]` The meta regex, piece e: `Core.spec`
+
+- Depends on: P20.19a, P20.19c, P20.19d, P20.16 (`PikeVM.search_spec`), P20.18 (`DFA.trySearchFwd_spec`), P20.17d (`compile_size`).
+- **Statements**:
+
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Meta
+  open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+  open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+  open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkips)
+  ```
+  ```lean
+  /-- `Core`'s searches, from its pieces: the forward lazy DFA when it answers (`DFA.trySearchFwd_spec`), the PikeVM
+  otherwise (`PikeVM.search_spec`), on the caches that keep both their invariants. -/
+  theorem Core.spec (htw : TwoWayAgrees) (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF)
+      (hutf8 : cfg.utf8Empty = false) (hkind : cfg.matchKind = .leftmostFirst) (core : Core)
+      (hcore : Core.new (RegexInfo.new cfg hirs) core.pre hirs = .ok core)
+      (hpre : CorePre (RegexInfo.new cfg hirs) hirs core.pre) :
+      ∃ Inv : Cache → Prop, Inv core.createCache ∧
+        ∀ (input : Input) (c : Cache), Inv c → input.haystack.size < USize.size → input.anchored = .no →
+          Inv ((core.searchHalf input).run c).2 ∧ Inv ((core.isMatch input).run c).2 ∧
+          Inv ((core.search input).run c).2 ∧ (∀ slots, Inv ((core.searchSlots input slots).run c).2) ∧
+          (input.Valid → input.earliest = false →
+            HalfSpec (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input ((core.searchHalf input).run c).1) ∧
+          (input.Valid → (((core.isMatch input).run c).1 = true ↔
+            ∃ pid s e, InputMatch (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e)) := by
+    sorry
+  ```
+- **How.** `Core.new_facts` gives the compiler `comp`, `core.nfa`, the PikeVM's and the lazy DFA's builds; `compile_spec` (with `hwf`, `hrevc`, `hpre`, `nfa.utf8 = false` from `hutf8`) gives `NFA.WF`, `StartsAnchored`; `compile_hun`, `compile_reverse`, `compile_size` the other hypotheses. `PikeVM.search_spec` with `cfg := {matchKind, pre := some core.pre}`: its `hmono` is `Prefilter.new_mono` through `CorePre`'s second conjunct (`htw`). When `core.hybrid = some h`: `hybridEngineNew_forward` and `DFA.trySearchFwd_spec`, with `hapre` from `compile_starts_eq` and `isAlwaysAnchoredStart_of` (`CorePre`'s first conjunct: no prefilter when every pattern begins with `\A` or there is no pattern) and `PrefilterSkips` from `prefixPrefilter_skips` with `Starts := nfa.Starts input` (`NFA.inputMatch_iff` gives `hS`). The invariant is `fun c => PikeInv c.pikevm ∧ (core.hybrid = some h → ∃ hc, c.hybrid = some hc ∧ FwdInv hc.forward)`. `searchHalf`, `isMatch`: `withHybrid` and `Hybrid.Regex.onForward` (`runOn` of the forward half), the `.ok m` case is `trySearchFwd_spec`'s (`NFA.halfSpec_meta` turns it into `HalfSpec`; `isMatch`'s `m.isSome ↔` conjunct), the `.error` case is the PikeVM's (`searchHalfNofail`, `isMatchNofail`: the PikeVM's cache is taken out and put back). `search`: `Hybrid.Regex.trySearch_forward`; the reverse cache is not tracked. `searchSlots`: the cases of `Core.searchSlots`; the PikeVM `searchSlots` conjunct needs only the haystack bound, so the copy `{input with span, anchored := .pattern _}` is fine; `panic!` in `StateM` is `pure default` (state kept: `simp [panic, panicWithPosWithDecl, panicCore]`, as `Builder.build_shape` does), and `withHybrid`'s `none` branch is excluded by the invariant.
+- **Run first**: `Regex.searchHalfWith_spec`, `Regex.isMatchWith_spec`, `Regex.CacheOf`, `PikeVM.search_spec/*`, `DFA.trySearchFwd_spec/*`, `PrefilterSkips` (the corpus's `Core` regexes).
+- Done when: `Core.spec` compiles with the printed statement (up to `:= by`) and axiom guard; the four commands pass.
+
+### P20.19f `[ ]` The meta regex, piece f: `Regex.spec`, `Regex.CacheOf.inv` and the two primary theorems
+
+- Depends on: P20.19a to P20.19e, P20.4 (`isImpossible_spec`).
+- **Statements**: P20.19's printed block (`Regex.searchHalfWith_spec` and `Regex.isMatchWith_spec`, with their `primary-spec` docstrings, pasted exactly as P20.19 prints them; the `primary-spec` count goes from 12 to 14), and these two helpers, before them:
+
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Meta
+  open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+  open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+  open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkips)
+  ```
+  ```lean
+  /-- The whole regex: `isImpossible`, then the strategy. -/
+  theorem Regex.spec (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (re : Regex)
+      (hok : (Regex.builder.configure cfg).buildManyFromHir hirs = .ok re)
+      (hutf8 : cfg.utf8Empty = false) (hkind : cfg.matchKind = .leftmostFirst) (htw : TwoWayAgrees) :
+      ∃ Inv : Cache → Prop, Inv re.createCache ∧
+        ∀ (input : Input) (c : Cache), Inv c → input.haystack.size < USize.size → input.anchored = .no →
+          Inv ((re.searchHalfWith input).run c).2 ∧ Inv ((re.isMatchWith input).run c).2 ∧
+          Inv ((re.searchWith input).run c).2 ∧ (∀ slots, Inv ((re.searchSlotsWith input slots).run c).2) ∧
+          (input.Valid → input.earliest = false →
+            HalfSpec (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input ((re.searchHalfWith input).run c).1) ∧
+          (input.Valid → (((re.isMatchWith input).run c).1 = true ↔
+            ∃ pid s e, InputMatch (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e)) := by
+    sorry
+
+  /-- A property that holds of a regex's fresh cache and that its searches keep holds of every `Regex.CacheOf` cache. -/
+  theorem Regex.CacheOf.inv (re : Regex) (Inv : Cache → Prop) (hcreate : Inv re.createCache)
+      (hkeep : ∀ (input : Input) (c : Cache), Inv c → input.haystack.size < USize.size → input.anchored = .no →
+        Inv ((re.searchHalfWith input).run c).2 ∧ Inv ((re.isMatchWith input).run c).2 ∧
+          Inv ((re.searchWith input).run c).2 ∧ (∀ slots, Inv ((re.searchSlotsWith input slots).run c).2))
+      (c : Cache) (hc : re.CacheOf c) : Inv c := by sorry
+  ```
+- **How.** `Regex.spec`: `hok` unfolds to `re.info = RegexInfo.new cfg hirs` and `strategyNew … = .ok re.strat`; `Regex.searchHalfWith` and `Regex.isMatchWith` are `isImpossible` (`isImpossible_spec` with `hin`, `hwf`; `Input.Valid` and `InputMatch` do not read `earliest`, so `input.setEarliest true` is as `input`) and then the strategy; `strategyNew_cases`: for `Pre` the cache is untouched (`pure`), `Pre.fromPrefixes_half`, `Pre.fromAlternationLiterals_half`, and `isMatch` is `(p.search input).isSome` (from `HalfSpec`); for `Core`, `Core.spec`. The invariant for `Pre` is `True`. `Regex.CacheOf.inv`: induction on the history. The two primary theorems: `Regex.spec`'s `Inv` with `Regex.CacheOf.inv` (`hkeep` from `Regex.spec`; `hc`), then its last two conjuncts.
+- **Run first**: `regex-spec` checks `Regex.searchHalfWith_spec`, `Regex.isMatchWith_spec` and `Regex.CacheOf`.
+- Done when: `Regex.spec`, `Regex.CacheOf.inv`, `Regex.searchHalfWith_spec` and `Regex.isMatchWith_spec` compile with the printed statements (up to `:= by`) and axiom guards (the two primary theorems with their `primary-spec` docstrings; `/usr/bin/grep -rn '^/-- primary-spec (' LeangrepProofs | wc -l` prints `14`); P20.19's four theorems (`TwoWayAgrees.hTW`, `Choice.find_start_ge`, and the two) and all printed blocks are in the module (`verify-printed.py PLAN.md P20.19 LeangrepProofs/RegexAutomata/Meta/Regex.lean`: ok, the order caveat of P20.19a aside); the four commands pass; then P20.19's marker becomes `[x]`.
+
 
 ### P20.20 `[ ]` The matcher: `buildMany_built`, `findCandidateLineWindow_spec`, `shortestMatchAt_spec`
 
