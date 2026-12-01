@@ -1338,4 +1338,355 @@ theorem fwd_spec (dfa : DFA) (input : Input) (anch : Bool) (pre : Option Util.Pr
 #guard_msgs in
 #print axioms fwd_spec
 
+/-! ## P20.17o2 (session 435): `findFwdImp_spec` and `trySearchFwd_inv`
+
+The loop's entry (`initFwd`, the prefilter's first candidate, `searchStart`) and `trySearchFwd`. -/
+theorem init_gen (dfa : DFA) (hN : FwdNfa dfa) (inp : Input) (hA : inp.anchored = .no) (c : Cache)
+    (hc : FwdOut dfa c) :
+    FwdOp dfa c ((Search.initFwd dfa inp).runOn c).2 ∧
+      ∀ j, ((Search.initFwd dfa inp).runOn c).1 = .ok j →
+        Cache.IdOk dfa ((Search.initFwd dfa inp).runOn c).2 j ∧
+        Cache.Held dfa ((Search.initFwd dfa inp).runOn c).2 j ∧ j.isUnknown = false ∧
+        dfa.getCachedState ((Search.initFwd dfa inp).runOn c).2 j =
+          startState0 dfa.nfa dfa.nfa.startUnanchored
+            (startOfLB dfa.nfa (Util.Start.Config.fromInputForward inp).lookBehind) ∧
+        (∀ b, (Util.Start.Config.fromInputForward inp).lookBehind = some b → dfa.quitset.contains b = false) := by
+  have hA' : (Util.Start.Config.fromInputForward inp).anchored = .no := hA
+  obtain ⟨hP, hK, hR⟩ := DFA.startState_spec dfa (Util.Start.Config.fromInputForward inp) c hN.hdfa
+    hN.hwf hN.hsz hc.1 (Or.inl hA')
+  have hU := ss_notUnknown dfa (Util.Start.Config.fromInputForward inp) c hN.hdfa hN.hwf hN.hsz
+    hc.1 (Or.inl hA')
+  have hop : FwdOp dfa c ((dfa.startState (Util.Start.Config.fromInputForward inp)).runOn c).2 :=
+    ⟨hP, hK dfa.UStart (Or.inr fun st => ⟨st, by rw [hA']; rfl⟩)⟩
+  unfold Search.initFwd DFA.startStateForward
+  rw [runOn_adapt]
+  dsimp only
+  refine ⟨hop, fun j hj => ?_⟩
+  generalize hr : ((dfa.startState (Util.Start.Config.fromInputForward inp)).runOn c).1 = r at hj
+  cases r with
+  | error e => cases hj
+  | ok a =>
+    have := Except.ok.inj hj
+    subst this
+    obtain ⟨hI, hH, hS⟩ := hR a hr
+    refine ⟨hI, hH, hU a hr, ?_, ss_lb_quit dfa _ c a (Or.inl hA') hr⟩
+    rw [hS]
+    simp only [DFA.startIdOf, hA']
+
+
+theorem searchStart_eq (c : Cache) (pos : Nat) :
+    ∃ b, ((Cache.searchStart pos).run c).2 = { c with bytesSearched := b, progress := some ⟨pos, pos⟩ } := by
+  unfold Cache.searchStart
+  cases h : c.progress <;> exact ⟨_, rfl⟩
+
+theorem gcs_start (dfa : DFA) (c : Cache) (pos : Nat) (j : LazyStateID) :
+    dfa.getCachedState ((Cache.searchStart pos).run c).2 j = dfa.getCachedState c j := by
+  obtain ⟨b, e⟩ := searchStart_eq c pos
+  rw [e]; rfl
+
+/-- `Cache.searchStart` keeps the weak invariant's cache facts and puts a search in progress. -/
+theorem FwdWk.start (dfa : DFA) (c : Cache) (pos : Nat) (hok : Cache.Ok dfa c)
+    (htags : Cache.StartTagged dfa c dfa.UStart) (j : LazyStateID) (hI : Cache.IdOk dfa c j)
+    (hH : j.isStart = true → Cache.Held dfa c j) (hn : j.isUnknown = false) :
+    FwdWk dfa ((Cache.searchStart pos).run c).2 j := by
+  obtain ⟨⟨hok2, hprog, hK⟩, -⟩ := Cache.search_ok dfa c pos hok
+  obtain ⟨b, e⟩ := searchStart_eq c pos
+  rw [e] at hok2 hprog hK ⊢
+  exact ⟨hok2, hK _ htags, hH, hprog, hI, hn⟩
+
+/-- `FwdInv` after `Cache.searchStart` for an ID the cache already had (what `findFwdImp` starts the loop with). -/
+theorem FwdInv.start {dfa : DFA} {input : Input} {anch : Bool} {c : Cache} {j : LazyStateID} {k : Nat} (pos : Nat)
+    (hok : Cache.Ok dfa c) (htags : Cache.StartTagged dfa c dfa.UStart) (hH : j.isStart = true → Cache.Held dfa c j)
+    (hid : Cache.IdOk dfa c j ∧ (3 ≤ j.asUsizeUntagged / dfa.stride ∨ j = dfa.deadId))
+    (hrep : input.Valid ∧ input.anchored = .no →
+      (k < input.haystack.size → dfa.quitset.contains input.haystack[k]! = false) →
+        ∃ th rs, Rep dfa.nfa input anch k (dfa.getCachedState c j) none th rs)
+    (hdead : input.Valid ∧ input.anchored = .no → j = dfa.deadId → FwdPost dfa.nfa input none) :
+    FwdInv dfa input anch ((Cache.searchStart pos).run c).2 j k none := by
+  obtain ⟨⟨hok2, hprog, hK⟩, -⟩ := Cache.search_ok dfa c pos hok
+  obtain ⟨b, e⟩ := searchStart_eq c pos
+  rw [e] at hok2 hprog hK ⊢
+  exact ⟨hok2, hK _ htags, hH, hprog, hid, hrep, fun _ _ h => by simp at h, fun _ _ h => by simp at h, hdead⟩
+
+/-- A prefilter that finds no candidate from `input.start` leaves no match. -/
+theorem find_none_post (dfa : DFA) (input : Input) (p : Util.Prefilter)
+    (hskip : PrefilterSkips p input (dfa.nfa.Starts input)) (hse : input.start ≤ input.end)
+    (hf : p.find input.haystack ⟨input.start, input.end⟩ = none) : FwdPost dfa.nfa input none := by
+  have h0 := hskip input.start (Nat.le_refl _) hse
+  rw [hf] at h0
+  dsimp only at h0
+  have hnone : ∀ pid s e, ¬ dfa.nfa.InputMatch input pid s e := fun pid s e hm => h0 s hm.1 ⟨pid, e, hm⟩
+  refine ⟨fun _ => by simpa [NFA.HalfSpec] using hnone, ?_⟩
+  simp only [Option.isSome_none, Bool.false_eq_true, false_iff]
+  rintro ⟨pid, s, e, h⟩
+  exact hnone pid s e h
+
+/-- An input whose span ends before it starts has no match (`NFA.Path.pos_le`). -/
+theorem done_post (nfa : NFA) (input : Input) (h : input.end < input.start) : FwdPost nfa input none := by
+  have hnone : ∀ pid s e, ¬ nfa.InputMatch input pid s e := by
+    intro pid s e hm
+    obtain ⟨h1, h2, h3⟩ := hm
+    have hle : s ≤ e := by
+      revert h3
+      generalize input.anchored = a
+      cases a with
+      | no => rintro ⟨m, hp, -⟩; exact NFA.Path.pos_le hp
+      | yes => rintro ⟨-, m, hp, -⟩; exact NFA.Path.pos_le hp
+      | pattern p => rintro ⟨-, -, sid, -, m, hp, -⟩; exact NFA.Path.pos_le hp
+    omega
+  refine ⟨fun _ => by simpa [NFA.HalfSpec] using hnone, ?_⟩
+  simp only [Option.isSome_none, Bool.false_eq_true, false_iff]
+  rintro ⟨pid, s, e, h⟩
+  exact hnone pid s e h
+
+theorem lb_eq0 (input : Input) (hv : input.Valid) (hlt : input.haystackStart < input.start)
+    (hse : input.start ≤ input.end) :
+    (Util.Start.Config.fromInputForward input).lookBehind = some input.haystack[input.start - 1]! := by
+  unfold Util.Start.Config.fromInputForward
+  dsimp only
+  have hne : ¬ (input.start == input.haystackStart) = true := by
+    simp only [beq_iff_eq]; omega
+  rw [ite_eq_right_of_eq_false _ _ (eq_false hne)]
+  have h1 : input.end ≤ input.haystack.size := hv.end_le
+  have : input.start - 1 < input.haystack.size := by
+    have : input.end = input.span.end := rfl
+    have : input.start = input.span.start := rfl
+    omega
+  simp [this]
+
+theorem getCachedState_quitId (dfa : DFA) (c : Cache) (hdfa : dfa.Wf) (hc : Cache.Ok dfa c) :
+    dfa.getCachedState c dfa.quitId = State.dead := by
+  rw [getCachedState_eq, quitId_untagged dfa hdfa, Nat.mul_div_cancel _ (stride_pos' dfa)]
+  exact hc.sentinels.2.2.1
+
+
+theorem quitId_tagged (dfa : DFA) : dfa.quitId.isTagged = true := by
+  cases h : dfa.quitId.isTagged
+  · have := (LazyStateID.untagged_flags _ h).2.2.2.1
+    have hQ : dfa.quitId.isQuit = true := LazyStateID.isQuit_toQuit _
+    rw [hQ] at this; cases this
+  · rfl
+
+/-- From the quit ID the loop answers an error, or the match it was given. -/
+theorem fwdLoop_quit (dfa : DFA) (hN : FwdNfa dfa) (input : Input) (pre : Option Util.Prefilter) (earliest univ : Bool)
+    (k : Nat) (mat : Option HalfMatch) (c : Cache) (hc : Cache.Ok dfa c) (hp : c.progress.isSome = true) :
+    ∀ m, ((Search.fwdLoop dfa input pre earliest univ k dfa.quitId mat).runOn c).1 = .ok m → m = mat := by
+  intro m hm
+  obtain ⟨-, -, -, -, -, -, -, hqs, hqm, hqd, -⟩ := sentinel_tags dfa hN.hdfa
+  have hqt := quitId_tagged dfa
+  have hQ : dfa.quitId.isQuit = true := LazyStateID.isQuit_toQuit _
+  rw [Search.fwdLoop.eq_def] at hm
+  by_cases hat : k < input.end
+  · simp only [hat, ↓reduceDIte, hqt, ↓reduceIte, runOn_bind, runOn_lift] at hm
+    have hc2 := ((Cache.search_ok dfa c k hc).2 hp).1.1
+    unfold Search.step at hm
+    rw [runOn_adapt, nextState_quit dfa _ _ hN.hdfa hc2] at hm
+    dsimp only at hm
+    rw [Search.fwdAfter.eq_def] at hm
+    dsimp only at hm
+    simp only [hqt, ↓reduceIte, hqs, Bool.false_eq_true, hqm, hqd, hQ, runOn_bind, runOn_lift, runOn_throw] at hm
+    cases hm
+  · simp only [hat, ↓reduceDIte] at hm
+    unfold Search.fwdFinish at hm
+    simp only [runOn_bind] at hm
+    generalize hr : (Search.eoiFwd dfa input dfa.quitId mat).runOn c = r at hm
+    obtain ⟨r1, c1⟩ := r
+    cases r1 with
+    | error e => cases hm
+    | ok x =>
+      obtain ⟨s, last⟩ := x
+      simp only [runOn_lift, runOn_pure] at hm
+      have hm' := Except.ok.inj hm
+      subst hm'
+      by_cases hlt : input.end < input.haystack.size
+      · obtain ⟨j, hj1, hj2, hj3, hj4⟩ := (eoiFwd_run_lt dfa input dfa.quitId mat c hlt).2 (s, last) (by rw [hr])
+        rw [nextState_quit dfa _ _ hN.hdfa hc] at hj1
+        have := Except.ok.inj hj1
+        subst this
+        rcases hj3 with h | h
+        · rw [hqm] at h; cases h
+        · rw [hQ] at h; cases h
+      · obtain ⟨j, hj1, hj2, hj4⟩ := (eoiFwd_run_ge dfa input dfa.quitId mat c hlt).2 (s, last) (by rw [hr])
+        rw [(nextEoiState_sentinel dfa c hN.hdfa hc).2] at hj1
+        have := Except.ok.inj hj1
+        subst this
+        simp only [hqm] at hj4; exact hj4
+
+
+/-- The loop's entry at `input.start` in the start state of the search (not the quit ID): `FwdInv`. -/
+theorem entry_inv (dfa : DFA) (input : Input) (hN : FwdNfa dfa) (hse : input.start ≤ input.end) (c : Cache)
+    (hok : Cache.Ok dfa c) (htags : Cache.StartTagged dfa c dfa.UStart) (sid : LazyStateID)
+    (hI : Cache.IdOk dfa c sid) (hH : sid.isStart = true → Cache.Held dfa c sid) (hnu : sid.isUnknown = false)
+    (hnq : sid ≠ dfa.quitId)
+    (hS : dfa.getCachedState c sid = startState0 dfa.nfa dfa.nfa.startUnanchored
+      (startOfLB dfa.nfa (Util.Start.Config.fromInputForward input).lookBehind))
+    (hlbq : ∀ b, (Util.Start.Config.fromInputForward input).lookBehind = some b → dfa.quitset.contains b = false) :
+    FwdInv dfa input dfa.nfa.isAlwaysStartAnchored ((Cache.searchStart input.start).run c).2 sid input.start none := by
+  have hid : 3 ≤ sid.asUsizeUntagged / dfa.stride ∨ sid = dfa.deadId := by
+    by_cases hr : 3 ≤ sid.asUsizeUntagged / dfa.stride
+    · exact Or.inl hr
+    · rcases hI.2.2.2.2.2.2 (by omega) with h | h | h
+      · rw [hnu] at h; cases h
+      · exact Or.inr (hI.2.2.2.2.1 h)
+      · exact absurd (hI.2.2.2.2.2.1 h) hnq
+  refine FwdInv.start _ hok htags hH ⟨hI, hid⟩ ?_ ?_
+  · intro hvn hg
+    have hq : dfa.nfa.lookSetAny.containsWordUnicode = true →
+        (input.start < input.haystack.size → input.haystack[input.start]! < 0x80) ∧
+        (input.haystackStart < input.start → input.haystack[input.start - 1]! < 0x80) := fun hww =>
+      ⟨fun hlt => lt128 hN hww _ (hg hlt),
+       fun hlt => lt128 hN hww _ (hlbq _ (lb_eq0 input hvn.1 hlt hse))⟩
+    obtain ⟨th, h⟩ := startBuilder_rep dfa.nfa input dfa.nfa.isAlwaysStartAnchored {}
+      (Leangrep.RegexAutomata.Util.SparseSet.new dfa.nfa.states.size) hN.hwf hN.hsz hN.hpre hN.hsum hN.hrev hvn.1 hse
+      hvn.2 hN.hsa rfl hq (sparseSet_new_wf _ hN.hsz).1 rfl
+    rw [hS]
+    exact ⟨th, none, h⟩
+  · intro hvn hd
+    have hd' : startState0 dfa.nfa dfa.nfa.startUnanchored
+        (startOfLB dfa.nfa (Util.Start.Config.fromInputForward input).lookBehind) = State.dead := by
+      rw [← hS, hd]; exact getCachedState_deadId dfa c hN.hdfa hok
+    exact start_dead_post dfa input _ hN hvn.1 hvn.2 rfl hse hd'
+
+
+theorem findFwdImp_spec (dfa : DFA) (input : Input) (pre : Option Util.Prefilter) (earliest : Bool) (c : Cache)
+    (hN : FwdNfa dfa) (hno : input.anchored = .no) (hearly : earliest = input.earliest) (hc : FwdOut dfa c) :
+    FwdOut dfa ((Search.findFwdImp dfa input pre earliest).runOn c).2 ∧
+      (FwdIn dfa input pre → input.start ≤ input.end → ∀ m,
+        ((Search.findFwdImp dfa input pre earliest).runOn c).1 = .ok m → FwdPost dfa.nfa input m) := by
+  obtain ⟨hop1, hr1⟩ := init_gen dfa hN input hno c hc
+  unfold Search.findFwdImp
+  simp only [runOn_bind]
+  generalize hr : (Search.initFwd dfa input).runOn c = r at hop1 hr1 ⊢
+  obtain ⟨r1, c1⟩ := r
+  dsimp only at hop1 hr1
+  have hc1 : FwdOut dfa c1 := ⟨hop1.1.1, hop1.2 hc.2⟩
+  cases r1 with
+  | error e => exact ⟨hc1, fun _ _ m hm => by cases hm⟩
+  | ok sid =>
+    obtain ⟨hI, hH, hnu, hS, hlbq⟩ := hr1 sid rfl
+    dsimp only
+    cases pre with
+    | none =>
+      simp only [runOn_bind, runOn_lift]
+      have hw := FwdWk.start dfa c1 input.start hc1.1 hc1.2 sid hI (fun _ => hH) hnu
+      refine ⟨fwdLoop_out dfa hN input hno none earliest _ input.start _ sid none hw, ?_⟩
+      intro hFI hse m hm
+      by_cases hq : sid = dfa.quitId
+      · subst hq
+        have hm0 := fwdLoop_quit dfa hN input none earliest _ input.start none _ hw.cache hw.prog m hm
+        subst hm0
+        have hd : startState0 dfa.nfa dfa.nfa.startUnanchored
+            (startOfLB dfa.nfa (Util.Start.Config.fromInputForward input).lookBehind) = State.dead := by
+          rw [← hS]; exact getCachedState_quitId dfa c1 hN.hdfa hc1.1
+        exact start_dead_post dfa input _ hN hFI.hv hno rfl hse hd
+      · exact (fwd_spec dfa input _ none earliest _ hN rfl hno hearly rfl input.start hse _ sid none
+          (entry_inv dfa input hN hse c1 hc1.1 hc1.2 sid hI (fun _ => hH) hnu hq hS hlbq)).2 hFI m hm
+    | some p =>
+      dsimp only
+      cases hf : p.find input.haystack ⟨input.start, input.end⟩ with
+      | none =>
+        simp only [runOn_pure]
+        exact ⟨hc1, fun hFI hse m hm => by
+          have := Except.ok.inj hm
+          subst this
+          exact find_none_post dfa input p (hFI.hskip p rfl) hse hf⟩
+      | some span =>
+        dsimp only
+        have hAx : FwdIn dfa input (some p) → dfa.nfa.isAlwaysStartAnchored = false := fun hFI => by
+          cases ha : dfa.nfa.isAlwaysStartAnchored
+          · rfl
+          · have := hFI.hapre ha; cases this
+        have hnex : FwdIn dfa input (some p) → dfa.nfa.startAnchored ≠ dfa.nfa.startUnanchored := fun hFI h => by
+          have : dfa.nfa.isAlwaysStartAnchored = true := (stateID_beq_iff _ _).mpr h
+          rw [hAx hFI] at this; cases this
+        have hjump : FwdIn dfa input (some p) → input.start ≤ input.end → input.start ≤ span.start := fun hFI hse => by
+          have h0 := hFI.hskip p rfl input.start (Nat.le_refl _) hse
+          rw [hf] at h0; exact h0.1
+        have hle : FwdIn dfa input (some p) → input.start ≤ input.end → span.start ≤ input.end := fun hFI hse =>
+          hFI.hle p rfl input.start span (Nat.le_refl _) hse hf
+        by_cases hu : (!dfa.nfa.lookSetPrefixAny.isEmpty) = true
+        · simp only [Search.prefilterRestart, hu, ↓reduceIte, runOn_bind]
+          have hr2 := init_gen dfa hN (input.setStart span.start) (setStart_anchored input span.start hno) c1 hc1
+          generalize hr' : (Search.initFwd dfa (input.setStart span.start)).runOn c1 = r' at hr2 ⊢
+          obtain ⟨r2, c1'⟩ := r'
+          dsimp only at hr2 ⊢
+          have hc1' : FwdOut dfa c1' := ⟨hr2.1.1.1, hr2.1.2 hc1.2⟩
+          cases r2 with
+          | error e => exact ⟨hc1', fun _ _ m hm => by cases hm⟩
+          | ok sid2 =>
+            obtain ⟨hI2, hH2, hnu2, hS2, hlbq2⟩ := hr2.2 sid2 rfl
+            simp only [runOn_lift]
+            have hw := FwdWk.start dfa c1' span.start hc1'.1 hc1'.2 sid2 hI2 (fun _ => hH2) hnu2
+            refine ⟨fwdLoop_out dfa hN input hno (some p) earliest _ span.start _ sid2 none hw, ?_⟩
+            intro hFI hse m hm
+            have hv := hFI.hv
+            have hmem := ustart_prefix dfa.nfa (dfa.getCachedState c1' sid2) hN.hwf hN.hsz hN.hpre (hnex hFI) ⟨_, hS2⟩
+            have hnd : dfa.getCachedState c1' sid2 ≠ State.dead := fun h => by
+              rw [h, dead_ids] at hmem; cases hmem
+            have hrow : 3 ≤ sid2.asUsizeUntagged / dfa.stride :=
+              row_of_ne_dead hw.cache (by rw [gcs_start]; exact hnd)
+            have hinv := jump_inv hN (input := input) (anch := dfa.nfa.isAlwaysStartAnchored) span.start
+              (dfa.getCachedState ((Cache.searchStart span.start).run c1').2 sid2) hw rfl hrow
+              (fun hq => entry_jump_rep dfa input _ p span _ _ hN hv hno rfl hse (hAx hFI) (hFI.hskip p rfl) rfl hf
+                (hjump hFI hse) (hle hFI hse) (Or.inr (by rw [gcs_start]; exact hS2)) hq)
+              (fun hww _ hlt => lt128 hN hww _ (hlbq2 _ (lb_eq input hv span.start (hle hFI hse) hlt)))
+            exact (fwd_spec dfa input _ (some p) earliest _ hN rfl hno hearly rfl span.start (hle hFI hse) _ sid2 none
+              hinv).2 hFI m hm
+        · simp only [hu, Bool.false_eq_true, ↓reduceIte, runOn_bind, runOn_lift]
+          have hpe : dfa.nfa.lookSetPrefixAny.isEmpty = true := by simpa using hu
+          have hw := FwdWk.start dfa c1 span.start hc1.1 hc1.2 sid hI (fun _ => hH) hnu
+          refine ⟨fwdLoop_out dfa hN input hno (some p) earliest _ span.start _ sid none hw, ?_⟩
+          intro hFI hse m hm
+          have hv := hFI.hv
+          have hmem := ustart_prefix dfa.nfa (dfa.getCachedState c1 sid) hN.hwf hN.hsz hN.hpre (hnex hFI) ⟨_, hS⟩
+          have hnd : dfa.getCachedState c1 sid ≠ State.dead := fun h => by
+            rw [h, dead_ids] at hmem; cases hmem
+          have hrow : 3 ≤ sid.asUsizeUntagged / dfa.stride :=
+            row_of_ne_dead hw.cache (by rw [gcs_start]; exact hnd)
+          have hinv := jump_inv hN (input := input) (anch := dfa.nfa.isAlwaysStartAnchored) span.start
+            (dfa.getCachedState ((Cache.searchStart span.start).run c1).2 sid) hw rfl hrow
+            (fun hq => entry_jump_rep dfa input _ p span _ _ hN hv hno rfl hse (hAx hFI) (hFI.hskip p rfl) rfl hf
+              (hjump hFI hse) (hle hFI hse) (Or.inl ⟨hpe, by rw [gcs_start]; exact hS⟩) hq)
+            (fun _ h => by rw [hpe] at h; cases h)
+          exact (fwd_spec dfa input _ (some p) earliest _ hN rfl hno hearly rfl span.start (hle hFI hse) _ sid none
+            hinv).2 hFI m hm
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.findFwdImp_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms findFwdImp_spec
+
+theorem trySearchFwd_inv (dfa : DFA) (input : Input) (c : Cache) (hN : FwdNfa dfa) (hutf8 : dfa.nfa.utf8 = false)
+    (hno : input.anchored = .no) (hc : FwdOut dfa c) :
+    FwdOut dfa ((dfa.trySearchFwd input).runOn c).2 ∧
+      (FwdIn dfa input dfa.config.getPrefilter → ∀ m, ((dfa.trySearchFwd input).runOn c).1 = .ok m →
+        FwdPost dfa.nfa input m) := by
+  have hu : (dfa.nfa.hasEmpty && dfa.nfa.isUtf8) = false := by
+    simp [NFA.isUtf8, hutf8]
+  have key : (dfa.trySearchFwd input).runOn c = (Search.findFwd dfa input).runOn c := by
+    unfold DFA.trySearchFwd
+    simp only [hu, runOn_bind]
+    generalize (Search.findFwd dfa input).runOn c = r
+    obtain ⟨r1, c1⟩ := r
+    cases r1 with
+    | error e => rfl
+    | ok x => cases x <;> rfl
+  rw [key]
+  unfold Search.findFwd
+  by_cases hd : input.isDone = true
+  · simp only [hd, ↓reduceIte, runOn_pure]
+    refine ⟨hc, fun _ m hm => ?_⟩
+    have := Except.ok.inj hm
+    subst this
+    exact done_post _ _ (by simpa [Input.isDone, Input.start, Input.end] using hd)
+  · have hse : input.start ≤ input.end := by simpa [Input.isDone, Input.start, Input.end] using hd
+    have hpre : (if input.getAnchored.isAnchored then none else dfa.config.getPrefilter) = dfa.config.getPrefilter := by
+      simp [Input.getAnchored, hno, Anchored.isAnchored]
+    simp only [hd, Bool.false_eq_true, ↓reduceIte, hpre]
+    have := findFwdImp_spec dfa input dfa.config.getPrefilter input.getEarliest c hN hno rfl hc
+    exact ⟨this.1, fun hFI m hm => this.2 hFI hse m hm⟩
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.trySearchFwd_inv' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms trySearchFwd_inv
+
 end Leangrep.RegexAutomata.Hybrid

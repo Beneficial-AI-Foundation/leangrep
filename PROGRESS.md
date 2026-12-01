@@ -22249,3 +22249,46 @@ needed either; `hf : anch = false` is not used (referenced once so the unused-va
 unchanged), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17o2 (`fwdOut_new`, `findFwdImp_spec`, `trySearchFwd_inv`).
+
+## Session 435: 2026-12-01: P20.17o2: A6: the entry points with the repair: `fwdOut_new`, `findFwdImp_spec`, `trySearchFwd_inv` (split from P20.17o, A-56)
+
+Started from commit `f036aa8fe6d53e1707b7882867e3f8b3d81a90b5`. **Proved** (statements as printed; axioms `propext`, `Classical.choice`, `Quot.sound`): `fwdOut_new` in
+`LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` (after `entry_jump_rep`), `findFwdImp_spec` and `trySearchFwd_inv` in `Hybrid/Search.lean` (after `fwd_spec`). **Helper
+lemmas** (all in `Search.lean`, above the theorems): `init_gen`, `searchStart_eq`, `gcs_start`, `FwdWk.start`, `FwdInv.start`, `find_none_post`, `done_post`, `lb_eq0`,
+`getCachedState_quitId`, `quitId_tagged`, `fwdLoop_quit`, `entry_inv`.
+
+**Proof.** `fwdOut_new`: `Cache.new_ok`. `findFwdImp_spec`: `findFwdImp` unfolds (`runOn_bind`) to a match on `initFwd`'s result. `init_gen` is `wk_restart` and `restart_spec` for
+any unanchored input and a cache that has no search in progress (`DFA.startState_spec`, `ss_notUnknown`, `ss_lb_quit`; `FwdOp` and the state `startState0 … (startOfLB …)`), so
+the cache conjunct is `FwdWk.start` (the weak invariant after `searchStart`) and `fwdLoop_out` in every branch, and an error or `return none` leaves `FwdOut` from `FwdOp`.
+The answer, with no prefilter: `entry_inv` (`FwdInv.start`: `rep` is `startBuilder_rep`, `hq` from the guard and the start state's quit check through `lb_eq0`; `dead` is
+`start_dead_post`) and `fwd_spec` at `input.start`. A prefilter that finds nothing: `find_none_post` (no `Rep`: a match starts at `input.start` or later, which `PrefilterSkips`
+at `input.start` denies). A first candidate: `entry_jump_rep` for every case (it needs no `Rep` at `input.start` and no bound on the byte there, so the
+`startBuilder_rep` and `jump_rep_univ` split of the plan's text (b) is not needed), `jump_inv` on the cache after `searchStart` (`FwdWk.start`; `gcs_start`: the state of the ID is
+unchanged), the row past the sentinels from `ustart_prefix` (`anch = false` by `FwdIn.hapre`: the state holds the prefix loop state, so it is not `State.dead`), and `fwd_spec` at
+`span.start`; with `lookSetPrefixAny` not empty `init_gen` is used again for `input.setStart span.start` (`prefilterRestart` is `initFwd` of it) and `lb_eq` gives the byte before
+the candidate. `trySearchFwd_inv`: `trySearchFwd = findFwd` for `hutf8` (`utf8empty` is false: the match on `findFwd`'s result is the identity), `findFwd`'s `isDone` is
+`done_post` (`NFA.Path.pos_le`), else `findFwdImp_spec` with `getPrefilter` and `input.getEarliest`.
+
+**The quit ID as the start ID (the coordinator's note).** `FwdInv.id` does not admit `dfa.quitId`, which `initFwd` can return (`Cache.Ok.starts_ok` allows it exactly when the
+start state is `State.dead`). `entry_inv` takes `sid ≠ dfa.quitId`; for `sid = dfa.quitId` (no prefilter: the dead start state means an always-anchored NFA, `FwdIn.hapre`),
+`fwdLoop_quit` says the loop from the quit ID answers an error or the `mat` it was given (`nextState_quit`, `nextEoiState_sentinel`, `eoiFwd_run_lt`, `eoiFwd_run_ge`), and the
+state is `State.dead` (`getCachedState_quitId`), so `start_dead_post` gives `FwdPost none`. For the dead ID itself `FwdInv` holds (`rep` by `startBuilder_rep` under the
+guard, `dead` by `start_dead_post`).
+
+**Deviation from the plan's text.** (b): `entry_jump_rep` alone (not `jump_rep_univ` with `startBuilder_rep` or `entry_jump_rep` by the byte at `input.start`), as it needs
+neither. The cache half of `findFwdImp_spec` goes through `fwdLoop_out` (a weak `FwdWk`) for every input, `input.start ≤ input.end` or not. No other change.
+
+**Port definitions changed:** none (no file under `Leangrep/`, `Tests/` or `scripts/` changed).
+**lean-regex citations:** none written (lean-regex has no lazy DFA); the only lean-regex name in the task is `NFA.Path.le` for `isDone`, and `done_post` uses the local `NFA.Path.pos_le`, which already carries "After lean-regex's `NFA.Path.le`".
+
+**Run first** (`.lake/p20/P20.17o2/runfirst.txt`): `regex-spec: 198 passed, 0 failed, 0 skipped`. **Counts, before and after** (`four-*.txt`, `four-counts.txt`; all four exits 0):
+`lake build` 475 jobs (475); `lake test` 76 summary lines, 733,071 passed, 0 failed, 25,968 skipped (the same), `regex-spec: 198 passed, 0 failed, 0 skipped`;
+`difftest-selftest: 26 passed, 0 failed` (the same), `difftest: 2903 passed, 0 failed` (the same); `lint: ok`. `leangrep` sha256 before and after:
+`e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (unchanged); `leangrep_test`: `5f393f7c74d17e32d68acd46bd1cca6ab602e7e6787daa6d5619f15b3b14b435`.
+`primary-spec` docstring lines: 11 (unchanged). `verify-printed.py PLAN.md P20.17o` on `Dfa.lean` and `Search.lean` concatenated: ok (1 block, 3 pieces, 0 bad). Evidence:
+`.lake/p20/P20.17o2/` (`S2.lean` is the scratch the proofs were developed in, `assemble.py` the script that put the proofs into the modules).
+
+**Changed:** `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, `LeangrepProofs/RegexAutomata/Hybrid/Search.lean`, `PLAN.md` (P20.17o2 and P20.17o `[x]`, the session lines),
+`PORT_MAP.md` (the `hybrid/dfa.rs` and `hybrid/search.rs` notes; status unchanged), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.18 (`DFA.trySearchFwd_spec`, the composition).

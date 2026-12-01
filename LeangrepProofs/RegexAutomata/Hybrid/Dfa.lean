@@ -10875,4 +10875,12 @@ theorem entry_jump_rep (dfa : DFA) (input : Input) (anch : Bool) (p : Util.Prefi
 #guard_msgs in
 #print axioms entry_jump_rep
 
+theorem fwdOut_new (dfa : DFA) (hdfa : dfa.Wf) (hsz : dfa.nfa.states.size ≤ StateID.LIMIT) : FwdOut dfa (Cache.new dfa) := by
+  obtain ⟨h1, -, h3⟩ := Cache.new_ok dfa hdfa hsz
+  exact ⟨h1, h3 _⟩
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.fwdOut_new' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms fwdOut_new
+
 end Leangrep.RegexAutomata.Hybrid
