@@ -12,6 +12,7 @@ import LeangrepProofs.GrepRegex.Build
 import LeangrepProofs.GrepRegex.Config
 import LeangrepProofs.GrepRegex.HirBytes
 import LeangrepProofs.GrepRegex.Literal
+import LeangrepProofs.GrepRegex.LiteralBytes
 import LeangrepProofs.GrepRegex.Matcher
 import LeangrepProofs.GrepRegex.NonMatching
 import LeangrepProofs.GrepRegex.Strip
