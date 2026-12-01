@@ -27930,10 +27930,11 @@ index 3f1d6d2..274a274 100644
 - Session 445: done. Helper lemmas in the module: `Regex.searchHalfWith_run`, `Regex.isMatchWith_run`, `Regex.searchWith_run`, `Regex.searchSlotsWith_run`, `valid_setEarliest`, `Regex.spec_of_strat` (the `isImpossible` layer), `Pre.isSome_iff`.
 
 
-### P20.20 `[ ]` The matcher: `buildMany_built`, `findCandidateLineWindow_spec`, `shortestMatchAt_spec`
+### P20.20 `[~]` The matcher: `buildMany_built`, `findCandidateLineWindow_spec`, `shortestMatchAt_spec`
 
 - Revise the candidate branch and cache history, and use P20.19’s repaired agreement premise. See [Phase 20 review findings](#phase-20-review-findings-2026-11-30).
 - Session 439: Q-72 and Q-73 answered by A-58 (PR-60, PR-61, option A): the `.candidate i` branch has `pos ≤ i ∧ i ≤ hay.size ∧`, each of `RegexMatcher.CacheOf`'s five search constructors takes `(hsz : hay.size < USize.size)`, `RegexMatcher.CacheOf.bridge` is printed after the inductive (it was proved in scratch, `.lake/p20/R20/BridgeR20.lean`), and the statements that take `htw` take P20.19's repaired `TwoWayAgrees`; this task no longer waits.
+- Session 446: split into P20.20a to P20.20e (after this section; the checkpoint statements were read by the coordinator: `.lake/p20/P20.20/Stmts.lean`). The printed blocks below are unchanged and are pasted into `Matcher.lean` by P20.20a and P20.20e; P20.20 is closed by P20.20e. Why: `RegexMatcher.Built.fast`'s byte clause is about where the literals came from, so it needs a syntactic invariant `HirBytes` (P20.20b to P20.20d2); the closing theorems and the bridge need only `Built` (P20.20a).
 - Depends on: P20.5, P20.9, P20.12, P20.19.
 - **Statements**, in a new module `LeangrepProofs/GrepRegex/Matcher.lean`:
   ```lean
@@ -28024,6 +28025,312 @@ index 3f1d6d2..274a274 100644
   `buildMany_built/innerBytes`, `findCandidateLineWindow_spec` (and its negative control `findCandidateLineWindow_spec/control`: the offset `0` is rejected at every window with `pos > 0`, session 439) and `shortestMatchAt_spec`.
 - Done when: the three theorems and `RegexMatcher.CacheOf.bridge` compile, with axiom guards (the three theorems with their `primary-spec` docstrings); the four commands
   pass.
+
+### P20.20a `[ ]` The matcher, piece a: `Built`, the caches, and the two closing theorems
+
+- Split from P20.20 in session 446 (checkpoint: the coordinator read `.lake/p20/P20.20/Stmts.lean`, `Stmts.out`, `survey.md`). The pieces P20.20a to P20.20e are in file order; P20.20 is closed by P20.20e, as P20.19 was by P20.19f. Why the split: `RegexMatcher.Built.fast` says every byte of every extracted inner literal is non-matching and not the line terminator, which is a fact about where the literals came from (`HirBytes`, P20.20b to P20.20d2), not about matches (P20.12). The closing theorems and the bridge need only `Built` as a definition, so they come first.
+- Depends on: P20.19 (`Regex.searchHalfWith_spec`, `Regex.CacheOf`, `TwoWayAgrees`), P20.12 (`InnerSound`).
+- This piece creates the module `LeangrepProofs/GrepRegex/Matcher.lean` (header doc comment naming grep-regex `matcher.rs` and P20.20; `import LeangrepProofs.GrepRegex.Matcher` in `LeangrepProofs.lean`), with P20.20's printed `RegexMatcher.Built`, `RegexMatcher.CacheOf`, `RegexMatcher.CacheOf.bridge`, `WindowMatch`, `findCandidateLineWindow_spec` and `shortestMatchAt_spec` (pasted exactly as P20.20 prints them, the two theorems with their `primary-spec` docstrings: the count goes from 14 to 16), in P20.20's order, and room between `Built` and `CacheOf` for `RegexMatcherBuilder.buildMany_built`, which P20.20e inserts there (an insertion: no other line changes). The helper lemmas are new.
+- **Statements** (the printed text of P20.20 and the helpers, in file order; the helpers' doc comments are part of the statement):
+
+  ```lean-header
+  namespace Leangrep.GrepRegex
+  open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir Leangrep.RegexAutomata
+  open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+  ```
+  ```lean
+  /-- What `buildMany` makes of one HIR (`buildMany_built`): the main regex, the regex of inner
+  literals, and the line terminator guarantee. -/
+  structure RegexMatcher.Built (m : RegexMatcher) (hir : Hir) : Prop where
+    wf : hir.WF
+    regex : ∃ cfg : RegexAutomata.Config, cfg.utf8Empty = false ∧ cfg.matchKind = .leftmostFirst ∧
+      cfg.lineTerminator = '\n'.toUInt8 ∧ (Meta.Regex.builder.configure cfg).buildManyFromHir #[hir] = .ok m.regex
+    fast : ∀ re, m.fastLineRegex = some re → ∃ (lits : Array ByteArray) (cfg : RegexAutomata.Config),
+      cfg.utf8Empty = false ∧ cfg.matchKind = .leftmostFirst ∧ InnerSound hir lits ∧
+      (∀ lit ∈ lits.toList, ∀ x ∈ lit.data.toList, m.nonMatchingBytes.contains x = false ∧
+        ∀ lt, m.config.lineTerminator = some lt → x ≠ lt.asByte) ∧
+      (Meta.Regex.builder.configure cfg).buildManyFromHir #[Hir.alternation (lits.map Hir.literal)] = .ok re
+    lineTerm : ∀ lt, m.config.lineTerminator = some lt → ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+      Matches lm hay hs hir s e → ∀ j, s ≤ j → j < e → hay[j]! ≠ lt.asByte
+    nonMatching : ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat), Matches lm hay hs hir s e →
+      ∀ j, s ≤ j → j < e → m.nonMatchingBytes.contains hay[j]! = false
+  /-- The caches the matcher's own searches make and leave (`Matcher` methods only). -/
+  inductive RegexMatcher.CacheOf (m : RegexMatcher) : RegexCache → Prop
+    | create : RegexMatcher.CacheOf m (Matcher.newCache m)
+    | findAt (hay : ByteArray) (pos : Nat) (hsz : hay.size < USize.size) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
+        RegexMatcher.CacheOf m (Matcher.findAt m hay pos c).1
+    | shortestMatchAt (hay : ByteArray) (pos : Nat) (hsz : hay.size < USize.size) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
+        RegexMatcher.CacheOf m (Matcher.shortestMatchAt m hay pos c).1
+    | capturesAt (hay : ByteArray) (pos : Nat) (hsz : hay.size < USize.size) (caps : RegexCaptures) (c : RegexCache)
+        (h : RegexMatcher.CacheOf m c) : RegexMatcher.CacheOf m (Matcher.capturesAt m hay pos caps c).1
+    | findWindow (hay : ByteArray) (start : Nat) (hsz : hay.size < USize.size) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
+        RegexMatcher.CacheOf m (Matcher.findWindow m hay start c).1
+    | findCandidateLineWindow (hay : ByteArray) (start : Nat) (hsz : hay.size < USize.size) (c : RegexCache)
+          (h : RegexMatcher.CacheOf m c) :
+        RegexMatcher.CacheOf m (Matcher.findCandidateLineWindow m hay start c).1
+  /-- The inputs the matcher builds are valid and unanchored. -/
+  theorem inputNew_ok (hay : ByteArray) (pos : Nat) (hsz : hay.size < USize.size) :
+      ((Input.new hay).setRange pos).haystack.size < USize.size ∧ ((Input.new hay).setRange pos).anchored = .no := by sorry
+  theorem window_ok (hay : ByteArray) (pos : Nat) (hsz : hay.size < USize.size) :
+      ({ (Input.new hay).setRange pos with haystackStart := pos } : Input).haystack.size < USize.size ∧
+      ({ (Input.new hay).setRange pos with haystackStart := pos } : Input).anchored = .no := by sorry
+  /-- The history of a matcher's cache is a history of each regex's cache (PR-61): the main regex's, and the fast line regex's when
+  the matcher has one. -/
+  theorem RegexMatcher.CacheOf.bridge (m : RegexMatcher) (c : RegexCache) (h : m.CacheOf c) :
+      Meta.Regex.CacheOf m.regex c.regex ∧
+      ∀ re, m.fastLineRegex = some re → ∃ fc, c.fastLine = some fc ∧ Meta.Regex.CacheOf re fc := by sorry
+  /-- `hir` matches `[s, e)` of `hay` read from `pos` on (the window `hay[pos..]`). -/
+  def WindowMatch (hir : Hir) (hay : ByteArray) (pos s e : Nat) : Prop :=
+    pos ≤ s ∧ e ≤ hay.size ∧ Matches ({} : LookMatcher) hay pos hir s e
+  theorem inputRange_valid (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) (hsz : hay.size < USize.size) :
+      ((Input.new hay).setRange pos).Valid ∧ ((Input.new hay).setRange pos).earliest = false := by sorry
+  theorem window_valid (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) (hsz : hay.size < USize.size) :
+      ({ (Input.new hay).setRange pos with haystackStart := pos } : Input).Valid ∧
+      ({ (Input.new hay).setRange pos with haystackStart := pos } : Input).earliest = false := by sorry
+  /-- `InputMatch` on the two inputs, for one HIR and the default look matcher. -/
+  theorem lm_newline : ({} : LookMatcher).setLineTerminator '\n'.toUInt8 = {} := by sorry
+  theorem inputMatch_range_iff (lm : LookMatcher) (hir : Hir) (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size)
+      (pid s e : Nat) :
+      Meta.InputMatch lm #[hir] ((Input.new hay).setRange pos) pid s e ↔
+        pid = 0 ∧ pos ≤ s ∧ e ≤ hay.size ∧ Matches lm hay 0 hir s e := by sorry
+  theorem inputMatch_window_iff (lm : LookMatcher) (hir : Hir) (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size)
+      (pid s e : Nat) :
+      Meta.InputMatch lm #[hir] ({ (Input.new hay).setRange pos with haystackStart := pos } : Input) pid s e ↔
+        pid = 0 ∧ pos ≤ s ∧ e ≤ hay.size ∧ Matches lm hay pos hir s e := by sorry
+  /-- An alternation of literals matches the occurrences of its literals. -/
+  theorem litAlt_spec (lits : Array ByteArray) :
+      (Hir.alternation (lits.map Hir.literal)).WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+        Matches lm hay hs (Hir.alternation (lits.map Hir.literal)) s e ↔
+          ∃ lit ∈ lits.toList, BytesAt hay s lit.data.toList ∧ e = s + lit.size := by sorry
+  /-- The candidate branch's combinatorics: the leftmost occurrence `[s0, i)` of a literal, and a match that contains one
+  of them, leave no byte `b` in `[s, i)` when no match and no literal has `b`. -/
+  theorem candidate_core (hir : Hir) (lits : Array ByteArray) (hsound : InnerSound hir lits)
+      (hay : ByteArray) (pos : Nat) (b : UInt8)
+      (hlit : ∀ lit ∈ lits.toList, ∀ x ∈ lit.data.toList, x ≠ b)
+      (hmatch : ∀ s e, WindowMatch hir hay pos s e → ∀ j, s ≤ j → j < e → hay[j]! ≠ b)
+      (s0 : Nat) (lit0 : ByteArray) (hl0 : lit0 ∈ lits.toList) (hocc0 : BytesAt hay s0 lit0.data.toList)
+      (hleft : ∀ lit ∈ lits.toList, ∀ s', pos ≤ s' → s' + lit.size ≤ hay.size →
+        BytesAt hay s' lit.data.toList → s0 ≤ s') :
+      ∀ s e, WindowMatch hir hay pos s e → s < s0 + lit0.size → ∀ j, s ≤ j → j < s0 + lit0.size → hay[j]! ≠ b := by sorry
+  /-- primary-spec (closing): the candidate-line search finds the first line with a match, or a candidate no matching line precedes. -/
+  theorem RegexMatcher.findCandidateLineWindow_spec (m : RegexMatcher) (hir : Hir) (hb : m.Built hir)
+      (htw : Meta.TwoWayAgrees) (b : UInt8)
+      (hlb : (∃ lt, m.config.lineTerminator = some lt ∧ lt.asByte = b) ∨ m.nonMatchingBytes.contains b = true)
+      (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) (hsz : hay.size < USize.size)
+      (c : RegexCache) (hc : m.CacheOf c) :
+      match (Matcher.findCandidateLineWindow m hay pos c).2 with
+      | .ok none => ∀ s e, ¬ WindowMatch hir hay pos s e
+      | .ok (some (.confirmed i)) => ∃ s, WindowMatch hir hay pos s i ∧ ∀ s' e', WindowMatch hir hay pos s' e' → s ≤ s'
+      | .ok (some (.candidate i)) => pos ≤ i ∧ i ≤ hay.size ∧
+          ∀ s e, WindowMatch hir hay pos s e → s < i → ∀ j, s ≤ j → j < i → hay[j]! ≠ b
+      | .error _ => False := by sorry
+  /-- primary-spec (closing): `shortestMatchAt`, which `isMatch` and `shortestMatch` call on a line, meets the HIR's specification. -/
+  theorem RegexMatcher.shortestMatchAt_spec (m : RegexMatcher) (hir : Hir) (hb : m.Built hir)
+      (htw : Meta.TwoWayAgrees) (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) (hsz : hay.size < USize.size)
+      (c : RegexCache) (hc : m.CacheOf c) :
+      match (Matcher.shortestMatchAt m hay pos c).2 with
+      | .ok none => ∀ s e, pos ≤ s → e ≤ hay.size → ¬ Matches ({} : LookMatcher) hay 0 hir s e
+      | .ok (some i) => ∃ s, pos ≤ s ∧ Matches ({} : LookMatcher) hay 0 hir s i ∧
+          ∀ s' e', pos ≤ s' → e' ≤ hay.size → Matches ({} : LookMatcher) hay 0 hir s' e' → s ≤ s'
+      | .error _ => False := by sorry
+  ```
+- **How.**
+  - `inputNew_ok`, `window_ok`: `Input.setRange` is `setSpan`, whose `if` has a `panic` branch whose input is the same `Input.new hay` with the haystack unchanged (session 437: `.lake/p20/R20/BridgeR20.lean`, adapt). `inputRange_valid`, `window_valid`: `Input.Valid` is `end_le`, `hs_le`, `size_lt`; `earliest` is `false` in `Input.new`.
+  - `RegexMatcher.CacheOf.bridge`: session 437's proof (`BridgeR20.lean`: induction on the history; `obtain ⟨cfg, rg, fl, nm⟩ := m` first; each search constructor gives `Meta.Regex.CacheOf`'s with `inputNew_ok` or `window_ok`; the fast cache is `some` whenever the matcher has a fast regex).
+  - `inputMatch_range_iff`, `inputMatch_window_iff`: unfold `InputMatch` (`pid < 1`, the bounds, `anchored = .no`), the span of `setRange pos` is `⟨pos, hay.size⟩` for `pos ≤ hay.size`. `lm_newline`: `LookMatcher` has one field.
+  - `litAlt_spec`: `alternation_spec` (P20.7) with each `Hir.literal bytes` WF (`literal_spec`), then `literal_spec`'s match.
+  - `candidate_core`: `hsound` at `lm := {}`, `hs := pos` gives a literal at `k` inside the match `[s, e)`, so `pos ≤ s ≤ k` and `k + lit.size ≤ e ≤ hay.size`, so `hleft` gives `s0 ≤ k`. For `j < e` use `hmatch`; for `j ≥ e`, `s0 ≤ k ≤ j < s0 + lit0.size`, so `hay[j]!` is a byte of `lit0` (`hocc0`) and `hlit` applies.
+  - `shortestMatchAt_spec`: the matcher's `shortestMatchAt` is `onRegex` of `m.regex.searchHalfWith (Input.new hay).setRange pos`; `Built.regex` gives `cfg`, `Regex.searchHalfWith_spec` (with `hb.wf`, `hutf8`, `hkind`, `htw`, `inputRange_valid`, `anchored = .no`, `bridge`) gives `HalfSpec`, and `inputMatch_range_iff` turns it into the printed conclusion (`setLineTerminator '\n' = {}` by `lm_newline`; the result is `.ok`, so no `.error` case).
+  - `findCandidateLineWindow_spec`: `candidateLine` on the window. Without a fast regex: `Regex.searchHalfWith_spec` on the main regex, `.confirmed offset`, `inputMatch_window_iff` (the `s` of `HalfSpec`'s `some` case is the printed `∃ s`; its bounds give no extra obligation). With one, from `Built.fast` (`lits`, `cfg`, the byte clause, `hb.fast re`) and `bridge` (`∃ fc, c.fastLine = some fc`): `Regex.searchHalfWith_spec` on `#[Hir.alternation (lits.map Hir.literal)]` (`litAlt_spec` for WF and matches). `none`: a match of `hir` in the window contains an occurrence (`InnerSound`), which the alternation matches: contradiction. `some i`: `pos ≤ i ∧ i ≤ hay.size` from `InputMatch` (the bounds `pos ≤ s ≤ i` by `Matches.le`, `i ≤ hay.size`); the occurrence `[s0, i)` is the leftmost (`HalfSpec`), so `candidate_core` with `hlit` from `hb.fast` and `hlb` (`x ≠ lt.asByte = b`, or `contains x = false` against `contains b = true`) and `hmatch` from `hb.lineTerm` or `hb.nonMatching`.
+- **Run first**: `regex-spec` checks `findCandidateLineWindow_spec`, `findCandidateLineWindow_spec/control` and `shortestMatchAt_spec`.
+- Done when: `RegexMatcher.Built`, `RegexMatcher.CacheOf`, `RegexMatcher.CacheOf.bridge`, `WindowMatch`, `RegexMatcher.findCandidateLineWindow_spec` and `RegexMatcher.shortestMatchAt_spec` and the helpers above compile with the printed statements (up to `:= by`) and axiom guards (the two theorems with their `primary-spec` docstrings: `/usr/bin/grep -rn '^/-- primary-spec (' LeangrepProofs | wc -l` prints `16`); `python3 -I /home/semar/.cache/leangrep-baselines/phase20-run/verify-printed.py PLAN.md P20.20a LeangrepProofs/GrepRegex/Matcher.lean` is ok (`verify-printed.py PLAN.md P20.20` shows `buildMany_built` MISSING until P20.20e); the four commands pass (`lake build` 477 jobs).
+
+
+### P20.20b `[ ]` The matcher, piece b: what `buildMany` makes, and `HirBytes`
+
+- Depends on: P20.7 (`concat_spec`), P20.9 (`ConfiguredHIR.new_lineTerminator`'s proof pattern: `fixed_aux`, `mapError_ok`, `TranslatesWF`), P20.12 (`extractUntagged_sound`), P20.19.
+- This piece creates two modules, each imported by `LeangrepProofs.lean`: `LeangrepProofs/GrepRegex/HirBytes.lean` (the invariant `HirBytes` and what it says of a match) and `LeangrepProofs/GrepRegex/Build.lean` (what `ConfiguredHIR.new`, the wrapper, `toRegex` and `InnerLiterals.oneRegex` make). Their header doc comments name grep-regex `config.rs`, `literal.rs` and P20.20b. `HirBytes` is the one new idea of P20.20b to P20.20e: every byte any leaf of an HIR can consume (a literal's bytes, a byte class's members, the UTF-8 bytes of a Unicode class's scalar values; looks and `empty` consume none) satisfies a predicate `P`. It is syntactic on purpose: an extracted literal can be unreachable (`a\bb`), and the byte clause of `Built.fast` still has to hold.
+- **Statements**, in `HirBytes.lean`:
+
+  ```lean-header
+  namespace Leangrep.GrepRegex
+  open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir Leangrep.RegexAutomata
+  open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+  ```
+  ```lean
+  /-- Every byte a leaf of the HIR can consume satisfies `P` (the leaves' literal bytes, a byte class's members, the UTF-8
+  bytes of a Unicode class's scalar values). Looks and `empty` consume none. -/
+  inductive HirBytes (P : UInt8 → Prop) : Hir → Prop
+    | empty (p : Properties) : HirBytes P ⟨.empty, p⟩
+    | look (l : Look) (p : Properties) : HirBytes P ⟨.look l, p⟩
+    | literal (lit : Hir.Literal) (p : Properties) (h : ∀ x ∈ lit.bytes.data.toList, P x) : HirBytes P ⟨.literal lit, p⟩
+    | classBytes (cls : ClassBytes) (p : Properties) (h : ∀ b, cls.Has b → P b) : HirBytes P ⟨.class (.bytes cls), p⟩
+    | classUnicode (cls : ClassUnicode) (p : Properties) (h : ∀ c, cls.Has c → ∀ x ∈ String.utf8EncodeChar c, P x) :
+        HirBytes P ⟨.class (.unicode cls), p⟩
+    | repetition (rep : Repetition) (p : Properties) (h : HirBytes P rep.sub) : HirBytes P ⟨.repetition rep, p⟩
+    | capture (cap : Capture) (p : Properties) (h : HirBytes P cap.sub) : HirBytes P ⟨.capture cap, p⟩
+    | concat (subs : Array Hir) (p : Properties) (h : ∀ x ∈ subs.toList, HirBytes P x) : HirBytes P ⟨.concat subs, p⟩
+    | alternation (subs : Array Hir) (p : Properties) (h : ∀ x ∈ subs.toList, HirBytes P x) :
+        HirBytes P ⟨.alternation subs, p⟩
+  /-- What `HirBytes` says of a match (the bytes of every match of the HIR satisfy `P`): gives `Built.lineTerm` from d3. -/
+  theorem HirBytes.matches (P : UInt8 → Prop) (h : Hir) (hb : HirBytes P h) (lm : LookMatcher) (hay : ByteArray)
+      (hs s e : Nat) (hm : Matches lm hay hs h s e) : ∀ j, s ≤ j → j < e → P hay[j]! := by sorry
+  ```
+  in `Build.lean`:
+
+  ```lean-header
+  namespace Leangrep.GrepRegex
+  open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir Leangrep.RegexAutomata
+  open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+  ```
+  ```lean
+  /-- The configured HIR is well formed, and `new` keeps the configuration. -/
+  theorem ConfiguredHIR.new_wf (htr : TranslatesWF) (config : Config) (patterns : Array String)
+      (chir : ConfiguredHIR) (hok : ConfiguredHIR.new config patterns = .ok chir) :
+      chir.hir.WF ∧ chir.config = config := by sorry
+  /-- The wrapped HIR (`intoWholeLine`, `intoWord`) is well formed. -/
+  theorem ConfiguredHIR.wrapped_wf (chir : ConfiguredHIR) (hwf : chir.hir.WF) (a b : Look) :
+      (Hir.concat #[Hir.look a, chir.hir, Hir.look b]).WF := by sorry
+  /-- `toRegex` is `buildManyFromHir #[hir]` under the matcher's meta configuration. -/
+  theorem ConfiguredHIR.toRegex_spec (chir : ConfiguredHIR) (re : Meta.Regex) (hok : chir.toRegex = .ok re) :
+      ∃ cfg : RegexAutomata.Config, cfg.utf8Empty = false ∧ cfg.matchKind = .leftmostFirst ∧
+        cfg.lineTerminator = '\n'.toUInt8 ∧ (Meta.Regex.builder.configure cfg).buildManyFromHir #[chir.hir] = .ok re := by sorry
+  /-- `oneRegex` builds the alternation of the extracted literals; the extractor ran on the HIR (A4's `InnerSound`). -/
+  theorem InnerLiterals.oneRegex_spec (chir : ConfiguredHIR) (re0 re : Meta.Regex) (hwf : chir.hir.WF)
+      (hok : (InnerLiterals.new chir re0).oneRegex = .ok (some re)) :
+      ∃ (lits : Array Hir.Literal.Literal) (cfg : RegexAutomata.Config),
+        (Extractor.new.extractUntagged chir.hir).literals = some lits ∧ cfg.utf8Empty = false ∧ cfg.matchKind = .leftmostFirst ∧
+        InnerSound chir.hir (lits.map (·.bytes)) ∧
+        (Meta.Regex.builder.configure cfg).buildManyFromHir #[Hir.alternation ((lits.map (·.bytes)).map Hir.literal)] = .ok re := by sorry
+  ```
+- **Check first** (Phase 20 rule 5): `Tests/RegexSpec.lean` gets a check `wrapped_wf` (it has `wfB`, the decidable WF of the `TranslatesWF` check): `wfB` of `chir.intoWholeLine.hir` and of `chir.intoWord.hir` for the configured HIRs of the matcher corpus, with a count, a floor of about 95% of the count, and a negative control (a wrapper built with the raw constructor and wrong properties, `⟨.concat #[look, h, look], Properties.empty⟩`, which `wfB` must reject on the cases where the properties differ). Written before the proofs; keep every other floor.
+- **How.**
+  - `HirBytes.matches`: induction on `Matches`/`MatchesSeq`/`MatchesRep` with `HirBytes` of the sub-terms; a literal's `BytesAt` gives `hay[s+i]!` as the literal's `i`th byte, a byte class one member, a Unicode class the bytes of `String.utf8EncodeChar c`.
+  - `ConfiguredHIR.new_wf`: follow `ConfiguredHIR.new_lineTerminator`'s proof (same unfolding: the fixed-strings branch is `Hir.alternation` of `Hir.literal`s, WF by `alternation_spec` and `literal_spec`; the other, `TranslatesWF` for the translator's HIR, `Ban.check` returns it unchanged, `stripFromMatchAscii_spec` (or `stripFromMatch_avoid`) for the stripped one); `config` is kept by every branch.
+  - `wrapped_wf`: `concat_spec` with `Hir.look` (`look_spec`) and `hwf`.
+  - `toRegex_spec`: `toRegex` is `(builder.configure metaConfig |>.buildFromHir hir).mapError ..`, and `buildFromHir hir = buildManyFromHir #[hir]` by `rfl`; `metaConfig`'s `utf8Empty` is `false`, its `matchKind` and `lineTerminator` are the defaults.
+  - `oneRegex_spec`: unfold `InnerLiterals.new` (its `none` branches give no regex) and `oneRegex`; `extractUntagged_sound` (P20.12) for `InnerSound`, `Array.map_map` for `(lits.map (·.bytes)).map Hir.literal`.
+- **Run first**: `regex-spec` checks `wrapped_wf` (new), `buildMany_built/lineTerm`, `buildMany_built/nonMatching` and `buildMany_built/innerBytes`.
+- Done when: the six declarations compile with the printed statements (up to `:= by`; `HirBytes` pasted as printed) and axiom guards; the check `wrapped_wf` exists, passes, has a floor and a negative control; `HirBytes.lean` and `Build.lean` are imported by `LeangrepProofs.lean`; the four commands pass.
+
+
+### P20.20c `[ ]` The matcher, piece c: the bytes of the extracted literals
+
+- Depends on: P20.20b (`HirBytes`), P20.12 (`LeangrepProofs/GrepRegex/Literal.lean`: the extractor's structure and `extract_inv`'s induction), P20.10 (`LeangrepProofs/RegexSyntax/Hir/Literal.lean`: `Keeps`, `Refines`, the trie lemmas).
+- This piece creates `LeangrepProofs/GrepRegex/LiteralBytes.lean` (imported by `LeangrepProofs.lean`; header naming grep-regex `literal.rs`, `Structure after lean-regex` only if a lean-regex file is followed: none is expected).
+- **Statements**:
+
+  ```lean-header
+  namespace Leangrep.GrepRegex
+  open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir Leangrep.RegexAutomata
+  open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+  ```
+  ```lean
+  /-- The extractor's literals only have bytes of the HIR's leaves. -/
+  theorem Extractor.extractUntagged_bytes (P : UInt8 → Prop) (h : Hir) (hb : HirBytes P h)
+      (lits : Array Hir.Literal.Literal) (hl : (Extractor.new.extractUntagged h).literals = some lits) :
+      ∀ lit ∈ lits.toList, ∀ x ∈ lit.bytes.data.toList, P x := by sorry
+  ```
+- **How.** A new provenance relation next to P20.10's `Keeps`/`Refines`: `Sub old new` says each literal of `new` is a prefix of one of `old` (P20.10's relations say the converse: each old one has a prefix in new). Show it for the operations the extractor uses: `makeInexact`, `makeInfinite`, `keepFirstBytes` (`keepFirstBytes_prefix`), `dedup`, `crossForward` (`crossLit`: concatenation), `union`, `push`, `TSeq.choose` (one of its arguments, `makeInexact`) and `optimizeForPrefixByPreference` (the riskiest: `minimize` keeps original literals, `makeInexact` only flips a flag; `longestCommonPrefix` only sets a length; `keepFirstBytes` and `dedup` as above; read `optimizeByPreference` to the end of its loop). Then the extractor, by the induction of `extract_inv`: `extractClassUnicode` and `extractClassBytes` (the literals are `Literal.ofChar` and `Literal.ofByte` of members: `HirBytes`'s class clauses; `enforceLiteralLen`), `extractConcat`, `extractAlternation`, `extractRepetition` (the three loops, as `extractConcat_inv`'s). `extractUntagged_bytes`: `optimizeForPrefixByPreference` of `extract h`, or `Seq.infinite`, which has no literals.
+- **Run first**: `regex-spec` check `buildMany_built/innerBytes` (it runs c1, d2 and d3 together).
+- Done when: `Extractor.extractUntagged_bytes` compiles with the printed statement (up to `:= by`) and axiom guard; the four commands pass.
+
+
+### P20.20d1 `[ ]` The matcher, piece d1: the smart constructors keep `HirBytes`
+
+- Depends on: P20.20b (`HirBytes`), P20.7 (`LeangrepProofs/RegexSyntax/Hir.lean`: `classChars_spec`, `classBytes_spec`, `toUnicodeClass_spec`, `toByteClass_spec`, `singletonChars_spec`, `singletonBytes_spec`, `alternationGo_spec`'s induction).
+- This piece creates `LeangrepProofs/GrepRegex/HirBytesCtor.lean` (imported by `LeangrepProofs.lean`; namespace `Leangrep.GrepRegex`, as typechecked).
+- **Statements**:
+
+  ```lean-header
+  namespace Leangrep.GrepRegex
+  open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir Leangrep.RegexAutomata
+  open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+  ```
+  ```lean
+  /-- The smart constructors keep `HirBytes` (concat flattens and merges literals; alternation makes classes and lifts
+  prefixes; class makes a literal of a one-scalar class; repetition drops or keeps its sub). WF is what P20.7's class and
+  alternation lemmas need. -/
+  theorem hirBytes_concat (P : UInt8 → Prop) (subs : Array Hir) (hwf : ∀ x ∈ subs.toList, x.WF)
+      (h : ∀ x ∈ subs.toList, HirBytes P x) : HirBytes P (Hir.concat subs) := by sorry
+  theorem hirBytes_alternation (P : UInt8 → Prop) (subs : Array Hir) (hwf : ∀ x ∈ subs.toList, x.WF)
+      (h : ∀ x ∈ subs.toList, HirBytes P x) : HirBytes P (Hir.alternation subs) := by sorry
+  theorem hirBytes_class (P : UInt8 → Prop) (cls : Hir.Class) (hc : cls.Canon)
+      (h : match cls with
+        | .bytes c => ∀ b, c.Has b → P b
+        | .unicode c => ∀ ch, c.Has ch → ∀ x ∈ String.utf8EncodeChar ch, P x) :
+      HirBytes P (Hir.class cls) := by sorry
+  theorem hirBytes_repetition (P : UInt8 → Prop) (rep : Repetition) (h : HirBytes P rep.sub) :
+      HirBytes P (Hir.repetition rep) := by sorry
+  ```
+- **Check first** (Phase 20 rule 5): `HirBytes` is structural over a finite HIR, so for a Boolean predicate it is decidable. `Tests/RegexSpec.lean` gets `hirBytesB (p : UInt8 → Bool) : Hir → Bool` (as `HirBytes`; a Unicode class by the UTF-8 bytes of its ranges' scalar values, a byte class by its members) and a check `hirBytes_ctor`: on the sub-terms of the corpus's HIRs, the four smart constructors (`Hir.concat`, `Hir.alternation`, `Hir.class`, `Hir.repetition`) keep `hirBytesB p` for several predicates (the bytes of the sub-terms' own leaves, `≠ 10`, a random byte set), with a count, a floor of about 95% of it and a negative control (a predicate the sub-terms do not satisfy must be refused). If the suite slows by more than about 30 seconds, sample. Written before the proofs.
+- **How.**
+  - `hirBytes_repetition`: `Hir.repetition` returns `empty`, `rep.sub` or the node; the `{0,0}` and `{1,1}` cases are `.empty` and the sub.
+  - `hirBytes_concat`: read the `for` loop of `Hir.concat` (nested concatenations flattened, adjacent literals merged, empties dropped; the one-member case): an invariant on `new`, `priorLit` and the rest, all members `HirBytes P`, `priorLit`'s bytes a concatenation of literals' bytes.
+  - `hirBytes_class`: `Hir.class` turns a one-scalar (one-byte) class into a literal (the class's `Has` clauses give its bytes) or keeps the class.
+  - `hirBytes_alternation`: `alternationGo` by its fuel, as `alternationGo_spec` does. Nested alternations are flattened; `fail` is an empty class; `singletonChars`/`singletonBytes` make a class of the literals' scalars or bytes (a leaf's `Has c` gives the literal, whose bytes are `String.utf8EncodeChar c`, by `singletonChars_spec` at a haystack of that literal); `classChars`/`classBytes` take the union of the classes (a member of the union is a member of one, with `toUnicodeClass_spec`/`toByteClass_spec` for the ASCII conversions; they need `Canon`, so WF); `liftCommonPrefixGo` concatenates a prefix of the first branch with the recursive alternation of the suffixes (`Hir.concat` again).
+- **Run first**: `regex-spec` check `hirBytes_ctor` (new) and `buildMany_built/innerBytes`.
+- Done when: the four theorems compile with the printed statements (up to `:= by`) and axiom guards; the check `hirBytes_ctor` and the definition `hirBytesB` exist, the check passes, has a floor and a negative control; the four commands pass.
+
+
+### P20.20d2 `[ ]` The matcher, piece d2: where `HirBytes` comes from
+
+- Depends on: P20.5 (`NonMatching.lean`: `rmb_spec`, `rmb_mono`, `spec_literal`, `spec_classBytes`, `spec_classUnicode`), P20.8 (`Strip.lean`: `Stripped`, `strip_aux`, `enc_avoid`, `has_diffB`, `has_diffU`), P20.9 (`Config.lean`: `fixed_aux`, `hasLT_false`, `mapError_ok`), P20.20b (`HirBytes`, `new_wf`), P20.20d1.
+- This piece creates `LeangrepProofs/GrepRegex/Bytes.lean` (imported by `LeangrepProofs.lean`).
+- **Statements**:
+
+  ```lean-header
+  namespace Leangrep.GrepRegex
+  open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir Leangrep.RegexAutomata
+  open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+  ```
+  ```lean
+  /-- `nonMatchingBytes` removes every byte a leaf can consume (P20.5's `rmb_spec`, leaf by leaf). -/
+  theorem nonMatchingBytes_hirBytes (h : Hir) (hwf : h.WF) :
+      HirBytes (fun x => (nonMatchingBytes h).contains x = false) h := by sorry
+  /-- A stripped HIR has no leaf that can consume the byte; the configured HIR no leaf with the line terminator. -/
+  theorem stripFromMatchAscii_bytes (h h' : Hir) (hwf : h.WF) (byte : UInt8)
+      (hok : stripFromMatchAscii h byte = .ok h') : HirBytes (· ≠ byte) h' := by sorry
+  theorem ConfiguredHIR.new_bytes (htr : TranslatesWF) (config : Config) (patterns : Array String)
+      (chir : ConfiguredHIR) (hok : ConfiguredHIR.new config patterns = .ok chir) (lt : Matcher.LineTerminator)
+      (hlt : chir.config.lineTerminator = some lt) : HirBytes (· ≠ lt.asByte) chir.hir := by sorry
+  /-- The wrapper keeps `HirBytes` (the looks consume nothing). -/
+  theorem ConfiguredHIR.wrapped_bytes (P : UInt8 → Prop) (chir : ConfiguredHIR) (hwf : chir.hir.WF) (a b : Look)
+      (h : HirBytes P chir.hir) :
+      HirBytes P (Hir.concat #[Hir.look a, chir.hir, Hir.look b]) := by sorry
+  ```
+- **How.**
+  - `nonMatchingBytes_hirBytes`: induction on the WF HIR as `rmb_spec`'s. Prove that `removeMatchingBytes h set` has every leaf byte removed from any starting set (`rmb_mono` for the siblings, `foldl_arr_hit` for the one that holds the byte); a leaf's bytes by the leaf lemmas of P20.5 at a haystack of those bytes.
+  - `stripFromMatchAscii_bytes`: induction as `strip_aux`; a kept literal does not contain the byte (the `if`), a class lost it (`has_diffB`, `has_diffU`; `enc_avoid`: an ASCII byte is in the encoding of `c` only if it is `c`); the result of a smart constructor by `hirBytes_concat`, `hirBytes_alternation`, `hirBytes_class`, `hirBytes_repetition` (the stripped sub-terms are WF: `strip_aux`).
+  - `ConfiguredHIR.new_bytes`: follow `ConfiguredHIR.new_lineTerminator`'s proof. Fixed strings: the patterns have no terminator byte (`fixed_aux`, `hasLT_false`; for CRLF neither `\r` nor `\n`), so the literals do not, and `hirBytes_alternation`. Otherwise one strip, or two (CRLF: `\r`, then `\n`; the first strip's output is WF and has no `\r`, which the second strip keeps: it removes a byte, it adds none, as `stripFromMatchAscii_bytes` for `\n` does not say `\r`: state and prove the two-byte case with `P := (· ≠ \r ∧ · ≠ \n)` or use `asByte`, which is `\n`, as the printed statement does).
+  - `wrapped_bytes`: `hirBytes_concat` with the two looks (`HirBytes.look`) and `hwf`.
+- **Run first**: `regex-spec` checks `buildMany_built/innerBytes`, `buildMany_built/nonMatching` and `buildMany_built/lineTerm`.
+- Done when: the four theorems compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass.
+
+
+### P20.20e `[ ]` The matcher, piece e: `buildMany_built`
+
+- Depends on: P20.20a (`Built`), P20.20b (`new_wf`, `wrapped_wf`, `toRegex_spec`, `oneRegex_spec`, `HirBytes.matches`), P20.20c, P20.20d1, P20.20d2, P20.5 (`nonMatchingBytes_spec`).
+- Inserts, in `LeangrepProofs/GrepRegex/Matcher.lean` between `RegexMatcher.Built` and `RegexMatcher.CacheOf`, P20.20's printed `RegexMatcherBuilder.buildMany_built` with its `primary-spec` docstring (the count goes from 16 to 17), and closes P20.20.
+- **Statements**:
+
+  ```lean-header
+  namespace Leangrep.GrepRegex
+  open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir Leangrep.RegexAutomata
+  open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+  ```
+  ```lean
+  /-- primary-spec (A3, A4): a matcher `buildMany` makes is `Built` from the HIR its configuration gives. -/
+  theorem RegexMatcherBuilder.buildMany_built (htr : TranslatesWF) (b : RegexMatcherBuilder) (patterns : Array String)
+      (m : RegexMatcher) (hok : b.buildMany patterns = .ok m) :
+      ∃ chir : ConfiguredHIR, b.config.buildMany patterns = .ok chir ∧
+        m.Built (if chir.config.wholeLine then chir.intoWholeLine.hir
+                 else if chir.config.word then chir.intoWord.hir else chir.hir) := by sorry
+  ```
+- **How.** Unfold `RegexMatcherBuilder.buildMany` (a `do` block of `Except` binds, as `new_lineTerminator`'s proof peels them): `chir` is `b.config.buildMany patterns`; `chir'` is `intoWholeLine`, `intoWord` or `chir` (the printed `if`); `m.regex` is `chir'.toRegex`, `m.fastLineRegex` is `(InnerLiterals.new chir' m.regex).oneRegex` and `m.nonMatchingBytes` is `nonMatchingBytes chir'.hir`; `m.config` is `{ b.config with lineTerminator := chir'.lineTerminator }`, which is `none` when the wrapped HIR has a haystack anchor and `b.config.lineTerminator` (so `chir.config.lineTerminator`, `ConfiguredHIR.new_wf`) otherwise. Fields: `wf` by `new_wf` and `wrapped_wf`; `regex` by `toRegex_spec`; `nonMatching` by `nonMatchingBytes_spec` (P20.5) on `chir'.hir`; `lineTerm` by `HirBytes.matches` with `new_bytes` and `wrapped_bytes` (`P := (· ≠ lt.asByte)`; `lineTerminator_config` turns `m.config.lineTerminator = some lt` into `chir.config.lineTerminator = some lt`); `fast` by `oneRegex_spec` (lits, cfg, `InnerSound`, the build) and `extractUntagged_bytes` twice (`P := fun x => (nonMatchingBytes chir'.hir).contains x = false` with `nonMatchingBytes_hirBytes`, and `P := (· ≠ lt.asByte)` with `new_bytes` and `wrapped_bytes`).
+- **Run first**: `regex-spec` checks `buildMany_built/lineTerm`, `buildMany_built/nonMatching` and `buildMany_built/innerBytes`.
+- Done when: `RegexMatcherBuilder.buildMany_built` compiles with the printed statement (up to `:= by`) and axiom guard and the `primary-spec` docstring (`/usr/bin/grep -rn '^/-- primary-spec (' LeangrepProofs | wc -l` prints `17`); `python3 -I /home/semar/.cache/leangrep-baselines/phase20-run/verify-printed.py PLAN.md P20.20 LeangrepProofs/GrepRegex/Matcher.lean` is ok (no `MISSING`); P20.20's marker becomes `[x]`; the four commands pass.
+
 
 ### P20.21 `[ ]` The phase's close
 
