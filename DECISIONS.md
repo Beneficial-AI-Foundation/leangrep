@@ -2626,6 +2626,31 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     and the time schedule for regressions only. P21.2's targets are the six `-n` searches of the tree.
   - Statuses: PR-62 "accepted for planning (A-59): items 1 and 2 planned as PLAN.md P21.1 to P21.3 (A-61); items 3 to 6, 8 and 9
     are briefs of Phase 21; Q-76 open". Open questions: Q-19, Q-42, Q-43 and Q-76; numbering continues from Q-79.
+- **A-62 (Q-76; PR-62 item 3a; PLAN.md Phase 21, step 2; 2026-12-01, the user, session 453, after the plan of Phase 21).** The user:
+  "on Q-76 - lets try the equality route."
+  - **The answer.** Option A of Q-76: the read-only entry into the lazy DFA is to be proved **equal** to the present search
+    (`findFwdImp`) on the same cache: the same result whenever the new path answers, with the cache's counters (`bytesSearched`,
+    `progress`) brought to the same values, so that the matcher stays the function the seventeen `primary-spec` theorems are about.
+  - **"Try"**, as the session reads it (its reading; the question's recommendation said the same): the planning session of step 2
+    first probes the induction over `fwdLoop` and `fwdAfter` (a run-first check of the statement with the cache compared, then the
+    proof of one step of the loop). If the probe shows the induction does not go through, the specification route (option B) is the
+    fallback, and it goes back to the user as a proposal before it is planned: B changes what is proved ("still correct", not
+    "nothing changed") and needs the searcher lemma Q-76 named.
+  - Statuses: Q-76 answered here and off the list. PR-62 item 3a: "equality with `findFwdImp` (A-62)". Step 2 of Phase 21 no longer
+    waits for an answer; it waits for its planning session. Open questions: Q-19, Q-42 and Q-43; numbering continues from Q-79.
+- **A-63 (PLAN.md P21.2, Phase 21 rules 4 to 6; Phase 18 rule 4; 2026-12-01, the user, session 453).** The session reported that
+  P21.2's estimate puts its targets at 8 to 11%, at rule 4's bar of 8% with unrelated cases moving as much under load, so that a
+  proved change could be undone by its own gate, and asked whether the rule should be kept for this task. The user: "no we may
+  ignore this rule for that task".
+  - **The answer.** For P21.2, Phase 18's rule 4 (a gain strictly over 8% on a named target, or the task is dropped) does not
+    apply. The session's reading of what stays (its own): rule 3 does, so the task's schedule is still run and read for eligible
+    regressions, and the numbers of the six `-n` tree cases are recorded whatever they are; rule 1 does (the proof ships with the
+    patch). The waiver is for P21.2 only: later tasks of Phase 21 are gated as their planning sessions write, by Phase 18's rules
+    unless the user says otherwise then.
+  - **What the session changed with it, for the user to overrule**: with no gain to show, P21.2's schedule has the standing of
+    P21.1's (regressions only), so rule 6 treats both alike: over the cap, the task is done on its other lines and P21.3's table
+    is its regression check. No task of step 1 can now wait on the machine's load except P21.3.
+  - Statuses: no proposal. Open questions: Q-19, Q-42 and Q-43; numbering continues from Q-79.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -3393,26 +3418,10 @@ the answer.` Numbering continues from Q-74.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
-- **Q-76 (PR-62 item 3a; rewritten after A-59).** Item 3a adds a second way to answer the candidate-line search: read the lazy DFA's
-  cached tables, and answer only if every table entry needed is already there; otherwise run the present search. What theorem should
-  justify it?
-  - **(A) Equality.** "Whenever the new path answers, the present search (`findFwdImp`) on the same cache gives the same answer." The
-    matcher is then the same function as today, so leangrep's output is the same in every mode, and the seventeen `primary-spec`
-    theorems keep holding with no statement touched. The cost is the proof: an induction that walks the present code (`fwdLoop` and
-    `fwdAfter`, mutually recursive, in a state monad). The prototype agrees with the present search on 1,650,292 calls of four
-    patterns, which is a test of the statement, not its proof. One detail to settle in planning: the present search also adds to two
-    counters in the cache (`bytesSearched`, `progress`); the new path must add the same, so that the caches are equal too.
-  - **(B) Specification.** "Whenever the new path answers on a cache that satisfies Phase 20's invariant `Cache.Ok`, the answer meets
-    the specification: no match if it says none, else the end of a match at the leftmost start." This reuses Phase 20's lemmas about
-    what a table entry means and never mentions the present code, so it is the shorter proof. It proves less: Phase 20 (tier A) says
-    *an* end of a match at the leftmost start, not *which* end, so nothing would say the new path returns the offset the present one
-    does. The printed lines would still be right, by one new lemma (a match cannot cross a line terminator, so every such end is in
-    the same line). And the two closing theorems about the matcher would be proved again for the changed matcher, not inherited.
-  - **In short**: A proves "nothing changed"; B proves "still correct" and leaves "unchanged" to the tests. Recommended: A, and B only
-    if a probe of A's induction fails.
 Q-35 was settled for this phase in A-33.
 Q-74, Q-75 and Q-78 were answered as A-59 (their text is this file at commit `92605a1`); Q-76 and Q-77 were rewritten there.
 Q-77 was answered as A-60 (its text is this file at commit `c47cc15`).
+Q-76 was answered as A-62 (its text is this file at commit `5ff6807`).
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
 Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-45 and Q-46 as A-46 (their text is this file at commit `e780601`); Q-47 to Q-53 as A-47 (their text is this file at commit `c837517`); Q-54 to Q-61 as A-48 (their text is this file at commit `aeb44c4`); Q-62 as A-49 (its text is PR-47's); Q-63 to Q-68 as A-50 (their text is this file at commit `faa7396`); Q-69 as A-51 (its text is PR-54's); Q-70 as A-52 (its text is PR-55's); Q-71 as A-56 (its text is PR-58's); Q-72 and Q-73 as A-58 (their text is PR-60's and PR-61's); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
@@ -5578,7 +5587,7 @@ The introduction's list of tested hypotheses: "the haystack bound `hay.size < US
 
 **Until Q-73 is answered** P20.20 waits (it prints both). Found by the user's review; the table, the proved bridge and the checks by session 437.
 
-### PR-62 Where the port still loses to rg, by unit cost, and what would close it: a profile of every cost class, three prototypes, eleven candidates (2026-12-01, session 453, status: accepted for planning, A-59: items 1 and 2 planned as PLAN.md P21.1 to P21.3, A-61; items 3 to 6, 8 and 9 are briefs of Phase 21; Q-77 answered, A-60; Q-76 open)
+### PR-62 Where the port still loses to rg, by unit cost, and what would close it: a profile of every cost class, three prototypes, eleven candidates (2026-12-01, session 453, status: accepted for planning, A-59: items 1 and 2 planned as PLAN.md P21.1 to P21.3, A-61; items 3 to 6, 8 and 9 are briefs of Phase 21; Q-77 answered, A-60; Q-76 answered, A-62: equality)
 
 Asked by the user: "profile and evaluate the execution of leangrep. The goal is to find ways to optimize the code to at least ripgrep's
 performance, if not better for a single thread at least. If possible, take advantage of the proven theorems". A measurement session, as

@@ -153,7 +153,7 @@ is about what the pool does), `lazy.rs`.
 | 18 | Performance, round two (A-29, PR-20; planned in session 220): each fast path proved equal to the code it replaces. P18.1 adds seven bench cases (dense matches, `-F -f` word lists searched) and records the 54-case baseline. P18.2, the sink and printer path, was planned in session 221 (A-30) as P18.2a to P18.2e: attributes that inline one line's path, the search compiled once for each printer's sink, `trimLineTerminator` without its copy, then the table and the merge. P18.3, the search entry, was planned in session 222 (A-31) as P18.3a to P18.3c: attributes that inline the lazy DFA's entry, the fast path's loop as a recursion proved equal to the `for` loop, then the table, the merge and rule 7. P18.4, two needle items, was planned in session 223 (A-32) as P18.4a and P18.4b: `verify` as a loop over machine words proved equal to its first form, then the table and the merge; the brief's second item, no Rabin-Karp prefilter above 64 needles, was measured and is not planned (Q-34). Session 235 (A-35) added P18.1b (the timing protocol: nine runs, medians, a RAM disk) and P18.4c (P18.4a timed again under it). P18.5, regex compile, was planned in session 237 (A-36) as P18.5a to P18.5c: `ByteSet` as four machine words, each operation proved to be the one it was on the 256-bit number; the UTF-8 sequences of a range in one loop, proved equal to `toArray`; then the table and the merge. P18.6, a port of Aho-Corasick, was planned in session 242 (A-37) as P18.6a to P18.6j: the noncontiguous NFA and the DFA, not used; a specification of a leftmost-first automaton and the search proved from it; five proof tasks that the two automata meet it; shared checked construction; the prefilter of more than 64 needles and the strategy from 3,000 literals switched to it; then the table and the merge. Each step is built on its own branch and merged only if it makes a target case faster | 27 tasks | not estimated |
 | 19 | Totality (A-41; planned in session 257): every `partial def` that can be total is made total, 78 of 83, in 13 tasks of whole files, each one printed patch; the five that read unbounded input stay, and `scripts/partial-allowed.txt`, which lint checks, lists them. P19.14 times the phase | 14 | 14 (done: sessions 258 to 271) |
 | 20 | The regex engine proved correct, tier A (A-45, PR-29; planned in session 272): what decides which lines rg prints, against one specification, the HIR's semantics over bytes (`Hir.Matches`, with a runnable form run by suite `regex-spec`). Seventeen primary theorems, each marked `primary-spec` in its docstring: the spec's runnable form, the HIR's properties and `isImpossible` (A5), `nonMatchingBytes`, the strip and the configured HIR (A3), the prefix and inner literals (A4), the compiler (A1), the PikeVM (A2), the forward lazy DFA (A6), the meta regex's half search and `isMatch`, and the matcher's candidate-line search and `shortestMatchAt`. Two port changes, each waiting for the user (Q-45: `Hir.eqb`; Q-46: the PikeVM's half search). Three opening tasks write the intermediate statements of the compiler, the PikeVM and the lazy DFA. Tier B is NP-7 | 21, and the tasks P20.13, P20.15 and P20.17 write | not estimated |
-| 21 | Performance, round three (A-59, A-60, PR-62; planned in session 453): the costs of a run, a line and a match. Step 1 is planned: three constants computed before `main` become functions (P21.1, gated on start-up instructions), the line count of `-n` eight bytes a step, proved equal to the byte loop (P21.2), the step's table (P21.3); each a printed patch. Steps 2 to 4 (a line without allocation, the match iterator, the printing sinks) and two probes are briefs, each planned in a session of its own; step 2 waits for Q-76 | 3, and briefs | 3, then a planning session a step |
+| 21 | Performance, round three (A-59, A-60, PR-62; planned in session 453): the costs of a run, a line and a match. Step 1 is planned: three constants computed before `main` become functions (P21.1, gated on start-up instructions), the line count of `-n` eight bytes a step, proved equal to the byte loop (P21.2), the step's table (P21.3); each a printed patch. Steps 2 to 4 (a line without allocation, the match iterator, the printing sinks) and two probes are briefs, each planned in a session of its own; Q-76 answered (A-62): equality | 3, and briefs | 3, then a planning session a step |
 | later | **Needs planning** (A-43, session 256 continued): six things ripgrep has that the port lacks (the one-pass DFA and the bounded backtracker; SIMD searchers; the reverse strategies of `meta`; Aho-Corasick's contiguous NFA and prefilters; threads and memory maps; and, since A-44, a dense DFA in `meta` that is fast), as briefs NP-1 to NP-6 at the end of this file; and, since A-45, tier B of the regex engine's proof (NP-7). No task: each needs a planning session first | - | - |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
@@ -202,8 +202,8 @@ Phase 20 (session 272, A-45) needs the phases before it only for their code; its
 the order inside it. P20.1 is first. P20.6 (and P20.7 to P20.9) wait for the user's answer to Q-45, P20.15 (and P20.16, P20.19)
 for Q-46; the tasks that need neither answer run meanwhile. P18.3b stays as A-42 left it, so after P19.14 the next task is P20.1.
 Phase 21 (session 453, A-59) needs the phases before it only for their code: P21.1, P21.2 and P21.3 in file order (P21.2 needs P21.1
-done or recorded as undone; their patches touch different files). Its briefs are not tasks: step 2 needs the user's answer to Q-76
-and a planning session, steps 3 and 4 a planning session each.
+done or recorded as undone; their patches touch different files). Its briefs are not tasks: steps 2, 3 and 4 need a planning session
+each (Q-76 is answered, A-62: step 2's read-only entry is proved equal to the present search).
 
 ---
 
@@ -28414,7 +28414,7 @@ PR-62's):
 | Step | PR-62 items | State |
 |---|---|---|
 | 1 | 1 (start-up constants) and 2 (the line count eight bytes a step) | **planned here: P21.1, P21.2, P21.3** |
-| 2 | 3 and 4: an entry into the matcher that allocates nothing, and the searcher's round without the monad's cells | a brief below; **Q-76 first** |
+| 2 | 3 and 4: an entry into the matcher that allocates nothing, and the searcher's round without the monad's cells | a brief below; Q-76 answered (A-62): equality |
 | 3 | 5: the match iterator | a brief below |
 | 4 | 6: the printing sinks | a brief below |
 | beside them | 8: a probe of a word-at-a-time scan for small needle sets; 9: system calls per file | briefs below |
@@ -28452,12 +28452,14 @@ from a brief.
    - **Time** (Phase 18 "Paired timing and safe task rollback", A-35): one schedule A, B, B, A of the gate script,
      both suites, nine runs a batch; A is the binary before the patch, B after. No eligible regression (rule 3 of
      Phase 18) and an eligible gain on a named target (rule 4 of Phase 18). "One confirmation schedule" and "No
-     discretionary discards" apply.
+     discretionary discards" apply. **For P21.2 the gain is not required** (A-63, the user: the change is proved, and
+     its estimate sits at the bar): its schedule is read for regressions only, and its targets' numbers are recorded.
    - **Start-up instructions** (A-59, the answer to Q-78): the script below prints, for each binary, the user-space
      instructions of three commands, ten runs each. The task names which of the three must fall and by how much.
      A start-up task also runs the time schedule, for the regression check only (no gain to show: its cases are
      under the 30 ms floor of A-34).
-5. **A regression or a missing gain means not done**: undo the patch (`git apply -R`), mark the task `[~]`, and write
+5. **A regression means not done** (and a missing gain, for a task whose gate asks for one: none of this step does,
+   since A-63): undo the patch (`git apply -R`), mark the task `[~]`, and write
    the table and the case in PROGRESS.md and as a proposal in DECISIONS.md part 3. The two patches of this step touch
    different files, so P21.2 can be built whether or not P21.1 was kept; P21.3 records which were.
 6. **A wait over the cap** of the gate script (`overcap.log`: the 1-minute load never fell under 2 in 45 minutes; the
@@ -28466,11 +28468,8 @@ from a brief.
    - **P21.1**, whose deciding reading is the instruction count, which the load does not move: the task is `[x]` on
      its start-up line and its other lines. PROGRESS.md says "not timed: load", and P21.3's table carries its
      regression check (as Phase 19's rule 5 left an untimed task to P19.14's table).
-   - **P21.2**, which needs the time gate: commit the applied patch with the task marked `[~]` and "not timed: load"
-     in PROGRESS.md (the four commands pass and the patch is proved, so the tree is sound). The next session does
-     only the gate, with the `.lake/p21/P21.2/A` and `B` it finds (check both hashes against the entry; if `.lake/p21`
-     is gone, rebuild `A` by step 5 of "The steps of a task"), and then marks `[x]` or undoes by rule 5. A session
-     never waits twice in a row on the same task without recording the load it found.
+   - **P21.2**, whose schedule is read for regressions only since A-63: the same. The task is `[x]` on its other
+     lines, PROGRESS.md says "not timed: load", and P21.3's table carries its regression check.
 7. **One commit for a task**, with its PROGRESS.md entry and the PLAN.md marker, on the branch of the checkout the
    session runs in. Add the files by name (the paths the patch touches, PLAN.md, PROGRESS.md), never `git add -A`.
    Do not push. PORT_MAP.md's status column does not change in this step.
@@ -28775,7 +28774,8 @@ the 54 cases 0.963 of before on the geometric mean. The targets: `tree_literal` 
 informational: `one_dense` 28.9 to 25.6, `one_literal_word` 14.9 to 12.9, `one_surrounding_words` 26.4 to 24.3,
 `one_alternate` 22.5 to 20.7. **The gain on the targets is 3.6 to 4.5 ms, near rule 4's bar of 8%, and that table had
 cases this patch cannot reach moving by as much** (`walk_ignore_rules` -8.3%, `compile_words_10k` -10.4%: the load).
-The task's own schedule decides; if it shows no eligible target gain, rule 5 applies and the numbers are recorded.
+That is why the user dropped the gain requirement for this task (A-63): the task's schedule is read for regressions,
+and its numbers on these cases are recorded whatever they are.
 
 **Steps.** "The steps of a task", with `T` = `P21.2`. Before step 2, the failure to see first: `lake test --
 searcher-lines` prints its summary line; note its count. The three commands of step 2:
@@ -28791,14 +28791,16 @@ floor of `lineCountWords`), so the total passed is one more; skipped unchanged, 
 `difftest` and `lint` as before. `lake build` builds `LeangrepProofs.Searcher.Lines` with the guard of
 `countFromWords_eq` printing `[propext, Classical.choice, Quot.sound]`.
 
-**Gate (rule 4): time.** Targets, each a search with `-n` over the tree: `tree_literal`, `tree_literal_pipe`,
-`tree_word`, `tree_literal_casei`, `tree_re_literal_suffix`, `tree_alternates`. In `.lake/p21/P21.2/pooled.hist.txt`:
-at least one target among `ELIGIBLE TARGET GAINS`, and `ELIGIBLE REGRESSIONS: none.` in both pooled readings.
+**Gate (rule 4): time, for regressions only (A-63).** `ELIGIBLE REGRESSIONS: none.` in `.lake/p21/P21.2/pooled.hist.txt`
+and in `pooled.ctl.txt`. No gain is required. The cases to report, each a search with `-n` over the tree:
+`tree_literal`, `tree_literal_pipe`, `tree_word`, `tree_literal_casei`, `tree_re_literal_suffix`, `tree_alternates`
+(their before and after medians, and whether each is among `ELIGIBLE TARGET GAINS`).
 
 **Done when:** the patch is applied as printed; `lake test -- searcher-lines` passes with one check more;
 `/usr/bin/grep -c 'countFromWords_eq' LeangrepProofs/Searcher/Lines.lean` prints at least 3 (the theorem, its guard, its
-use in `countRange_eq`); the four commands pass with the counts above; the gate holds; PROGRESS.md has both pooled
-tables' gate readings, the targets' before and after medians, the batch start loads and the two hashes.
+use in `countRange_eq`); the four commands pass with the counts above; the gate holds or the schedule went over the
+cap (rule 6); PROGRESS.md has both pooled tables' gate readings, the six cases' before and after medians and the batch
+start loads (or "not timed: load"), and the two hashes.
 
 The patch:
 
@@ -29265,8 +29267,7 @@ index 0903a27..1814920 100644
 
 ### P21.3 `[ ]` The step's table, and the close of step 1
 
-**Depends on:** P21.1 and P21.2, each `[x]` or recorded as undone (P21.2 `[~]` is neither: its gate comes first,
-rule 6). **Files:** PLAN.md, PROGRESS.md (no port file).
+**Depends on:** P21.1 and P21.2, each `[x]` or recorded as undone. **Files:** PLAN.md, PROGRESS.md (no port file).
 
 1. One schedule of the gate script with A = `.lake/p21/P21.1/A` (the binary before the step; check its hash against
    P21.1's PROGRESS.md entry) and B = the binary of the tree as it is now: `mkdir -p .lake/p21/table && cp
@@ -29274,9 +29275,10 @@ rule 6). **Files:** PLAN.md, PROGRESS.md (no port file).
    `.lake/p21/gate.sh .lake/p21/table` in the background. If neither task was kept, there is no table: say so and go
    to step 5. This schedule has no "not timed": over the cap, try again later in the session or in the next.
 2. `.lake/p21/startup.sh .lake/p21/table/A .lake/p21/table/B /usr/bin/rg > .lake/p21/table/startup.txt`.
-3. If P21.1 was "not timed: load", this table is its regression check: an eligible regression here in a case P21.2's
-   own gate did not show regressing is P21.1's, and rule 5 applies to P21.1 (undo its patch, a proposal in
-   DECISIONS.md).
+3. If a task was "not timed: load", this table is its regression check. An eligible regression here is traced to its
+   task with the binaries each kept (`.lake/p21/P21.1/A` and `B`, `.lake/p21/P21.2/A` and `B`: time the pair on the
+   regressing case, `LEANGREP=<binary> scripts/bench.sh -n 9 -t 300 CASE` for each), and rule 5 applies to that task
+   (undo its patch, a proposal in DECISIONS.md).
 4. Record in PROGRESS.md: both pooled tables (`mean-table.py`'s whole output), the geometric means against rg (session
    453's survey: 3.17 on the 54 cases, 2.93 on the first 47), `startup.txt`, the batch start loads, the hashes, and a
    bullet under "Performance notes" with the step's result in two sentences.
@@ -29315,8 +29317,11 @@ session does first. The numbers are PR-62's (survey quality) unless a line says 
   (not built; A-42 put it with this step) is the outer loop alone and measured 7%: the gain is in the whole round.
   The `Matcher` `Api` does not change; PR-25's batched scan is the alternative if this does not reach the floor, and
   A-60 says when its cache obligation may be weakened.
-- **First**, in this order: (1) **the user's answer to Q-76** (equality with `findFwdImp`, or the specification route),
-  without which item 3a's theorem cannot be printed; (2) a prototype of items 3a and 4 together in a scratch worktree,
+- **Decided (A-62, the answer to Q-76): item 3a is proved equal to `findFwdImp`** on the same cache, the result and the
+  cache's counters, so the matcher stays the function the `primary-spec` theorems are about. The user said "try": if
+  the probe of (1) below fails, the specification route goes back to the user as a proposal; it is not planned here.
+- **First**, in this order: (1) a probe of the equality's induction over `fwdLoop` and `fwdAfter`: the statement run
+  first with the cache compared, then the proof of one step of the loop; (2) a prototype of items 3a and 4 together in a scratch worktree,
   on the real searcher and `SummarySink`, timed on `one_every_line` and `ctl_short_lines` against the floor (about
   30 ms for `one_every_line` with start-up and the read; rg 28 to 31); (3) a run-first check of item 3a's statement,
   cache counters included, on the patterns of `Tests/RegexSpec.lean`; (4) the same prototype for one `Pre` pattern
