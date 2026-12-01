@@ -3346,18 +3346,19 @@ the answer.` Numbering continues from Q-74.
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
 - **Q-74 (PR-62; session 453).** PR-62 lists eleven candidates from a profile of every cost class. Should a performance round be
   planned from its items 1 to 6 (lazy start-up constants; the line count eight bytes a step; a read-only entry into the lazy DFA; the
-  searcher's round without the monad's cells; the match iterator; the printing sinks), in that order, each planned in a session of its
+  searcher's round without the monad's cells; the match iterator; the printing sinks), in that order, with item 8's probe beside them, each planned in a session of its
   own with exact text as Phase 18's steps were (A-29)? Recommended: yes, items 1 and 2 first (small, every case), then 3 and 4 as one
-  step (neither reaches rg alone). Nothing is built until answered.
-- **Q-75 (PR-62 items 2, 8 and 9; Phase 18 rule 9; A-26).** Rule 9 says "no new C and no SIMD". Seven cases (`one_literal_casei`,
-  `one_alternate`, `one_alternate_casei`, `tree_alternates`, `tree_alternates_casei`, `one_needles_dense`, `one_needles_long`) are 2.5 to
-  6 times rg because rg searches them with Teddy and the port with a scalar scan; they do not reach rg while the rule stands. Options:
-  (A) the rule stands, and those cases are out of the goal; (B) lifted as A-26 lifted it for `memchr`, case by case: the Lean body stays
-  the definition and what every proof sees, C (with SSE2 or AVX2 intrinsics) is what compiled callers run, a suite compares the two;
-  (C) lifted only for C without intrinsics (a line count, `read(2)` in the shim). Recommended: C now, B decided after items 1 to 6
-  show what is left.
-- **Q-76 (PR-62 item 3).** The read-only entry into the lazy DFA: proved equal to `findFwdImp` on the same cache (cache included; an
-  induction over `fwdLoop` and `fwdAfter`), or proved against `DFA.trySearchFwd_spec`'s statement under `Cache.Ok` (shorter; uses
+  step (neither reaches rg alone; only the path of `one_every_line` and `ctl_short_lines` has a measured prototype). Nothing is built until answered.
+- **Q-75 (PR-62 items 2 and 9; Phase 18 rule 9; A-26).** Rule 9 says "no new C and no SIMD". Two candidates would use C without
+  intrinsics: a line count (ten lines, in place of item 2's lemma by byte lanes) and a `read(2)` in the shim (item 9). May the rule
+  be lifted for those, as A-26 lifted it for `memchr` (the Lean body stays the definition and what every proof sees, C is what compiled
+  callers run, a suite compares the two)? Recommended: no for the line count (the Lean version measured faster than `cc -O2`'s loop),
+  yes for `read(2)` if item 9 is planned. **SIMD is not asked here**: for the seven needle-set cases of item 8 it is not shown that
+  SIMD is needed (a word-at-a-time scan in Lean is in rg's range for the candidate scan), so a probe of the whole search comes first,
+  and the question is put only if the probe fails.
+- **Q-76 (PR-62 item 3a).** The read-only entry into the lazy DFA: proved equal to `findFwdImp` on the same cache (its result, with the
+  cache's counters brought to the same values; an induction over `fwdLoop` and `fwdAfter`; the prototype's offsets equalled the port's
+  on 1,650,292 calls), or proved against `DFA.trySearchFwd_spec`'s statement under `Cache.Ok` (shorter; uses
   Phase 20; but then the end offset is not fixed by tier A, and the same output needs a new lemma that the located line depends only
   on the match's start)? Recommended: equality, with the specification route as the fallback if a run-first probe shows the induction
   does not go through.
@@ -5568,81 +5569,122 @@ Not in the table because nothing new was found: the PikeVM where rg has the one-
 560 vs 145 ms, NP-1), Aho-Corasick's contiguous NFA (`one_words_10k` 193 vs 52, NP-4, PR-27), the walker (`tree_files` 17 vs 9 ms, of
 which 3 are start-up).
 
-**Three prototypes** (scratch; counts checked against rg).
+**Three prototypes** (scratch; counts checked against rg). **In-process times**: they leave out start-up and reading the file, which
+are about 10 ms of a whole run here (`one_miss`, a run that only reads and skips, is 10 ms; rg's is 5).
 
-1. **A matching line can cost what it costs rg** (`floor/Floor.lean`, `run2.txt`; in-process times on `one.txt`, best of three). The
-   matcher's entry alone, as `findByLineFast` calls it (`findCandidateLineWindow`, then one `memchr`), is 219 ns a line for `''` (175 ms),
-   217 for `.` (145 ms). The same loop on **the lazy DFA's tables read without a write** (`fastGo`: start state from `cache.starts`,
-   transitions from `cache.trans` and `classes`, the answer a `Nat`: 0 "not decided here", 1 no match, `n + 2` a match ending at `n`;
-   the port's search runs only on 0) is **26 ns a line for `''` (20.9 ms) and 32 for `.` (21.7 ms)**, with 1 and 34 of 797,435 and
-   665,967 searches left to the port's path (the transitions not yet in the cache). rg's whole run of `-c ''` is 28 to 31 ms. For
-   `[A-Z]\w+` 390 to 182 ns a line; for `\p{Greek}` the prototype is slower (15.5 against 9.1 µs a line) because its byte loop is
-   written on `Nat`, not as `scanFwdFast` is: a real one keeps `scanFwdFast` for the bytes. The loop does not update
-   `Cache.bytesSearched` or `progress`; a real one must (the give-up heuristic reads them), with one write on the cache it owns.
-   A line located by `Memchr.memchr` alone is 9 ns (7.8 ms for the file, the `Option` included): that is the floor of a line loop in Lean.
-2. **The line count can be four times faster in Lean** (`swar/Swar.lean`): eight bytes a step (the word composed from eight `uget`s,
-   which clang loads as one; the classic zero-byte test; a multiply to sum the lanes) counts the file's 797,435 terminators in 1.06 ms
-   against 4.17 ms for `countFrom`'s loop. A C loop built `cc -O2` takes 1.52 ms, one libc `memchr` a line 3.97 ms. A branch-free byte
-   loop (`acc + (((b ^^^ t).toUSize - 1) >>> 63)`) gains nothing (292 ps a byte): clang does not vectorise either form.
+1. **A matching line can cost about what it costs rg, for a regex on the lazy DFA with no prefilter** (`floor/Floor.lean`, `run2.txt`,
+   `run3.txt`; `one.txt`, best of three). The matcher's entry alone, as `findByLineFast` calls it (`findCandidateLineWindow`, then one
+   `memchr`), is 219 to 233 ns a line for `''` (175 to 186 ms) and 217 to 236 for `.` (145 to 157 ms). The same loop on **the lazy DFA's
+   tables read without a write** (`fastGo`: start state from `cache.starts`, transitions from `cache.trans` and `classes`, the answer a
+   `Nat`: 0 "not decided here", 1 no match, `n + 2` a match ending at `n`; the port's search runs only on 0) is **24 to 26 ns a line for
+   `''` (19.9 to 20.9 ms) and 30 to 32 for `.` (20.4 to 21.7 ms)**, with 1 and 34 of 797,435 and 665,967 searches left to the port's path
+   (the transitions not yet in the cache).
+   - **Checked, not only counted** (row 8 of `run3.txt`): every call made twice, the read-only answer against the offset the port
+     returns. `''`: 797,434 calls decided, 0 differ; `.`: 665,933, 0; `[A-Z]\w+`: 184,331, 0; `\p{Greek}`: 2,594, 0.
+   - **What it is not.** The loop has no `Lines.locate` (one `memchr` for the line's end), no sink, no line number, no binary check, and
+     it does not update `Cache.bytesSearched` or `progress` (a real one must: the give-up heuristic reads them). Against rg's whole run
+     of `-c ''` (28 to 31 ms) it stands at about 20 + 10 = 30 ms before any of that is added: **a floor near parity, not a result**.
+   - **Where it does not apply.** It covers a `Core` with a lazy DFA and no prefilter: of the bench, the line searches of
+     `one_every_line`, `ctl_short_lines` and `one_only_matching_dense`. A `Pre` strategy (`e`, `fn`, a literal) and a `Core` with a
+     prefilter never reach it. For `[A-Z]\w+` it gives 390 to 182 ns a line; for `\p{Greek}` it is slower than the port (15.5 against
+     9.1 µs a line) because its byte loop is on `Nat` with checked reads: a real one keeps `scanFwdFast` for the bytes.
+   - **The floors beside it**: a line located by `Memchr.memchr` alone 9 ns (7.6 to 7.8 ms the file, the `Option` included); `-c e` by
+     two `memchr`s a matching line 4.3 ms, 22 ns a line (the port's matcher entry for `e`: 90 to 97 ns with one `memchr`, 120 to 128
+     with `Lines.locate`; the whole path 420); a byte loop that counts the lines holding `e` and allocates nothing 8.0 to 9.5 ms.
+2. **Eight bytes a step, in Lean** (`swar/Swar.lean`, `run.txt`, `run2.txt`; the word composed from eight `uget`s, which clang loads as
+   one; the classic zero-byte test; a multiply to sum the lanes). The file's 797,435 terminators counted in 1.06 to 1.13 ms against
+   4.10 to 4.17 ms for `countFrom`'s loop. A C loop built `cc -O2` takes 1.52 ms, one libc `memchr` a line 3.97 ms. A branch-free byte
+   loop (`acc + (((b ^^^ t).toUSize - 1) >>> 63)`) gains nothing (292 ps a byte): clang does not vectorise either form. **The same step
+   scanning for any of two bytes (`q`, `Q`) runs at 81 ps a byte (1.28 ms the file) and for any of four (`U`, `L`, `B`, `S`) at 119 ps
+   (1.86 ms)**, against about 550 ps for the Rabin-Karp skip scan (`findSkipFrom`, 48% of `one_literal_casei`) and rg's 2 to 5 ms for
+   the whole of those searches. It finds candidates only: what verifying them costs (159,681 positions hold one of the four bytes)
+   was not measured.
 3. **Start-up is three constants** (`hello/`, `initalloc.txt`: allocations before `main`, sampled with gdb, by module initialiser):
    `RegexSyntax.Unicode` 30.0% (`SimpleCaseFolder.new`, a constant, forces the `caseFoldingSimple` thunk: the case-folding table is decoded
    on every run, `--version` included), `Ignore.Gitignore` 22.6% (`excludesFileRe` compiles a regex), `Dfa.Determinize` 12.4% (`alwaysMatch`
    and `neverMatch` build two dense DFAs). In Rust the first and third are functions and the second a lazy static. `LeangrepProofs` names
-   none of them. Not built: the gain is an estimate, 1.5 to 2 ms of the 3 ms (two thirds of the initialisers' work by allocation
-   share). With 2 ms off every case the geometric mean would be 2.98.
+   none of them. **Not built: the gain is an estimate**, 1.5 to 2 ms of the 3 ms (two thirds of the initialisers' work by allocation
+   share, which is not their share of time). It would not reach a search under `-i`: `Hir.Translate.caseFoldChar` reads
+   `SimpleCaseFolder.new` whenever the flag is set, and only then (read in the code). "2.98 on the geometric mean with 2 ms off every
+   case" is arithmetic on the table, not a measurement.
+
+**The ten cases above 5 times rg, and what each needs** (items below; "measured" means a prototype ran that case's path):
+
+| Case | Its path | Items | Evidence |
+|---|---|---|---|
+| `one_every_line` (`-c ''`), `ctl_short_lines` (`-c .`) | `Core`, lazy DFA, no prefilter; a line counted | 3a, 4 | entry measured (219 to 26 ns); round and sink extrapolated from the floors |
+| `one_count_dense` (`-c e`), `one_count_invert_dense` (`-c -v e`) | `Pre` (a byte); a line counted, or the lines between | 3b, 4 | floors only (22 ns a line by two `memchr`s); nothing of the port's `Pre` path prototyped |
+| `one_invert`, `out_invert_8m` (`-n -v zzzzqqqq`) | no match: the invert loop and `StandardSink` | 4 (invert), 6 | counts only (25.8 allocations a line); no prototype |
+| `one_count_matches_dense` (`--count-matches e`) | `Pre`; every match iterated | 5 | counts only (24 allocations a match) |
+| `one_only_matching_dense` (`-c -o '[A-Z]\w+'`) | `Core` no prefilter; line search, then forward and reverse lazy DFA for each match | 3a, 5 | line entry measured (390 to 182 ns a line); the match search not |
+| `one_dense_captures` (`-o -r '$1' '(f)n\b'`) | `Core` with a prefilter; captures on the PikeVM | 5, NP-1 | none new |
+| `ml_dense_4m` (`-U -c 'x\n'`) | multi-line, `Pre` (`memmem`); every match | 5 | none new |
+
+So the claim the prototypes support is narrow: **an allocation-free loop in Lean runs a line at rg's order of cost** (9 to 32 ns
+against rg's 33), shown for one engine path; that the other nine cases get there is an extrapolation from the same cause (36, 26 and 24
+allocations a line or match), not a measurement.
 
 **Candidates, by what stands in their way.**
 
 *Within the rules as they are (pure Lean; Phase 18 rule 1, a theorem for each rewrite):*
 
 1. **Lazy start-up constants.** The three above as thunks or functions (and a look at the next ones: `Core.Flags.Doc.Help`,
-   `Core.Flags.Parser.new`, the default file types). About 1.5 to 2 ms on every run, an estimate. Every case under 30 ms is below the
-   gate's floor (A-34), so the paired protocol cannot pass it on those: the gate needs a start-up reading of its own (Q-78).
+   `Core.Flags.Parser.new`, the default file types). About 1.5 to 2 ms on a case-sensitive run, an estimate (prototype 3's limits).
+   Every case under 30 ms is below the gate's floor (A-34), so the paired protocol cannot pass it on those: the gate needs a start-up
+   reading of its own (Q-78).
 2. **`Lines.countFrom` eight bytes a step.** Measured 4.17 to 1.06 ms a file; 5 to 6 ms of each `tree_*` search case (15%), 3 ms of each
    `-n` case on `one.txt`. Its theorem is equality with `countFrom`; the word step needs a lemma by byte lanes, since `bv_decide` is closed
    by lint (Phase 13 rule 8). That lemma is the cost. The alternative is ten lines of C (Q-75).
-3. **A read-only entry into the lazy DFA** for `searchHalf` (prototype 1). It answers when every transition it meets is in the cache and
-   hands over to the port's search otherwise. 150 of `one_every_line`'s 440 ms, more where the entry is a larger share
-   (`ctl_short_lines`). This is PR-22 items 1, 2 and 4 in one definition, and it leaves `Core.searchHalf`'s body alone. Its proof is Q-76.
+3. **An entry into the matcher that allocates nothing.** (a) **The lazy DFA read without a write** for `searchHalf` (prototype 1): it
+   answers when every transition it meets is in the cache and hands over to the port's search otherwise; about 150 of
+   `one_every_line`'s 440 ms. This is PR-22 items 1, 2 and 4 in one definition, and it leaves `Core.searchHalf`'s body alone. Its proof
+   is Q-76. (b) **The same for `Pre` and for a `Core` with a prefilter**, which most patterns of the bench are: `Pre.search`,
+   `Choice.find` and their `Option`s and `Span`s cost 90 to 120 ns a line for `e` against a floor of 22. Not prototyped.
 4. **The searcher's round without the monad's cells** for the common shape (no context, no `-m`, not `--passthru`): the loop's state as
-   arguments of a recursion, the matcher called on its cache, the sink called once a line. With item 3, `one_every_line` goes to about
-   25 to 40 ms (prototype 1 is the fused loop for `-c`; rg 28 to 31). Without item 3 it is at most 440 to 290. A control-flow equality
-   with `matchByLineFast` (rule 1: it may quantify over instances), as P18.3b's was, which gained 7% for the outer loop alone: the gain is
-   in doing the whole round, `findByLineFast` and `callMatcher` included. PR-25's batched scan is the same destination through the
-   `Matcher` `Api`; this item does not change the `Api`.
+   arguments of a recursion, the matcher called on its cache, the sink called once a line. With item 3a, an estimate for
+   `one_every_line` of 30 to 45 ms (the 30 is prototype 1's floor with start-up and the read; `locate`, the sink and the counters come on
+   top; rg 28 to 31). Without item 3 it is at most 440 to 290. A control-flow equality with `matchByLineFast` (rule 1: it may quantify
+   over instances), as P18.3b's was, which gained 7% for the outer loop alone: the gain is in doing the whole round, `findByLineFast`
+   and `callMatcher` included. PR-25's batched scan is the same destination through the `Matcher` `Api`; this item does not change the
+   `Api`.
 5. **The match iterator the same way** (`tryFindIterAt`, `findIterAtInContext`, the `Input` rebuilt for every match): 24 allocations a
    match to few. Targets `one_count_matches_dense`, `one_only_matching_dense`, `one_dense_captures`, `ml_dense_*`. Not prototyped; the
-   per-match searches need the whole match, so item 3's half search does not serve them (it serves their line search).
+   per-match searches need the whole match, so item 3a's half search does not serve them (it serves their line search).
 6. **The printing sinks** (PR-21 items 3 and 4, accepted, A-42): `StandardSink.matched` at 12 allocations a line, the JSON sink at 2.2
    times rg's instructions. Not prototyped here.
 7. **Regex compile** (PR-26), **the one-pass DFA and backtracker** (NP-1), **the contiguous NFA** (NP-4): unchanged by this session's
    numbers. Each moves two to four cases.
+8. **A word-at-a-time scan for the first bytes of a small needle set** (prototype 2; PR-23 item 2 proposes a second byte in the scan).
+   Seven cases are 2.5 to 6 times rg on the Rabin-Karp skip scan where rg runs Teddy: `one_literal_casei`, `one_alternate`,
+   `one_alternate_casei`, `tree_alternates`, `tree_alternates_casei`, `one_needles_dense`, `one_needles_long`. **Whether they can reach rg
+   without SIMD is not shown either way.** The candidate scan alone is in rg's range in Lean (81 to 119 ps a byte for two to four
+   bytes); the verification of its candidates, needle sets of more first bytes (`-i` on four alternates has eight) and long needles
+   (`one_needles_long`, where `verify` is 31% and `checkGroup` 19%) are not measured. A probe that runs the whole search on those seven
+   patterns is the next step, before any question about rule 9 for them.
 
 *Needing the user's decision first:*
 
-8. **Rule 9, "no new C and no SIMD".** Seven cases are bounded by it: `one_literal_casei`, `one_alternate`, `one_alternate_casei`,
-   `tree_alternates`, `tree_alternates_casei`, `one_needles_dense`, `one_needles_long` (2.5 to 6 times rg). Their time is the Rabin-Karp
-   skip scan where rg runs Teddy; no scalar scan was found or is known that reaches it. **While rule 9 stands these cases do not reach
-   rg.** With it lifted the way A-26 lifted it for `memchr` (the Lean body stays the definition and what the proofs see; C is what
-   compiled callers run; a suite compares the two) they can. The same decision covers a C line count (item 2's alternative) and a
-   `read(2)` in the shim.
-9. **System calls per file** (the shim, A-18): the reader on `read(2)` and not Lean's `FILE*` handle, and the per-entry `realPath` when
-   stdout is a file (PROGRESS.md "Walker stats"). An estimate: 2 to 3 ms of each tree case.
-10. **The dense DFA in `meta`** (NP-6, A-44: "it needs to be fast"). Item 3 takes the cost it was to remove (the entry) on the lazy path;
-    after item 3 a dense DFA has nothing left to gain on `one_every_line`. Recommend closing NP-6 if item 3 is built.
+9. **System calls per file** (the shim, A-18; rule 9 for the C): the reader on `read(2)` and not Lean's `FILE*` handle, and the per-entry
+   `realPath` when stdout is a file (PROGRESS.md "Walker stats"). An estimate: 2 to 3 ms of each tree case.
+10. **The dense DFA in `meta`** (NP-6, A-44: "it needs to be fast"). Item 3a takes the cost it was to remove (the entry) on the lazy
+    path; after item 3a a dense DFA has little left to gain on `one_every_line`. Recommend measuring NP-6 again only after item 3a.
 11. **The proof route that uses Phase 20** (Q-76, Q-77): see below.
 
 **The proven theorems: what they give and what they do not.**
 - A fast path proved **equal** to the code it replaces inherits the seventeen `primary-spec` theorems with no new statement: the
-  matcher still is the matcher `findCandidateLineWindow_spec` and `shortestMatchAt_spec` are about. Items 1, 2, 4, 5 and 6 are of this
-  kind and need nothing from Phase 20.
-- Item 3 has two routes. **Equality** with `findFwdImp` on the cache it finds, cache included: the read-only run takes the transitions
-  `fwdLoop` and `fwdAfter` would take, so the statement is true, and the induction is over their mutual recursion in `LazyM` (PR-22 item 2
-  called that the hard part; Phase 20's `FwdInv`, `FwdMid` and the loop lemmas of P20.17 now exist for it). **Specification**: prove the
-  read-only run against what `DFA.trySearchFwd_spec` states, under `Cache.Ok`. That is shorter, and it is where Phase 20 pays, but tier A
-  fixes the leftmost start and *an* end, not *the* end (NP-7), so the offset could differ from the port's and "same output" would rest
-  on one new lemma about the searcher: for a matcher with a line terminator, the line `Lines.locate` gives depends only on the start.
-  That lemma is tier B's "searcher and locality" in small. Recommend equality; ask (Q-76).
+  matcher still is the matcher `findCandidateLineWindow_spec` and `shortestMatchAt_spec` are about. Items 1, 2, 4, 5, 6 and 8 are of
+  this kind and need nothing from Phase 20.
+- Item 3a has two routes. **Equality** with `findFwdImp` on the cache it finds: the read-only run is meant to take the transitions
+  `fwdLoop` and `fwdAfter` take, and on the four patterns compared it returned the port's offset on every decided call (1,650,292 calls,
+  0 differ: prototype 1). That is a run-first check of the result, on unanchored window searches without a prefilter; it is not a
+  check of the cache (the port writes `bytesSearched` and `progress`, the prototype does not), so the statement to prove is about the
+  result with the cache's counters brought to the same values, and it is not written yet. The induction is over the mutual recursion
+  of `fwdLoop` and `fwdAfter` in `LazyM` (PR-22 item 2 called that the hard part; Phase 20's `FwdInv`, `FwdMid` and the loop lemmas of
+  P20.17 now exist for it). **Specification**: prove the read-only run against what `DFA.trySearchFwd_spec` states, under `Cache.Ok`.
+  That is shorter, and it is where Phase 20 pays, but tier A fixes the leftmost start and *an* end, not *the* end (NP-7), so the
+  offset could differ from the port's and "same output" would rest on one new lemma about the searcher: for a matcher with a line
+  terminator, the line `Lines.locate` gives depends only on the start. That lemma is tier B's "searcher and locality" in small.
+  Recommend equality; ask (Q-76).
 - `findCandidateLineWindow_spec` holds for **any** cache `c` with `m.CacheOf c`, not only for the cache the per-line loop would have
   left. PR-25's obligation (c), "the cache at the stop" equal to the per-line loop's, could therefore be weakened to "a cache that
   satisfies `CacheOf`" **for line selection**, with the same lemma as above. It changes an accepted proposal: Q-77.
@@ -5650,8 +5692,7 @@ which 3 are start-up).
   NP-7), or anything about the searcher and the sinks, where two thirds of the per-line cost is.
 
 **What reaching rg would take, in order of gain for the work** (the session's recommendation, nothing binding): items 1 and 2 (small,
-every case); items 3 and 4 together (the ten cases above 5 times rg in session 255's list are this cost); item 5; item 6; then the
-decision on rule 9, without which seven cases stay where they are. After items 1 to 6, with the per-line and per-match costs at
-prototype 1's level, the cases left above 2 times rg would be the seven of rule 9, regex compile, `one_unicode_boundary`, the word
-lists and the tree walk. **"At least rg on every case" is not reachable inside the present rules**; "at least rg on the cases whose
-cost is the line and the match" is, by the prototypes' numbers.
+every case); items 3 and 4 as one step (neither reaches rg alone; `one_every_line` and `ctl_short_lines` are the cases with a measured
+entry, so they are the step's first targets); item 5; item 6; item 8's probe. **Whether "at least rg" holds on every case is not
+known**: it is supported by measurement for the cost of a line on one engine path, by counts for the other cases above 5 times rg, and
+open for the seven cases of item 8, regex compile, `one_unicode_boundary`, the word lists and the tree walk.
