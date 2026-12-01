@@ -965,3 +965,527 @@ theorem Hybrid.Regex.trySearch_forward (hy : Hybrid.Regex) (input : Input) (rc :
 #print axioms Hybrid.Regex.trySearch_forward
 
 end Leangrep.RegexAutomata.Meta
+
+namespace Leangrep.RegexAutomata.Meta
+open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkips)
+
+/-! ### P20.19e: `Core.spec`
+
+`Core`'s four searches, from the two engines it holds. The PikeVM's cache invariant is `PikeVM.Cache.Wf` itself (not
+the `∃ Inv` of `PikeVM.search_spec`, which says nothing of `isMatch`, and `Core`'s `isMatchNofail` runs it):
+`Core.pike_parts` repeats that theorem's proof with `Cache.Wf`, adding `isMatch`'s keeping it. The lazy DFA's is the
+`∃ Inv` of `DFA.trySearchFwd_spec` (`Core.dfa_parts`). `Core.Parts` bundles what the two give in the HIRs' terms;
+`Core.CInv` is the invariant on `Core`'s cache; every call of the lazy DFA in `Core` is on the caller's input, which is
+unanchored (the anchored copy of `searchSlots` goes to the PikeVM only). -/
+
+section
+set_option linter.unusedSimpArgs false
+
+
+/-- `Core`'s prefilter never returns a start before the span's. -/
+theorem CorePre.mono (htw : TwoWayAgrees) {info : RegexInfo} {hirs : Array Hir} {pre : Option Util.Prefilter}
+    (h : CorePre info hirs pre) :
+    ∀ p, pre = some p → ∀ (hay : ByteArray) (span sp : Span), hay.size < USize.size →
+      p.find hay span = some sp → span.start ≤ sp.start := by
+  intro p hp hay span sp hsz hf
+  obtain ⟨lits, c, -, hc, hpc⟩ := h.2 p hp
+  have hfc : p.find hay span = c.find hay span := by simp [Util.Prefilter.find, hpc]
+  rw [hfc] at hf
+  exact Util.Choice.find_start_ge _ _ c hc hay span sp hsz (htw.hTW _ _ c hc) hf
+
+/-- `Core`'s prefilter skips only where no match starts. -/
+theorem CorePre.skips (htw : TwoWayAgrees) {info : RegexInfo} {hirs : Array Hir} {pre : Option Util.Prefilter}
+    (hwf : ∀ h ∈ hirs.toList, h.WF) (h : CorePre info hirs pre) (hk : info.config.matchKind = .leftmostFirst)
+    (lm : LookMatcher) (input : Input) (hin : input.Valid) (Starts : Nat → Prop)
+    (hS : ∀ p, Starts p → ∃ pid e, InputMatch lm hirs input pid p e) :
+    ∀ p, pre = some p → PrefilterSkips p input Starts := by
+  intro p hp
+  obtain ⟨lits, c, hl, hc, hpc⟩ := h.2 p hp
+  rw [hk] at hl hc
+  have hpf : Util.Prefilter.new .leftmostFirst (Util.Prefilter.needles lits) =
+      some (Util.Prefilter.fromChoice c ((Util.Prefilter.needles lits).foldl (fun m n => max m n.size) 0)) := by
+    simp [Util.Prefilter.new, hc]
+  have := prefixPrefilter_skips htw hirs hwf lits hl _ hpf lm input hin Starts hS
+  simpa [PrefilterSkips, Util.Prefilter.find, Util.Prefilter.fromChoice, hpc] using this
+
+/-- The NFA's and the HIRs' matches exist together. -/
+theorem NFA.exists_inputMatch_meta (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (nfa : NFA)
+    (hcomp : comp.compile hirs = .ok nfa) (hrevc : comp.config.getReverse = false)
+    (hpre : comp.config.getUnanchoredPrefix = true) (input : Input) (hno : input.anchored = .no) :
+    (∃ pid s e, nfa.InputMatch input pid s e) ↔ ∃ pid s e, InputMatch nfa.lookMatcher hirs input pid s e := by
+  have hle := compile_pats_le comp hirs nfa hcomp
+  have hiff := fun pid s e => NFA.inputMatch_iff comp hirs hwf nfa hcomp hrevc hpre input hno pid s e
+  constructor
+  · rintro ⟨pid, s, e, h⟩
+    exact ⟨_, s, e, (hiff pid s e).1 h⟩
+  · rintro ⟨pid, s, e, hm⟩
+    obtain ⟨hp, -⟩ := id hm
+    refine ⟨PatternID.newUnchecked pid, s, e, ?_⟩
+    rw [hiff, patternID_asUsize_newUnchecked (by omega)]
+    exact hm
+
+/-- The facts about the NFA of a `Core` that both engines use. -/
+theorem Core.nfa_facts (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF)
+    (hutf8 : cfg.utf8Empty = false) (core : Core)
+    (hcore : Core.new (RegexInfo.new cfg hirs) core.pre hirs = .ok core) :
+    ∃ comp : Compiler, comp.compile hirs = .ok core.nfa ∧ comp.config.getReverse = false ∧
+      comp.config.getUnanchoredPrefix = true ∧ core.nfa.WF ∧ core.nfa.StartsAnchored ∧ core.nfa.utf8 = false ∧
+      core.nfa.lookMatcher = ({} : LookMatcher).setLineTerminator cfg.lineTerminator ∧
+      core.nfa.states.size ≤ StateID.LIMIT := by
+  obtain ⟨-, -, comp, hcomp, hrevc, hupf, hutfc, hlmc, -, -⟩ := Core.new_facts _ _ _ _ hcore
+  obtain ⟨hwfN, -, hLM, hutfN, -, -, -, hsa⟩ := Compiler.compile_spec comp hirs hwf core.nfa hcomp hrevc hupf
+  refine ⟨comp, hcomp, hrevc, hupf, hwfN, hsa, ?_, hLM.trans hlmc, Hybrid.compile_size comp hirs hwf hrevc core.nfa hcomp⟩
+  rw [hutfN, hutfc]
+  exact hutf8
+
+/-- `Core`'s prefilter skips only where no match of its NFA starts. -/
+theorem Core.pre_skips (htw : TwoWayAgrees) (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF)
+    (hutf8 : cfg.utf8Empty = false) (hkind : cfg.matchKind = .leftmostFirst) (core : Core)
+    (hcore : Core.new (RegexInfo.new cfg hirs) core.pre hirs = .ok core)
+    (hpre : CorePre (RegexInfo.new cfg hirs) hirs core.pre) (input : Input) (hv : input.Valid)
+    (hno : input.anchored = .no) :
+    ∀ p, core.pre = some p → PrefilterSkips p input (core.nfa.Starts input) := by
+  obtain ⟨comp, hcomp, hrevc, hupf, hwfN, hsa, hutfN, hLM, hsz⟩ := Core.nfa_facts cfg hirs hwf hutf8 core hcore
+  intro p hpp
+  refine CorePre.skips htw hwf hpre hkind (({} : LookMatcher).setLineTerminator cfg.lineTerminator) input hv _ ?_ p hpp
+  intro q ⟨pid, e, hm⟩
+  exact ⟨pid.asUsize, e, by
+    have := (NFA.inputMatch_iff comp hirs hwf core.nfa hcomp hrevc hupf input hno pid q e).1 hm
+    rwa [hLM] at this⟩
+
+/-- The PikeVM of a `Core`, in the HIRs' terms: `PikeVM.search_spec`'s proof with the invariant `Cache.Wf` itself, which
+`isMatch` also keeps. -/
+theorem Core.pike_parts (htw : TwoWayAgrees) (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF)
+    (hutf8 : cfg.utf8Empty = false) (hkind : cfg.matchKind = .leftmostFirst) (core : Core)
+    (hcore : Core.new (RegexInfo.new cfg hirs) core.pre hirs = .ok core)
+    (hpre : CorePre (RegexInfo.new cfg hirs) hirs core.pre) :
+    PikeVM.Cache.Wf core.pikevm.nfa core.pikevm.createCache ∧
+    (∀ input slots c, PikeVM.Cache.Wf core.pikevm.nfa c → input.haystack.size < USize.size →
+      PikeVM.Cache.Wf core.pikevm.nfa ((core.pikevm.searchSlots input slots).run c).2) ∧
+    (∀ input c, PikeVM.Cache.Wf core.pikevm.nfa c → input.haystack.size < USize.size →
+      PikeVM.Cache.Wf core.pikevm.nfa ((core.pikevm.searchHalf input).run c).2) ∧
+    (∀ input c, PikeVM.Cache.Wf core.pikevm.nfa c → input.haystack.size < USize.size →
+      PikeVM.Cache.Wf core.pikevm.nfa ((core.pikevm.isMatch input).run c).2) ∧
+    (∀ input c, PikeVM.Cache.Wf core.pikevm.nfa c → input.Valid → input.anchored = .no → input.earliest = false →
+      HalfSpec (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input ((core.pikevm.searchHalf input).run c).1) ∧
+    (∀ input c, PikeVM.Cache.Wf core.pikevm.nfa c → input.Valid → input.anchored = .no →
+      (((core.pikevm.isMatch input).run c).1 = true ↔
+        ∃ pid s e, InputMatch (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e)) := by
+  obtain ⟨comp, hcomp, hrevc, hupf, hwfN, hsa, hutfN, hLM, hsz⟩ := Core.nfa_facts cfg hirs hwf hutf8 core hcore
+  obtain ⟨-, -, -, -, -, -, -, -, hpb, -⟩ := Core.new_facts _ _ _ _ hcore
+  obtain ⟨hn, hk, hp⟩ := PikeVM.buildFromNfa_facts _ _ _ hpb
+  have hkind' : core.pikevm.config.getMatchKind = .leftmostFirst := by rw [hk]; exact hkind
+  have hmono : ∀ p, core.pikevm.config.getPrefilter = some p → ∀ (hay : ByteArray) (span sp : Span),
+      hay.size < USize.size → p.find hay span = some sp → span.start ≤ sp.start := by
+    intro p hpp
+    rw [hp] at hpp
+    exact CorePre.mono htw hpre p hpp
+  have hskip : ∀ (input : Input), input.Valid → input.anchored = .no →
+      ∀ p, core.pikevm.config.getPrefilter = some p → PrefilterSkips p input (core.pikevm.nfa.Starts input) := by
+    intro input hv hno p hpp
+    rw [hp] at hpp
+    rw [hn]
+    exact Core.pre_skips htw cfg hirs hwf hutf8 hkind core hcore hpre input hv hno p hpp
+  have hsz' : core.pikevm.nfa.states.size ≤ StateID.LIMIT := by rw [hn]; exact hsz
+  have hwf' : core.pikevm.nfa.WF := by rw [hn]; exact hwfN
+  have hsa' : core.pikevm.nfa.StartsAnchored := by rw [hn]; exact hsa
+  have hu' : core.pikevm.nfa.utf8 = false := by rw [hn]; exact hutfN
+  refine ⟨PikeVM.createCache_wf core.pikevm hsz', ?_, ?_, ?_, ?_, ?_⟩
+  · intro input slots c hc hsize
+    rw [PikeVM.searchSlots_eq core.pikevm input slots c hu']
+    exact PikeVM.searchImp_inv_inp core.pikevm input slots c hwf' hsz' hkind'
+      (fun p hpp span sp hf => hmono p hpp _ _ _ hsize hf) hc
+  · intro input c hc hsize
+    rw [PikeVM.searchHalf_eq core.pikevm input c hu']
+    exact PikeVM.searchImp_inv_inp core.pikevm input #[] c hwf' hsz' hkind'
+      (fun p hpp span sp hf => hmono p hpp _ _ _ hsize hf) hc
+  · intro input c hc hsize
+    rw [PikeVM.isMatch_eq core.pikevm input c hu']
+    exact PikeVM.searchImp_inv_inp core.pikevm (input.setEarliest true) #[] c hwf' hsz' hkind'
+      (fun p hpp span sp hf => hmono p hpp _ _ _ hsize hf) hc
+  · intro input c hc hv hno hearl
+    rw [PikeVM.searchHalf_eq core.pikevm input c hu']
+    have := (PikeVM.searchImp_half core.pikevm input c hwf' hsz' hsa' hkind' hv hno hc (hskip input hv hno)).1 hearl
+    rw [hn] at this
+    have := NFA.halfSpec_meta comp hirs hwf core.nfa hcomp hrevc hupf input hno _ this
+    rwa [hLM] at this
+  · intro input c hc hv hno
+    rw [PikeVM.isMatch_eq core.pikevm input c hu']
+    have := (PikeVM.searchImp_half core.pikevm (input.setEarliest true) c hwf' hsz' hsa' hkind'
+      ⟨hv.end_le, hv.hs_le, hv.size_lt⟩ hno hc (hskip input hv hno)).2 rfl
+    rw [hn] at this
+    refine this.trans ((NFA.exists_inputMatch_meta comp hirs hwf core.nfa hcomp hrevc hupf input hno).trans ?_)
+    rw [hLM]
+
+/-- The forward lazy DFA of a `Core`, in the HIRs' terms (`DFA.trySearchFwd_spec`). -/
+theorem Core.dfa_parts (htw : TwoWayAgrees) (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF)
+    (hutf8 : cfg.utf8Empty = false) (hkind : cfg.matchKind = .leftmostFirst) (core : Core)
+    (hcore : Core.new (RegexInfo.new cfg hirs) core.pre hirs = .ok core)
+    (hpre : CorePre (RegexInfo.new cfg hirs) hirs core.pre) (hy : Hybrid.Regex) (hh : core.hybrid = some hy) :
+    ∃ DInv : Hybrid.Cache → Prop, DInv (Hybrid.Cache.new hy.forward) ∧
+      (∀ input fc, DInv fc → input.anchored = .no → DInv ((hy.forward.trySearchFwd input).run fc).2) ∧
+      (∀ input fc, DInv fc → input.anchored = .no → input.Valid → ∀ m, ((hy.forward.trySearchFwd input).run fc).1 = .ok m →
+        (input.earliest = false →
+          HalfSpec (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input m) ∧
+        (m.isSome = true ↔
+          ∃ pid s e, InputMatch (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e)) := by
+  obtain ⟨comp, hcomp, hrevc, hupf, hwfN, hsa, hutfN, hLM, hsz⟩ := Core.nfa_facts cfg hirs hwf hutf8 core hcore
+  obtain ⟨-, -, -, -, -, -, -, -, -, hhy⟩ := Core.new_facts _ _ _ _ hcore
+  obtain ⟨nr, hnr⟩ := hhy hy hh
+  obtain ⟨cfgH, hbuild, hmk, hpf⟩ := hybridEngineNew_forward _ _ _ _ _ hnr
+  have hkindH : cfgH.getMatchKind = .leftmostFirst := hmk.trans hkind
+  have hapre : core.nfa.startAnchored = core.nfa.startUnanchored → cfgH.getPrefilter = none := by
+    intro heq
+    have hall := compile_starts_eq comp hirs hwf core.nfa hcomp hrevc hupf heq
+    rw [hpf]
+    by_cases hne : hirs = #[]
+    · exact hpre.1 (Or.inr hne)
+    · exact hpre.1 (Or.inl (RegexInfo.isAlwaysAnchoredStart_of cfg hirs hne hall))
+  obtain ⟨DInv, d0, hD⟩ := Hybrid.DFA.trySearchFwd_spec comp hirs cfgH core.nfa hy.forward hcomp hwf hrevc hbuild hwfN hsa
+    hapre hutfN (compile_reverse comp hirs hwf hrevc core.nfa hcomp) hkindH
+    (compile_hun comp hirs hwf core.nfa hcomp hrevc hupf)
+  refine ⟨DInv, d0, fun input fc h hno => (hD input fc h hno).1, ?_⟩
+  intro input fc h hno hv m hm
+  have hsk : ∀ pre, cfgH.getPrefilter = some pre → PrefilterSkips pre input (core.nfa.Starts input) := by
+    intro p hp
+    rw [hpf] at hp
+    exact Core.pre_skips htw cfg hirs hwf hutf8 hkind core hcore hpre input hv hno p hp
+  obtain ⟨h1, h2⟩ := (hD input fc h hno).2 hv hsk m hm
+  refine ⟨fun he => ?_, ?_⟩
+  · have := NFA.halfSpec_meta comp hirs hwf core.nfa hcomp hrevc hupf input hno m (h1 he)
+    rwa [hLM] at this
+  · refine h2.trans ((NFA.exists_inputMatch_meta comp hirs hwf core.nfa hcomp hrevc hupf input hno).trans ?_)
+    rw [hLM]
+
+theorem Core.searchHalfNofail_run (core : Core) (input : Input) (c : Cache) :
+    ((core.searchHalfNofail input).run c) =
+      (((core.pikevm.searchHalf input).run c.pikevm).1,
+       { c with pikevm := ((core.pikevm.searchHalf input).run c.pikevm).2, nofail := c.nofail + 1 }) := by
+  simp only [Core.searchHalfNofail, StateT.run, modifyGet, MonadStateOf.modifyGet, StateT.modifyGet, modify, bind, StateT.bind, pure, StateT.pure, get]
+  generalize core.pikevm.searchHalf input c.pikevm = p
+  obtain ⟨r, pc⟩ := p
+  rfl
+
+theorem Core.isMatchNofail_run (core : Core) (input : Input) (c : Cache) :
+    ((core.isMatchNofail input).run c) =
+      (((core.pikevm.isMatch input).run c.pikevm).1,
+       { c with pikevm := ((core.pikevm.isMatch input).run c.pikevm).2, nofail := c.nofail + 1 }) := by
+  simp only [Core.isMatchNofail, StateT.run, modifyGet, MonadStateOf.modifyGet, StateT.modifyGet, modify, bind, StateT.bind, pure, StateT.pure, get]
+  generalize core.pikevm.isMatch input c.pikevm = p
+  obtain ⟨r, pc⟩ := p
+  rfl
+
+theorem Core.searchSlotsNofail_run (core : Core) (input : Input) (slots : Array (Option Nat)) (c : Cache) :
+    ((core.searchSlotsNofail input slots).run c) =
+      (((core.pikevm.searchSlots input slots).run c.pikevm).1,
+       { c with pikevm := ((core.pikevm.searchSlots input slots).run c.pikevm).2, nofail := c.nofail + 1 }) := by
+  simp only [Core.searchSlotsNofail, StateT.run, modifyGet, MonadStateOf.modifyGet, StateT.modifyGet, modify, bind, StateT.bind, pure, StateT.pure, get]
+  generalize core.pikevm.searchSlots input slots c.pikevm = p
+  obtain ⟨r, pc⟩ := p
+  rfl
+
+theorem Core.searchNofail_run (core : Core) (input : Input) (c : Cache) :
+    ∃ cap nf, ((core.searchNofail input).run c).2 =
+       { c with pikevm := ((core.pikevm.searchSlots input c.capmatches.slots).run c.pikevm).2, capmatches := cap, nofail := nf } := by
+  simp only [Core.searchNofail, StateT.run, modifyGet, MonadStateOf.modifyGet, StateT.modifyGet, modify, bind, StateT.bind, pure, StateT.pure, get]
+  generalize core.pikevm.searchSlots input c.capmatches.slots c.pikevm = p
+  obtain ⟨⟨pid, sl⟩, pc⟩ := p
+  exact ⟨_, _, rfl⟩
+
+theorem Core.withHybrid_run {α : Type} (act : Hybrid.Regex.M MatchError α) (c : Cache) (hc : Hybrid.Regex.Cache)
+    (h : c.hybrid = some hc) :
+    ((Core.withHybrid act).run c) =
+      ((Hybrid.Regex.M.runOn act hc).1.mapError RetryFailError.ofMatchError,
+       { c with hybrid := some (Hybrid.Regex.M.runOn act hc).2 }) := by
+  simp only [Core.withHybrid, StateT.run, modifyGet, MonadStateOf.modifyGet, StateT.modifyGet, modify, bind, StateT.bind, pure, StateT.pure, get, h]
+
+theorem Hybrid.Regex.onForward_runOn {α : Type} (act : Hybrid.LazyM MatchError α) (hc : Hybrid.Regex.Cache) :
+    Hybrid.Regex.M.runOn (Hybrid.Regex.onForward act) hc =
+      ((act.runOn hc.forward).1, { hc with forward := (act.runOn hc.forward).2 }) := by
+  simp only [Hybrid.Regex.M.runOn, Hybrid.Regex.onForward, ExceptT.run, ExceptT.mk, StateT.run, modifyGet, MonadStateOf.modifyGet, StateT.modifyGet, bind, StateT.bind, pure, StateT.pure]
+
+theorem Core.searchHalf_run_some (core : Core) (hy : Hybrid.Regex) (hh : core.hybrid = some hy) (input : Input)
+    (c : Cache) (hcache : Hybrid.Regex.Cache) (hc : c.hybrid = some hcache) :
+    (core.searchHalf input).run c =
+      match (hy.forward.trySearchFwd input).runOn hcache.forward with
+      | (.ok m, f) => (m, { c with hybrid := some { hcache with forward := f } })
+      | (.error _, f) => (core.searchHalfNofail input).run { c with hybrid := some { hcache with forward := f } } := by
+  simp only [Core.searchHalf, hh, StateT.run, bind, StateT.bind, pure, StateT.pure]
+  have hw := Core.withHybrid_run (Hybrid.Regex.onForward (hy.forward.trySearchFwd input)) c hcache hc
+  simp only [StateT.run] at hw
+  rw [hw, Hybrid.Regex.onForward_runOn]
+  generalize (hy.forward.trySearchFwd input).runOn hcache.forward = p
+  obtain ⟨r, f⟩ := p
+  cases r <;> rfl
+
+
+theorem Core.isMatch_run_some (core : Core) (hy : Hybrid.Regex) (hh : core.hybrid = some hy) (input : Input)
+    (c : Cache) (hcache : Hybrid.Regex.Cache) (hc : c.hybrid = some hcache) :
+    (core.isMatch input).run c =
+      match (hy.forward.trySearchFwd input).runOn hcache.forward with
+      | (.ok m, f) => (m.isSome, { c with hybrid := some { hcache with forward := f } })
+      | (.error _, f) => (core.isMatchNofail input).run { c with hybrid := some { hcache with forward := f } } := by
+  simp only [Core.isMatch, hh, StateT.run, bind, StateT.bind, pure, StateT.pure]
+  have hw := Core.withHybrid_run (Hybrid.Regex.onForward (hy.forward.trySearchFwd input)) c hcache hc
+  simp only [StateT.run] at hw
+  rw [hw, Hybrid.Regex.onForward_runOn]
+  generalize (hy.forward.trySearchFwd input).runOn hcache.forward = p
+  obtain ⟨r, f⟩ := p
+  cases r <;> rfl
+
+theorem Core.search_run_some (core : Core) (hy : Hybrid.Regex) (hh : core.hybrid = some hy) (input : Input)
+    (c : Cache) (hcache : Hybrid.Regex.Cache) (hc : c.hybrid = some hcache) :
+    (core.search input).run c =
+      match Hybrid.Regex.M.runOn (hy.trySearch input) hcache with
+      | (.ok m, rc) => (m, { c with hybrid := some rc })
+      | (.error _, rc) => (core.searchNofail input).run { c with hybrid := some rc } := by
+  simp only [Core.search, hh, StateT.run, bind, StateT.bind, pure, StateT.pure]
+  have hw := Core.withHybrid_run (hy.trySearch input) c hcache hc
+  simp only [StateT.run] at hw
+  rw [hw]
+  generalize Hybrid.Regex.M.runOn (hy.trySearch input) hcache = p
+  obtain ⟨r, f⟩ := p
+  cases r <;> rfl
+
+theorem Core.trySearchMayfail_run_some (core : Core) (hy : Hybrid.Regex) (hh : core.hybrid = some hy) (input : Input)
+    (c : Cache) (hcache : Hybrid.Regex.Cache) (hc : c.hybrid = some hcache) :
+    (core.trySearchMayfail input).run c =
+      (some (Except.mapError RetryFailError.ofMatchError (Hybrid.Regex.M.runOn (hy.trySearch input) hcache).1),
+       { c with hybrid := some (Hybrid.Regex.M.runOn (hy.trySearch input) hcache).2 }) := by
+  simp only [Core.trySearchMayfail, hh, StateT.run, bind, StateT.bind, pure, StateT.pure]
+  have hw := Core.withHybrid_run (hy.trySearch input) c hcache hc
+  simp only [StateT.run] at hw
+  rw [hw]
+
+/-- What `Core.spec` needs of a `Core`'s two engines, in the HIRs' terms: a PikeVM cache invariant `PInv` and, when
+there is a lazy DFA, a forward cache invariant `DInv`. -/
+structure Core.Parts (core : Core) (lm : LookMatcher) (hirs : Array Hir) (PInv : PikeVM.Cache → Prop)
+    (DInv : Hybrid.Cache → Prop) : Prop where
+  p0 : PInv core.pikevm.createCache
+  pslots : ∀ input slots c, PInv c → input.haystack.size < USize.size →
+    PInv ((core.pikevm.searchSlots input slots).run c).2
+  phalf : ∀ input c, PInv c → input.haystack.size < USize.size → PInv ((core.pikevm.searchHalf input).run c).2
+  pkeep : ∀ input c, PInv c → input.haystack.size < USize.size → PInv ((core.pikevm.isMatch input).run c).2
+  pspec : ∀ input c, PInv c → input.Valid → input.anchored = .no → input.earliest = false →
+    HalfSpec lm hirs input ((core.pikevm.searchHalf input).run c).1
+  pmatch : ∀ input c, PInv c → input.Valid → input.anchored = .no →
+    (((core.pikevm.isMatch input).run c).1 = true ↔ ∃ pid s e, InputMatch lm hirs input pid s e)
+  d0 : ∀ hy, core.hybrid = some hy → DInv (Hybrid.Cache.new hy.forward)
+  dkeep : ∀ hy, core.hybrid = some hy → ∀ input fc, DInv fc → input.anchored = .no →
+    DInv ((hy.forward.trySearchFwd input).run fc).2
+  dspec : ∀ hy, core.hybrid = some hy → ∀ input fc, DInv fc → input.anchored = .no → input.Valid →
+    ∀ m, ((hy.forward.trySearchFwd input).run fc).1 = .ok m →
+      (input.earliest = false → HalfSpec lm hirs input m) ∧
+      (m.isSome = true ↔ ∃ pid s e, InputMatch lm hirs input pid s e)
+
+/-- `Core.spec`'s invariant on a cache: the PikeVM's, and the lazy DFA's forward cache's, when there is a lazy DFA. -/
+def Core.CInv (core : Core) (PInv : PikeVM.Cache → Prop) (DInv : Hybrid.Cache → Prop) (c : Cache) : Prop :=
+  PInv c.pikevm ∧ ∀ hy, core.hybrid = some hy → ∃ hc, c.hybrid = some hc ∧ DInv hc.forward
+
+theorem Core.CInv.create {core : Core} {lm : LookMatcher} {hirs : Array Hir} {PInv : PikeVM.Cache → Prop}
+    {DInv : Hybrid.Cache → Prop} (hp : Core.Parts core lm hirs PInv DInv) : Core.CInv core PInv DInv core.createCache := by
+  refine ⟨hp.p0, fun hy hh => ⟨Hybrid.Regex.Cache.new hy, ?_, hp.d0 hy hh⟩⟩
+  simp [Core.createCache, hh, Hybrid.Regex.createCache]
+
+theorem Core.CInv.searchHalf {core : Core} {lm : LookMatcher} {hirs : Array Hir} {PInv : PikeVM.Cache → Prop}
+    {DInv : Hybrid.Cache → Prop} (hp : Core.Parts core lm hirs PInv DInv) (input : Input) (c : Cache)
+    (hc : Core.CInv core PInv DInv c) (hsz : input.haystack.size < USize.size) (hno : input.anchored = .no) :
+    Core.CInv core PInv DInv ((core.searchHalf input).run c).2 ∧
+      (input.Valid → input.earliest = false → HalfSpec lm hirs input ((core.searchHalf input).run c).1) := by
+  rcases hh : core.hybrid with _ | hy
+  · have : core.searchHalf input = core.searchHalfNofail input := by simp [Core.searchHalf, hh]
+    rw [this, Core.searchHalfNofail_run]
+    exact ⟨⟨hp.phalf _ _ hc.1 hsz, hc.2⟩, fun hv he => hp.pspec input c.pikevm hc.1 hv hno he⟩
+  · obtain ⟨hcache, hcc, hD⟩ := hc.2 hy hh
+    rw [Core.searchHalf_run_some core hy hh input c hcache hcc]
+    rcases hr : (hy.forward.trySearchFwd input).runOn hcache.forward with ⟨res, f⟩
+    have hd : DInv f := by
+      have := hp.dkeep hy hh input hcache.forward hD hno
+      have e : ((hy.forward.trySearchFwd input).run hcache.forward) = (hy.forward.trySearchFwd input).runOn hcache.forward := rfl
+      rw [e, hr] at this
+      exact this
+    have hcache' : ∀ hy', core.hybrid = some hy' → ∃ hc', (some { hcache with forward := f } : Option Hybrid.Regex.Cache) = some hc' ∧ DInv hc'.forward := by
+      intro hy' hh'
+      rw [hh] at hh'
+      cases hh'
+      exact ⟨_, rfl, hd⟩
+    cases res with
+    | ok m =>
+      refine ⟨⟨hc.1, hcache'⟩, fun hv he => ?_⟩
+      have hm : ((hy.forward.trySearchFwd input).run hcache.forward).1 = .ok m := by
+        have e : ((hy.forward.trySearchFwd input).run hcache.forward) = (hy.forward.trySearchFwd input).runOn hcache.forward := rfl
+        rw [e, hr]
+      exact ((hp.dspec hy hh input hcache.forward hD hno hv m hm).1 he)
+    | error e =>
+      simp only [Core.searchHalfNofail_run]
+      exact ⟨⟨hp.phalf _ _ hc.1 hsz, hcache'⟩, fun hv he => hp.pspec input c.pikevm hc.1 hv hno he⟩
+
+theorem Core.CInv.isMatch {core : Core} {lm : LookMatcher} {hirs : Array Hir} {PInv : PikeVM.Cache → Prop}
+    {DInv : Hybrid.Cache → Prop} (hp : Core.Parts core lm hirs PInv DInv) (input : Input) (c : Cache)
+    (hc : Core.CInv core PInv DInv c) (hsz : input.haystack.size < USize.size) (hno : input.anchored = .no) :
+    Core.CInv core PInv DInv ((core.isMatch input).run c).2 ∧
+      (input.Valid → (((core.isMatch input).run c).1 = true ↔ ∃ pid s e, InputMatch lm hirs input pid s e)) := by
+  rcases hh : core.hybrid with _ | hy
+  · have : core.isMatch input = core.isMatchNofail input := by simp [Core.isMatch, hh]
+    rw [this, Core.isMatchNofail_run]
+    exact ⟨⟨hp.pkeep _ _ hc.1 hsz, hc.2⟩, fun hv => hp.pmatch input c.pikevm hc.1 hv hno⟩
+  · obtain ⟨hcache, hcc, hD⟩ := hc.2 hy hh
+    rw [Core.isMatch_run_some core hy hh input c hcache hcc]
+    rcases hr : (hy.forward.trySearchFwd input).runOn hcache.forward with ⟨res, f⟩
+    have hd : DInv f := by
+      have := hp.dkeep hy hh input hcache.forward hD hno
+      have e : ((hy.forward.trySearchFwd input).run hcache.forward) = (hy.forward.trySearchFwd input).runOn hcache.forward := rfl
+      rw [e, hr] at this
+      exact this
+    have hcache' : ∀ hy', core.hybrid = some hy' → ∃ hc', (some { hcache with forward := f } : Option Hybrid.Regex.Cache) = some hc' ∧ DInv hc'.forward := by
+      intro hy' hh'
+      rw [hh] at hh'
+      cases hh'
+      exact ⟨_, rfl, hd⟩
+    cases res with
+    | ok m =>
+      refine ⟨⟨hc.1, hcache'⟩, fun hv => ?_⟩
+      have hm : ((hy.forward.trySearchFwd input).run hcache.forward).1 = .ok m := by
+        have e : ((hy.forward.trySearchFwd input).run hcache.forward) = (hy.forward.trySearchFwd input).runOn hcache.forward := rfl
+        rw [e, hr]
+      exact ((hp.dspec hy hh input hcache.forward hD hno hv m hm).2)
+    | error e =>
+      simp only [Core.isMatchNofail_run]
+      exact ⟨⟨hp.pkeep _ _ hc.1 hsz, hcache'⟩, fun hv => hp.pmatch input c.pikevm hc.1 hv hno⟩
+
+theorem Core.CInv.searchNofail {core : Core} {lm : LookMatcher} {hirs : Array Hir} {PInv : PikeVM.Cache → Prop}
+    {DInv : Hybrid.Cache → Prop} (hp : Core.Parts core lm hirs PInv DInv) (input : Input) (c : Cache)
+    (hc : Core.CInv core PInv DInv c) (hsz : input.haystack.size < USize.size) :
+    Core.CInv core PInv DInv ((core.searchNofail input).run c).2 := by
+  obtain ⟨cap, nf, h⟩ := Core.searchNofail_run core input c
+  rw [h]
+  exact ⟨hp.pslots _ _ _ hc.1 hsz, hc.2⟩
+
+theorem Core.CInv.searchSlotsNofail {core : Core} {lm : LookMatcher} {hirs : Array Hir} {PInv : PikeVM.Cache → Prop}
+    {DInv : Hybrid.Cache → Prop} (hp : Core.Parts core lm hirs PInv DInv) (input : Input)
+    (slots : Array (Option Nat)) (c : Cache)
+    (hc : Core.CInv core PInv DInv c) (hsz : input.haystack.size < USize.size) :
+    Core.CInv core PInv DInv ((core.searchSlotsNofail input slots).run c).2 := by
+  rw [Core.searchSlotsNofail_run]
+  exact ⟨hp.pslots _ _ _ hc.1 hsz, hc.2⟩
+
+/-- The lazy DFA's cache after one of its regex's searches: the forward half is as the forward search leaves it. -/
+theorem Core.CInv.withHybridCache {core : Core} {PInv : PikeVM.Cache → Prop} {DInv : Hybrid.Cache → Prop}
+    {c : Cache} (hc : Core.CInv core PInv DInv c) (rc : Hybrid.Regex.Cache) (hrc : DInv rc.forward) : Core.CInv core PInv DInv { c with hybrid := some rc } := by
+  refine ⟨hc.1, fun _ _ => ⟨rc, rfl, hrc⟩⟩
+
+theorem Core.CInv.search {core : Core} {lm : LookMatcher} {hirs : Array Hir} {PInv : PikeVM.Cache → Prop}
+    {DInv : Hybrid.Cache → Prop} (hp : Core.Parts core lm hirs PInv DInv) (input : Input) (c : Cache)
+    (hc : Core.CInv core PInv DInv c) (hsz : input.haystack.size < USize.size) (hno : input.anchored = .no) :
+    Core.CInv core PInv DInv ((core.search input).run c).2 := by
+  rcases hh : core.hybrid with _ | hy
+  · have : core.search input = core.searchNofail input := by simp [Core.search, hh]
+    rw [this]
+    exact Core.CInv.searchNofail hp input c hc hsz
+  · obtain ⟨hcache, hcc, hD⟩ := hc.2 hy hh
+    rw [Core.search_run_some core hy hh input c hcache hcc]
+    have hfw := Hybrid.Regex.trySearch_forward hy input hcache
+    have hd : DInv (Hybrid.Regex.M.runOn (hy.trySearch input) hcache).2.forward := by
+      rw [hfw]
+      exact hp.dkeep hy hh input hcache.forward hD hno
+    rcases hr : Hybrid.Regex.M.runOn (hy.trySearch input) hcache with ⟨res, rc⟩
+    rw [hr] at hd
+    have hc' := Core.CInv.withHybridCache hc rc hd
+    cases res with
+    | ok m => exact hc'
+    | error e => exact Core.CInv.searchNofail hp input _ hc' hsz
+
+theorem Core.CInv.trySearchMayfail {core : Core} {lm : LookMatcher} {hirs : Array Hir} {PInv : PikeVM.Cache → Prop}
+    {DInv : Hybrid.Cache → Prop} (hp : Core.Parts core lm hirs PInv DInv) (input : Input) (c : Cache)
+    (hc : Core.CInv core PInv DInv c) (hno : input.anchored = .no) :
+    Core.CInv core PInv DInv ((core.trySearchMayfail input).run c).2 := by
+  rcases hh : core.hybrid with _ | hy
+  · have : core.trySearchMayfail input = pure none := by simp [Core.trySearchMayfail, hh]
+    rw [this]
+    exact hc
+  · obtain ⟨hcache, hcc, hD⟩ := hc.2 hy hh
+    rw [Core.trySearchMayfail_run_some core hy hh input c hcache hcc]
+    refine Core.CInv.withHybridCache hc _ ?_
+    rw [Hybrid.Regex.trySearch_forward hy input hcache]
+    exact hp.dkeep hy hh input hcache.forward hD hno
+
+theorem Core.CInv.searchSlots {core : Core} {lm : LookMatcher} {hirs : Array Hir} {PInv : PikeVM.Cache → Prop}
+    {DInv : Hybrid.Cache → Prop} (hp : Core.Parts core lm hirs PInv DInv) (input : Input)
+    (slots : Array (Option Nat)) (c : Cache)
+    (hc : Core.CInv core PInv DInv c) (hsz : input.haystack.size < USize.size) (hno : input.anchored = .no) :
+    Core.CInv core PInv DInv ((core.searchSlots input slots).run c).2 := by
+  unfold Core.searchSlots
+  split
+  · have h1 : Core.CInv core PInv DInv (core.search input c).2 := Core.CInv.search hp input c hc hsz hno
+    simp only [StateT.run, bind, StateT.bind, pure, StateT.pure]
+    generalize core.search input c = r at h1 ⊢
+    obtain ⟨res, s1⟩ := r
+    cases res <;> exact h1
+  · have h1 : Core.CInv core PInv DInv (core.trySearchMayfail input c).2 := Core.CInv.trySearchMayfail hp input c hc hno
+    simp only [StateT.run, bind, StateT.bind, pure, StateT.pure]
+    generalize core.trySearchMayfail input c = r at h1 ⊢
+    obtain ⟨res, s1⟩ := r
+    rcases res with _ | _ | _ | m
+    · exact Core.CInv.searchSlotsNofail hp input slots s1 h1 hsz
+    · exact Core.CInv.searchSlotsNofail hp input slots s1 h1 hsz
+    · exact h1
+    · have h2 := Core.CInv.searchSlotsNofail hp
+        { input with span := ⟨m.start, m.end⟩, anchored := .pattern m.pattern } slots s1 h1 hsz
+      simp only [StateT.run, bind, StateT.bind, pure, StateT.pure] at h2 ⊢
+      generalize core.searchSlotsNofail { input with span := ⟨m.start, m.end⟩, anchored := .pattern m.pattern } slots s1 = r2 at h2 ⊢
+      obtain ⟨⟨pid, sl⟩, s2⟩ := r2
+      dsimp only
+      split
+      · simp only [StateT.bind, panicWithPosWithDecl, panicWithPos, panic, panicCore, default, Inhabited.default, pure, StateT.pure]
+        exact h2
+      · exact h2
+
+/-- `Core.spec`, from the parts. -/
+theorem Core.spec_of {core : Core} {lm : LookMatcher} {hirs : Array Hir} {PInv : PikeVM.Cache → Prop}
+    {DInv : Hybrid.Cache → Prop} (hp : Core.Parts core lm hirs PInv DInv) :
+    ∃ Inv : Cache → Prop, Inv core.createCache ∧
+      ∀ (input : Input) (c : Cache), Inv c → input.haystack.size < USize.size → input.anchored = .no →
+        Inv ((core.searchHalf input).run c).2 ∧ Inv ((core.isMatch input).run c).2 ∧
+        Inv ((core.search input).run c).2 ∧ (∀ slots, Inv ((core.searchSlots input slots).run c).2) ∧
+        (input.Valid → input.earliest = false → HalfSpec lm hirs input ((core.searchHalf input).run c).1) ∧
+        (input.Valid → (((core.isMatch input).run c).1 = true ↔ ∃ pid s e, InputMatch lm hirs input pid s e)) :=
+  ⟨Core.CInv core PInv DInv, Core.CInv.create hp, fun input c hc hsz hno =>
+    ⟨(Core.CInv.searchHalf hp input c hc hsz hno).1, (Core.CInv.isMatch hp input c hc hsz hno).1,
+      Core.CInv.search hp input c hc hsz hno, fun slots => Core.CInv.searchSlots hp input slots c hc hsz hno,
+      (Core.CInv.searchHalf hp input c hc hsz hno).2, (Core.CInv.isMatch hp input c hc hsz hno).2⟩⟩
+
+/-- `Core`'s searches, from its pieces: the forward lazy DFA when it answers (`DFA.trySearchFwd_spec`), the PikeVM
+otherwise (`PikeVM.search_spec`), on the caches that keep both their invariants. -/
+theorem Core.spec (htw : TwoWayAgrees) (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF)
+    (hutf8 : cfg.utf8Empty = false) (hkind : cfg.matchKind = .leftmostFirst) (core : Core)
+    (hcore : Core.new (RegexInfo.new cfg hirs) core.pre hirs = .ok core)
+    (hpre : CorePre (RegexInfo.new cfg hirs) hirs core.pre) :
+    ∃ Inv : Cache → Prop, Inv core.createCache ∧
+      ∀ (input : Input) (c : Cache), Inv c → input.haystack.size < USize.size → input.anchored = .no →
+        Inv ((core.searchHalf input).run c).2 ∧ Inv ((core.isMatch input).run c).2 ∧
+        Inv ((core.search input).run c).2 ∧ (∀ slots, Inv ((core.searchSlots input slots).run c).2) ∧
+        (input.Valid → input.earliest = false →
+          HalfSpec (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input ((core.searchHalf input).run c).1) ∧
+        (input.Valid → (((core.isMatch input).run c).1 = true ↔
+          ∃ pid s e, InputMatch (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e)) := by
+  obtain ⟨pw0, pw1, pw2, pw3, pw4, pw5⟩ := Core.pike_parts htw cfg hirs hwf hutf8 hkind core hcore hpre
+  rcases hh : core.hybrid with _ | hy
+  · exact Core.spec_of (PInv := PikeVM.Cache.Wf core.pikevm.nfa) (DInv := fun _ => True)
+      ⟨pw0, pw1, pw2, pw3, pw4, pw5, (fun _ h => by rw [hh] at h; cases h),
+        (fun _ h => by rw [hh] at h; cases h), (fun _ h => by rw [hh] at h; cases h)⟩
+  · obtain ⟨DInv, d0, dkeep, dspec⟩ := Core.dfa_parts htw cfg hirs hwf hutf8 hkind core hcore hpre hy hh
+    have hyeq : ∀ hy', core.hybrid = some hy' → hy' = hy := fun hy' h => by rw [hh] at h; cases h; rfl
+    exact Core.spec_of (PInv := PikeVM.Cache.Wf core.pikevm.nfa) (DInv := DInv)
+      ⟨pw0, pw1, pw2, pw3, pw4, pw5, (fun hy' h => by obtain rfl := hyeq hy' h; exact d0),
+        (fun hy' h => by obtain rfl := hyeq hy' h; exact dkeep),
+        (fun hy' h => by obtain rfl := hyeq hy' h; exact dspec)⟩
+
+/-- info: 'Leangrep.RegexAutomata.Meta.Core.spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Core.spec
+
+end
+
+end Leangrep.RegexAutomata.Meta
