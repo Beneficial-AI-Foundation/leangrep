@@ -24,7 +24,8 @@ Contents: [how to use](#how-to-use-this-file) · [survey](#survey) ·
   File order is the order of work, not of phase numbers: Phases 14 to 16 (session 80) stand
   before Phase 11, P11.4b stands inside Phase 15, after the task that unblocks it, and Phase
   17 (session 149) stands after Phase 12. Phase 18 (session 220) stands after them, then Phase 19
-  (session 257, A-41), and Phase 20 (session 272, A-45) last. Each of Phase 18's steps
+  (session 257, A-41), Phase 20 (session 272, A-45), and Phase 21 (session 453, A-59) last: its step 1 is P21.1 to
+  P21.3, and its later steps are briefs until each has had its planning session. Each of Phase 18's steps
   was planned by the user in a session of its own before it was built (A-29). P18.2
   was planned in session 221 (A-30) as P18.2a to P18.2e, P18.3 in session 222 (A-31) as
   P18.3a to P18.3c, P18.4 in session 223 (A-32) as P18.4a and P18.4b, P18.5 in session 237
@@ -152,6 +153,7 @@ is about what the pool does), `lazy.rs`.
 | 18 | Performance, round two (A-29, PR-20; planned in session 220): each fast path proved equal to the code it replaces. P18.1 adds seven bench cases (dense matches, `-F -f` word lists searched) and records the 54-case baseline. P18.2, the sink and printer path, was planned in session 221 (A-30) as P18.2a to P18.2e: attributes that inline one line's path, the search compiled once for each printer's sink, `trimLineTerminator` without its copy, then the table and the merge. P18.3, the search entry, was planned in session 222 (A-31) as P18.3a to P18.3c: attributes that inline the lazy DFA's entry, the fast path's loop as a recursion proved equal to the `for` loop, then the table, the merge and rule 7. P18.4, two needle items, was planned in session 223 (A-32) as P18.4a and P18.4b: `verify` as a loop over machine words proved equal to its first form, then the table and the merge; the brief's second item, no Rabin-Karp prefilter above 64 needles, was measured and is not planned (Q-34). Session 235 (A-35) added P18.1b (the timing protocol: nine runs, medians, a RAM disk) and P18.4c (P18.4a timed again under it). P18.5, regex compile, was planned in session 237 (A-36) as P18.5a to P18.5c: `ByteSet` as four machine words, each operation proved to be the one it was on the 256-bit number; the UTF-8 sequences of a range in one loop, proved equal to `toArray`; then the table and the merge. P18.6, a port of Aho-Corasick, was planned in session 242 (A-37) as P18.6a to P18.6j: the noncontiguous NFA and the DFA, not used; a specification of a leftmost-first automaton and the search proved from it; five proof tasks that the two automata meet it; shared checked construction; the prefilter of more than 64 needles and the strategy from 3,000 literals switched to it; then the table and the merge. Each step is built on its own branch and merged only if it makes a target case faster | 27 tasks | not estimated |
 | 19 | Totality (A-41; planned in session 257): every `partial def` that can be total is made total, 78 of 83, in 13 tasks of whole files, each one printed patch; the five that read unbounded input stay, and `scripts/partial-allowed.txt`, which lint checks, lists them. P19.14 times the phase | 14 | 14 (done: sessions 258 to 271) |
 | 20 | The regex engine proved correct, tier A (A-45, PR-29; planned in session 272): what decides which lines rg prints, against one specification, the HIR's semantics over bytes (`Hir.Matches`, with a runnable form run by suite `regex-spec`). Seventeen primary theorems, each marked `primary-spec` in its docstring: the spec's runnable form, the HIR's properties and `isImpossible` (A5), `nonMatchingBytes`, the strip and the configured HIR (A3), the prefix and inner literals (A4), the compiler (A1), the PikeVM (A2), the forward lazy DFA (A6), the meta regex's half search and `isMatch`, and the matcher's candidate-line search and `shortestMatchAt`. Two port changes, each waiting for the user (Q-45: `Hir.eqb`; Q-46: the PikeVM's half search). Three opening tasks write the intermediate statements of the compiler, the PikeVM and the lazy DFA. Tier B is NP-7 | 21, and the tasks P20.13, P20.15 and P20.17 write | not estimated |
+| 21 | Performance, round three (A-59, A-60, PR-62; planned in session 453): the costs of a run, a line and a match. Step 1 is planned: three constants computed before `main` become functions (P21.1, gated on start-up instructions), the line count of `-n` eight bytes a step, proved equal to the byte loop (P21.2), the step's table (P21.3); each a printed patch. Steps 2 to 4 (a line without allocation, the match iterator, the printing sinks) and two probes are briefs, each planned in a session of its own; step 2 waits for Q-76 | 3, and briefs | 3, then a planning session a step |
 | later | **Needs planning** (A-43, session 256 continued): six things ripgrep has that the port lacks (the one-pass DFA and the bounded backtracker; SIMD searchers; the reverse strategies of `meta`; Aho-Corasick's contiguous NFA and prefilters; threads and memory maps; and, since A-44, a dense DFA in `meta` that is fast), as briefs NP-1 to NP-6 at the end of this file; and, since A-45, tier B of the regex engine's proof (NP-7). No task: each needs a planning session first | - | - |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
@@ -199,6 +201,9 @@ not planned (its "Depends on" says so), so the next task is P19.1.
 Phase 20 (session 272, A-45) needs the phases before it only for their code; its own section, "Order and dependencies", gives
 the order inside it. P20.1 is first. P20.6 (and P20.7 to P20.9) wait for the user's answer to Q-45, P20.15 (and P20.16, P20.19)
 for Q-46; the tasks that need neither answer run meanwhile. P18.3b stays as A-42 left it, so after P19.14 the next task is P20.1.
+Phase 21 (session 453, A-59) needs the phases before it only for their code: P21.1, P21.2 and P21.3 in file order (P21.2 needs P21.1
+done or recorded as undone; their patches touch different files). Its briefs are not tasks: step 2 needs the user's answer to Q-76
+and a planning session, steps 3 and 4 a planning session each.
 
 ---
 
@@ -7361,7 +7366,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
       (hc : Prefilter.Choice.new kind needles = some c) (hay : ByteArray) (span sp : Span)
       (hsz : hay.size < USize.size)
       (hTW : ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat),
-        finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop) :
+        h.size < USize.size → finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop) :
       c.find hay span = some sp ↔
         ∃ id, id < needles.size ∧ OccursIn needles[id]! hay span sp.start ∧
           sp.end = sp.start + needles[id]!.size ∧
@@ -7376,7 +7381,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
       (hid : id < needles.size) (hocc : OccursIn needles[id]! hay span p)
       (hsz : hay.size < USize.size)
       (hTW : ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat),
-        finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop) :
+        h.size < USize.size → finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop) :
       ∃ sp, c.find hay span = some sp ∧ sp.start ≤ p := by sorry
   ```
 - Do: (1) run both statements: an executable form in `automata-prefilter`, for every `Choice`
@@ -7546,9 +7551,9 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   theorem Choice.find_memmem_exact (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
       (hc : Prefilter.Choice.new kind needles = some c) (finder : Memchr.memmem.Finder)
       (hb : c = .memmem finder)
-      (hTW : ∀ (h : ByteArray) (start stop : Nat),
+      (hTW : ∀ (h : ByteArray) (start stop : Nat), h.size < USize.size →
         finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop)
-      (hay : ByteArray) (span sp : Span) :
+      (hay : ByteArray) (span sp : Span) (hsz : hay.size < USize.size) :
       c.find hay span = some sp ↔
         ∃ id, id < needles.size ∧ OccursIn needles[id]! hay span sp.start ∧
           sp.end = sp.start + needles[id]!.size ∧
@@ -7584,6 +7589,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
      empty on both sides, since the needle has at least one byte). The id is 0.
 - Done when: `Choice.find_memmem_exact` is proved as printed, with its axiom guard; the four commands pass; nothing
   under `Leangrep/` changes.
+- Session 439: the local `hTW` is bounded by `h.size < USize.size` (and `Choice.find_memmem_exact` takes `hsz`) (A-58, PR-60): an unbounded `hTW` cannot hold for a real Two-Way finder (`.lake/p20/R20/Oversized.lean`).
 
 ### P13.26 `[x]` `Choice.find_exact`: the assembled theorem (Q-27 answered yes, option A: A-26)
 - Depends on: P13.13, P13.22, P13.23, P13.24, P13.25. The user's answer to Q-27 (DECISIONS.md PR-17) came in session 195:
@@ -7602,7 +7608,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
       (hc : Prefilter.Choice.new kind needles = some c) (hay : ByteArray) (span sp : Span)
       (hsz : hay.size < USize.size)
       (hTW : ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat),
-        finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop) :
+        h.size < USize.size → finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop) :
       c.find hay span = some sp ↔
         ∃ id, id < needles.size ∧ OccursIn needles[id]! hay span sp.start ∧
           sp.end = sp.start + needles[id]!.size ∧
@@ -7616,6 +7622,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
 - Done when: `Choice.find_exact` is proved as printed, with its axiom guard; the four commands pass; nothing under
   `Leangrep/` changes; P13.13's printed `find_exact` is replaced by this text and the note "stay as written until the
   user answers" is removed.
+- Session 439: the local `hTW` is bounded by `h.size < USize.size` (and `Choice.find_memmem_exact` takes `hsz`) (A-58, PR-60): an unbounded `hTW` cannot hold for a real Two-Way finder (`.lake/p20/R20/Oversized.lean`).
 
 ### P13.27 `[x]` `Choice.find_sound_skip`: a candidate is not after the first occurrence (Q-27 answered yes, option A: A-26)
 - Depends on: P13.26 (Q-27 was answered yes, PR-17 option A, A-26; the statement below is PR-17's amended `find_sound_skip`).
@@ -7635,7 +7642,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
       (hid : id < needles.size) (hocc : OccursIn needles[id]! hay span p)
       (hsz : hay.size < USize.size)
       (hTW : ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat),
-        finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop) :
+        h.size < USize.size → finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop) :
       ∃ sp, c.find hay span = some sp ∧ sp.start ≤ p := by sorry
   ```
 - How:
@@ -7664,6 +7671,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
      `c.find hay span = some sp`, and `q ≤ p`.
 - Done when: `Choice.find_sound_skip` is proved as printed, with its axiom guard; the four commands pass; nothing under
   `Leangrep/` changes; P13.13's printed `find_sound_skip` is replaced by this text.
+- Session 439: the local `hTW` is bounded by `h.size < USize.size` (and `Choice.find_memmem_exact` takes `hsz`) (A-58, PR-60): an unbounded `hTW` cannot hold for a real Two-Way finder (`.lake/p20/R20/Oversized.lean`).
 
 ### P13.28 `[x]` The packed-pair prefilter's candidate is not after the first occurrence (the port change: `Prefilter.find` total)
 - Depends on: P13.9 (`memchr_eq_some_iff`, `memchr_eq_none_iff`). Independent of Q-27: the statements carry `hsz` as new
@@ -21195,8 +21203,43 @@ PROGRESS.md, and DECISIONS.md PR-29 records them.
   `Hyp.agrees` and `HypHalf.agrees` of P13.14 and P13.30 (the lazy DFA gives exactly the PikeVM's end) are
   priority statements, so they stay hypotheses there. The closing theorems of this phase do not need them.
 - **Hypotheses that stay tested.** `TranslatesWF` (the translator's output is a well-formed HIR, below;
-  suite `regex-spec`, check `TranslatesWF`), `TwoWayAgrees` (Phase 13's `hTW`), and the haystack bound
-  `hay.size < USize.size` (Phase 13's `hsz`).
+  suite `regex-spec`, check `TranslatesWF`), `TwoWayAgrees` (Phase 13's `hTW`: on the finders `Finder.new` builds, for haystacks of fewer than `USize.size` bytes), and the haystack bound
+  `hay.size < USize.size` (Phase 13's `hsz`), of each haystack in a cache's history as well as of the one searched.
+- **What the phase found (session 452, P20.21 step 4).** Statements of this plan were false as printed, or too weak, and were
+  corrected by a proposal and its answer (DECISIONS.md A-47 to A-58, PR-32 to PR-61) or by the user's review of 2026-11-30
+  ("Phase 20 review findings"). Each proved theorem holds under the hypotheses below, which a caller or an earlier theorem
+  discharges; none of them is a tested hypothesis but the three named above. No port text changed for any of them.
+  - **Bounds the proofs carry.** `hsz`, `nfa.states.size ≤ StateID.LIMIT` (`Builder.build_shape`, `build_spec`, `PikeVM.search_spec`,
+    `next_scratch`, `epsStep_agree`, `Cache.new_ok`, `fwdOut_new`: PR-35, PR-44, PR-46, PR-49, A-50), and `hpn`,
+    `startPatterns.size ≤ PatternID.LIMIT` (PR-41). `compileStarts_size` and `compileStarts_patterns` prove both of the compiler's
+    builders, for well-formed HIRs and a forward compile (`hwf`, `hrevc`, `hrev`: PR-47, PR-48, PR-52), so the reverse compile is not
+    covered. The PikeVM's `hsz` and `hmono` and each search constructor of `Regex.CacheOf` and `RegexMatcher.CacheOf` carry
+    `hay.size < USize.size` (PR-39, PR-61): the bound is on every haystack in a cache's history, not only the one searched.
+  - **Anchored searches.** The loop lemmas `fwdAfter_spec`, `fwdLoop_spec` and `fwd_spec` take `hno : input.anchored = .no` (PR-57, A-55:
+    a prefilter restart writes a start-tagged ID of an anchored start state), as do `trySearchFwd_spec`'s preservation of the cache
+    invariant (PR-37, A-47) and the search constructors of `Regex.CacheOf`. A forward lazy DFA search that is anchored is outside the
+    theorems; rg's line path never anchors one.
+  - **A start past the end.** `compile_spec`'s unanchored conjunct and `trySearchFwd_spec`'s `hun` bound the start,
+    `s0 ≤ s ∧ (s = s0 ∨ s ≤ hay.size)`: a match of the empty string may start past the haystack's end only at the input's own start
+    (PR-32, PR-40). `start_look` and `startBuilder_rep` take `input.start ≤ input.end` (PR-45).
+  - **No prefilter on an always-anchored NFA** (`hapre`, PR-53, A-50, `trySearchFwd_spec`'s binder): the Core builds none, as Rust's
+    `meta/strategy.rs` does, and suite `regex-spec` checks it on the corpus's Core regexes (`hapre`).
+  - **Invariants strengthened, with no scope limit.** `Cache.Ok` (PR-42, PR-50, PR-51, PR-54: the quit ID, a saved dead state, an
+    end-of-input successor, the padding entries), `Cache.Held` and its hypothesis `hheld` (PR-55, A-52: a start-tagged ID is an entry the
+    cache holds), `Rep`'s fields `prefix_last` and `noprefix` (PR-38, PR-43), `FwdInv.dead` and `FwdMid.exits` (PR-58, A-56: at the dead
+    ID the pending answer is already the answer; the loop lemma `FwdLoopOk` speaks of the loop entries that satisfy `FwdInv`, and the
+    initial entry and every recursive call, a prefilter jump to the end included, keep it; the public entry `trySearchFwd_spec` is
+    unchanged), `final_flag`'s `hpre` and `eoiFwd_spec`'s `hnd` (PR-56, A-53: untagged IDs; the dead and tagged IDs have their own
+    lemmas, `eoiFwd_dead` and `eoiFwd_spec_tagged`), and `hU` (PR-59, A-57: `step_start_none` and `step_start_jump` take `UStart` of the
+    state of the start-tagged ID, since `Cache.IdOk` does not read the start bit).
+  - **The matcher and the two-way search.** `TwoWayAgrees` quantifies over needles with `h.size < USize.size` and the finder
+    `Finder.new` builds (PR-60, A-58: the finder record with another strategy than its needle's is no constructor's, and an unbounded
+    haystack is false for `memchr`, which reads `stop.toUSize`); the three proved Phase 13 theorems `Choice.find_memmem_exact`,
+    `Choice.find_exact` and `Choice.find_sound_skip` gained the same bound. The candidate branch of `findCandidateLineWindow_spec` says
+    `pos ≤ i ∧ i ≤ hay.size` (PR-61), so a candidate of zero for a window that starts later is wrong.
+  - **The oracles** (session 452): the four findings of the review's "Executable specification and regression checks" are repaired
+    (`halfOk`, `final_flag`, `nextState_dead`, the name, floor and tally arrays), so that the checks that stay tested cannot pass
+    vacuously; `regex-spec/oracle/*` run each repaired oracle on damaged data.
 - **The parser and the translator are not proved.** The HIR is the specification; the golden corpora
   already compare the parser and translator with Rust.
 - **Search modes outside the closing theorem.** Anchored searches and earliest half searches are outside
@@ -21355,6 +21398,69 @@ The tasks run in file order. The next task is the first whose dependencies are d
   NFA definitions of P20.13. They do not need each other otherwise.
 - **The closing tasks.** P20.19 needs P20.4, P20.11, P20.14, P20.16 and P20.18. P20.20 needs P20.5, P20.9,
   P20.12 and P20.19. P20.21 is last.
+
+### Phase 20 review findings (2026-11-30)
+
+Review baseline: the parent of the Phase 20 planning commit (`136b9f07`) through `c237d42`, including inspection of the working tree. At review time `lake build`, `lake test` (including all 187 `regex-spec` checks), and `scripts/lint.sh` passed. Outside the sandbox, `scripts/difftest.sh` passed all 2,903 cases. The following items are open. Two concern statements still to be proved, so a successful build is expected. The printed task statements below record the designs under review. Reconcile the affected statements and their acceptance checks before using them as proof targets.
+
+#### P20.19: the proposed TwoWayAgrees premise is false
+
+`Memchr.memmem.Finder` stores the needle and the search strategy in separate fields. The proposed premise quantifies over every value of that record. It includes a finder with needle `"a"` and strategy `.empty`. Searching `"b"` then returns position zero, while the naive search finds nothing. Lean checked the negation of the exact proposed premise. An implementer could derive any answer from it in both P20.19 search theorems and both P20.20 matcher search theorems.
+
+To reproduce after building, save the following block in a temporary Lean file and run `lake env lean <file>` from the repository root. Expect `(some 0, none)` and successful elaboration of the example.
+
+```lean
+import Leangrep.Memchr
+open Leangrep.Memchr.memmem
+private def f : Finder := ⟨"a".toUTF8, .empty⟩
+#eval (f.find "b".toUTF8 0 1, findNaive "b".toUTF8 f.needle 0 1)
+example : ¬ (∀ (finder : Finder) (h : ByteArray) (start stop : Nat),
+    finder.find h start stop = findNaive h finder.needle start stop) := by
+  intro H
+  have h := H f "b".toUTF8 0 1
+  exact (by decide : f.find "b".toUTF8 0 1 ≠ findNaive "b".toUTF8 f.needle 0 1) h
+```
+
+**Repair and acceptance.** Quantify over needles and compare `(Finder.new needle).find` with `findNaive` on that needle. Alternatively require evidence that the finder came from the actual prefilter constructor. Follow `Choice.find_memmem_exact` in `LeangrepProofs/RegexAutomata/Util/Prefilter.lean`: its use of `Choice.new_eq_memmem` recovers the constructor equation. Show how the revised premise supplies the local `hTW` at that call site. Keep Two-Way agreement explicitly identified as a tested hypothesis, and run the comparison on constructed finders.
+
+#### P20.17m–n: the loop invariant admits a dead state with a wrong answer
+
+At the end of span `[0,1)` in bytes `61 C3`, pattern `a|\bz` matches the first byte. The second byte is a quit byte for the configured DFA. Take `sid = deadId`, `mat = none`, and a new cache after `searchStart 0`. In `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, `FwdInv.id` permits the dead ID. The quit byte disables the `rep` obligation and the absent match disables `nostart` and `noprefix`. Yet `FwdLoopOk` requires a correct answer from every state satisfying this invariant. At the end position the real loop goes straight to `fwdFinish`, and the dead transition preserves the absent answer.
+
+Run this second block in a separate temporary file with the same command. The output contains `(true, true, true, Except.ok none)`: the cache has a search in progress, the prefilter is absent, the byte is a quit byte, and the loop reports no match. This exercises the internal loop at the state quantified over by the proposed theorem. It does not demonstrate a failure starting from the public search entry point.
+
+```lean
+import Tests.RegexSpec
+open Leangrep Leangrep.RegexAutomata
+#eval Id.run do
+  let .ok d := ((Hybrid.Builder.new.configure { unicodeWordBoundary := some true }).«syntax» { utf8 := false }
+    |>.thompson' { utf8 := some false }).buildMany #["a|\\bz"] | return "build failed"
+  let hay : ByteArray := ⟨#[97,195]⟩
+  let i := (Input.new hay).setSpan ⟨0,1⟩
+  let c := ((Hybrid.Cache.searchStart 0).run (Hybrid.Cache.new d)).2
+  let (r, _) := (Hybrid.Search.fwdLoop d i none false d.nfa.lookSetPrefixAny.isEmpty 1 d.deadId none).runOn c
+  return reprStr (c.progress.isSome, d.config.getPrefilter.isNone, d.quitset.contains 195, r)
+```
+
+**Repair and acceptance.** A-53 already restricts the compiled `eoiFwd_spec` to untagged IDs. Splitting the end-of-span proof by tag still leaves the counterexample in the enclosing `FwdLoopOk`. Strengthen loop entry, for example by requiring a correct pending answer for a dead state even on a quit byte, or by restricting the contract to reachable loop entries. Show that initial entry establishes the revised invariant and every recursive call, including a prefilter jump to the end, preserves it. Check the example above is excluded and that valid tagged start states at the end remain covered. Revisit the shared induction hypothesis in P20.17m and the entry proof in P20.17o.
+
+#### P20.20: two gaps in the matcher statements
+
+- **Candidate offsets must be inside the search window.** The proposed `.candidate i` branch constrains only matches with `s < i`. An implementation that always returns `.candidate 0` passes that branch for every window, including one beginning on the second line. The `matcherTests` oracle in `Tests/RegexSpec.lean` repeats the same condition. The consumer `findByLineFast` in `Leangrep/Searcher/Core.lean` uses the offset to locate a line and advance the search. Add `pos ≤ i ∧ i ≤ hay.size` to the candidate branch alongside the existing line-separator guarantee. Test the bounds independently of whether any matches exist. As a negative control, a candidate of zero for a positive window start must fail.
+- **Cache history needs the size of each earlier haystack.** The proposed `RegexMatcher.CacheOf.findAt` admits a previous call on any haystack. Its underlying `Regex.CacheOf` constructor in P20.19 requires that previous input's size to be below `USize.size`. The bound on today's call gives no bound on yesterday's call. Check each matcher-history constructor against the meta search it runs. Carry the corresponding size premise through historical calls, or prove preservation for oversized historical inputs. Validate the bridge claimed under “The caches” below by induction for both the main and fast-line caches, including successive calls on different haystacks.
+
+#### Executable specification and regression checks
+
+All four items are in `Tests/RegexSpec.lean`. The theorem names below also identify the corresponding checks.
+
+- **`halfOk` rejects a valid match.** The fold for the leftmost start begins at `1000000000`. Given the single match `(pid 0, start 1000000001, end 1000000002)`, the minimum stays at the sentinel and the correct half-match is rejected. This test needs only one tuple. Compute the minimum from the actual matches, handle the empty collection explicitly, and use the same operation in the two `matcherTests` folds. Check empty, single large-offset, and competing-start cases.
+- **`final_flag` omits the winning pattern for equivalent bytes.** In `loopTrace`, `okF` checks the actual byte's match bit and pattern ID. `okM` checks only the bit for alternative representatives of its byte class. Factor out the full assertion and run it on each representative. Include competing patterns so an incorrect ID can fail while the match bit stays true.
+- **`nextState_dead` checks only part of cache preservation.** The theorem returns the original cache. Its executable check compares the transition table and the length of the states array. It would accept a replaced state of the same size or a changed start table. Compare the logical cache fields promised unchanged. Verify that a same-length replacement is detected.
+- **A missing tally and floor can report a pass.** The reporting loops use separate name, floor, and tally arrays. A missing floor defaults to zero and a missing tally defaults to an empty tally. Then `report` accepts zero executions and zero failures. Store each name with its required floor and make tally misalignment fail explicitly. Check that adding a positive-floor entry without exercising it fails.
+
+#### Primary-spec inventory at the review baseline
+
+All eleven implemented primary declarations carry the required docstring. Six planned declarations remain: `DFA.trySearchFwd_spec`, `Regex.searchHalfWith_spec`, `Regex.isMatchWith_spec`, `RegexMatcherBuilder.buildMany_built`, `RegexMatcher.findCandidateLineWindow_spec`, and `RegexMatcher.shortestMatchAt_spec`. Add their markers as their proofs land. At close, compare the names with the inventory above as well as checking the count. `Determinize.next_rep` in `LeangrepProofs/RegexAutomata/Util/Determinize.lean` is an important supporting theorem for reviewers: it proves a real DFA transition preserves the relation to the NFA threads. Rule 2 reserves the marker for the seventeen listed declarations.
 
 ### P20.1 `[x]` The specification, its runnable form, suite `regex-spec`, lean-regex pinned
 
@@ -26546,8 +26652,8 @@ index 3f1d6d2..274a274 100644
   - `FwdPost nfa input m`: P20.18's conclusion about an answer: `(input.earliest = false → nfa.HalfSpec input m) ∧ (m.isSome = true ↔ ∃ pid s e, nfa.InputMatch input pid s e)`.
   - `DFA.UStart dfa S`: `∃ st, S = startState0 dfa.nfa dfa.nfa.startUnanchored st`: a start state of an unanchored search, whatever the look-behind configuration (the `P` of `Cache.StartTagged`).
   - `NextRes dfa c S b j`: the last conjunct of `DFA.nextState_spec` (P20.17g) as a predicate: `j` is an ID of `c`, the quit ID for a quit byte, else not quit, not unknown, and its state is `succState` of `S` on some byte of `b`'s class that is no quit byte.
-  - `FwdInv dfa input anch c sid k mat`: the loop's invariant at `k` (fields `cache`, `tags`, `held`, `prog`, `id`, `rep`, `nostart`, `noprefix`): `Cache.Ok`, every start tag an unanchored start state, a start-tagged `sid` an ID the cache holds (`held`: `Cache.Held`; session 413, A-52, PR-55 option B2), a search in progress, `sid` an ID of `c` that is a row past the three sentinels or the dead ID (an always-anchored NFA's start state can be empty); for a valid unanchored input (only then does `Rep` mean anything): unless the byte at `k` is a quit byte (the transition errors there), `∃ th rs, Rep dfa.nfa input anch k (getCachedState c sid) mat th rs`, and after a match (`mat.isSome`), when `anch = false`, the state is no `UStart` and does not contain `nfa.prefixState` (session 396, A-50, PR-53 option A: `nostart` takes `anch = false →`; an always-anchored NFA has no prefilter, `FwdIn.hapre`).
-  - `FwdMid dfa input anch c sid k mat`: the same between the transition at `k` and `fwdAfter`'s action on the tag (with the field `held` after `tags`, as `FwdInv`'s): `sid` is an ID of `c`, not unknown (a row past the sentinels, the dead ID or the quit ID); unless it is the quit ID the state is `Rep` at `k + 1` with the record `if sid.isMatch then some (HalfMatch.new (dfa.matchPattern c sid 0) k) else mat`, unless the byte at `k + 1` is a quit byte; and a match or a recorded match means no start state (`nostart`: for `anch = false` only, session 396, A-50, PR-53 option A) and no prefix loop state.
+  - `FwdInv dfa input anch c sid k mat`: the loop's invariant at `k` (fields `cache`, `tags`, `held`, `prog`, `id`, `rep`, `nostart`, `noprefix`, `dead`): `Cache.Ok`, every start tag an unanchored start state, a start-tagged `sid` an ID the cache holds (`held`: `Cache.Held`; session 413, A-52, PR-55 option B2), a search in progress, `sid` an ID of `c` that is a row past the three sentinels or the dead ID (an always-anchored NFA's start state can be empty); for a valid unanchored input (only then does `Rep` mean anything): unless the byte at `k` is a quit byte (the transition errors there), `∃ th rs, Rep dfa.nfa input anch k (getCachedState c sid) mat th rs`, and after a match (`mat.isSome`), when `anch = false`, the state is no `UStart` and does not contain `nfa.prefixState` (session 396, A-50, PR-53 option A: `nostart` takes `anch = false →`; an always-anchored NFA has no prefilter, `FwdIn.hapre`); and, the last field `dead`, at the dead ID `FwdPost dfa.nfa input mat` (the dead ID ends the search with `mat`, and `rep`'s quit guard does not stop it at a quit byte; session 426, A-56, PR-58 option A).
+  - `FwdMid dfa input anch c sid k mat`: the same between the transition at `k` and `fwdAfter`'s action on the tag (with the field `held` after `tags`, as `FwdInv`'s): `sid` is an ID of `c`, not unknown (a row past the sentinels, the dead ID or the quit ID); unless it is the quit ID the state is `Rep` at `k + 1` with the record `if sid.isMatch then some (HalfMatch.new (dfa.matchPattern c sid 0) k) else mat`, unless the byte at `k + 1` is a quit byte; and a match or a recorded match means no start state (`nostart`: for `anch = false` only, session 396, A-50, PR-53 option A) and no prefix loop state; `rep` also skips the dead ID (`sid ≠ dfa.deadId →`), and the last field `exits` gives what `fwdAfter` answers before it reads the byte at `k + 1`: for the dead ID `FwdPost dfa.nfa input mat`, for a match ID a match exists, for a start-tagged ID whose prefilter finds no candidate from `k` `FwdPost dfa.nfa input none`, and for a candidate past `k` `Rep` there (session 426, A-56, PR-58 option A).
   - `FwdOut dfa c'`: `Cache.Ok dfa c' ∧ Cache.StartTagged dfa c' dfa.UStart`.
   - `FwdNfa dfa`: `dfa.Wf`, `nfa.WF`, `hsz` (state count), `PrefixShape`, `LookSummary`, `PrefixLooks`, `ByteSummary`, `nfa.reverse = false`, `getMatchKind = .leftmostFirst`, `StartsAnchored`, `hpid` (`NFA.AcceptsFrom` from the anchored start names a pattern below `dfa.patternLen`: `DFA.matchPattern` is `ZERO` for one pattern: `compile_matchPids`, P20.17i) and `hquit` (the quit set holds 0x80 to 0xFF when the NFA has a Unicode word look: `buildFromNfa_quit`).
   - `FwdIn dfa input pre`: `input.Valid`, `input.anchored = .no`, `PrefilterSkips` for `pre` (P20.18's `hskip`), and `hle`: `find` from a position of the span gives a span that starts inside it (`prefilter_find_le`, P20.17k; `Util.Prefilter.find` never returns a span past the span asked: P20.18 needs it since `PrefilterSkips` does not say it), and `hapre`: `dfa.nfa.isAlwaysStartAnchored = true → pre = none` (session 396, A-50, PR-53 option A: an always-anchored NFA has no prefilter, as Rust's Core; the loop's `anch` is `dfa.nfa.isAlwaysStartAnchored`).
@@ -27070,9 +27176,14 @@ index 3f1d6d2..274a274 100644
 - Done when: the theorems above compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass.
 - Session 421: done (helpers `eoiFwd_run_lt`, `eoiFwd_run_ge`, `eoi_cases`, `eoi_post`, `eoi_answer`; the statements changed: A-53, PR-56).
 
-### P20.17m `[ ]` A6: `fwdAfter`: a tagged state is acted on: `fwdAfter_spec`
+### P20.17m `[x]` A6: `fwdAfter`: a tagged state is acted on: `fwdAfter_spec`
 
+- Session 428: done. `fwdAfter_spec` in `LeangrepProofs/RegexAutomata/Hybrid/Search.lean` (that module now imports `LeangrepProofs.RegexAutomata.Hybrid.Dfa`). The cache conjunct is a cache-only induction (PR-57's note) from the weak invariant `FwdWk` (no `Rep`): `fwdLoop_out`, `fwdAfter_out`, with helpers `FwdOp`, `FwdWk.out`, `FwdWk.of_op`, `FwdWk.cases`, `nextState_quit`, `nextEoiState_sentinel`, `wk_next`, `wk_step`, `wk_nextEoi`, `wk_eoi`, `fwdFinish_out`, `idOk_map_notUnknown`, `csg_notUnknown`, `ss_notUnknown` (the ID `startState` gives is not the unknown ID), `setStart_anchored`, `wk_restart`, `wk_update`, `wk_finish`, `wk_scan`, `tagged_flags`, `fwd_out_aux`, `FwdMid.wk`, `FwdInv.wk`; P20.17n and P20.17o call them. The answer conjunct reads `FwdMid.exits` and `IH`, with helpers `held_ustart`, `start_info`, `mid_inv`, `lb_eq`, `ss_lb_quit`, `restart_spec`, `lt128`, `row_of_ne_dead`, `jump_inv`; `span.start ≤ input.end` is `prefilter_find_le` with `Input.Valid.size_lt`, not `FwdIn.hle` (which needs `input.start ≤ k`).
+
+- The shared induction hypothesis depends on the loop-entry repair in [Phase 20 review findings](#phase-20-review-findings-2026-11-30).
+- Session 426: Q-71 answered by A-56 (PR-58 option A): `FwdMid.rep` now skips the dead ID and is vacuous at a quit byte at `k + 1`, and the new field `FwdMid.exits` holds the claims of `fwdAfter`'s dead, `earliest`-match and start-tagged exits (and of the jump over the quit byte), so the proof reads them from `exits`, not from `rep`; this task no longer waits.
 - Session 396: A-50 (PR-53 option A): a start-tagged ID after a match is excluded by `nostart` only for `anch = false`; for `anch = true` there is no prefilter (`FwdIn.hapre`), so the tagged branch takes no jump and goes on with `fwdLoop (k + 1)` whatever `mat` is.
+- Session 423: `fwdAfter_spec` takes `(hno : input.anchored = .no)` after `hanch` (A-55, PR-57): on an anchored input the prefilter restart writes a start-tagged ID of an anchored start state, so `FwdOut` fails (`.lake/p20/coord/AnchRestart.lean`). `FwdOut` must still hold without `FwdIn` (session 396's note: a prefilter that does not meet `PrefilterSkips`, an invalid input, a candidate past `input.end`, where `FwdInv` at the candidate cannot be built and `IH` does not apply): a cache-only induction over `fwdLoop` and `fwdAfter` (helper lemmas, which P20.17n and P20.17o reuse) gives it (PR-57's note).
 - Split from P20.17 in session 334. Depends on: P20.17h (`FwdMid`, `FwdLoopOk`, `FwdOut`), P20.17h's exits, P20.17k (`jump_none`, `jump_rep`, `ustart_prefix`), P20.17e (`startState_spec` through `Search.prefilterRestart`), P20.17g (`Cache.search_ok`, `startState_spec`, `Cache.Keeps`) and P20.17l (`eoiFwd_spec`: `fwdFinish`).
 - **What it says.** `fwdAfter` is the second half of `find_fwd_imp`'s loop body, on the state `sid` the transition at `k` gave and the record `mat` before it: a start state jumps to the prefilter's next candidate (or goes on), a match state records the match (the end `k`) and either stops (`earliest`) or goes on, the dead state ends the search, the quit state is an error, any other tag is the port's `unreachable` panic (the unknown ID: `FwdMid.id` excludes it); an untagged state goes on. The statement is by the measure: the loop's later positions are `FwdLoopOk` (the induction hypothesis `IH`: `fwdLoop` is right from every `k' > k`), and from `fwdAfter`'s own position the exits and the jump need the lemmas of P20.17h to P20.17l.
 - **Statement**, in `LeangrepProofs/RegexAutomata/Hybrid/Search.lean` (`Search` is `Leangrep.RegexAutomata.Hybrid.Search`; the module imports `LeangrepProofs.RegexAutomata.Hybrid.Dfa`):
@@ -27087,7 +27198,7 @@ index 3f1d6d2..274a274 100644
   theorem fwdAfter_spec (dfa : DFA) (input : Input) (anch : Bool) (pre : Option Util.Prefilter)
       (earliest univ : Bool) (k : Nat) (sid : LazyStateID) (mat : Option HalfMatch) (c : Cache)
       (hat : k < input.end) (hN : FwdNfa dfa) (hanch : anch = dfa.nfa.isAlwaysStartAnchored)
-      (hearly : earliest = input.earliest) (huni : univ = dfa.nfa.lookSetPrefixAny.isEmpty)
+      (hno : input.anchored = .no) (hearly : earliest = input.earliest) (huni : univ = dfa.nfa.lookSetPrefixAny.isEmpty)
       (IH : ∀ k', k < k' → FwdLoopOk dfa input anch pre earliest univ k')
       (hmid : FwdMid dfa input anch c sid k mat) :
       FwdOut dfa ((Search.fwdAfter dfa input pre earliest univ k sid mat hat).runOn c).2 ∧
@@ -27096,16 +27207,22 @@ index 3f1d6d2..274a274 100644
     sorry
   ```
 - **How.** Unfold `Search.fwdAfter` and split on the tags of `sid`, with `FwdMid` for the state at `k + 1` (`mat'` is `if sid.isMatch then some (HalfMatch.new … k) else mat`). *Untagged:* `fwdLoop (k + 1) sid mat` (`mat' = mat`, `IdOk`'s match tag): `IH (k + 1)` with `FwdInv … (k + 1) mat` from `FwdMid` (the fields coincide; `k + 1 ≤ input.end`). *Start (`sid.isStart`):* `FwdMid.held` puts a start-tagged `sid` in the table, the start table or the map (`Cache.Held`: `IdOk` alone does not, the start bit is no part of it; A-52, PR-55 option B2), so `StartTagged c UStart` gives `UStart` of its state (`FwdMid.cache`, `tags`: the state of a start-tagged ID in the table, start table or map satisfies `UStart`; `Cache.StartTagged`'s first conjunct for the entry that gave `sid`: it came out of `nextState` (`NextRes`: it is `Keeps`-tagged: the cache holds it in `trans`), so for `anch = false` `mat = none` and `mat' = mat` (`FwdMid.nostart` contrapositive: no match, and the match tag is not set on a start state); for `anch = true` there is no prefilter (`FwdIn.hapre`), so `pre = none` and the branch takes no jump and goes on with `fwdLoop (k + 1)` whatever `mat` is (session 396, A-50, PR-53 option A). `pre = none`: `fwdLoop (k + 1)`, as above. `pre = some p` (so `anch = false`, by `FwdIn.hapre`): `p.find hay ⟨k, input.end⟩`: *none:* `Cache.searchFinish input.end` (`Cache.search_ok`: `Ok`, `Keeps`) and the result `mat = none`: `FwdPost none` is `jump_none` (`p0 = k`, the position `k + 1`, `FwdMid.rep` at `k + 1`; `FwdIn.hskip`; `k < input.end`, `input.start ≤ k` from `FwdInv` at `k` in the loop: `FwdMid` is made from one, `k ≥ input.start`). *`some span`, `span.start > k`:* `universalStart` (`huni`): same `sid`, `Rep` at `span.start` by `jump_rep` (`S2 = S`, `lookSetPrefixAny` empty; `hle` for `span.start ≤ input.end`; the quit guard `hq` of `jump_rep` is `FwdInv.rep`'s own guard at `span.start`: a quit byte there makes the next transition an error, which `FwdLoopOk` allows: the case split is in the invariant), `FwdInv … span.start sid none` (the cache is unchanged, so `FwdMid.held` is `FwdInv.held`), `IH span.start`; not universal: `prefilterRestart dfa input span.start` is `startStateForward (input.setStart span.start)`, whose `startState_spec` (`hanch : config.anchored = .no`, `P := UStart`: `startIdOf .no = startUnanchored`, so every start tag it adds names a `UStart` state: `Cache.StartTagged` kept) gives `Pres`, `Keeps`, `IdOk` and the state `startState0 … (startOfLB nfa (fromInputForward (input.setStart span.start)).lookBehind)`: `jump_rep` with `S2` that state, `FwdInv.held` for the new ID from `startState_spec`'s `Cache.Held` conclusion, `FwdInv.id` for it (a row past the sentinels: the state holds the prefix loop state when `anch = false`, so it is not `State.dead`, and `IdOk`; when `anch = true` the state may be empty and the ID the dead ID: `FwdInv.id` allows it), `nostart`/`noprefix` vacuous (`mat = none`), `IH span.start`; an error of `startState` (a give-up, or a quit byte before the new start: `MatchError`) is an error, `Pres`/`Keeps` hold on the error exit. `span.start ≤ k`: `fwdLoop (k + 1) sid mat`. *Match:* `mat := some (HalfMatch.new (dfa.matchPattern (← get) sid 0) k)` is `FwdMid.rep`'s record; `earliest`: `Cache.searchFinish k` and the answer `some …`, an `InputMatch` (`rep_post_some` at `k + 1`): `FwdPost`'s second conjunct, the first is vacuous (`hearly`: `earliest = input.earliest = true`); else `fwdLoop (k + 1) sid mat'` with `FwdInv … (k + 1) mat'` (`FwdMid.rep`, `nostart`, `noprefix` for the new record). *Dead:* `searchFinish k`, the answer `mat'` (= `mat`: the dead ID is no match ID): `rep_post_dead` with `FwdMid.rep` at `k + 1` (`State.dead`: `IdOk` and `Cache.Ok.sentinels`; the dead row's state), or no claim when `¬(FwdIn …)`. *Quit:* `searchFinish k; throw`: no claim. *Else:* the panic is not reached: a tagged ID that is not start, match, dead or quit is unknown (`FwdMid.id`: not unknown). Every cache is `FwdOut` by `Cache.search_ok` (`searchFinish` keeps `Ok` and the tags: `Keeps`) and `FwdMid.cache`/`tags`.
-- **Run first**: `lake test -- regex-spec`: `fwdAfter_spec` (5,604 checks, floor 5,323: the real `fwdAfter` at every other position, from the state `nextState` gave, with `earliest` false and true: `outB` of the cache and `postB` of the answer). The checks are all run by one walk, `loopTrace` of `Tests/RegexSpec.lean`: on the corpus's leftmost-first tests with at most 8 bytes of haystack (every fourth, the Core strategy's forward lazy DFA with its own prefilter, if any; the whole haystack and the haystack with `haystackStart` at the span's start) and on 120 random cases (a pattern of `genPat`, a third of them behind `\A`; a haystack; a prefilter that finds the bytes of a random subset of `a`, `b`, `\n`, space, `_`, `0xC3`; every start state tagged: `specializeStartStates`), a search run by hand a transition at a time with the real `nextState` (as `dfaRepTrace`), and at each position (every other one for the checks that run `cacheOkB`) the real function of the statement is called from the state the walk is in. `FwdInv` in decidable form is checked at every position first (`Cache.Ok` through `cacheOkB`, the start tags through `startTaggedB`, `repB` for `Rep` unless the byte at the position is a quit byte, `uStartB`); a point where it fails is counted as a wrong `step_rep`. `FwdPost` is `postB` (`halfOk` against `specMatches`, and `isSome` against the existence of a match). The suite took 102 s before the new checks (`runfirst-p4.txt`: 1:42.42 wall clock, the tests built) and 100 s after (`after.txt`: 1:40.11): the 21 checks add nothing measurable (the corpus is sampled: every fourth test, 120 random cases).
+- **Run first**: `lake test -- regex-spec`: `fwdAfter_spec` (5,604 checks, floor 5,323: the real `fwdAfter` at every other position, from the state `nextState` gave, with `earliest` false and true: `outB` of the cache and `postB` of the answer). The checks are all run by one walk, `loopTrace` of `Tests/RegexSpec.lean`: on the corpus's leftmost-first tests with at most 8 bytes of haystack (every fourth, the Core strategy's forward lazy DFA with its own prefilter, if any; the whole haystack and the haystack with `haystackStart` at the span's start) and on 120 random cases (a pattern of `genPat`, a third of them behind `\A`; a haystack; a prefilter that finds the bytes of a random subset of `a`, `b`, `\n`, space, `_`, `0xC3`; every start state tagged: `specializeStartStates`), a search run by hand a transition at a time with the real `nextState` (as `dfaRepTrace`), and at each position (every other one for the checks that run `cacheOkB`) the real function of the statement is called from the state the walk is in. `FwdInv` in decidable form is checked at every position first (`Cache.Ok` through `cacheOkB`, the start tags through `startTaggedB`, `repB` for `Rep` unless the byte at the position is a quit byte, `uStartB`); a point where it fails is counted as a wrong `step_rep`. `FwdPost` is `postB` (`halfOk` against `specMatches`, and `isSome` against the existence of a match). The suite took 102 s before the new checks (`runfirst-p4.txt`: 1:42.42 wall clock, the tests built) and 100 s after (`after.txt`: 1:40.11): the 21 checks add nothing measurable (the corpus is sampled: every fourth test, 120 random cases). Session 426 (A-56, PR-58): the walk's decidable `FwdInv` has `dead` (`sid != dfa.deadId || postB input ms mat`, not guarded by the quit byte), its `FwdMid` the conjuncts of `exits` (the dead exit with `postB`, the match exit as `!ms.isEmpty`, the start exit for a prefilter that meets `PrefilterSkips`) and skips `Rep` at `k + 1` for the dead ID, and `jumpChecks` checks the candidate's `Rep` over a quit byte too. Two checks are new: the regression check `fwdLoop_spec/dead` (1,322 checks, floor 1,255: at every position of the span whose byte is a quit byte, the real `fwdLoop` from the dead ID with `mat = none` and with a wrong record, with `earliest` false and true, on the walk's cache; a state counts only if the decidable `FwdInv` holds, and then the cache must be `FwdOut` and the answer `ok m` with `postB`) and `FwdInv.dead/review` (2 checks, floor 2: the review's example, `a|\bz` on `61 C3`, span `[0,1)`, the dead ID at `k = 1` with `none` and with a wrong record: the decidable `FwdInv` must be false for both). The quit bytes come from `loopQuitCases` (the seven inputs of `Contract.out`, session 424, each on three spans, with and without `earliest`) and `loopRandomQ` (80 random cases `(?:pat)|\bz`); the corpus and `loopRandom` have quit bytes nowhere else.
 - **Adversarial inputs** (`AdvH.lean`, `AdvH.out`): every tag of `fwdAfter` is reached by the walk (the real `fwdAfter` is called at each position with the state the transition gave): start (`ab*` and `[ab]*c`), match, dead (after a match: `ab*` on `abbxab` ends in the dead state at the `x`), quit (3), untagged; a prefilter that jumps (6); `earliest` (5: the earliest exit returns the first match end); the PR-37 cache (1: `FwdOut` is what excludes the wrong jump); a cache whose `startState` fails (4: the restart can give up; the error is allowed); a state that is not `FwdMid` (an ID of another cache's row: `idOkB` false).
 - **Independent of Q-55** (PR-40): no statement here takes `hun`. The loop's proof goes through `Rep` and `NFA.PrefixShape`, whose threads are paths from `startAnchored` (`NFA.InputMatch` is stated with `startAnchored`), never through `startUnanchored`'s acceptance; every position a statement reads is a position of a valid input (`input.start ≤ k ≤ input.end ≤ hay.size`), where PR-40's options A and B agree with the printed form anyway. So these tasks hold under either answer, and P20.18's `hun` is not used by them.
 - **Evidence**: `.lake/p20/P20.17/` (session 334): `Stmts-p4.lean` and `Stmts-p4.out` (the statements of this task and its siblings P20.17h to P20.17o, each task in its own sub-namespace, typechecked: exit 0, 21 `declaration uses 'sorry'` warnings and no other; `blocks4/mk.py` extracts them), `AdvH.lean` and `AdvH.out` (the adversarial inputs, run with `lake env lean`), `AdvH0.lean`, `AdvH1.lean` and `AdvH1.out` (a search for a counterexample to `trySearchFwd_spec` itself: below), `runfirst-p4.txt` (the run first), `loop5.txt` and `loop6.txt` (the suite with the counts), `counts-p4.txt` and `floors-p4.txt`, `after.txt` (the suite at the end), `tests-p4.lean` (the checks as added to `Tests/RegexSpec.lean`), `defs-p4.lean` (the definitions as appended to the module).
 - Done when: `fwdAfter_spec` compiles with the printed statement (up to `:= by`) and an axiom guard; the four commands pass. (If one session is not enough: split by the tag of `sid`, Phase 13 rule 7.)
 
-### P20.17n `[ ]` A6: `fwdLoop` and the induction: `fwdLoop_spec`, `fwd_spec`
+### P20.17n `[x]` A6: `fwdLoop` and the induction: `fwdLoop_spec`, `fwd_spec`
 
+- Session 433: done (its pieces P20.17n1 to P20.17n5).
+
+- Resolve the counterexample to the printed loop contract in [Phase 20 review findings](#phase-20-review-findings-2026-11-30).
+- Session 426: Q-71 answered by A-56 (PR-58 option A): `FwdInv.dead` (the dead ID's record is the answer) and `FwdMid.exits` now carry what `FwdLoopOk` was missing at the dead ID on a quit byte, and `step_dead_post`, `step_match_some`, `step_start_none`, `step_start_jump`, `eoiFwd_dead` and `eoiFwd_spec_tagged` establish them, so this task probably splits; its new lemmas are printed by A56b (session 427); this task no longer waits.
+- Session 427: split into P20.17n1 to P20.17n5 (A-56, PR-58); done when they are.
 - Split from P20.17 in session 334. Depends on: P20.17m (`fwdAfter_spec`), P20.17j (`scanFwd_spec`), P20.17i (`step_rep`, `step_nostart`, `nextState_dead`), P20.17l (`eoiFwd_spec`), P20.17g (`nextState_spec`, `Cache.search_ok`) and P13.32 (`scanFwdFast_eq`).
 - Session 421: `eoiFwd_spec` takes `hnd : sid.isTagged = false` (A-53): `fwdFinish` with a tagged `sid` (a dead or start-tagged start state on an empty remaining span, a start-tagged state after a jump to the span's end) needs its own argument here.
+- Session 423: `fwdLoop_spec` and `fwd_spec` take `(hno : input.anchored = .no)` after `hanch` (A-55, PR-57); `fwdLoop_spec` passes it to `fwdAfter_spec`, `fwd_spec` to `fwdLoop_spec`.
 - **What it says.** `fwdLoop` and `fwdAfter` are mutually recursive on `(input.end - at, 1)` and `(input.end - at, 0)` (the port's `termination_by`). The proof is the loop-body form of P20.15f's: `fwdLoop_spec` takes the claim for every later position (`IH`) and proves it for `k` (using `fwdAfter_spec` with the same `IH`: `fwdAfter` at `k' ≥ k` calls `fwdLoop` only at positions past `k'`), and `fwd_spec` is the strong induction on `input.end + 1 - k` (for `k ≥ input.end` no later position is called: `fwdFinish`).
 - **Statement**, in `LeangrepProofs/RegexAutomata/Hybrid/Search.lean`:
   ```lean-header
@@ -27118,14 +27235,14 @@ index 3f1d6d2..274a274 100644
   ```lean
   theorem fwdLoop_spec (dfa : DFA) (input : Input) (anch : Bool) (pre : Option Util.Prefilter)
       (earliest univ : Bool) (k : Nat) (hN : FwdNfa dfa) (hanch : anch = dfa.nfa.isAlwaysStartAnchored)
-      (hearly : earliest = input.earliest) (huni : univ = dfa.nfa.lookSetPrefixAny.isEmpty)
+      (hno : input.anchored = .no) (hearly : earliest = input.earliest) (huni : univ = dfa.nfa.lookSetPrefixAny.isEmpty)
       (IH : ∀ k', k < k' → FwdLoopOk dfa input anch pre earliest univ k') :
       FwdLoopOk dfa input anch pre earliest univ k := by
     sorry
 
   theorem fwd_spec (dfa : DFA) (input : Input) (anch : Bool) (pre : Option Util.Prefilter)
       (earliest univ : Bool) (hN : FwdNfa dfa) (hanch : anch = dfa.nfa.isAlwaysStartAnchored)
-      (hearly : earliest = input.earliest) (huni : univ = dfa.nfa.lookSetPrefixAny.isEmpty) :
+      (hno : input.anchored = .no) (hearly : earliest = input.earliest) (huni : univ = dfa.nfa.lookSetPrefixAny.isEmpty) :
       ∀ k, FwdLoopOk dfa input anch pre earliest univ k := by
     sorry
   ```
@@ -27136,10 +27253,193 @@ index 3f1d6d2..274a274 100644
 - **Evidence**: `.lake/p20/P20.17/` (session 334): `Stmts-p4.lean` and `Stmts-p4.out` (the statements of this task and its siblings P20.17h to P20.17o, each task in its own sub-namespace, typechecked: exit 0, 21 `declaration uses 'sorry'` warnings and no other; `blocks4/mk.py` extracts them), `AdvH.lean` and `AdvH.out` (the adversarial inputs, run with `lake env lean`), `AdvH0.lean`, `AdvH1.lean` and `AdvH1.out` (a search for a counterexample to `trySearchFwd_spec` itself: below), `runfirst-p4.txt` (the run first), `loop5.txt` and `loop6.txt` (the suite with the counts), `counts-p4.txt` and `floors-p4.txt`, `after.txt` (the suite at the end), `tests-p4.lean` (the checks as added to `Tests/RegexSpec.lean`), `defs-p4.lean` (the definitions as appended to the module).
 - Done when: `fwdLoop_spec` and `fwd_spec` compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass.
 
-### P20.17o `[ ]` A6: the entry points: `fwdOut_new`, `findFwdImp_spec`, `trySearchFwd_inv`
+### P20.17n1 `[x]` A6: the small lemmas of the repair: `jump_rep_univ`, `step_match_some`, `eoiFwd_dead`, `eoiFwd_spec_tagged` (split from P20.17n, A-56)
 
+- Session 429: done. `jump_rep_univ`, `step_match_some`, `eoiFwd_dead` and `eoiFwd_spec_tagged` in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, after `eoiFwd_spec`. `jump_rep_univ` is `jump_rep`'s proof with `hlook2` rebuilt (`hq` is read only there, and its second conjunct only when `lookSetPrefixAny` is not empty; with it empty `startBuilder_universal` gives `LookOk` of any start state); helper `nextEoiState_deadId` (`nextEoiState` of the dead ID, from the dead row of `Cache.Ok.sentinels`: the same as the first half of `nextEoiState_sentinel` of `Search.lean`, which this module cannot import). `step_match_some` and `eoiFwd_spec_tagged` need no helper.
+
+- Split from P20.17n in session 427 (A-56, PR-58 option A: the user's answer to Q-71; the nine lemmas of PR-58's table). Depends on: P20.17k2b2 (`jump_rep`: `jump_rep_univ` is its proof with a weaker `hq`), P20.17l (`final_flag`, `eoiFwd_spec` and its helpers `eoi_cases`, `eoi_post`, `eoi_answer`), P20.17i (`nextState_dead`, `step_rep`'s proof, `step_nostart_nq`), P20.17h (`FwdInv` with its field `dead`, `FwdPost`, `rep_post_some`, `match_cut`) and P20.17g (`Cache.Ok`'s sentinels, `DFA.nextEoiState_spec`). P20.17n4 uses `jump_rep_univ`; P20.17n5 uses `eoiFwd_dead` and `eoiFwd_spec_tagged`.
+- **What it says.** `jump_rep_univ`: `jump_rep` with `hq`'s second conjunct (the byte before the candidate is ASCII) asked only when `lookSetPrefixAny` is not empty, that is, when the loop restarts and `startState` has already refused a quit byte before the new start; with `lookSetPrefixAny` empty the start state has no `lookNeed` and `Rep` does not read the byte before the candidate (`Contract.out` `jump-univ`: `zz\b`, a non-ASCII byte before the candidate, `jump_rep`'s `hq` false, `Rep` true, answer `some 5`). `step_match_some`: the match state a transition gives names a match, from `Rep` at `k` only (the byte at `k + 1` is not read: `step_rep` needs `hq1`, which a quit byte there denies). `eoiFwd_dead`: `eoiFwd` from the dead ID returns `(deadId, mat)` and leaves the cache as it is (the dead row loops on every byte, a quit byte included, and `nextEoiState` of the dead ID is the dead ID: `Contract2.out`). `eoiFwd_spec_tagged`: `eoiFwd_spec` with `hnd : sid.isTagged = false` replaced by `sid ≠ dfa.deadId`, for a start-tagged `sid` at `input.end` (A-53: a jump to the span's end).
+- **Statement**, in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, at the end of the module, after `eoiFwd_spec` and before the statements of the other pieces (under P20.17h's `lean-header` (printed there; no other `open` is needed), inside `namespace Leangrep.RegexAutomata.Hybrid`). The statements are cut out of `.lake/p20/P20.17m/DfaA.lean` (session 424's typecheck) by script:
+  ```lean
+  /-- `jump_rep` with `hq`'s second conjunct asked only when the start state depends on the look-behind (`lookSetPrefixAny` not empty,
+  so the loop restarts, and `startState` has refused a quit byte before the new start). With `lookSetPrefixAny` empty the start state
+  has no `lookNeed` and `Rep` does not read the byte before `span.start`: `Contract.out` `jump-univ` (`zz\b`, a non-ASCII byte before
+  the candidate, `jump_rep`'s `hq` false, `repB` true, answer `some 5`). -/
+  theorem jump_rep_univ (nfa : NFA) (input : Input) (anch : Bool) (pre : Util.Prefilter) (p0 k : Nat) (S S2 : State)
+      (th : List (StateID × Nat)) (rs : Option Nat) (span : Span) (hwf : nfa.WF)
+      (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary)
+      (hpl : nfa.PrefixLooks) (hrev : nfa.reverse = false) (hv : input.Valid) (hno : input.anchored = .no)
+      (hsa : nfa.StartsAnchored) (hanch : anch = nfa.isAlwaysStartAnchored)
+      (hskip : PrefilterSkips pre input (nfa.Starts input)) (hp0 : input.start ≤ p0) (hpe : p0 ≤ input.end)
+      (hk : p0 ≤ k ∧ k ≤ p0 + 1) (hrep : Rep nfa input anch k S none th rs)
+      (hS : ∃ st, S = startState0 nfa nfa.startUnanchored st)
+      (hf : pre.find input.haystack ⟨p0, input.end⟩ = some span) (hjump : k ≤ span.start)
+      (hle : span.start ≤ input.end)
+      (hS2 : (nfa.lookSetPrefixAny.isEmpty = true ∧ S2 = S) ∨
+        S2 = startState0 nfa nfa.startUnanchored
+          (startOfLB nfa (Util.Start.Config.fromInputForward (input.setStart span.start)).lookBehind))
+      (hq : nfa.lookSetAny.containsWordUnicode = true →
+        (span.start < input.haystack.size → input.haystack[span.start]! < 0x80) ∧
+        (nfa.lookSetPrefixAny.isEmpty = false → input.haystackStart < span.start →
+          input.haystack[span.start - 1]! < 0x80)) :
+      ∃ th2 rs2, Rep nfa input anch span.start S2 none th2 rs2 := by
+    sorry
+
+  /-- The match state a transition gives names a match: the thread list at `k` holds a match thread (`final_flag`, `Rep` at `k`
+  only). -/
+  theorem step_match_some (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid j : LazyStateID) (k : Nat)
+      (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.Valid) (hno : input.anchored = .no)
+      (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (hk : k < input.end)
+      (hinv : FwdInv dfa input anch c sid k mat)
+      (hnext : NextRes dfa c (dfa.getCachedState c sid) input.haystack[k]! j)
+      (hq : dfa.quitset.contains input.haystack[k]! = false) (hj : j.isMatch = true) :
+      ∃ pid s e, dfa.nfa.InputMatch input pid s e := by
+    sorry
+
+  /-- `eoiFwd` from the dead ID leaves the cache as it is and the record as it is: the dead row loops on every byte, and
+  `nextEoiState` of the dead ID is the dead ID (`Contract2.out`). -/
+  theorem eoiFwd_dead (dfa : DFA) (input : Input) (c : Cache) (mat : Option HalfMatch) (hdfa : dfa.Wf)
+      (hc : Cache.Ok dfa c) :
+      (Search.eoiFwd dfa input dfa.deadId mat).runOn c = (.ok (dfa.deadId, mat), c) := by
+    sorry
+
+  /-- P20.17n's argument for a start-tagged `sid` at `input.end` (A-53, the review): `eoiFwd_spec` with `hnd` replaced by
+  `sid ≠ dfa.deadId`; its proof is `eoiFwd_spec`'s with `h3` from `hinv.id.2` (the dead disjunct excluded) and `hheld` from
+  `hinv.held`. -/
+  theorem eoiFwd_spec_tagged (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid : LazyStateID)
+      (mat : Option HalfMatch) (hN : FwdNfa dfa) (hanch : anch = dfa.nfa.isAlwaysStartAnchored)
+      (hinv : FwdInv dfa input anch c sid input.end mat) (hnd : sid ≠ dfa.deadId) :
+      Cache.Pres dfa c ((Search.eoiFwd dfa input sid mat).runOn c).2 ∧
+        Cache.Keeps dfa c ((Search.eoiFwd dfa input sid mat).runOn c).2 ∧
+        (input.Valid → input.anchored = .no →
+          ∀ x, ((Search.eoiFwd dfa input sid mat).runOn c).1 = .ok x → FwdPost dfa.nfa input x.2) := by
+    sorry
+  ```
+- **How.** `jump_rep_univ`: `jump_rep`'s proof (P20.17k2b2). `hq` is read once, in `hlook2` (`LookOk` of `S2` at `span.start`), in the case `S2` is the restart state (`start_look … hq`); the case `S2 = S` takes `startBuilder_universal` and no `hq`. With `lookSetPrefixAny.isEmpty = true` the restart state is the same state (`startBuilder_universal` again: the start state has no `lookNeed`), so `hq`'s second conjunct is not needed in either case; with it false, the new `hq` is `jump_rep`'s. Read the proof for any other use of `hq.2` before relying on this. `step_match_some`: `hinv.rep` at `k` (`hq` gives its guard), `NextRes` (`hnext hq`) gives `getCachedState c j = succState … (.u8 b')`, `hj` with `IdOk`'s match flag gives that state's `isMatch`, and `final_flag` (P20.17l, `u = .u8 b'` with `ByteEquiv b' hay[k]`) says `th` has a match thread; its path from `startAnchored` is a `NFA.InputMatch` (as `rep_post_some`, through `match_cut`). `eoiFwd_dead`: unfold `Search.eoiFwd`: `input.end < hay.size`: `step` is `ExceptT.adapt` of `nextState` and `nextState_dead` returns `(.ok deadId, c)`; else `nextEoiState deadId` is the dead ID with the cache unchanged (the dead row of `Cache.Ok.sentinels`; check `DFA.nextEoiState_spec` or prove it from the row); `deadId.isMatch` and `deadId.isQuit` are false (the sentinel tags), so the result is `(deadId, mat)`. `eoiFwd_spec_tagged`: `eoiFwd_spec`'s proof with `h3` (`3 ≤ sid.asUsizeUntagged / dfa.stride`) from `hinv.id.2` (its dead disjunct excluded by `hnd`) and `hheld` from `hinv.held`: `eoiFwd_spec` used its `hnd` for these two only.
+- **Run first**: `lake test -- regex-spec`: `jump_rep_univ` (314 checks, floor 298: the candidate's `Rep` for each state the loop goes on with, at the entry and after a transition, `Rep` at the position given; 14 of them have a candidate or a byte before it that `jump_rep`'s `hq` refuses (the case this lemma is for), floor 13); `step_match_some` (1,004 checks, floor 953: a match ID after a transition at a byte that is no quit byte: the input has a match; 90 of them have a quit byte at `k + 1`, floor 85); `eoiFwd_dead` (9,092 checks, floor 8,637: the real `eoiFwd` from the dead ID on the walk's cache with the walk's record and another, at every other position: the same cache, `(deadId, record)`; 134 of them have a quit byte after the span, floor 127); `eoiFwd_spec_tagged` (845 checks, floor 802: the real `eoiFwd` at the end of every walk whose ID is not the dead one: `presOkB`, `keepsB`, `postB`; 10 of them have a quit byte after the span, floor 9). The checks are all run by `loopTrace` of `Tests/RegexSpec.lean` as P20.17m's "Run first" describes it (the corpus's leftmost-first tests, every fourth, whole haystack and `haystackStart` at the span's start; 120 random cases), by `loopQuitCases` (the seeds of `Contract.out`), `loopRandomQ` (80 random `(?:pat)|\bz`: a Unicode word look, so every byte from 0x80 quits) and, new in session 427, `loopRandomJ` (150 random haystacks of `z`, `x`, a space and the quit bytes 0xC3 and 0xA9 for `\bzz`, `\bz`, `zz\b`, `\Bz`, `\bzx` with the byte-set prefilter `z` and every start state tagged: the prefilter's jump over a quit byte) and `loopDeadHand` (hand-built always-anchored NFAs, cycles of capture states, whose start state is the dead ID). The hypotheses of a lemma are checked in decidable form, not assumed (`invOkB` for `FwdInv`, with `outB` at every other position as for `step_rep`; `nextResB` for `NextRes`; `skipsOkB` for `PrefilterSkips`; `repB` for `Rep`; the quit tests as the statement prints them), and only the points where they hold are counted: the count after a name is that of the points; the second count is the points of the case PR-58 is about, with its own floor (`loopQFloors`), and the check fails if it falls below it.
+- **Adversarial inputs** (`loopQuitCases`, `loopRandomQ`, `loopRandomJ`): `zz\b` on `20 C3 A9 7A 7A` (`jump-univ`: the candidate's left neighbour is non-ASCII and `lookSetPrefixAny` is empty); `a|\bz` on `61 78 79 C3` and `61 78 C3` (a match ID, and the dead ID, with a quit byte after the byte read); every walk's end (`eoiFwd_spec_tagged`: a start-tagged ID at `input.end` after a jump to the end, with a quit byte after the span and without); the dead ID's `eoiFwd` with a recorded match and without; `earliest` (the dead exit with the match recorded).
+- **Evidence**: `.lake/p20/A56b/` (session 427): `blocks.lean` (the statements as cut out of `.lake/p20/P20.17m/DfaA.lean` by `mkplan.py`), `blocks.diff` (each block of this file against `DfaA.lean`: empty but the list indentation), `Stmts.lean` and `Stmts.out` (every statement block of P20.17h to P20.17o, their new pieces and P20.18, cut out of this file and typechecked: exit 0, only `declaration uses 'sorry'` warnings, one per theorem), `Stmts-h.lean` and `Stmts-h.out` (the new pieces alone under exactly P20.17h's header), `counts.txt` (the nine checks' counts), `negctl-V1.txt` to `negctl-V9.txt` (the wrong variants of the checks, each of which fails), `runfirst.txt` (the run first), `edit_tests.py` (the checks as added to `Tests/RegexSpec.lean`), `verify-before.txt` and `verify-after.txt`.
+- Done when: `jump_rep_univ`, `step_match_some`, `eoiFwd_dead` and `eoiFwd_spec_tagged` compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass.
+
+### P20.17n2 `[x]` A6: the dead ID after a transition: `step_dead_post` (split from P20.17n, A-56)
+
+- Session 430: done. `step_dead_post` in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, after `eoiFwd_spec_tagged`; helpers `path_first_nc` (a path ending in a non-capture state passes a first non-capture state reached through capture states only: an `EpsReachL` chain), `match_cut'` (`match_cut` with the shape of `q`: the match state, or the source of a byte move at `k`), `getCachedState_deadId` (`Cache.Ok.sentinels` row 1) and `next_dead_facts` (when `next`'s state has no ids and is no match state: no thread of `th` is a match thread or has a byte move at `k` with a target that reaches a match, and the prefix's loop state is not in `recomp`; from `next_stage1` and `nextTail_state`, `Rep` at `k` only). The proof is `rep_post_dead`'s argument at `k` (`post_of_acc`; `Rep.covers`, `Rep.accounted`, `Rep.alive`), with `next_class` to go from the byte of the table to the byte at `k` as in `step_nostart_nq`; `next_rep` at `k + 1` is not used.
+
+- Split from P20.17n in session 427 (A-56, PR-58 option A). Depends on: P20.17h (`FwdInv`, `FwdPost`, `rep_post_dead`), P20.17i (`step_nostart_nq`: the model for a lemma that does not read the byte at `k + 1`; `nextState_dead`), P20.17c (`next_rep`'s pieces `next_covers`, `next_record`, `next_prefix`, which do not read the byte at `k + 1`: only `look_step`, `next_th_same` and `next_th_grow` do), P20.17c16 (`stepTargets_iff`) and P20.17g (`Cache.Ok`'s sentinels: the dead ID's state is `State.dead`). P20.17n5 uses it for `FwdMid.exits`'s first conjunct.
+- **What it says.** A transition on a byte that is no quit byte into the dead ID leaves `mat` the right answer, whatever the byte after it is: `State.dead` has no NFA state, so no thread survives the byte, and `Rep.covers` at `k` (not at `k + 1`) accounts for every match. `step_rep` needs `hq1` (no quit byte at `k + 1`), which a quit byte there denies (`Contract.out`: `a|\bz` on `61 78 79 C3`, the dead exit at `k = 2`, `mat = some 1`, answer `some 1`).
+- **Statement**, in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, after P20.17n1's statements (under P20.17h's `lean-header` (printed there; no other `open` is needed), inside `namespace Leangrep.RegexAutomata.Hybrid`), cut out of `.lake/p20/P20.17m/DfaA.lean` by script:
+  ```lean
+  /-- A transition on a byte that is no quit byte into the dead ID leaves `mat` the right answer, whatever the byte after it is:
+  `State.dead` has no NFA state, so no thread survives the byte, and `Rep.covers` at `k` (not at `k + 1`) accounts for every
+  match. `step_rep` needs `hq1`, which the quit byte at `k + 1` denies. After `step_nostart_nq`. -/
+  theorem step_dead_post (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid j : LazyStateID) (k : Nat)
+      (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.Valid) (hno : input.anchored = .no)
+      (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (hk : k < input.end)
+      (hinv : FwdInv dfa input anch c sid k mat)
+      (hnext : NextRes dfa c (dfa.getCachedState c sid) input.haystack[k]! j)
+      (hq : dfa.quitset.contains input.haystack[k]! = false) (hj : j = dfa.deadId) :
+      FwdPost dfa.nfa input mat := by
+    sorry
+  ```
+- **How.** `hinv.rep` at `k` (`hq` gives its guard) gives `Rep` for the state at `k`; `hnext hq` gives `getCachedState c j = succState … S (.u8 b')`, and `j = deadId` makes that `State.dead` (`Cache.Ok.sentinels`), so `next` of `S` on `b'` has no target and no match thread is in the state's closure (`nextTail_state`: `isMatch`, the ids; `stepTargets_iff`). Then, as `rep_post_dead` (P20.17h) but at `k`: every match `(pid, s, e)` has `e < k` (a match at `e ≥ k` has a useful path through a state at `k`, `match_cut`; `Rep.covers` at `k` puts that state in `th` or `rs`; a state of `th` with a byte move on `b'` has a target, a match thread would make the next state a match state, and a state with no move is not useful), so `Rep.accounted` at `k` and `Rep.record` give the answer `mat`; `halfOk` is `Rep.record`'s match (`rep_post_dead`'s second half). `step_rep`'s proof is the template for the transition's facts; do not use `next_rep` at `k + 1` (it reads the byte at `k + 1` in `look_step`). One session, perhaps.
+- **Run first**: `lake test -- regex-spec`: `step_dead_post` (2,402 checks, floor 2,281: a transition into the dead ID at a byte that is no quit byte, from the decidable `FwdInv` at `k`: `postB` of the record; 107 of them have a quit byte at `k + 1`, floor 101). The checks are all run by `loopTrace` of `Tests/RegexSpec.lean` as P20.17m's "Run first" describes it (the corpus's leftmost-first tests, every fourth, whole haystack and `haystackStart` at the span's start; 120 random cases), by `loopQuitCases` (the seeds of `Contract.out`), `loopRandomQ` (80 random `(?:pat)|\bz`: a Unicode word look, so every byte from 0x80 quits) and, new in session 427, `loopRandomJ` (150 random haystacks of `z`, `x`, a space and the quit bytes 0xC3 and 0xA9 for `\bzz`, `\bz`, `zz\b`, `\Bz`, `\bzx` with the byte-set prefilter `z` and every start state tagged: the prefilter's jump over a quit byte) and `loopDeadHand` (hand-built always-anchored NFAs, cycles of capture states, whose start state is the dead ID). The hypotheses of a lemma are checked in decidable form, not assumed (`invOkB` for `FwdInv`, with `outB` at every other position as for `step_rep`; `nextResB` for `NextRes`; `skipsOkB` for `PrefilterSkips`; `repB` for `Rep`; the quit tests as the statement prints them), and only the points where they hold are counted: the count after a name is that of the points; the second count is the points of the case PR-58 is about, with its own floor (`loopQFloors`), and the check fails if it falls below it.
+- **Adversarial inputs** (`loopQuitCases`, `loopRandomQ`): `a|\bz` on `61 78 79 C3` with the span `[0,3)`, `[0,4)` and `[1,4)` (the dead exit at `k = 2` over the quit byte; a match recorded at 1); the same with `earliest`; the corpus's `ab*` on `abbxab` (the dead state after a match at an ASCII byte); a dead ID with no match recorded and none in the input (`mat = none`: the claim is `FwdPost none`).
+- **Evidence**: `.lake/p20/A56b/` (session 427): `blocks.lean` (the statements as cut out of `.lake/p20/P20.17m/DfaA.lean` by `mkplan.py`), `blocks.diff` (each block of this file against `DfaA.lean`: empty but the list indentation), `Stmts.lean` and `Stmts.out` (every statement block of P20.17h to P20.17o, their new pieces and P20.18, cut out of this file and typechecked: exit 0, only `declaration uses 'sorry'` warnings, one per theorem), `Stmts-h.lean` and `Stmts-h.out` (the new pieces alone under exactly P20.17h's header), `counts.txt` (the nine checks' counts), `negctl-V1.txt` to `negctl-V9.txt` (the wrong variants of the checks, each of which fails), `runfirst.txt` (the run first), `edit_tests.py` (the checks as added to `Tests/RegexSpec.lean`), `verify-before.txt` and `verify-after.txt`.
+- Done when: `step_dead_post` compiles with the printed statement (up to `:= by`) and an axiom guard; the four commands pass.
+
+### P20.17n3 `[x]` A6: the start exit that finds no candidate: `step_start_none` (split from P20.17n, A-56)
+
+- Session 431: done. `step_start_none` in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, after `step_dead_post`, with the printed statement (A-57's `hU`); helpers `path_first_nc'` (`path_first_nc` with the path from the first non-capture state on), `match_cut''` (`match_cut'` with the end `e` itself in the path after the byte move), `epsReachL_nonprefix` (an `EpsReachL` chain from a non-prefix state ends in one), `next_start_facts` (`next_dead_facts` for a start state: no match state in `recomp`, and a non-capture state reached under `behindLook` from a byte move's target of a thread is an ID of the new state) and `ustart_ids_fresh` (the non-prefix IDs of an unanchored start state are fresh starts at `pos`, given the state's look-behind facts there: `ustart_fresh` without `LookOk`). `next_rep` at `k + 1` is not used.
+
+- Session 431: the statement takes `hU : dfa.UStart (dfa.getCachedState c j)` after `hj` (A-57, PR-59): `j.isStart` and `NextRes` do not say the start tag is the cache's (`Cache.IdOk` does not read the start bit), so a forged tag met the hypotheses (`.lake/p20/coord/ForgedStart.lean`).
+
+- Split from P20.17n in session 427 (A-56, PR-58 option A). Depends on: P20.17k1 (`jump_none`, `ustart_fresh`, `ustart_prefix`, `prefilter_find_le`), P20.17h (`FwdInv`, `FwdPost`, `PrefilterSkips`'s use), P20.17i (`step_nostart_nq`), P20.17c (`next_covers`, `next_record`, `next_prefix`: they do not read the byte at `k + 1`), P20.17e (`start_look`, `startBuilder_spec`) and P20.17g (`Cache.StartTagged`, `UStart`). P20.17n5 uses it for `FwdMid.exits`'s third conjunct. The largest of the four step lemmas.
+- **What it says.** A start state after a transition at `k`, no match recorded, and a prefilter that finds no candidate from `k` (and skips only what no match starts at): no match at all. `jump_none` with the facts of `Rep` at `k` and `next`'s seeds in place of `Rep` at `k + 1`: every NFA state the byte moves reach is in the start closure, which holds under the look-behind facts only, so a thread that started before `k` and is alive at `k + 1` is a thread a fresh start at `k + 1` has, and a match it makes is a match from `k + 1`, which `PrefilterSkips` excludes (`Contract.out`: `\bzz` on `78 7A 79 C3` with the byte-set prefilter `z` and `specializeStartStates`: the start-tagged exit at `k = 2`, the prefilter finds none from 2, answer `none`, and `trySearchFwd` is `ok none`, no quit error).
+- **Statement**, in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, after P20.17n2's statement (under P20.17h's `lean-header` (printed there; no other `open` is needed), inside `namespace Leangrep.RegexAutomata.Hybrid`), cut out of `.lake/p20/P20.17m/DfaA.lean` by script:
+  ```lean
+  /-- A start state after a transition at `k`, no match recorded, and a prefilter that finds no candidate from `k` (and skips
+  only what no match starts at): no match at all. `jump_none` with the facts of `Rep` at `k` and `next`'s seeds: every NFA state
+  the byte moves reach is in the start closure, which holds under the look-behind facts only, so a thread that started before
+  `k` and is alive at `k + 1` is a thread a fresh start at `k + 1` has. -/
+  theorem step_start_none (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid j : LazyStateID) (k : Nat)
+      (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.Valid) (hno : input.anchored = .no)
+      (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (hk : k < input.end)
+      (hinv : FwdInv dfa input anch c sid k mat)
+      (hnext : NextRes dfa c (dfa.getCachedState c sid) input.haystack[k]! j)
+      (hq : dfa.quitset.contains input.haystack[k]! = false) (hj : j.isStart = true)
+      (hU : dfa.UStart (dfa.getCachedState c j)) (hm : mat = none)
+      (hf : anch = false) (p : Util.Prefilter) (hskip : PrefilterSkips p input (dfa.nfa.Starts input))
+      (hnone : p.find input.haystack ⟨k, input.end⟩ = none) :
+      FwdPost dfa.nfa input none := by
+    sorry
+  ```
+- **How.** `jump_none`'s argument (P20.17k1: no match starts at a position `≥ k`; a match that starts before `k` has a useful path through a state at `k`, which `Rep.covers` at `k` puts in `th`, and the transition on `b'` keeps it only as a target in the start closure, `ustart_fresh`), with `mat = none` (`hm`, so `rs = none`: `Rep.record`) and `p.find … ⟨k, input.end⟩ = none` with `hskip` (`PrefilterSkips p input (Starts input)`: no start at a position `≥ k` and none skipped), `input.start ≤ k` from `Rep.pos_range` at `k` (`jump_none`'s `hp0`, which at `k + 1 = input.start` the printed `FwdMid` could not give). The target set: `hj` and `NextRes` give `UStart (getCachedState c j)` (`Cache.StartTagged`, `FwdInv.tags`), so the state after the byte is the unanchored start state under some look-behind; a thread of `S` that survives the byte `b'` is a target of a byte move, which is in the closure of `startUnanchored` under the look-behind facts that hold at `k + 1` (`start_look`, `startBuilder_spec`: they use the byte before `k + 1`, which is `b'` at `k`, not the byte at `k + 1`); so an `InputMatch` with `s < k` would give an `InputMatch` from a start at `k + 1`, excluded by `hskip` (the prefilter's `none` from `k`). The unanchored prefix's loop state (`ustart_prefix`) is the only thread a start state adds. One session or more; split again by the two cases (`s < k` and `s ≥ k`) if it does not fit.
+- **Run first**: `lake test -- regex-spec`: `step_start_none` (175 checks, floor 166: a start-tagged ID after a transition at a byte that is no quit byte, no match recorded, a prefilter that meets `PrefilterSkips` and finds nothing from `k`: `postB none`; 17 of them have a quit byte at `k + 1`, floor 16). The checks are all run by `loopTrace` of `Tests/RegexSpec.lean` as P20.17m's "Run first" describes it (the corpus's leftmost-first tests, every fourth, whole haystack and `haystackStart` at the span's start; 120 random cases), by `loopQuitCases` (the seeds of `Contract.out`), `loopRandomQ` (80 random `(?:pat)|\bz`: a Unicode word look, so every byte from 0x80 quits) and, new in session 427, `loopRandomJ` (150 random haystacks of `z`, `x`, a space and the quit bytes 0xC3 and 0xA9 for `\bzz`, `\bz`, `zz\b`, `\Bz`, `\bzx` with the byte-set prefilter `z` and every start state tagged: the prefilter's jump over a quit byte) and `loopDeadHand` (hand-built always-anchored NFAs, cycles of capture states, whose start state is the dead ID). The hypotheses of a lemma are checked in decidable form, not assumed (`invOkB` for `FwdInv`, with `outB` at every other position as for `step_rep`; `nextResB` for `NextRes`; `skipsOkB` for `PrefilterSkips`; `repB` for `Rep`; the quit tests as the statement prints them), and only the points where they hold are counted: the count after a name is that of the points; the second count is the points of the case PR-58 is about, with its own floor (`loopQFloors`), and the check fails if it falls below it.
+- **Adversarial inputs** (`loopQuitCases`, `loopRandomQ`, `loopRandomJ`): `\bzz` with the byte-set prefilter `z` on `78 7A 79 C3` (the review's start exit over a quit byte) and its random variants (`loopRandomJ`: a haystack of `z`, `x`, a space and the quit bytes); a prefilter that finds nothing though a match exists before the position (`PrefilterSkips` false: not counted, and the negative control `V3` shows the claim fails without that hypothesis); `earliest`.
+- **Evidence**: `.lake/p20/A56b/` (session 427): `blocks.lean` (the statements as cut out of `.lake/p20/P20.17m/DfaA.lean` by `mkplan.py`), `blocks.diff` (each block of this file against `DfaA.lean`: empty but the list indentation), `Stmts.lean` and `Stmts.out` (every statement block of P20.17h to P20.17o, their new pieces and P20.18, cut out of this file and typechecked: exit 0, only `declaration uses 'sorry'` warnings, one per theorem), `Stmts-h.lean` and `Stmts-h.out` (the new pieces alone under exactly P20.17h's header), `counts.txt` (the nine checks' counts), `negctl-V1.txt` to `negctl-V9.txt` (the wrong variants of the checks, each of which fails), `runfirst.txt` (the run first), `edit_tests.py` (the checks as added to `Tests/RegexSpec.lean`), `verify-before.txt` and `verify-after.txt`.
+- Done when: `step_start_none` compiles with the printed statement (up to `:= by`) and an axiom guard; the four commands pass.
+
+### P20.17n4 `[x]` A6: the prefilter's jump over a quit byte: `step_start_jump` (split from P20.17n, A-56)
+
+- Session 431: the statement takes `hU : dfa.UStart (dfa.getCachedState c j)` after `hj` (A-57, PR-59): `j.isStart` and `NextRes` do not say the start tag is the cache's (`Cache.IdOk` does not read the start bit), so a forged tag met the hypotheses (`.lake/p20/coord/ForgedStart.lean`).
+- Session 432: done. `step_start_jump` in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, after `step_start_none`, with the printed statement; helpers `step_rep_w` (`step_rep` with the byte at `k + 1` asked only to be ASCII under a Unicode word look, not outside the quit set) and `start_jump_nomatch` (`step_start_none`'s argument up to a bound `B` past `k + 1`: every match starts at `B` or later). The candidate at `k + 1`: `step_rep_w` then `jump_rep_univ` at `k + 1` (`p0 = k`); past `k + 1`: `start_jump_nomatch` then `startRep`, as `jump_rep` does. `next_rep` at `k + 1` is used only when the candidate is `k + 1` (its byte is then ASCII under a word look by `hq'`).
+
+- Split from P20.17n in session 427 (A-56, PR-58 option A). Depends on: P20.17n1 (`jump_rep_univ`), P20.17n3 (`step_start_none`: the same argument), P20.17k1 (`ustart_fresh`, `jump_none`'s route), P20.17h and P20.17i as P20.17n3. P20.17n5 uses it for `FwdMid.exits`'s fourth conjunct.
+- **What it says.** The prefilter's jump from a start-tagged state at `k`, over a quit byte at `k + 1` (the fourth cell: `Contract.out` `jump-loop`, `\bzz` on `78 7A 79 C3 20 7A 7A` with the byte-set prefilter `z`: at `k = 2` the state is start-tagged, the byte at 3 is a quit byte, the prefilter finds 5, the restart at 5 is fine, the answer is `some 7`): `Rep` at the candidate, from `FwdInv` at `k` and the transition, as `jump_rep_univ` gets it from `Rep` at `k + 1`. The restart case's `hq` second conjunct is `startState`'s refusal of a quit byte before the new start; the no-restart case drops it (`jump_rep_univ`).
+- **Statement**, in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, after P20.17n3's statement (under P20.17h's `lean-header` (printed there; no other `open` is needed), inside `namespace Leangrep.RegexAutomata.Hybrid`), cut out of `.lake/p20/P20.17m/DfaA.lean` by script:
+  ```lean
+  /-- The prefilter's jump from a start-tagged state at `k`, over a quit byte at `k + 1` (the fourth cell: `Contract.out` `jump-loop`,
+  `\bzz` on `x z y C3 sp z z`: the jump from 2 to 5, the answer `some 7`): `Rep` at the candidate, from `FwdInv` at `k` and the
+  transition, as `jump_rep_univ` gets it from `Rep` at `k + 1`. -/
+  theorem step_start_jump (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid j : LazyStateID) (k : Nat)
+      (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.Valid) (hno : input.anchored = .no)
+      (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (hk : k < input.end)
+      (hinv : FwdInv dfa input anch c sid k mat)
+      (hnext : NextRes dfa c (dfa.getCachedState c sid) input.haystack[k]! j)
+      (hq : dfa.quitset.contains input.haystack[k]! = false) (hj : j.isStart = true)
+      (hU : dfa.UStart (dfa.getCachedState c j)) (hm : mat = none)
+      (hf : anch = false) (p : Util.Prefilter) (span : Span) (S2 : State)
+      (hskip : PrefilterSkips p input (dfa.nfa.Starts input))
+      (hfind : p.find input.haystack ⟨k, input.end⟩ = some span) (hjump : k < span.start) (hle : span.start ≤ input.end)
+      (hS2 : (dfa.nfa.lookSetPrefixAny.isEmpty = true ∧ S2 = dfa.getCachedState c j) ∨
+        S2 = startState0 dfa.nfa dfa.nfa.startUnanchored
+          (startOfLB dfa.nfa (Util.Start.Config.fromInputForward (input.setStart span.start)).lookBehind))
+      (hq' : dfa.nfa.lookSetAny.containsWordUnicode = true →
+        (span.start < input.haystack.size → input.haystack[span.start]! < 0x80) ∧
+        (dfa.nfa.lookSetPrefixAny.isEmpty = false → input.haystackStart < span.start →
+          input.haystack[span.start - 1]! < 0x80)) :
+      ∃ th rs, Rep dfa.nfa input anch span.start S2 none th rs := by
+    sorry
+  ```
+- **How.** `step_start_none`'s argument (P20.17n3) with `jump_rep_univ`'s conclusion: from `FwdInv` at `k` and `NextRes` the state after the byte is a start state whose threads are the fresh ones (`ustart_fresh`) and the byte-move targets in the start closure, so `Rep` at `k + 1` for it holds in every field but `look` (which reads the byte at `k + 1`) and `th`'s agreement with `recomp` there; build the `Rep` that `jump_rep_univ` needs at `k + 1` from the pieces that do not read that byte (`next_covers`, `next_record`, `next_prefix`, `next_th_same`/`next_th_grow` at the `k + 1` unit read as `unitAt` the real byte, or apply `jump_rep_univ` at `k` itself with `p0 = k`: its `hk : p0 ≤ k ∧ k ≤ p0 + 1` allows it, and then `hjump : k ≤ span.start` holds), or prove the conclusion directly as `jump_rep` does (cases `k + 1 = span.start` and `k + 1 < span.start`: `startRep` with `hold` and `hacc` from `PrefilterSkips`). Choose the shorter by trying `jump_rep_univ` at `k` first. The statement's `hq'` is `jump_rep_univ`'s `hq`.
+- **Run first**: `lake test -- regex-spec`: `step_start_jump` (71 checks, floor 67: the candidate's `Rep` for each state the loop goes on with (the state of the start-tagged ID, or the restart state), after a transition at a byte that is no quit byte with no match recorded; 8 of them have a quit byte at `k + 1`, floor 7). The checks are all run by `loopTrace` of `Tests/RegexSpec.lean` as P20.17m's "Run first" describes it (the corpus's leftmost-first tests, every fourth, whole haystack and `haystackStart` at the span's start; 120 random cases), by `loopQuitCases` (the seeds of `Contract.out`), `loopRandomQ` (80 random `(?:pat)|\bz`: a Unicode word look, so every byte from 0x80 quits) and, new in session 427, `loopRandomJ` (150 random haystacks of `z`, `x`, a space and the quit bytes 0xC3 and 0xA9 for `\bzz`, `\bz`, `zz\b`, `\Bz`, `\bzx` with the byte-set prefilter `z` and every start state tagged: the prefilter's jump over a quit byte) and `loopDeadHand` (hand-built always-anchored NFAs, cycles of capture states, whose start state is the dead ID). The hypotheses of a lemma are checked in decidable form, not assumed (`invOkB` for `FwdInv`, with `outB` at every other position as for `step_rep`; `nextResB` for `NextRes`; `skipsOkB` for `PrefilterSkips`; `repB` for `Rep`; the quit tests as the statement prints them), and only the points where they hold are counted: the count after a name is that of the points; the second count is the points of the case PR-58 is about, with its own floor (`loopQFloors`), and the check fails if it falls below it.
+- **Adversarial inputs** (`loopQuitCases`, `loopRandomJ`): `\bzz` on `78 7A 79 C3 20 7A 7A` (`jump-loop`), `zz\b` on `20 C3 A9 7A 7A` (`jump-univ`) and the random `loopRandomJ` haystacks; with the restart state (`lookSetPrefixAny` not empty: `\bzz`) and without (`zz\b`); a candidate at `k + 1` and past it; the negative controls `V3` (the claim without `PrefilterSkips`) and `V4` (without the `hq'` test) make the check fail; dropping `k < span.start` (`V5`: the candidate at `k`) does not, because `Rep` holds there too.
+- **Evidence**: `.lake/p20/A56b/` (session 427): `blocks.lean` (the statements as cut out of `.lake/p20/P20.17m/DfaA.lean` by `mkplan.py`), `blocks.diff` (each block of this file against `DfaA.lean`: empty but the list indentation), `Stmts.lean` and `Stmts.out` (every statement block of P20.17h to P20.17o, their new pieces and P20.18, cut out of this file and typechecked: exit 0, only `declaration uses 'sorry'` warnings, one per theorem), `Stmts-h.lean` and `Stmts-h.out` (the new pieces alone under exactly P20.17h's header), `counts.txt` (the nine checks' counts), `negctl-V1.txt` to `negctl-V9.txt` (the wrong variants of the checks, each of which fails), `runfirst.txt` (the run first), `edit_tests.py` (the checks as added to `Tests/RegexSpec.lean`), `verify-before.txt` and `verify-after.txt`.
+- Done when: `step_start_jump` compiles with the printed statement (up to `:= by`) and an axiom guard; the four commands pass.
+
+### P20.17n5 `[x]` A6: `fwdLoop_spec` and `fwd_spec` with the repair (split from P20.17n, A-56)
+
+- Session 433: done. `fwdLoop_spec` and `fwd_spec` in `LeangrepProofs/RegexAutomata/Hybrid/Search.lean` (helpers `cns_cur_ok`, `ghostId`, `ghostId_val`, `ghostId_ok`, `nextState_ghost`, `FwdInv.update`, `FwdInv.ghost`, `mid_nd`, `step_run`, `step_mid`, `fwdFinish_post`). The "carry `FwdInv` from `c` to `c'`" route of this task's "How" does not hold after a cache clear (the old `sid` is no row of `c'`; `Cache.Pres` says nothing of it): `nextState_ghost` finds a copy of the state under a new ID (from `cns_cur`) and the six step lemmas are applied to it on `c'`, unchanged (coordinator's answer to the worker's question, option R).
+
+- Session 431: `step_start_none` and `step_start_jump` take `hU` (A-57, PR-59): P20.17n5 gives it from `FwdMid.held`, `FwdMid.tags` and `held_ustart` (session 428, `Hybrid/Search.lean`).
+
+- Split from P20.17n in session 427 (A-56, PR-58 option A). Depends on: P20.17m (`fwdAfter_spec`), P20.17n1 (`eoiFwd_dead`, `eoiFwd_spec_tagged`), P20.17n2 (`step_dead_post`), P20.17n3 (`step_start_none`), P20.17n4 (`step_start_jump`; and `step_match_some` of P20.17n1), and P20.17n's own dependencies: P20.17j (`scanFwd_spec`), P20.17i (`step_rep`, `step_nostart`, `nextState_dead`), P20.17l (`eoiFwd_spec`), P20.17g (`nextState_spec`, `Cache.search_ok`) and P13.32 (`scanFwdFast_eq`). Closes P20.17n.
+- **What it says.** The statements are P20.17n's printed block (`fwdLoop_spec` and `fwd_spec`, in `LeangrepProofs/RegexAutomata/Hybrid/Search.lean`, under that block's `lean-header`), with the meaning of `FwdInv` and `FwdMid` of session 426 (A-56): there is no block of its own here, and the proof is P20.17n's "How" with the changes below.
+- **How.** P20.17n's "How", with: (a) `FwdMid.exits` at `k + 1`, for the state `j` the transition at `k` gave (`k < input.end`, the byte at `k` is no quit byte: a quit byte is an error, which `FwdLoopOk` allows, and `FwdMid` is built after that test), by the four step lemmas from `FwdInv` at `k` and `NextRes`: the dead exit by `step_dead_post` (and `FwdPost` is the field's content, which does not mention `k`), the `earliest` match exit by `step_match_some`, the start-tagged exit with no candidate by `step_start_none`, and the jump by `step_start_jump`; `FwdMid.rep` (guarded by the quit byte at `k + 1` and by `sid ≠ dfa.deadId`) by `step_rep`, `FwdMid.id`, `held`, `nostart`, `noprefix` as before (`step_nostart_nq`, `nextState_spec`). (b) `fwdFinish` at `input.end`: an untagged `sid` by `eoiFwd_spec`; the dead ID by `eoiFwd_dead` (the call leaves the cache and `mat` as they are, so `Cache.Pres` and `Keeps` are `refl`) and `FwdInv.dead` (`FwdPost mat`); a start-tagged non-dead `sid` (a jump to the span's end) by `eoiFwd_spec_tagged`; then `Cache.searchFinish input.end` as the parent says. (c) The review's example (`fwdLoop` from the dead ID at a quit byte with a match in the input) is excluded by `FwdInv.dead`: `FwdInv … deadId k none` needs `FwdPost none`, which a match in the input denies. (d) `fwd_spec` is the strong induction on `input.end + 1 - k`, as the parent says. Helper lemmas are free (the same module as the parent's statements).
+- **Run first**: `lake test -- regex-spec`: `fwdLoop_spec` (the check P20.17n counts, now over the walks of the added inputs too: see the `regex-spec` line below) and `fwd_spec`; the repair's regression check `fwdLoop_spec/dead` and `FwdInv.dead/review` (session 426: 1,322 and 2 checks). The four step lemmas' checks of P20.17n1 to P20.17n4 and P20.17o1 are the proof's inputs. The checks are all run by `loopTrace` of `Tests/RegexSpec.lean` as P20.17m's "Run first" describes it (the corpus's leftmost-first tests, every fourth, whole haystack and `haystackStart` at the span's start; 120 random cases), by `loopQuitCases` (the seeds of `Contract.out`), `loopRandomQ` (80 random `(?:pat)|\bz`: a Unicode word look, so every byte from 0x80 quits) and, new in session 427, `loopRandomJ` (150 random haystacks of `z`, `x`, a space and the quit bytes 0xC3 and 0xA9 for `\bzz`, `\bz`, `zz\b`, `\Bz`, `\bzx` with the byte-set prefilter `z` and every start state tagged: the prefilter's jump over a quit byte) and `loopDeadHand` (hand-built always-anchored NFAs, cycles of capture states, whose start state is the dead ID). The hypotheses of a lemma are checked in decidable form, not assumed (`invOkB` for `FwdInv`, with `outB` at every other position as for `step_rep`; `nextResB` for `NextRes`; `skipsOkB` for `PrefilterSkips`; `repB` for `Rep`; the quit tests as the statement prints them), and only the points where they hold are counted: the count after a name is that of the points; the second count is the points of the case PR-58 is about, with its own floor (`loopQFloors`), and the check fails if it falls below it.
+- **Adversarial inputs**: those of P20.17n1 to P20.17n4 and of P20.17n.
+- **Evidence**: P20.17n's, and `.lake/p20/A56b/` (the checks of the step lemmas).
+- Done when: `fwdLoop_spec` and `fwd_spec` compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass; then P20.17n's marker becomes `[x]`.
+
+### P20.17o `[x]` A6: the entry points: `fwdOut_new`, `findFwdImp_spec`, `trySearchFwd_inv`
+
+- Session 435: done (its pieces P20.17o1 and P20.17o2).
+- Use the revised loop-entry conditions from [Phase 20 review findings](#phase-20-review-findings-2026-11-30).
+- Session 426: Q-71 answered by A-56 (PR-58 option A): the entry in the dead ID (an always-anchored NFA with an empty start closure) needs `start_dead_post` (no match, even with a quit byte at `input.start`) for `FwdInv.dead`, and the first jump over a quit byte at `input.start` needs `entry_jump_rep` and `jump_rep_univ` (`startBuilder_rep` and `jump_rep` need `hq` there); its new lemmas are printed by A56b (session 427); this task no longer waits.
+- Session 427: split into P20.17o1 and P20.17o2 (A-56, PR-58); done when they are.
 - Split from P20.17 in session 334. Depends on: P20.17n (`fwd_spec`), P20.17k (`jump_none`, `jump_rep`), P20.17e (`startBuilder_rep`, `startBuilder_universal`, `startBuilder_spec`, `start_look`), P20.17g (`Cache.new_ok`, `startState_spec`, `Cache.search_ok`, `Cache.Keeps`) and P20.17h. This task closes P20.17's loop block: P20.18 is the composition of `trySearchFwd_inv` with the hypotheses' proofs (below).
 - Session 421: `eoiFwd_spec` takes `hnd : sid.isTagged = false` (A-53): `fwdFinish` with a tagged `sid` (a dead or start-tagged start state on an empty remaining span, a start-tagged state after a jump to the span's end) needs its own argument here.
+- Session 423: `findFwdImp_spec` passes its `hno` to `fwd_spec` (A-55, PR-57); no statement of this task changes.
 - **What it says.** `fwdOut_new`: a new cache is `FwdOut` (`Inv (Cache.new dfa)`). `findFwdImp_spec`: `findFwdImp` is the start of a search: `initFwd` (`startStateForward`: the start state of the search's configuration: `startState_spec`, `startBuilder_rep`: `Rep` at `input.start` with no record), the prefilter's first candidate (`jump_none`: `none` ends the search with no match; `jump_rep`: the first jump, at `p0 = k = input.start`; with the restart state `prefilterRestart` when `lookSetPrefixAny` is not empty), `Cache.searchStart` and `fwdLoop` from the position and the state it chose with no match recorded: `fwd_spec` there. `trySearchFwd_inv`: with `hutf8`, `trySearchFwd = findFwd` (`utf8empty` is false), and `findFwd` is `pure none` for an input whose span is empty and invalid (`isDone`: no match: `NFA.Path.le`), else `findFwdImp` with `dfa.config.getPrefilter` (`input.anchored = .no`) and `input.getEarliest`. The cache's claim holds for every input; the answer's for `FwdIn`.
 - **Statement**, in `LeangrepProofs/RegexAutomata/Hybrid/Search.lean` (`fwdOut_new` in `Hybrid/Dfa.lean`):
   ```lean-header
@@ -27175,7 +27475,63 @@ index 3f1d6d2..274a274 100644
 - Done when: `fwdOut_new`, `findFwdImp_spec` and `trySearchFwd_inv` compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass. Then P20.18 is the composition below; it keeps its own `Done when`.
 - Session 394: `fwdOut_new` takes `hsz` (A-50, Q-64: the user's answer to the coordinator's follow-up).
 
-### P20.18 `[ ]` A6, the closing task: `DFA.trySearchFwd_spec`
+### P20.17o1 `[x]` A6: the entry: `start_dead_post` and `entry_jump_rep` (split from P20.17o, A-56)
+
+- Session 434: done. `start_dead_post` and `entry_jump_rep` in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, after `step_start_jump`; no helper lemma was needed (`start_dead_post`: `startRep` at `input.start`, `dead_lookNeed`, `rep_post_dead`; `entry_jump_rep`: `jump_rep_univ`'s `hlook2` and `startRep` at `span.start`, with `hold` and `hacc` from `PrefilterSkips` and `hfind`).
+
+- Split from P20.17o in session 427 (A-56, PR-58 option A). Depends on: P20.17n1 (`jump_rep_univ`), P20.17k2a (`startRep`), P20.17k1 (`ustart_fresh`), P20.17h (`rep_post_dead`), P20.17e (`startBuilder_spec`, `startBuilder_universal`, `start_look`, `startBuilder_rep`). P20.17o2 uses both.
+- **What it says.** `start_dead_post`: the loop's entry in the dead ID (an always-anchored NFA whose start closure is empty: none of the corpus's NFAs has one, so the hand-built ones of `loopDeadHand` are its inputs) means no match, whatever the byte at `input.start` is (the dead state's `LookOk` is empty: `startBuilder_rep` is not needed, and its `hq` is what a quit byte there denies). `entry_jump_rep`: the first prefilter call of `findFwdImp`, from the start state of the search: `Rep` at the first candidate without `Rep` at `input.start` (`startBuilder_rep` needs the byte at `input.start` to be no quit byte; `Contract.out` `jump-entry`, `\bzz` on `C3 20 7A 7A`: the first candidate is 2, the answer `some 4`).
+- **Statement**, in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, after P20.17n4's statement (under P20.17h's `lean-header` (printed there; no other `open` is needed), inside `namespace Leangrep.RegexAutomata.Hybrid`), cut out of `.lake/p20/P20.17m/DfaA.lean` by script:
+  ```lean
+  /-- The loop's entry in the dead ID (an always-anchored NFA whose start closure is empty): no match, whatever the byte at
+  `input.start` is (the dead state's `LookOk` is empty: `startBuilder_rep` is not needed, and its `hq` is what a quit byte
+  there denies). -/
+  theorem start_dead_post (dfa : DFA) (input : Input) (anch : Bool) (hN : FwdNfa dfa) (hv : input.Valid)
+      (hno : input.anchored = .no) (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (hse : input.start ≤ input.end)
+      (hd : startState0 dfa.nfa dfa.nfa.startUnanchored
+        (startOfLB dfa.nfa (Util.Start.Config.fromInputForward input).lookBehind) = State.dead) :
+      FwdPost dfa.nfa input none := by
+    sorry
+
+  /-- The same at the entry (`findFwdImp`'s first prefilter call): `Rep` at the first candidate from the start state of the search,
+  without `Rep` at `input.start` (`startBuilder_rep` needs the byte at `input.start` to be no quit byte: `Contract.out` `jump-entry`,
+  `\bzz` on `C3 sp z z`: the first candidate is 2, the answer `some 4`). -/
+  theorem entry_jump_rep (dfa : DFA) (input : Input) (anch : Bool) (p : Util.Prefilter) (span : Span) (S S2 : State)
+      (hN : FwdNfa dfa) (hv : input.Valid) (hno : input.anchored = .no) (hanch : anch = dfa.nfa.isAlwaysStartAnchored)
+      (hse : input.start ≤ input.end) (hf : anch = false)
+      (hskip : PrefilterSkips p input (dfa.nfa.Starts input))
+      (hS : S = startState0 dfa.nfa dfa.nfa.startUnanchored
+        (startOfLB dfa.nfa (Util.Start.Config.fromInputForward input).lookBehind))
+      (hfind : p.find input.haystack ⟨input.start, input.end⟩ = some span) (hjump : input.start ≤ span.start)
+      (hle : span.start ≤ input.end)
+      (hS2 : (dfa.nfa.lookSetPrefixAny.isEmpty = true ∧ S2 = S) ∨
+        S2 = startState0 dfa.nfa dfa.nfa.startUnanchored
+          (startOfLB dfa.nfa (Util.Start.Config.fromInputForward (input.setStart span.start)).lookBehind))
+      (hq' : dfa.nfa.lookSetAny.containsWordUnicode = true →
+        (span.start < input.haystack.size → input.haystack[span.start]! < 0x80) ∧
+        (dfa.nfa.lookSetPrefixAny.isEmpty = false → input.haystackStart < span.start →
+          input.haystack[span.start - 1]! < 0x80)) :
+      ∃ th rs, Rep dfa.nfa input anch span.start S2 none th rs := by
+    sorry
+  ```
+- **How.** `start_dead_post`: `rw [hd]`-style: `startRep` (P20.17k2a) at `k2 = input.start` gives `∃ th, Rep … input.start (startState0 …) none th none` from `hlook` (`LookOk` of the dead state: `lookNeed` is empty, so vacuous), `hold` (a thread that started before `input.start`: `input.start ≤ s < input.start` is empty) and `hacc` (`input.start ≤ e` for every match: `s ≤ e` and `input.start ≤ s`); then `rep_post_dead` (P20.17h) with `State.dead` and `hsa`, `hanch`, `hv`, `hno`. Try this first; if `startRep`'s `hlook` is not vacuous in the form it takes, state the dead state's `LookOk` as a helper. `entry_jump_rep`: `jump_rep`'s proof (P20.17k2b2), which `jump_rep_univ` weakens, with `Rep` at the first candidate built without `Rep` at `input.start`: `hS : S = startState0 … (startOfLB …)` and `ustart_fresh`'s facts for the start state at `input.start` (no thread started before it, the state's threads are the closure of the start under the look-behind facts: `startBuilder_spec`), then `startRep` at `span.start` as `jump_rep` does for the restart state, and, when `lookSetPrefixAny` is empty, `S2 = S` (`startBuilder_universal`: no `lookNeed`, so `LookOk` at the candidate is vacuous, and `hold`, `hacc` come from `PrefilterSkips` and `hfind`).
+- **Run first**: `lake test -- regex-spec`: `start_dead_post` (292 checks, floor 277: the start state of the search is the dead ID (`startState0 …` equals `State.dead`; `NFA.WF` and `PrefixShape` checked): `postB none`; 52 of them have a quit byte at `input.start`, floor 49); `entry_jump_rep` (247 checks, floor 234: the first prefilter call from the start state, its candidate in `[input.start, input.end]` with the weak `hq'`: `Rep` at the candidate for each state the loop goes on with; 30 of them have a quit byte at `input.start`, floor 28). The checks are all run by `loopTrace` of `Tests/RegexSpec.lean` as P20.17m's "Run first" describes it (the corpus's leftmost-first tests, every fourth, whole haystack and `haystackStart` at the span's start; 120 random cases), by `loopQuitCases` (the seeds of `Contract.out`), `loopRandomQ` (80 random `(?:pat)|\bz`: a Unicode word look, so every byte from 0x80 quits) and, new in session 427, `loopRandomJ` (150 random haystacks of `z`, `x`, a space and the quit bytes 0xC3 and 0xA9 for `\bzz`, `\bz`, `zz\b`, `\Bz`, `\bzx` with the byte-set prefilter `z` and every start state tagged: the prefilter's jump over a quit byte) and `loopDeadHand` (hand-built always-anchored NFAs, cycles of capture states, whose start state is the dead ID). The hypotheses of a lemma are checked in decidable form, not assumed (`invOkB` for `FwdInv`, with `outB` at every other position as for `step_rep`; `nextResB` for `NextRes`; `skipsOkB` for `PrefilterSkips`; `repB` for `Rep`; the quit tests as the statement prints them), and only the points where they hold are counted: the count after a name is that of the points; the second count is the points of the case PR-58 is about, with its own floor (`loopQFloors`), and the check fails if it falls below it.
+- **Adversarial inputs** (`loopDeadHand`, `loopQuitCases`, `loopRandomJ`): hand-built cycles of capture states, alone and with a Unicode word look no state reaches, on every span of five short haystacks with 0xC3 in each place (the start state is empty only when the byte before the span is no word byte: spans at 0 and after a word byte give a non-dead start state and are not counted); `\bzz` on `C3 20 7A 7A` (`jump-entry`), on its span `[1,4)` and on the random `loopRandomJ` haystacks; `earliest`.
+- **Evidence**: `.lake/p20/A56b/` (session 427): `blocks.lean` (the statements as cut out of `.lake/p20/P20.17m/DfaA.lean` by `mkplan.py`), `blocks.diff` (each block of this file against `DfaA.lean`: empty but the list indentation), `Stmts.lean` and `Stmts.out` (every statement block of P20.17h to P20.17o, their new pieces and P20.18, cut out of this file and typechecked: exit 0, only `declaration uses 'sorry'` warnings, one per theorem), `Stmts-h.lean` and `Stmts-h.out` (the new pieces alone under exactly P20.17h's header), `counts.txt` (the nine checks' counts), `negctl-V1.txt` to `negctl-V9.txt` (the wrong variants of the checks, each of which fails), `runfirst.txt` (the run first), `edit_tests.py` (the checks as added to `Tests/RegexSpec.lean`), `verify-before.txt` and `verify-after.txt`.
+- Done when: `start_dead_post` and `entry_jump_rep` compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass.
+
+### P20.17o2 `[x]` A6: the entry points with the repair: `fwdOut_new`, `findFwdImp_spec`, `trySearchFwd_inv` (split from P20.17o, A-56)
+
+- Session 435: done. `fwdOut_new` at the end of `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`; `findFwdImp_spec` and `trySearchFwd_inv` at the end of `Hybrid/Search.lean`. Helpers (all in `Search.lean`, above the theorems): `init_gen`, `searchStart_eq`, `gcs_start`, `FwdWk.start`, `FwdInv.start`, `find_none_post`, `done_post`, `lb_eq0`, `getCachedState_quitId`, `quitId_tagged`, `fwdLoop_quit`, `entry_inv`.
+- Split from P20.17o in session 427 (A-56, PR-58 option A). Depends on: P20.17n5 (`fwd_spec`), P20.17o1 (`start_dead_post`, `entry_jump_rep`), P20.17n1 (`jump_rep_univ`), and P20.17o's own dependencies: P20.17k (`jump_none`, `jump_rep`), P20.17e (`startBuilder_rep`, `startBuilder_universal`, `startBuilder_spec`, `start_look`), P20.17g (`Cache.new_ok`, `startState_spec`, `Cache.search_ok`, `Cache.Keeps`) and P20.17h. Closes P20.17o, and with it P20.17's loop block: P20.18 is the composition of `trySearchFwd_inv` with the hypotheses' proofs.
+- **What it says.** The statements are P20.17o's printed block (`fwdOut_new` in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, `findFwdImp_spec` and `trySearchFwd_inv` in `Hybrid/Search.lean`, under that block's `lean-header`), with the meaning of `FwdInv` and `FwdMid` of session 426 (A-56): there is no block of its own here, and the proof is P20.17o's "How" with the changes below.
+- **How.** P20.17o's "How", with: (a) `findFwdImp_spec`'s entry: `FwdInv … input.start` for the start state: `dead` (`sid = deadId → FwdPost none`) is `start_dead_post` when `initFwd`'s state is the dead ID (through `startState_spec`: the state is `startState0 … (startOfLB …)`), and vacuous otherwise; `rep` is `startBuilder_rep` when the byte at `input.start` is no quit byte and the guard of `FwdInv.rep` otherwise (the transition at a quit byte is an error). (b) The prefilter's first candidate: a start-tagged `sid` at the candidate, `FwdInv`'s `rep` there (when the byte at the candidate is no quit byte) is `jump_rep_univ` with `Rep` at `input.start` from `startBuilder_rep` when the byte at `input.start` is no quit byte, and `entry_jump_rep` when it is (the printed P20.17o text sends both to `startBuilder_rep` and `jump_rep`, which need `hq` at `input.start`); `jump_none` for no candidate, as before. (c) `fwd_spec` at the candidate is P20.17n5's. `fwdOut_new` and `trySearchFwd_inv` are as P20.17o says.
+- **Run first**: `lake test -- regex-spec`: `fwdOut_new`, `findFwdImp_spec`, `trySearchFwd_inv` (P20.17o's checks: 1,580, 4,740 and 4,740 before the session 426 and 427 inputs, floors 1,501, 4,503 and 4,503, still met), and the checks of P20.17o1 above. The checks are all run by `loopTrace` of `Tests/RegexSpec.lean` as P20.17m's "Run first" describes it (the corpus's leftmost-first tests, every fourth, whole haystack and `haystackStart` at the span's start; 120 random cases), by `loopQuitCases` (the seeds of `Contract.out`), `loopRandomQ` (80 random `(?:pat)|\bz`: a Unicode word look, so every byte from 0x80 quits) and, new in session 427, `loopRandomJ` (150 random haystacks of `z`, `x`, a space and the quit bytes 0xC3 and 0xA9 for `\bzz`, `\bz`, `zz\b`, `\Bz`, `\bzx` with the byte-set prefilter `z` and every start state tagged: the prefilter's jump over a quit byte) and `loopDeadHand` (hand-built always-anchored NFAs, cycles of capture states, whose start state is the dead ID). The hypotheses of a lemma are checked in decidable form, not assumed (`invOkB` for `FwdInv`, with `outB` at every other position as for `step_rep`; `nextResB` for `NextRes`; `skipsOkB` for `PrefilterSkips`; `repB` for `Rep`; the quit tests as the statement prints them), and only the points where they hold are counted: the count after a name is that of the points; the second count is the points of the case PR-58 is about, with its own floor (`loopQFloors`), and the check fails if it falls below it.
+- **Adversarial inputs**: those of P20.17o and P20.17o1.
+- **Evidence**: P20.17o's, and `.lake/p20/A56b/` (the checks of the entry lemmas).
+- Done when: `fwdOut_new`, `findFwdImp_spec` and `trySearchFwd_inv` compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass; then P20.17o's marker becomes `[x]`. Then P20.18 is the composition; it keeps its own `Done when`.
+
+### P20.18 `[x]` A6, the closing task: `DFA.trySearchFwd_spec`
 
 - Depends on: P20.17 and the tasks it writes.
 - Session 324: Q-52 answered by A-47 (PR-37 option A): `Inv` is kept by unanchored searches; the statement below is the corrected one.
@@ -27183,6 +27539,7 @@ index 3f1d6d2..274a274 100644
 - Session 363: the statement takes `hwfh` and `hrevc` (A-49, PR-47 option B).
 - Session 394: where `FwdNfa`'s new fields come from (A-50): `hpre` is `compile_prefixShape`, `hpl` is `compile_prefixLooks` and `hpid` is `compile_matchPids`, each applied to `hcomp` with this statement's `hwfh` and `hrevc` (PR-48, PR-52); `Cache.new_ok`'s `hsz` is `compile_size` (PR-49). The statement is unchanged.
 - Session 396: the statement takes `hapre` (A-50, PR-53 option A): an always-anchored NFA has no prefilter, as Rust's Core. `hapre` gives `FwdIn.hapre` (`dfa.config = cfg` from `buildFromNfa_wf`, `dfa.nfa = nfa`, `isAlwaysStartAnchored` is `startAnchored == startUnanchored`).
+- Session 436: done. `DFA.trySearchFwd_spec` at the end of `LeangrepProofs/RegexAutomata/Hybrid/Search.lean`, as printed; no helper lemma (it is the composition of `fwdOut_new`, `trySearchFwd_inv`, `buildFromNfa_wf`, `buildFromNfa_quit`, `prefilter_find_le` and the `compile_*` lemmas).
 - **Statement**, in `LeangrepProofs/RegexAutomata/Hybrid/Search.lean` (the module of P13.32's
   `scanFwdFast_eq`):
   ```lean
@@ -27210,16 +27567,26 @@ index 3f1d6d2..274a274 100644
 - Done when: the theorem compiles, with its axiom guard and its `primary-spec` docstring; the four commands
   pass.
 
-### P20.19 `[ ]` The meta regex: `Regex.searchHalfWith_spec` and `Regex.isMatchWith_spec`
+### P20.19 `[x]` The meta regex: `Regex.searchHalfWith_spec` and `Regex.isMatchWith_spec`
 
+- Revise the printed agreement premise before proving the two search theorems. See [Phase 20 review findings](#phase-20-review-findings-2026-11-30).
+- Session 439: Q-72 and Q-73 answered by A-58 (PR-60, PR-61, option A): `TwoWayAgrees` quantifies over needles (`0 < needle.size`, `h.size < USize.size`, `(Finder.new needle).find h start stop = findNaive h needle start stop`), the new lemma `TwoWayAgrees.hTW` gives the local `hTW` of `Choice.find_exact` and `Choice.find_start_ge` (printed below, with `sorry`), the local `hTW` of the three Phase 13 theorems and of `find_start_ge` is bounded by `h.size < USize.size`; this task no longer waits.
+- Session 440: split into P20.19a to P20.19f (after this section; the checkpoint statements were read by the coordinator). The printed blocks below are unchanged and are pasted into the module by the pieces (a: `TwoWayAgrees`, `TwoWayAgrees.hTW`, `Regex.CacheOf`, `Choice.find_start_ge`; f: the two primary theorems). The marker becomes `[x]` with P20.19f.
+- Session 445: done (its pieces P20.19a to P20.19f).
 - Depends on: P20.4, P20.11, P20.14, P20.16, P20.18.
 - **Statements**, in a new module `LeangrepProofs/RegexAutomata/Meta/Regex.lean` (namespace
   `Leangrep.RegexAutomata.Meta`; `InputMatch` and `HalfSpec` are P20.4's):
   ```lean
-  /-- Memchr's Two-Way search agrees with the naive one: tested, not proved (PLAN.md Phase 13, `hTW`). -/
+  /-- Memchr's Two-Way search agrees with the naive one on every finder `Finder.new` builds, on every haystack a `USize` can index:
+  tested, not proved (PLAN.md Phase 13, `hTW`; PR-60). -/
   def TwoWayAgrees : Prop :=
-    ∀ (finder : Memchr.memmem.Finder) (h : ByteArray) (start stop : Nat),
-      finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop
+    ∀ (needle h : ByteArray) (start stop : Nat), 0 < needle.size → h.size < USize.size →
+      (Memchr.memmem.Finder.new needle).find h start stop = Memchr.memmem.findNaive h needle start stop
+  /-- `TwoWayAgrees` gives the local `hTW` of `Choice.find_exact` and `Choice.find_start_ge`, for a choice `Choice.new` built (PR-60). -/
+  theorem TwoWayAgrees.hTW (htw : TwoWayAgrees) (kind : MatchKind) (needles : Array ByteArray)
+      (c : Util.Prefilter.Choice) (hc : Util.Prefilter.Choice.new kind needles = some c) :
+      ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat),
+        h.size < USize.size → finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop := by sorry
   /-- The caches a regex's own searches make and leave. -/
   inductive Regex.CacheOf (re : Regex) : Cache → Prop
     | create : Regex.CacheOf re re.createCache
@@ -27261,13 +27628,13 @@ index 3f1d6d2..274a274 100644
       (hc : Prefilter.Choice.new kind needles = some c) (hay : ByteArray) (span sp : Span)
       (hsz : hay.size < USize.size)
       (hTW : ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat),
-        finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop)
+        h.size < USize.size → finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop)
       (h : c.find hay span = some sp) : span.start ≤ sp.start := by
     sorry
   ```
 - **How.** `isImpossible` first (P20.4). Then by the strategy `strategyNew` chose.
   - **`Pre.fromPrefixes`.** `Pre.search` is the prefilter's `find`, the leftmost-first occurrence of a
-    needle (`Choice.find_exact`, with `TwoWayAgrees` as its `hTW` and `Input.Valid`'s bound as its `hsz`).
+    needle (`Choice.find_exact`, with `htw.hTW kind needles c hc` as its `hTW` and `Input.Valid`'s bound as its `hsz`).
     An occurrence is a match (`prefixes_exact`). Every match starts with a needle (`prefixes_sound`), so
     no match starts before it.
   - **`Pre.fromAlternationLiterals`.** `Pre.fromAlternationLiterals_find` gives the leftmost-first
@@ -27282,7 +27649,7 @@ index 3f1d6d2..274a274 100644
     - `DFA.trySearchFwd_spec`'s `hapre` (A-50, PR-53 option A) comes from the Core's construction (`Strategy.lean` line 436: no prefilter when `info.isAlwaysAnchoredStart`, that is, every HIR's prefix look set has `Start`) and the link "the forward NFA is always anchored (`startAnchored = startUnanchored`) only if every HIR's prefix look set has `Start`": `compileStarts_spec`'s unanchored-start disjunct says that when the unanchored start is no union the compiler added no prefix and every match starts at the haystack's start (`props_sound`, P20.3), but a lemma from the builder's two starts to the NFA's `startAnchored`/`startUnanchored` (through `build_spec`) is needed and not proved.
     - `compile_size`'s `hwf` is this task's `hwf`, and its `hrevc` (`comp.config.getReverse = false`), like `DFA.trySearchFwd_spec`'s `hwfh` and `hrevc` (A-49, PR-47 option B), is the `Core` configuration's: `Core` builds a forward NFA.
     - `PikeVM.search_spec`'s `hsz` (`nfa.states.size ≤ StateID.LIMIT`) is P20.17d's `compile_size`. Its `hmono` (A-48, PR-39 option X: for
-      `hay.size < USize.size`) is discharged by `Choice.find_start_ge` above: `htw : TwoWayAgrees` gives its `hTW`, and `Core`'s `pre` is
+      `hay.size < USize.size`) is discharged by `Choice.find_start_ge` above: `htw : TwoWayAgrees` gives its `hTW` by `TwoWayAgrees.hTW`, and `Core`'s `pre` is
       `Prefilter.new`, whose `find` is the choice's (`Pre.fromAlternationLiterals`'s prefilter is a `Choice.new` too). The `hsz` of
       `find_start_ge` is the bound of `search_spec`'s conjuncts 2 and 3 and of `CacheOf`'s constructors.
     - `PrefilterSkips` for `Core`'s prefilter comes from `prefixes_sound` and `Choice.find_sound_skip`.
@@ -27291,14 +27658,324 @@ index 3f1d6d2..274a274 100644
     proved here (`searchWith`, `searchSlotsWith`) only have to keep `Inv`. The reverse lazy DFA's cache is
     a separate field (`Hybrid.Regex.Cache.reverse`), so its search cannot break the forward one's.
 - **Run first**: `regex-spec` checks `Regex.searchHalfWith_spec`, `Regex.isMatchWith_spec` and
-  `Regex.CacheOf`.
-- Done when: both theorems and `Choice.find_start_ge` compile, with axiom guards (the two theorems with their `primary-spec` docstrings); the four commands pass.
+  `Regex.CacheOf`. The two tested checks behind `TwoWayAgrees` are `automata-prefilter/contracts/memmem/two-way` (`Finder.find` against `findNaive` for the finders `Choice.new` builds, every `start` and `stop`: 94,648 comparisons, 0 mismatches) and suite `memchr` (`generated`: `(Finder.new needle).find` against `findNaive`).
+- Done when: both theorems, `TwoWayAgrees.hTW` and `Choice.find_start_ge` compile, with axiom guards (the two theorems with their `primary-spec` docstrings); the four commands pass. The three Phase 13 theorems `Choice.find_memmem_exact`, `Choice.find_exact` and `Choice.find_sound_skip` were edited in session 439 (A-58: the bound on their local `hTW`, and `hsz` on the first), so this task does not edit them; their axiom guards in `Prefilter.lean` still hold, and stay so.
 - Session 324: `CacheOf`'s four search constructors take `hno` (A-47, PR-37 option A). Q-54 (PR-39) may add a size hypothesis to the same constructors.
 - Session 352: `CacheOf`'s four search constructors take `hsz` (A-48, PR-39 option X); `Choice.find_start_ge` printed.
 - Session 363: P20.19 supplies `compile_size`'s `hwf`/`hrevc` and `DFA.trySearchFwd_spec`'s `hwfh`/`hrevc` (A-49, PR-47 option B); the statements are unchanged.
 
-### P20.20 `[ ]` The matcher: `buildMany_built`, `findCandidateLineWindow_spec`, `shortestMatchAt_spec`
+### P20.19a `[x]` The meta regex, piece a: `TwoWayAgrees`, `TwoWayAgrees.hTW`, `Regex.CacheOf`, `Choice.find_start_ge` and the prefilter facts
 
+- Split from P20.19 in session 440 (checkpoint: the coordinator read `.lake/p20/P20.19/Checkpoint.lean`). The pieces P20.19a to P20.19f are in file order, all in `LeangrepProofs/RegexAutomata/Meta/Regex.lean`, each appending to it; P20.19 itself is closed by P20.19f, as P20.17n5 closed P20.17n.
+- Depends on: P20.11 (`Choice.find_exact`, `Choice.find_sound_skip`, `prefixes_sound`), P13.25 to P13.27 (the three Phase 13 prefilter theorems, edited by A-58).
+- This piece creates the module (header doc comment naming `regex-automata` `meta/regex.rs`, `meta/strategy.rs` and P20.19; `import LeangrepProofs.RegexAutomata.Meta.Regex` in `LeangrepProofs.lean`), and pastes P20.19's printed `TwoWayAgrees`, `TwoWayAgrees.hTW` and `Regex.CacheOf` (a definition) first, in the printed order, then `Choice.find_start_ge` (its own block and namespace, printed under P20.19), then its own two statements. The coordinator's `verify-printed.py` may report P20.19's primary theorems as out of order after `find_start_ge`: structural, accepted.
+- **Statements** (the printed text of P20.19, then two new statements):
+
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Meta
+  open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+  open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+  open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkips)
+  ```
+  ```lean
+  /-- Memchr's Two-Way search agrees with the naive one on every finder `Finder.new` builds, on every haystack a `USize` can index:
+  tested, not proved (PLAN.md Phase 13, `hTW`; PR-60). -/
+  def TwoWayAgrees : Prop :=
+    ∀ (needle h : ByteArray) (start stop : Nat), 0 < needle.size → h.size < USize.size →
+      (Memchr.memmem.Finder.new needle).find h start stop = Memchr.memmem.findNaive h needle start stop
+  /-- `TwoWayAgrees` gives the local `hTW` of `Choice.find_exact` and `Choice.find_start_ge`, for a choice `Choice.new` built (PR-60). -/
+  theorem TwoWayAgrees.hTW (htw : TwoWayAgrees) (kind : MatchKind) (needles : Array ByteArray)
+      (c : Util.Prefilter.Choice) (hc : Util.Prefilter.Choice.new kind needles = some c) :
+      ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat),
+        h.size < USize.size → finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop := by sorry
+  /-- The caches a regex's own searches make and leave. -/
+  inductive Regex.CacheOf (re : Regex) : Cache → Prop
+    | create : Regex.CacheOf re re.createCache
+    | searchHalf (input : Input) (hsz : input.haystack.size < USize.size) (c : Cache) (h : Regex.CacheOf re c)
+        (hno : input.anchored = .no) :
+        Regex.CacheOf re ((re.searchHalfWith input).run c).2
+    | isMatch (input : Input) (hsz : input.haystack.size < USize.size) (c : Cache) (h : Regex.CacheOf re c)
+        (hno : input.anchored = .no) :
+        Regex.CacheOf re ((re.isMatchWith input).run c).2
+    | search (input : Input) (hsz : input.haystack.size < USize.size) (c : Cache) (h : Regex.CacheOf re c)
+        (hno : input.anchored = .no) :
+        Regex.CacheOf re ((re.searchWith input).run c).2
+    | searchSlots (input : Input) (hsz : input.haystack.size < USize.size) (slots : Array (Option Nat)) (c : Cache)
+        (h : Regex.CacheOf re c) (hno : input.anchored = .no) :
+        Regex.CacheOf re ((re.searchSlotsWith input slots).run c).2
+  ```
+  `Choice.find_start_ge`, as P20.19 prints it:
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Util
+  ```
+  ```lean
+  theorem Choice.find_start_ge (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
+      (hc : Prefilter.Choice.new kind needles = some c) (hay : ByteArray) (span sp : Span)
+      (hsz : hay.size < USize.size)
+      (hTW : ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat),
+        h.size < USize.size → finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop)
+      (h : c.find hay span = some sp) : span.start ≤ sp.start := by
+    sorry
+  ```
+  Then, in the namespace `Leangrep.RegexAutomata.Meta` again (the `lean-header` above):
+  ```lean
+  /-- The prefilter `Prefilter.new` builds never returns a start before the span's, on a haystack a `USize` can index
+  (A-48, PR-39 option X: `PikeVM.search_spec`'s `hmono`, for `Core`'s prefilter). -/
+  theorem Prefilter.new_mono (htw : TwoWayAgrees) (kind : MatchKind) (needles : Array ByteArray)
+      (pf : Util.Prefilter) (hpf : Util.Prefilter.new kind needles = some pf) :
+      ∀ (hay : ByteArray) (span sp : Span), hay.size < USize.size → pf.find hay span = some sp →
+        span.start ≤ sp.start := by sorry
+
+  /-- The prefilter built from the prefix literals skips only where no match starts (`PrefilterSkips`, for `Core`'s
+  prefilter), on an input a `USize` can index; `Starts` is any set of positions where a match of the HIRs starts inside
+  the search. -/
+  theorem prefixPrefilter_skips (htw : TwoWayAgrees) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF)
+      (lits : Array Hir.Literal.Literal) (hl : (Util.Prefilter.prefixes .leftmostFirst hirs).literals = some lits)
+      (pf : Util.Prefilter) (hpf : Util.Prefilter.new .leftmostFirst (Util.Prefilter.needles lits) = some pf)
+      (lm : LookMatcher) (input : Input) (hin : input.Valid) (Starts : Nat → Prop)
+      (hS : ∀ p, Starts p → ∃ pid e, InputMatch lm hirs input pid p e) :
+      PrefilterSkips pf input Starts := by sorry
+  ```
+- **How.** `TwoWayAgrees.hTW`: session 437 proved it in `.lake/p20/R20/PrefilterBdd.lean` (`Choice.new_eq_memmem` gives the finder `Finder.new needles[0]!` and a needle of size at least one: `Choice.new` has no choice for an empty needle). `Choice.find_start_ge`: `Choice.find_exact`'s `→` direction gives `OccursIn needles[id]! hay span sp.start`, whose first conjunct is `span.start ≤ sp.start`. `Prefilter.new_mono`: `Prefilter.new` is `Choice.new` mapped (`pf.pre = c`), `Prefilter.find` is the choice's `find`; `find_start_ge` with `htw.hTW`. `prefixPrefilter_skips`: `Starts p` gives a match at `p` (`hS`), so a needle occurs at `p` (`prefixes_sound`; `OccursIn`'s bounds from `Input.Valid`: `end_le`), so `find` is not `none` and its start is at most `p` (`Choice.find_sound_skip`); a candidate is not before `pos` (`new_mono`).
+- **Run first**: `regex-spec` checks `Prefilter.find_mono` (`Prefilter.new_mono`: 35,240 comparisons) and `PrefilterSkips` (`prefixPrefilter_skips`: 4,600); the two tested checks behind `TwoWayAgrees` are P20.19's. `Regex.CacheOf` is run by `Regex.CacheOf` (16,800).
+- Done when: `TwoWayAgrees.hTW`, `Choice.find_start_ge`, `Prefilter.new_mono` and `prefixPrefilter_skips` compile with the printed statements (up to `:= by`) and axiom guards; `TwoWayAgrees` and `Regex.CacheOf` are pasted as printed; the four commands pass.
+
+### P20.19b `[x]` The meta regex, piece b: the `Pre` strategy
+
+- Depends on: P20.19a, P20.11, P18.6i's `Pre.fromAlternationLiterals_find` and `AltDenotes` (`LeangrepProofs/RegexAutomata/Meta/Literal.lean`).
+- **First, the checks (Phase 20 rule 5: every statement that can be run is run).** No `regex-spec` check runs `AltDenotes.matches_iff` or `Pre.fromAlternationLiterals_half` (a `Pre` of an alternation needs 3,000 alternates, so the corpus has none; A-38 tests the link in `Tests/AutomataPrefilter.lean`, `alternationLiterals`). Before proving, add to `Tests/RegexSpec.lean` (the only file besides PLAN.md, PROGRESS.md and the proof module that this piece changes; `scripts/lint.sh` and the four commands as always) a check named after each:
+  - `Pre.fromAlternationLiterals_half`: generated alternations of literals (and of concatenations of literals) with at least 3,000 alternates, so that `strategyNew` picks `Pre.fromAlternationLiterals` (assert it: `re.strat` is a `.pre` whose `pre.pre` is `Choice.ahoCorasick`), a few haystacks each (matches at the start, in the middle, overlapping prefixes of two literals, none), the half search of `Regex.searchHalfWith` against `specMatches` with `halfOk`, the unanchored searches, from the haystack's start and from a window;
+  - `AltDenotes.matches_iff`: on the alternates of those HIRs (`alts[i]` with the bytes `lits[i]` of `alternationLiterals`), for every position of every haystack, `matchEndsB` of the alternate equals the occurrence test, as the statement says.
+  - Counts and floors (about 95% of the count), the run first passing, and a negative control each (a variant that fails: say, a literal one byte shorter). If the checks make the suite slower by more than about 30 s, sample, and say so in PROGRESS.md.
+  - `Pre.fromPrefixes_half` is run by `Regex.searchHalfWith_spec` (16,800) on the corpus's `Pre` regexes: assert in the entry that the counts include some (the check's `Pre` share, if the suite does not already count it).
+- **Statements** (new module section after piece a's):
+
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Meta
+  open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+  open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+  open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkips)
+  ```
+  ```lean
+  /-- An alternate that denotes the bytes `bs` (`AltDenotes`, P18.6i) matches exactly the occurrences of `bs`
+  (A-38's link, tested until now). -/
+  theorem AltDenotes.matches_iff {alt : Hir} {bs : List UInt8} (h : AltDenotes alt bs) (lm : LookMatcher)
+      (hay : ByteArray) (hs s e : Nat) : Matches lm hay hs alt s e ↔ BytesAt hay s bs ∧ e = s + bs.length := by sorry
+
+  /-- `Pre` from `Pre.fromPrefixes` answers a half search as the HIRs' specification says. -/
+  theorem Pre.fromPrefixes_half (htw : TwoWayAgrees) (cfg : Config) (hirs : Array Hir)
+      (hwf : ∀ h ∈ hirs.toList, h.WF) (pre : Pre)
+      (h : Pre.fromPrefixes (RegexInfo.new cfg hirs) (Util.Prefilter.prefixes (RegexInfo.new cfg hirs).config.matchKind hirs) = some pre)
+      (lm : LookMatcher) (input : Input) (hin : input.Valid) (hno : input.anchored = .no) :
+      HalfSpec lm hirs input ((pre.search input).map fun m => HalfMatch.new m.pattern m.end) := by sorry
+
+  /-- `Pre` from `Pre.fromAlternationLiterals` answers a half search as the HIRs' specification says. -/
+  theorem Pre.fromAlternationLiterals_half (cfg : Config) (hirs : Array Hir) (pre : Pre)
+      (h : Pre.fromAlternationLiterals (RegexInfo.new cfg hirs) hirs = some pre)
+      (lm : LookMatcher) (input : Input) (hin : input.Valid) (hno : input.anchored = .no) :
+      HalfSpec lm hirs input ((pre.search input).map fun m => HalfMatch.new m.pattern m.end) := by sorry
+  ```
+- **How.** `AltDenotes.matches_iff`: by cases on `AltDenotes`; `Matches` of a literal and of a concatenation of literals (`LitChildren`; the `Hir` of each child is `⟨.literal lit, _⟩` by its `kind`; `BytesAt` of an append). `Pre.fromPrefixes_half`: `Pre.search` is `none` when `input.isDone` (no `InputMatch`: `start ≤ s ≤ e ≤ end`) and, `hno`, the prefilter's `find` on `input.getSpan`; `Choice.find_exact` (with `htw.hTW`, `hin.size_lt`) gives the leftmost needle occurrence, `prefixes_exact` (one pattern: `info.patternLen == 1`, no look-around, exact) makes it a match, `prefixes_sound` says every match starts with a needle so none starts before; `none` by `Choice.find_sound_skip`. `Pre.fromAlternationLiterals_half`: `Pre.fromAlternationLiterals_find` and `AltDenotes.matches_iff`; `IsLeftmostFirst` gives the start bound. Neither needs `isImpossible`: it is `Regex.spec`'s.
+- **Run first**: the checks above; `Regex.searchHalfWith_spec`.
+- Done when: the checks exist, pass, have floors and negative controls (the run first before the proofs); `AltDenotes.matches_iff`, `Pre.fromPrefixes_half` and `Pre.fromAlternationLiterals_half` compile with the printed statements and axiom guards; the four commands pass.
+- Session 441: done. The checks `Pre.fromAlternationLiterals_half` (240 checks, floor 228) and `AltDenotes.matches_iff` (2,544,000 checks, floor 2,410,000) in `Tests/RegexSpec.lean` (`altTests`), each with a negative control (evidence only). Helper lemmas in the module: `LitChildren.seq_iff`, `Pre.half_of_find`, `bytesAt_of_get`, `occurs_iff_bytesAt`, `Pre.fromPrefixes_some`.
+
+### P20.19c `[x]` The meta regex, piece c: the compiler's NFA, seen from the HIRs
+
+- Depends on: P20.14 (`compile_spec`, `compileStarts_spec`, `Builder.build_shape`, `compile_ok_decomp`), P20.17d (`compile_build`, `compileStarts_decompAny`), P20.13's `prefix_bundle`. May be split into P20.19c1 (`compile_reverse`, `compile_hun`, `NFA.inputMatch_iff`, `NFA.halfSpec_meta`: corollaries of `compile_spec`) and P20.19c2 (`compile_starts_eq`, `RegexInfo.isAlwaysAnchoredStart_of`) by Phase 13 rule 7, if one session does not hold both.
+- **Statements**:
+
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Meta
+  open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+  open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+  open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkips)
+  ```
+  ```lean
+  /-- A forward NFA the compiler built is forward. -/
+  theorem compile_reverse (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF)
+      (hrevc : comp.config.getReverse = false) (nfa : NFA) (hcomp : comp.compile hirs = .ok nfa) :
+      nfa.reverse = false := by sorry
+
+  /-- `DFA.trySearchFwd_spec`'s `hun`: from `compile_spec`'s anchored and unanchored conjuncts. -/
+  theorem compile_hun (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (nfa : NFA)
+      (hcomp : comp.compile hirs = .ok nfa) (hrevc : comp.config.getReverse = false)
+      (hpre : comp.config.getUnanchoredPrefix = true) :
+      ∀ (hay : ByteArray) (hs s0 e : Nat) (pid : PatternID), hs ≤ s0 →
+        (NFA.AcceptsFrom nfa hay hs nfa.startUnanchored pid s0 e ↔
+          ∃ s, s0 ≤ s ∧ (s = s0 ∨ s ≤ hay.size) ∧ NFA.AcceptsFrom nfa hay hs nfa.startAnchored pid s e) := by sorry
+
+  /-- The link behind `DFA.trySearchFwd_spec`'s `hapre`: a forward NFA with one start state for both searches was compiled
+  from HIRs that all begin with `\A` (the compiler adds the unanchored prefix, a union state, unless every pattern's prefix
+  look set has `Start`; `build_shape`'s renumbering keeps the two starts apart). -/
+  theorem compile_starts_eq (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (nfa : NFA)
+      (hcomp : comp.compile hirs = .ok nfa) (hrevc : comp.config.getReverse = false)
+      (hpre : comp.config.getUnanchoredPrefix = true) (heq : nfa.startAnchored = nfa.startUnanchored) :
+      ∀ h ∈ hirs.toList, h.properties.lookSetPrefix.contains .start = true := by sorry
+
+  /-- `RegexInfo.isAlwaysAnchoredStart` is the conjunction of the patterns' own (and false for no pattern). -/
+  theorem RegexInfo.isAlwaysAnchoredStart_of (config : Config) (hirs : Array Hir) (hne : hirs ≠ #[])
+      (h : ∀ h ∈ hirs.toList, h.properties.lookSetPrefix.contains .start = true) :
+      (RegexInfo.new config hirs).isAlwaysAnchoredStart = true := by sorry
+
+  /-- The NFA's `InputMatch` is the HIRs' (`compile_spec`'s anchored conjunct), for an unanchored search. -/
+  theorem NFA.inputMatch_iff (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (nfa : NFA)
+      (hcomp : comp.compile hirs = .ok nfa) (hrevc : comp.config.getReverse = false)
+      (hpre : comp.config.getUnanchoredPrefix = true) (input : Input) (hno : input.anchored = .no)
+      (pid : PatternID) (s e : Nat) :
+      nfa.InputMatch input pid s e ↔ InputMatch nfa.lookMatcher hirs input pid.asUsize s e := by sorry
+
+  /-- A half search's answer that meets the NFA's specification meets the HIRs'. -/
+  theorem NFA.halfSpec_meta (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (nfa : NFA)
+      (hcomp : comp.compile hirs = .ok nfa) (hrevc : comp.config.getReverse = false)
+      (hpre : comp.config.getUnanchoredPrefix = true) (input : Input) (hno : input.anchored = .no)
+      (m : Option HalfMatch) (h : nfa.HalfSpec input m) : HalfSpec nfa.lookMatcher hirs input m := by sorry
+  ```
+- **How.** `compile_reverse`: `compile_ok_decomp`, `compileStarts_spec` (`b.reverse = b0.reverse`; this is where `hwf` is used) and `build_shape` (`nfa.reverse = b.reverse`). `compile_hun`: `compile_spec`'s two conjuncts (`∃ s` over the same `Matches`). `NFA.inputMatch_iff`: unfold both; `compile_spec`'s anchored conjunct, `nfa.lookMatcher`. `NFA.halfSpec_meta`: `inputMatch_iff`, and the pattern id of an HIR index (`pid < hirs.size ≤ PatternID.LIMIT` from the successful compile: `Compiler.pid_roundtrip`). `compile_starts_eq`: `compile_ok_decomp` and `compileStarts_decompAny` (`anch = true ↔ ∀ e, e.properties.lookSetPrefix.contains .start`, given `hpre`); when `anch = false`, `prefix_bundle` gives a `unionReverse` at the prefix's start, which the patch keeps (`patchAt`), and `compileStarts_spec`'s last conjunct (no `goto` path from `a` to `u`) with `build_shape`'s renumbering and its injectivity keeps `startAnchored` and `startUnanchored` apart, as `compile_spec`'s own last conjunct argues. `RegexInfo.isAlwaysAnchoredStart_of`: the fold of `Properties.union` (as `union_facts` of `Meta/Strategy.lean` reads it, in the other direction): `LookSet.full` intersected with sets that contain `Start`.
+- **Run first**: `regex-spec` checks `compile_spec/unanchored`, `compile_spec/anchored`, `PikeVM.search_spec/half` and `hapre` (end to end). `.lake/p20/P20.19/hapre-link-eval.txt`: twelve patterns, `startAnchored == startUnanchored` exactly when every prefix look set has `Start`, but for no pattern at all (`#[]`: equal starts, `isAlwaysAnchoredStart` false; hence `hne` of `isAlwaysAnchoredStart_of`).
+- Done when: the six theorems compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass.
+- Session 442: done. Helper lemmas in the module: `uint32_and_one_testBit`, `lookSet_contains_start_intersect`, `union_prefix_start`, `patternID_asUsize_newUnchecked`, `compile_pats_le`. `compile_reverse` runs through `compileStarts_closedAny` and `compileStarts_G` with `CLeaves.utf` (no `hpre` needed); `compile_starts_eq` reuses `compileStarts_altFrame` (the prefix's `unionReverse` survives `cAltIter`) and `compile_spec`'s last-conjunct argument.
+
+### P20.19d `[x]` The meta regex, piece d: what the port builds (`strategyNew`, `Core.new`, `hybridEngineNew`, `trySearch`)
+
+- Depends on: nothing proved here (unfolding of `Leangrep/RegexAutomata/Meta/Strategy.lean` and `Hybrid/Regex.lean`); `Choice.new` of no needle is `none` for `prefixes_nil`.
+- **Statements** (`CorePre` is a definition):
+
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Meta
+  open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+  open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+  open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkips)
+  ```
+  ```lean
+  /-- What `strategyNew` gives `Core.new` as its prefilter: none when every pattern begins with `\A` (or there is no
+  pattern), else one built from the prefix literals. -/
+  def CorePre (info : RegexInfo) (hirs : Array Hir) (pre : Option Util.Prefilter) : Prop :=
+    ((info.isAlwaysAnchoredStart = true ∨ hirs = #[]) → pre = none) ∧
+    ∀ pf, pre = some pf → ∃ lits c, (Util.Prefilter.prefixes info.config.matchKind hirs).literals = some lits ∧
+      Util.Prefilter.Choice.new info.config.matchKind (Util.Prefilter.needles lits) = some c ∧ pf.pre = c
+
+  /-- The strategy `strategyNew` builds is a `Pre` (from the prefixes or from an alternation of literals) or a `Core`
+  with the prefilter `CorePre` describes. -/
+  theorem strategyNew_cases (cfg : Config) (hirs : Array Hir) (strat : Strategy)
+      (h : strategyNew (RegexInfo.new cfg hirs) hirs = .ok strat) :
+      (∃ p, strat = .pre p ∧
+        (Pre.fromPrefixes (RegexInfo.new cfg hirs) (Util.Prefilter.prefixes cfg.matchKind hirs) = some p ∨
+          Pre.fromAlternationLiterals (RegexInfo.new cfg hirs) hirs = some p)) ∨
+      ∃ core, strat = .core core ∧ Core.new (RegexInfo.new cfg hirs) core.pre hirs = .ok core ∧
+        CorePre (RegexInfo.new cfg hirs) hirs core.pre := by sorry
+
+  /-- The prefix literals of no pattern are no needle, so there is no prefilter. -/
+  theorem prefixes_nil (kind : MatchKind) (lits : Array Hir.Literal.Literal)
+      (h : (Util.Prefilter.prefixes kind #[]).literals = some lits) : lits = #[] := by sorry
+
+  /-- What `Core.new` builds: the compiler's configuration, its NFA, the PikeVM, the lazy DFA's NFA. -/
+  theorem Core.new_facts (info : RegexInfo) (pre : Option Util.Prefilter) (hirs : Array Hir) (core : Core)
+      (h : Core.new info pre hirs = .ok core) :
+      core.info = info ∧ core.pre = pre ∧
+      ∃ comp : Compiler, comp.compile hirs = .ok core.nfa ∧ comp.config.getReverse = false ∧
+        comp.config.getUnanchoredPrefix = true ∧ comp.config.getUtf8 = info.config.utf8Empty ∧
+        comp.config.getLookMatcher = ({} : LookMatcher).setLineTerminator info.config.lineTerminator ∧
+        (PikeVM.Builder.new.configure { matchKind := some info.config.matchKind, pre := some pre }).buildFromNfa core.nfa
+          = .ok core.pikevm ∧
+        ∀ hy, core.hybrid = some hy → ∃ nfarev, hybridEngineNew info pre core.nfa nfarev = some hy := by sorry
+
+  /-- The forward lazy DFA of `hybridEngineNew` is built from the NFA by `buildFromNfa` with a configuration that has the
+  regex's match kind and `Core`'s prefilter. -/
+  theorem hybridEngineNew_forward (info : RegexInfo) (pre : Option Util.Prefilter) (nfa nfarev : NFA)
+      (hy : Hybrid.Regex) (h : hybridEngineNew info pre nfa nfarev = some hy) :
+      ∃ cfg : Hybrid.Config, (Hybrid.Builder.new.configure cfg).buildFromNfa nfa = .ok hy.forward ∧
+        cfg.getMatchKind = info.config.matchKind ∧ cfg.getPrefilter = pre := by sorry
+
+  /-- The lazy DFA's `trySearch` leaves the forward cache as its forward search does (the reverse search has a cache of
+  its own). -/
+  theorem Hybrid.Regex.trySearch_forward (hy : Hybrid.Regex) (input : Input) (rc : Hybrid.Regex.Cache) :
+      (Hybrid.Regex.M.runOn (hy.trySearch input) rc).2.forward = ((hy.forward.trySearchFwd input).runOn rc.forward).2 := by
+    sorry
+  ```
+- **How.** `strategyNew_cases`: unfold the `do` block of the `Except` monad; the early `return .pre p` of each of the two `if let`; `Core.new`'s `pre` is the argument (`Core.new_facts`). `prefixes_nil`: `prefixes kind #[]` is the empty sequence's preference optimisation (evaluate: no literal; `.literals` is `some #[]`); `rfl` and `decide` do not reduce it, so unfold `Prefilter.prefixes`, `Seq.optimizeForPrefixByPreference` and the lemmas of `LeangrepProofs/RegexSyntax/Hir/Literal.lean`. `Core.new_facts`: `Core.new`'s `do` block, `Compiler.new.configure` and the configuration getters. `hybridEngineNew_forward`: the `match` of `hybridEngineNew`. `Hybrid.Regex.trySearch_forward`: every branch of `trySearch` returns `⟨fc, _⟩` with `fc` from `(trySearchFwd input).runOn rc.forward`.
+- **Run first**: none runs these (structure of the port, unfolding); `Regex.searchHalfWith_spec` runs what they build.
+- Done when: the six theorems compile with the printed statements (up to `:= by`) and axiom guards (`CorePre` pasted as printed); the four commands pass.
+- Session 443: done. Helper lemmas in the module: `mapError_eq_ok`, `Core.new_pre`, `minimize_nil_true`, `seqEmpty_optimizeForPrefixByPreference`, `prefixes_nil_aux` (`prefixes_nil` is it), `CorePre.none`. The theorems are read off the port's text: `strategyNew_cases` and `Core.new_facts` unfold the `Except` `do` blocks by `split`, `Core.new_pre` giving `strategyNew_cases` the prefilter `Core.new` keeps; `prefixes_nil` evaluates `Seq.empty.optimizeForPrefixByPreference` by `simp` (and `Array.qsort`'s empty case for `MatchKind.all`).
+
+### P20.19e `[x]` The meta regex, piece e: `Core.spec`
+
+- Depends on: P20.19a, P20.19c, P20.19d, P20.16 (`PikeVM.search_spec`), P20.18 (`DFA.trySearchFwd_spec`), P20.17d (`compile_size`).
+- **Statements**:
+
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Meta
+  open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+  open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+  open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkips)
+  ```
+  ```lean
+  /-- `Core`'s searches, from its pieces: the forward lazy DFA when it answers (`DFA.trySearchFwd_spec`), the PikeVM
+  otherwise (`PikeVM.search_spec`), on the caches that keep both their invariants. -/
+  theorem Core.spec (htw : TwoWayAgrees) (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF)
+      (hutf8 : cfg.utf8Empty = false) (hkind : cfg.matchKind = .leftmostFirst) (core : Core)
+      (hcore : Core.new (RegexInfo.new cfg hirs) core.pre hirs = .ok core)
+      (hpre : CorePre (RegexInfo.new cfg hirs) hirs core.pre) :
+      ∃ Inv : Cache → Prop, Inv core.createCache ∧
+        ∀ (input : Input) (c : Cache), Inv c → input.haystack.size < USize.size → input.anchored = .no →
+          Inv ((core.searchHalf input).run c).2 ∧ Inv ((core.isMatch input).run c).2 ∧
+          Inv ((core.search input).run c).2 ∧ (∀ slots, Inv ((core.searchSlots input slots).run c).2) ∧
+          (input.Valid → input.earliest = false →
+            HalfSpec (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input ((core.searchHalf input).run c).1) ∧
+          (input.Valid → (((core.isMatch input).run c).1 = true ↔
+            ∃ pid s e, InputMatch (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e)) := by
+    sorry
+  ```
+- **How.** `Core.new_facts` gives the compiler `comp`, `core.nfa`, the PikeVM's and the lazy DFA's builds; `compile_spec` (with `hwf`, `hrevc`, `hpre`, `nfa.utf8 = false` from `hutf8`) gives `NFA.WF`, `StartsAnchored`; `compile_hun`, `compile_reverse`, `compile_size` the other hypotheses. `PikeVM.search_spec` with `cfg := {matchKind, pre := some core.pre}`: its `hmono` is `Prefilter.new_mono` through `CorePre`'s second conjunct (`htw`). When `core.hybrid = some h`: `hybridEngineNew_forward` and `DFA.trySearchFwd_spec`, with `hapre` from `compile_starts_eq` and `isAlwaysAnchoredStart_of` (`CorePre`'s first conjunct: no prefilter when every pattern begins with `\A` or there is no pattern) and `PrefilterSkips` from `prefixPrefilter_skips` with `Starts := nfa.Starts input` (`NFA.inputMatch_iff` gives `hS`). The invariant is `fun c => PikeInv c.pikevm ∧ (core.hybrid = some h → ∃ hc, c.hybrid = some hc ∧ FwdInv hc.forward)`. `searchHalf`, `isMatch`: `withHybrid` and `Hybrid.Regex.onForward` (`runOn` of the forward half), the `.ok m` case is `trySearchFwd_spec`'s (`NFA.halfSpec_meta` turns it into `HalfSpec`; `isMatch`'s `m.isSome ↔` conjunct), the `.error` case is the PikeVM's (`searchHalfNofail`, `isMatchNofail`: the PikeVM's cache is taken out and put back). `search`: `Hybrid.Regex.trySearch_forward`; the reverse cache is not tracked. `searchSlots`: the cases of `Core.searchSlots`; the PikeVM `searchSlots` conjunct needs only the haystack bound, so the copy `{input with span, anchored := .pattern _}` is fine; `panic!` in `StateM` is `pure default` (state kept: `simp [panic, panicWithPosWithDecl, panicCore]`, as `Builder.build_shape` does), and `withHybrid`'s `none` branch is excluded by the invariant.
+- **Run first**: `Regex.searchHalfWith_spec`, `Regex.isMatchWith_spec`, `Regex.CacheOf`, `PikeVM.search_spec/*`, `DFA.trySearchFwd_spec/*`, `PrefilterSkips` (the corpus's `Core` regexes).
+- Done when: `Core.spec` compiles with the printed statement (up to `:= by`) and axiom guard; the four commands pass.
+- Session 444: done. Helper lemmas in the module: `CorePre.mono`, `CorePre.skips`, `NFA.exists_inputMatch_meta`, `Core.nfa_facts`, `Core.pre_skips`, `Core.pike_parts`, `Core.dfa_parts`, `Core.searchHalfNofail_run`, `Core.isMatchNofail_run`, `Core.searchSlotsNofail_run`, `Core.searchNofail_run`, `Core.withHybrid_run`, `Hybrid.Regex.onForward_runOn`, `Core.searchHalf_run_some`, `Core.isMatch_run_some`, `Core.search_run_some`, `Core.trySearchMayfail_run_some`, `Core.Parts`, `Core.CInv` (with `create`, `searchHalf`, `isMatch`, `searchNofail`, `searchSlotsNofail`, `withHybridCache`, `search`, `trySearchMayfail`, `searchSlots`), `Core.spec_of`. The PikeVM's invariant is `PikeVM.Cache.Wf` itself, not `PikeVM.search_spec`'s `∃ Inv` (that theorem says nothing of `isMatch` keeping its invariant, which `Core.isMatchNofail` needs): `Core.pike_parts` repeats its proof with `Cache.Wf`.
+
+### P20.19f `[x]` The meta regex, piece f: `Regex.spec`, `Regex.CacheOf.inv` and the two primary theorems
+
+- Depends on: P20.19a to P20.19e, P20.4 (`isImpossible_spec`).
+- **Statements**: P20.19's printed block (`Regex.searchHalfWith_spec` and `Regex.isMatchWith_spec`, with their `primary-spec` docstrings, pasted exactly as P20.19 prints them; the `primary-spec` count goes from 12 to 14), and these two helpers, before them:
+
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Meta
+  open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+  open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+  open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkips)
+  ```
+  ```lean
+  /-- The whole regex: `isImpossible`, then the strategy. -/
+  theorem Regex.spec (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (re : Regex)
+      (hok : (Regex.builder.configure cfg).buildManyFromHir hirs = .ok re)
+      (hutf8 : cfg.utf8Empty = false) (hkind : cfg.matchKind = .leftmostFirst) (htw : TwoWayAgrees) :
+      ∃ Inv : Cache → Prop, Inv re.createCache ∧
+        ∀ (input : Input) (c : Cache), Inv c → input.haystack.size < USize.size → input.anchored = .no →
+          Inv ((re.searchHalfWith input).run c).2 ∧ Inv ((re.isMatchWith input).run c).2 ∧
+          Inv ((re.searchWith input).run c).2 ∧ (∀ slots, Inv ((re.searchSlotsWith input slots).run c).2) ∧
+          (input.Valid → input.earliest = false →
+            HalfSpec (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input ((re.searchHalfWith input).run c).1) ∧
+          (input.Valid → (((re.isMatchWith input).run c).1 = true ↔
+            ∃ pid s e, InputMatch (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e)) := by
+    sorry
+
+  /-- A property that holds of a regex's fresh cache and that its searches keep holds of every `Regex.CacheOf` cache. -/
+  theorem Regex.CacheOf.inv (re : Regex) (Inv : Cache → Prop) (hcreate : Inv re.createCache)
+      (hkeep : ∀ (input : Input) (c : Cache), Inv c → input.haystack.size < USize.size → input.anchored = .no →
+        Inv ((re.searchHalfWith input).run c).2 ∧ Inv ((re.isMatchWith input).run c).2 ∧
+          Inv ((re.searchWith input).run c).2 ∧ (∀ slots, Inv ((re.searchSlotsWith input slots).run c).2))
+      (c : Cache) (hc : re.CacheOf c) : Inv c := by sorry
+  ```
+- **How.** `Regex.spec`: `hok` unfolds to `re.info = RegexInfo.new cfg hirs` and `strategyNew … = .ok re.strat`; `Regex.searchHalfWith` and `Regex.isMatchWith` are `isImpossible` (`isImpossible_spec` with `hin`, `hwf`; `Input.Valid` and `InputMatch` do not read `earliest`, so `input.setEarliest true` is as `input`) and then the strategy; `strategyNew_cases`: for `Pre` the cache is untouched (`pure`), `Pre.fromPrefixes_half`, `Pre.fromAlternationLiterals_half`, and `isMatch` is `(p.search input).isSome` (from `HalfSpec`); for `Core`, `Core.spec`. The invariant for `Pre` is `True`. `Regex.CacheOf.inv`: induction on the history. The two primary theorems: `Regex.spec`'s `Inv` with `Regex.CacheOf.inv` (`hkeep` from `Regex.spec`; `hc`), then its last two conjuncts.
+- **Run first**: `regex-spec` checks `Regex.searchHalfWith_spec`, `Regex.isMatchWith_spec` and `Regex.CacheOf`.
+- Done when: `Regex.spec`, `Regex.CacheOf.inv`, `Regex.searchHalfWith_spec` and `Regex.isMatchWith_spec` compile with the printed statements (up to `:= by`) and axiom guards (the two primary theorems with their `primary-spec` docstrings; `/usr/bin/grep -rn '^/-- primary-spec (' LeangrepProofs | wc -l` prints `14`); P20.19's four theorems (`TwoWayAgrees.hTW`, `Choice.find_start_ge`, and the two) and all printed blocks are in the module (`verify-printed.py PLAN.md P20.19 LeangrepProofs/RegexAutomata/Meta/Regex.lean`: ok, the order caveat of P20.19a aside); the four commands pass; then P20.19's marker becomes `[x]`.
+- Session 445: done. Helper lemmas in the module: `Regex.searchHalfWith_run`, `Regex.isMatchWith_run`, `Regex.searchWith_run`, `Regex.searchSlotsWith_run`, `valid_setEarliest`, `Regex.spec_of_strat` (the `isImpossible` layer), `Pre.isSome_iff`.
+
+
+### P20.20 `[x]` The matcher: `buildMany_built`, `findCandidateLineWindow_spec`, `shortestMatchAt_spec`
+
+- Revise the candidate branch and cache history, and use P20.19’s repaired agreement premise. See [Phase 20 review findings](#phase-20-review-findings-2026-11-30).
+- Session 439: Q-72 and Q-73 answered by A-58 (PR-60, PR-61, option A): the `.candidate i` branch has `pos ≤ i ∧ i ≤ hay.size ∧`, each of `RegexMatcher.CacheOf`'s five search constructors takes `(hsz : hay.size < USize.size)`, `RegexMatcher.CacheOf.bridge` is printed after the inductive (it was proved in scratch, `.lake/p20/R20/BridgeR20.lean`), and the statements that take `htw` take P20.19's repaired `TwoWayAgrees`; this task no longer waits.
+- Session 446: split into P20.20a to P20.20e (after this section; the checkpoint statements were read by the coordinator: `.lake/p20/P20.20/Stmts.lean`). The printed blocks below are unchanged and are pasted into `Matcher.lean` by P20.20a and P20.20e; P20.20 is closed by P20.20e. Why: `RegexMatcher.Built.fast`'s byte clause is about where the literals came from, so it needs a syntactic invariant `HirBytes` (P20.20b to P20.20d2); the closing theorems and the bridge need only `Built` (P20.20a).
+- Session 451: done (its pieces P20.20a to P20.20e).
 - Depends on: P20.5, P20.9, P20.12, P20.19.
 - **Statements**, in a new module `LeangrepProofs/GrepRegex/Matcher.lean`:
   ```lean
@@ -27326,16 +28003,22 @@ index 3f1d6d2..274a274 100644
   /-- The caches the matcher's own searches make and leave (`Matcher` methods only). -/
   inductive RegexMatcher.CacheOf (m : RegexMatcher) : RegexCache → Prop
     | create : RegexMatcher.CacheOf m (Matcher.newCache m)
-    | findAt (hay : ByteArray) (pos : Nat) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
+    | findAt (hay : ByteArray) (pos : Nat) (hsz : hay.size < USize.size) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
         RegexMatcher.CacheOf m (Matcher.findAt m hay pos c).1
-    | shortestMatchAt (hay : ByteArray) (pos : Nat) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
+    | shortestMatchAt (hay : ByteArray) (pos : Nat) (hsz : hay.size < USize.size) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
         RegexMatcher.CacheOf m (Matcher.shortestMatchAt m hay pos c).1
-    | capturesAt (hay : ByteArray) (pos : Nat) (caps : RegexCaptures) (c : RegexCache)
+    | capturesAt (hay : ByteArray) (pos : Nat) (hsz : hay.size < USize.size) (caps : RegexCaptures) (c : RegexCache)
         (h : RegexMatcher.CacheOf m c) : RegexMatcher.CacheOf m (Matcher.capturesAt m hay pos caps c).1
-    | findWindow (hay : ByteArray) (start : Nat) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
+    | findWindow (hay : ByteArray) (start : Nat) (hsz : hay.size < USize.size) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
         RegexMatcher.CacheOf m (Matcher.findWindow m hay start c).1
-    | findCandidateLineWindow (hay : ByteArray) (start : Nat) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
+    | findCandidateLineWindow (hay : ByteArray) (start : Nat) (hsz : hay.size < USize.size) (c : RegexCache)
+          (h : RegexMatcher.CacheOf m c) :
         RegexMatcher.CacheOf m (Matcher.findCandidateLineWindow m hay start c).1
+  /-- The history of a matcher's cache is a history of each regex's cache (PR-61): the main regex's, and the fast line regex's when
+  the matcher has one. -/
+  theorem RegexMatcher.CacheOf.bridge (m : RegexMatcher) (c : RegexCache) (h : m.CacheOf c) :
+      Meta.Regex.CacheOf m.regex c.regex ∧
+      ∀ re, m.fastLineRegex = some re → ∃ fc, c.fastLine = some fc ∧ Meta.Regex.CacheOf re fc := by sorry
   /-- `hir` matches `[s, e)` of `hay` read from `pos` on (the window `hay[pos..]`). -/
   def WindowMatch (hir : Hir) (hay : ByteArray) (pos s e : Nat) : Prop :=
     pos ≤ s ∧ e ≤ hay.size ∧ Matches ({} : LookMatcher) hay pos hir s e
@@ -27348,7 +28031,8 @@ index 3f1d6d2..274a274 100644
       match (Matcher.findCandidateLineWindow m hay pos c).2 with
       | .ok none => ∀ s e, ¬ WindowMatch hir hay pos s e
       | .ok (some (.confirmed i)) => ∃ s, WindowMatch hir hay pos s i ∧ ∀ s' e', WindowMatch hir hay pos s' e' → s ≤ s'
-      | .ok (some (.candidate i)) => ∀ s e, WindowMatch hir hay pos s e → s < i → ∀ j, s ≤ j → j < i → hay[j]! ≠ b
+      | .ok (some (.candidate i)) => pos ≤ i ∧ i ≤ hay.size ∧
+          ∀ s e, WindowMatch hir hay pos s e → s < i → ∀ j, s ≤ j → j < i → hay[j]! ≠ b
       | .error _ => False := by sorry
   /-- primary-spec (closing): `shortestMatchAt`, which `isMatch` and `shortestMatch` call on a line, meets the HIR's specification. -/
   theorem RegexMatcher.shortestMatchAt_spec (m : RegexMatcher) (hir : Hir) (hb : m.Built hir)
@@ -27375,15 +28059,328 @@ index 3f1d6d2..274a274 100644
       (P20.19 on the literals' alternation). Every match contains an occurrence at some `k ≥ k0`.
     - A match that starts before `i` therefore runs from its start to `k0` inside itself, which has no
       byte `b`, then through the literal, which has none either.
+    - `pos ≤ i ∧ i ≤ hay.size` (A-58, PR-61) comes from P20.19's `HalfSpec` on the half search that gave `i`, with or without a fast regex: its `some` case has `InputMatch` (the bounds `input.start ≤ s` and `hm.offset ≤ input.end`, here `pos` and `hay.size`) and `Matches.le` gives `s ≤ hm.offset`.
   - **`shortestMatchAt_spec`.** It is P20.19 on `(Input.new hay).setRange pos`.
-  - **The caches.** `RegexMatcher.CacheOf` gives `Regex.CacheOf` for each of the two `Meta.Cache`s.
+  - **The caches.** `RegexMatcher.CacheOf.bridge` (printed above, proved by induction on the history; each constructor's `hsz` gives the `Regex.CacheOf` constructor's; `hno` is free, every input the matcher builds has `anchored = .no`; the fast cache is `some` whenever the matcher has a fast regex) gives `Regex.CacheOf` for each of the two `Meta.Cache`s.
 - **Run first**: `regex-spec` checks `buildMany_built/lineTerm`, `buildMany_built/nonMatching`,
-  `buildMany_built/innerBytes`, `findCandidateLineWindow_spec` and `shortestMatchAt_spec`.
-- Done when: the three theorems compile, with axiom guards and `primary-spec` docstrings; the four commands
+  `buildMany_built/innerBytes`, `findCandidateLineWindow_spec` (and its negative control `findCandidateLineWindow_spec/control`: the offset `0` is rejected at every window with `pos > 0`, session 439) and `shortestMatchAt_spec`.
+- Done when: the three theorems and `RegexMatcher.CacheOf.bridge` compile, with axiom guards (the three theorems with their `primary-spec` docstrings); the four commands
   pass.
 
-### P20.21 `[ ]` The phase's close
+### P20.20a `[x]` The matcher, piece a: `Built`, the caches, and the two closing theorems
 
+- Split from P20.20 in session 446 (checkpoint: the coordinator read `.lake/p20/P20.20/Stmts.lean`, `Stmts.out`, `survey.md`). The pieces P20.20a to P20.20e are in file order; P20.20 is closed by P20.20e, as P20.19 was by P20.19f. Why the split: `RegexMatcher.Built.fast` says every byte of every extracted inner literal is non-matching and not the line terminator, which is a fact about where the literals came from (`HirBytes`, P20.20b to P20.20d2), not about matches (P20.12). The closing theorems and the bridge need only `Built` as a definition, so they come first.
+- Depends on: P20.19 (`Regex.searchHalfWith_spec`, `Regex.CacheOf`, `TwoWayAgrees`), P20.12 (`InnerSound`).
+- This piece creates the module `LeangrepProofs/GrepRegex/Matcher.lean` (header doc comment naming grep-regex `matcher.rs` and P20.20; `import LeangrepProofs.GrepRegex.Matcher` in `LeangrepProofs.lean`), with P20.20's printed `RegexMatcher.Built`, `RegexMatcher.CacheOf`, `RegexMatcher.CacheOf.bridge`, `WindowMatch`, `findCandidateLineWindow_spec` and `shortestMatchAt_spec` (pasted exactly as P20.20 prints them, the two theorems with their `primary-spec` docstrings: the count goes from 14 to 16), in P20.20's order, and room between `Built` and `CacheOf` for `RegexMatcherBuilder.buildMany_built`, which P20.20e inserts there (an insertion: no other line changes). The helper lemmas are new.
+- **Statements** (the printed text of P20.20 and the helpers, in file order; the helpers' doc comments are part of the statement):
+
+  ```lean-header
+  namespace Leangrep.GrepRegex
+  open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir Leangrep.RegexAutomata
+  open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+  ```
+  ```lean
+  /-- What `buildMany` makes of one HIR (`buildMany_built`): the main regex, the regex of inner
+  literals, and the line terminator guarantee. -/
+  structure RegexMatcher.Built (m : RegexMatcher) (hir : Hir) : Prop where
+    wf : hir.WF
+    regex : ∃ cfg : RegexAutomata.Config, cfg.utf8Empty = false ∧ cfg.matchKind = .leftmostFirst ∧
+      cfg.lineTerminator = '\n'.toUInt8 ∧ (Meta.Regex.builder.configure cfg).buildManyFromHir #[hir] = .ok m.regex
+    fast : ∀ re, m.fastLineRegex = some re → ∃ (lits : Array ByteArray) (cfg : RegexAutomata.Config),
+      cfg.utf8Empty = false ∧ cfg.matchKind = .leftmostFirst ∧ InnerSound hir lits ∧
+      (∀ lit ∈ lits.toList, ∀ x ∈ lit.data.toList, m.nonMatchingBytes.contains x = false ∧
+        ∀ lt, m.config.lineTerminator = some lt → x ≠ lt.asByte) ∧
+      (Meta.Regex.builder.configure cfg).buildManyFromHir #[Hir.alternation (lits.map Hir.literal)] = .ok re
+    lineTerm : ∀ lt, m.config.lineTerminator = some lt → ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+      Matches lm hay hs hir s e → ∀ j, s ≤ j → j < e → hay[j]! ≠ lt.asByte
+    nonMatching : ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat), Matches lm hay hs hir s e →
+      ∀ j, s ≤ j → j < e → m.nonMatchingBytes.contains hay[j]! = false
+  /-- The caches the matcher's own searches make and leave (`Matcher` methods only). -/
+  inductive RegexMatcher.CacheOf (m : RegexMatcher) : RegexCache → Prop
+    | create : RegexMatcher.CacheOf m (Matcher.newCache m)
+    | findAt (hay : ByteArray) (pos : Nat) (hsz : hay.size < USize.size) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
+        RegexMatcher.CacheOf m (Matcher.findAt m hay pos c).1
+    | shortestMatchAt (hay : ByteArray) (pos : Nat) (hsz : hay.size < USize.size) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
+        RegexMatcher.CacheOf m (Matcher.shortestMatchAt m hay pos c).1
+    | capturesAt (hay : ByteArray) (pos : Nat) (hsz : hay.size < USize.size) (caps : RegexCaptures) (c : RegexCache)
+        (h : RegexMatcher.CacheOf m c) : RegexMatcher.CacheOf m (Matcher.capturesAt m hay pos caps c).1
+    | findWindow (hay : ByteArray) (start : Nat) (hsz : hay.size < USize.size) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
+        RegexMatcher.CacheOf m (Matcher.findWindow m hay start c).1
+    | findCandidateLineWindow (hay : ByteArray) (start : Nat) (hsz : hay.size < USize.size) (c : RegexCache)
+          (h : RegexMatcher.CacheOf m c) :
+        RegexMatcher.CacheOf m (Matcher.findCandidateLineWindow m hay start c).1
+  /-- The inputs the matcher builds are valid and unanchored. -/
+  theorem inputNew_ok (hay : ByteArray) (pos : Nat) (hsz : hay.size < USize.size) :
+      ((Input.new hay).setRange pos).haystack.size < USize.size ∧ ((Input.new hay).setRange pos).anchored = .no := by sorry
+  theorem window_ok (hay : ByteArray) (pos : Nat) (hsz : hay.size < USize.size) :
+      ({ (Input.new hay).setRange pos with haystackStart := pos } : Input).haystack.size < USize.size ∧
+      ({ (Input.new hay).setRange pos with haystackStart := pos } : Input).anchored = .no := by sorry
+  /-- The history of a matcher's cache is a history of each regex's cache (PR-61): the main regex's, and the fast line regex's when
+  the matcher has one. -/
+  theorem RegexMatcher.CacheOf.bridge (m : RegexMatcher) (c : RegexCache) (h : m.CacheOf c) :
+      Meta.Regex.CacheOf m.regex c.regex ∧
+      ∀ re, m.fastLineRegex = some re → ∃ fc, c.fastLine = some fc ∧ Meta.Regex.CacheOf re fc := by sorry
+  /-- `hir` matches `[s, e)` of `hay` read from `pos` on (the window `hay[pos..]`). -/
+  def WindowMatch (hir : Hir) (hay : ByteArray) (pos s e : Nat) : Prop :=
+    pos ≤ s ∧ e ≤ hay.size ∧ Matches ({} : LookMatcher) hay pos hir s e
+  theorem inputRange_valid (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) (hsz : hay.size < USize.size) :
+      ((Input.new hay).setRange pos).Valid ∧ ((Input.new hay).setRange pos).earliest = false := by sorry
+  theorem window_valid (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) (hsz : hay.size < USize.size) :
+      ({ (Input.new hay).setRange pos with haystackStart := pos } : Input).Valid ∧
+      ({ (Input.new hay).setRange pos with haystackStart := pos } : Input).earliest = false := by sorry
+  /-- `InputMatch` on the two inputs, for one HIR and the default look matcher. -/
+  theorem lm_newline : ({} : LookMatcher).setLineTerminator '\n'.toUInt8 = {} := by sorry
+  theorem inputMatch_range_iff (lm : LookMatcher) (hir : Hir) (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size)
+      (pid s e : Nat) :
+      Meta.InputMatch lm #[hir] ((Input.new hay).setRange pos) pid s e ↔
+        pid = 0 ∧ pos ≤ s ∧ e ≤ hay.size ∧ Matches lm hay 0 hir s e := by sorry
+  theorem inputMatch_window_iff (lm : LookMatcher) (hir : Hir) (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size)
+      (pid s e : Nat) :
+      Meta.InputMatch lm #[hir] ({ (Input.new hay).setRange pos with haystackStart := pos } : Input) pid s e ↔
+        pid = 0 ∧ pos ≤ s ∧ e ≤ hay.size ∧ Matches lm hay pos hir s e := by sorry
+  /-- An alternation of literals matches the occurrences of its literals. -/
+  theorem litAlt_spec (lits : Array ByteArray) :
+      (Hir.alternation (lits.map Hir.literal)).WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+        Matches lm hay hs (Hir.alternation (lits.map Hir.literal)) s e ↔
+          ∃ lit ∈ lits.toList, BytesAt hay s lit.data.toList ∧ e = s + lit.size := by sorry
+  /-- The candidate branch's combinatorics: the leftmost occurrence `[s0, i)` of a literal, and a match that contains one
+  of them, leave no byte `b` in `[s, i)` when no match and no literal has `b`. -/
+  theorem candidate_core (hir : Hir) (lits : Array ByteArray) (hsound : InnerSound hir lits)
+      (hay : ByteArray) (pos : Nat) (b : UInt8)
+      (hlit : ∀ lit ∈ lits.toList, ∀ x ∈ lit.data.toList, x ≠ b)
+      (hmatch : ∀ s e, WindowMatch hir hay pos s e → ∀ j, s ≤ j → j < e → hay[j]! ≠ b)
+      (s0 : Nat) (lit0 : ByteArray) (hl0 : lit0 ∈ lits.toList) (hocc0 : BytesAt hay s0 lit0.data.toList)
+      (hleft : ∀ lit ∈ lits.toList, ∀ s', pos ≤ s' → s' + lit.size ≤ hay.size →
+        BytesAt hay s' lit.data.toList → s0 ≤ s') :
+      ∀ s e, WindowMatch hir hay pos s e → s < s0 + lit0.size → ∀ j, s ≤ j → j < s0 + lit0.size → hay[j]! ≠ b := by sorry
+  /-- primary-spec (closing): the candidate-line search finds the first line with a match, or a candidate no matching line precedes. -/
+  theorem RegexMatcher.findCandidateLineWindow_spec (m : RegexMatcher) (hir : Hir) (hb : m.Built hir)
+      (htw : Meta.TwoWayAgrees) (b : UInt8)
+      (hlb : (∃ lt, m.config.lineTerminator = some lt ∧ lt.asByte = b) ∨ m.nonMatchingBytes.contains b = true)
+      (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) (hsz : hay.size < USize.size)
+      (c : RegexCache) (hc : m.CacheOf c) :
+      match (Matcher.findCandidateLineWindow m hay pos c).2 with
+      | .ok none => ∀ s e, ¬ WindowMatch hir hay pos s e
+      | .ok (some (.confirmed i)) => ∃ s, WindowMatch hir hay pos s i ∧ ∀ s' e', WindowMatch hir hay pos s' e' → s ≤ s'
+      | .ok (some (.candidate i)) => pos ≤ i ∧ i ≤ hay.size ∧
+          ∀ s e, WindowMatch hir hay pos s e → s < i → ∀ j, s ≤ j → j < i → hay[j]! ≠ b
+      | .error _ => False := by sorry
+  /-- primary-spec (closing): `shortestMatchAt`, which `isMatch` and `shortestMatch` call on a line, meets the HIR's specification. -/
+  theorem RegexMatcher.shortestMatchAt_spec (m : RegexMatcher) (hir : Hir) (hb : m.Built hir)
+      (htw : Meta.TwoWayAgrees) (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) (hsz : hay.size < USize.size)
+      (c : RegexCache) (hc : m.CacheOf c) :
+      match (Matcher.shortestMatchAt m hay pos c).2 with
+      | .ok none => ∀ s e, pos ≤ s → e ≤ hay.size → ¬ Matches ({} : LookMatcher) hay 0 hir s e
+      | .ok (some i) => ∃ s, pos ≤ s ∧ Matches ({} : LookMatcher) hay 0 hir s i ∧
+          ∀ s' e', pos ≤ s' → e' ≤ hay.size → Matches ({} : LookMatcher) hay 0 hir s' e' → s ≤ s'
+      | .error _ => False := by sorry
+  ```
+- **How.**
+  - `inputNew_ok`, `window_ok`: `Input.setRange` is `setSpan`, whose `if` has a `panic` branch whose input is the same `Input.new hay` with the haystack unchanged (session 437: `.lake/p20/R20/BridgeR20.lean`, adapt). `inputRange_valid`, `window_valid`: `Input.Valid` is `end_le`, `hs_le`, `size_lt`; `earliest` is `false` in `Input.new`.
+  - `RegexMatcher.CacheOf.bridge`: session 437's proof (`BridgeR20.lean`: induction on the history; `obtain ⟨cfg, rg, fl, nm⟩ := m` first; each search constructor gives `Meta.Regex.CacheOf`'s with `inputNew_ok` or `window_ok`; the fast cache is `some` whenever the matcher has a fast regex).
+  - `inputMatch_range_iff`, `inputMatch_window_iff`: unfold `InputMatch` (`pid < 1`, the bounds, `anchored = .no`), the span of `setRange pos` is `⟨pos, hay.size⟩` for `pos ≤ hay.size`. `lm_newline`: `LookMatcher` has one field.
+  - `litAlt_spec`: `alternation_spec` (P20.7) with each `Hir.literal bytes` WF (`literal_spec`), then `literal_spec`'s match.
+  - `candidate_core`: `hsound` at `lm := {}`, `hs := pos` gives a literal at `k` inside the match `[s, e)`, so `pos ≤ s ≤ k` and `k + lit.size ≤ e ≤ hay.size`, so `hleft` gives `s0 ≤ k`. For `j < e` use `hmatch`; for `j ≥ e`, `s0 ≤ k ≤ j < s0 + lit0.size`, so `hay[j]!` is a byte of `lit0` (`hocc0`) and `hlit` applies.
+  - `shortestMatchAt_spec`: the matcher's `shortestMatchAt` is `onRegex` of `m.regex.searchHalfWith (Input.new hay).setRange pos`; `Built.regex` gives `cfg`, `Regex.searchHalfWith_spec` (with `hb.wf`, `hutf8`, `hkind`, `htw`, `inputRange_valid`, `anchored = .no`, `bridge`) gives `HalfSpec`, and `inputMatch_range_iff` turns it into the printed conclusion (`setLineTerminator '\n' = {}` by `lm_newline`; the result is `.ok`, so no `.error` case).
+  - `findCandidateLineWindow_spec`: `candidateLine` on the window. Without a fast regex: `Regex.searchHalfWith_spec` on the main regex, `.confirmed offset`, `inputMatch_window_iff` (the `s` of `HalfSpec`'s `some` case is the printed `∃ s`; its bounds give no extra obligation). With one, from `Built.fast` (`lits`, `cfg`, the byte clause, `hb.fast re`) and `bridge` (`∃ fc, c.fastLine = some fc`): `Regex.searchHalfWith_spec` on `#[Hir.alternation (lits.map Hir.literal)]` (`litAlt_spec` for WF and matches). `none`: a match of `hir` in the window contains an occurrence (`InnerSound`), which the alternation matches: contradiction. `some i`: `pos ≤ i ∧ i ≤ hay.size` from `InputMatch` (the bounds `pos ≤ s ≤ i` by `Matches.le`, `i ≤ hay.size`); the occurrence `[s0, i)` is the leftmost (`HalfSpec`), so `candidate_core` with `hlit` from `hb.fast` and `hlb` (`x ≠ lt.asByte = b`, or `contains x = false` against `contains b = true`) and `hmatch` from `hb.lineTerm` or `hb.nonMatching`.
+- **Run first**: `regex-spec` checks `findCandidateLineWindow_spec`, `findCandidateLineWindow_spec/control` and `shortestMatchAt_spec`.
+- Done when: `RegexMatcher.Built`, `RegexMatcher.CacheOf`, `RegexMatcher.CacheOf.bridge`, `WindowMatch`, `RegexMatcher.findCandidateLineWindow_spec` and `RegexMatcher.shortestMatchAt_spec` and the helpers above compile with the printed statements (up to `:= by`) and axiom guards (the two theorems with their `primary-spec` docstrings: `/usr/bin/grep -rn '^/-- primary-spec (' LeangrepProofs | wc -l` prints `16`); `python3 -I /home/semar/.cache/leangrep-baselines/phase20-run/verify-printed.py PLAN.md P20.20a LeangrepProofs/GrepRegex/Matcher.lean` is ok (`verify-printed.py PLAN.md P20.20` shows `buildMany_built` MISSING until P20.20e); the four commands pass (`lake build` 477 jobs).
+- Session 446: done. Helper lemmas in the module: `setRange_eq` (and the printed helpers `inputNew_ok` to `candidate_core`, each with an axiom guard). `verify-printed.py PLAN.md P20.20a` ok; `PLAN.md P20.20` shows `buildMany_built` MISSING until P20.20e.
+
+
+### P20.20b `[x]` The matcher, piece b: what `buildMany` makes, and `HirBytes`
+
+- Depends on: P20.7 (`concat_spec`), P20.9 (`ConfiguredHIR.new_lineTerminator`'s proof pattern: `fixed_aux`, `mapError_ok`, `TranslatesWF`), P20.12 (`extractUntagged_sound`), P20.19.
+- This piece creates two modules, each imported by `LeangrepProofs.lean`: `LeangrepProofs/GrepRegex/HirBytes.lean` (the invariant `HirBytes` and what it says of a match) and `LeangrepProofs/GrepRegex/Build.lean` (what `ConfiguredHIR.new`, the wrapper, `toRegex` and `InnerLiterals.oneRegex` make). Their header doc comments name grep-regex `config.rs`, `literal.rs` and P20.20b. `HirBytes` is the one new idea of P20.20b to P20.20e: every byte any leaf of an HIR can consume (a literal's bytes, a byte class's members, the UTF-8 bytes of a Unicode class's scalar values; looks and `empty` consume none) satisfies a predicate `P`. It is syntactic on purpose: an extracted literal can be unreachable (`a\bb`), and the byte clause of `Built.fast` still has to hold.
+- **Statements**, in `HirBytes.lean`:
+
+  ```lean-header
+  namespace Leangrep.GrepRegex
+  open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir Leangrep.RegexAutomata
+  open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+  ```
+  ```lean
+  /-- Every byte a leaf of the HIR can consume satisfies `P` (the leaves' literal bytes, a byte class's members, the UTF-8
+  bytes of a Unicode class's scalar values). Looks and `empty` consume none. -/
+  inductive HirBytes (P : UInt8 → Prop) : Hir → Prop
+    | empty (p : Properties) : HirBytes P ⟨.empty, p⟩
+    | look (l : Look) (p : Properties) : HirBytes P ⟨.look l, p⟩
+    | literal (lit : Hir.Literal) (p : Properties) (h : ∀ x ∈ lit.bytes.data.toList, P x) : HirBytes P ⟨.literal lit, p⟩
+    | classBytes (cls : ClassBytes) (p : Properties) (h : ∀ b, cls.Has b → P b) : HirBytes P ⟨.class (.bytes cls), p⟩
+    | classUnicode (cls : ClassUnicode) (p : Properties) (h : ∀ c, cls.Has c → ∀ x ∈ String.utf8EncodeChar c, P x) :
+        HirBytes P ⟨.class (.unicode cls), p⟩
+    | repetition (rep : Repetition) (p : Properties) (h : HirBytes P rep.sub) : HirBytes P ⟨.repetition rep, p⟩
+    | capture (cap : Capture) (p : Properties) (h : HirBytes P cap.sub) : HirBytes P ⟨.capture cap, p⟩
+    | concat (subs : Array Hir) (p : Properties) (h : ∀ x ∈ subs.toList, HirBytes P x) : HirBytes P ⟨.concat subs, p⟩
+    | alternation (subs : Array Hir) (p : Properties) (h : ∀ x ∈ subs.toList, HirBytes P x) :
+        HirBytes P ⟨.alternation subs, p⟩
+  /-- What `HirBytes` says of a match (the bytes of every match of the HIR satisfy `P`): gives `Built.lineTerm` from d3. -/
+  theorem HirBytes.matches (P : UInt8 → Prop) (h : Hir) (hb : HirBytes P h) (lm : LookMatcher) (hay : ByteArray)
+      (hs s e : Nat) (hm : Matches lm hay hs h s e) : ∀ j, s ≤ j → j < e → P hay[j]! := by sorry
+  ```
+  in `Build.lean`:
+
+  ```lean-header
+  namespace Leangrep.GrepRegex
+  open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir Leangrep.RegexAutomata
+  open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+  ```
+  ```lean
+  /-- The configured HIR is well formed, and `new` keeps the configuration. -/
+  theorem ConfiguredHIR.new_wf (htr : TranslatesWF) (config : Config) (patterns : Array String)
+      (chir : ConfiguredHIR) (hok : ConfiguredHIR.new config patterns = .ok chir) :
+      chir.hir.WF ∧ chir.config = config := by sorry
+  /-- The wrapped HIR (`intoWholeLine`, `intoWord`) is well formed. -/
+  theorem ConfiguredHIR.wrapped_wf (chir : ConfiguredHIR) (hwf : chir.hir.WF) (a b : Look) :
+      (Hir.concat #[Hir.look a, chir.hir, Hir.look b]).WF := by sorry
+  /-- `toRegex` is `buildManyFromHir #[hir]` under the matcher's meta configuration. -/
+  theorem ConfiguredHIR.toRegex_spec (chir : ConfiguredHIR) (re : Meta.Regex) (hok : chir.toRegex = .ok re) :
+      ∃ cfg : RegexAutomata.Config, cfg.utf8Empty = false ∧ cfg.matchKind = .leftmostFirst ∧
+        cfg.lineTerminator = '\n'.toUInt8 ∧ (Meta.Regex.builder.configure cfg).buildManyFromHir #[chir.hir] = .ok re := by sorry
+  /-- `oneRegex` builds the alternation of the extracted literals; the extractor ran on the HIR (A4's `InnerSound`). -/
+  theorem InnerLiterals.oneRegex_spec (chir : ConfiguredHIR) (re0 re : Meta.Regex) (hwf : chir.hir.WF)
+      (hok : (InnerLiterals.new chir re0).oneRegex = .ok (some re)) :
+      ∃ (lits : Array Hir.Literal.Literal) (cfg : RegexAutomata.Config),
+        (Extractor.new.extractUntagged chir.hir).literals = some lits ∧ cfg.utf8Empty = false ∧ cfg.matchKind = .leftmostFirst ∧
+        InnerSound chir.hir (lits.map (·.bytes)) ∧
+        (Meta.Regex.builder.configure cfg).buildManyFromHir #[Hir.alternation ((lits.map (·.bytes)).map Hir.literal)] = .ok re := by sorry
+  ```
+- **Check first** (Phase 20 rule 5): `Tests/RegexSpec.lean` gets a check `wrapped_wf` (it has `wfB`, the decidable WF of the `TranslatesWF` check): `wfB` of `chir.intoWholeLine.hir` and of `chir.intoWord.hir` for the configured HIRs of the matcher corpus, with a count, a floor of about 95% of the count, and a negative control (a wrapper built with the raw constructor and wrong properties, `⟨.concat #[look, h, look], Properties.empty⟩`, which `wfB` must reject on the cases where the properties differ). Written before the proofs; keep every other floor.
+- **How.**
+  - `HirBytes.matches`: induction on `Matches`/`MatchesSeq`/`MatchesRep` with `HirBytes` of the sub-terms; a literal's `BytesAt` gives `hay[s+i]!` as the literal's `i`th byte, a byte class one member, a Unicode class the bytes of `String.utf8EncodeChar c`.
+  - `ConfiguredHIR.new_wf`: follow `ConfiguredHIR.new_lineTerminator`'s proof (same unfolding: the fixed-strings branch is `Hir.alternation` of `Hir.literal`s, WF by `alternation_spec` and `literal_spec`; the other, `TranslatesWF` for the translator's HIR, `Ban.check` returns it unchanged, `stripFromMatchAscii_spec` (or `stripFromMatch_avoid`) for the stripped one); `config` is kept by every branch.
+  - `wrapped_wf`: `concat_spec` with `Hir.look` (`look_spec`) and `hwf`.
+  - `toRegex_spec`: `toRegex` is `(builder.configure metaConfig |>.buildFromHir hir).mapError ..`, and `buildFromHir hir = buildManyFromHir #[hir]` by `rfl`; `metaConfig`'s `utf8Empty` is `false`, its `matchKind` and `lineTerminator` are the defaults.
+  - `oneRegex_spec`: unfold `InnerLiterals.new` (its `none` branches give no regex) and `oneRegex`; `extractUntagged_sound` (P20.12) for `InnerSound`, `Array.map_map` for `(lits.map (·.bytes)).map Hir.literal`.
+- **Run first**: `regex-spec` checks `wrapped_wf` (new), `buildMany_built/lineTerm`, `buildMany_built/nonMatching` and `buildMany_built/innerBytes`.
+- Done when: the six declarations compile with the printed statements (up to `:= by`; `HirBytes` pasted as printed) and axiom guards; the check `wrapped_wf` exists, passes, has a floor and a negative control; `HirBytes.lean` and `Build.lean` are imported by `LeangrepProofs.lean`; the four commands pass.
+- Session 447: done. Helper lemmas: `HirBytes.matches_aux`, `HirBytes.seq_aux`, `HirBytes.rep_aux` (mutual, by recursion on `Matches`), `fixed_wf`, `new_literals`. The check `wrapped_wf` (in `matcherTests`; 5,394 HIRs wrapped with `intoWholeLine` or `intoWord` and 5,394 negative controls, the same wrapper built with `Hir.Properties.empty`, which `wfB` must refuse; the check requires both counts to reach a floor of 5,124 each, 95%): passes; the other floors are unchanged. `verify-printed.py PLAN.md P20.20b` ok.
+
+
+### P20.20c `[x]` The matcher, piece c: the bytes of the extracted literals
+
+- Depends on: P20.20b (`HirBytes`), P20.12 (`LeangrepProofs/GrepRegex/Literal.lean`: the extractor's structure and `extract_inv`'s induction), P20.10 (`LeangrepProofs/RegexSyntax/Hir/Literal.lean`: `Keeps`, `Refines`, the trie lemmas).
+- This piece creates `LeangrepProofs/GrepRegex/LiteralBytes.lean` (imported by `LeangrepProofs.lean`; header naming grep-regex `literal.rs`, `Structure after lean-regex` only if a lean-regex file is followed: none is expected).
+- **Statements**:
+
+  ```lean-header
+  namespace Leangrep.GrepRegex
+  open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir Leangrep.RegexAutomata
+  open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+  ```
+  ```lean
+  /-- The extractor's literals only have bytes of the HIR's leaves. -/
+  theorem Extractor.extractUntagged_bytes (P : UInt8 → Prop) (h : Hir) (hb : HirBytes P h)
+      (lits : Array Hir.Literal.Literal) (hl : (Extractor.new.extractUntagged h).literals = some lits) :
+      ∀ lit ∈ lits.toList, ∀ x ∈ lit.bytes.data.toList, P x := by sorry
+  ```
+- **How.** A new provenance relation next to P20.10's `Keeps`/`Refines`: `Sub old new` says each literal of `new` is a prefix of one of `old` (P20.10's relations say the converse: each old one has a prefix in new). Show it for the operations the extractor uses: `makeInexact`, `makeInfinite`, `keepFirstBytes` (`keepFirstBytes_prefix`), `dedup`, `crossForward` (`crossLit`: concatenation), `union`, `push`, `TSeq.choose` (one of its arguments, `makeInexact`) and `optimizeForPrefixByPreference` (the riskiest: `minimize` keeps original literals, `makeInexact` only flips a flag; `longestCommonPrefix` only sets a length; `keepFirstBytes` and `dedup` as above; read `optimizeByPreference` to the end of its loop). Then the extractor, by the induction of `extract_inv`: `extractClassUnicode` and `extractClassBytes` (the literals are `Literal.ofChar` and `Literal.ofByte` of members: `HirBytes`'s class clauses; `enforceLiteralLen`), `extractConcat`, `extractAlternation`, `extractRepetition` (the three loops, as `extractConcat_inv`'s). `extractUntagged_bytes`: `optimizeForPrefixByPreference` of `extract h`, or `Seq.infinite`, which has no literals.
+- **Run first**: `regex-spec` check `buildMany_built/innerBytes` (it runs c1, d2 and d3 together).
+- Done when: `Extractor.extractUntagged_bytes` compiles with the printed statement (up to `:= by`) and axiom guard; the four commands pass.
+- Session 448: done. The module `LeangrepProofs/GrepRegex/LiteralBytes.lean` (imported by `LeangrepProofs.lean`). Helpers: `LitsP`, `SeqP`, `Sub`, `SeqSub` (the relation `Sub old new`, each literal of `new` a prefix of one of `old`), `Sub.refl`, `Sub.trans`, `SeqSub.refl`, `SeqSub.trans`, `LitsP.sub`, `SeqP.sub`, `SeqP.infinite`, `SeqP.empty`, `SeqP.singleton`, `makeInexact_sub`, `keepFirstBytes_sub`, `dedup_sub`, `mem_modify`, `modifyInexact_sub`, `modify_loop`, `minimize_sub`, `minSeq_sub`, `optimizeByPreference_sub`, `SeqP.makeInexact`, `SeqP.keepFirstBytes`, `SeqP.dedup`, `SeqP.optimize`, `SeqP.union`, `SeqP.push`, `SeqP.crossForward`, `Extractor.enforceLiteralLen_bytes`, `Extractor.cross_bytes`, `Extractor.union_bytes`, `bind_forIn_Q`, `Extractor.extractClassBytes_bytes`, `Extractor.extractClassUnicode_bytes`, `Extractor.extractAlternation_bytes`, `Extractor.extractConcat_bytes`, `Extractor.extractRepetition_bytes`, `Extractor.extract_bytes`. `verify-printed.py PLAN.md P20.20c` ok.
+
+
+### P20.20d1 `[x]` The matcher, piece d1: the smart constructors keep `HirBytes`
+
+- Depends on: P20.20b (`HirBytes`), P20.7 (`LeangrepProofs/RegexSyntax/Hir.lean`: `classChars_spec`, `classBytes_spec`, `toUnicodeClass_spec`, `toByteClass_spec`, `singletonChars_spec`, `singletonBytes_spec`, `alternationGo_spec`'s induction).
+- This piece creates `LeangrepProofs/GrepRegex/HirBytesCtor.lean` (imported by `LeangrepProofs.lean`; namespace `Leangrep.GrepRegex`, as typechecked).
+- **Statements**:
+
+  ```lean-header
+  namespace Leangrep.GrepRegex
+  open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir Leangrep.RegexAutomata
+  open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+  ```
+  ```lean
+  /-- The smart constructors keep `HirBytes` (concat flattens and merges literals; alternation makes classes and lifts
+  prefixes; class makes a literal of a one-scalar class; repetition drops or keeps its sub). WF is what P20.7's class and
+  alternation lemmas need. -/
+  theorem hirBytes_concat (P : UInt8 → Prop) (subs : Array Hir) (hwf : ∀ x ∈ subs.toList, x.WF)
+      (h : ∀ x ∈ subs.toList, HirBytes P x) : HirBytes P (Hir.concat subs) := by sorry
+  theorem hirBytes_alternation (P : UInt8 → Prop) (subs : Array Hir) (hwf : ∀ x ∈ subs.toList, x.WF)
+      (h : ∀ x ∈ subs.toList, HirBytes P x) : HirBytes P (Hir.alternation subs) := by sorry
+  theorem hirBytes_class (P : UInt8 → Prop) (cls : Hir.Class) (hc : cls.Canon)
+      (h : match cls with
+        | .bytes c => ∀ b, c.Has b → P b
+        | .unicode c => ∀ ch, c.Has ch → ∀ x ∈ String.utf8EncodeChar ch, P x) :
+      HirBytes P (Hir.class cls) := by sorry
+  theorem hirBytes_repetition (P : UInt8 → Prop) (rep : Repetition) (h : HirBytes P rep.sub) :
+      HirBytes P (Hir.repetition rep) := by sorry
+  ```
+- **Check first** (Phase 20 rule 5): `HirBytes` is structural over a finite HIR, so for a Boolean predicate it is decidable. `Tests/RegexSpec.lean` gets `hirBytesB (p : UInt8 → Bool) : Hir → Bool` (as `HirBytes`; a Unicode class by the UTF-8 bytes of its ranges' scalar values, a byte class by its members) and a check `hirBytes_ctor`: on the sub-terms of the corpus's HIRs, the four smart constructors (`Hir.concat`, `Hir.alternation`, `Hir.class`, `Hir.repetition`) keep `hirBytesB p` for several predicates (the bytes of the sub-terms' own leaves, `≠ 10`, a random byte set), with a count, a floor of about 95% of it and a negative control (a predicate the sub-terms do not satisfy must be refused). If the suite slows by more than about 30 seconds, sample. Written before the proofs.
+- **How.**
+  - `hirBytes_repetition`: `Hir.repetition` returns `empty`, `rep.sub` or the node; the `{0,0}` and `{1,1}` cases are `.empty` and the sub.
+  - `hirBytes_concat`: read the `for` loop of `Hir.concat` (nested concatenations flattened, adjacent literals merged, empties dropped; the one-member case): an invariant on `new`, `priorLit` and the rest, all members `HirBytes P`, `priorLit`'s bytes a concatenation of literals' bytes.
+  - `hirBytes_class`: `Hir.class` turns a one-scalar (one-byte) class into a literal (the class's `Has` clauses give its bytes) or keeps the class.
+  - `hirBytes_alternation`: `alternationGo` by its fuel, as `alternationGo_spec` does. Nested alternations are flattened; `fail` is an empty class; `singletonChars`/`singletonBytes` make a class of the literals' scalars or bytes (a leaf's `Has c` gives the literal, whose bytes are `String.utf8EncodeChar c`, by `singletonChars_spec` at a haystack of that literal); `classChars`/`classBytes` take the union of the classes (a member of the union is a member of one, with `toUnicodeClass_spec`/`toByteClass_spec` for the ASCII conversions; they need `Canon`, so WF); `liftCommonPrefixGo` concatenates a prefix of the first branch with the recursive alternation of the suffixes (`Hir.concat` again).
+- **Run first**: `regex-spec` check `hirBytes_ctor` (new) and `buildMany_built/innerBytes`.
+- Done when: the four theorems compile with the printed statements (up to `:= by`) and axiom guards; the check `hirBytes_ctor` and the definition `hirBytesB` exist, the check passes, has a floor and a negative control; the four commands pass.
+- Session 449: done. The module `LeangrepProofs/GrepRegex/HirBytesCtor.lean` (imported by `LeangrepProofs.lean`). Helpers: `hirBytes_empty`, `hirBytes_fail`, `hirBytes_literal`, `hirBytes_class_aux` (`hirBytes_class`'s proof, placed first because the alternation uses it), `BInv`, `bInv_lit`, `bInv_push_none`, `bInv_push_some`, `cInner_bytes`, `cInner_loop_bytes`, `cOuter_bytes`, `cOuter_loop_bytes`, `cTail_bytes`, `cFinish_bytes`, `bytesAt_self`, `bytes_of_matches`, `hasU_bytes`, `hasB_bytes`, `class_matches_of`, `singletonChars_canon`, `singletonBytes_canon`, `class_bytes_of`, `aStep_loop_bytes`, `aRest_bytes`, `lift_bytes`, `altGo_bytes`. The definitions `hirBytesB` (with `scalarsOkB`, `scalarsOkBrute`, `asciiLeaf`) and the check `ctorTests` (`regex-spec/hirBytes_ctor`) are in `Tests/RegexSpec.lean`: on every second regex of the regex corpus (3,106 of 6,212; all of them took about 30 s, every second one adds 15 s: 126 s to 141 s for `leangrep_test regex-spec`), 125,461 groups of sub-terms for `concat` and for `alternation` (2,386 made a class, 21,196 lifted a prefix), 39,400 classes, 121,244 repetitions, 93,107 negative controls (a predicate a leaf does not satisfy is refused by the result) and 4,632 comparisons of `scalarsOkB` with one scalar value at a time (1,175 refused); the check requires 95% of each as its floor, 0 wrong. `verify-printed.py PLAN.md P20.20d1` ok.
+
+
+### P20.20d2 `[x]` The matcher, piece d2: where `HirBytes` comes from
+
+- Depends on: P20.5 (`NonMatching.lean`: `rmb_spec`, `rmb_mono`, `spec_literal`, `spec_classBytes`, `spec_classUnicode`), P20.8 (`Strip.lean`: `Stripped`, `strip_aux`, `enc_avoid`, `has_diffB`, `has_diffU`), P20.9 (`Config.lean`: `fixed_aux`, `hasLT_false`, `mapError_ok`), P20.20b (`HirBytes`, `new_wf`), P20.20d1.
+- This piece creates `LeangrepProofs/GrepRegex/Bytes.lean` (imported by `LeangrepProofs.lean`).
+- **Statements**:
+
+  ```lean-header
+  namespace Leangrep.GrepRegex
+  open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir Leangrep.RegexAutomata
+  open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+  ```
+  ```lean
+  /-- `nonMatchingBytes` removes every byte a leaf can consume (P20.5's `rmb_spec`, leaf by leaf). -/
+  theorem nonMatchingBytes_hirBytes (h : Hir) (hwf : h.WF) :
+      HirBytes (fun x => (nonMatchingBytes h).contains x = false) h := by sorry
+  /-- A stripped HIR has no leaf that can consume the byte; the configured HIR no leaf with the line terminator. -/
+  theorem stripFromMatchAscii_bytes (h h' : Hir) (hwf : h.WF) (byte : UInt8)
+      (hok : stripFromMatchAscii h byte = .ok h') : HirBytes (· ≠ byte) h' := by sorry
+  theorem ConfiguredHIR.new_bytes (htr : TranslatesWF) (config : Config) (patterns : Array String)
+      (chir : ConfiguredHIR) (hok : ConfiguredHIR.new config patterns = .ok chir) (lt : Matcher.LineTerminator)
+      (hlt : chir.config.lineTerminator = some lt) : HirBytes (· ≠ lt.asByte) chir.hir := by sorry
+  /-- The wrapper keeps `HirBytes` (the looks consume nothing). -/
+  theorem ConfiguredHIR.wrapped_bytes (P : UInt8 → Prop) (chir : ConfiguredHIR) (hwf : chir.hir.WF) (a b : Look)
+      (h : HirBytes P chir.hir) :
+      HirBytes P (Hir.concat #[Hir.look a, chir.hir, Hir.look b]) := by sorry
+  ```
+- **How.**
+  - `nonMatchingBytes_hirBytes`: induction on the WF HIR as `rmb_spec`'s. Prove that `removeMatchingBytes h set` has every leaf byte removed from any starting set (`rmb_mono` for the siblings, `foldl_arr_hit` for the one that holds the byte); a leaf's bytes by the leaf lemmas of P20.5 at a haystack of those bytes.
+  - `stripFromMatchAscii_bytes`: induction as `strip_aux`; a kept literal does not contain the byte (the `if`), a class lost it (`has_diffB`, `has_diffU`; `enc_avoid`: an ASCII byte is in the encoding of `c` only if it is `c`); the result of a smart constructor by `hirBytes_concat`, `hirBytes_alternation`, `hirBytes_class`, `hirBytes_repetition` (the stripped sub-terms are WF: `strip_aux`).
+  - `ConfiguredHIR.new_bytes`: follow `ConfiguredHIR.new_lineTerminator`'s proof. Fixed strings: the patterns have no terminator byte (`fixed_aux`, `hasLT_false`; for CRLF neither `\r` nor `\n`), so the literals do not, and `hirBytes_alternation`. Otherwise one strip, or two (CRLF: `\r`, then `\n`; the first strip's output is WF and has no `\r`, which the second strip keeps: it removes a byte, it adds none, as `stripFromMatchAscii_bytes` for `\n` does not say `\r`: state and prove the two-byte case with `P := (· ≠ \r ∧ · ≠ \n)` or use `asByte`, which is `\n`, as the printed statement does).
+  - `wrapped_bytes`: `hirBytes_concat` with the two looks (`HirBytes.look`) and `hwf`.
+- **Run first**: `regex-spec` checks `buildMany_built/innerBytes`, `buildMany_built/nonMatching` and `buildMany_built/lineTerm`.
+- Done when: the four theorems compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass.
+- Session 450: done. The module `LeangrepProofs/GrepRegex/Bytes.lean` (imported by `LeangrepProofs.lean`). Helpers: `HirBytes.mono`, `rmb_bytes`, `f2_all`, `enc_ne_byte`, `strip_bytes_aux`, `fixed_bytes`, `stripFromMatch_bytes`. `verify-printed.py PLAN.md P20.20d2` ok.
+
+
+### P20.20e `[x]` The matcher, piece e: `buildMany_built`
+
+- Depends on: P20.20a (`Built`), P20.20b (`new_wf`, `wrapped_wf`, `toRegex_spec`, `oneRegex_spec`, `HirBytes.matches`), P20.20c, P20.20d1, P20.20d2, P20.5 (`nonMatchingBytes_spec`).
+- Inserts, in `LeangrepProofs/GrepRegex/Matcher.lean` between `RegexMatcher.Built` and `RegexMatcher.CacheOf`, P20.20's printed `RegexMatcherBuilder.buildMany_built` with its `primary-spec` docstring (the count goes from 16 to 17), and closes P20.20.
+- **Statements**:
+
+  ```lean-header
+  namespace Leangrep.GrepRegex
+  open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir Leangrep.RegexAutomata
+  open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+  ```
+  ```lean
+  /-- primary-spec (A3, A4): a matcher `buildMany` makes is `Built` from the HIR its configuration gives. -/
+  theorem RegexMatcherBuilder.buildMany_built (htr : TranslatesWF) (b : RegexMatcherBuilder) (patterns : Array String)
+      (m : RegexMatcher) (hok : b.buildMany patterns = .ok m) :
+      ∃ chir : ConfiguredHIR, b.config.buildMany patterns = .ok chir ∧
+        m.Built (if chir.config.wholeLine then chir.intoWholeLine.hir
+                 else if chir.config.word then chir.intoWord.hir else chir.hir) := by sorry
+  ```
+- **How.** Unfold `RegexMatcherBuilder.buildMany` (a `do` block of `Except` binds, as `new_lineTerminator`'s proof peels them): `chir` is `b.config.buildMany patterns`; `chir'` is `intoWholeLine`, `intoWord` or `chir` (the printed `if`); `m.regex` is `chir'.toRegex`, `m.fastLineRegex` is `(InnerLiterals.new chir' m.regex).oneRegex` and `m.nonMatchingBytes` is `nonMatchingBytes chir'.hir`; `m.config` is `{ b.config with lineTerminator := chir'.lineTerminator }`, which is `none` when the wrapped HIR has a haystack anchor and `b.config.lineTerminator` (so `chir.config.lineTerminator`, `ConfiguredHIR.new_wf`) otherwise. Fields: `wf` by `new_wf` and `wrapped_wf`; `regex` by `toRegex_spec`; `nonMatching` by `nonMatchingBytes_spec` (P20.5) on `chir'.hir`; `lineTerm` by `HirBytes.matches` with `new_bytes` and `wrapped_bytes` (`P := (· ≠ lt.asByte)`; `lineTerminator_config` turns `m.config.lineTerminator = some lt` into `chir.config.lineTerminator = some lt`); `fast` by `oneRegex_spec` (lits, cfg, `InnerSound`, the build) and `extractUntagged_bytes` twice (`P := fun x => (nonMatchingBytes chir'.hir).contains x = false` with `nonMatchingBytes_hirBytes`, and `P := (· ≠ lt.asByte)` with `new_bytes` and `wrapped_bytes`).
+- **Run first**: `regex-spec` checks `buildMany_built/lineTerm`, `buildMany_built/nonMatching` and `buildMany_built/innerBytes`.
+- Done when: `RegexMatcherBuilder.buildMany_built` compiles with the printed statement (up to `:= by`) and axiom guard and the `primary-spec` docstring (`/usr/bin/grep -rn '^/-- primary-spec (' LeangrepProofs | wc -l` prints `17`); `python3 -I /home/semar/.cache/leangrep-baselines/phase20-run/verify-printed.py PLAN.md P20.20 LeangrepProofs/GrepRegex/Matcher.lean` is ok (no `MISSING`); P20.20's marker becomes `[x]`; the four commands pass.
+
+
+### P20.21 `[x]` The phase's close
+
+- Check the open oracle findings and verify marker names against the inventory in [Phase 20 review findings](#phase-20-review-findings-2026-11-30).
 - Depends on: every other task of the phase.
 - Do:
   1. `grep -rn '^/-- primary-spec (' LeangrepProofs | wc -l` prints `17`.
@@ -27395,6 +28392,985 @@ index 3f1d6d2..274a274 100644
   5. Write PROGRESS.md's entry: the seventeen theorems with their modules, the hypotheses that stay
      tested, and `regex-spec`'s counts.
 - Done when: the five steps are done, and the four commands pass.
+- Session 452: the review's four oracle findings repaired (`Tests/RegexSpec.lean`: `halfOk` and the two `matcherTests` folds through `minStart`; `final_flag` through `flagOk` on every representative of the byte's class, with competing patterns (`loopCompeting`); `nextState_dead` through `sameCache` of every field of the cache; each name with its floor and `reportAll`; `regex-spec` 203 to 207 checks, the four `regex-spec/oracle/*` unit checks, each with its negative control).
+- Session 452: done (Part 2: the five steps: 17 `primary-spec` markers, each guard `[propext, Classical.choice, Quot.sound]`; a header line added to `LiteralTrie.lean`, the "none" lines of `Bytes.lean` and `HirBytesCtor.lean` reworded; "What the phase does not prove" gained "What the phase found"; PROGRESS.md session 452).
+
+## Phase 21: performance, round three: the costs of a run, a line and a match
+
+Planned in session 453 from the user's request, "lets plan the performance round properly now", after a profile of
+every cost class (DECISIONS.md PR-62) and the user's answers to its questions (A-59, A-60). PR-62 has the
+measurements, the prototypes and the eleven candidates; PROGRESS.md "Session 453" has the tables. This section is what
+binds a session.
+
+**Why.** The port is 3.17 times rg on the geometric mean of the 54 cases, and no case is at rg. PR-62 split the gap by
+unit cost: start-up (4 ms against 1, on every run), a matching line (560 ns and 36 allocations against 33 ns), a printed
+line, an iterated match, the line count of `-n`, a file of a tree search. Where the port has rg's algorithm it has rg's
+speed for a byte; what it pays is allocation on the paths that run once a line or once a match, and work done before
+`main`. The round takes those costs in the order A-59 fixed.
+
+**The steps** (A-59: each step is planned in a session of its own, with exact text, before it is built; items are
+PR-62's):
+
+| Step | PR-62 items | State |
+|---|---|---|
+| 1 | 1 (start-up constants) and 2 (the line count eight bytes a step) | **planned here: P21.1, P21.2, P21.3** |
+| 2 | 3 and 4: an entry into the matcher that allocates nothing, and the searcher's round without the monad's cells | a brief below; **Q-76 first** |
+| 3 | 5: the match iterator | a brief below |
+| 4 | 6: the printing sinks | a brief below |
+| beside them | 8: a probe of a word-at-a-time scan for small needle sets; 9: system calls per file | briefs below |
+
+**The tasks a session may take from this phase are P21.1, P21.2 and P21.3**, in that order. A session that finds
+them `[x]` stops and reports that the next step needs its planning session. It does not plan a step and does not build
+from a brief.
+
+**What was checked in session 453, on a scratch worktree of `9c07e56`** (evidence, not a dependency:
+`/home/semar/.cache/leangrep-baselines/phase21-plan/`):
+
+- Both patches printed below were applied, built and linted there; then they were extracted **from this file** with the
+  commands each task prints and applied to a fresh worktree, and gave the same files.
+- On the tree with both: `lake build` (482 jobs; the proof library with `countFromWords_eq` and its axiom guard
+  included); `lake test` 76 summary lines, 733,081 passed, 0 failed, 25,968 skipped (the tree before:
+  76 lines, 733,080 passed, 25,968 skipped; the difference is P21.2's suite line, `searcher-lines` 99,853 to 99,854); `difftest-selftest: 26
+  passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`.
+- The start-up reading and one timing schedule for each task: the numbers are in each task's "Measured" line, and they
+  are the planning session's, not the task's gate.
+
+### Rules for every task of this phase
+
+1. **Phase 18's rules 1 to 4 and 9 stand** ("Rules for every step of this phase" under Phase 18): no fast path without
+   a proof; Phase 13's rules for every theorem and port change; the exact binaries measured; a gain required. Rule 9
+   ("no new C and no SIMD") stands as A-59 amended it: a `read(2)` in the shim may be planned with PR-62's item 9, and
+   nothing else.
+2. **The change is the task's patch, applied as printed**, as Phase 19's rule 1 says: extract it with the command the
+   task prints, check it with `git apply --check`, apply it, and edit nothing else but PLAN.md's marker and
+   PROGRESS.md. **If `git apply --check` fails, stop**: write which file and hunk failed, leave the task `[ ]`, end
+   the session.
+3. **The counts.** The four commands of CLAUDE.md "Build and test" give the counts of the tree before the task, except
+   where the task says which line moves and by how much. A count that moves otherwise means not done: find out why, or
+   undo the patch (`git apply -R` with the same file) and record it.
+4. **The gate of a task is what its "Gate" line says**, one of two readings:
+   - **Time** (Phase 18 "Paired timing and safe task rollback", A-35): one schedule A, B, B, A of the gate script,
+     both suites, nine runs a batch; A is the binary before the patch, B after. No eligible regression (rule 3 of
+     Phase 18) and an eligible gain on a named target (rule 4 of Phase 18). "One confirmation schedule" and "No
+     discretionary discards" apply.
+   - **Start-up instructions** (A-59, the answer to Q-78): the script below prints, for each binary, the user-space
+     instructions of three commands, ten runs each. The task names which of the three must fall and by how much.
+     A start-up task also runs the time schedule, for the regression check only (no gain to show: its cases are
+     under the 30 ms floor of A-34).
+5. **A regression or a missing gain means not done**: undo the patch (`git apply -R`), mark the task `[~]`, and write
+   the table and the case in PROGRESS.md and as a proposal in DECISIONS.md part 3. The two patches of this step touch
+   different files, so P21.2 can be built whether or not P21.1 was kept; P21.3 records which were.
+6. **A wait over the cap** of the gate script (`overcap.log`: the 1-minute load never fell under 2 in 45 minutes; the
+   machine is shared, and in session 453 it stayed near 4 for the whole session) is not a failure of the patch, and
+   it must not stop the phase:
+   - **P21.1**, whose deciding reading is the instruction count, which the load does not move: the task is `[x]` on
+     its start-up line and its other lines. PROGRESS.md says "not timed: load", and P21.3's table carries its
+     regression check (as Phase 19's rule 5 left an untimed task to P19.14's table).
+   - **P21.2**, which needs the time gate: commit the applied patch with the task marked `[~]` and "not timed: load"
+     in PROGRESS.md (the four commands pass and the patch is proved, so the tree is sound). The next session does
+     only the gate, with the `.lake/p21/P21.2/A` and `B` it finds (check both hashes against the entry; if `.lake/p21`
+     is gone, rebuild `A` by step 5 of "The steps of a task"), and then marks `[x]` or undoes by rule 5. A session
+     never waits twice in a row on the same task without recording the load it found.
+7. **One commit for a task**, with its PROGRESS.md entry and the PLAN.md marker, on the branch of the checkout the
+   session runs in. Add the files by name (the paths the patch touches, PLAN.md, PROGRESS.md), never `git add -A`.
+   Do not push. PORT_MAP.md's status column does not change in this step.
+8. **Every command names its directory.** The agent shell starts each call in the checkout's root; a block below is
+   written to be run from there, one line at a time. Nothing in this step needs another worktree.
+
+### The two scripts (rule 4)
+
+Extract both once, copied and not retyped, from the repository root:
+
+```
+mkdir -p .lake/p21
+awk '$0 == "```bash P19-gate" {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p21/gate.sh
+awk '$0 == "```bash P21-startup" {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p21/startup.sh
+chmod +x .lake/p21/gate.sh .lake/p21/startup.sh
+```
+
+The first is Phase 19's gate script, unchanged (its block is under "Phase 19", "The gate script"): `.lake/p21/gate.sh
+OUTDIR` runs one schedule of `OUTDIR/A` and `OUTDIR/B` and writes `OUTDIR/pooled.hist.txt`, `OUTDIR/pooled.ctl.txt`
+and `OUTDIR/DONE`, or `OUTDIR/overcap.log`. The second:
+
+```bash P21-startup
+#!/usr/bin/env bash
+# .lake/p21/startup.sh BIN... : for each binary, the user-space instructions (perf stat, ten runs,
+# the mean) of three commands: `--version` (only start-up), a literal searched in an empty file,
+# and the same under -i (which decodes the case-folding table). One line a reading:
+#   SHA16  COMMAND  COUNT instructions:u
+# perf's own output goes to a file: the binary's stdout must not reach the parser.
+set -u
+empty=$(mktemp); trap 'rm -f "$empty" "$empty.p"' EXIT
+for bin in "$@"; do
+  for args in "--version" "-j1 --no-mmap Utf8Sequences $empty" "-j1 --no-mmap -i Utf8Sequences $empty"; do
+    # shellcheck disable=SC2086
+    perf stat -x, -r 10 -e instructions:u -o "$empty.p" env -i PATH=/usr/bin:/bin "$bin" $args >/dev/null 2>&1
+    awk -F, -v b="$(sha256sum "$bin" | cut -c1-16)" -v a="${args%% /*}" \
+      '/instructions/ {printf "%s  %-32s %12d instructions:u\n", b, a, $1}' "$empty.p"
+  done
+done
+```
+
+`perf stat` of a program's own user-space instructions needs no privilege here (`/proc/sys/kernel/perf_event_paranoid`
+is 2). The counts repeat to within 0.02% between invocations (session 453, the second command: 22,694,312,
+22,694,838, 22,693,991, 22,709,253 and 22,708,385), so one invocation is the reading.
+
+### The steps of a task (P21.1 and P21.2)
+
+With `T` the task's ID, from the repository root, in this order:
+
+1. On the tree before the patch: `mkdir -p .lake/p21/T && lake build && cp .lake/build/bin/leangrep .lake/p21/T/A`.
+   Extract the two scripts if `.lake/p21/gate.sh` does not exist.
+2. Extract, check and apply the patch (the three commands the task prints).
+3. `lake build && cp .lake/build/bin/leangrep .lake/p21/T/B`, then the four commands (rule 3).
+4. The gate (rule 4): `.lake/p21/startup.sh .lake/p21/T/A .lake/p21/T/B > .lake/p21/T/startup.txt` where the task has
+   that reading; then `.lake/p21/gate.sh .lake/p21/T` in the background, and wait for `.lake/p21/T/DONE` or
+   `.lake/p21/T/overcap.log` (wait on the file, not on the process).
+5. If step 1 was forgotten: `git apply -R .lake/p21/T.patch`, `lake build`, copy the binary to `.lake/p21/T/A`, apply
+   the patch again and go on from step 3.
+
+### P21.1 `[ ]` Start-up: three constants computed before `main` become functions
+
+**Depends on:** nothing of this phase. **Files:** `Leangrep/RegexSyntax/Unicode.lean`,
+`Leangrep/RegexSyntax/Hir/Translate.lean`, `Leangrep/Ignore/Gitignore.lean`,
+`Leangrep/RegexAutomata/Dfa/Determinize.lean`, `Tests/SyntaxUnicode.lean`, `Tests/AutomataDfa.lean`.
+
+**Why.** Lean computes every top-level constant that is not a function when the program starts. Three of the port's
+do real work there, on every run, `--version` included (PR-62 prototype 3: 16.5 M of a run's 19.4 M instructions are
+module initialisers, and these three are two thirds of their allocations):
+
+| Constant | What it computed at start | In Rust |
+|---|---|---|
+| `Unicode.SimpleCaseFolder.new` | forced the thunk `caseFoldingSimple`: the case-folding table decoded from its text | `SimpleCaseFolder::new()`, a function |
+| `Ignore.excludesFileRe` (private) | compiled the regex of `parse_excludes_file` | a lazy static, built at first use |
+| `Dfa.Dense.DFA.alwaysMatch`, `neverMatch` | determinized two NFAs | `always_match()`, `never_match()`, functions |
+
+**What the patch does.** Each becomes a function of `Unit` (`def new (_ : Unit) : SimpleCaseFolder`), and its callers
+pass `()`: two in the port (`Hir.ClassUnicodeRange.caseFoldSimple`, `Translate.caseFoldChar`), one in `Gitignore.lean`,
+five in the two test files. No body changes. Lean still builds each value once: the body does not use the argument, so
+the compiler keeps it as a closed term that is computed at its first use (`lean_obj_once` in the generated C: read in
+`.lake/build/ir/Leangrep/RegexSyntax/Unicode.c` and `Ignore/Gitignore.c` of the scratch tree).
+`LeangrepProofs` names none of the three, and builds unchanged. `Hybrid.DFA.alwaysMatch` and `neverMatch` are left as
+they are: building a lazy DFA determinizes nothing, and they did not show in the measurement.
+
+**What it does not reach.** A search under `-i` still decodes the table, because `caseFoldChar` asks the folder
+whenever the flag is set (the third reading below hardly moves). That is a brief ("Start-up under `-i`").
+
+**Measured in session 453** (the scratch tree; `.lake/p21/startup.sh`, ten runs a reading; rg for comparison):
+
+| Command | before | after | rg |
+|---|---:|---:|---:|
+| `--version` | 19,360,450 | 4,328,311 | 958,550 |
+| a literal in an empty file | 22,709,253 | 7,678,236 | 4,283,254 |
+| the same under `-i` | 27,170,975 | 24,403,794 | 6,732,736 |
+
+**Time, an estimate** (session 453: six batches before, P21.1, both, both, P21.1, before, five runs a batch, the 54
+cases, at a 1-minute load of 2.9 to 5.1 with other work on the machine; not a gate schedule): no eligible regression;
+the 54 cases 0.981 of before on the geometric mean; `start_literal` 7.89 to 7.32 ms, `one_literal` 11.4 to 9.8,
+`tree_files` 18.7 to 17.3, `one_miss` 10.8 to 10.1 (medians of ten). **The time gained, 0.6 to 1.7 ms a run, is less
+than the instructions suggest**: what is left of start-up is not user-space instructions (a brief, "The rest of
+start-up").
+
+**Steps.** "The steps of a task", with `T` = `P21.1`. The three commands of step 2:
+
+```
+awk -v id="P21.1" '$0 == "```diff " id {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p21/P21.1.patch
+git apply --check .lake/p21/P21.1.patch
+git apply .lake/p21/P21.1.patch
+```
+
+**Counts (rule 3).** The four commands give the counts of the tree before the task, every line: no check is added or
+removed.
+
+**Gate (rule 4): start-up instructions, and time for regressions only.**
+- In `.lake/p21/P21.1/startup.txt`, B's count is **below half of A's** on the first reading (`--version`) and on the
+  second (a literal in an empty file), and **not above A's** on the third (`-i`).
+- In `.lake/p21/P21.1/pooled.hist.txt` and `pooled.ctl.txt`: `ELIGIBLE REGRESSIONS: none.` No gain is asked of the
+  time schedule.
+
+**Done when:** the patch is applied as printed; the four commands pass with the counts before the task; the gate's
+first line holds, and its second holds or the schedule went over the cap (rule 6); PROGRESS.md has the six counts of
+`startup.txt`, both pooled tables' gate readings and the batch start loads (or "not timed: load"), and the two hashes.
+
+The patch:
+
+```diff P21.1
+diff --git a/Leangrep/Ignore/Gitignore.lean b/Leangrep/Ignore/Gitignore.lean
+index 1548e59..68daaff 100644
+--- a/Leangrep/Ignore/Gitignore.lean
++++ b/Leangrep/Ignore/Gitignore.lean
+@@ -217,8 +217,10 @@ def expandTilde (home : Option String) (path : String) : String :=
+   | some home => path.replace "~" (Bstr.ByteSlice.toStrLossy (Os.encode home))
+ 
+ open RegexAutomata in
+-/-- The regex of `parse_excludes_file`, built once. `none` cannot happen (Rust `unwrap`s). -/
+-private def excludesFileRe : Option Meta.Regex :=
++/-- The regex of `parse_excludes_file`. `none` cannot happen (Rust `unwrap`s). A function, as
++Rust's lazy static is built at its first use: as a constant it was compiled when the program
++started, on every run (PLAN.md P21.1). `parseExcludesFile` runs at most once a run. -/
++private def excludesFileRe (_ : Unit) : Option Meta.Regex :=
+   let syn : SyntaxConfig := { utf8 := false }
+   let config : Config := { utf8Empty := false }
+   (Meta.Regex.builder.«syntax» syn |>.configure config
+@@ -228,7 +230,7 @@ open RegexAutomata in
+ /-- `parse_excludes_file`: git's `core.excludesFile` from a config file's raw contents, with
+ `~` expanded to `home`. A lazy regex, not an INI parser, exactly as in Rust. -/
+ def parseExcludesFile (home : Option String) (data : ByteArray) : Option String := do
+-  let re ← excludesFileRe
++  let re ← excludesFileRe ()
+   let caps := re.captures (Input.new data) re.createCaptures
+   let span ← caps.getGroup 1
+   let candidate ← String.fromUTF8? (data.extract span.start span.end)
+diff --git a/Leangrep/RegexAutomata/Dfa/Determinize.lean b/Leangrep/RegexAutomata/Dfa/Determinize.lean
+index d1b91ae..f8b76dd 100644
+--- a/Leangrep/RegexAutomata/Dfa/Determinize.lean
++++ b/Leangrep/RegexAutomata/Dfa/Determinize.lean
+@@ -273,10 +273,10 @@ def new (pattern : String) : Except BuildError DFA := Builder.new.build pattern
+ def newMany (patterns : Array String) : Except BuildError DFA := Builder.new.buildMany patterns
+ 
+ /-- `always_match`: a DFA that matchMap every position. -/
+-def alwaysMatch : Except BuildError DFA := Builder.new.buildFromNfa NFA.alwaysMatch
++def alwaysMatch (_ : Unit) : Except BuildError DFA := Builder.new.buildFromNfa NFA.alwaysMatch
+ 
+ /-- `never_match`: a DFA that matchMap nothing. -/
+-def neverMatch : Except BuildError DFA := Builder.new.buildFromNfa NFA.neverMatch
++def neverMatch (_ : Unit) : Except BuildError DFA := Builder.new.buildFromNfa NFA.neverMatch
+ 
+ end DFA
+ 
+diff --git a/Leangrep/RegexSyntax/Hir/Translate.lean b/Leangrep/RegexSyntax/Hir/Translate.lean
+index d919e98..85758a0 100644
+--- a/Leangrep/RegexSyntax/Hir/Translate.lean
++++ b/Leangrep/RegexSyntax/Hir/Translate.lean
+@@ -123,7 +123,7 @@ def caseFoldChar (_span : Ast.Span) (c : Char) : M (Option Hir) := do
+   if !f.caseInsensitive? then return none
+   if f.unicode? then
+     -- If case folding won't do anything, then don't bother trying.
+-    if !Unicode.SimpleCaseFolder.new.overlaps c c then return none
++    if !(Unicode.SimpleCaseFolder.new ()).overlaps c c then return none
+     let cls := (ClassUnicode.new #[.new c c]).caseFoldSimple
+     return some (Hir.class (.unicode cls))
+   else
+diff --git a/Leangrep/RegexSyntax/Unicode.lean b/Leangrep/RegexSyntax/Unicode.lean
+index 7323838..c146e15 100644
+--- a/Leangrep/RegexSyntax/Unicode.lean
++++ b/Leangrep/RegexSyntax/Unicode.lean
+@@ -56,7 +56,9 @@ structure SimpleCaseFolder where
+ 
+ namespace SimpleCaseFolder
+ 
+-def new : SimpleCaseFolder := { table := caseFoldingSimple.get }
++/-- A function, as Rust's `new()`: as a constant it decoded the case folding table when the
++program started, on every run (PLAN.md P21.1). -/
++def new (_ : Unit) : SimpleCaseFolder := { table := caseFoldingSimple.get }
+ 
+ /-- Rust's `binary_search_by_key` on the keys: `.ok i` if `c` is the key at `i`, else `.error i`
+ with `i` the index where `c` would be inserted. -/
+@@ -303,7 +305,7 @@ open Unicode
+ of the range, as single-value ranges (Rust's `Interval::case_fold_simple` for this type). -/
+ def Hir.ClassUnicodeRange.caseFoldSimple (self : ClassUnicodeRange)
+     (ranges : Array ClassUnicodeRange) : Array ClassUnicodeRange := Id.run do
+-  let mut folder := SimpleCaseFolder.new
++  let mut folder := SimpleCaseFolder.new ()
+   if !folder.overlaps self.start self.end then return ranges
+   let mut ranges := ranges
+   -- ponytail: asks the folder about every scalar value of the range, as Rust does (about
+diff --git a/Tests/AutomataDfa.lean b/Tests/AutomataDfa.lean
+index e3474a2..a737625 100644
+--- a/Tests/AutomataDfa.lean
++++ b/Tests/AutomataDfa.lean
+@@ -597,9 +597,9 @@ def denseTests : TestM Unit := do
+   let search (d : Except _ Dense.DFA) (hay : String) := match d with
+     | .ok d => searchResult (trySearchFwd d (Input.new hay.toUTF8))
+     | .error e => s!"build error {e}"
+-  checkEq "always_match doc" ([search Dense.DFA.alwaysMatch "", search Dense.DFA.alwaysMatch "foo"])
++  checkEq "always_match doc" ([search (Dense.DFA.alwaysMatch ()) "", search (Dense.DFA.alwaysMatch ()) "foo"])
+     ["match 0 0", "match 0 0"]
+-  checkEq "never_match doc" ([search Dense.DFA.neverMatch "", search Dense.DFA.neverMatch "foo"])
++  checkEq "never_match doc" ([search (Dense.DFA.neverMatch ()) "", search (Dense.DFA.neverMatch ()) "foo"])
+     ["null", "null"]
+   -- `quit_fwd` of `tests/dfa/api.rs` (its first assertion; the second is an overlapping search).
+   let quitX : Leangrep.RegexAutomata.Dfa.Dense.Config :=
+diff --git a/Tests/SyntaxUnicode.lean b/Tests/SyntaxUnicode.lean
+index 20a2194..37bb255 100644
+--- a/Tests/SyntaxUnicode.lean
++++ b/Tests/SyntaxUnicode.lean
+@@ -76,9 +76,9 @@ def manifest : TestM Unit := do
+     ((List.range (cf.size - 1)).all fun i => cf[i]!.1 < cf[i + 1]!.1)
+   check "case_folding_simple: no empty class" (cf.all (!·.2.isEmpty))
+ 
+-def simpleFoldOk (ch : Char) : List Char := (SimpleCaseFolder.new.mapping ch).1.toList
++def simpleFoldOk (ch : Char) : List Char := ((SimpleCaseFolder.new ()).mapping ch).1.toList
+ 
+-def containsCaseMap (s e : Char) : Bool := SimpleCaseFolder.new.overlaps s e
++def containsCaseMap (s e : Char) : Bool := (SimpleCaseFolder.new ()).overlaps s e
+ 
+ def simpleFold : TestM Unit := do
+   checkEq "simple_fold_k 1" (simpleFoldOk 'k') ['K', c 0x212A]
+@@ -98,7 +98,7 @@ def simpleFold : TestM Unit := do
+   -- The folder's fast path (lookups in increasing order) gives what a search of the table
+   -- gives, for every scalar value up to U+1FFFF (every key of the table is below it).
+   let table := UnicodeTables.caseFoldingSimple.get
+-  let mut folder := SimpleCaseFolder.new
++  let mut folder := SimpleCaseFolder.new ()
+   let mut bad : Option Nat := none
+   for cp in [0:0x20000] do
+     if cp.isValidChar && bad.isNone then
+```
+
+### P21.2 `[ ]` The line count of `-n`, eight bytes a step, proved equal to the byte loop
+
+**Depends on:** P21.1 `[x]` or recorded as undone (rule 5; the files are disjoint). **Files:**
+`Leangrep/Searcher/Lines.lean`, `LeangrepProofs/Searcher/Lines.lean`, `Tests/SearcherLines.lean`.
+
+**Why.** `Lines.countRange` counts line terminators for `-n` over every byte the searcher passes: `Lines.countFrom`,
+one read, one compare and one branch a byte, 267 ps a byte. It is 20% of `tree_literal`'s samples, 29% of
+`one_alternate`'s, 24% of `one_surrounding_words`' (PR-62). rg counts with a vector loop.
+
+**What the patch does.**
+- `Leangrep/Searcher/Lines.lean`: a line in the module header's list of differences from Rust, three new definitions
+  and two private lemmas for their bounds, and one word changed in `countRange` (it calls `countFromWords` where it called `countFrom`). **`countFrom` stays as it is**: it
+  is what the new loop runs for the last bytes and what it is proved equal to.
+  - `word8 bytes i stop h8 h : UInt64`: the eight bytes from `i`, the byte at `i` lowest, as eight `uget`s joined by
+    `|||` and `<<<`. clang compiles it to one eight-byte load.
+  - `zeroBytes w : UInt64`: how many of `w`'s eight bytes are zero.
+    `y = ((w &&& 0x7f7f7f7f7f7f7f7f) + 0x7f7f7f7f7f7f7f7f) ||| w` has the high bit of a byte clear exactly when the byte
+    is zero; `((~~~y &&& 0x8080808080808080) >>> 7) * 0x0101010101010101 >>> 56` adds the eight flags.
+  - `countFromWords t bytes i stop h acc`: while `i < stop` and `8 ≤ stop - i`, one step is
+    `acc + (zeroBytes (word8 .. ^^^ (t.toUInt64 * 0x0101010101010101))).toUSize` and `i + 8`; then `countFrom` for
+    what is left. Total, by `stop.toNat - i.toNat`.
+- `LeangrepProofs/Searcher/Lines.lean`: a section before `countRange_eq`, and one line in `countRange_eq`'s proof
+  (`rw [countFromWords_eq t bytes _ hle _ _ _ rfl]` after the `unfold`). The statement of `countRange_eq` does not
+  change. The new theorem, with its axiom guard:
+
+  ```lean
+  theorem countFromWords_eq (t : UInt8) (bytes : ByteArray) (stop : USize) (h : stop.toNat ≤ bytes.size) :
+      ∀ (n : Nat) (i acc : USize), stop.toNat - i.toNat = n →
+        Lines.countFromWords t bytes i stop h acc = Lines.countFrom t bytes i stop h acc
+  ```
+
+  How it is proved, for whoever must repair it: the word goes to `Nat` as eight byte lanes
+  (`Lanes.L a0 .. a7 = a0 + 256 * (a1 + 256 * (..))`); `&&&`, `|||` and `^^^` act lane by lane (`and_lane`, `or_lane`,
+  `xor_lane`, each by `Nat.eq_of_testBit_eq` and `Nat.testBit_two_pow_mul_add`); the additions and the complement
+  are linear arithmetic on lanes (`omega`); one byte's flag is decided for its 256 values (`byte_flag`, `decide` with
+  `maxRecDepth` raised) and the multiply for the 256 patterns of eight flags (`sum_L`, eight `rcases` and `decide`:
+  `omega` alone does not close it); `count8` puts them together; `countFrom_eight` unfolds `countFrom` eight times
+  (`i + 1 + 1 = i + 2` by `grind`) and meets it; the loop is a strong induction on `stop.toNat - i.toNat`. No
+  `bv_decide` (Phase 13 rule 5).
+- `Tests/SearcherLines.lean`: `lineCountWords`, the run-first check (Phase 13 rule 3). Haystacks of 0 to 40 bytes made
+  of the values the word step could take for the terminator (`0x8a`, `0x0b`, `0x09`, `0x00`, `0x80`, `0xff`, `0x7f`)
+  and terminators at every residue: `countRange` against a count byte by byte on every range that starts in the
+  first 9 bytes and ends in the last 9, and `countFromWords` against `countFrom`. It reports one check (a floor of
+  10,000 comparisons) and a line for any comparison that fails.
+
+**Measured in session 453.** In a scratch program (`session453-profile/swar/`): the 797,435 terminators of `one.txt`
+(15,593,146 bytes) in 1.06 to 1.13 ms against 4.10 to 4.17 ms for `countFrom`'s loop. Eight per-byte tests a step
+without the word arithmetic: 2.80 ms; the word step with the lanes added by shifts and no multiply: 3.13 ms. So the
+multiply stays.
+
+**Time, an estimate** (the same six batches; P21.1's binary against the binary with both): no eligible regression;
+the 54 cases 0.963 of before on the geometric mean. The targets: `tree_literal` 41.4 to 37.6 ms (-9.0%),
+`tree_literal_pipe` 40.8 to 36.4 (-10.9%), `tree_word` 45.6 to 41.4 (-9.3%), `tree_alternates` 49.4 to 45.3 (-8.2%),
+`tree_literal_casei` 52.4 to 48.8 (-6.8%), `tree_re_literal_suffix` 47.1 to 44.0 (-6.6%). Under the floor, so
+informational: `one_dense` 28.9 to 25.6, `one_literal_word` 14.9 to 12.9, `one_surrounding_words` 26.4 to 24.3,
+`one_alternate` 22.5 to 20.7. **The gain on the targets is 3.6 to 4.5 ms, near rule 4's bar of 8%, and that table had
+cases this patch cannot reach moving by as much** (`walk_ignore_rules` -8.3%, `compile_words_10k` -10.4%: the load).
+The task's own schedule decides; if it shows no eligible target gain, rule 5 applies and the numbers are recorded.
+
+**Steps.** "The steps of a task", with `T` = `P21.2`. Before step 2, the failure to see first: `lake test --
+searcher-lines` prints its summary line; note its count. The three commands of step 2:
+
+```
+awk -v id="P21.2" '$0 == "```diff " id {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p21/P21.2.patch
+git apply --check .lake/p21/P21.2.patch
+git apply .lake/p21/P21.2.patch
+```
+
+**Counts (rule 3).** `lake test`: the same number of summary lines; `searcher-lines` (99,853 before) passes one check more than before (the
+floor of `lineCountWords`), so the total passed is one more; skipped unchanged, 0 failed. `difftest-selftest`,
+`difftest` and `lint` as before. `lake build` builds `LeangrepProofs.Searcher.Lines` with the guard of
+`countFromWords_eq` printing `[propext, Classical.choice, Quot.sound]`.
+
+**Gate (rule 4): time.** Targets, each a search with `-n` over the tree: `tree_literal`, `tree_literal_pipe`,
+`tree_word`, `tree_literal_casei`, `tree_re_literal_suffix`, `tree_alternates`. In `.lake/p21/P21.2/pooled.hist.txt`:
+at least one target among `ELIGIBLE TARGET GAINS`, and `ELIGIBLE REGRESSIONS: none.` in both pooled readings.
+
+**Done when:** the patch is applied as printed; `lake test -- searcher-lines` passes with one check more;
+`/usr/bin/grep -c 'countFromWords_eq' LeangrepProofs/Searcher/Lines.lean` prints at least 3 (the theorem, its guard, its
+use in `countRange_eq`); the four commands pass with the counts above; the gate holds; PROGRESS.md has both pooled
+tables' gate readings, the targets' before and after medians, the batch start loads and the two hashes.
+
+The patch:
+
+```diff P21.2
+diff --git a/Leangrep/Searcher/Lines.lean b/Leangrep/Searcher/Lines.lean
+index 3becbcf..2a8409f 100644
+--- a/Leangrep/Searcher/Lines.lean
++++ b/Leangrep/Searcher/Lines.lean
+@@ -13,6 +13,10 @@ Deliberate differences from Rust:
+   `while let` and mutates the stepper.
+ - `count` returns `Nat` (D-021).
+ - Rust slices `bytes[..end]` and panics if `end` is past the end; here the byte search clamps.
++- `count` and `countRange` run `countFromWords` (PLAN.md P21.2): eight bytes a step as one machine
++  word, where Rust calls `memchr`'s vector count. It is proved equal to the byte loop `countFrom`
++  (`LeangrepProofs/Searcher/Lines.lean`, `countFromWords_eq`), which stays as its definition's last
++  step and as what the proofs of `countRange` read.
+ -/
+ namespace Leangrep.Searcher
+ 
+@@ -131,12 +135,72 @@ decreasing_by
+   have := USize.lt_iff_toNat_lt.mp hi
+   omega
+ 
++/-- `i + k` does not wrap when eight bytes are left below `stop` (for `word8`'s reads and for
++`countFromWords`' step). -/
++private theorem toNat_add_of_room (i stop k : USize) (hk : k.toNat ≤ 8)
++    (h8 : i.toNat + 8 ≤ stop.toNat) : (i + k).toNat = i.toNat + k.toNat := by
++  have hsz := stop.toNat_lt_size
++  have := USize.size_eq_two_pow
++  rw [USize.toNat_add]
++  exact Nat.mod_eq_of_lt (by omega)
++
++/-- Eight bytes are left: `8 ≤ stop - i` on machine words, below `stop`, as a fact about `Nat`s. -/
++private theorem room_of_le_sub (i stop : USize) (hi : i < stop) (h8 : 8 ≤ stop - i) :
++    i.toNat + 8 ≤ stop.toNat := by
++  have h2 := USize.lt_iff_toNat_lt.mp hi
++  have h1 := USize.le_iff_toNat_le.mp h8
++  rw [USize.toNat_sub_of_le _ _ (USize.le_iff_toNat_le.mpr (Nat.le_of_lt h2))] at h1
++  have h3 : (8 : USize).toNat = 8 := by simp
++  omega
++
++/-- The eight bytes from `i` as one word, the byte at `i` lowest. The compiled code is one
++eight-byte load (clang joins the eight reads). -/
++@[inline]
++def word8 (bytes : @& ByteArray) (i stop : USize) (h8 : i.toNat + 8 ≤ stop.toNat)
++    (h : stop.toNat ≤ bytes.size) : UInt64 :=
++  (bytes.uget i (by omega)).toUInt64 |||
++  ((bytes.uget (i + 1) (by rw [toNat_add_of_room i stop 1 (by simp) h8]; simp; omega)).toUInt64 <<< 8) |||
++  ((bytes.uget (i + 2) (by rw [toNat_add_of_room i stop 2 (by simp) h8]; simp; omega)).toUInt64 <<< 16) |||
++  ((bytes.uget (i + 3) (by rw [toNat_add_of_room i stop 3 (by simp) h8]; simp; omega)).toUInt64 <<< 24) |||
++  ((bytes.uget (i + 4) (by rw [toNat_add_of_room i stop 4 (by simp) h8]; simp; omega)).toUInt64 <<< 32) |||
++  ((bytes.uget (i + 5) (by rw [toNat_add_of_room i stop 5 (by simp) h8]; simp; omega)).toUInt64 <<< 40) |||
++  ((bytes.uget (i + 6) (by rw [toNat_add_of_room i stop 6 (by simp) h8]; simp; omega)).toUInt64 <<< 48) |||
++  ((bytes.uget (i + 7) (by rw [toNat_add_of_room i stop 7 (by simp) h8]; simp; omega)).toUInt64 <<< 56)
++
++/-- How many of the eight bytes of `w` are zero. Per byte: the low seven bits plus `0x7f`
++carry into the high bit unless they are all zero, and `||| w` sets the high bit when it was set;
++so the high bit of `y` is clear exactly for a zero byte. The multiply adds the eight flags into
++the top byte (at most 8, so nothing carries out of a byte on the way). -/
++@[inline]
++def zeroBytes (w : UInt64) : UInt64 :=
++  let y := ((w &&& 0x7f7f7f7f7f7f7f7f) + 0x7f7f7f7f7f7f7f7f) ||| w
++  ((((~~~y) &&& 0x8080808080808080) >>> 7) * 0x0101010101010101) >>> 56
++
++/-- `countFrom`, eight bytes a step while eight are left, then `countFrom` for the rest
++(PLAN.md P21.2): 4.1 to 1.1 ms on a 15 MB file. Equal to `countFrom`
++(`LeangrepProofs/Searcher/Lines.lean`, `countFromWords_eq`). -/
++def countFromWords (t : UInt8) (bytes : @& ByteArray) (i stop : USize)
++    (h : stop.toNat ≤ bytes.size) (acc : USize) : USize :=
++  if hi : i < stop then
++    if h8 : 8 ≤ stop - i then
++      have hroom : i.toNat + 8 ≤ stop.toNat := room_of_le_sub i stop hi h8
++      let w := word8 bytes i stop hroom h ^^^ (t.toUInt64 * 0x0101010101010101)
++      countFromWords t bytes (i + 8) stop h (acc + (zeroBytes w).toUSize)
++    else countFrom t bytes i stop h acc
++  else acc
++termination_by stop.toNat - i.toNat
++decreasing_by
++  have hroom := room_of_le_sub i stop hi h8
++  have := toNat_add_of_room i stop 8 (by simp) hroom
++  have h3 : (8 : USize).toNat = 8 := by simp
++  omega
++
+ /-- The number of bytes equal to `t` in `bytes[start : stop]` (bounds clamped), without a copy. -/
+ def countRange (bytes : ByteArray) (t : UInt8) (start : Nat := 0) (stop : Nat := bytes.size) : Nat :=
+   let stop := min stop bytes.size
+   let start := min start stop
+   if h : stop.toUSize.toNat ≤ bytes.size then
+-    (countFrom t bytes start.toUSize stop.toUSize h 0).toNat
++    (countFromWords t bytes start.toUSize stop.toUSize h 0).toNat
+   else 0 -- unreachable: a `ByteArray`'s size fits in a `USize`
+ 
+ /-- The number of occurrences of `lineTerm` in `bytes`: now the loop `countRange`. -/
+diff --git a/LeangrepProofs/Searcher/Lines.lean b/LeangrepProofs/Searcher/Lines.lean
+index afe8eec..9e4619c 100644
+--- a/LeangrepProofs/Searcher/Lines.lean
++++ b/LeangrepProofs/Searcher/Lines.lean
+@@ -17,6 +17,7 @@ Main theorems:
+ * `countRange_eq` and `count_eq` (P13.11): `Lines.countRange` and `Lines.count` count the bytes equal
+   to the terminator in the range, by induction on the `USize` loop `Lines.countFrom` (its result is
+   `acc` plus the matches, and does not wrap).
++* `countFromWords_eq` (P21.2): the loop `countRange` runs, eight bytes a step, is `Lines.countFrom`.
+ 
+ The two line theorems go through `memchr_eq_some_iff`, `memchr_eq_none_iff`, `memrchr_eq_some_iff` and
+ `memrchr_eq_none_iff` of `LeangrepProofs/Memchr.lean`.
+@@ -178,6 +179,307 @@ private theorem countFrom_spec (t : UInt8) (bytes : ByteArray) (stop : USize)
+       simp only [e, hb', Bool.false_eq_true, ite_false, Nat.add_zero]
+       omega
+ 
++/-! ### `countFromWords` is `countFrom` (PLAN.md P21.2)
++
++`Lines.countFromWords` reads eight bytes as one word (`word8`) and counts its bytes equal to the
++terminator with `zeroBytes`. The proof moves the word to `Nat` as eight byte lanes (`Lanes.L`): `&&&`,
++`|||` and `^^^` act lane by lane (`and_lane`, `or_lane`, `xor_lane`, by `Nat.testBit`), the additions
++and the complement are linear arithmetic on the lanes (`omega`), one byte's flag is decided for all
++256 values (`byte_flag`), and the multiply that adds the eight flags is decided for the 256 flag
++patterns (`sum_L`). Then eight steps of `countFrom` are one word step (`countFrom_eight`). -/
++
++namespace Lanes
++
++/-- Eight byte lanes as one number, the first lowest. -/
++def L (a0 a1 a2 a3 a4 a5 a6 a7 : Nat) : Nat :=
++  a0 + 256 * (a1 + 256 * (a2 + 256 * (a3 + 256 * (a4 + 256 * (a5 + 256 * (a6 + 256 * a7))))))
++
++theorem lane_testBit (a A i : Nat) (ha : a < 256) :
++    (a + 256 * A).testBit i = if i < 8 then a.testBit i else A.testBit (i - 8) := by
++  have h : a + 256 * A = 2 ^ 8 * A + a := by omega
++  rw [h, Nat.testBit_two_pow_mul_add _ (by omega)]
++
++theorem and_lane (a c A C : Nat) (ha : a < 256) (hc : c < 256) :
++    (a + 256 * A) &&& (c + 256 * C) = (a &&& c) + 256 * (A &&& C) := by
++  apply Nat.eq_of_testBit_eq; intro i
++  rw [Nat.testBit_and, lane_testBit _ _ _ ha, lane_testBit _ _ _ hc,
++    lane_testBit _ _ _ (Nat.lt_of_le_of_lt Nat.and_le_left ha)]
++  split <;> simp [Nat.testBit_and]
++
++theorem or_lane (a c A C : Nat) (ha : a < 256) (hc : c < 256) :
++    (a + 256 * A) ||| (c + 256 * C) = (a ||| c) + 256 * (A ||| C) := by
++  apply Nat.eq_of_testBit_eq; intro i
++  rw [Nat.testBit_or, lane_testBit _ _ _ ha, lane_testBit _ _ _ hc,
++    lane_testBit _ _ _ (Nat.or_lt_two_pow (n := 8) ha hc)]
++  split <;> simp [Nat.testBit_or]
++
++theorem xor_lane (a c A C : Nat) (ha : a < 256) (hc : c < 256) :
++    (a + 256 * A) ^^^ (c + 256 * C) = (a ^^^ c) + 256 * (A ^^^ C) := by
++  apply Nat.eq_of_testBit_eq; intro i
++  rw [Nat.testBit_xor, lane_testBit _ _ _ ha, lane_testBit _ _ _ hc,
++    lane_testBit _ _ _ (Nat.xor_lt_two_pow (n := 8) ha hc)]
++  split <;> simp [Nat.testBit_xor]
++
++set_option maxRecDepth 100000 in
++/-- One byte of `zeroBytes`' flag word: `0x80` for a zero byte, else 0. -/
++theorem byte_flag : ∀ a, a < 256 →
++    (255 - (((a &&& 127) + 127) ||| a)) &&& 128 = if a = 0 then 128 else 0 := by decide
++
++/-- `zeroBytes`' flag word on numbers. -/
++def zl (x : Nat) : Nat :=
++  (2 ^ 64 - 1 - (((x &&& 0x7f7f7f7f7f7f7f7f) + 0x7f7f7f7f7f7f7f7f) ||| x)) &&& 0x8080808080808080
++
++def flag (a : Nat) : Nat := if a = 0 then 1 else 0
++
++theorem L_and (a0 a1 a2 a3 a4 a5 a6 a7 c0 c1 c2 c3 c4 c5 c6 c7 : Nat)
++    (h0 : a0 < 256) (h1 : a1 < 256) (h2 : a2 < 256) (h3 : a3 < 256) (h4 : a4 < 256) (h5 : a5 < 256) (h6 : a6 < 256)
++    (k0 : c0 < 256) (k1 : c1 < 256) (k2 : c2 < 256) (k3 : c3 < 256) (k4 : c4 < 256) (k5 : c5 < 256) (k6 : c6 < 256) :
++    L a0 a1 a2 a3 a4 a5 a6 a7 &&& L c0 c1 c2 c3 c4 c5 c6 c7 =
++      L (a0 &&& c0) (a1 &&& c1) (a2 &&& c2) (a3 &&& c3) (a4 &&& c4) (a5 &&& c5) (a6 &&& c6) (a7 &&& c7) := by
++  unfold L
++  rw [and_lane _ _ _ _ h0 k0, and_lane _ _ _ _ h1 k1, and_lane _ _ _ _ h2 k2, and_lane _ _ _ _ h3 k3,
++    and_lane _ _ _ _ h4 k4, and_lane _ _ _ _ h5 k5, and_lane _ _ _ _ h6 k6]
++
++theorem L_or (a0 a1 a2 a3 a4 a5 a6 a7 c0 c1 c2 c3 c4 c5 c6 c7 : Nat)
++    (h0 : a0 < 256) (h1 : a1 < 256) (h2 : a2 < 256) (h3 : a3 < 256) (h4 : a4 < 256) (h5 : a5 < 256) (h6 : a6 < 256)
++    (k0 : c0 < 256) (k1 : c1 < 256) (k2 : c2 < 256) (k3 : c3 < 256) (k4 : c4 < 256) (k5 : c5 < 256) (k6 : c6 < 256) :
++    L a0 a1 a2 a3 a4 a5 a6 a7 ||| L c0 c1 c2 c3 c4 c5 c6 c7 =
++      L (a0 ||| c0) (a1 ||| c1) (a2 ||| c2) (a3 ||| c3) (a4 ||| c4) (a5 ||| c5) (a6 ||| c6) (a7 ||| c7) := by
++  unfold L
++  rw [or_lane _ _ _ _ h0 k0, or_lane _ _ _ _ h1 k1, or_lane _ _ _ _ h2 k2, or_lane _ _ _ _ h3 k3,
++    or_lane _ _ _ _ h4 k4, or_lane _ _ _ _ h5 k5, or_lane _ _ _ _ h6 k6]
++
++theorem L_xor (a0 a1 a2 a3 a4 a5 a6 a7 c0 c1 c2 c3 c4 c5 c6 c7 : Nat)
++    (h0 : a0 < 256) (h1 : a1 < 256) (h2 : a2 < 256) (h3 : a3 < 256) (h4 : a4 < 256) (h5 : a5 < 256) (h6 : a6 < 256)
++    (k0 : c0 < 256) (k1 : c1 < 256) (k2 : c2 < 256) (k3 : c3 < 256) (k4 : c4 < 256) (k5 : c5 < 256) (k6 : c6 < 256) :
++    L a0 a1 a2 a3 a4 a5 a6 a7 ^^^ L c0 c1 c2 c3 c4 c5 c6 c7 =
++      L (a0 ^^^ c0) (a1 ^^^ c1) (a2 ^^^ c2) (a3 ^^^ c3) (a4 ^^^ c4) (a5 ^^^ c5) (a6 ^^^ c6) (a7 ^^^ c7) := by
++  unfold L
++  rw [xor_lane _ _ _ _ h0 k0, xor_lane _ _ _ _ h1 k1, xor_lane _ _ _ _ h2 k2, xor_lane _ _ _ _ h3 k3,
++    xor_lane _ _ _ _ h4 k4, xor_lane _ _ _ _ h5 k5, xor_lane _ _ _ _ h6 k6]
++
++/-- The low seven bits plus 127 stay in the byte. -/
++theorem low7 (a : Nat) : (a &&& 127) + 127 < 256 := by
++  have : a &&& 127 ≤ 127 := Nat.and_le_right
++  omega
++
++theorem mid_lt (a : Nat) (ha : a < 256) : ((a &&& 127) + 127) ||| a < 256 :=
++  Nat.or_lt_two_pow (n := 8) (low7 a) ha
++
++/-- The flag word of eight lanes: `0x80` in the lane of each zero byte. -/
++theorem zl_L (a0 a1 a2 a3 a4 a5 a6 a7 : Nat)
++    (h0 : a0 < 256) (h1 : a1 < 256) (h2 : a2 < 256) (h3 : a3 < 256) (h4 : a4 < 256) (h5 : a5 < 256) (h6 : a6 < 256)
++    (h7 : a7 < 256) :
++    zl (L a0 a1 a2 a3 a4 a5 a6 a7) =
++      L (128 * flag a0) (128 * flag a1) (128 * flag a2) (128 * flag a3) (128 * flag a4) (128 * flag a5)
++        (128 * flag a6) (128 * flag a7) := by
++  have e7 : (0x7f7f7f7f7f7f7f7f : Nat) = L 127 127 127 127 127 127 127 127 := by decide
++  have e8 : (0x8080808080808080 : Nat) = L 128 128 128 128 128 128 128 128 := by decide
++  unfold zl
++  rw [e7, e8, L_and _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 h5 h6 (by decide) (by decide) (by decide)
++    (by decide) (by decide) (by decide) (by decide)]
++  have s : ∀ u0 u1 u2 u3 u4 u5 u6 u7 : Nat, L u0 u1 u2 u3 u4 u5 u6 u7 + L 127 127 127 127 127 127 127 127 =
++      L (u0 + 127) (u1 + 127) (u2 + 127) (u3 + 127) (u4 + 127) (u5 + 127) (u6 + 127) (u7 + 127) := by
++    intros; unfold L; omega
++  rw [s, L_or _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ (low7 a0) (low7 a1) (low7 a2) (low7 a3) (low7 a4) (low7 a5) (low7 a6)
++    h0 h1 h2 h3 h4 h5 h6]
++  have n : ∀ g0 g1 g2 g3 g4 g5 g6 g7 : Nat, g0 < 256 → g1 < 256 → g2 < 256 → g3 < 256 → g4 < 256 → g5 < 256 →
++      g6 < 256 → g7 < 256 → 2 ^ 64 - 1 - L g0 g1 g2 g3 g4 g5 g6 g7 =
++        L (255 - g0) (255 - g1) (255 - g2) (255 - g3) (255 - g4) (255 - g5) (255 - g6) (255 - g7) := by
++    intros; unfold L; omega
++  rw [n _ _ _ _ _ _ _ _ (mid_lt a0 h0) (mid_lt a1 h1) (mid_lt a2 h2) (mid_lt a3 h3) (mid_lt a4 h4) (mid_lt a5 h5)
++    (mid_lt a6 h6) (mid_lt a7 h7),
++    L_and _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
++      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
++    byte_flag a0 h0, byte_flag a1 h1, byte_flag a2 h2, byte_flag a3 h3, byte_flag a4 h4, byte_flag a5 h5,
++    byte_flag a6 h6, byte_flag a7 h7]
++  simp only [flag]
++  congr 1 <;> split <;> rfl
++
++/-- The multiply adds the eight flags into the top byte. -/
++theorem sum_L (e0 e1 e2 e3 e4 e5 e6 e7 : Nat) (h0 : e0 ≤ 1) (h1 : e1 ≤ 1) (h2 : e2 ≤ 1) (h3 : e3 ≤ 1)
++    (h4 : e4 ≤ 1) (h5 : e5 ≤ 1) (h6 : e6 ≤ 1) (h7 : e7 ≤ 1) :
++    (L (128 * e0) (128 * e1) (128 * e2) (128 * e3) (128 * e4) (128 * e5) (128 * e6) (128 * e7) / 128 *
++      0x0101010101010101 % 2 ^ 64) / 2 ^ 56 = e0 + e1 + e2 + e3 + e4 + e5 + e6 + e7 := by
++  have c0 : e0 = 0 ∨ e0 = 1 := by omega
++  have c1 : e1 = 0 ∨ e1 = 1 := by omega
++  have c2 : e2 = 0 ∨ e2 = 1 := by omega
++  have c3 : e3 = 0 ∨ e3 = 1 := by omega
++  have c4 : e4 = 0 ∨ e4 = 1 := by omega
++  have c5 : e5 = 0 ∨ e5 = 1 := by omega
++  have c6 : e6 = 0 ∨ e6 = 1 := by omega
++  have c7 : e7 = 0 ∨ e7 = 1 := by omega
++  rcases c0 with rfl | rfl <;> rcases c1 with rfl | rfl <;> rcases c2 with rfl | rfl <;>
++    rcases c3 with rfl | rfl <;> rcases c4 with rfl | rfl <;> rcases c5 with rfl | rfl <;>
++    rcases c6 with rfl | rfl <;> rcases c7 with rfl | rfl <;> decide
++
++
++open Lines
++
++theorem zeroBytes_toNat (w : UInt64) :
++    (zeroBytes w).toNat = (zl w.toNat / 128 * 0x0101010101010101 % 2 ^ 64) / 2 ^ 56 := by
++  have hw := w.toNat_lt
++  have hand : w.toNat &&& 0x7f7f7f7f7f7f7f7f ≤ 0x7f7f7f7f7f7f7f7f := Nat.and_le_right
++  simp only [zeroBytes, zl, UInt64.toNat_shiftRight, UInt64.toNat_mul, UInt64.toNat_and, UInt64.toNat_not,
++    UInt64.toNat_or, UInt64.toNat_add, UInt64.toNat_ofNat, Nat.shiftRight_eq_div_pow]
++  have e : ((w.toNat &&& 0x7f7f7f7f7f7f7f7f) + 0x7f7f7f7f7f7f7f7f) % 18446744073709551616 =
++      (w.toNat &&& 0x7f7f7f7f7f7f7f7f) + 0x7f7f7f7f7f7f7f7f := Nat.mod_eq_of_lt (by omega)
++  simp [e]
++
++/-- A byte widened and shifted into lane `k`. -/
++theorem lane_shift (b : UInt8) (k : UInt64) (n : Nat) (hn : k.toNat = n) (hk : n ≤ 56) :
++    (b.toUInt64 <<< k).toNat = b.toNat * 2 ^ n := by
++  have hb := b.toNat_lt
++  have hk' : k.toNat % 64 = n := by rw [hn]; exact Nat.mod_eq_of_lt (by omega)
++  rw [UInt64.toNat_shiftLeft, UInt8.toNat_toUInt64, hk', Nat.shiftLeft_eq]
++  apply Nat.mod_eq_of_lt
++  calc b.toNat * 2 ^ n ≤ 255 * 2 ^ 56 :=
++        Nat.mul_le_mul (by omega) (Nat.pow_le_pow_right (by decide) hk)
++    _ < 2 ^ 64 := by decide
++
++/-- Eight bytes joined by `|||` are the eight lanes. -/
++theorem join8 (b0 b1 b2 b3 b4 b5 b6 b7 : UInt8) :
++    (b0.toUInt64 ||| (b1.toUInt64 <<< 8) ||| (b2.toUInt64 <<< 16) ||| (b3.toUInt64 <<< 24) |||
++      (b4.toUInt64 <<< 32) ||| (b5.toUInt64 <<< 40) ||| (b6.toUInt64 <<< 48) ||| (b7.toUInt64 <<< 56)).toNat =
++      L b0.toNat b1.toNat b2.toNat b3.toNat b4.toNat b5.toNat b6.toNat b7.toNat := by
++  have h0 := b0.toNat_lt; have h1 := b1.toNat_lt; have h2 := b2.toNat_lt; have h3 := b3.toNat_lt
++  have h4 := b4.toNat_lt; have h5 := b5.toNat_lt; have h6 := b6.toNat_lt; have h7 := b7.toNat_lt
++  simp only [UInt64.toNat_or, lane_shift _ 8 8 rfl (by decide), lane_shift _ 16 16 rfl (by decide),
++    lane_shift _ 24 24 rfl (by decide), lane_shift _ 32 32 rfl (by decide), lane_shift _ 40 40 rfl (by decide),
++    lane_shift _ 48 48 rfl (by decide), lane_shift _ 56 56 rfl (by decide), UInt8.toNat_toUInt64]
++  have o : ∀ (x y n : Nat), x < 2 ^ n → x ||| y * 2 ^ n = x + y * 2 ^ n := by
++    intro x y n hx
++    rw [Nat.or_comm, Nat.mul_comm, ← Nat.two_pow_add_eq_or_of_lt hx, Nat.add_comm]
++  rw [o b0.toNat b1.toNat 8 (by omega), o _ b2.toNat 16 (by omega), o _ b3.toNat 24 (by omega),
++    o _ b4.toNat 32 (by omega), o _ b5.toNat 40 (by omega), o _ b6.toNat 48 (by omega),
++    o _ b7.toNat 56 (by omega)]
++  unfold L; omega
++
++theorem flag_xor (b t : UInt8) : flag (b.toNat ^^^ t.toNat) = if b == t then 1 else 0 := by
++  have h : (b.toNat ^^^ t.toNat = 0) ↔ b = t := by
++    rw [← UInt8.toNat_xor, ← UInt8.xor_eq_zero_iff, ← UInt8.toNat_inj]; rfl
++  unfold flag
++  by_cases hb : b = t
++  · simp [hb]
++  · have : ¬ (b.toNat ^^^ t.toNat = 0) := fun e => hb (h.mp e)
++    simp [this, hb]
++
++/-- The word step counts the bytes equal to `t` among the eight. -/
++theorem count8 (t b0 b1 b2 b3 b4 b5 b6 b7 : UInt8) :
++    (zeroBytes ((b0.toUInt64 ||| (b1.toUInt64 <<< 8) ||| (b2.toUInt64 <<< 16) ||| (b3.toUInt64 <<< 24) |||
++      (b4.toUInt64 <<< 32) ||| (b5.toUInt64 <<< 40) ||| (b6.toUInt64 <<< 48) ||| (b7.toUInt64 <<< 56)) ^^^
++        (t.toUInt64 * 0x0101010101010101))).toNat =
++      (if b0 == t then 1 else 0) + (if b1 == t then 1 else 0) + (if b2 == t then 1 else 0) +
++      (if b3 == t then 1 else 0) + (if b4 == t then 1 else 0) + (if b5 == t then 1 else 0) +
++      (if b6 == t then 1 else 0) + (if b7 == t then 1 else 0) := by
++  have ht := t.toNat_lt
++  have h0 := b0.toNat_lt; have h1 := b1.toNat_lt; have h2 := b2.toNat_lt; have h3 := b3.toNat_lt
++  have h4 := b4.toNat_lt; have h5 := b5.toNat_lt; have h6 := b6.toNat_lt; have h7 := b7.toNat_lt
++  have hp : (t.toUInt64 * 0x0101010101010101).toNat =
++      L t.toNat t.toNat t.toNat t.toNat t.toNat t.toNat t.toNat t.toNat := by
++    rw [UInt64.toNat_mul, UInt8.toNat_toUInt64]
++    show t.toNat * 0x0101010101010101 % 2 ^ 64 = _
++    unfold L; omega
++  have x : ∀ b : UInt8, b.toNat ^^^ t.toNat < 256 := fun b => Nat.xor_lt_two_pow (n := 8) b.toNat_lt ht
++  have f : ∀ a, flag a ≤ 1 := by intro a; unfold flag; split <;> omega
++  rw [zeroBytes_toNat, UInt64.toNat_xor, join8, hp,
++    L_xor _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 h5 h6 ht ht ht ht ht ht ht,
++    zl_L _ _ _ _ _ _ _ _ (x b0) (x b1) (x b2) (x b3) (x b4) (x b5) (x b6) (x b7),
++    sum_L _ _ _ _ _ _ _ _ (f _) (f _) (f _) (f _) (f _) (f _) (f _) (f _)]
++  simp only [flag_xor]
++
++end Lanes
++
++open Lines Lanes
++
++/-- One step of `countFrom`, the count as a sum. -/
++private theorem countFrom_step (t : UInt8) (bytes : ByteArray) (i stop : USize) (h : stop.toNat ≤ bytes.size)
++    (acc : USize) (hi : i < stop) :
++    Lines.countFrom t bytes i stop h acc =
++      Lines.countFrom t bytes (i + 1) stop h
++        (acc + (if bytes.uget i (Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hi) h) == t then 1 else 0)) := by
++  rw [Lines.countFrom]
++  simp only [hi, dite_true]
++  split <;> simp
++
++private theorem toNat_add_room (i stop k : USize) (n : Nat) (hn : k.toNat = n) (hk : n ≤ 8)
++    (h8 : i.toNat + 8 ≤ stop.toNat) : (i + k).toNat = i.toNat + n := by
++  have hsz := stop.toNat_lt_size
++  have := USize.size_eq_two_pow
++  rw [USize.toNat_add, hn]
++  exact Nat.mod_eq_of_lt (by omega)
++
++private theorem ofNat_flag (c : Bool) : USize.ofNat (if c then 1 else 0) = if c then 1 else 0 := by
++  cases c <;> rfl
++
++/-- Eight steps of `countFrom` are one word step. -/
++private theorem countFrom_eight (t : UInt8) (bytes : ByteArray) (i stop : USize) (h : stop.toNat ≤ bytes.size)
++    (acc : USize) (hroom : i.toNat + 8 ≤ stop.toNat) :
++    Lines.countFrom t bytes i stop h acc =
++      Lines.countFrom t bytes (i + 8) stop h
++        (acc + (zeroBytes (word8 bytes i stop hroom h ^^^ (t.toUInt64 * 0x0101010101010101))).toUSize) := by
++  have n1 := toNat_add_room i stop 1 1 (by simp) (by omega) hroom
++  have n2 := toNat_add_room i stop 2 2 (by simp) (by omega) hroom
++  have n3 := toNat_add_room i stop 3 3 (by simp) (by omega) hroom
++  have n4 := toNat_add_room i stop 4 4 (by simp) (by omega) hroom
++  have n5 := toNat_add_room i stop 5 5 (by simp) (by omega) hroom
++  have n6 := toNat_add_room i stop 6 6 (by simp) (by omega) hroom
++  have n7 := toNat_add_room i stop 7 7 (by simp) (by omega) hroom
++  have l0 : i < stop := USize.lt_iff_toNat_lt.mpr (by omega)
++  have l1 : i + 1 < stop := USize.lt_iff_toNat_lt.mpr (by omega)
++  have l2 : i + 2 < stop := USize.lt_iff_toNat_lt.mpr (by omega)
++  have l3 : i + 3 < stop := USize.lt_iff_toNat_lt.mpr (by omega)
++  have l4 : i + 4 < stop := USize.lt_iff_toNat_lt.mpr (by omega)
++  have l5 : i + 5 < stop := USize.lt_iff_toNat_lt.mpr (by omega)
++  have l6 : i + 6 < stop := USize.lt_iff_toNat_lt.mpr (by omega)
++  have l7 : i + 7 < stop := USize.lt_iff_toNat_lt.mpr (by omega)
++  have e2 : i + 1 + 1 = i + 2 := by grind
++  have e3 : i + 2 + 1 = i + 3 := by grind
++  have e4 : i + 3 + 1 = i + 4 := by grind
++  have e5 : i + 4 + 1 = i + 5 := by grind
++  have e6 : i + 5 + 1 = i + 6 := by grind
++  have e7 : i + 6 + 1 = i + 7 := by grind
++  have e8 : i + 7 + 1 = i + 8 := by grind
++  rw [countFrom_step t bytes i stop h acc l0, countFrom_step t bytes (i + 1) stop h _ l1, e2,
++    countFrom_step t bytes (i + 2) stop h _ l2, e3, countFrom_step t bytes (i + 3) stop h _ l3, e4,
++    countFrom_step t bytes (i + 4) stop h _ l4, e5, countFrom_step t bytes (i + 5) stop h _ l5, e6,
++    countFrom_step t bytes (i + 6) stop h _ l6, e7, countFrom_step t bytes (i + 7) stop h _ l7, e8]
++  congr 1
++  have hz : ∀ x : UInt64, x.toUSize = USize.ofNat x.toNat := fun _ => rfl
++  unfold word8
++  rw [hz, count8]
++  simp only [USize.ofNat_add, ofNat_flag, USize.add_assoc]
++
++/-- The word loop is the byte loop (PLAN.md P21.2). -/
++theorem countFromWords_eq (t : UInt8) (bytes : ByteArray) (stop : USize) (h : stop.toNat ≤ bytes.size) :
++    ∀ (n : Nat) (i acc : USize), stop.toNat - i.toNat = n →
++      Lines.countFromWords t bytes i stop h acc = Lines.countFrom t bytes i stop h acc := by
++  intro n
++  induction n using Nat.strongRecOn with
++  | _ n ih =>
++    intro i acc hn
++    rw [Lines.countFromWords]
++    split
++    · rename_i hi
++      split
++      · rename_i h8
++        have h2 := USize.lt_iff_toNat_lt.mp hi
++        have h1 := USize.le_iff_toNat_le.mp h8
++        rw [USize.toNat_sub_of_le _ _ (USize.le_iff_toNat_le.mpr (Nat.le_of_lt h2))] at h1
++        have h3 : (8 : USize).toNat = 8 := by simp
++        have hroom : i.toNat + 8 ≤ stop.toNat := by omega
++        have n8 := toNat_add_room i stop 8 8 (by simp) (by omega) hroom
++        rw [ih (stop.toNat - (i + 8).toNat) (by omega) (i + 8) _ rfl]
++        exact (countFrom_eight t bytes i stop h acc hroom).symm
++      · rfl
++    · rename_i hi
++      rw [Lines.countFrom]; simp [hi]
++
++/-- info: 'Leangrep.Searcher.countFromWords_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms countFromWords_eq
++
++
+ theorem countRange_eq (bytes : ByteArray) (t : UInt8) (start stop : Nat) (hsz : bytes.size < USize.size) :
+     Lines.countRange bytes t start stop =
+       ((List.range (min stop bytes.size - start)).filter fun d => bytes[start + d]! == t).length := by
+@@ -190,6 +492,7 @@ theorem countRange_eq (bytes : ByteArray) (t : UInt8) (start stop : Nat) (hsz :
+   have hle : (min stop bytes.size).toUSize.toNat ≤ bytes.size := by omega
+   unfold Lines.countRange
+   simp only [hle, dite_true]
++  rw [countFromWords_eq t bytes _ hle _ _ _ rfl]
+   have hn : (min stop bytes.size).toUSize.toNat - (min start (min stop bytes.size)).toUSize.toNat =
+       min stop bytes.size - start := by rw [e1, e2]; omega
+   rw [countFrom_spec t bytes _ hle (min stop bytes.size - start) _ 0 hn (by rw [e1, e2]; omega) (by simp; omega), e2]
+diff --git a/Tests/SearcherLines.lean b/Tests/SearcherLines.lean
+index 0903a27..1814920 100644
+--- a/Tests/SearcherLines.lean
++++ b/Tests/SearcherLines.lean
+@@ -234,6 +234,29 @@ def lineCountRange : TestM Unit := do
+     let rhs := ((List.range bytes.size).filter fun i => bytes[i]! == nl).length
+     checkEq s!"count_eq {bytes.toList}" (Lines.count bytes nl) rhs
+ 
++/-- P21.2: `countRange` is `countFromWords`, eight bytes a step. Haystacks of 0 to 40 bytes whose
++bytes come from the values the word step could confuse with the terminator `0x0a` (`0x8a`: the
++same low seven bits; `0x0b`, `0x09`: one off; `0x00`, `0x80`, `0xff`, `0x7f`), with terminators
++at every residue, each on every range that starts in its first 9 bytes: the count against a
++count byte by byte, and `countFromWords` against `countFrom`. -/
++def lineCountWords : TestM Unit := do
++  let vals : Array UInt8 := #[nl, 0x8a, 0x0b, 0x09, 0x00, 0x80, 0xff, 0x7f, nl, 0x61]
++  let mut n := 0
++  for len in [0:41] do
++    for seed in [0:7] do
++      let bytes : ByteArray := ⟨(Array.range len).map fun k => vals[(k * (seed + 1) + seed * k * k) % vals.size]!⟩
++      for start in [0:min 9 (len + 1)] do
++        for stop in [len - min len 9:len + 1] do
++          let rhs := ((List.range (min stop bytes.size - start)).filter fun d => bytes[start + d]! == nl).length
++          if Lines.countRange bytes nl start stop != rhs then
++            check s!"countRange words {bytes.toList} {start} {stop}" false
++          n := n + 1
++      if h : bytes.size.toUSize.toNat ≤ bytes.size then
++        if Lines.countFromWords nl bytes 0 bytes.size.toUSize h 5 != Lines.countFrom nl bytes 0 bytes.size.toUSize h 5 then
++          check s!"countFromWords_eq {bytes.toList}" false
++        n := n + 1
++  check s!"countFromWords: at least 10000 comparisons ({n})" (n ≥ 10000)
++
+ def run : TestM Unit := do
+   lineCount
+   lineLocate
+@@ -248,5 +271,6 @@ def run : TestM Unit := do
+   extra
+   lineSpecs
+   lineCountRange
++  lineCountWords
+ 
+ end Tests.SearcherLines
+```
+
+### P21.3 `[ ]` The step's table, and the close of step 1
+
+**Depends on:** P21.1 and P21.2, each `[x]` or recorded as undone (P21.2 `[~]` is neither: its gate comes first,
+rule 6). **Files:** PLAN.md, PROGRESS.md (no port file).
+
+1. One schedule of the gate script with A = `.lake/p21/P21.1/A` (the binary before the step; check its hash against
+   P21.1's PROGRESS.md entry) and B = the binary of the tree as it is now: `mkdir -p .lake/p21/table && cp
+   .lake/p21/P21.1/A .lake/p21/table/A && lake build && cp .lake/build/bin/leangrep .lake/p21/table/B`, then
+   `.lake/p21/gate.sh .lake/p21/table` in the background. If neither task was kept, there is no table: say so and go
+   to step 5. This schedule has no "not timed": over the cap, try again later in the session or in the next.
+2. `.lake/p21/startup.sh .lake/p21/table/A .lake/p21/table/B /usr/bin/rg > .lake/p21/table/startup.txt`.
+3. If P21.1 was "not timed: load", this table is its regression check: an eligible regression here in a case P21.2's
+   own gate did not show regressing is P21.1's, and rule 5 applies to P21.1 (undo its patch, a proposal in
+   DECISIONS.md).
+4. Record in PROGRESS.md: both pooled tables (`mean-table.py`'s whole output), the geometric means against rg (session
+   453's survey: 3.17 on the 54 cases, 2.93 on the first 47), `startup.txt`, the batch start loads, the hashes, and a
+   bullet under "Performance notes" with the step's result in two sentences.
+5. In PLAN.md's table of phases, Phase 21's row says which of step 1's tasks were kept. The next step is not planned
+   by this task: its brief says what its planning session does first.
+
+**Done when:** the table and `startup.txt` are in PROGRESS.md (or the reason there is none); the four commands pass
+with the counts P21.2 recorded.
+
+### The later steps: briefs, not tasks
+
+Nothing below has a status marker, so the next-task rule never picks it. Each is built only after a planning session
+of its own has measured it and written its tasks here in exact text (A-59; A-29 answer 11). Each brief says what that
+session does first. The numbers are PR-62's (survey quality) unless a line says otherwise.
+
+#### Step 2: a line without allocation (PR-62 items 3 and 4)
+
+- **The cost.** A matching line costs 560 ns and 36.2 allocations (rg 33 ns): the searcher's round 14.2
+  (`matchByLineFast`, `findByLineFast`, `callMatcher`), the lazy DFA's search 10.1, the matcher's wrappers 6, the sink
+  3.9, `Lines.locate` 2. Cases: `one_every_line`, `ctl_short_lines`, `one_count_dense`, `one_count_invert_dense`, and the
+  line search of `one_only_matching_dense`.
+- **What exists.** A scratch prototype (`session453-profile/floor/Floor.lean`, `fastGo` and `fastFwd`): the lazy DFA's
+  `cache.starts`, `cache.trans` and `classes` read without a write, answering 0 "not decided", 1 no match, `n + 2` a
+  match ending at `n`. For a `Core` without a prefilter it takes the matcher's entry from 219 to 26 ns a line (`''`) and
+  returned the port's offset on each of 1,650,292 calls. It is not a design: its byte loop is slower than
+  `scanFwdFast`, and it does not keep `Cache.bytesSearched` and `progress`.
+- **Item 3a, the read-only entry.** A definition beside `Hybrid.Search.findFwdImp` that answers when every transition it
+  meets is in the cache and hands over to the present search otherwise, called from `Core.searchHalf`'s lazy DFA branch
+  or above it. `Core.searchHalf`'s body is named by `HypHalf` and `Core.searchHalf_eq_nofail`: where the call goes in is
+  the planning session's first design question.
+- **Item 3b, the same for `Pre` and for a `Core` with a prefilter**: most patterns of the bench. The port's entry for
+  `e` costs 90 to 128 ns a line; two `memchr`s a matching line cost 22. Nothing prototyped.
+- **Item 4, the round.** `matchByLineFast`, `findByLineFast` and the calls into the matcher and the sink as a recursion
+  whose state is its arguments, for the shape with no context, no `-m` and no `--passthru`; the present loop stays for
+  the rest. A control-flow equality with the present loop (Phase 18 rule 1; it may quantify over instances). P18.3b
+  (not built; A-42 put it with this step) is the outer loop alone and measured 7%: the gain is in the whole round.
+  The `Matcher` `Api` does not change; PR-25's batched scan is the alternative if this does not reach the floor, and
+  A-60 says when its cache obligation may be weakened.
+- **First**, in this order: (1) **the user's answer to Q-76** (equality with `findFwdImp`, or the specification route),
+  without which item 3a's theorem cannot be printed; (2) a prototype of items 3a and 4 together in a scratch worktree,
+  on the real searcher and `SummarySink`, timed on `one_every_line` and `ctl_short_lines` against the floor (about
+  30 ms for `one_every_line` with start-up and the read; rg 28 to 31); (3) a run-first check of item 3a's statement,
+  cache counters included, on the patterns of `Tests/RegexSpec.lean`; (4) the same prototype for one `Pre` pattern
+  (`-c e`). Neither item reaches rg alone: plan them as one step with one merge gate, as Phase 18's steps were.
+- **Its gate's targets**: `one_every_line`, `ctl_short_lines`, `one_count_dense`, `one_count_invert_dense`. Not to
+  regress: every case whose pattern has a prefilter (the read-only entry must cost nothing where it does not apply).
+
+#### Step 3: the match iterator (PR-62 item 5)
+
+- **The cost.** 24 allocations a match on the prefilter path (`--count-matches e`: 470 ns a match, rg 31), more on the
+  lazy DFA (`-c -o '[A-Z]\w+'`: 1.9 µs, rg 177 ns; `fwdAfter` makes a `some (HalfMatch ..)` for every byte read in a
+  match state, PR-22 item 2). Cases: `one_count_matches_dense`, `one_only_matching_dense`, `one_dense_captures`,
+  `ml_dense_1m`, `ml_dense_4m`.
+- **Where.** `Matcher.tryFindIterAt` and `findIterAt` (`Leangrep/Matcher.lean`), `Printer.findIterAtInContext`, the
+  `Input` rebuilt for every match (`RegexMatcher.input`), `Meta.Strategy.search`, `Pre.search` and `Choice.find`'s
+  `Option`s and `Span`s, `Hybrid.Regex.trySearch` (forward, then reverse).
+- **First**: the allocation sample of `session453-profile/alloc.py` on `--count-matches e` and on `-c -o '[A-Z]\w+'`
+  with depth 6, to see which of the 24 belong to the iterator and which to the engines; then a prototype of the
+  iterator as a recursion (the engines untouched) timed on `one_count_matches_dense`. The whole match is needed here,
+  so step 2's half search does not serve it. `Util.Iter.collect` is still `partial` (Phase 19): a proof about an
+  iteration needs it total or avoided.
+
+#### Step 4: the printing sinks (PR-62 item 6; PR-21 items 3 and 4, accepted, A-42)
+
+- **The cost.** A printed line costs 550 ns and 25.8 allocations (rg 70 ns): `StandardSink.matched` 12, the invert
+  loop 5. The JSON sink runs 2.2 times rg's instructions. Cases: `one_invert`, `out_invert_2m`, `out_invert_8m`,
+  `json_invert_2m`, `json_invert_8m`, `one_dense`.
+- **First**: PR-21's two accepted candidates read again against step 2's result (the invert loop is part of the
+  round); a prototype of `StandardSink.matched` writing the line into the output buffer it owns, timed on
+  `out_invert_8m`.
+
+#### Beside the steps
+
+- **A word-at-a-time scan for small needle sets** (PR-62 item 8; PR-23 item 2). Seven cases are 2.5 to 6 times rg on
+  the Rabin-Karp skip scan where rg runs Teddy: `one_literal_casei`, `one_alternate`, `one_alternate_casei`,
+  `tree_alternates`, `tree_alternates_casei`, `one_needles_dense`, `one_needles_long`. In Lean a word step finds any of
+  two bytes at 81 ps a byte and any of four at 119 (`session453-profile/swar/`); the skip scan runs at about 550.
+  **First**: a scratch probe that runs the whole search (candidates verified) on those seven patterns. If it reaches
+  rg's order, a step is planned from it, and P21.2's lane lemmas (`LeangrepProofs/Searcher/Lines.lean`, `Lanes`) are
+  its proof's start. If it does not, the question of SIMD goes to the user then (A-59: not asked before).
+- **System calls per file** (PR-62 item 9; A-59 allows a `read(2)` in `c/leangrep_os.c` for it). 9,300 calls where rg
+  makes 5,700 on the tree search: 2,516 `stat`, 939 `fstat`, 778 `fcntl`. **First**: which call each comes from
+  (`strace -k` or a breakpoint), and a prototype timed on `tree_literal`; an estimate of 2 to 3 ms a tree case.
+- **Start-up under `-i`** (found while planning P21.1). After P21.1 a literal search starts in 7.7 M instructions (rg
+  4.3 M), and the same search under `-i` in 24.4 M (rg 6.7 M): `caseFoldingSimple`'s table is decoded from text, about
+  2,900 rows, whenever a pattern is case-insensitive. **First**: a count of what the decode costs by row, and whether a
+  literal's characters could be folded without the whole table (an ASCII letter needs three rows).
+- **The rest of start-up** (found while planning P21.1). P21.1 takes `--version` from 19.4 M to 4.3 M user-space
+  instructions, and the time of a run that only starts falls by about 0.6 ms of 7.9 (rg: 4 to 5 ms): most of what is
+  left is not the program's own instructions. **First**: where a 7 ms start goes (`strace -c -f` and `-T`, the page
+  faults of an 11 MB binary, the runtime's threads and `io_uring_setup`, `perf stat -e task-clock,page-faults`),
+  against a Lean program that prints one line.
+- **Regex compile, the one-pass DFA and backtracker, the contiguous NFA**: PR-26, NP-1 and NP-4 stand as they are.
+- **The dense DFA in `meta`** (NP-6): measure again only after step 2 (PR-62 item 10).
 
 ## Needs planning (a later tier, A-43): briefs, not tasks
 

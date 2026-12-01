@@ -2523,6 +2523,109 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   counts `grep -rn '^/-- primary-spec (' LeangrepProofs`. Applied to the eleven proved primary theorems, to every printed block of
   PLAN.md (the six of P20.18 to P20.20 included) and to rule 2; the sentences are unchanged. Nothing in the port changes, and no
   statement changes. Open questions unchanged; numbering continues from Q-71.
+- **A-55 (PR-57; PLAN.md P20.17m, P20.17n, P20.17o; 2026-11-30, the coordinator of the Phase 20 run, in the dedicated worktree
+  `phase20`).** Before dispatching P20.17m the coordinator found `fwdAfter_spec`, `fwdLoop_spec` and `fwd_spec` false for an anchored
+  input (PR-57: the prefilter restart writes a start-tagged ID of an anchored start state, so `FwdOut` fails;
+  `.lake/p20/coord/AnchRestart.lean`) and put the fix to the user directly (no question number), who chose "A: add hno
+  (Recommended)": the three take `(hno : input.anchored = .no)` after `hanch`. Applied in session 423 by the coordinator: the
+  printed blocks of PLAN.md P20.17m and P20.17n, and a session line in each of P20.17m, P20.17n and P20.17o (which passes its `hno` to
+  `fwd_spec`). `FwdLoopOk`, `FwdInv`, `FwdMid` and the port do not change; no proved theorem changes. Open questions unchanged;
+  numbering continues from Q-71.
+- **A-56 (Q-71; PR-58; PLAN.md P20.17h, P20.17m, P20.17n, P20.17o; 2026-11-30, the coordinator of the Phase 20 run, in the dedicated
+  worktree `phase20`).** The user's review of 2026-11-30 (PLAN.md "Phase 20 review findings", the P20.17m–n item) found `FwdLoopOk`
+  false at the dead ID on a quit byte; session 424 wrote PR-58 and Q-71 (and found the same hole in `FwdMid` at the exits that stop before
+  the byte at `k + 1`). The coordinator reran its evidence (identical outputs; `DfaA.lean` exit 0) and put Q-71 to the user, who chose
+  "A: dead + exits fields (Recommended)".
+  - **The answer.** PR-58's option A, as it prints it (`.lake/p20/P20.17m/DfaA.lean`): `FwdInv` gets the last field `dead`
+    (`input.Valid ∧ input.anchored = .no → sid = dfa.deadId → FwdPost dfa.nfa input mat`); `FwdMid.rep` takes `sid ≠ dfa.deadId →` after
+    `sid.isQuit = false →`; `FwdMid` gets the last field `exits` (the claims of the dead exit, the `earliest` match exit, the start-tagged
+    exit whose prefilter finds no candidate, and the jump to a candidate); `scanFwd_aux` builds `dead` (three lines). No printed
+    statement changes its text; the nine lemmas of PR-58's table (`step_dead_post`, `step_match_some`, `step_start_none`,
+    `step_start_jump`, `start_dead_post`, `entry_jump_rep`, `jump_rep_univ`, `eoiFwd_dead`, `eoiFwd_spec_tagged`) become printed
+    statements of P20.17n's and P20.17o's subtasks. Nothing in the port changes.
+  - **How it is applied.** A fresh worker checked by the coordinator, as sessions 395, 405 and 413: the two definitions and
+    `scanFwd_aux` in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, `loopTrace`'s decidable `FwdInv`/`FwdMid` and a regression check
+    (the review's example must be excluded) in `Tests/RegexSpec.lean`, the definitions' text in PLAN.md P20.17h, the nine statements as
+    subtasks of P20.17n and P20.17o with their checks, and the "waits Q-71" lines replaced by session lines.
+  - Statuses: Q-71 answered here and off the list. PR-58 "accepted (A-56), option A". Open questions: Q-19, Q-42 and Q-43; numbering
+    continues from Q-72.
+- **A-57 (PR-59; PLAN.md P20.17n3, P20.17n4, P20.17n5; 2026-11-30, the coordinator of the Phase 20 run, in the dedicated worktree `phase20`).**
+  Session 431 found `step_start_none` (P20.17n3) false as printed, and `step_start_jump` (P20.17n4) with it (PR-59): `hj : j.isStart = true` and
+  `NextRes` do not say the start tag is the cache's, since `Cache.IdOk` does not read the start bit, so `j0.toStart` of a real non-start ID
+  met every hypothesis. The coordinator reproduced it (`.lake/p20/coord/ForgedStart.lean`, `ForgedStart.out`) and put the fix to the user
+  directly (no question number), who chose "A: hU, the UStart state (Recommended)": both statements take
+  `(hU : dfa.UStart (dfa.getCachedState c j))` immediately after `(hj : j.isStart = true)`; P20.17n5 gives it from `FwdMid.held`,
+  `FwdMid.tags` and `held_ustart` (`Hybrid/Search.lean`). Applied in session 431 by its worker: the two printed blocks and session lines in
+  PLAN.md, PR-59 here, the checks `step_start_none` and `step_start_jump` of `Tests/RegexSpec.lean` test `uStartB` of the state of `j` (their
+  counts do not change). Nothing in the port changes; no proved theorem changes. Open questions unchanged; numbering continues from Q-72.
+- **A-58 (Q-72, Q-73; PR-60, PR-61; PLAN.md P13.25 to P13.27, P20.19, P20.20, the Phase 20 introduction; 2026-12-01, the coordinator of
+  the Phase 20 run, in the dedicated worktree `phase20`).** The user's review of 2026-11-30 (PLAN.md "Phase 20 review findings") found
+  P20.19's `TwoWayAgrees` false and two gaps in P20.20; session 437 wrote PR-60 and PR-61 (and found the review's repair of `TwoWayAgrees`
+  false too without a bound on the haystack: `memchr` reads `stop.toUSize`, `.lake/p20/R20/Oversized.lean`). The coordinator reran its
+  evidence (identical exits, no `sorryAx`) and put Q-72 and Q-73 to the user, who chose "A: bounded, fix Phase 13 (Recommended)" for Q-72
+  and "A: bounds + hsz + bridge (Recommended)" for Q-73.
+  - **The answers.** PR-60's option A, as it prints it: `TwoWayAgrees` quantifies over needles (`0 < needle.size`, `h.size <
+    USize.size`, `(Memchr.memmem.Finder.new needle).find h start stop = Memchr.memmem.findNaive h needle start stop`), the lemma
+    `TwoWayAgrees.hTW` gives the local `hTW`, and the local `hTW` of the three proved Phase 13 theorems `Choice.find_memmem_exact` (which
+    also gains the binder `hsz`), `Choice.find_exact` and `Choice.find_sound_skip` takes the same bound (`.lake/p20/R20/PrefilterBdd.lean`
+    is the typechecked module), as does `Choice.find_start_ge`'s. PR-61's option A for both points: the `.candidate i` branch of
+    `RegexMatcher.findCandidateLineWindow_spec` gets `pos ≤ i ∧ i ≤ hay.size ∧`, each of `RegexMatcher.CacheOf`'s five search constructors
+    gets `(hsz : hay.size < USize.size)`, and `RegexMatcher.CacheOf.bridge` is printed in P20.20. Nothing in the port changes.
+  - **How it is applied.** A fresh worker checked by the coordinator, as sessions 426 and 427: the three Phase 13 statements in
+    `LeangrepProofs/RegexAutomata/Util/Prefilter.lean` (their proofs one token each) and every PLAN.md block that prints them (P13.25 to
+    P13.27), P20.19's and P20.20's printed blocks and text, the introduction's list of tested hypotheses, `matcherTests`' candidate oracle
+    and its negative control in `Tests/RegexSpec.lean`, and the "waits Q-72"/"waits Q-73" lines replaced by session lines.
+  - Statuses: Q-72 and Q-73 answered here and off the list. PR-60 and PR-61 "accepted (A-58), option A". Open questions: Q-19, Q-42 and
+    Q-43; numbering continues from Q-74.
+- **A-59 (Q-74, Q-75, Q-78; PR-62; 2026-12-01, the user, in the session that wrote PR-62, session 453).** The user answered three of
+  PR-62's five questions and asked for more explanation of the other two.
+  - **Q-74: "yes".** A performance round is planned from PR-62's items 1 to 6, in that order (lazy start-up constants; the line count
+    eight bytes a step; an entry into the matcher that allocates nothing; the searcher's round without the monad's cells; the match
+    iterator; the printing sinks), with item 8's probe beside them. As the question said: each step is planned in a session of its own,
+    with exact text, before any implementation (A-29 answer 11), items 1 and 2 first, items 3 and 4 as one step.
+  - **Q-75: "sure"**, to the recommendation as printed: rule 9 is lifted for a `read(2)` in the shim if PR-62's item 9 is planned (the
+    Lean body the definition, a suite comparing, as A-26); not for a C line count (item 2 stays in Lean); SIMD was not asked and is not
+    granted: item 8's probe of the whole search comes first.
+  - **Q-78: "yes ok".** A start-up task is gated on instruction counts (`perf stat -e instructions:u` of `--version` and of
+    `start_literal`), with the usual no-regression rule on the eligible cases. The planning session of item 1 writes the exact reading
+    (how many runs, what counts as a gain) into its task.
+  - **Q-76 and Q-77: "need further explanation".** Not answered. The session explained them to the user and rewrote both questions
+    (below); while they are open, the step of items 3 and 4 can be planned up to the statement of item 3a's theorem and no further.
+    Items 1, 2, 4, 5 and 6 do not depend on them.
+  - Statuses: Q-74, Q-75 and Q-78 answered here and off the list. PR-62 "accepted for planning (A-59): items 1 to 6 and item 8's probe;
+    Q-76 and Q-77 open". Nothing is planned yet: PLAN.md has no task of the round. Open questions: Q-19, Q-42, Q-43, Q-76 and Q-77;
+    numbering continues from Q-79.
+- **A-60 (Q-77; PR-62; PR-25; 2026-12-01, the user, session 453, after the explanation of Q-76 and Q-77).** The user: "on Q-77, yes,
+  it may be weakened if the performance gets improved with this change."
+  - **The answer.** PR-25's obligation (c), the cache at the stop equal to the per-line loop's, may be weakened to "the cache it leaves
+    is a valid one", **on a condition: the design that needs the weakening is faster**. The session reads the condition as Phase 18's
+    rule 4 read it (its reading, not the user's words): a design that keeps the exact cache is tried or estimated first, and the
+    weakened obligation is used only where a prototype of the design that needs it shows a gain the exact one does not reach. Without
+    such a measurement PR-25's obligation stands as accepted (A-35).
+  - **What it brings with it**, as Q-77 said and the user accepted with the answer: for such a design "same output" is "correct lines"
+    by the specification and tests, not a theorem of equality; and the closing theorems of the matcher are restated over the property
+    of the tables (`Cache.Ok` and its companions) where they now say `RegexMatcher.CacheOf`. That restatement is a change of fixed
+    statements (Phase 13 rule 1), allowed by this answer for that purpose only, and written out in the planning session of the step
+    that uses it.
+  - **What it does not change.** PR-62's items 1 to 6 as proposed: item 4 keeps the caches of the present loop, so the weakening is
+    not used there. Q-76 (equality or specification for item 3a's read-only entry) is not answered by this.
+  - Statuses: Q-77 answered here and off the list. PR-25 "accepted in principle (A-35); obligation (c) may be weakened where it is
+    measured to gain (A-60); not planned". Open questions: Q-19, Q-42, Q-43 and Q-76; numbering continues from Q-79.
+- **A-61 (PR-62; A-59; PLAN.md Phase 21; 2026-12-01, the user, session 453, after A-60).** The user: "ok so lets plan the performance
+  round properly now."
+  - **What the session did with it.** It wrote PLAN.md "Phase 21: performance, round three": the rules, the first step in exact
+    text (P21.1, P21.2, P21.3), and the later steps as briefs. The session's reading (its own, from A-59's "each step is planned in a
+    session of its own, with exact text, before any implementation", which this answer does not withdraw): "properly" means the
+    step that can be planned now is planned to the standard of Phase 19 (each task one printed patch, built, proved, run through
+    the four commands and timed in a scratch worktree before it was printed), and the steps that cannot be yet (step 2 waits for
+    Q-76; steps 3 and 4 have counts and no prototype) get a brief that says what their planning session does first, not tasks
+    written from estimates.
+  - **Decided in the planning, for the user to overrule**: the tasks commit on the branch of the checkout they run in, one commit a
+    task, no worktree of their own (the patches are small and each is undone with `git apply -R`; Phase 19's model, not Phase 18's
+    rule 5). P21.1's gate is A-59's instruction reading with fixed thresholds (below half on two commands, not above on the third),
+    and the time schedule for regressions only. P21.2's targets are the six `-n` searches of the tree.
+  - Statuses: PR-62 "accepted for planning (A-59): items 1 and 2 planned as PLAN.md P21.1 to P21.3 (A-61); items 3 to 6, 8 and 9
+    are briefs of Phase 21; Q-76 open". Open questions: Q-19, Q-42, Q-43 and Q-76; numbering continues from Q-79.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -3264,7 +3367,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-71.
+the answer.` Numbering continues from Q-74.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -3290,10 +3393,29 @@ the answer.` Numbering continues from Q-71.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
+- **Q-76 (PR-62 item 3a; rewritten after A-59).** Item 3a adds a second way to answer the candidate-line search: read the lazy DFA's
+  cached tables, and answer only if every table entry needed is already there; otherwise run the present search. What theorem should
+  justify it?
+  - **(A) Equality.** "Whenever the new path answers, the present search (`findFwdImp`) on the same cache gives the same answer." The
+    matcher is then the same function as today, so leangrep's output is the same in every mode, and the seventeen `primary-spec`
+    theorems keep holding with no statement touched. The cost is the proof: an induction that walks the present code (`fwdLoop` and
+    `fwdAfter`, mutually recursive, in a state monad). The prototype agrees with the present search on 1,650,292 calls of four
+    patterns, which is a test of the statement, not its proof. One detail to settle in planning: the present search also adds to two
+    counters in the cache (`bytesSearched`, `progress`); the new path must add the same, so that the caches are equal too.
+  - **(B) Specification.** "Whenever the new path answers on a cache that satisfies Phase 20's invariant `Cache.Ok`, the answer meets
+    the specification: no match if it says none, else the end of a match at the leftmost start." This reuses Phase 20's lemmas about
+    what a table entry means and never mentions the present code, so it is the shorter proof. It proves less: Phase 20 (tier A) says
+    *an* end of a match at the leftmost start, not *which* end, so nothing would say the new path returns the offset the present one
+    does. The printed lines would still be right, by one new lemma (a match cannot cross a line terminator, so every such end is in
+    the same line). And the two closing theorems about the matcher would be proved again for the changed matcher, not inherited.
+  - **In short**: A proves "nothing changed"; B proves "still correct" and leaves "unchanged" to the tests. Recommended: A, and B only
+    if a probe of A's induction fails.
 Q-35 was settled for this phase in A-33.
+Q-74, Q-75 and Q-78 were answered as A-59 (their text is this file at commit `92605a1`); Q-76 and Q-77 were rewritten there.
+Q-77 was answered as A-60 (its text is this file at commit `c47cc15`).
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
-Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-45 and Q-46 as A-46 (their text is this file at commit `e780601`); Q-47 to Q-53 as A-47 (their text is this file at commit `c837517`); Q-54 to Q-61 as A-48 (their text is this file at commit `aeb44c4`); Q-62 as A-49 (its text is PR-47's); Q-63 to Q-68 as A-50 (their text is this file at commit `faa7396`); Q-69 as A-51 (its text is PR-54's); Q-70 as A-52 (its text is PR-55's); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
+Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-45 and Q-46 as A-46 (their text is this file at commit `e780601`); Q-47 to Q-53 as A-47 (their text is this file at commit `c837517`); Q-54 to Q-61 as A-48 (their text is this file at commit `aeb44c4`); Q-62 as A-49 (its text is PR-47's); Q-63 to Q-68 as A-50 (their text is this file at commit `faa7396`); Q-69 as A-51 (its text is PR-54's); Q-70 as A-52 (its text is PR-55's); Q-71 as A-56 (its text is PR-58's); Q-72 and Q-73 as A-58 (their text is PR-60's and PR-61's); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
 their text is this file at commit `7f4ce99`, and PR-21, PR-22, PR-23, PR-26 and PR-27 hold the measurements behind five of them.)
 
 ### Proposals
@@ -4015,7 +4137,7 @@ says what Aho-Corasick takes over.
    the cursor strictly or terminates, covering rejection, invert runs, EOF and slow-path
    transfer. These propositions complement the existing equalities to the old implementations.
 
-### PR-25 Variant B: a stoppable batched candidate scan behind `Matcher`'s `Api` (2026-11-25, session 232, status: accepted in principle, A-35; not planned)
+### PR-25 Variant B: a stoppable batched candidate scan behind `Matcher`'s `Api` (2026-11-25, session 232, status: accepted in principle, A-35; obligation (c) may be weakened where it is measured to gain, A-60; not planned)
 
 Written by P18.3c as Phase 18 rule 7 requires: after the merge of P18.3 (binary `43538b2d89d10579`) `one_every_line` (`-c ''`, 797,435 matching lines) is
 **13.277 times rg**: 441.9636 ms against rg's 33.2881 ms (the leangrep mean of the two B batches, ten samples; rg pooled over all four batches, twenty
@@ -5153,3 +5275,467 @@ ends the scan and `fwdAfter` returns at the dead state (Rust's `find_fwd_imp` do
 untagged ID. **The fix (accepted, A-53).** `eoiFwd_spec` takes `(hnd : sid.isTagged = false)` after `hinv` (the user chose it over
 `sid ≠ dfa.deadId`; it gives `sid ≠ dfa.deadId` since the dead ID is tagged); P20.17n and P20.17o call it with an untagged ID and handle a
 tagged one at the span's end separately (their PLAN.md lines say so).
+
+### PR-57 `fwdAfter_spec`, `fwdLoop_spec` and `fwd_spec` (P20.17m, P20.17n) are false for an anchored input (2026-11-30, session 423, status: accepted, A-55, option A)
+
+**What is false.** The first conjunct (`FwdOut`) of `fwdAfter_spec` as PLAN.md P20.17m printed it, and the first conjunct of
+`FwdLoopOk` as `fwdLoop_spec` and `fwd_spec` (P20.17n) conclude it, for an input with `input.anchored ≠ .no`. None of the three
+had a hypothesis on `input.anchored`; `FwdMid` and `FwdInv` read it only in the guards of `rep`, `nostart` and `noprefix`, which are
+vacuous for an anchored input.
+
+**Why.** For a start-tagged `sid`, `pre = some p`, a candidate with `span.start > k` and `univ = false`, `fwdAfter` runs
+`prefilterRestart dfa input span.start`, that is `startStateForward (input.setStart span.start)`, whose configuration has the input's
+`anchored`. `DFA.startState_spec` keeps `Cache.StartTagged P` only when `P` holds of `startState0 … (dfa.startIdOf config.anchored) st`
+for every `st` (or start states are not specialised); for `.yes` that is the anchored start, which is no `UStart` state when the NFA has
+an unanchored prefix (`ustart_prefix`). With specialised start states the restart writes a start-tagged ID of the anchored start state
+into the start table, so `Cache.StartTagged … UStart`, and with it `FwdOut`, fails.
+
+**Evidence.** `.lake/p20/coord/AnchRestart.lean` and `AnchRestart.out` (run with `lake env lean`; `Tests.RegexSpec`'s `cacheOkB`,
+`startTaggedB`, `uStartB`, `outB`, `idOkB`). The pattern `(?m:^)a` (`lookSetPrefixAny` not empty, so `univ = false`), a byte-set
+prefilter on `\n`, `specializeStartStates`; the cache is the one an unanchored search leaves after `startStateForward` (its start-tagged
+ID is an unanchored start state) and `searchStart k`.
+- `fwdAfter_spec`: haystack `x\na` with `anchored := .yes`, `k = 0`, `sid` that start-tagged ID, `mat = none`. The fields of `FwdMid`
+  that do not read the input hold (`Cache.Ok`, `StartTagged … UStart`, `held`, a search in progress, `IdOk`, row 3) and `outB` is true
+  before; `fwdAfter` jumps to the `\n` at 1 and restarts, and the cache after has a start-tagged ID whose state is the anchored start
+  (NFA states `[2]`): `outB` is false. `IH` holds for this input: from a position `k' ≥ 1` the prefilter's candidate is never past `k'`
+  (the `\n` at 1 is found from 1, none from 2), so no restart follows, and every other operation keeps `StartTagged`
+  (`Cache.search_ok`, `DFA.nextState_spec`, `DFA.nextEoiState_spec`).
+- `fwd_spec` and `fwdLoop_spec`: haystack `xx\na` with `anchored := .yes`, `k = 1`, `sid` the start-tagged unanchored start state for
+  the look-behind `x` (cached by an unanchored search that started at 1). `FwdInv` at 1 holds (the same fields; `rep`, `nostart` and
+  `noprefix` are vacuous); the transition on the `x` at 1 returns the same start-tagged ID, `fwdAfter` jumps to the `\n` at 2 and
+  restarts, and `outB` is false after `fwdLoop`. So `FwdLoopOk` at 1 is false (`fwd_spec`), while `IH` holds from 2 on (the candidate
+  from 2 is 2 itself, none from 3: `fwdLoop_spec`).
+- With an unanchored input every one of these runs keeps `outB`.
+
+**Why the port is not at fault.** Rust's `find_fwd` (`hybrid/search.rs`) runs no prefilter for an anchored input, as the port's
+`Search.findFwd` does; `fwdAfter` and `fwdLoop` take `pre` as a parameter, and the lemmas quantify over every one. A-47 (PR-37 option A)
+already limited `Inv` to unanchored searches: `findFwdImp_spec`, `trySearchFwd_inv` (P20.17o) and `DFA.trySearchFwd_spec` (P20.18) take
+`input.anchored = .no`. Only the three loop lemmas lacked it.
+
+**Options.**
+- **A (accepted, A-55): `(hno : input.anchored = .no)` after `hanch`** in `fwdAfter_spec`, `fwdLoop_spec` and `fwd_spec`. `FwdLoopOk`,
+  `FwdInv`, `FwdMid` and the port do not change; `fwdLoop_spec`'s `IH` and `fwd_spec`'s induction are about the same input;
+  `findFwdImp_spec` passes its `hno`.
+- B: `(hpa : input.anchored = .no ∨ pre = none)`. More general (an anchored search with no prefilter, as `findFwd` runs it); no caller
+  needs it.
+- C: the cache conjunct guarded by `input.anchored = .no →`. It changes the conclusions.
+
+**Note for the loop tasks (no statement change).** With `hno`, `FwdOut` still has to hold without `FwdIn` (a prefilter that does not meet
+`PrefilterSkips`, an invalid input, a candidate past `input.end`), where `FwdInv` at the candidate cannot be built and `IH` does not apply
+(session 396's note). A cache-only induction over `fwdLoop` and `fwdAfter` (helper lemmas) gives it; P20.17n and P20.17o reuse it.
+
+Found by the coordinator of the Phase 20 run before dispatching P20.17m (session 423).
+
+### PR-58 The loop contract admits the dead ID at a quit byte, and `FwdMid` has no evidence at the exits that stop before reading the next byte (2026-11-30, session 424, status: accepted, A-56, option A)
+
+**What is false.** (1) `FwdLoopOk dfa input anch pre earliest univ k` for every `k ≤ input.end` with `k < input.haystack.size` and a quit byte at `k`, when the input has a match: so `fwdLoop_spec` (its `IH` is vacuous at `k = input.end`) and `fwd_spec` as PLAN.md P20.17n prints them. This is the user's review finding (PLAN.md "Phase 20 review findings (2026-11-30)", the P20.17m–n item), which says the example is at the end of the span; the same holds at every `k` before it. (2) The review's second target, `fwdAfter_spec` (P20.17m), is **not refuted** by the same facts, and its planned proof cannot be carried out at reachable states: see "`FwdMid`" below.
+
+**Why.** `FwdInv.rep` asks for `Rep` only when the byte at `k` is no quit byte (`Rep.look` is false at a Unicode word look on a non-ASCII byte), and `FwdInv.nostart` and `noprefix` need `mat.isSome`; `FwdInv.id` allows `sid = dfa.deadId`. So `FwdInv dfa input anch c deadId k none` holds at a quit byte for every cache with `Cache.Ok`, `StartTagged`, a search in progress. The real `fwdLoop` from the dead ID returns `ok mat` whatever `mat` is: the dead ID is tagged, `step` is `nextState_dead` (the dead row loops on every byte, quit bytes included, `Cache.Ok.sentinels`), `fwdAfter` stops at the dead tag; at `k = input.end`, `fwdFinish` runs `eoiFwd`, whose step on the quit byte is again dead and no error (PR-56's second point, A-53, fixed only `eoiFwd_spec`). With a match in the input `FwdPost none` is false.
+
+**`FwdMid`.** `FwdMid.rep` is guarded by "no quit byte at `k + 1`" in the same way, and `fwdAfter` makes three exits before it reads that byte: the dead ID (returns `mat`), a match ID under `earliest` (returns the match ending at `k`), and a start-tagged ID whose prefilter finds no candidate from `k` (returns `mat`); a fourth path, the jump to a candidate past `k + 1`, goes on to `fwdLoop` at the candidate and needs `Rep` there. P20.17m's "How" gets each from `Rep` at `k + 1` (`rep_post_dead`, `rep_post_some`, `jump_none`, `jump_rep`). With a quit byte at `k + 1` there is none.
+- `FwdMid` admits states whose exit answer is wrong: `MidDead.out` (`a|\bz`, `61 78 79 C3`, span `[0,3)`, `k = 2`, `sid = deadId`, `mat = none`: `fwdAfter` returns `none`, a match ends at 1), `Contract.out` `junk-start` (a held start-tagged `UStart` ID, `mat = none`, a prefilter that finds nothing from 2: `none`) and `junk-match` (a match-tagged row of the cache, `earliest`, an input with no match: `some 1`; its `IH` witness is `fwdLoop 2 dead (some 1) => some 1` on that input, `FwdInv` for the dead state with a record checked by `uStartB` and the prefix test).
+- But `fwdAfter_spec`'s `IH` is contradictory at each of them: `IH (k + 1)` quantifies over every record, and `FwdInv … deadId (k + 1) m` holds at the quit byte for `m = none` and for `m = some x` (same cache; `nostart` and `noprefix` hold of the dead state), and `fwdLoop (k + 1) deadId m` returns `m`, so `IH` says `FwdPost none` and `FwdPost (some x)` (`Contract.out`, first block: `ok none` and `ok (some 2)`). So `fwdAfter_spec` is true at these states by a false hypothesis, and **`MidDead.out` does not refute it**.
+- Two consequences. (a) A repair of `FwdInv` alone would, I expect, make `IH` satisfiable at these states (not run: it is the theorem to prove) and then `fwdAfter_spec` is false there: the repair must cover `FwdMid`. (b) The states are not only junk: the same three exits are **reachable** with a quit byte at `k + 1` and the right answer (`Contract.out`: `a|\bz` on `61 78 79 C3`: the dead exit at `k = 2`, `mat = some 1`, answer `some 1`; `a|\bz` on `61 78 C3`, span `[0,2)`, `earliest`: the match exit at `k = 1`, answer `some 1`; `\bzz` on `78 7A 79 C3` with the byte-set prefilter `z` and `specializeStartStates`: the start-tagged exit at `k = 2`, the prefilter finds none from 2, answer `none`, and `trySearchFwd` is `ok none`, no quit error). There `FwdMid.rep` is vacuous and nothing else says why the answer is right. (c) **The jump** is reachable over a quit byte too, in the loop and at the entry, and `jump_rep` takes `Rep` at `k + 1` (resp. at `input.start`, from `startBuilder_rep`, whose `hq` needs the byte at `input.start` to be no quit byte): `Contract.out` `jump-loop` (`\bzz`, the byte-set prefilter `z`, `x z y C3 sp z z`: at `k = 2` the state is start-tagged, the byte at 3 is a quit byte, the prefilter finds 5, the restart at 5 is fine, the answer is `some 7`), `jump-entry` (`C3 sp z z`: the quit byte is at `input.start`, the first candidate is 2, `some 4`) and `jump-univ` (`zz\b`, `sp C3 A9 z z`, `lookSetPrefixAny` empty so no restart: `jump_rep`'s `hq` also asks the byte before the candidate, 0xA9, to be ASCII, and nothing checks it; yet `repB` at the candidate is true, the start state has no `lookNeed`: `jump_rep` is over-hypothesised there; answer `some 5`).
+
+**Evidence** (all run with `lake env lean`; `.lake/p20/P20.17m/`): `ReviewDead.lean`, `ReviewDead.out`, `ReviewDead.rerun.out` (the review's example, copied from `.lake/p20/coord/` and rerun: `(true, true, true, Except.ok none, true, 1, "error")`); `MidDead.lean`, `MidDead.out`; `Contract.lean`, `Contract.out` (the `IH` check with the decidable fields `cacheOkB`, `startTaggedB`, `idOkB` printed; the reachable walks with the real `nextState` and the real `fwdAfter` at each position: the three exits and the three jumps; the two junk states; `fwdLoop` from the dead ID at `k < input.end`); `Contract2.lean`, `Contract2.out` (`eoiFwd` from the dead ID at the end of the haystack: `(dead, none)`, the cache unchanged, `nextEoiState dead = dead`); `Fields.lean`, `Fields.out` (option A's fields in decidable form keep the reachable states and exclude the unreachable ones); `blocks/extract.py`, `blocks/*.lean`, `blocks/helpers.lean`, `mk.py`, `runtc.sh` (how `DfaA.lean` and `DfaB.lean` were made: the statements are cut out of PLAN.md by script, the lemma statements are `blocks/helpers.lean`); `Dfa0.out`, `DfaA.out`, `DfaA.exit`, `DfaB.out`, `DfaB.exit` (the typechecks, below).
+
+**Why the port is not at fault.** Rust's `find_fwd_imp` has the same exits and the answers above are right (`trySearchFwd` is `some 1`, `some 1`, `none`; `AdvH1`'s 13,226 random cases are right). A quit byte is an error only when a transition reads it, and the three exits and the dead row do not. The contract quantifies over every ID `Cache.IdOk` admits, which is wider than what the search reaches (as PR-55 and PR-56).
+
+**Why `regex-spec` passes.** Its `fwd_spec` and `fwdLoop_spec` checks run `fwdLoop` only from the states of `loopTrace`'s walk, which follows the real transitions from `startStateForward`: it never stands in the dead ID at a quit byte unless the search got there, and then `mat` is the right record. A check from states that are not on the walk would have caught it: at every position with a quit byte (and at `input.end` when the byte after the span is one), call `fwdLoop` from `dfa.deadId` with `mat = none` and with `mat = some (HalfMatch.new pid 0)` on the walk's cache, count the case only if the decidable `FwdInv` holds, and then require `outB` and `postB` of the answer. With today's `invOk` both cases count and one fails whenever the input has a match (and `FwdPost none` and `FwdPost (some x)` cannot both hold: the same check shows `IH` false); with option A's `invOk` (below) a state counts only if its record is already the right answer, and then the answer is that record.
+
+**Options.** Each has to give, for the eight cells below, a field that yields the answer or the `Rep` when the byte after is a quit byte (or, at the entry, the byte at `input.start`), and a lemma that establishes the field from `FwdInv` at `k` and the transition without `step_rep`'s `hq1`. (`.lake/p20/P20.17m/DfaA.lean` and `DfaB.lean` hold the statements of these lemmas with `sorry`.)
+
+| cell | field (A) | lemma that establishes it |
+|---|---|---|
+| dead exit of `fwdAfter` | `FwdMid.exits`, 1st conjunct | `step_dead_post` |
+| `earliest` match exit | `FwdMid.exits`, 2nd | `step_match_some` |
+| start-tagged exit, prefilter finds none | `FwdMid.exits`, 3rd | `step_start_none` |
+| jump to a candidate past a quit byte at `k + 1` | `FwdMid.exits`, 4th | `step_start_jump` |
+| the same at the entry (quit byte at `input.start`) | none: `findFwdImp_spec`'s own step | `entry_jump_rep` |
+| the jump with `lookSetPrefixAny` empty (no restart, so nobody checks the byte before the candidate) | `jump_rep`'s `hq` | `jump_rep_univ` |
+| entry in the dead ID (always-anchored NFA, empty start closure, quit byte at `input.start`) | `FwdInv.dead` | `start_dead_post` |
+| `fwdFinish` at the dead ID / at a start-tagged ID | `FwdInv.dead` / `FwdInv.held`, `id` | `eoiFwd_dead` / `eoiFwd_spec_tagged` |
+
+- **A (recommended): `FwdInv` gets a field `dead`, `FwdMid` a field `exits` and `rep` excludes the dead ID.** Typechecked in the whole proof module (`DfaA.lean`, `DfaA.out`, `DfaA.exit`: `Hybrid/Dfa.lean` with the three edits below, the statements of P20.17m to P20.17o and P20.18 and the nine lemma statements appended with `sorry`: **exit 0**, 178 warnings, 162 of them the module's own (`Dfa0.out` is the unchanged module: exit 0, 162) and 16 `declaration uses 'sorry'` (9 lemmas, 7 statements); every axiom guard of the module still passes; the header of P20.17m to P20.17o is the printed one, and P20.18's statement needs `Compiler` added to its `open … (NFA PrefilterSkips)` line, which its own module will do). The text:
+  ```lean
+  -- FwdInv, after `noprefix`:
+    /-- The dead ID ends the search with `mat` (its row loops on every byte, a quit byte included, so `rep`'s quit guard does not
+    stop the search there): `mat` is already the answer (PR-58, Q-71). -/
+    dead : input.Valid ∧ input.anchored = .no → sid = dfa.deadId → FwdPost dfa.nfa input mat
+  -- FwdMid: `rep`'s first line becomes
+    rep : input.Valid ∧ input.anchored = .no → sid.isQuit = false → sid ≠ dfa.deadId →
+  -- (the rest of `rep` as printed), and after `noprefix`:
+    /-- What `fwdAfter` answers before it reads the byte at `k + 1` (PR-58, Q-71): `rep` says nothing when that byte is a quit
+    byte, and the dead ID, a match ID under `earliest` and a start-tagged ID whose prefilter finds no candidate all end the search
+    without reading it, and the jump to a prefilter candidate past the byte needs `Rep` there. Each is the claim of that exit, from
+    `FwdInv` at `k` and the transition (`step_dead_post`, `step_match_some`, `step_start_none`, `step_start_jump`), or, when the byte
+    is no quit byte, from `rep` (`rep_post_dead`, `rep_post_some`, `jump_none`, `jump_rep_univ`). -/
+    exits : input.Valid ∧ input.anchored = .no → sid.isQuit = false →
+      (sid = dfa.deadId → FwdPost dfa.nfa input mat) ∧
+      (sid.isMatch = true → ∃ pid s e, dfa.nfa.InputMatch input pid s e) ∧
+      (anch = false → sid.isStart = true → mat = none → ∀ p : Util.Prefilter,
+        PrefilterSkips p input (dfa.nfa.Starts input) → p.find input.haystack ⟨k, input.end⟩ = none →
+          FwdPost dfa.nfa input none) ∧
+      (anch = false → sid.isStart = true → mat = none → ∀ (p : Util.Prefilter) (span : Span) (S2 : State),
+        PrefilterSkips p input (dfa.nfa.Starts input) → p.find input.haystack ⟨k, input.end⟩ = some span →
+          k < span.start → span.start ≤ input.end →
+          ((dfa.nfa.lookSetPrefixAny.isEmpty = true ∧ S2 = dfa.getCachedState c sid) ∨
+            S2 = startState0 dfa.nfa dfa.nfa.startUnanchored
+              (startOfLB dfa.nfa (Util.Start.Config.fromInputForward (input.setStart span.start)).lookBehind)) →
+          (dfa.nfa.lookSetAny.containsWordUnicode = true →
+            (span.start < input.haystack.size → input.haystack[span.start]! < 0x80) ∧
+            (dfa.nfa.lookSetPrefixAny.isEmpty = false → input.haystackStart < span.start →
+              input.haystack[span.start - 1]! < 0x80)) →
+          ∃ th rs, Rep dfa.nfa input anch span.start S2 none th rs)
+  ```
+  (`FwdMid.rep` must exclude the dead ID: from a dead `sid` at a quit byte `k` the transition gives the dead ID again, and `Rep` at `k + 1` for it, when the byte at `k + 1` is no quit byte, is not available. Its answer is `exits`'s. The third conjunct has `anch = false →` because an always-anchored NFA has no prefilter, `FwdIn.hapre`; `jump_none`'s `input.start ≤ k` is the note at the end.) `FwdPost` is the field's content because it does not mention `k`: the dead exit's claim passes from `FwdInv` to `FwdMid` and to `FwdLoopOk` unchanged.
+  - *Initial entry* (`findFwdImp`): `initFwd`'s start state is `startState0 … startUnanchored (startOfLB …)` (`startState_spec`). Not the dead ID: `dead` is vacuous. The dead ID (only for `anch = true`: an unanchored start state holds the prefix state, `ustart_prefix`): `start_dead_post` (no match at all, a quit byte at `input.start` included: `startBuilder_rep` needs `hq` for the look, which a dead state does not have: `lookNeed` is empty). The prefilter's first candidate: the restart state is a `UStart` state (`anch = false` under `FwdIn.hapre`), so not dead, and a jump to `input.end` is a `FwdInv` at `input.end` with a non-dead `sid`; its `rep` at the candidate (when the byte there is no quit byte) is `jump_rep_univ` with `Rep` at `input.start` from `startBuilder_rep` when the byte at `input.start` is no quit byte, and `entry_jump_rep` when it is (`jump-entry`: the first candidate over a quit byte; the printed P20.17o text sends this case to `startBuilder_rep` and `jump_rep`, which need `hq` at `input.start`).
+  - *Every recursive call.* `fwdAfter` → `fwdLoop (k + 1) sid mat` for the untagged, start and match branches: `sid` is not the dead ID (the dead tag is its own branch), `dead` vacuous, the other fields as before (`rep` from `FwdMid.rep`, whose new guard `sid ≠ dfa.deadId` holds). The jump, with and without the restart state, `span.start = input.end` included: `sid` is the start-tagged one or the restart state, non-dead; `rep` at the candidate (a byte there that is no quit byte, `hq`'s first conjunct) is `FwdMid.exits`'s fourth conjunct (`step_start_jump`; the restart case's `hq` second conjunct is `startState`'s refusal of a quit byte before the new start, the no-restart case drops it: `jump_rep_univ`). The table walk's exits: `scanFwd_aux` builds `FwdInv` for an untagged `sid` and gets `dead` for free (compiled: three lines in `DfaA.lean`). `fwdFinish`: `eoiFwd_spec` for an untagged `sid`; for a start-tagged non-dead `sid` at `input.end` (a jump to the end, A-53's gap) `eoiFwd_spec_tagged`, whose proof is `eoiFwd_spec`'s with `h3` from `hinv.id.2` (the non-dead disjunct) and `hheld` from `hinv.held` (`eoiFwd_spec` used `hnd` for these two only); for the dead ID `eoiFwd_dead` and `FwdInv.dead`.
+  - *The review's example* is excluded: `FwdInv … deadId 1 none` needs `FwdPost none`, and `a` matches `[0,1)` (`Fields.out`: false), as for `some x`. *Valid tagged start states at the end* stay covered (`eoiFwd_spec_tagged`).
+  - **What changes.** Definitions: `FwdInv` (one field), `FwdMid` (one guard, one field), P20.17h's text. Proved theorems that read or build them: `step_rep`, `step_nostart`, `step_nostart_nq`, `scanFwd_spec`, `eoiFwd_spec` take `FwdInv` as a hypothesis and use `rep`, `id`, `held` only: they compile unchanged (`DfaA.lean`); `scanFwd_aux` builds one: +3 lines (`dead := fun _ h => by …`); no proved theorem reads `FwdMid`. Printed statements of P20.17m to P20.17o and P20.18: **their text does not change** (they say `FwdInv`, `FwdMid`, `FwdLoopOk`); their meaning does (`DfaA.lean`: all of them typecheck). P20.17m's "How": its dead, match and start branches take the answer from `FwdMid.exits`; `rep_post_dead`, `rep_post_some`, `jump_none` and `jump_rep_univ` are used inside `step_dead_post`, `step_match_some`, `step_start_none` and `step_start_jump` for a byte at `k + 1` that is no quit byte, and the new lemmas are proved from `Rep` at `k` and `next`'s facts (as `step_nostart_nq`, session 420: `next_rep` uses the byte at `k + 1` only in `look_step` and in `next_th_same` and `next_th_grow`; `next_covers`, `next_record` and `next_prefix` do not). Where the lemmas live: `step_dead_post`, `step_match_some`, `step_start_none`, `step_start_jump`, `eoiFwd_dead`, `eoiFwd_spec_tagged` build `FwdMid.exits` and the `fwdFinish` cases in P20.17n; `start_dead_post` and `entry_jump_rep` are P20.17o's; `jump_rep_univ` is a copy of `jump_rep` (P20.17k2b2) with a weaker `hq`, in the module of whoever needs it first. Their cost, by what they need: `jump_rep_univ` is small (`jump_rep`'s proof, where the second conjunct is used only through the restart state's look-behind: check by reading its proof); `step_start_jump` and `entry_jump_rep` are `step_start_none`'s argument with `jump_rep_univ`'s conclusion;  `step_match_some` is small (`final_flag` and a match thread's `InputMatch`); `eoiFwd_dead` and `eoiFwd_spec_tagged` are small (a copy of `eoiFwd_spec`); `step_dead_post` and `start_dead_post` need `Rep` or `StepOf` for the dead state without the look at `k + 1` (`LookOk` of the dead state is empty): one session each, perhaps; `step_start_none` is the largest of the four (the byte moves' targets are in the start closure, which uses only look-behind facts: a thread that started before `k` and is alive at `k + 1` is a thread a fresh start at `k + 1` has, so a match it makes is a match from `k + 1`, which `PrefilterSkips` excludes). P20.17n probably splits (Phase 13 rule 7).
+  - **Tests/RegexSpec.lean** (not edited in this step): `loopTrace`'s `invOk` gets `(sid != dfa.deadId || postB input ms mat)` (not `quitHere`-guarded); `midOk` gets the conjuncts of `exits` (`j != dfa.deadId || postB input ms mat`; `!j.isMatch || !ms.isEmpty`; and, with a prefilter that meets `PrefilterSkips`, `anch || !j.isStart || mat.isSome || find from k isSome || postB input ms none`; and `repB` at the candidate for the jump, where `jumpChecks` already calls it, now also at a quit byte at `k + 1` and at the entry with a quit byte at `input.start`) and skips `repE'` for the dead ID; the regression check above (`fwdLoop` from the dead ID at every position with a quit byte, both records) as `fwdLoop_spec/dead`, with the review's example (`a|\bz`, `61 C3`, span `[0,1)`) as a case of its own that must make `invOk` false for `(deadId, none)`, and the three jumps of `Contract.out` (`\bzz` on `x z y C3 sp z z`, `\bzz` on `C3 sp z z`, `zz\b` on `sp C3 A9 z z`, byte-set prefilter `z`) as adversarial inputs. The floors stay; the new checks get floors in their tasks.
+- **B: `FwdInv.id` loses the dead ID, `FwdMid` as in A.** `FwdInv.id : Cache.IdOk dfa c sid ∧ 3 ≤ sid.asUsizeUntagged / dfa.stride`; the dead start state is `findFwdImp_spec`'s own case (`fwdLoop` from the dead ID by hand: `searchUpdate`, `nextState_dead`, `searchFinish`, or `eoiFwd_dead`; `start_dead_post` for `FwdPost none`; the restart to a dead state only without `FwdIn`: the cache-only lemma). Typechecked as A (`DfaB.lean`, `DfaB.out`, `DfaB.exit`: exit 0, 178 warnings, 16 `sorry`), with **two proved theorems edited**: `eoiFwd_spec` (`h3 := hinv.id.2`) and `scanFwd_aux` (`h3 := hid.2`, `exact hge`); the rest compile unchanged. It needs the same nine lemmas, and `FwdLoopOk` says nothing of a dead state, so the entry computes the loop's behaviour itself. Fewer fields, more edits to proved code and a bigger entry proof: not preferred. `FwdMid` is the same in A and B: B alone does not repair it.
+- **C: restrict the contract to reachable loop entries** (the review's second suggestion). Not typechecked: it is an inductive predicate over the loop's own steps (`FwdReach c sid k mat`, built from the entry and from `fwdAfter`'s branches), and `FwdLoopOk` would quantify over it. It removes none of the nine lemmas (the exits and the jumps at a quit byte need the same facts from `Rep` at `k`), adds a second preservation proof (that of `FwdReach`, over every branch, jump and table-walk exit) beside the `FwdInv` one the loop still needs for `Rep`, and `loopTrace` would need a decidable `FwdReach`. Not preferred.
+- **D: the dead ID has `Rep` whatever the byte** (`rep`'s guard `sid = dfa.deadId ∨ …`), keeping `rep_post_dead`'s text. Not typechecked. It covers one cell of five (the match and start exits remain) and needs `Rep` for the dead state at `k + 1` from `Rep` at `k` (no `hq1`), from the dead state at `k` (the dead→dead step) and at the entry; a `FwdPost`-valued field (A) needs none of the dead→dead steps. Not preferred.
+
+**Note (found while reading `jump_none`; settled by A, a latent gap otherwise).** `jump_none` takes `hp0 : input.start ≤ p0`, with `p0 = k` (the prefilter is called from `k`). The printed `FwdMid` gives `Rep` at `k + 1`, whose `pos_range` is `input.start ≤ k + 1`, so at `k + 1 = input.start` the start-tagged exit has no `input.start ≤ k` (no real loop is there: a transition at `k < input.start` is never made). Under A `step_start_none` takes `input.start ≤ k` from `FwdInv` at `k` (`Rep.pos_range`), and `FwdMid.exits` carries the claim.
+
+**Until Q-71 is answered** P20.17m, P20.17n and P20.17o wait (their `IH` and their entry proof read the definitions), and with them P20.18. The cache-only lemma of PR-57's note (`FwdOut` from `Cache.Ok` and `StartTagged` alone, for every unanchored input, whatever `FwdInv` says) does not read `FwdInv` or `FwdMid` and can be proved meanwhile. Found by the user's review; `FwdMid`, the reachable exits and the `IH` argument by session 424.
+
+### PR-59 `step_start_none` and `step_start_jump` (P20.17n3, P20.17n4) are false for a forged start tag (2026-11-30, session 431, status: accepted, A-57)
+
+**What is false.** `step_start_none` and `step_start_jump` as PLAN.md P20.17n3 and P20.17n4 first printed them: their hypotheses on `j` are
+`hnext : NextRes dfa c (dfa.getCachedState c sid) input.haystack[k]! j` and `hj : j.isStart = true`, and the conclusion (`FwdPost none`, and
+`Rep` at the candidate) needs the state of `j` to be an unanchored start state.
+
+**Why.** `NextRes` gives `Cache.IdOk dfa c j`, the quit and unknown flags and `getCachedState c j = succState … S (.u8 b')`. `Cache.IdOk` does
+not read the start bit, and `LazyStateID.toStart` keeps `asUsizeUntagged`, `isUnknown`, `isDead` and `isQuit` (and the match bit), so
+`j0.toStart` of a real ID `j0` of a non-start state meets `NextRes` and `hj`. `UStart (getCachedState c j)` would come from
+`Cache.StartTagged … UStart` only for an ID the cache holds (`Cache.Held`), which `NextRes` does not give.
+
+**Evidence.** `.lake/p20/P20.17n3/finding.txt` (the worker's argument) and the coordinator's `.lake/p20/coord/ForgedStart.lean` and
+`ForgedStart.out`: the pattern `ab` on `ab`, a byte-set prefilter `{a}` (it meets `PrefilterSkips`), specialised start states, `k = 1`,
+`anch = false`, `mat = none`, `sid` the state after `a`, `j` the real transition on `b` with the start bit set: `invOkB` (`FwdInv` at 1) true,
+`nextResB` true, no quit byte, `skipsOkB` true, the prefilter finds nothing from 1, `postB none` false (`ab` matches `[0, 2)`), and `uStartB`
+of the state of `j` false.
+
+**Why the port is not at fault.** `nextState` returns an ID the cache holds (`Cache.Held`), and with `Cache.StartTagged … UStart` a start-tagged
+held ID names a `UStart` state; the loop never forges a tag. `regex-spec`'s checks visit only the walk's real IDs, so they cannot see it.
+
+**The fix (accepted, A-57).** Both statements take `(hU : dfa.UStart (dfa.getCachedState c j))` immediately after `(hj : j.isStart = true)`.
+The caller P20.17n5 has it from `FwdMid.held` and `FwdMid.tags` through `held_ustart` (`Hybrid/Search.lean`, session 428). The alternative
+`hheld : Cache.Held dfa c j` (with `held_ustart` restated in `Dfa.lean`) was offered and not chosen.
+
+### PR-60 `TwoWayAgrees` (P20.19) is false as printed, and the review's repair is false too unless the haystack is bounded (2026-12-01, session 437, status: accepted, A-58, option A)
+
+**What is false.** `Meta.TwoWayAgrees` as PLAN.md P20.19 prints it quantifies over every `Memchr.memmem.Finder` record, so over the record `⟨"a", .empty⟩`:
+searching `"b"` on `[0, 1)` gives `some 0` and `findNaive` gives `none`. Its negation is provable, so `Regex.searchHalfWith_spec`, `Regex.isMatchWith_spec` (P20.19) and
+`RegexMatcher.findCandidateLineWindow_spec`, `RegexMatcher.shortestMatchAt_spec` (P20.20), the four theorems that take `htw : TwoWayAgrees`, hold of anything. This is the user's
+review finding (PLAN.md "Phase 20 review findings (2026-11-30)", "P20.19: the proposed TwoWayAgrees premise is false"). **A second fact, not in the review:** the repair the review
+suggests first (quantify over needles, `(Finder.new needle).find h start stop = findNaive h needle start stop`, with or without `0 < needle.size`) is **also false**, when `h` is any
+`ByteArray`.
+
+**Why.** (1) The first: `Finder` has two fields, `needle` and `kind`, and `find` reads `kind`; nothing ties them. (2) The second: `Memchr.memchr`'s Lean body (the definition the kernel and
+`LeangrepProofs` see; the C shim is only its implementation) is `Memchr.findByte`, which clamps `stop` to `hay.size` and then reads `stop.toUSize`. For an array of `USize.size + 1`
+bytes that is `1`: the search covers `[0, 1)` and nothing else. `Finder.find` calls `memchr` for a one-byte needle (`.oneByte`), and the packed-pair prefilter of Two-Way
+(`Prefilter.find`) calls it for every candidate. The `-- unreachable: a ByteArray's size fits in a USize` of `findByte` is reachable in the logic: `ByteArray.mk ⟨List.replicate USize.size 98 ++ [97]⟩`
+exists. Phase 13's own memchr theorems say so (`LeangrepProofs/Memchr.lean` header: `hay.size < USize.size` "is true of every array at run time and not provable in Lean"); `TwoWayAgrees`
+and the local `hTW` of `Choice.find_exact` (P13.26) quantify over every `h` and carry no such bound. `find_exact` has `hsz : hay.size < USize.size` for the haystack it searches, so the bound
+is available where `hTW` is used.
+
+**Evidence** (all run with `lake env lean` from the worktree root, or natively where the file says so; `.lake/p20/R20/`):
+- `TwoWayFalse.lean`, `TwoWayFalse.out`, `TwoWayFalse.exit`: the review's block, `(some 0, none)`, exit 0.
+- `NotTwoWayOld.lean`, `.out`, `.exit`: P20.19's and P20.20's blocks as printed now, and `not_TwoWayAgrees_old : ¬ TwoWayAgrees` on the printed definition, exit 0, axioms `[propext, Classical.choice, Quot.sound]`.
+- `Oversized.lean`, `.out`, `.exit`: `not_unbounded : ¬ ∀ (needle h : ByteArray) (start stop : Nat), 0 < needle.size → (Finder.new needle).find h start stop = findNaive h needle start stop`,
+  proved with no `sorry`, axioms `[propext, Classical.choice, Quot.sound]` (`h` is `USize.size` bytes of `98` and one `97`, needle `[97]`: `Finder.new` gives `.oneByte`, `memchr` gives `none`, `findNaive` gives `some USize.size`).
+  The same reading says the finders `Choice.new` makes for `.memmem` (two or more bytes) disagree with `findNaive` on oversized arrays whenever they have a prefilter; not proved. If so, the unbounded local `hTW` of P13.25 to P13.27 is, in the model,
+  a false hypothesis for those finders: the three theorems stay true, but `htw` turned into that `hTW` would be vacuous again.
+- `TwoWayNew.lean`, `.out`, `.exit` (native: `build.sh`; the interpreter has no `memchr`): the constructor's finders agree with `findNaive`. The review's needle and haystack: `Finder.new "a"` gives `none`, `findNaive` `none`; the empty needle: `some 0` and `some 0`;
+  every needle of 0 to 5 bytes and every haystack of 0 to 8 bytes over `{a, b}`, every `start` and `stop` in `[0, 11)`: 3,833,522 comparisons with a nonempty needle, 0 mismatches, and 61,831 with the empty needle, 0 mismatches.
+- The tested form already exists twice. `Tests/Memchr.lean`, `generated` (suite `memchr`: `memchr: 193550 passed, 0 failed, 0 skipped`, `memchr.out`): for each of 10,000 generated inputs, `checkEq "find …" (memmem.find hay needle start stop) (findNaive hay needle start stop)`
+  (`memmem.find` is `(Finder.new needle).find`) and three `checkEq "finder from …"` with `Finder.new needle`: 40,000 comparisons by the code (the suite prints no count for them; empty needles and ranges up to two past the end are among them; haystacks are at most 3,000 bytes).
+  And `Tests/AutomataPrefilter.lean`, check `automata-prefilter/contracts/memmem/two-way`: `Finder.find` against `findNaive` for the finders `Choice.new` builds, every `start` and `stop`: 94,648 comparisons, 0 mismatches (`automata-prefilter.out`, line 21; floor 10,000).
+- `PrefilterBdd.lean`, `.out`, `.exit`: the whole of `LeangrepProofs/RegexAutomata/Util/Prefilter.lean`, copied, with the edits of option A below, and the new statements of P20.19 proved on it: exit 0, no `sorry`, every axiom guard of the module passes. It holds `TwoWayAgrees`, `TwoWayAgrees.hTW`,
+  `Choice.find_start_ge` (two lines: `(Choice.find_exact …).1 h`, then the first conjunct of `OccursIn`) and the two call sites as `example`s (`Choice.find_start_ge … (htw.hTW kind needles c hc)`, `Choice.find_sound_skip … (htw.hTW kind needles c hc)`); option B's text with the same lemma proved.
+  `DeriveTWUnbounded.lean` is the same lemma for the unbounded forms (A′ below, B without the bound): exit 0.
+- `StmtsR20.lean`, `.out`, `.exit`: both blocks as PLAN.md would print them after PR-60 and PR-61, typechecked with `sorry` (exit 0, 8 `declaration uses 'sorry'` warnings: 5 theorems and `find_start_ge` of the old blocks, the new `TwoWayAgrees.hTW` and `RegexMatcher.CacheOf.bridge`);
+  `StmtsOld.lean`, `.out` is the same for the blocks as they are now (exit 0, 6 warnings).
+
+**Why the port is not at fault.** No haystack of `USize.size` bytes exists at run time (Phase 13's `hsz`, the third tested hypothesis of the phase's introduction); the constructor's finders agree with `findNaive` on every case run (above). The statement was one the port cannot meet, not a bug.
+
+**Options** (the first is recommended). The `hTW` that `Choice.find_exact`, `Choice.find_sound_skip` and `Choice.find_start_ge` take is local (`∀ finder, c = .memmem finder → …`); every option below gives it from `htw` by `TwoWayAgrees.hTW` (proved in `PrefilterBdd.lean`: `Choice.new_eq_memmem` gives `finder = Finder.new needles[0]!` and `0 < needles[0]!.size`, and `(Finder.new n).needle = n` is `rfl`).
+
+- **A (recommended): quantify over needles, with `0 < needle.size` and `h.size < USize.size`; the local `hTW` of the three Phase 13 theorems gets the same bound.**
+  ```lean
+  /-- Memchr's Two-Way search agrees with the naive one on every finder `Finder.new` builds, on every haystack a `USize` can index:
+  tested, not proved (PLAN.md Phase 13, `hTW`; PR-60). -/
+  def TwoWayAgrees : Prop :=
+    ∀ (needle h : ByteArray) (start stop : Nat), 0 < needle.size → h.size < USize.size →
+      (Memchr.memmem.Finder.new needle).find h start stop = Memchr.memmem.findNaive h needle start stop
+  /-- `TwoWayAgrees` gives the local `hTW` of `Choice.find_exact` and `Choice.find_start_ge`, for a choice `Choice.new` built (PR-60). -/
+  theorem TwoWayAgrees.hTW (htw : TwoWayAgrees) (kind : MatchKind) (needles : Array ByteArray)
+      (c : Util.Prefilter.Choice) (hc : Util.Prefilter.Choice.new kind needles = some c) :
+      ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat),
+        h.size < USize.size → finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop := by sorry
+  ```
+  (P20.19's first block, directly after `TwoWayAgrees` and before `Regex.CacheOf`; the proof is five lines, `PrefilterBdd.lean`.) `0 < needle.size` because that is all `Choice.new_eq_memmem` gives and all Two-Way is asked for; the empty needle also agrees (`some start` on both sides: `TwoWayNew.out`, and by reading `Finder.find` and `findNaive`)
+  but is not needed, and a smaller premise is a stronger theorem. Without the positivity the premise is also true, and `DeriveTWUnbounded.lean` (`OptA'`) shows the derivation; the choice is only what the tested hypothesis names. The three Phase 13 statements change by the bound (their proofs by one token each):
+  ```lean
+  -- Choice.find_memmem_exact (P13.25): hTW and a new last binder
+      (hTW : ∀ (h : ByteArray) (start stop : Nat), h.size < USize.size →
+        finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop)
+      (hay : ByteArray) (span sp : Span) (hsz : hay.size < USize.size) :
+  -- (its proof: `rw [hTW _ _ _ hsz, hneedle, Option.map_eq_some_iff]`)
+  -- Choice.find_exact (P13.26) and Choice.find_sound_skip (P13.27): hTW
+      (hTW : ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat),
+        h.size < USize.size → finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop)
+  -- (find_exact's memmem case: `(hTW finder rfl) hay span sp hsz`; find_sound_skip's proof unchanged)
+  ```
+  and `Choice.find_start_ge` (P20.19, new) is printed with the same bounded `hTW`. Nothing else reads these three theorems: `grep` finds them only in `Prefilter.lean`, a comment in `Hybrid/Dfa.lean` and the test docstrings. A weaker hypothesis, so a stronger theorem: an unbounded `hTW` still gives the bounded one.
+- **A′: the same premise and lemma, no change to Phase 13.** P20.19 adds bounded copies of the three theorems (`Choice.find_memmem_exact_bdd`, `Choice.find_exact_bdd`, `Choice.find_sound_skip_bdd`, about 70 lines, the proofs those of P13.25 to P13.27 with `hTW _ _ _ hsz`) and uses them. Closed tasks keep their printed text; the module has two forms of each theorem. Not typechecked as copies (the retrofit is, `PrefilterBdd.lean`).
+- **B: keep a `Finder`, and require that it came from the constructor** (the review's alternative).
+  ```lean
+  def TwoWayAgrees : Prop :=
+    ∀ (finder : Memchr.memmem.Finder), finder = Memchr.memmem.Finder.new finder.needle → 0 < finder.needle.size →
+      ∀ (h : ByteArray) (start stop : Nat), h.size < USize.size →
+        finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop
+  ```
+  Equivalent to A (take `finder := Finder.new needle`, and conversely `needle := finder.needle`); `TwoWayAgrees.hTW` is proved (`PrefilterBdd.lean`, `OptB`) with `rw [hf]; rfl` for the constructor equation. It needs the same retrofit or A′. One more line to read, and the tested form (`Tests/Memchr.lean`) is the needle form: not preferred.
+- **C: the review's first repair as written (no bound on `h`).** Not an option: `Oversized.lean` refutes it.
+
+**What changes** (if A). PLAN.md P20.19: the printed `TwoWayAgrees` (above), the lemma `TwoWayAgrees.hTW` (new, printed with `sorry`), `Choice.find_start_ge`'s `hTW` (bounded); "How": `Pre.fromPrefixes` ("with `htw.hTW kind needles c hc` as its `hTW`"), the `hmono` bullet ("`htw : TwoWayAgrees` gives its `hTW` by `TwoWayAgrees.hTW`"); "Run first" also names the two tested checks (`automata-prefilter/contracts/memmem/two-way` and suite `memchr`); "Done when": the lemma compiles with its axiom guard; a line saying the three Phase 13 theorems are edited (the bound) and their guards still hold.
+`LeangrepProofs/RegexAutomata/Util/Prefilter.lean`: the three statements above (P20.19's session does it; `PrefilterBdd.lean` is the typechecked result). P20.20: no printed change from this proposal (its four statements keep `htw : Meta.TwoWayAgrees` and feed it to P20.19's). The introduction's list of tested hypotheses: "`TwoWayAgrees` (Phase 13's `hTW`: on the finders `Finder.new` builds, for haystacks of fewer than `USize.size` bytes)". `Tests/`: no change needed;
+P20.19 may add a named, floored check for the premise in suite `memchr` (a tally of the `find` and `finder from` comparisons of `generated` with a nonempty needle, `memchr/TwoWayAgrees`, floor about 95% of its count) so a loop that stops running cannot pass silently; the existing `automata-prefilter/contracts/memmem/two-way` is the constructed-finder run the review asks for.
+
+**Until Q-72 is answered** P20.19 and P20.20 wait (they print `TwoWayAgrees`); everything before them is unaffected. Found by the user's review (the false record); the oversized-haystack fact and the repair by session 437.
+
+### PR-61 The candidate offset has no bounds, and the matcher's cache history has no size premise (P20.20) (2026-12-01, session 437, status: accepted, A-58, option A)
+
+**What is too weak.** Two statements of P20.20, both from the user's review ("P20.20: two gaps in the matcher statements").
+(1) The `.candidate i` branch of `RegexMatcher.findCandidateLineWindow_spec` says only `∀ s e, WindowMatch hir hay pos s e → s < i → ∀ j, s ≤ j → j < i → hay[j]! ≠ b`. A matcher that always answers `.candidate 0` meets it for every window with `pos > 0` (`s < 0` is never true), whether or not the window has a match.
+`Searcher/Core.lean`'s `findByLineFast` uses the offset to locate a line (`Lines.locate buf lineTerm (Match.zero i)`), confirms it, and continues from `line.end`: an offset before the window makes it re-read earlier lines and, when `line.end ≤ pos`, stop advancing.
+(2) `RegexMatcher.CacheOf`'s five search constructors admit an earlier call on any haystack. The `Regex.CacheOf` constructors of P20.19 that the bridge needs ("The caches", P20.20's "How") take `hsz : input.haystack.size < USize.size` and `hno : input.anchored = .no` of each earlier search, so the bridge cannot be proved: the bound on today's call says nothing of yesterday's.
+
+**Why.** (1) The branch is an implication about matches that start before `i`; nothing says where `i` is. (2) Each matcher constructor runs one meta search on a cache, as in the table; `Regex.CacheOf` has a constructor for each, with the size premise.
+
+| `RegexMatcher.CacheOf` constructor | what `Matcher` runs (`Leangrep/GrepRegex/Matcher.lean`) | `Regex.CacheOf` constructor | input | cache |
+|---|---|---|---|---|
+| `findAt` | `m.regex.searchWith (input hay pos)` | `search` | `(Input.new hay).setRange pos` | main |
+| `shortestMatchAt` | `m.regex.searchHalfWith (input hay pos)` | `searchHalf` | the same | main |
+| `capturesAt` | `m.regex.searchCapturesWith (input hay pos) caps.caps`, which is `searchSlotsWith` on `(caps.caps.setPattern none).slots` | `searchSlots` | the same | main |
+| `findWindow` | `m.regex.searchWith (window hay start)` | `search` | `{ (Input.new hay).setRange start with haystackStart := start }` | main |
+| `findCandidateLineWindow` | with a fast line regex `re`: `re.searchHalfWith (window hay start)` on `fastLine.getD re.createCache`; without: `m.regex.searchHalfWith (window hay start)` | `searchHalf` | the window | fast (the main cache is left alone) / main |
+
+Every input has `anchored = .no` (`Input.new`; `setRange`, `window` keep it), so `hno` is free; the haystack is `hay`, so `hsz` of the earlier call is `hay.size < USize.size` and nothing more. A span the panic branch of `Input.setSpan` rejects (`pos > hay.size + 1`) gives `default`, whose haystack is empty and whose `anchored` is `.no`
+(`Imp.lean`, `Imp.out`: `(default : Input).anchored == .no` is `true`, its haystack size `0`, and `(Input.new "abc".toUTF8).setRange 9 = default` is `rfl`; the output also holds the panic message the interpreter prints), so the constructors need no `pos ≤ hay.size`. The fast cache is `some` whenever the matcher has a fast regex (`create` makes it; no constructor drops it), so `getD` never makes a new one under `CacheOf`.
+
+**Evidence** (`.lake/p20/R20/`):
+- `Candidate.lean` (native: `build.sh`), `Candidate.out`, `Candidate.exit`: `matcherTests`' corpus (the same seeds and generators), every window start `pos`, the real `findCandidateLineWindow`: 38,093 windows, 16,656 `none`, 20,473 `.confirmed`, 964 `.candidate`, 0 errors;
+  every `.candidate i` and every `.confirmed i` has `pos ≤ i ≤ hay.size` (0 violations; 864 of the candidates have `pos > 0`, 108 have `i = hay.size`, none has `i = pos`). The negative control: at the 35,396 windows with `pos > 0`, the printed oracle's candidate condition accepts the answer `.candidate 0` (35,396 times) and `pos ≤ i ∧ i ≤ hay.size` rejects it (35,396 times).
+- `BridgeR20.lean`, `.out`, `.exit`: option A's blocks (below), and `RegexMatcher.CacheOf.bridge` **proved** by induction on the history (the main cache's `Regex.CacheOf`, and the fast one's, with successive calls on different haystacks: each constructor's own `hsz`), with the helper lemmas `inputNew_ok` and `window_ok`: exit 0, no `sorry` in them, axioms `[propext]` and `[propext, Classical.choice, Quot.sound]`. The only warnings are the statements' `sorry`.
+- `StmtsR20.lean`, `.out`, `.exit`: both blocks as they would be printed, typechecked with `sorry`: exit 0 (see PR-60).
+
+**Why the port is not at fault.** (1) The candidate is the end of a half match of the fast regex on the window (`candidateLine`), whose span is `[start, hay.size]`; a half match's end is inside its span (`Candidate.out`). The consumer needs exactly what the statement now says. (2) The searcher's haystacks are buffers in memory.
+`USize.size` is the same bound `hsz` already is (introduction's third tested hypothesis), now on each haystack of a history; the matcher never searches one of `USize.size` bytes.
+
+**Options.**
+(1) **A (recommended): the review's text.**
+```lean
+    | .ok (some (.candidate i)) => pos ≤ i ∧ i ≤ hay.size ∧
+        ∀ s e, WindowMatch hir hay pos s e → s < i → ∀ j, s ≤ j → j < i → hay[j]! ≠ b
+```
+The two new conjuncts are provable from P20.19's `HalfSpec` on the half search that gave `i`: its `some hm` case has `InputMatch … hm.offset`, which gives `input.start ≤ s`, `hm.offset ≤ input.end` (here `pos` and `hay.size`), and `Matches.le` gives `s ≤ hm.offset`. They hold with or without a fast regex (the main regex's `.confirmed` branch already has them through `WindowMatch`). There is no other option worth printing: `pos < i` is not what the code promises (an empty match at `pos`).
+`matcherTests` (not edited here): the oracle's `.candidate` line becomes `| .ok (some (.candidate i)) => pos ≤ i && i ≤ hay.size && ms.all fun (s, _) => …` (the bound outside `ms.all`, so a window with no match is checked too), moved into a small function `candidateOk hay pos i ms` of its own, and a control tally
+`findCandidateLineWindow_spec/control` that requires `!candidateOk hay pos 0 ms` at every window with `pos > 0` (35,396 cases; floor 33,600); `findCandidateLineWindow_spec`'s floor stays.
+(2) **A (recommended): each constructor takes `(hsz : hay.size < USize.size)`, and the bridge is printed.**
+```lean
+  inductive RegexMatcher.CacheOf (m : RegexMatcher) : RegexCache → Prop
+    | create : RegexMatcher.CacheOf m (Matcher.newCache m)
+    | findAt (hay : ByteArray) (pos : Nat) (hsz : hay.size < USize.size) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
+        RegexMatcher.CacheOf m (Matcher.findAt m hay pos c).1
+    | shortestMatchAt (hay : ByteArray) (pos : Nat) (hsz : hay.size < USize.size) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
+        RegexMatcher.CacheOf m (Matcher.shortestMatchAt m hay pos c).1
+    | capturesAt (hay : ByteArray) (pos : Nat) (hsz : hay.size < USize.size) (caps : RegexCaptures) (c : RegexCache)
+        (h : RegexMatcher.CacheOf m c) : RegexMatcher.CacheOf m (Matcher.capturesAt m hay pos caps c).1
+    | findWindow (hay : ByteArray) (start : Nat) (hsz : hay.size < USize.size) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
+        RegexMatcher.CacheOf m (Matcher.findWindow m hay start c).1
+    | findCandidateLineWindow (hay : ByteArray) (start : Nat) (hsz : hay.size < USize.size) (c : RegexCache)
+        (h : RegexMatcher.CacheOf m c) :
+        RegexMatcher.CacheOf m (Matcher.findCandidateLineWindow m hay start c).1
+  /-- The history of a matcher's cache is a history of each regex's cache (PR-61): the main regex's, and the fast line regex's when
+  the matcher has one. -/
+  theorem RegexMatcher.CacheOf.bridge (m : RegexMatcher) (c : RegexCache) (h : m.CacheOf c) :
+      Meta.Regex.CacheOf m.regex c.regex ∧
+      ∀ re, m.fastLineRegex = some re → ∃ fc, c.fastLine = some fc ∧ Meta.Regex.CacheOf re fc := by sorry
+```
+(`Regex.CacheOf`'s constructors keep their printed text; the bridge's proof is `BridgeR20.lean`, about 40 lines: `create` is `Regex.CacheOf.create`; the four main-cache constructors are `search`, `searchHalf`, `searchSlots`, `search` with `inputNew_ok` and `window_ok`; the fast-line case splits on `m.fastLineRegex`.)
+(2) **B: prove that a search on an oversized input keeps `Regex.CacheOf` anyway.** Not plausible from the code. The PikeVM's `Wf` is kept by `searchImp_inv_inp` only with `hmono` (the prefilter's candidate is not before the span's start), which is the induction measure of `searchLoop_wf_inp` (`input.end + 1 - pos`), and `hmono` for the prefilter `Core` builds is `Choice.find_start_ge`, which needs `hsz`; and for an oversized array `memchr` wraps (`Oversized.lean`), so `hmono` is plausibly false in the model, not only unproved.
+(The lazy DFA's invariant needs no size bound: `DFA.trySearchFwd_spec`'s second conjunct.) So B would reopen P20.16, which is closed, and would still need a measure that does not exist. Not preferred.
+Note, not a finding: `Matcher.findCandidateLine` (the whole-haystack version) is a sixth searching method with no `CacheOf` constructor. Nothing under `Leangrep/` calls it on a `RegexMatcher` (the searcher uses `findCandidateLineWindow`; the tests call it), so the history is closed over the calls the port makes; if a caller is added, its constructor is `findCandidateLine (hay) (hsz) (c) (h)`, with `Matcher.candidateLine m (Input.new hay) c` as its one search.
+
+**What changes** (if A and A). PLAN.md P20.20: the five constructors and the `.candidate` branch as above, `RegexMatcher.CacheOf.bridge` printed after the inductive; "How", "The caches": "`RegexMatcher.CacheOf.bridge` (statement above, proved by induction on the history; each constructor's `hsz` gives the `Regex.CacheOf` constructor's; the fast cache is `some` whenever the matcher has a fast regex)"; "How", `findCandidateLineWindow_spec`: the sentence that `pos ≤ i ∧ i ≤ hay.size` comes from P20.19's `HalfSpec` on the half search (`InputMatch`'s bounds and `Matches.le`); "Run first" and "Done when" unchanged except that the theorems and the bridge compile.
+The introduction's list of tested hypotheses: "the haystack bound `hay.size < USize.size` (Phase 13's `hsz`), of each haystack in a cache's history as well as of the one searched". `Tests/RegexSpec.lean`: the `matcherTests` oracle as in (1). No port file changes. Another statement of P20.20 changes with PR-60 only through P20.19.
+
+**Until Q-73 is answered** P20.20 waits (it prints both). Found by the user's review; the table, the proved bridge and the checks by session 437.
+
+### PR-62 Where the port still loses to rg, by unit cost, and what would close it: a profile of every cost class, three prototypes, eleven candidates (2026-12-01, session 453, status: accepted for planning, A-59: items 1 and 2 planned as PLAN.md P21.1 to P21.3, A-61; items 3 to 6, 8 and 9 are briefs of Phase 21; Q-77 answered, A-60; Q-76 open)
+
+Asked by the user: "profile and evaluate the execution of leangrep. The goal is to find ways to optimize the code to at least ripgrep's
+performance, if not better for a single thread at least. If possible, take advantage of the proven theorems". A measurement session, as
+session 220 was for PR-20: **no file under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `scripts/` or `c/` changed**, the prototypes are scratch
+programs linked against this tree's objects, and nothing is planned. Binary `e0f1032e37dbbbb7` (HEAD `5944221`), rg 15.2.0, the corpus of
+every Phase 18 table. Evidence: `/home/semar/.cache/leangrep-baselines/session453-profile/` (the two bench outputs, `pstat.txt`, the
+profiles, the allocation samples, `floor/Floor.lean`, `swar/Swar.lean`, `hello/`, `table.md`). PROGRESS.md "Session 453" has the table.
+**The numbers are survey quality**: five runs a case at a 1-minute load of 1.5 to 2.3, not a gate schedule; instruction counts
+(`perf stat`, user space, three runs) are the stable column. PR-21 to PR-28 and NP-1 to NP-7 are cited, not derived again.
+
+**Where it stands.** 3.17 times rg on the geometric mean of the 54 cases (medians of five; 2.93 on the first 47), as session 255 left it
+(3.13 and 2.90): Phases 19 and 20 moved nothing but `one_unicode_boundary` (645 to 560 ms; P20.15's half search on the PikeVM is the likely reason, not checked). No case is
+at rg. In instructions the port runs 1.3 to 12.4 times rg's.
+
+**The gap by unit cost.** Each case's `leangrep - rg` splits into six costs. Unit costs are (time - start-up) ÷ count on `one.txt`
+(15,593,146 bytes, 797,435 lines) unless a row says otherwise.
+
+| Cost | leangrep | rg | Cases it decides | What it is |
+|---|---:|---:|---|---|
+| Start-up, every run | 4 ms, 19.4 M instructions (`--version`) | 1 ms, 1.0 M | all 57; half the gap of the cases under 20 ms | 16.5 M instructions are module initialisers, before `main` (a Lean program that prints one line is 2.8 M; the same program with `import Leangrep` is 19.3 M) |
+| A matching line, counted (`-c ''`, `-c .`, `-c e`) | 560 ns, 6,650 instructions, 36.2 allocations | 33 ns, 540 instructions | `one_every_line` 14x, `one_count_dense`, `one_count_invert_dense`, `ctl_short_lines` | allocation: the searcher's round 14.2 a line, the lazy DFA's search 10, the sink 3.9, `Lines.locate` 2, the matcher's wrappers 6 |
+| A line printed (`-n -v`) | 540 to 560 ns, 25.8 allocations | 69 to 75 ns | `one_invert`, `out_invert_*`, `json_invert_*` (2.2x in instructions) | `StandardSink.matched` 12 allocations a line, the invert loop 5 |
+| A match iterated (`--count-matches e`, `-c -o`, `-o -r`, `-U -c`) | 470 ns (a literal byte), 1.9 µs (`[A-Z]\w+`), 380 ns (`-U`) | 31 ns, 177 ns, 38 ns | `one_count_matches_dense` 12x, `one_only_matching_dense` 10x, `one_dense_captures`, `ml_dense_*` | 24 allocations a match on the prefilter path, its line's share included (`Input.new` 2.6, `tryFindIterAt` and its closure 6, two `Option`s, two `Match`es); on the lazy DFA `fwdAfter` makes a `some` for every byte read in a match state (PR-22 item 2) |
+| A line counted for `-n` | 267 ps a byte: 4.2 ms the file, 7.7 ms in a tree search | under 0.1 ns a byte | every `-n` case: 20% of `tree_literal`, 29% of `one_alternate`, 24% of `one_surrounding_words`, 19% of `one_dense` | `Lines.countFrom` is one compare and one branch a byte |
+| A file searched in a tree | 32 µs (`tree_literal - tree_files`, 746 files) | 7 µs | the 11 `tree_*` search cases, 2.5 to 3.7x | the line count above (7.7 ms of the 24); 9,300 system calls where rg makes 5,700 (2,516 `stat`, 939 `fstat`, 778 `fcntl`, 2,848 `read`); allocation |
+| A byte scanned | lazy DFA 1.65 ns; `memmem` at rg's speed (`one_literal`: 15 M instructions over start-up, rg 7.5 M, both under 3 ms); Rabin-Karp skip scan 0.6 ns | lazy DFA about the same (`\p{Greek}`: both 26 to 30 ms a file); Teddy 0.1 to 0.2 ns | `one_literal_casei` 18 vs 5 ms, `one_alternate` 20 vs 4, `one_alternate_casei` 41 vs 7, `tree_alternates*`, `one_needles_*` 50 to 62 vs 8 to 10 | where the port has rg's algorithm it has rg's speed; where rg has a vector searcher the port has a scalar one (NP-2) |
+| A regex compiled | `start_unicode` 36 ms | 8 ms | `start_unicode*`, and 28 ms of `one_no_literal`'s 50 ms gap and of `tree_no_literal`'s | PR-26; the allocator and reference counts are about 40% of its samples |
+
+Not in the table because nothing new was found: the PikeVM where rg has the one-pass DFA and the backtracker (`one_unicode_boundary`
+560 vs 145 ms, NP-1), Aho-Corasick's contiguous NFA (`one_words_10k` 193 vs 52, NP-4, PR-27), the walker (`tree_files` 17 vs 9 ms, of
+which 3 are start-up).
+
+**Three prototypes** (scratch; counts checked against rg). **In-process times**: they leave out start-up and reading the file, which
+are about 10 ms of a whole run here (`one_miss`, a run that only reads and skips, is 10 ms; rg's is 5).
+
+1. **A matching line can cost about what it costs rg, for a regex on the lazy DFA with no prefilter** (`floor/Floor.lean`, `run2.txt`,
+   `run3.txt`; `one.txt`, best of three). The matcher's entry alone, as `findByLineFast` calls it (`findCandidateLineWindow`, then one
+   `memchr`), is 219 to 233 ns a line for `''` (175 to 186 ms) and 217 to 236 for `.` (145 to 157 ms). The same loop on **the lazy DFA's
+   tables read without a write** (`fastGo`: start state from `cache.starts`, transitions from `cache.trans` and `classes`, the answer a
+   `Nat`: 0 "not decided here", 1 no match, `n + 2` a match ending at `n`; the port's search runs only on 0) is **24 to 26 ns a line for
+   `''` (19.9 to 20.9 ms) and 30 to 32 for `.` (20.4 to 21.7 ms)**, with 1 and 34 of 797,435 and 665,967 searches left to the port's path
+   (the transitions not yet in the cache).
+   - **Checked, not only counted** (row 8 of `run3.txt`): every call made twice, the read-only answer against the offset the port
+     returns. `''`: 797,434 calls decided, 0 differ; `.`: 665,933, 0; `[A-Z]\w+`: 184,331, 0; `\p{Greek}`: 2,594, 0.
+   - **What it is not.** The loop has no `Lines.locate` (one `memchr` for the line's end), no sink, no line number, no binary check, and
+     it does not update `Cache.bytesSearched` or `progress` (a real one must: the give-up heuristic reads them). Against rg's whole run
+     of `-c ''` (28 to 31 ms) it stands at about 20 + 10 = 30 ms before any of that is added: **a floor near parity, not a result**.
+   - **Where it does not apply.** It covers a `Core` with a lazy DFA and no prefilter: of the bench, the line searches of
+     `one_every_line`, `ctl_short_lines` and `one_only_matching_dense`. A `Pre` strategy (`e`, `fn`, a literal) and a `Core` with a
+     prefilter never reach it. For `[A-Z]\w+` it gives 390 to 182 ns a line; for `\p{Greek}` it is slower than the port (15.5 against
+     9.1 µs a line) because its byte loop is on `Nat` with checked reads: a real one keeps `scanFwdFast` for the bytes.
+   - **The floors beside it**: a line located by `Memchr.memchr` alone 9 ns (7.6 to 7.8 ms the file, the `Option` included); `-c e` by
+     two `memchr`s a matching line 4.3 ms, 22 ns a line (the port's matcher entry for `e`: 90 to 97 ns with one `memchr`, 120 to 128
+     with `Lines.locate`; the whole path 420); a byte loop that counts the lines holding `e` and allocates nothing 8.0 to 9.5 ms.
+2. **Eight bytes a step, in Lean** (`swar/Swar.lean`, `run.txt`, `run2.txt`; the word composed from eight `uget`s, which clang loads as
+   one; the classic zero-byte test; a multiply to sum the lanes). The file's 797,435 terminators counted in 1.06 to 1.13 ms against
+   4.10 to 4.17 ms for `countFrom`'s loop. A C loop built `cc -O2` takes 1.52 ms, one libc `memchr` a line 3.97 ms. A branch-free byte
+   loop (`acc + (((b ^^^ t).toUSize - 1) >>> 63)`) gains nothing (292 ps a byte): clang does not vectorise either form. **The same step
+   scanning for any of two bytes (`q`, `Q`) runs at 81 ps a byte (1.28 ms the file) and for any of four (`U`, `L`, `B`, `S`) at 119 ps
+   (1.86 ms)**, against about 550 ps for the Rabin-Karp skip scan (`findSkipFrom`, 48% of `one_literal_casei`) and rg's 2 to 5 ms for
+   the whole of those searches. It finds candidates only: what verifying them costs (159,681 positions hold one of the four bytes)
+   was not measured.
+3. **Start-up is three constants** (`hello/`, `initalloc.txt`: allocations before `main`, sampled with gdb, by module initialiser):
+   `RegexSyntax.Unicode` 30.0% (`SimpleCaseFolder.new`, a constant, forces the `caseFoldingSimple` thunk: the case-folding table is decoded
+   on every run, `--version` included), `Ignore.Gitignore` 22.6% (`excludesFileRe` compiles a regex), `Dfa.Determinize` 12.4% (`alwaysMatch`
+   and `neverMatch` build two dense DFAs). In Rust the first and third are functions and the second a lazy static. `LeangrepProofs` names
+   none of them. **Not built: the gain is an estimate**, 1.5 to 2 ms of the 3 ms (two thirds of the initialisers' work by allocation
+   share, which is not their share of time). It would not reach a search under `-i`: `Hir.Translate.caseFoldChar` reads
+   `SimpleCaseFolder.new` whenever the flag is set, and only then (read in the code). "2.98 on the geometric mean with 2 ms off every
+   case" is arithmetic on the table, not a measurement.
+
+**The ten cases above 5 times rg, and what each needs** (items below; "measured" means a prototype ran that case's path):
+
+| Case | Its path | Items | Evidence |
+|---|---|---|---|
+| `one_every_line` (`-c ''`), `ctl_short_lines` (`-c .`) | `Core`, lazy DFA, no prefilter; a line counted | 3a, 4 | entry measured (219 to 26 ns); round and sink extrapolated from the floors |
+| `one_count_dense` (`-c e`), `one_count_invert_dense` (`-c -v e`) | `Pre` (a byte); a line counted, or the lines between | 3b, 4 | floors only (22 ns a line by two `memchr`s); nothing of the port's `Pre` path prototyped |
+| `one_invert`, `out_invert_8m` (`-n -v zzzzqqqq`) | no match: the invert loop and `StandardSink` | 4 (invert), 6 | counts only (25.8 allocations a line); no prototype |
+| `one_count_matches_dense` (`--count-matches e`) | `Pre`; every match iterated | 5 | counts only (24 allocations a match) |
+| `one_only_matching_dense` (`-c -o '[A-Z]\w+'`) | `Core` no prefilter; line search, then forward and reverse lazy DFA for each match | 3a, 5 | line entry measured (390 to 182 ns a line); the match search not |
+| `one_dense_captures` (`-o -r '$1' '(f)n\b'`) | `Core` with a prefilter; captures on the PikeVM | 5, NP-1 | none new |
+| `ml_dense_4m` (`-U -c 'x\n'`) | multi-line, `Pre` (`memmem`); every match | 5 | none new |
+
+So the claim the prototypes support is narrow: **an allocation-free loop in Lean runs a line at rg's order of cost** (9 to 32 ns
+against rg's 33), shown for one engine path; that the other nine cases get there is an extrapolation from the same cause (36, 26 and 24
+allocations a line or match), not a measurement.
+
+**Candidates, by what stands in their way.**
+
+*Within the rules as they are (pure Lean; Phase 18 rule 1, a theorem for each rewrite):*
+
+1. **Lazy start-up constants.** The three above as thunks or functions (and a look at the next ones: `Core.Flags.Doc.Help`,
+   `Core.Flags.Parser.new`, the default file types). About 1.5 to 2 ms on a case-sensitive run, an estimate (prototype 3's limits).
+   Every case under 30 ms is below the gate's floor (A-34), so the paired protocol cannot pass it on those: the gate needs a start-up
+   reading of its own (Q-78).
+2. **`Lines.countFrom` eight bytes a step.** Measured 4.17 to 1.06 ms a file; 5 to 6 ms of each `tree_*` search case (15%), 3 ms of each
+   `-n` case on `one.txt`. Its theorem is equality with `countFrom`; the word step needs a lemma by byte lanes, since `bv_decide` is closed
+   by lint (Phase 13 rule 8). That lemma is the cost. The alternative is ten lines of C (Q-75).
+3. **An entry into the matcher that allocates nothing.** (a) **The lazy DFA read without a write** for `searchHalf` (prototype 1): it
+   answers when every transition it meets is in the cache and hands over to the port's search otherwise; about 150 of
+   `one_every_line`'s 440 ms. This is PR-22 items 1, 2 and 4 in one definition, and it leaves `Core.searchHalf`'s body alone. Its proof
+   is Q-76. (b) **The same for `Pre` and for a `Core` with a prefilter**, which most patterns of the bench are: `Pre.search`,
+   `Choice.find` and their `Option`s and `Span`s cost 90 to 120 ns a line for `e` against a floor of 22. Not prototyped.
+4. **The searcher's round without the monad's cells** for the common shape (no context, no `-m`, not `--passthru`): the loop's state as
+   arguments of a recursion, the matcher called on its cache, the sink called once a line. With item 3a, an estimate for
+   `one_every_line` of 30 to 45 ms (the 30 is prototype 1's floor with start-up and the read; `locate`, the sink and the counters come on
+   top; rg 28 to 31). Without item 3 it is at most 440 to 290. A control-flow equality with `matchByLineFast` (rule 1: it may quantify
+   over instances), as P18.3b's was, which gained 7% for the outer loop alone: the gain is in doing the whole round, `findByLineFast`
+   and `callMatcher` included. PR-25's batched scan is the same destination through the `Matcher` `Api`; this item does not change the
+   `Api`.
+5. **The match iterator the same way** (`tryFindIterAt`, `findIterAtInContext`, the `Input` rebuilt for every match): 24 allocations a
+   match to few. Targets `one_count_matches_dense`, `one_only_matching_dense`, `one_dense_captures`, `ml_dense_*`. Not prototyped; the
+   per-match searches need the whole match, so item 3a's half search does not serve them (it serves their line search).
+6. **The printing sinks** (PR-21 items 3 and 4, accepted, A-42): `StandardSink.matched` at 12 allocations a line, the JSON sink at 2.2
+   times rg's instructions. Not prototyped here.
+7. **Regex compile** (PR-26), **the one-pass DFA and backtracker** (NP-1), **the contiguous NFA** (NP-4): unchanged by this session's
+   numbers. Each moves two to four cases.
+8. **A word-at-a-time scan for the first bytes of a small needle set** (prototype 2; PR-23 item 2 proposes a second byte in the scan).
+   Seven cases are 2.5 to 6 times rg on the Rabin-Karp skip scan where rg runs Teddy: `one_literal_casei`, `one_alternate`,
+   `one_alternate_casei`, `tree_alternates`, `tree_alternates_casei`, `one_needles_dense`, `one_needles_long`. **Whether they can reach rg
+   without SIMD is not shown either way.** The candidate scan alone is in rg's range in Lean (81 to 119 ps a byte for two to four
+   bytes); the verification of its candidates, needle sets of more first bytes (`-i` on four alternates has eight) and long needles
+   (`one_needles_long`, where `verify` is 31% and `checkGroup` 19%) are not measured. A probe that runs the whole search on those seven
+   patterns is the next step, before any question about rule 9 for them.
+
+*Needing the user's decision first:*
+
+9. **System calls per file** (the shim, A-18; rule 9 for the C): the reader on `read(2)` and not Lean's `FILE*` handle, and the per-entry
+   `realPath` when stdout is a file (PROGRESS.md "Walker stats"). An estimate: 2 to 3 ms of each tree case.
+10. **The dense DFA in `meta`** (NP-6, A-44: "it needs to be fast"). Item 3a takes the cost it was to remove (the entry) on the lazy
+    path; after item 3a a dense DFA has little left to gain on `one_every_line`. Recommend measuring NP-6 again only after item 3a.
+11. **The proof route that uses Phase 20** (Q-76, Q-77): see below.
+
+**The proven theorems: what they give and what they do not.**
+- A fast path proved **equal** to the code it replaces inherits the seventeen `primary-spec` theorems with no new statement: the
+  matcher still is the matcher `findCandidateLineWindow_spec` and `shortestMatchAt_spec` are about. Items 1, 2, 4, 5, 6 and 8 are of
+  this kind and need nothing from Phase 20.
+- Item 3a has two routes. **Equality** with `findFwdImp` on the cache it finds: the read-only run is meant to take the transitions
+  `fwdLoop` and `fwdAfter` take, and on the four patterns compared it returned the port's offset on every decided call (1,650,292 calls,
+  0 differ: prototype 1). That is a run-first check of the result, on unanchored window searches without a prefilter; it is not a
+  check of the cache (the port writes `bytesSearched` and `progress`, the prototype does not), so the statement to prove is about the
+  result with the cache's counters brought to the same values, and it is not written yet. The induction is over the mutual recursion
+  of `fwdLoop` and `fwdAfter` in `LazyM` (PR-22 item 2 called that the hard part; Phase 20's `FwdInv`, `FwdMid` and the loop lemmas of
+  P20.17 now exist for it). **Specification**: prove the read-only run against what `DFA.trySearchFwd_spec` states, under `Cache.Ok`.
+  That is shorter, and it is where Phase 20 pays, but tier A fixes the leftmost start and *an* end, not *the* end (NP-7), so the
+  offset could differ from the port's and "same output" would rest on one new lemma about the searcher: for a matcher with a line
+  terminator, the line `Lines.locate` gives depends only on the start. That lemma is tier B's "searcher and locality" in small.
+  Recommend equality; ask (Q-76).
+- `findCandidateLineWindow_spec` holds for **any** cache `c` with `m.CacheOf c`, not only for the cache the per-line loop would have
+  left. (`CacheOf` is "made by a sequence of the matcher's own searches", not a property of the tables: a cache made another way
+  needs the statements over `Cache.Ok`, Q-77.) PR-25's obligation (c), "the cache at the stop" equal to the per-line loop's, could therefore be weakened to "a cache that
+  satisfies `CacheOf`" **for line selection**, with the same lemma as above. It changes an accepted proposal: Q-77.
+- What the theorems do not give: a bound on time or allocation (none is stated), the match bounds (`-o`, `-r`, `--json`, colour:
+  NP-7), or anything about the searcher and the sinks, where two thirds of the per-line cost is.
+
+**What reaching rg would take, in order of gain for the work** (the session's recommendation, nothing binding): items 1 and 2 (small,
+every case); items 3 and 4 as one step (neither reaches rg alone; `one_every_line` and `ctl_short_lines` are the cases with a measured
+entry, so they are the step's first targets); item 5; item 6; item 8's probe. **Whether "at least rg" holds on every case is not
+known**: it is supported by measurement for the cost of a line on one engine path, by counts for the other cases above 5 times rg, and
+open for the seven cases of item 8, regex compile, `one_unicode_boundary`, the word lists and the tree walk.

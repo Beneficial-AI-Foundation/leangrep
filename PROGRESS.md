@@ -31,6 +31,8 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
 
 - **Phase 18, after P18.6 (session 255).** The step (P18.6a to P18.6g: the noncontiguous NFA and the DFA of Aho-Corasick, a specification of a leftmost-first automaton and the search proved from it; P18.6h-prep and P18.6h: the prefilter above 64 needles; P18.6i with P18.6i2: a plain alternation of 3,000 literals or more, up to a 1 MiB byte budget) is timed against `main` as a whole, one schedule under A-35 (binary `f8a60ab2a5086b96` against `3f87821357aa3cc3`), and published by fast-forward on the coordinator's word: the 54 cases are 3.13 times rg on the geometric mean (the 47 earlier cases 2.90), 0.972 and 0.997 of `main`'s before the step (3.28 and 2.98 times rg after P18.5). The targets are eligible gains on the pooled medians: `one_words_100` 155.110 to 57.666 ms (-62.82%, 4.8x to 1.8x rg), `compile_words_10k` 77.273 to 34.758 (-55.02%, 4.7x to 2.1x), `one_words_10k` 290.029 to 190.520 (-34.31%, 5.4x to 3.6x), and in the controls `ctl_words_100_w` 170.773 to 72.511 (-57.54%, 5.0x to 2.1x); no eligible case is more than 8% slower. `compile_words_100` (under the 30 ms floor) is 8.558 to 11.226 ms, the start-up cost of the DFA of 101 words. Cases still above 5 times rg (after ÷ rg, means): `one_every_line` 13.5, `one_count_matches_dense` 12.0, `one_only_matching_dense` 9.4, `one_dense_captures` 8.4, `one_count_invert_dense` 8.0, `ml_dense_4m` 6.7, `out_invert_8m` 6.7, `one_invert` 6.5, `one_count_dense` 6.5, and in the controls `ctl_short_lines` 5.9: each has a fresh profile and a line in "Session 255", and all are the per-line or per-match cost of the search and sink path (allocator and reference counts 23% to 47% of the samples), which this step does not touch. The tables are in "Session 255".
 
+- **A profile of every cost class (session 453).** Nothing built; binary `e0f1032e37dbbbb7`. 3.17 times rg on the geometric mean of the 54 cases (medians of five runs, survey quality; the first 47: 2.93). By unit cost: start-up 4 ms against 1 (16.5 M of 19.4 M instructions are module initialisers: `SimpleCaseFolder.new`, `excludesFileRe`, `Dense.DFA.alwaysMatch` and `neverMatch`, evaluated on every run); a matching line 560 ns and 36.2 allocations against 33 ns; a printed line 550 ns against 70; an iterated match 0.4 to 1.9 µs against 0.03 to 0.18; the `-n` line count 267 ps a byte (20% of `tree_literal`); a file of a tree search 32 µs against 7; a scanned byte at rg's speed where the port has rg's algorithm (lazy DFA, `memmem`) and 3 to 6 times slower where rg has Teddy. Three scratch prototypes: the lazy DFA's tables read without a write take the matcher's entry from 219 to 26 ns a line for a regex without a prefilter (`''`: a count loop of the whole file in 20.9 ms in-process, the port's offsets on every call; with start-up and the read about 30 ms, rg's run 28 to 31); a line count eight bytes a step 4.17 to 1.06 ms, and the same step scanning for two to four bytes at 81 to 119 ps a byte; start-up traced to those constants. Measured for one engine path; the other cases above 5 times rg are extrapolated from their allocation counts. DECISIONS.md PR-62 has the table of costs, the eleven candidates and Q-74 to Q-78; the case table is in "Session 453". No `ponytail:` marker: no code changed.
+
 - **P18.2 as planned (session 221).** The sink and printer path, measured before it was planned: with the four port tasks of PLAN.md P18.2 the 54 cases are 0.850 of `main` on the geometric mean (3.48 times rg; the 47 earlier cases 0.876 and 3.15), `one_invert` 804 to 444 ms, `one_count_matches_dense` 888 to 357, `ml_dense_4m` 276 to 103, no case more than 8% slower. Not on `main` until P18.2e merges it. What stays after it (a printed line still makes 24 small allocations; the stdout block buffer; `DrainSink`'s drain after every event; `findIterAtInContext`'s haystack copy) is DECISIONS.md PR-21. The tables are in "Session 221".
 
 - **P18.3 as planned (session 222).** The search entry, measured before it was planned, on the tree with P18.2: 37 `@[inline]` lines in the lazy DFA and the accessors it reads (P18.3a) make `one_every_line` 494 to 411 ms and `one_only_matching_dense` 697 to 600 (best of five, five passes); the fast path's loop as a recursion, proved equal to the `for` loop (P18.3b), a further 411 to 383 and `one_count_dense` 75 to 69, which is at rule 4's bar, so the task waits for the user (DECISIONS.md Q-33). After both, `one_every_line` is 12.8 times rg: rule 7's proposal is due (P18.3c). A matching line still makes 32 to 36 small allocations; what variant A leaves is in DECISIONS.md PR-22. Not on `main` until P18.3c merges it.
@@ -21902,3 +21904,902 @@ which it does not read. Recorded as A-54 in DECISIONS.md. Applied by the coordin
 
 Next: P20.17m (by PLAN.md's rule, the next unblocked `[ ]` task).
 
+## Session 423: 2026-11-30: PR-57 and A-55: `fwdAfter_spec`, `fwdLoop_spec` and `fwd_spec` take `hno`
+
+Started from `176a3722570099ebeb54c72368d3e13e303ad1c7`. The coordinator of the Phase 20 run (worktree `phase20`, branch
+`semaraugusto/phase20`), before dispatching P20.17m. No port change.
+
+- **Finding (DECISIONS.md PR-57).** `fwdAfter_spec` (P20.17m), `fwdLoop_spec` and `fwd_spec` (P20.17n) are false for an anchored input:
+  their cache conjunct `FwdOut` is unconditional, and for an anchored input the prefilter restart in `fwdAfter`
+  (`prefilterRestart` = `startStateForward (input.setStart span.start)`) writes a start-tagged ID of an anchored start state, which is
+  no `UStart` state. Evidence: `.lake/p20/coord/AnchRestart.lean`, `AnchRestart.out` (`(?m:^)a`, a byte-set prefilter on `\n`,
+  specialised start states, haystacks `x\na` and `xx\na` anchored: `outB` true before, false after `fwdAfter` and after `fwdLoop`; true
+  for the same runs unanchored). The port follows Rust (no prefilter for an anchored input); every caller has `hno`.
+- **The user's answer, recorded as A-55:** option A, `(hno : input.anchored = .no)` after `hanch` in the three statements. PLAN.md:
+  P20.17m's and P20.17n's printed blocks, and a session line in P20.17m, P20.17n and P20.17o. `FwdLoopOk`, `FwdInv`, `FwdMid` and every
+  proved theorem are unchanged.
+- **Typechecked:** `.lake/p20/coord/A55Stmts.lean`, `A55Stmts.out` (the three statements as PLAN.md now prints them, cut out by
+  script, under P20.17m's `lean-header` after `import LeangrepProofs.RegexAutomata.Hybrid.Dfa`, each with `sorry`: exit 0, three
+  `declaration uses 'sorry'` warnings and no other message).
+- **Counts:** Markdown only: no code, test or proof changed. The four commands at `176a372` (the coordinator's baseline, exits 0):
+  `lake build` 475 jobs; `lake test` 76 summary lines, 733,060 passed, 0 failed, 25,968 skipped (`regex-spec: 187 passed, 0 failed,
+  0 skipped`); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed`; `lint: ok`; `leangrep` sha256
+  `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205`; `/usr/bin/grep -rn '^/-- primary-spec (' LeangrepProofs | wc -l`
+  prints `11`.
+- Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17m (`fwdAfter_spec`, with `hno`).
+
+## Session 424: 2026-11-30: P20.17m: the loop-entry repair (PR-58, Q-71)
+
+Started from `7245a3f51ead3b6f9ce1bd35aa118748447e6eed` (worktree `phase20`, branch `semaraugusto/phase20`). Step 1 of P20.17m, a proposal:
+the review's finding (PLAN.md "Phase 20 review findings", P20.17m–n) changes definitions printed by P20.17h (`FwdInv`, `FwdMid`), a redesign
+(CLAUDE.md rule 4). No proof, no `.lean` file of the tree, no test changed. P20.17m stays `[ ]`.
+
+- **Finding (DECISIONS.md PR-58, Q-71).** `FwdInv` admits the dead ID with any record when the byte at `k` is a quit byte (`rep` is guarded,
+  `nostart` and `noprefix` need `mat.isSome`), and the real `fwdLoop` from the dead ID returns `ok mat`: `FwdLoopOk` is false at every such
+  `k` of an input with a match, so `fwdLoop_spec` and `fwd_spec` are false as printed (`ReviewDead.rerun.out`: the review's example,
+  reproduced; `Contract.out`: also at `k < input.end`). `FwdMid` is as weak at the three exits of `fwdAfter` that stop before they read the
+  byte at `k + 1` (dead ID, `earliest` match, start-tagged ID with no prefilter candidate) and for the prefilter's jump over a quit byte (in the loop and at
+  the entry), which real searches reach with the right answer (`Contract.out`: `a|\bz` on `61 78 79 C3`, on `61 78 C3` with `earliest`,
+  `\bzz` with a byte-set prefilter on `78 7A 79 C3`; the jumps: `\bzz` on `78 7A 79 C3 20 7A 7A` and on `C3 20 7A 7A`, `zz\b` on
+  `20 C3 A9 7A 7A`). The jump with `lookSetPrefixAny` empty also shows `jump_rep` over-hypothesised: its `hq` asks the byte before the candidate
+  to be ASCII and `Rep` holds without it (`repB`).
+- **`fwdAfter_spec` is not refuted.** `MidDead.out` shows `FwdMid` admitting a wrong dead answer, but `IH (k + 1)` is contradictory at a quit
+  byte (`FwdInv … deadId (k + 1) m` holds for `m = none` and `m = some x`, `fwdLoop` returns `m`: `Contract.out` first block), so the
+  printed `fwdAfter_spec` is true there by a false hypothesis. A repair of `FwdInv` alone would make it false: the repair covers `FwdMid`.
+  (The coordinator's brief expected a refutation; the check shows none, and PR-58 says so.)
+- **Options (PR-58).** A (recommended): `FwdInv.dead` (`sid = deadId → FwdPost nfa input mat`), `FwdMid.exits` (the claims of the three exits and the jump) and
+  `FwdMid.rep` excludes the dead ID; nine lemmas (`step_dead_post`, `step_match_some`, `step_start_none`, `step_start_jump`,
+  `start_dead_post`, `entry_jump_rep`, `jump_rep_univ`, `eoiFwd_dead`, `eoiFwd_spec_tagged`; statements only). B: `FwdInv.id` loses the dead ID, the dead start state is `findFwdImp_spec`'s case, `FwdMid` as
+  A; two proved theorems edited (`eoiFwd_spec`, `scanFwd_aux`). C (the review's reachable entries) and D (`Rep` for the dead ID whatever the
+  byte): analysed, not typechecked, not preferred.
+- **Typechecked** (`.lake/p20/P20.17m/`): `DfaA.lean`/`DfaA.out` (`Hybrid/Dfa.lean` with option A's edits, `scanFwd_aux`'s three lines, the
+  statements of P20.17m to P20.17o and P20.18 cut out of PLAN.md by script, and the nine lemma statements, `sorry`): exit 0, 178 warnings =
+  the unchanged module's 162 (`Dfa0.out`) + 16 `sorry`; every axiom guard still passes. `DfaB.lean`/`DfaB.out`: the same for option B (two
+  proofs edited): exit 0, 178. `Fields.out`: A's fields in decidable form keep the reachable states and exclude the unreachable ones.
+  P20.18's statement needs `Compiler` opened in its own module.
+- **Side note.** `jump_none` needs `input.start ≤ k` (the prefilter is called from `k`); the printed `FwdMid` gives `Rep` at `k + 1`, whose
+  `pos_range` is only `input.start ≤ k + 1`. Option A settles it (`step_start_none` reads `FwdInv`'s `Rep` at `k`).
+- **Why the suite passes:** `loopTrace` walks only reachable states. The check that would have caught it is in PR-58 (`fwdLoop` from the dead
+  ID at every position with a quit byte, both records, counted when the decidable `FwdInv` holds); the change to `Tests/RegexSpec.lean` is
+  described there and not made.
+- Counts: Markdown only (DECISIONS.md, PLAN.md, PROGRESS.md): no code, test or proof changed, the four commands not run (the coordinator's
+  baseline at `176a372` stands: build 475 jobs; `lake test` 733,060 passed, 0 failed, 25,968 skipped; difftest 2903; `lint: ok`). Stubs: none
+  added or removed. Performance notes: none.
+
+Next: Q-71 waits for the user's answer. Meanwhile the cache-only lemma of P20.17m's session 423 line (`FwdOut` for every unanchored input from
+a weak invariant; independent of the repair) can be proved.
+
+## Session 425: 2026-11-30: the user's answer to Q-71 recorded (A-56)
+
+The coordinator of the Phase 20 run reran session 424's evidence (`MidDead`, `Contract`, `Contract2`, `Fields`, `DfaA`: identical
+outputs, `DfaA.lean` exit 0, 178 warnings of which 16 `sorry`, no error) and put Q-71 (PR-58) to the user, who chose option A: `FwdInv`
+gets the field `dead`, `FwdMid.rep` excludes the dead ID and `FwdMid` gets the field `exits`. Recorded as A-56 in DECISIONS.md: Q-71 off
+the open list, PR-58 accepted with option A. PLAN.md's "waits Q-71" lines (session 424) stay until the session that applies A-56
+replaces them. Markdown only: no code, test or proof changed. Stubs: none added or removed. Performance notes: none.
+Next: the A-56 session (definitions, `scanFwd_aux`, `loopTrace`'s invariants and the regression check, the nine statements as subtasks),
+then P20.17m.
+
+## Session 426: 2026-11-30: A56a: A-56 applied, part 1 (PR-58 option A): FwdInv.dead, FwdMid.rep guard and exits, scanFwd_aux, loopTrace's invariants, the regression check
+
+Applies the user's answer to Q-71 (DECISIONS.md A-56, session 425), part 1: the definitions and the tests' invariants (A56b, a later session, writes the nine lemma statements into PLAN.md as subtasks of P20.17n and P20.17o). Started from `1fa58b9ce7c27a1d9552f5bf62aab41b986919f5`. A worker of the Phase 20 run (worktree `phase20`, branch `semaraugusto/phase20`). No port change: `leangrep` is the same binary. No task's theorem proved.
+
+**Applied.**
+1. **`LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`**: `patch` of the module with `diff -u` against the first 9,671 lines of `.lake/p20/P20.17m/DfaA.lean` (`dfa.patch`): `FwdInv`'s last field `dead` (`input.Valid ∧ input.anchored = .no → sid = dfa.deadId → FwdPost dfa.nfa input mat`), `FwdMid.rep`'s guard `sid ≠ dfa.deadId →`, `FwdMid`'s last field `exits`, and the three lines of `scanFwd_aux` that build `dead` (hunks 183-185, 200, 208-229, 9301-9304). Then one clause in each of `FwdInv`'s and `FwdMid`'s doc comments (the only two lines in which the module differs from `DfaA.lean`'s prefix: `dfa.diff`). No proved theorem changed; the module compiles from scratch with `lake env lean` (exit 0, `lean-dfa.out`, no error; every axiom guard passes) and in `lake build`.
+2. **`Tests/RegexSpec.lean`**: `invCoreB`, `invDeadB`, `invOkB` (the decidable `FwdInv`, factored out of `loopTrace`'s `invOk`, with the new conjunct `sid != dfa.deadId || postB input ms mat`, not guarded by the quit byte); `loopTrace`'s `repE'` skips the dead ID and its `midOk` has `exitsOk` (the dead exit with `postB`, the match exit as `!ms.isEmpty`, the start exit for a prefilter that meets `PrefilterSkips`: `skipsOkB`); `jumpChecks` no longer stops when the byte at its position is a quit byte (`Rep` there says nothing) and checks the candidate's `Rep` all the same (`ustart_fresh` only where `Rep` holds, as before); `bytePre`, `loopBuild`, `loopCase` (`loopRandom` now calls them, same cases and seed); the new checks and inputs below.
+3. **PLAN.md, text** (`edit_plan.py`): P20.17h's `FwdInv` and `FwdMid` bullets name `dead`, `rep`'s guard and `exits`; the three "Session 424: waits Q-71" lines of P20.17m, P20.17n and P20.17o are "Session 426: Q-71 answered by A-56 …; this task no longer waits" lines (P20.17n and P20.17o add "its new lemmas are printed by A56b (session 427)"); P20.17m's run-first names the regression check. No other PLAN.md text changed (no marker).
+
+**New checks** (`loopNames` and `loopFloors`, length 23 each; floors about 95% of the counts):
+- `fwdLoop_spec/dead` (1,322 checks, floor 1,255): `deadChecks`, called at the end of every `loopTrace` walk: at every position of the span whose byte is a quit byte (`input.end` included when the byte after the span is one), the real `fwdLoop` from `dfa.deadId` with `mat = none` and with `some (HalfMatch.new PatternID.ZERO 0)`, with `earliest` false and true, on the walk's cache; a case counts only if the decidable `FwdInv` (with `dead`, for that input) holds, and then `outB` of the cache and `postB` of the answer (an `error` answer fails). Quit bytes come from three sources (the corpus and `loopRandom` alone give 955 of the 1,322): the corpus's Unicode word looks; `loopQuitCases`, the seven inputs of `Contract.out` (`a|\bz` on `61 78 79 C3`, `61 78 C3` and `61 C3`; `\bzz` with the byte-set prefilter `z` and `specializeStartStates` on `78 7A 79 C3`, `78 7A 79 C3 20 7A 7A` (jump-loop) and `C3 20 7A 7A` (jump-entry); `zz\b` on `20 C3 A9 7A 7A` (jump-univ)), each on the spans `[0,n)`, `[0,n-1)`, `[1,n)` with and without `earliest`; and `loopRandomQ`, 80 random cases (own seed 54321) of `(?:pat)|\bz` with `unicodeWordBoundary`, so every DFA has quit bytes.
+- `FwdInv.dead/review` (2 checks, floor 2): `deadReview`: the review's example (`a|\bz`, `61 C3`, span `[0,1)`, a new cache after `searchStart 0`): for `(deadId, 1, none)` and `(deadId, 1, some (HalfMatch.new ZERO 0))` the decidable `FwdInv` without `dead` holds and with `dead` it does not. (The right record, `some` ending at 1, is accepted, as it should be: it is the reachable dead exit.)
+- **Negative control** (`negctl.txt`, not committed: `RegexSpec.neg.lean` is `invOkB` without `invDeadB`): `fwdLoop_spec/dead: 3300 checks (floor 1255), 1978 wrong; first: regression/stops #["\\bs(?:[ab])"] hs=0 k=1 early=false mat=true` and `FwdInv.dead/review: 2 checks (floor 2), 2 wrong`; restored.
+- **No reachable state rejected** (`midexits.txt`: `RegexSpec.mid.lean` counts a failed `exitsOk` at an otherwise good `midOk` as a wrong `step_rep`, and `step_rep` already counts a failed `invOk`): `step_rep: 4647 checks, 0 wrong`, the same count as the real file: neither new `invOk` conjunct nor `exitsOk` rejects a state of any walk.
+
+**Counts of the checks whose invariant changed** (`counts0.txt`: HEAD's tests with every floor raised; `counts-invonly.txt`: the invariants changed, no new inputs; `counts2.txt`: final; `counts-table.txt`): `rep_post_dead` 2,115 / 2,115 / 2,161; `rep_post_some` 3,019 / 3,019 / 3,136; `step_rep` and `step_nostart` 4,500 / 4,500 / 4,647; `fwdAfter_spec` 5,604 / 5,604 / 5,964; `fwdLoop_spec` 7,166 / 7,166 / 7,590; `fwd_spec` 3,148 / 3,148 / 3,388; `jump_none` 178 / 180 / 192; `jump_rep` 110 / 110 / 146; the others are listed in `counts-table.txt`. The invariants alone move only `jump_none` (+2, the jumps over a quit byte `jumpChecks` now reaches); the rest of the growth (every existing count up by 2% to 51%) is the new inputs. None is below its floor; the floors of the existing checks stay.
+
+**Exact and checked.** `dfa.diff`: `Dfa.lean` against `DfaA.lean`'s first 9,671 lines differs in the two doc-comment lines only. `Stmts.lean` (`mkstmts.py`: every `lean` block of P20.17h to P20.17o, their split pieces and P20.18, each section in its own namespace under its `lean-header`, or the default header with `Compiler`, `LookSet` and `SparseSet` opened) imports the edited module: `Stmts.out` exit 0, 33 warnings, all `declaration uses 'sorry'`, 33 `sorry` in the file. `verify-printed.py` for every `[x]` P20.17 piece against `Hybrid/Dfa.lean`, before (`verify-before.txt`, the module at HEAD) and after (`verify-after.txt`): identical (50 exit 0; 29 name statements that live in other modules, as before). `ReviewDead.lean` rerun (`ReviewDead.rerun.out`): `(true, true, true, Except.ok none, true, 1, "error")`, as before. `-- primary-spec` lines: 11.
+
+**Run first** (`runfirst.txt`): `regex-spec: 187 passed, 0 failed, 0 skipped`, exit 0. After (`four-test.txt`): `regex-spec: 189 passed, 0 failed, 0 skipped`.
+
+**Counts, before and after** (the four commands, `four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 475 jobs (475); `lake test` 76 summary lines, 733,060 passed → 733,062 passed (the two new checks), 0 failed, 25,968 skipped (same), exit 0; `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed` (same); `lint: ok`. `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`). `leangrep_test`: `3ef971b424b42318c3238f25e7fa7e0054c31313039a3b01ebd98bc26115643f` after (the test code changed; `sha-before.txt` was taken after this session's first test builds, so its `leangrep_test` line is no baseline).
+
+**Changed:** `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, `Tests/RegexSpec.lean`, `PLAN.md`, `PROGRESS.md`, `PORT_MAP.md` (a note on the `hybrid/dfa.rs` row; status unchanged). `TESTING.md` unchanged: its "Suite `regex-spec`" section lists kinds of checks, not the checks. `DECISIONS.md` unchanged.
+**Evidence:** `.lake/p20/A56a/`. Stubs: none added or removed. Performance notes: none.
+
+Next: A56b (session 427): the nine statements of PR-58's table into PLAN.md as subtasks of P20.17n and P20.17o, with their checks; then P20.17m.
+
+## Session 427: 2026-11-30: A56b: A-56 applied, part 2: the nine lemmas of PR-58 as P20.17n1 to P20.17n5 and P20.17o1, P20.17o2, with their checks
+
+Applies the user's answer to Q-71 (DECISIONS.md A-56), part 2: the nine lemma statements of PR-58's table become printed statements of new subtasks of P20.17n and P20.17o in PLAN.md, each with a `regex-spec` check. Started from `33faf262b096fd414f312f1d68539b9653909f76`. A worker of the Phase 20 run (worktree `phase20`, branch `semaraugusto/phase20`). No proof module, no port module and no `scripts/` file changed; no theorem proved; `leangrep` is the same binary.
+
+**PLAN.md** (`mkplan.py`; the statements are cut out of `.lake/p20/P20.17m/DfaA.lean` by script, doc comments included, `:= by` and `sorry` as the other printed blocks; never retyped): P20.17n and P20.17o are `[~]` with the line `Session 427: split into … (A-56, PR-58); done when they are.` (nothing else in them changed). New, each `[ ]` and printing its statements for `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, at the end of the module, under P20.17h's `lean-header`: **P20.17n1** `jump_rep_univ`, `step_match_some`, `eoiFwd_dead`, `eoiFwd_spec_tagged`; **P20.17n2** `step_dead_post`; **P20.17n3** `step_start_none`; **P20.17n4** `step_start_jump` (depends on P20.17n1); **P20.17n5** `fwdLoop_spec`, `fwd_spec`: no block of its own, P20.17n's printed block, the parent's "How" with `FwdMid.exits` built by the four step lemmas and `fwdFinish` at a dead or start-tagged ID by `eoiFwd_dead`/`FwdInv.dead` and `eoiFwd_spec_tagged`; **P20.17o1** `start_dead_post`, `entry_jump_rep`; **P20.17o2** `fwdOut_new`, `findFwdImp_spec`, `trySearchFwd_inv`: P20.17o's printed block (depends on P20.17n5 and P20.17o1). Each has "What it says", "How" (the route, from PR-58), "Run first" with the check's count, floor and quit count, "Adversarial inputs", "Evidence" and "Done when". The pieces without a block say where the parent's block is (`Hybrid/Search.lean`, `fwdOut_new` in `Hybrid/Dfa.lean`).
+
+**The nine checks** (`Tests/RegexSpec.lean`; `loopNames` and `loopFloors` have 32 entries each, the nine new ones last; the committed code is `edit_tests.py` applied to the file of session 426). Each is the lemma's conclusion in decidable form where its hypotheses hold in decidable form (`invOkB`, `nextResB`, `skipsOkB`, `repB`, the quit tests as the statement prints them), counted only at those points. Each also counts the points of the case PR-58 is about, in a second tally (`addQ`, `loopQFloors`), and the check fails if that count falls below its own floor. Checks, counts, floors (about 95%), points of the case:
+
+| check | checks | floor | the case | points | floor |
+|---|---|---|---|---|---|
+| `step_dead_post` | 2,402 | 2,281 | byte at `k + 1` is a quit byte | 107 | 101 |
+| `step_match_some` | 1,004 | 953 | byte at `k + 1` is a quit byte | 90 | 85 |
+| `step_start_none` | 175 | 166 | byte at `k + 1` is a quit byte | 17 | 16 |
+| `step_start_jump` | 71 | 67 | byte at `k + 1` is a quit byte | 8 | 7 |
+| `jump_rep_univ` | 314 | 298 | `jump_rep`'s `hq` false, the weak `hq` true | 14 | 13 |
+| `entry_jump_rep` | 247 | 234 | byte at `input.start` is a quit byte | 30 | 28 |
+| `start_dead_post` | 292 | 277 | byte at `input.start` is a quit byte | 52 | 49 |
+| `eoiFwd_dead` | 9,092 | 8,637 | byte after the span is a quit byte | 134 | 127 |
+| `eoiFwd_spec_tagged` | 845 | 802 | byte after the span is a quit byte | 10 | 9 |
+
+(`counts.txt`; counts taken with every floor at 999,999,999, so that each check prints its count.) Where they are called: `step_dead_post`, `step_match_some`, `step_start_none` and `step_start_jump` in `loopTrace` after each real transition at a byte that is no quit byte, from the walk's `invOk` and `nextResB` (`step_start_none` and `step_start_jump` for a start-tagged state, no match, `!anch`, a prefilter that meets `PrefilterSkips`; the jump's conclusion is `jumpConcl`, which checks `Rep` at the candidate for the state the loop goes on with and for the restart state); `jump_rep_univ` at the entry and after each transition into a start state with `Rep` at the position (`jumpConcl` with the weak `asciiUnivB`); `entry_jump_rep` and `start_dead_post` at the entry, from the pure start state `startState0 …` (the dead-start case needs `startState0 … = State.dead`, `nfaWfB` and `prefixShapeB`); `eoiFwd_dead` at every other position (where `outB` is asked) from the dead ID with the walk's record and another, comparing the whole cache (`sameCache`); `eoiFwd_spec_tagged` at the end of every walk whose ID is not the dead one. The hypotheses of `FwdNfa` are not checked as such: the DFAs are built by the port from compiled NFAs (and hand-built ones for `start_dead_post`, with `nfaWfB` and `prefixShapeB`).
+**New inputs**: `loopRandomJ` (150 random haystacks of `z`, `x`, a space and the quit bytes 0xC3 and 0xA9 for `\bzz`, `\bz`, `zz\b`, `\Bz`, `\bzx`, byte-set prefilter `z`, whole and without the first byte: the jump over a quit byte; the first version of `step_start_jump` had 40 checks, below 50) and `loopDeadHand` (hand-built always-anchored NFAs whose start state is the dead ID: cycles of capture states, alone and with a Unicode word look no state reaches, every span of five short haystacks, with and without `earliest`; **the corpus has no dead start state**, and neither have compiled NFAs in general: `startState0` keeps union and `fail` states (first version of the hand NFAs, `fail` and union cycles, gave 0 checks: `State.dead` is the empty state, and Rust's `add_nfa_states` records union states too), and leaves out only capture states; the dead start state is therefore reachable only by such hand-built NFAs, which is worth knowing for `start_dead_post`'s proof: it is a lemma about states no compiled NFA makes). The new inputs also raise the counts of the existing checks (their floors stay).
+
+**Negative controls** (`negctl-V1.txt` to `negctl-V9.txt`, `negctl-summary.txt`; not committed; each run on the final file with one edit, the file restored and compared: `negctl-restore.txt`): `step_dead_post` fails without its `j = deadId` guard (V1, 2,005 wrong), `step_match_some` without `j.isMatch` (V2, 1,256), `step_start_none` and `step_start_jump` without `PrefilterSkips` (V3: 6 and 2 wrong), `jump_rep_univ`, `step_start_jump` and `entry_jump_rep` without the weak `hq` test (V4: 13, 7, 18), `start_dead_post` without the dead-start hypothesis (V6, 1,445), `eoiFwd_dead` called from `sid` (V7, 5,970), `eoiFwd_spec_tagged` with the conclusion negated (V8, 845). Two extra variants did **not** fail, and are not the controls: V5 (`step_start_jump` without `k < span.start`: `Rep` also holds for a candidate at `k`) and V9 (`entry_jump_rep` with a wrong start state and `lo = 0`).
+
+**Exact and checked.** `blocks.diff` (`blocksdiff.py`: each new block of PLAN.md, list indentation removed, against its text in `DfaA.lean`): empty. `Stmts.lean`/`Stmts.out` (`mkstmts.py`, as session 426: every `lean` block of P20.17h to P20.17o, the new pieces and P20.18, each in its own namespace, default header): exit 0, 42 warnings, all `declaration uses 'sorry'`. `Stmts-h.lean`/`Stmts-h.out`: the new pieces alone under exactly P20.17h's printed header (no `Compiler`, `LookSet` or `SparseSet` open): exit 0, 9 `declaration uses 'sorry'`. `verify-printed.py` of every `[x]` P20.17 piece against `Hybrid/Dfa.lean`, before (`verify-before.txt`, PLAN.md at HEAD) and after (`verify-after.txt`): identical. `/usr/bin/grep -rn '^/-- primary-spec (' LeangrepProofs | wc -l`: 11 (`primary-spec.txt`).
+
+**Run first** (`runfirst.txt`): `regex-spec: 189 passed, 0 failed, 0 skipped`, exit 0. After (`four-test.txt`): `regex-spec: 198 passed, 0 failed, 0 skipped`. **Suite wall time** (`/usr/bin/time`, the tests already built): 1:58.14 before (`runfirst.txt`), 2:17.31 after (`after-regexspec.txt`): the nine checks add 19 s, under the 30 s the brief allows; no sampling needed (the heavy ones run at every other position, as the existing).
+
+**Counts, before and after** (the four commands, `four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 475 jobs (475); `lake test` 76 summary lines, 733,062 passed → 733,071 passed (the nine new checks), 0 failed, 25,968 skipped (same), exit 0; `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed` (same); `lint: ok`. `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`); `leangrep_test` `c6f8850e91ccf0fb772614b6fa4770a1db62f1398027c3d2ed274757fe93c0b4` after (the test code changed).
+
+**Changed:** `PLAN.md`, `Tests/RegexSpec.lean`, `PROGRESS.md`. `PORT_MAP.md` unchanged: no port or proof module changed, and the new pieces are statements with no proof yet (the note of session 426 on the `hybrid/dfa.rs` row stands). `DECISIONS.md`, `TESTING.md` (its "Suite `regex-spec`" section lists kinds of checks, not the checks), `SCOPE.md`, `CLAUDE.md` unchanged.
+**Evidence:** `.lake/p20/A56b/`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17m (`fwdAfter_spec`, the first `[ ]` task in file order whose dependencies are `[x]`), then P20.17n1 to P20.17n4 and P20.17o1 (independent of each other except that P20.17n4 uses `jump_rep_univ` of P20.17n1), then P20.17n5, P20.17o2 and P20.18.
+
+## Session 428: 2026-11-30: P20.17m: `fwdAfter`: a tagged state is acted on: `fwdAfter_spec`
+
+Started from `f47d9ad3993519a49f4cd3bd8847e7910e3ff679`. **Proved** (all in `LeangrepProofs/RegexAutomata/Hybrid/Search.lean`, which now imports `LeangrepProofs.RegexAutomata.Hybrid.Dfa`; each with an axiom guard, `[propext, Classical.choice, Quot.sound]`): `fwdAfter_spec` (the printed statement, with `hno`), and the cache-only lemma it and P20.17n and P20.17o use, `fwdLoop_out` and `fwdAfter_out` (`FwdOut` after `fwdLoop` and `fwdAfter`, for every input with `input.anchored = .no` and every prefilter, from the weak invariant `FwdWk dfa c sid`).
+
+**The route (the coordinator's, PR-57's note).** `FwdWk` is `FwdInv`'s fields `cache`, `tags`, `held`, `prog`, `id` (`IdOk`) and `sid.isUnknown = false`, without `rep`, `nostart`, `noprefix`, `dead` (`FwdMid.wk`, `FwdInv.wk` give it). `fwd_out_aux` is an induction on `n` (strong, with `input.end - k ≤ n`): `fwdAfter` first, by the cases of `fwdAfter_spec`'s unfolding (`Search.fwdAfter.eq_def`), then `fwdLoop`; a jump past `input.end` is the base case through `fwdFinish`. The pieces without `Rep`: `wk_next`/`wk_step` (`DFA.nextState_spec` for a row past the sentinels, and `nextState_dead`, the new `nextState_quit` for the two sentinel rows), `wk_nextEoi`/`wk_eoi`/`fwdFinish_out` (`DFA.nextEoiState_spec`, the new `nextEoiState_sentinel`, `eoiFwd_run_lt`/`eoiFwd_run_ge`, `Cache.search_ok`), `wk_scan` (the table walk, after `scanFwd_aux`, with `ns_entry` for the entries; it reads `scanFwd`, and the loop's `scanFwdFast` is rewritten to it by `scanFwdFast_eq` in the *hypotheses*, since `rw` in the goal fails on the dependent proofs of `hscan`), `wk_restart` (`DFA.startState_spec` for `config.anchored = .no`, which is `(input.setStart p).anchored = .no` for every `p`, the `panic!` of `setSpan` giving `default`, whose `anchored` is `.no`: `setStart_anchored`), `wk_update`, `wk_finish`. **A gap the route did not name: the restart's ID.** `Cache.Ok` allows a start table entry that is the quit ID (when the start state is `State.dead`) and `startState_spec` does not exclude the unknown ID, and `nextState` from the unknown ID would write into row 0, so the weak invariant needs `¬ isUnknown` for the restart's ID: `ss_notUnknown` (a copy of `csg_spec`'s set-up with `Lazy.addBuilderState_spec`'s map conclusion and `dead_mapped`: `idOk_map_notUnknown`, `csg_notUnknown`). The weak invariant keeps the dead and quit IDs (their rows loop), so `FwdInv.id`'s "row past the sentinels or dead" is not needed there. `FwdOp` (`Cache.Pres` and `UStart` tags kept) replaces `Pres` and `Keeps` for these operations: `startState_spec` keeps `StartTagged` only for the `P` it names.
+
+**The answer conjunct** (under `FwdIn`) follows P20.17m's "How" as A-56 changed it, with `FwdMid.exits`: the dead ID is `exits.1`, the match under `earliest` is `exits.2` and `hearly`, the start exit without a candidate is `exits.3` with `FwdIn.hskip` and `mat = none` (`FwdMid.nostart` with `start_info`: a start-tagged `sid` the cache holds is `UStart` by `held_ustart`, so `ustart_nomatch` gives `sid.isMatch = false`), the jump is `exits.4` through `jump_inv` (`FwdInv` at the candidate for `sid` when `univ`, for the restart's ID otherwise: `restart_spec` gives its state, `ustart_prefix` puts the prefix state in it so it is not `State.dead` and its row is past the sentinels: `row_of_ne_dead`, and `ss_lb_quit` with `lb_eq` and `lt128` give the byte before the candidate), and the rest (untagged, start without a jump or without a prefilter, match without `earliest`) is `IH (k + 1)` with `FwdInv` at `k + 1` from `FwdMid` (`mid_inv`). **Deviation from P20.17m's printed "How": `span.start ≤ input.end` is `prefilter_find_le` with `Input.Valid.end_le` and `size_lt`, not `FwdIn.hle`**: `hle` needs `input.start ≤ k`, which `FwdMid` and the statement do not give (`Rep.pos_range` is at `k + 1` and only when the byte there is no quit byte). The panic branch is excluded by `tagged_flags` (a tagged ID has one of the five tags) and `FwdWk.nu`.
+
+**Helper lemmas** (names): `deadId_idOk`, `quitId_unknown`, `nextState_quit`, `nextEoiState_sentinel`, `FwdWk` (structure), `FwdOp`, `FwdOp.refl`, `FwdOp.of_keeps`, `FwdOp.trans`, `FwdWk.out`, `FwdWk.of_op`, `FwdWk.cases`, `wk_next`, `wk_step`, `wk_nextEoi`, `wk_eoi`, `fwdFinish_out`, `idOk_map_notUnknown`, `csg_notUnknown`, `ss_notUnknown`, `setStart_anchored`, `wk_restart`, `wk_update`, `wk_finish`, `wk_scan`, `tagged_flags`, `fwd_out_aux`, `FwdMid.wk`, `FwdInv.wk`, `held_ustart`, `start_info`, `mid_inv`, `lb_eq`, `ss_lb_quit`, `restart_spec`, `lt128`, `row_of_ne_dead`, `jump_inv`. The module's earlier text (P13.32's `scanFwdFast_eq`) and `Dfa.lean` are unchanged but for the one `import` line and a paragraph of the header. **Port definitions changed:** none.
+
+**Run first** (`.lake/p20/P20.17m/proof/runfirst.txt`): `regex-spec: 198 passed, 0 failed, 0 skipped` (the check `fwdAfter_spec` is among them). **Counts, before and after** (the four commands, `four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 475 jobs (475); `lake test` 76 summary lines, 733,071 passed, 0 failed, 25,968 skipped (the same), `regex-spec: 198 passed, 0 failed, 0 skipped`; `difftest-selftest: 26 passed, 0 failed` (26) and `difftest: 2903 passed, 0 failed` (2,903); `lint: ok`. `/usr/bin/grep -rn '^/-- primary-spec (' LeangrepProofs | wc -l` still 11. **Binary** `leangrep` sha256 before and after: `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205`. `verify-printed.py PLAN.md P20.17m LeangrepProofs/RegexAutomata/Hybrid/Search.lean`: `blocks 1 bad 0`.
+
+**Dead ends and tool notes.** Mathlib tactics are absent (`by_contra`, `set`, `exacts`, `Nat.strong_induction_on`: use `Classical.byContradiction`, explicit `generalize`, bullets, `Nat.strongRecOn`); `omega` does not see `x / y ≥ 0` through a Nat division, `generalize` it first. A first four-commands run on the cache-only half alone (a split state, prepared in case the second conjunct did not fit) was stopped and not used; the evidence in `.lake/p20/P20.17m/proof/` is of the final tree. **Evidence:** `.lake/p20/P20.17m/proof/` (`runfirst.txt`, `four-*.txt`, `four-*.exit`, `four-counts.txt`, `four-sha.txt`, scratch files `PartA.lean` to `PartD.lean`, `proof_body.txt`, `stmt.txt`).
+
+**Changed:** `LeangrepProofs/RegexAutomata/Hybrid/Search.lean`, `PLAN.md` (P20.17m `[x]`), `PORT_MAP.md` (the `hybrid/search.rs` note names `fwdAfter_spec` and its proof module; status unchanged), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17n1 to P20.17n4 and P20.17o1 (the first `[ ]` tasks in file order whose dependencies are `[x]`: P20.17n1 to P20.17n4 are independent of each other except that P20.17n4 uses `jump_rep_univ`), then P20.17n5 (`fwdLoop_spec`, `fwd_spec`, with `fwdAfter_spec`, `fwdLoop_out` and `fwdAfter_out`), then P20.17o.
+
+## Session 429: 2026-11-30: P20.17n1: A6: the small lemmas of the repair: `jump_rep_univ`, `step_match_some`, `eoiFwd_dead`, `eoiFwd_spec_tagged`
+
+Started from commit `2bb14919ed878339e1dec7de84db41b9f5018ddb` (session 428), on the branch `semaraugusto/phase20`.
+
+**Theorems proved**, all in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` (appended after `eoiFwd_spec`'s guard; nothing earlier changed), each with its axiom guard (`propext`, `Classical.choice`, `Quot.sound`): `jump_rep_univ`, `step_match_some`, `eoiFwd_dead`, `eoiFwd_spec_tagged`. **Helper lemma** (one): `nextEoiState_deadId` (`nextEoiState` of the dead ID gives the dead ID and leaves the cache: the dead row of `Cache.Ok.sentinels`; the same as the first half of `nextEoiState_sentinel` in `Hybrid/Search.lean`, restated here because `Search.lean` imports this module, under another name so that the two do not clash).
+
+**Proofs.** `jump_rep_univ`: `jump_rep`'s proof copied, with `hlook2` rebuilt. I read the whole of `jump_rep`'s proof for every use of `hq`: it is read once, in `hlook2`'s restart case (`start_look ... hq`); the plan's claim holds. New `hlook2`: if `lookSetPrefixAny.isEmpty = true`, `(startBuilder_universal nfa st' st' ...).1` gives an empty `lookNeed` for `S2 = startState0 ... st'` (either disjunct of `hS2`), so `LookOk` is vacuous; otherwise `hS2`'s first disjunct is absurd, and the restart case is `start_look` with `hq` completed by the new hypothesis's second conjunct. `step_match_some`: `hinv.rep` at `k`, `hnext hq` for `b'` and `getCachedState c j = succState ... (.u8 b')`, `hj` with `IdOk`'s match flag, `final_flag` for the match thread, and the thread's path as an `InputMatch` ending at `k` (`k < input.end`). `eoiFwd_dead`: unfold `Search.eoiFwd`/`Search.step`; `nextState_dead` or `nextEoiState_deadId`, and the dead ID's `isMatch` and `isQuit` false (`sentinel_tags`). `eoiFwd_spec_tagged`: `eoiFwd_spec`'s proof with `h3` from `hinv.id.2` (the dead disjunct excluded by `hnd`) and `hheld := hinv.held`; as the plan said, `eoiFwd_spec` used its `hnd` only for those two (`hfl` is gone). No deviation from the plan's text.
+
+**Port definitions changed:** none (no file under `Leangrep/`, `Tests/` or `scripts/` changed). **lean-regex citations:** none: the task names no lean-regex file (lean-regex has no lazy DFA).
+
+**Run first** (`.lake/p20/P20.17n1/runfirst.txt`): `regex-spec: 198 passed, 0 failed, 0 skipped` (the checks `jump_rep_univ`, `step_match_some`, `eoiFwd_dead`, `eoiFwd_spec_tagged` are among them). **Counts, before and after** (`four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 475 jobs (475); `lake test` 76 summary lines, 733,071 passed, 0 failed, 25,968 skipped (the same); `difftest-selftest: 26 passed, 0 failed` (26) and `difftest: 2903 passed, 0 failed` (2,903); `lint: ok`. `/usr/bin/grep -rn '^/-- primary-spec (' LeangrepProofs | wc -l` still 11. **Binary** `leangrep` sha256 before and after: `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (`leangrep_test` after: `c6f8850e91ccf0fb772614b6fa4770a1db62f1398027c3d2ed274757fe93c0b4`). `verify-printed.py PLAN.md P20.17n1 LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`: `blocks 1 bad 0`. **Evidence:** `.lake/p20/P20.17n1/` (`runfirst.txt`, `four-*.txt`, `four-*.exit`, `four-counts.txt`, `four-sha.txt`, `Scratch.lean`, `proof1.txt` to `proof4.txt`, `helper3.txt`).
+
+**Changed:** `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, `PLAN.md` (P20.17n1 `[x]`), `PORT_MAP.md` (the `hybrid/dfa.rs` note names the four lemmas; status unchanged), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17n2 to P20.17n4 and P20.17o1 (the first `[ ]` tasks in file order whose dependencies are `[x]`; P20.17n4 uses `jump_rep_univ`), then P20.17n5, then P20.17o2.
+
+## Session 430: 2026-11-30: P20.17n2: A6: the dead ID after a transition: `step_dead_post` (split from P20.17n, A-56)
+
+Started from commit `59cc0e4c000a9214d0ba7ac2eadb48223799d44d` (session 429), on the branch `semaraugusto/phase20`.
+
+**Theorem proved**, in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` (appended after `eoiFwd_spec_tagged`'s guard; nothing earlier changed), with its axiom guard (`propext`, `Classical.choice`, `Quot.sound`): `step_dead_post`. **Helper lemmas** (four): `path_first_nc`, `match_cut'`, `getCachedState_deadId`, `next_dead_facts`.
+
+**Proof.** `step_dead_post` is `rep_post_dead`'s argument at `k`, through `post_of_acc`. `Rep` at `k` comes from `hinv.rep` (`hq`); the transition's facts are `step_nostart_nq`'s (`hjn hq`, `next_class`, `next_scratch`, `unitAt_eq`); `j = deadId` makes `getCachedState c j` the state `State.dead` (`getCachedState_deadId`, row 1 of `Cache.Ok.sentinels`), so `succState` on the byte has no ids and is no match state. `next_dead_facts` turns that into: no state of `recomp` is a match state; no thread `t` of `th` has a byte move `(t.1, k) -> (y, k + 1)` with a path from `y` to a match state (`next_stage1`'s `Wt` holds `y` and, through `path_first_nc`, a non-capture state after it, and `nextTail_state` says the ids are the non-capture members of that set); and, with an unanchored prefix, the loop state is not in `recomp` (`LoopStepped`, `next_stage1`'s last conjunct, `startUnanchored` is a `binaryUnion`: no capture state). Then, for each match `(pid, s, e)`: `e < k` is `Rep.accounted`; `k < s` is the recorded match (`Rep.record`) or, with no match and `anch = false`, the live prefix state (`Rep.alive`) which `next_dead_facts` denies, or, with `anch = true`, `NFA.anch_start`; `s <= k <= e` is `match_cut'` (`match_cut` with the shape of the state `q` at `k`: the match state, or the source of a byte move at `k`) and `Rep.covers`: a thread of `th` at `q` is denied by `next_dead_facts`, else `rs = some r <= s`. `next_rep` at `k + 1` is never used, so the byte at `k + 1` is never read. A `cycle of capture states` (`loopDeadHand`) is why `path_first_nc` is needed: `Useful` is what makes the capture chain after `y` leave to a non-capture state.
+
+**Port definitions changed:** none (no file under `Leangrep/`, `Tests/` or `scripts/` changed). **lean-regex citations:** none: the task names no lean-regex file (lean-regex has no lazy DFA).
+
+**Run first** (`.lake/p20/P20.17n2/runfirst.txt`): `regex-spec: 198 passed, 0 failed, 0 skipped` (the check `step_dead_post` is among them; the suite prints only its summary). **Counts, before and after** (`four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 475 jobs (475); `lake test` 76 summary lines, 733,071 passed, 0 failed, 25,968 skipped (the same), `regex-spec: 198 passed, 0 failed, 0 skipped`; `difftest-selftest: 26 passed, 0 failed` (the same), `difftest: 2903 passed, 0 failed` (the same); `lint: ok`. `leangrep` sha256 before and after: `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (unchanged); `leangrep_test` after: `c6f8850e91ccf0fb772614b6fa4770a1db62f1398027c3d2ed274757fe93c0b4`. `primary-spec` docstring lines: 11 (unchanged). `verify-printed.py PLAN.md P20.17n2 LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`: ok. Evidence: `.lake/p20/P20.17n2/`.
+
+**Changed:** `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, `PLAN.md` (P20.17n2 `[x]`), `PORT_MAP.md` (the `hybrid/dfa.rs` note names `step_dead_post` and its helpers; status unchanged), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17n3, P20.17n4 and P20.17o1 (the first `[ ]` tasks in file order whose dependencies are `[x]`; P20.17n4 uses `jump_rep_univ`), then P20.17n5, then P20.17o2.
+
+## Session 431: 2026-11-30: P20.17n3: A6: the start exit that finds no candidate: `step_start_none` (split from P20.17n, A-56)
+
+Started from commit `c02caaa93a7d680313401b2a63228a3c8df4968e` (session 430), on the branch `semaraugusto/phase20`.
+
+**Finding (A-57, PR-59).** `step_start_none` as printed was false: its hypotheses on `j` are `NextRes` and `hj : j.isStart = true`, and
+`Cache.IdOk` does not read the start bit while `LazyStateID.toStart` keeps every other flag, so `j0.toStart` of a real ID of a non-start state
+met them. The counterexample (`ab` on `ab`, byte-set prefilter `{a}`, `k = 1`, `j` the real transition on `b` with the start bit set: the premises
+hold, `postB none` is false) is in `.lake/p20/P20.17n3/finding.txt`; the coordinator reproduced it on one cache with every hypothesis in decidable
+form (`.lake/p20/coord/ForgedStart.lean`, `.out`) and the user chose option A: both `step_start_none` and `step_start_jump` (P20.17n4, same gap)
+take `(hU : dfa.UStart (dfa.getCachedState c j))` right after `hj`. Applied here: the two printed blocks in PLAN.md and session lines in P20.17n3,
+P20.17n4 and P20.17n5 (which gives `hU` from `FwdMid.held`, `FwdMid.tags` and `held_ustart`); `DECISIONS.md` A-57 and PR-59; the checks 25
+(`step_start_none`) and 26 (`step_start_jump`) of `Tests/RegexSpec.lean` add `uStartB dfa S'` to their hypothesis test (one condition on the line
+`if skOk && !anch && j.isStart && mat.isNone`). **Their counts do not change** (the run with the floors raised to 999999999, so that every check prints
+its count; `.lake/p20/P20.17n3/counts-before.txt` and `counts-after.txt`): `step_start_none` 175 checks, 17 at the quit byte, before and after;
+`step_start_jump` 71 and 8, before and after. The floors are as they were. The typecheck of the two changed statements: `.lake/p20/P20.17n3/Stmts.lean`,
+`Stmts.out` (exit 0, two `declaration uses 'sorry'` warnings; P20.17n5's parent block, P20.17n's `fwdLoop_spec`/`fwd_spec`, names neither lemma and
+was not retypechecked).
+
+**Theorem proved**, in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` (appended after `step_dead_post`'s guard; nothing earlier changed), with its axiom
+guard (`propext`, `Classical.choice`, `Quot.sound`): `step_start_none`. **Helper lemmas** (five): `path_first_nc'`, `match_cut''`,
+`epsReachL_nonprefix`, `next_start_facts`, `ustart_ids_fresh`.
+
+**Proof.** `jump_none`'s argument at `k`. `Rep` at `k` comes from `hinv.rep` (`hq`); `hU` and `NextRes` make the state `succState S (.u8 b')` an
+`startState0 .. st`, and `next_class` moves that to the byte `b` at `k` (`isMatch` false by `ustart_nomatch`: no match state in `recomp`, via
+`next_start_facts`). With `mat = none` (`rs = none`) every match `(pid, s, e)`: `k <= s` is `hskip` with the prefilter's `none` from `k`
+(`input.start <= k` is `Rep.pos_range`); `e < k` is `Rep.accounted`; `s < k <= e` is `match_cut''` and `Rep.covers`: a thread `(q, s')` of `th`
+with `q` a match state is denied by `next_start_facts`, else it has a byte move to `y` and a path from `y` to a match, whose first non-capture state `x`
+(`path_first_nc'`) is an ID of the new state (`next_start_facts`: `next_stage1`'s `Wt` and `nextTail_state`), hence an ID of `startState0 .. st`;
+`ustart_ids_fresh` (`startNew`, `epsReachL_toTrue`, `prefix_closure_true`) makes it a fresh start, a path from `startAnchored` at `k + 1`, and that gives
+an `InputMatch` from `k + 1`, which `hskip` excludes. The look-behind facts of the start state at `k + 1` are `behindLook_sound` (the byte at `k`:
+`next_flags`, `State.Equiv`'s `lookHave` clause, `FwdNfa.hquit` for the Unicode word look): the byte at `k + 1` is never read, and `next_rep` at `k + 1` is
+not used. `x` is no prefix state (`succ_not_prefix`, `epsReachL_nonprefix`: `q` is a thread, so not a prefix state). `hj` is not used (the printed
+binder stays; `hU` carries the tag's meaning).
+
+**Port definitions changed:** none (no file under `Leangrep/` or `scripts/` changed; `Tests/RegexSpec.lean` changed by the one condition above).
+**lean-regex citations:** none: the task names no lean-regex file (lean-regex has no lazy DFA).
+
+**Run first** (`.lake/p20/P20.17n3/runfirst.txt`): `regex-spec: 198 passed, 0 failed, 0 skipped` (the check `step_start_none` is among them; the suite prints
+only its summary). **Counts, before and after** (`four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 475 jobs (475); `lake test` 76 summary
+lines, 733,071 passed, 0 failed, 25,968 skipped (the same), `regex-spec: 198 passed, 0 failed, 0 skipped`; `difftest-selftest: 26 passed, 0 failed` (the same),
+`difftest: 2903 passed, 0 failed` (the same); `lint: ok`. `leangrep` sha256 before and after: `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205`
+(unchanged); `leangrep_test` after: `5f393f7c74d17e32d68acd46bd1cca6ab602e7e6787daa6d5619f15b3b14b435`. `primary-spec` docstring lines: 11 (unchanged).
+`verify-printed.py PLAN.md P20.17n3 LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`: ok. Evidence: `.lake/p20/P20.17n3/`.
+
+**Changed:** `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, `Tests/RegexSpec.lean` (one condition), `PLAN.md` (P20.17n3 `[x]`, the printed blocks of P20.17n3 and
+P20.17n4, session lines), `DECISIONS.md` (A-57, PR-59), `PORT_MAP.md` (the `hybrid/dfa.rs` note names `step_start_none` and its helpers; status unchanged),
+`PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17n4 (`step_start_jump`, now with `hU`; it uses `jump_rep_univ`, `step_start_none`'s argument and its helpers) and P20.17o1, then P20.17n5, then P20.17o2.
+
+## Session 432: 2026-12-01: P20.17n4: A6: the prefilter's jump over a quit byte: `step_start_jump` (split from P20.17n, A-56)
+
+Started from `9903b188b3b6721aacc29b50de43e866eda5308c` (session 431, P20.17n3).
+
+**Theorem proved**, in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` (appended after `step_start_none`'s guard; nothing earlier changed), with its axiom
+guard (`propext`, `Classical.choice`, `Quot.sound`): `step_start_jump`. **Helper lemmas** (two): `step_rep_w`, `start_jump_nomatch`.
+
+**Proof.** Two cases on the candidate. (1) `span.start = k + 1`: the state the transition reached is a start state (`hU`), so `j` is no match ID
+(`ustart_nomatch`); `step_rep_w` (`step_rep`'s proof with `next_rep`'s `hq` fed by `hq'`'s first conjunct instead of the quit set: the byte at the
+candidate is ASCII under a Unicode word look) gives `Rep` at `k + 1` for it with `mat = none`, and `jump_rep_univ` at `k + 1` (`p0 = k`, so `hk` and
+`hjump` hold, `hq'` is its `hq`) finishes. (2) `span.start > k + 1` (the byte at `k + 1` may be a quit byte, so there is no `Rep` at `k + 1`):
+`start_jump_nomatch` is `step_start_none`'s argument with the prefilter's skip only on `[k, B)` for `B = span.start > k + 1` (the fresh start it finds
+at `k + 1` is excluded by it), concluding that every match starts at `B` or later; that gives `startRep`'s `hold` and `hacc`, and `LookOk` at the
+candidate is `jump_rep_univ`'s (`startBuilder_universal`, `start_look` with `hq'`). `hj` is not used (the printed binder stays).
+
+**Port definitions changed:** none (no file under `Leangrep/`, `Tests/` or `scripts/` changed).
+**lean-regex citations:** none: the task names no lean-regex file (lean-regex has no lazy DFA).
+
+**Run first** (`.lake/p20/P20.17n4/runfirst.txt`): `regex-spec: 198 passed, 0 failed, 0 skipped` (the check `step_start_jump` is among them; the suite prints
+only its summary). **Counts, before and after** (`four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 475 jobs (475); `lake test` 76 summary
+lines, 733,071 passed, 0 failed, 25,968 skipped (the same), `regex-spec: 198 passed, 0 failed, 0 skipped`; `difftest-selftest: 26 passed, 0 failed` (the same),
+`difftest: 2903 passed, 0 failed` (the same); `lint: ok`. `leangrep` sha256 before and after: `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205`
+(unchanged); `leangrep_test` before and after: `5f393f7c74d17e32d68acd46bd1cca6ab602e7e6787daa6d5619f15b3b14b435`. `primary-spec` docstring lines: 11 (unchanged).
+`verify-printed.py PLAN.md P20.17n4 LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`: ok. Evidence: `.lake/p20/P20.17n4/`.
+
+**Changed:** `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, `PLAN.md` (P20.17n4 `[x]`, the session line), `PORT_MAP.md` (the `hybrid/dfa.rs` note names
+`step_start_jump` and its helpers; status unchanged), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17o1, then P20.17n5, then P20.17o2.
+
+## Session 433: 2026-12-01: P20.17n5: A6: `fwdLoop_spec` and `fwd_spec` with the repair (split from P20.17n, A-56)
+
+Started from `7157f1fcba8789cd97b1dbc72ebb3e5e96bf657d` (session 432, P20.17n4).
+
+**Theorems proved**, in `LeangrepProofs/RegexAutomata/Hybrid/Search.lean` (appended after `fwdAfter_spec`'s guard; nothing earlier changed), with their
+axiom guards (`propext`, `Classical.choice`, `Quot.sound`): `fwdLoop_spec`, `fwd_spec` (this closes P20.17n). **Helper lemmas**: `cns_cur_ok`, `ghostId`,
+`ghostId_val`, `ghostId_ok`, `nextState_ghost`, `FwdInv.update`, `FwdInv.ghost`, `mid_nd`, `step_run`, `step_mid`, `fwdFinish_post`.
+
+**The brief's route did not hold after a cache clear** (`.lake/p20/P20.17n5/gap.md`; the coordinator answered with option R). The task's "How" says to carry
+`FwdInv … sid k mat` from `c` to the cache `c'` the transition leaves and read `NextRes` there, "`Cache.Pres` keeps the states of the IDs `c` has". It does
+not: `Cache.Pres` is `Cache.Ok c'` and the search-progress flag, and `DFA.nextState_spec` / `Lazy.cacheNextState_spec` give `getCachedState c' j =
+succState … (getCachedState c sid) …` (the old cache for `sid`); `cacheNextState` can clear the cache (`Lazy.tryClearCache`: `c'` has at most 4 states) and
+re-adds the current state under a new ID (`cnsCur`), so the old `sid` is no row of `c'` and `FwdInv … c' sid` is false. The six step lemmas take `FwdInv` and
+`NextRes` on one cache. **What was done (option R, no statement changed):** `cns_cur_ok` (from `cns_cur`, P20.17g2d2) and `nextState_ghost` give, after a
+successful `nextState`, an ID `g` of `c'` with `IdOk`, a row past the sentinels and `getCachedState c' g = getCachedState c sid`; `ghostId_ok` strips the
+start tag of the copy (`ghostId`: the row's untagged ID, plus the match tag when the state is a match state), so `Cache.Held c' g` is not needed (`FwdInv.held`
+is vacuous for it; the step lemmas read only its state, `Cache.IdOk` ignores the start bit, and their conclusions are about `j`); `FwdInv.ghost` moves
+`FwdInv` to `(c', g)` (`rep`, `nostart`, `noprefix` read only the state, `dead` is vacuous for a row past the sentinels, `tags` from `FwdOp`); `mid_nd` builds
+`FwdMid dfa input anch c' j k mat` from `FwdInv … g`, `NextRes dfa c' (getCachedState c' g) b j` and `FwdWk c' j` with the six step lemmas unchanged
+(`FwdMid.exits` by `step_dead_post`, `step_match_some`, `step_start_none` and `step_start_jump`, their `hU` from `FwdWk.held`, `FwdWk.tags` and `held_ustart`;
+`rep` by `step_rep`; `nostart` and `noprefix` by `step_nostart_nq`); `step_mid` adds the dead `sid` (`nextState_dead`: no step lemma, `FwdInv.dead`,
+`nostart` and `noprefix` of `FwdInv` carry over) and peels `Search.step` (`step_run`); `FwdInv.update` is `FwdInv` after `Cache.searchUpdate`.
+
+**Proof of `fwdLoop_spec`.** The cache conjunct is `fwdLoop_out` from `FwdInv.wk` (session 428). The answer conjunct unfolds `Search.fwdLoop.eq_def`: `k < input.end`
+with a tagged `sid`: `searchUpdate`, `step_mid`, `fwdAfter_spec` with the same `IH`; an untagged `sid`: `scanFwdFast_eq`, `scanFwd_spec` (`hv`, `hno`), not stopped:
+`fwdFinish_post` at `scan.next` (`FwdInv` at `input.end`), stopped with the unknown next ID: `searchUpdate`, `step_mid` at `scan.prev`, `fwdAfter_spec` at `scan.pos`
+with `IH` weakened, stopped with a known next ID: `mid_nd` on the same cache (`g = scan.prev`, `FwdWk` of `scan.next` from `wk_scan`) and `fwdAfter_spec`; `k = input.end`:
+`fwdFinish_post`. `fwdFinish_post`: the dead ID by `eoiFwd_dead` and `FwdInv.dead`, any other ID by `eoiFwd_spec_tagged` (which asks no untagged ID, so
+`eoiFwd_spec` is not used). `fwd_spec` is `Nat.strongRecOn` on `input.end + 1 - k`; `k > input.end` is `FwdLoopOk`'s vacuous case. The lower bound
+`input.start ≤ k` was not needed (the step lemmas get `Rep`).
+
+**Port definitions changed:** none (no file under `Leangrep/`, `Tests/` or `scripts/` changed).
+**lean-regex citations:** none: the task names no lean-regex file (lean-regex has no lazy DFA).
+
+**Run first** (`.lake/p20/P20.17n5/runfirst.txt`): `regex-spec: 198 passed, 0 failed, 0 skipped`. **Counts, before and after** (`four-*.txt`, `four-counts.txt`;
+all four exits 0): `lake build` 475 jobs (475); `lake test` 76 summary lines, 733,071 passed, 0 failed, 25,968 skipped (the same), `regex-spec: 198 passed, 0 failed,
+0 skipped`; `difftest-selftest: 26 passed, 0 failed` (the same), `difftest: 2903 passed, 0 failed` (the same); `lint: ok`. `leangrep` sha256 before and after:
+`e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (unchanged); `leangrep_test`: `5f393f7c74d17e32d68acd46bd1cca6ab602e7e6787daa6d5619f15b3b14b435`.
+`primary-spec` docstring lines: 11 (unchanged). `verify-printed.py PLAN.md P20.17n LeangrepProofs/RegexAutomata/Hybrid/Search.lean`: ok (2 blocks, 0 bad). Evidence:
+`.lake/p20/P20.17n5/`.
+
+**Changed:** `LeangrepProofs/RegexAutomata/Hybrid/Search.lean`, `PLAN.md` (P20.17n5 and P20.17n `[x]`, the session lines), `PORT_MAP.md` (the `hybrid/search.rs`
+note names `fwdLoop_spec` and `fwd_spec`; status unchanged), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17o1 (`start_dead_post`, `entry_jump_rep`), then P20.17o2.
+
+## Session 434: 2026-12-01: P20.17o1: A6: the entry: `start_dead_post` and `entry_jump_rep` (split from P20.17o, A-56)
+
+Started from commit `26261f10635bdb0b1399d45bde0d30d0a575c4ef`. **Proved**, in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` after `step_start_jump`
+(statements as printed; axioms `propext`, `Classical.choice`, `Quot.sound`): `start_dead_post` and `entry_jump_rep`. **Helper lemmas:** none.
+
+**Proof of `start_dead_post`.** `startRep` (P20.17k2a) at `k2 = input.start` with the start state of the search: `hlook` is vacuous (`rw [hd]`, then
+`dead_lookNeed`: `State.dead.lookNeed` is empty, so `LookOk`'s hypothesis `lookNeed.isEmpty = false` is absurd), `hold` is vacuous (`input.start ≤ s < input.start`),
+`hacc` is `hm.1` (`input.start ≤ s`) with `hm.start_le`; the `Rep` it gives is turned into the dead ID's state by `hd`, and `rep_post_dead` (P20.17h) finishes. The
+first try worked: `hlook` was vacuous in the form `startRep` takes it.
+
+**Proof of `entry_jump_rep`.** `jump_rep_univ`'s `hlook2` copied (`S2` is a start state, from `hS` or `hS2`; with `lookSetPrefixAny` empty `startBuilder_universal` gives no
+`lookNeed`, otherwise `start_look` with `hq'`), then `startRep` at `span.start` for every case, with `hold` and `hacc` taken from `PrefilterSkips` at `input.start`
+and `hfind` (`hskip0 : ∀ q, input.start ≤ q → q < span.start → ¬ Starts input q`): a match starting in `[input.start, span.start)` is a start there, one starting later
+ends at or after `span.start`. No `Rep` at `input.start` is read (so no `startBuilder_rep` and no bound on the byte at `input.start`), and `ustart_fresh`'s facts are not
+needed either; `hf : anch = false` is not used (referenced once so the unused-variable linter stays quiet).
+
+**Port definitions changed:** none (no file under `Leangrep/`, `Tests/` or `scripts/` changed).
+**lean-regex citations:** none: the task names no lean-regex file (lean-regex has no lazy DFA).
+
+**Run first** (`.lake/p20/P20.17o1/runfirst.txt`): `regex-spec: 198 passed, 0 failed, 0 skipped`. **Counts, before and after** (`four-*.txt`, `four-counts.txt`; all four exits 0):
+`lake build` 475 jobs (475); `lake test` 76 summary lines, 733,071 passed, 0 failed, 25,968 skipped (the same), `regex-spec: 198 passed, 0 failed, 0 skipped`;
+`difftest-selftest: 26 passed, 0 failed` (the same), `difftest: 2903 passed, 0 failed` (the same); `lint: ok`. `leangrep` sha256 before and after:
+`e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (unchanged); `leangrep_test`: `5f393f7c74d17e32d68acd46bd1cca6ab602e7e6787daa6d5619f15b3b14b435`.
+`primary-spec` docstring lines: 11 (unchanged). `verify-printed.py PLAN.md P20.17o1 LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`: ok (1 block, 2 pieces, 0 bad). Evidence:
+`.lake/p20/P20.17o1/`.
+
+**Changed:** `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, `PLAN.md` (P20.17o1 `[x]`, the session line), `PORT_MAP.md` (the `hybrid/dfa.rs` note names the two lemmas; status
+unchanged), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17o2 (`fwdOut_new`, `findFwdImp_spec`, `trySearchFwd_inv`).
+
+## Session 435: 2026-12-01: P20.17o2: A6: the entry points with the repair: `fwdOut_new`, `findFwdImp_spec`, `trySearchFwd_inv` (split from P20.17o, A-56)
+
+Started from commit `f036aa8fe6d53e1707b7882867e3f8b3d81a90b5`. **Proved** (statements as printed; axioms `propext`, `Classical.choice`, `Quot.sound`): `fwdOut_new` in
+`LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` (after `entry_jump_rep`), `findFwdImp_spec` and `trySearchFwd_inv` in `Hybrid/Search.lean` (after `fwd_spec`). **Helper
+lemmas** (all in `Search.lean`, above the theorems): `init_gen`, `searchStart_eq`, `gcs_start`, `FwdWk.start`, `FwdInv.start`, `find_none_post`, `done_post`, `lb_eq0`,
+`getCachedState_quitId`, `quitId_tagged`, `fwdLoop_quit`, `entry_inv`.
+
+**Proof.** `fwdOut_new`: `Cache.new_ok`. `findFwdImp_spec`: `findFwdImp` unfolds (`runOn_bind`) to a match on `initFwd`'s result. `init_gen` is `wk_restart` and `restart_spec` for
+any unanchored input and a cache that has no search in progress (`DFA.startState_spec`, `ss_notUnknown`, `ss_lb_quit`; `FwdOp` and the state `startState0 … (startOfLB …)`), so
+the cache conjunct is `FwdWk.start` (the weak invariant after `searchStart`) and `fwdLoop_out` in every branch, and an error or `return none` leaves `FwdOut` from `FwdOp`.
+The answer, with no prefilter: `entry_inv` (`FwdInv.start`: `rep` is `startBuilder_rep`, `hq` from the guard and the start state's quit check through `lb_eq0`; `dead` is
+`start_dead_post`) and `fwd_spec` at `input.start`. A prefilter that finds nothing: `find_none_post` (no `Rep`: a match starts at `input.start` or later, which `PrefilterSkips`
+at `input.start` denies). A first candidate: `entry_jump_rep` for every case (it needs no `Rep` at `input.start` and no bound on the byte there, so the
+`startBuilder_rep` and `jump_rep_univ` split of the plan's text (b) is not needed), `jump_inv` on the cache after `searchStart` (`FwdWk.start`; `gcs_start`: the state of the ID is
+unchanged), the row past the sentinels from `ustart_prefix` (`anch = false` by `FwdIn.hapre`: the state holds the prefix loop state, so it is not `State.dead`), and `fwd_spec` at
+`span.start`; with `lookSetPrefixAny` not empty `init_gen` is used again for `input.setStart span.start` (`prefilterRestart` is `initFwd` of it) and `lb_eq` gives the byte before
+the candidate. `trySearchFwd_inv`: `trySearchFwd = findFwd` for `hutf8` (`utf8empty` is false: the match on `findFwd`'s result is the identity), `findFwd`'s `isDone` is
+`done_post` (`NFA.Path.pos_le`), else `findFwdImp_spec` with `getPrefilter` and `input.getEarliest`.
+
+**The quit ID as the start ID (the coordinator's note).** `FwdInv.id` does not admit `dfa.quitId`, which `initFwd` can return (`Cache.Ok.starts_ok` allows it exactly when the
+start state is `State.dead`). `entry_inv` takes `sid ≠ dfa.quitId`; for `sid = dfa.quitId` (no prefilter: the dead start state means an always-anchored NFA, `FwdIn.hapre`),
+`fwdLoop_quit` says the loop from the quit ID answers an error or the `mat` it was given (`nextState_quit`, `nextEoiState_sentinel`, `eoiFwd_run_lt`, `eoiFwd_run_ge`), and the
+state is `State.dead` (`getCachedState_quitId`), so `start_dead_post` gives `FwdPost none`. For the dead ID itself `FwdInv` holds (`rep` by `startBuilder_rep` under the
+guard, `dead` by `start_dead_post`).
+
+**Deviation from the plan's text.** (b): `entry_jump_rep` alone (not `jump_rep_univ` with `startBuilder_rep` or `entry_jump_rep` by the byte at `input.start`), as it needs
+neither. The cache half of `findFwdImp_spec` goes through `fwdLoop_out` (a weak `FwdWk`) for every input, `input.start ≤ input.end` or not. No other change.
+
+**Port definitions changed:** none (no file under `Leangrep/`, `Tests/` or `scripts/` changed).
+**lean-regex citations:** none written (lean-regex has no lazy DFA); the only lean-regex name in the task is `NFA.Path.le` for `isDone`, and `done_post` uses the local `NFA.Path.pos_le`, which already carries "After lean-regex's `NFA.Path.le`".
+
+**Run first** (`.lake/p20/P20.17o2/runfirst.txt`): `regex-spec: 198 passed, 0 failed, 0 skipped`. **Counts, before and after** (`four-*.txt`, `four-counts.txt`; all four exits 0):
+`lake build` 475 jobs (475); `lake test` 76 summary lines, 733,071 passed, 0 failed, 25,968 skipped (the same), `regex-spec: 198 passed, 0 failed, 0 skipped`;
+`difftest-selftest: 26 passed, 0 failed` (the same), `difftest: 2903 passed, 0 failed` (the same); `lint: ok`. `leangrep` sha256 before and after:
+`e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (unchanged); `leangrep_test`: `5f393f7c74d17e32d68acd46bd1cca6ab602e7e6787daa6d5619f15b3b14b435`.
+`primary-spec` docstring lines: 11 (unchanged). `verify-printed.py PLAN.md P20.17o` on `Dfa.lean` and `Search.lean` concatenated: ok (1 block, 3 pieces, 0 bad). Evidence:
+`.lake/p20/P20.17o2/` (`S2.lean` is the scratch the proofs were developed in, `assemble.py` the script that put the proofs into the modules).
+
+**Changed:** `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, `LeangrepProofs/RegexAutomata/Hybrid/Search.lean`, `PLAN.md` (P20.17o2 and P20.17o `[x]`, the session lines),
+`PORT_MAP.md` (the `hybrid/dfa.rs` and `hybrid/search.rs` notes; status unchanged), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.18 (`DFA.trySearchFwd_spec`, the composition).
+
+## Session 436: 2026-12-01: P20.18: A6, the closing task: `DFA.trySearchFwd_spec`
+
+Started from commit `d02e9824e77fb0a10b6fb935c8ca380a68fd3fe7` (session 435), on the branch `semaraugusto/phase20`.
+
+**Proved:** `DFA.trySearchFwd_spec` (A6's primary theorem, with its `primary-spec` docstring and axiom guard `[propext, Classical.choice, Quot.sound]`), in
+`LeangrepProofs/RegexAutomata/Hybrid/Search.lean`, as printed. Helper lemmas: none. The last section's `open` of `Nfa.Thompson` is extended to `(NFA PrefilterSkips Compiler)`; the module header got one paragraph.
+
+**The proof** (the composition of session 334's line, as the definitions are now; no difference from it): `buildFromNfa_wf` gives `dfa.nfa = nfa`, `dfa.config = cfg` and `dfa.Wf` (both equations used by `subst`);
+`FwdNfa dfa` is `⟨buildFromNfa_wf's Wf, hwf, compile_size, compile_prefixShape, compile_lookSummary, compile_prefixLooks, compile_byteSummary, hrev, hkind, hsa, compile_matchPids, buildFromNfa_quit⟩`
+(`DFA.patternLen` is `nfa.patternLen` by definition, so `hpid` needs no conversion). `Inv := FwdOut dfa`; `Inv (Cache.new dfa)` is `fwdOut_new`. For an input with `anchored = .no`, `trySearchFwd_inv dfa input c hN hutf8 hno hc`
+gives the cache conjunct, and the answer conjunct from `FwdIn dfa input dfa.config.getPrefilter`: `hv`, `hno`, `hskip` are the statement's, `hle` is `prefilter_find_le` with `Valid.end_le` and `Valid.size_lt`, and `hapre` is the statement's
+`hapre` through `stateID_beq_iff` (`isAlwaysStartAnchored` is `startAnchored == startUnanchored`). The statement's `.run c` and `trySearchFwd_inv`'s `.runOn c` agree by `rfl` (the `Id.run`), so no rewriting is needed.
+`hun` is not used (P20.17's line says why); the unused-variable linter does not flag a theorem's hypothesis.
+
+**Port definitions changed:** none (no file under `Leangrep/`, `Tests/` or `scripts/` changed). **lean-regex citations:** none: the task names no lean-regex file.
+
+**Run first** (`.lake/p20/P20.18/runfirst.txt`): `regex-spec: 198 passed, 0 failed, 0 skipped`. **Counts, before and after** (`four-*.txt`, `four-counts.txt`; all four exits 0):
+`lake build` 475 jobs (475); `lake test` 76 summary lines, 733,071 passed, 0 failed, 25,968 skipped (the same), `regex-spec: 198 passed, 0 failed, 0 skipped`;
+`difftest-selftest: 26 passed, 0 failed` (the same), `difftest: 2903 passed, 0 failed` (the same); `lint: ok`. `leangrep` sha256 before and after:
+`e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (unchanged); `leangrep_test`: `5f393f7c74d17e32d68acd46bd1cca6ab602e7e6787daa6d5619f15b3b14b435`.
+`primary-spec` docstring lines: 12 (was 11): `/usr/bin/grep -rn '^/-- primary-spec (' LeangrepProofs` prints 12 lines, the last in `Hybrid/Search.lean`. `verify-printed.py PLAN.md P20.18` on `Search.lean`: ok (1 block, 0 bad).
+Evidence: `.lake/p20/P20.18/` (`Scratch.lean` is the file the proof was developed in).
+
+**Changed:** `LeangrepProofs/RegexAutomata/Hybrid/Search.lean`, `PLAN.md` (P20.18 `[x]`, the session line), `PORT_MAP.md` (the `hybrid/search.rs` note; status unchanged), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.19 (PLAN.md's order; it needs P20.4, P20.11, P20.14, P20.16 and P20.18).
+
+## Session 437: 2026-12-01: R20: the review's P20.19 and P20.20 findings (PR-60, PR-61, Q-72, Q-73)
+
+Started from commit `06d7b6a90fabf164f02ef7a57ac5cf0a6b5aca09` (session 436), on the branch `semaraugusto/phase20`. Not a PLAN.md task: the proposals for the user's review findings on P20.19 and P20.20 (PLAN.md "Phase 20 review findings (2026-11-30)": "P20.19: the proposed TwoWayAgrees premise is false" and "P20.20: two gaps in the matcher statements"). Nothing was proved in the tree and no `.lean` file changed: the commit is Markdown only (`DECISIONS.md` PR-60, PR-61, Q-72, Q-73; `PLAN.md` one line each in P20.19 and P20.20; this entry).
+
+**PR-60 (Q-72), `TwoWayAgrees`.** (1) The review's block reproduced (`.lake/p20/R20/TwoWayFalse.out`: `(some 0, none)`), and `not_TwoWayAgrees_old : ¬ TwoWayAgrees` proved on the printed definition (`NotTwoWayOld.lean`). (2) **Found: the review's repair as written is false too.** `(Finder.new needle).find h start stop = findNaive h needle start stop` for every `h` is refutable by an array of `USize.size + 1` bytes: `Memchr.memchr`'s Lean body (`findByte`) reads `stop.toUSize`, so it searches `[0, 1)`; `.oneByte` finders and Two-Way's packed-pair prefilter both call it. Proved with no `sorry`, axioms `[propext, Classical.choice, Quot.sound]` (`Oversized.lean`: `not_unbounded`). The unbounded local `hTW` of P13.25 to P13.27 has the same hazard for finders with a prefilter (not proved). (3) Options: A (recommended) needle form with `0 < needle.size` and `h.size < USize.size`, `TwoWayAgrees.hTW`, and the bound added to the local `hTW` of `Choice.find_memmem_exact` (and a `hsz` binder), `Choice.find_exact`, `Choice.find_sound_skip`; A′ the same without touching Phase 13 (bounded copies); B the record form with `finder = Finder.new finder.needle`; C the review's text (refuted). A and B typechecked on a copy of the whole `Util/Prefilter.lean` with the edits, `find_start_ge` proved (two lines) and both call sites as examples: exit 0, no `sorry`, every guard of the module passes (`PrefilterBdd.lean`). Tested form: `Tests/Memchr.lean` `generated` (40,000 comparisons by the code; `memchr: 193550 passed, 0 failed, 0 skipped`) and `automata-prefilter/contracts/memmem/two-way` (94,648 comparisons on `Choice.new`'s finders, 0 mismatches; `automata-prefilter: 82584 passed, 0 failed, 0 skipped`); `TwoWayNew.out`: 3,833,522 exhaustive comparisons with a nonempty needle, 0 mismatches.
+
+**PR-61 (Q-73), P20.20's two gaps.** (1) The candidate offset: `pos ≤ i ∧ i ≤ hay.size ∧` in the branch (the review's text). `Candidate.out` (native, the corpus and seeds of `matcherTests`): 38,093 windows (16,656 `none`, 20,473 `.confirmed`, 964 `.candidate`), 0 violations of `pos ≤ i ≤ hay.size`; the negative control, `.candidate 0` at the 35,396 windows with `pos > 0`: the printed oracle accepts all, the new bound rejects all. The bounds come from P20.19's `HalfSpec` (`InputMatch`'s bounds and `Matches.le`). The oracle change is described in PR-61, not made. (2) The cache history: the table of the five constructors against the meta searches (which method, input, anchoring, cache) is in PR-61; every input is `anchored = .no` and its haystack is `hay` (or `default`, empty, for a span `setSpan` refuses), so option A is `(hsz : hay.size < USize.size)` in each constructor, and the bridge `RegexMatcher.CacheOf.bridge` (main cache and fast cache, successive calls on different haystacks) is **proved** by induction (`BridgeR20.lean`, no `sorry`, standard axioms). Option B (an oversized search keeps `Regex.CacheOf`) is not plausible: `searchLoop_wf_inp` uses `hmono` as its measure and `memchr` wraps. Note: `Matcher.findCandidateLine` has no constructor, and nothing under `Leangrep/` calls it on `RegexMatcher`.
+
+**Typechecks** (`StmtsR20.lean`, `.out`, `.exit`): both blocks as PLAN.md would print them after the proposals, with `sorry`: exit 0, 8 `sorry` warnings (`StmtsOld`: 6, the blocks as they are now). The blocks were cut out of PLAN.md and edited by `mk.py` (every replacement asserts one occurrence).
+
+**Evidence directory:** `.lake/p20/R20/` (not committed): `TwoWayFalse`, `NotTwoWayOld`, `Oversized`, `TwoWayNew` (native), `DeriveTWUnbounded`, `PrefilterBdd`, `Candidate` (native), `BridgeR20`, `StmtsOld`, `StmtsR20`, `StmtsNoBridge`, `Imp`, `mk.py`, `mkbdd.py`, `mkbridge.py`, `build.sh`, `blocks/`, `memchr.out`, `automata-prefilter.out`; each `.lean` has its `.out` and `.exit`.
+
+**Counts: Markdown only** (no build, test or difftest run; no `.lean` file of the tree changed: `git diff --cached --name-only` lists `DECISIONS.md`, `PLAN.md`, `PROGRESS.md`). `lake test -- memchr` and `lake test -- automata-prefilter` were run for the counts above, both exit 0. Stubs: none added or removed. Performance notes: none. PORT_MAP.md: unchanged.
+
+Next: Q-72 and Q-73 wait for the user (P20.19 and P20.20 wait for them; P20.21 is last). Whichever options the user takes, P20.19's and P20.20's printed text is replaced by the blocks in `.lake/p20/R20/blocks/new19.lean`, `newge.lean` and `new20.lean` (cut from PLAN.md by `mk.py`).
+
+## Session 438: 2026-12-01: the user's answers to Q-72 and Q-73 recorded (A-58)
+
+The coordinator of the Phase 20 run reran session 437's evidence (`TwoWayFalse`, `NotTwoWayOld`, `Oversized`, `DeriveTWUnbounded`,
+`PrefilterBdd`, `BridgeR20`, `StmtsR20`, `StmtsOld`: identical exits, no error, no `sorryAx` in any axiom list) and put Q-72 (PR-60) and
+Q-73 (PR-61) to the user, who chose option A for both: `TwoWayAgrees` over needles with `0 < needle.size` and `h.size < USize.size`, the
+same bound in the local `hTW` of the three Phase 13 theorems; the candidate bounds, `hsz` in `RegexMatcher.CacheOf`'s five search
+constructors and the printed bridge. Recorded as A-58 in DECISIONS.md: Q-72 and Q-73 off the open list, PR-60 and PR-61 accepted with
+option A. PLAN.md's "waits Q-72"/"waits Q-73" lines (session 437) stay until the session that applies A-58 replaces them. Markdown only:
+no code, test or proof changed. Stubs: none added or removed. Performance notes: none.
+Next: the A-58 session (Phase 13's three statements and their printed blocks, P20.19's and P20.20's blocks, the candidate oracle), then
+P20.19.
+
+## Session 439: 2026-12-01: A-58 applied (PR-60, PR-61): `TwoWayAgrees` bounded, Phase 13's `hTW` bounded, P20.19's and P20.20's blocks, the candidate oracle
+
+Started from commit `94385727c8e029266b5249689e3f208d13b09af9` (session 438), on the branch `semaraugusto/phase20`. Not a PLAN.md task: the session that applies
+the user's answers to Q-72 and Q-73 (DECISIONS.md A-58, PR-60 and PR-61 option A), as session 426 applied A-56. No theorem of a task is proved.
+
+**Phase 13's three statements** (`LeangrepProofs/RegexAutomata/Util/Prefilter.lean`): `Choice.find_memmem_exact` (the local `hTW` bounded by `h.size < USize.size →`, and a new last
+binder `hsz : hay.size < USize.size`; proof `rw [hTW _ _ _ hsz, …]`), `Choice.find_exact` (the local `hTW` bounded; the `.memmem` case passes `hsz` to `find_memmem_exact`) and
+`Choice.find_sound_skip` (the local `hTW` bounded; proof unchanged). The module is the first 1,530 lines of `.lake/p20/R20/PrefilterBdd.lean` (the typechecked result), applied as a
+`diff` (six lines: 1199, 1201, 1211, 1377, 1389, 1410; `EV/prefilter.patch`), plus one clause in the module's header (the bound, A-58; `EV/prefilter.diff` shows only those lines). The appended part
+of `PrefilterBdd.lean` (`TwoWayAgrees`, `TwoWayAgrees.hTW`) is not copied: it belongs to P20.19. `lake env lean` on the module from scratch: exit 0, no output (every axiom guard passes);
+`lake build LeangrepProofs`: 188 jobs, exit 0. Nothing else reads the three theorems (`Hybrid/Dfa.lean`: a comment; `Tests/AutomataPrefilter.lean`: docstrings).
+
+**PLAN.md** (`EV/edit_plan.py`, every replacement asserting that its old text is there the stated number of times; the Lean text of P20.19 and P20.20 comes from `.lake/p20/R20/blocks/`, which `R20/mk.py` cut
+from PLAN.md itself): the five Phase 13 copies of the three statements (P13.13 twice, P13.25, P13.26, P13.27) and `Choice.find_start_ge` of P20.19 are the module's text; one session line in each of
+P13.25, P13.26 and P13.27 (a P13.13 copy gets none). P20.19: `TwoWayAgrees` (the needle form, `0 < needle.size`, `h.size < USize.size`, its doc comment), the new lemma `TwoWayAgrees.hTW` printed with
+`sorry` directly after it and before `Regex.CacheOf`, the "How" (`htw.hTW kind needles c hc` as `find_exact`'s `hTW`; `TwoWayAgrees.hTW` in the `hmono` bullet), "Run first" (the two tested checks
+`automata-prefilter/contracts/memmem/two-way` and suite `memchr`), "Done when" (the lemma too; the three Phase 13 theorems edited here). P20.20: the five `RegexMatcher.CacheOf` search constructors with
+`(hsz : hay.size < USize.size)`, `RegexMatcher.CacheOf.bridge` printed after the inductive (with `sorry`), the `.candidate i` branch with `pos ≤ i ∧ i ≤ hay.size ∧`, "How" (the bridge in "The caches"; a bullet that
+`pos ≤ i ∧ i ≤ hay.size` comes from P20.19's `HalfSpec` on the half search that gave `i`), "Run first" (also names the new control check; not in PR-61's list), "Done when" (the bridge compiles too). The
+introduction's list of tested hypotheses: `TwoWayAgrees` "on the finders `Finder.new` builds, for haystacks of fewer than `USize.size` bytes" and the haystack bound "of each haystack in a cache's history as well as of
+the one searched". The two "Session 437: waits Q-72/Q-73" lines are one "Session 439: Q-72 and Q-73 answered by A-58 …; this task no longer waits" line each (P20.19, P20.20). The "Revise …"/"Use …" lead bullets stay, as in
+session 426. No marker changes.
+
+**`Tests/RegexSpec.lean`:** `candidateOk hay pos i ms` (the new function: `pos ≤ i && i ≤ hay.size && ms.all …`, the bound outside `ms.all`), used by `matcherTests`' `.candidate` branch; a tally
+`candidateControl` and the check `findCandidateLineWindow_spec/control`, which requires `!candidateOk hay pos 0 ms` at every window with `pos > 0`, floor 20,400. Counts (read with the floors raised, `EV/counts-probe.txt`):
+`findCandidateLineWindow_spec` 23,172 checks (floor 22,000, unchanged, 0 wrong), `findCandidateLineWindow_spec/control` 21,531 checks (0 wrong). **The control's count is not PR-61's 35,396**:
+`Candidate.lean`'s corpus had 38,093 windows (35,396 with `pos > 0`), `matcherTests`' loop has 23,172 (21,531 with `pos > 0`; one window with `pos = 0` per matcher, so 1,641 matchers against `Candidate.lean`'s 2,697; the difference was not investigated);
+the floor is 95% of what the suite sees (20,454), 20,400, not 33,600. **Negative control** (evidence, not committed; `EV/negcontrol.txt`): with `candidateOk`'s bounds removed (the old oracle's text), the check fails:
+`regex-spec/findCandidateLineWindow_spec/control: 21531 checks (floor 20400), 21531 wrong`, `regex-spec: 198 passed, 1 failed, 0 skipped`.
+
+**Typecheck** (`EV/Stmts.lean`, `.out`, `.exit`): P20.19's and P20.20's blocks as PLAN.md now prints them, cut out by `EV/mkstmts.py` (the layout of `StmtsR20.lean`): exit 0, 8 `declaration uses sorry` warnings and no other
+output; the file is byte-identical to `.lake/p20/R20/StmtsR20.lean`. `verify-printed.py` (`EV/verify-before.txt`, `EV/verify-after.txt`, the same output before and after, since PLAN.md and the module changed together): for P13.25,
+P13.26 and P13.27 the statement piece is `ok` on `Prefilter.lean` (before: the same). The helper pieces `go_succ`, `go_zero` (P13.25), `exists_least` (P13.27) and P13.13's two docstring-plus-statement pieces
+are `MISSING` on `Prefilter.lean` before and after, with the same output: `go_succ` and `go_zero` are printed with `memmem.findNaive.go` under an `open`, where the module writes `Memchr.memmem.findNaive.go`; `exists_least` is in `LeangrepProofs/Basic.lean`; P13.13's two docstrings are not the module's. Nothing here touches them.
+
+**Port definitions changed:** none (no file under `Leangrep/` or `scripts/`). **lean-regex citations:** none: no theorem is written. **Run first** (`EV/runfirst.txt`): `regex-spec: 198 passed, 0 failed, 0 skipped`.
+**Counts, before and after** (`EV/four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 475 jobs (475); `lake test` 76 summary lines, 733,071 passed (733,072), 0 failed, 25,968 skipped (the same),
+`regex-spec: 199 passed, 0 failed, 0 skipped` (198); `difftest-selftest: 26 passed, 0 failed` (the same), `difftest: 2903 passed, 0 failed` (the same); `lint: ok`. `leangrep` sha256 before and after:
+`e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (unchanged); `leangrep_test` after: `dd74810facc00e2e9074c3cd8f615966324ea34bfceb65f548c9af7941c065ad` (the test file changed).
+`primary-spec` docstring lines: 12 (unchanged). Evidence: `.lake/p20/A58/` (EV, not committed).
+
+**Changed:** `LeangrepProofs/RegexAutomata/Util/Prefilter.lean`, `Tests/RegexSpec.lean`, `PLAN.md`, `PROGRESS.md`. `PORT_MAP.md`: none (no note names `hTW`). Stubs: none added or removed. Performance notes: none.
+
+Next: P20.19 (PLAN.md's order; it adds `TwoWayAgrees`, `TwoWayAgrees.hTW`, `Regex.CacheOf`, the two closing theorems and `Choice.find_start_ge` in `Meta/Regex.lean`).
+
+## Session 440: 2026-12-01: P20.19a: the meta regex, piece a (the checkpoint and the split of P20.19)
+
+Started from `0277e73c401961cc982680ddf26d3f149ec09c6b`. The session did two things: the survey and split of P20.19 (checkpoint commit `c4d76d96b76732ae4009999a4acf39033f22d047`, PLAN.md only), then P20.19a.
+
+**The survey** (`.lake/p20/P20.19/`: `Checkpoint.lean`, `checkpoint.md`, `new-stmts.lean`, `hapre-link-eval.txt`, `runfirst.txt`): the proof is `Regex.spec` (an `∃ Inv`, as `PikeVM.search_spec` and `DFA.trySearchFwd_spec` are) plus `Regex.CacheOf.inv` (induction on the history); `Regex.spec` is `isImpossible_spec`, then `strategyNew_cases`: `Pre` (`Pre.fromPrefixes_half`, `Pre.fromAlternationLiterals_half`) or `Core` (`Core.spec`: `Core.new_facts`, `compile_spec`, `compile_size`, `PikeVM.search_spec` with `hmono` by `Prefilter.new_mono`, `hybridEngineNew_forward`, `DFA.trySearchFwd_spec` with `hapre` by `compile_starts_eq` and `CorePre`, `PrefilterSkips` by `prefixPrefilter_skips`, `NFA.halfSpec_meta`). 19 new statements, typechecked with `sorry` (`autoImplicit false`), read by the coordinator. **Finding:** for `hirs = #[]` the compiler adds no unanchored prefix (`allAnchored` is vacuously true) while `RegexInfo.isAlwaysAnchoredStart` is false (the union of no properties has an empty prefix look set), so `hapre` needs "the prefix literals of no pattern give no prefilter" (`prefixes_nil`); `CorePre` carries it (`hapre-link-eval.txt`: twelve patterns, `#[]` the only exception). **Split** (PLAN.md): P20.19a (this), P20.19b (the `Pre` strategy; it first adds two `regex-spec` checks, the coordinator's correction 2), P20.19c (the compiler's links; may split c1/c2), P20.19d (what the port builds), P20.19e (`Core.spec`), P20.19f (`Regex.spec`, `Regex.CacheOf.inv`, the two primary theorems). P20.19's marker is `[~]`; it becomes `[x]` with P20.19f.
+
+**P20.19a proved**, in the new module `LeangrepProofs/RegexAutomata/Meta/Regex.lean` (imported by `LeangrepProofs.lean`): `TwoWayAgrees` (a definition) and `Regex.CacheOf` (an inductive), pasted as printed; `TwoWayAgrees.hTW` (session 437's proof from `.lake/p20/R20/PrefilterBdd.lean`); `Choice.find_start_ge` (in namespace `Leangrep.RegexAutomata.Util`, a corollary of `Choice.find_exact`); `Prefilter.new_mono` (`Choice.find_start_ge` with `htw.hTW`); `prefixPrefilter_skips` (`prefixes_sound` and `Choice.find_sound_skip`, with `bytesAt_get` of `LeangrepProofs/GrepRegex/NonMatching.lean` for `OccursIn`). Axiom guards: only `propext`, `Classical.choice`, `Quot.sound`. No helper lemma. No binder of a printed statement turned out unused. `verify-printed.py PLAN.md P20.19a …/Meta/Regex.lean`: 6 pieces ok, 0 bad (for P20.19 the two primary theorems are MISSING until P20.19f, as expected). `prefixPrefilter_skips` does not use `hlo`/`hhi` of `PrefilterSkips` (they are introduced, not statement binders).
+
+**Port definitions changed:** none. **lean-regex citations:** none: the task names no lean-regex file. **Run first** (`.lake/p20/P20.19/runfirst.txt`): `regex-spec: 199 passed, 0 failed, 0 skipped` (the checks `Prefilter.find_mono` and `PrefilterSkips` behind the two new statements pass).
+**Counts, before and after** (`.lake/p20/P20.19/four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 475 jobs (476: the new module); `lake test` 76 summary lines, 733,072 passed (the same), 0 failed, 25,968 skipped (the same), `regex-spec: 199 passed, 0 failed, 0 skipped` (the same); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed` (the same); `lint: ok` (`counts.py` printed the last line of `four-lint.txt`, `exit: 0`, for it). `leangrep` sha256 before and after: `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (unchanged); `leangrep_test`: `dd74810facc00e2e9074c3cd8f615966324ea34bfceb65f548c9af7941c065ad` (unchanged). `primary-spec` docstring lines: 12 (unchanged; 14 after P20.19f).
+**Changed:** `LeangrepProofs/RegexAutomata/Meta/Regex.lean` (new), `LeangrepProofs.lean`, `PLAN.md`, `PORT_MAP.md` (the `meta/regex.rs` row's note), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Route for the next pieces: P20.19b needs `Tests/RegexSpec.lean` checks first (generated alternations of at least 3,000 literals, `strategyNew` picking `Pre.fromAlternationLiterals`), each with a floor and a negative control; P20.19d's `prefixes_nil` does not reduce by `rfl` or `decide` (unfold `Prefilter.prefixes` and the `Seq` lemmas); `Core.spec`'s `panic!` steps are `pure default` in `StateM` (state kept, evaluated), the proof is `simp [panic, panicWithPosWithDecl, panicCore]`.
+
+Next: P20.19b (PLAN.md's order: the first task whose dependencies are done).
+
+## Session 441: 2026-12-01: P20.19b: the meta regex, piece b: the `Pre` strategy
+
+Started from `c9bcc17ae2e369abc0bb72b84c193b6d511f34a7`.
+
+**The checks first** (`Tests/RegexSpec.lean`, `altTests`, called last in `run`; `.lake/p20/P20.19b/`): the generators `randBytes`, `concatRaw`, `altRaw`, `altSet`, `shortenAlt`, `altInputs`. Four sets of 3,000 alternates
+(random literals of 2 to 7 bytes over `a` to `d`; the same with a third of the alternates concatenations of two or three literals; two sparse sets, `z100000`... behind `abc`, `ab` and the concatenation `x`·`ab`, in both orders),
+haystacks 9 to 11 fixed ones and three random each, windows: the whole haystack, from a third of it, and a third cut at both ends, each also with `haystackStart` at the window's start.
+`Pre.fromAlternationLiterals_half`: the regex is built by `buildManyFromHir`, `re.strat` must be `.pre` over `Choice.ahoCorasick` (part of each check, so the suite's check count moves by two only), `re.searchHalf` against
+`specMatches` with `halfOk`: 240 checks (floor 228), 0 wrong. `AltDenotes.matches_iff`: for each alternate `alts[i]` with the bytes `lits[i]` of `alternationLiterals`, for each haystack, `hs` in {0, size/2} and each position
+0 to size + 1, `(matchEndsB alts[i] s).eraseDups` is `[s + len]` when the bytes occur at `s` and `[]` otherwise: 2,544,000 checks (floor 2,410,000), 0 wrong (counts read with the floors raised, `try2.txt`).
+**Negative controls** (evidence, not committed; `control.txt`, `altTests (control := true)`): the regex built from alternates one byte shorter (the first 50) and the literal one byte shorter:
+`regex-spec/Pre.fromAlternationLiterals_half: 240 checks (floor 228), 108 wrong` and `regex-spec/AltDenotes.matches_iff: 2544000 checks (floor 2410000), 38542 wrong`; `regex-spec: 199 passed, 2 failed, 0 skipped`.
+**Suite time:** the test binary's `regex-spec` run took 114.59 s without `altTests` and 115.08 s with it (`/usr/bin/time` on `.lake/build/bin/leangrep_test regex-spec`): no sampling needed.
+**`Pre.fromPrefixes_half`'s share in the corpus** (`Share.lean`, which replays `engineTests`' loop): 17,700 unanchored half searches, 884 of them on a `Pre` strategy (8 over aho-corasick, from `Pre.fromPrefixes`), so `Regex.searchHalfWith_spec`'s count includes them.
+
+**Run first** (`runfirst0.txt` before the test change: `regex-spec: 199 passed, 0 failed, 0 skipped`; `runfirst.txt` with the checks: `regex-spec: 201 passed, 0 failed, 0 skipped`).
+
+**Proved**, in `LeangrepProofs/RegexAutomata/Meta/Regex.lean` after piece a, the three statements as printed, each with its axiom guard (`[propext, Classical.choice, Quot.sound]`): `AltDenotes.matches_iff`, `Pre.fromPrefixes_half`,
+`Pre.fromAlternationLiterals_half`. Helper lemmas: `LitChildren.seq_iff` (a literal concatenation matches where its bytes stand), `Pre.half_of_find` (a `Pre`'s unanchored half search meets `HalfSpec` when its choice's `find` is
+the leftmost match or none and there is no match), `bytesAt_of_get`, `occurs_iff_bytesAt` (Rabin-Karp's `Occurs` as room and `BytesAt`), `Pre.fromPrefixes_some` (what `Pre.fromPrefixes` returning a `Pre` says).
+Route: `Pre.fromPrefixes_half` is `Choice.find_exact` (with `TwoWayAgrees.hTW`, `hin.size_lt`) for the `some` case, `prefixes_exact` for the match, `prefixes_sound` and `Choice.find_sound_skip` for the start bound and for none;
+`Pre.fromAlternationLiterals_half` is `Pre.fromAlternationLiterals_spec` with `findAt_spec` and `findAt_none_spec` (Rabin-Karp) and `AltDenotes.matches_iff`; neither needs `isImpossible`.
+**Port definitions changed:** none (no file under `Leangrep/` or `scripts/`). **lean-regex citations:** none: the task names no lean-regex file. `primary-spec` docstring lines: 12 (unchanged).
+**Counts, before and after** (`four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 476 jobs (476); `lake test` 76 summary lines, 733,074 passed (733,072), 0 failed, 25,968 skipped (the same),
+`regex-spec: 201 passed, 0 failed, 0 skipped` (199); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed` (the same); `lint: ok`. `leangrep` sha256 before and after:
+`e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (unchanged); `leangrep_test` before `dd74810facc00e2e9074c3cd8f615966324ea34bfceb65f548c9af7941c065ad`, after
+`1af3b5e21a3aface381440428d89e5fc1ed8b74c4d543d23b690798d9569e491` (the test file changed). Evidence: `.lake/p20/P20.19b/` (not committed).
+**Changed:** `LeangrepProofs/RegexAutomata/Meta/Regex.lean`, `Tests/RegexSpec.lean`, `PLAN.md`, `PORT_MAP.md` (the `meta/regex.rs` row's note), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.19c (PLAN.md's order: the first task whose dependencies are done).
+
+## Session 442: 2026-12-01: P20.19c: the meta regex, piece c: the compiler's NFA, seen from the HIRs
+
+Started from `2d8c665ae70f97e2503b03cecb1ada9d1d20dbee`.
+
+**Run first** (`.lake/p20/P20.19c/runfirst.txt`, started before any proof was written): `regex-spec: 201 passed, 0 failed, 0 skipped` (`compile_spec/unanchored`, `compile_spec/anchored`, `PikeVM.search_spec/half` and `hapre` pass).
+
+**Proved**, in `LeangrepProofs/RegexAutomata/Meta/Regex.lean`, appended after piece b (a new `namespace` block, nothing earlier changed), the six statements as printed, each with its axiom guard (`[propext, Classical.choice, Quot.sound]`):
+`compile_reverse`, `compile_hun`, `compile_starts_eq`, `RegexInfo.isAlwaysAnchoredStart_of`, `NFA.inputMatch_iff`, `NFA.halfSpec_meta`.
+Helper lemmas: `uint32_and_one_testBit`, `lookSet_contains_start_intersect`, `union_prefix_start`, `patternID_asUsize_newUnchecked`, `compile_pats_le`.
+Route: `compile_reverse` does not go through `compileStarts_spec` (it needs `hpre`, which the statement lacks): `compile_ok_decomp`, `compileStarts_closedAny` (Closed, GotoEnds, any `hpre`), `compileStarts_size`, `build_shape` (`nfa.reverse = b.reverse`) and `compileStarts_G` with `CLeaves.utf` (`.2`: the builder stays forward).
+`compile_hun` and `NFA.inputMatch_iff` are `compile_spec`'s conjuncts (`inputMatch_iff` by `simp only [NFA.InputMatch, InputMatch, hno]`). `NFA.halfSpec_meta`: `inputMatch_iff`, and the pattern id of an index `pid < hirs.size ≤ PatternID.LIMIT` (`compile_pats_le`, from `compile_eq`'s size check; `patternID_asUsize_newUnchecked`).
+`compile_starts_eq`: `compileStarts_decompAny` gives `anch`; `anch = true` is the conclusion (`hpre` rules out the other disjunct); for `anch = false`, `prefix_bundle` puts a `unionReverse #[x]` at state 0, `compileStarts_altFrame` (Hybrid/Dfa.lean) keeps it through `cAltIter`, `patch` makes it `unionReverse #[x, ca.start]`, which excludes the first disjunct of `compileStarts_spec`'s last conjunct (`empty a`), and the second disjunct with `build_shape`'s renumbering and injectivity gives `startAnchored ≠ startUnanchored`, as `compile_spec`'s last conjunct argues.
+`isAlwaysAnchoredStart_of`: `union_prefix_start` is `union_inv`'s `forIn_post` induction read the other way (`LookSet.full` intersected with sets that contain `Start`; `hne` for the non-empty case); `Start` is bit 0, so the bit test goes through `Nat.testBit`.
+No binder of a printed statement turned out unused beyond what the statements print. No split was needed.
+
+**Port definitions changed:** none. **lean-regex citations:** none: the meta regex has no counterpart there and no proof follows a lean-regex file. `verify-printed.py PLAN.md P20.19c …/Meta/Regex.lean`: 6 pieces ok, 0 bad. `primary-spec` docstring lines: 12 (unchanged).
+**Counts, before and after** (`.lake/p20/P20.19c/four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 476 jobs (476); `lake test` 76 summary lines, 733,074 passed (the same), 0 failed, 25,968 skipped (the same), `regex-spec: 201 passed, 0 failed, 0 skipped` (the same); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed` (the same); `lint: ok`. `leangrep` sha256 before and after: `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (unchanged); `leangrep_test`: `1af3b5e21a3aface381440428d89e5fc1ed8b74c4d543d23b690798d9569e491` (unchanged). Evidence: `.lake/p20/P20.19c/` (not committed).
+**Changed:** `LeangrepProofs/RegexAutomata/Meta/Regex.lean`, `PLAN.md` (P20.19c's marker and its session line), `PORT_MAP.md` (the `meta/regex.rs` row's note), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.19d (PLAN.md's order: the first task whose dependencies are done).
+
+## Session 443: 2026-12-01: P20.19d: the meta regex, piece d: what the port builds (`strategyNew`, `Core.new`, `hybridEngineNew`, `trySearch`)
+
+Started from `971a78596ddb5c7cc94f0e0526067cbc4b79c89f`.
+
+**Run first** (`.lake/p20/P20.19d/runfirst.txt`, started before any proof was written): `regex-spec: 201 passed, 0 failed, 0 skipped`. No check runs these statements (structure of the port); `Regex.searchHalfWith_spec` runs what they build.
+
+**Proved**, in `LeangrepProofs/RegexAutomata/Meta/Regex.lean`, appended after piece c (a new `namespace` block, nothing earlier changed), the printed text as printed (`CorePre` a definition), each theorem with its axiom guard (`[propext, Classical.choice, Quot.sound]`):
+`strategyNew_cases`, `prefixes_nil`, `Core.new_facts`, `hybridEngineNew_forward`, `Hybrid.Regex.trySearch_forward`.
+Helper lemmas: `mapError_eq_ok`, `Core.new_pre`, `minimize_nil_true`, `seqEmpty_optimizeForPrefixByPreference`, `prefixes_nil_aux`, `CorePre.none`.
+Route: `strategyNew_cases` and `Core.new_facts` unfold the `Except` `do` blocks (`dsimp only [bind, Except.bind, pure, Except.pure]`, then one `split at h` per branch); `Core.new_pre` (the prefilter `Core.new` keeps is its argument) is above `strategyNew_cases` because `Core.new_facts` is printed after it; the `CorePre` cases: no prefilter in the anchored and `autoPrefilter`-off branches, and in the prefix branch `Option.bind_eq_some_iff` and `Option.map_eq_some_iff` give the literals and the choice (`fromChoice`'s `pre` is `rfl`), and for `hirs = #[]` `prefixes_nil_aux` and `Choice.new` of no needle. `Core.new_facts`: the configuration getters of `Compiler.new.configure` and the NFA, PikeVM and lazy DFA components are all `rfl` after the splits (`mapError_eq_ok` for the two `mapError`s). `prefixes_nil`: `Array.foldl_empty`, then `.all`: `Array.qsort` unfolds on the empty array, `.leftmostFirst`: `simp` evaluates `Seq.empty.optimizeForPrefixByPreference` (the empty literal list has no poisonous literal). `hybridEngineNew_forward`: the `match` of `hybridEngineNew`, the forward `buildFromNfa` equation is the witness (configuration unified). `trySearch_forward`: `obtain ⟨f, r⟩ := rc`, then the forward search result and every branch of `trySearch` leaves `⟨fc, _⟩` (`rfl`).
+No printed statement was false and none needed a different port text. No split was needed.
+
+**Port definitions changed:** none. **lean-regex citations:** none: the task names no lean-regex file. `verify-printed.py PLAN.md P20.19d …/Meta/Regex.lean`: 6 pieces ok, 0 bad. `primary-spec` docstring lines: 12 (unchanged).
+**Counts, before and after** (`.lake/p20/P20.19d/four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 476 jobs (476); `lake test` 76 summary lines, 733,074 passed (the same), 0 failed, 25,968 skipped (the same), `regex-spec: 201 passed, 0 failed, 0 skipped` (the same); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed` (the same); `lint: ok`. `leangrep` sha256 before and after: `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (unchanged); `leangrep_test`: `1af3b5e21a3aface381440428d89e5fc1ed8b74c4d543d23b690798d9569e491` (unchanged). Evidence: `.lake/p20/P20.19d/` (not committed).
+**Changed:** `LeangrepProofs/RegexAutomata/Meta/Regex.lean`, `PLAN.md` (P20.19d's marker and its session line), `PORT_MAP.md` (the `meta/regex.rs` row's note), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.19e (PLAN.md's order: the first task whose dependencies are done).
+
+## Session 444: 2026-12-01: P20.19e: the meta regex, piece e: `Core.spec`
+
+Started from `f20470198b17a177585072ab49beb9ea2aa4fdc0`.
+
+**Run first** (`.lake/p20/P20.19e/runfirst.txt`, started before any proof was written): `regex-spec: 201 passed, 0 failed, 0 skipped` (`Regex.searchHalfWith_spec`, `Regex.isMatchWith_spec`, `Regex.CacheOf` and the `PikeVM.search_spec/*`, `DFA.trySearchFwd_spec/*`, `PrefilterSkips` checks pass).
+
+**The check the task asked for first.** Every lazy-DFA call in `Core`'s four methods (`searchHalf`, `isMatch`, `search` through `Hybrid.Regex.trySearch`, `searchSlots` through `search` and `trySearchMayfail`) is on the caller's `input`, which the theorem's `hno` makes unanchored; the anchored copy `{input with span := ⟨m.start, m.end⟩, anchored := .pattern _}` of `searchSlots` goes to `searchSlotsNofail`, the PikeVM only. The reverse lazy DFA's cache is a separate field, so `trySearch` leaves the forward cache as `trySearchFwd` does (`Hybrid.Regex.trySearch_forward`). The statement is not false.
+
+**Proved**, in `LeangrepProofs/RegexAutomata/Meta/Regex.lean`, appended after piece d (a new `namespace` block, inside a `section` with `set_option linter.unusedSimpArgs false`; nothing earlier changed): `Core.spec` as printed, with its axiom guard (`[propext, Classical.choice, Quot.sound]`).
+Helper lemmas: `CorePre.mono`, `CorePre.skips`, `NFA.exists_inputMatch_meta`, `Core.nfa_facts`, `Core.pre_skips`, `Core.pike_parts`, `Core.dfa_parts`, `Core.searchHalfNofail_run`, `Core.isMatchNofail_run`, `Core.searchSlotsNofail_run`, `Core.searchNofail_run`, `Core.withHybrid_run`, `Hybrid.Regex.onForward_runOn`, `Core.searchHalf_run_some`, `Core.isMatch_run_some`, `Core.search_run_some`, `Core.trySearchMayfail_run_some`, the structure `Core.Parts`, the definition `Core.CInv` with `Core.CInv.create`, `.searchHalf`, `.isMatch`, `.searchNofail`, `.searchSlotsNofail`, `.withHybridCache`, `.search`, `.trySearchMayfail`, `.searchSlots`, and `Core.spec_of`.
+Route and one deviation from PLAN.md's "How". The PikeVM's invariant is `PikeVM.Cache.Wf` itself, not the `∃ Inv` of `PikeVM.search_spec`: that theorem has no conjunct saying its `Inv` survives `isMatch`, and `Core.isMatch`'s `.error` case runs `isMatchNofail`, that is `PikeVM.isMatch`, on the cache. `Core.pike_parts` therefore repeats `search_spec`'s proof (`searchSlots_eq`, `searchHalf_eq`, `isMatch_eq`, `searchImp_inv_inp`, `searchImp_half`, `createCache_wf`, `buildFromNfa_facts`) with `Cache.Wf`, adds the `isMatch` keep (`searchImp_inv_inp` on `input.setEarliest true`), and turns `NFA.HalfSpec` into the HIRs' `HalfSpec` by `NFA.halfSpec_meta` (`PrefilterSkips` from `Core.pre_skips`: `CorePre.skips`, i.e. `prefixPrefilter_skips`, with `Starts := nfa.Starts input` and `NFA.inputMatch_iff` for `hS`; `hmono` from `CorePre.mono`, i.e. `Choice.find_start_ge`). `Core.dfa_parts` applies `DFA.trySearchFwd_spec` (`hapre` from `compile_starts_eq`, `isAlwaysAnchoredStart_of` and `CorePre`'s first conjunct, the `hirs = #[]` case from its second disjunct; `hun` from `compile_hun`; the configuration from `hybridEngineNew_forward`). The invariant on `Cache` is `Core.CInv`: `PInv c.pikevm ∧ ∀ hy, core.hybrid = some hy → ∃ hc, c.hybrid = some hc ∧ DInv hc.forward`; `Core.Parts` bundles the nine facts the methods need, so the method lemmas are independent of how `PInv` and `DInv` were obtained. The monadic plumbing: `withHybrid_run`, `onForward_runOn` and the `*_run_some` equations (the lazy DFA's cache taken out and put back); `searchSlots` splits `Core.searchSlots`'s `if` and its `match`, and `panic! "should find a match"` in `StateM` is `pure default` (state kept: `simp only [panicWithPosWithDecl, panic, panicCore, default, Inhabited.default]`, then `exact`). `withHybrid`'s `none` branch never occurs: `CInv` gives `c.hybrid = some _` whenever `core.hybrid = some _`.
+No printed statement was false and none needed a different port text. No split was needed.
+
+**Port definitions changed:** none. **lean-regex citations:** none: the meta regex has no counterpart there and no proof follows a lean-regex file. `verify-printed.py PLAN.md P20.19e …/Meta/Regex.lean`: 1 piece ok, 0 bad. `primary-spec` docstring lines: 12 (unchanged).
+**Counts, before and after** (`.lake/p20/P20.19e/four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 476 jobs (476); `lake test` 76 summary lines, 733,074 passed (the same), 0 failed, 25,968 skipped (the same), `regex-spec: 201 passed, 0 failed, 0 skipped` (the same); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed` (the same); `lint: ok`. `leangrep` sha256 before and after: `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (unchanged); `leangrep_test`: `1af3b5e21a3aface381440428d89e5fc1ed8b74c4d543d23b690798d9569e491` (unchanged). Evidence: `.lake/p20/P20.19e/` (not committed).
+**Changed:** `LeangrepProofs/RegexAutomata/Meta/Regex.lean`, `PLAN.md` (P20.19e's marker and its session line), `PORT_MAP.md` (the `meta/regex.rs` row's note), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.19f (PLAN.md's order: the first task whose dependencies are done).
+
+## Session 445: 2026-12-01: P20.19f: the meta regex, piece f: `Regex.spec`, `Regex.CacheOf.inv` and the two primary theorems
+
+Started from `0e9f461328693931677b7ff13e56dc5f3dbc4449`.
+
+**Run first** (`.lake/p20/P20.19f/runfirst.txt`, started before any proof was written): `regex-spec: 201 passed, 0 failed, 0 skipped` (`Regex.searchHalfWith_spec`, `Regex.isMatchWith_spec` and `Regex.CacheOf` pass).
+
+**Proved**, in `LeangrepProofs/RegexAutomata/Meta/Regex.lean`, appended after piece e (a new `namespace` block, inside a `section` with `set_option linter.unusedSimpArgs false`; nothing earlier changed), the printed text as printed, each with its axiom guard (`[propext, Classical.choice, Quot.sound]`): `Regex.spec`, `Regex.CacheOf.inv`, and the two `primary-spec (closing)` theorems `Regex.searchHalfWith_spec` and `Regex.isMatchWith_spec` (P20.19's printed block, docstrings included). This closes P20.19.
+Helper lemmas: `Regex.searchHalfWith_run`, `Regex.isMatchWith_run`, `Regex.searchWith_run`, `Regex.searchSlotsWith_run`, `valid_setEarliest`, `Regex.spec_of_strat`, `Pre.isSome_iff`.
+Route: `Regex.spec_of_strat` is the `isImpossible` layer: each of the four `*With` searches runs to `(none, c)` (or `(false, c)`, `((none, slots), c)`) when `isImpossible` holds, and to the strategy's search otherwise (the four `*_run` lemmas), the invariant is kept either way, and `RegexInfo.isImpossible_spec` (P20.4) gives `HalfSpec` and the `isMatch` equivalence in the impossible case; `isMatchWith` runs on `input.setEarliest true`, and `Input.Valid` (`valid_setEarliest`) and `InputMatch` (defeq) do not read `earliest`. `Regex.spec`: `obtain ⟨strat, info⟩ := re`, `hok` gives `info = RegexInfo.new cfg hirs` and `strategyNew … = .ok strat` (one `cases` on the `strategyNew` result and `simp` on the builder), then `strategyNew_cases`: `Pre` with the invariant `True`, `HalfSpec` by `Pre.fromPrefixes_half` or `Pre.fromAlternationLiterals_half`, `isMatch` by `Pre.isSome_iff` (`(p.search input).isSome` from `HalfSpec`); `Core` by `Core.spec`. `Regex.CacheOf.inv`: `induction hc`, one case per constructor from `hkeep`. The two primary theorems: `Regex.spec`'s `Inv`, `Regex.CacheOf.inv` on `hc` (`hkeep` from `Regex.spec`'s first four conjuncts), then its last two conjuncts at `input` (`hin.size_lt` for the bound).
+No printed statement was false and none needed a different port text. No split was needed.
+
+**Port definitions changed:** none. **lean-regex citations:** none: the meta regex has no counterpart there and no proof follows a lean-regex file. `verify-printed.py PLAN.md P20.19f …/Meta/Regex.lean`: 2 pieces ok, 0 bad; `verify-printed.py PLAN.md P20.19 …/Meta/Regex.lean`: 5 pieces ok; `Choice.find_start_ge` reported OUT OF ORDER (the order caveat of P20.19a: it lives in the `Util` namespace block above). `primary-spec` docstring lines: 14 (12 before).
+**Counts, before and after** (`.lake/p20/P20.19f/four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 476 jobs (476); `lake test` 76 summary lines, 733,074 passed (the same), 0 failed, 25,968 skipped (the same), `regex-spec: 201 passed, 0 failed, 0 skipped` (the same); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed` (the same); `lint: ok`. `leangrep` sha256 before and after: `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (unchanged); `leangrep_test`: `1af3b5e21a3aface381440428d89e5fc1ed8b74c4d543d23b690798d9569e491` (unchanged). Evidence: `.lake/p20/P20.19f/` (not committed).
+**Changed:** `LeangrepProofs/RegexAutomata/Meta/Regex.lean`, `PLAN.md` (P20.19f's and P20.19's markers and their session lines), `PORT_MAP.md` (the `meta/regex.rs` row's note), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.20 (its dependencies P20.5, P20.9, P20.12 and P20.19 are done).
+
+## Session 446: 2026-12-01: P20.20a: the matcher, piece a: `Built`, the caches, and the two closing theorems
+
+Started from `b6b261521aff6f1e0d90f5b898518ac7b562cfdf`. Two commits: the split alone (`6d35aae`, PLAN.md only), then this piece.
+
+**Run first** (`.lake/p20/P20.20/runfirst.txt`, before any proof): `regex-spec: 201 passed, 0 failed, 0 skipped` (`buildMany_built/lineTerm`, `/nonMatching`, `/innerBytes`, `findCandidateLineWindow_spec`, `/control` and `shortestMatchAt_spec` pass).
+
+**Survey and split** (`.lake/p20/P20.20/survey.md`, `Stmts.lean`, `Stmts.out`, `Stmts2.lean`; the coordinator read them and approved the split, adding two checks). `RegexMatcher.Built.fast` says every byte of every extracted inner literal is non-matching and is not the line terminator. That is about where the literals came from, not about matches: P20.12 only says every match contains a literal, and an extracted literal can be unreachable (`a\bb` extracts `ab`, no match has a `b`, yet `nonMatchingBytes` removes `b` and strip leaves no leaf with the terminator). So P20.20 needs a syntactic invariant `HirBytes P h` (every byte any leaf can consume satisfies `P`), carried through the extractor (P20.20c), the smart constructors (P20.20d1; P20.7 proves them only up to what they match, so the structure of their output has to be read again; `hirBytes_alternation` is the riskiest lemma, then `optimizeByPreference` in P20.20c), `nonMatchingBytes`, strip and the config (P20.20d2), with the build facts and `HirBytes.matches` in P20.20b and the assembly in P20.20e. Two checks are to be added by the pieces: `wrapped_wf` (P20.20b) and `hirBytes_ctor` with `hirBytesB` (P20.20d1), each with a count, a floor and a negative control. PLAN.md now has P20.20 `[~]` and the pieces P20.20a to P20.20e (P20.20b to P20.20e `[ ]`), their statements cut from `Stmts2.lean` by script. Order: a (done), then b, c, d1 in any order, d2, e.
+
+**Proved**, in the new module `LeangrepProofs/GrepRegex/Matcher.lean` (imported by `LeangrepProofs.lean`), the printed text as printed: `RegexMatcher.Built`, `RegexMatcher.CacheOf`, `WindowMatch`, and the theorems `RegexMatcher.CacheOf.bridge` (session 437's proof from `.lake/p20/R20/BridgeR20.lean`, adapted: nothing changed but the names), `RegexMatcher.findCandidateLineWindow_spec` and `RegexMatcher.shortestMatchAt_spec` (the two `primary-spec (closing)` docstrings: the count is 16), each with its axiom guard (`[propext, Classical.choice, Quot.sound]`; the first guard wraps over three lines, as Lean prints it). Helper lemmas (each guarded with what Lean prints): `inputNew_ok`, `window_ok`, `setRange_eq`, `inputRange_valid`, `window_valid`, `lm_newline`, `inputMatch_range_iff`, `inputMatch_window_iff`, `litAlt_spec`, `candidate_core`.
+Route: `shortestMatchAt` is `onRegex` of `m.regex.searchHalfWith (Input.new hay).setRange pos`: `Built.regex` gives the configuration, `Regex.searchHalfWith_spec` (P20.19) with `bridge`, `inputRange_valid` and `htw` gives `HalfSpec`, `inputMatch_range_iff` turns it into the printed conclusion (`setLineTerminator '\n' = {}` is `rfl`). `findCandidateLineWindow` destructs the matcher (so `candidateLine`'s match on `fastLineRegex` reduces): without a fast regex it is the same on the window; with one, `HalfSpec` of the literals' alternation (`litAlt_spec`; its line terminator is irrelevant: the alternation has no look), `none` contradicts `InnerSound`, and in `some i` the bounds come from `InputMatch` and `candidate_core` does the rest from `Built.fast`'s byte clause and `hlb` (for `hmatch`, `Built.lineTerm` or `Built.nonMatching`). `Built.fast` says nothing of the fast regex's `lineTerminator`: not needed. No printed statement was false and none needed a different port text.
+
+**Port definitions changed:** none. **lean-regex citations:** none: grep-regex has no counterpart there. `verify-printed.py PLAN.md P20.20a …/Matcher.lean`: 15 pieces ok, 0 bad; `verify-printed.py PLAN.md P20.20 …/Matcher.lean`: `buildMany_built` MISSING (expected until P20.20e inserts it between `Built` and `CacheOf`), the rest ok.
+**Counts, before and after** (`.lake/p20/P20.20/four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 476 jobs (477, the new module); `lake test` 76 summary lines, 733,074 passed (the same), 0 failed, 25,968 skipped (the same), `regex-spec: 201 passed, 0 failed, 0 skipped` (the same); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed` (the same); `lint: ok`. `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before and after (`four-sha.txt`).
+**Changed:** `LeangrepProofs/GrepRegex/Matcher.lean` (new), `LeangrepProofs.lean`, `PLAN.md` (P20.20a `[x]`, its session line), `PORT_MAP.md` (the `matcher.rs` row's note), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.20b (P20.20 stays `[~]`; its other pieces c and d1 do not depend on b's proofs, only on the definition `HirBytes` that b creates; the first `[ ]` in file order with dependencies done is P20.20b).
+
+## Session 447: 2026-12-01: P20.20b: the matcher, piece b: what `buildMany` makes, and `HirBytes`
+
+Started from `6864f3b7a1c346dbe84ec5bb42681735e73595fd`.
+
+**Check first** (Phase 20 rule 5), in `Tests/RegexSpec.lean`'s `matcherTests` (11 lines added, no other change): `regex-spec/wrapped_wf`, `wfB` of `chir.intoWholeLine.hir` and `chir.intoWord.hir` for the configured HIR of each of the 3,000 random patterns (5,394 wrapped HIRs, 0 wrong), and the negative control: the same wrapper's kind with `Hir.Properties.empty`, which `wfB` must refuse wherever the properties differ (5,394 of 5,394, 0 wrong). One check, as the coordinator's count of 202 asks: it passes only if both counts reach their floor, 5,124 each (95%). All the other floors are as they were.
+**Run first:** `.lake/p20/P20.20b/runfirst0.txt` (before the test change): `regex-spec: 201 passed, 0 failed, 0 skipped`; `runfirst.txt` (with `wrapped_wf`, before any proof): `regex-spec: 202 passed, 0 failed, 0 skipped` (`wrapped_wf`, `buildMany_built/lineTerm`, `/nonMatching` and `/innerBytes` pass).
+
+**Proved**, the printed text as printed, each with its axiom guard (`[propext, Classical.choice, Quot.sound]`): in the new `LeangrepProofs/GrepRegex/HirBytes.lean`, the inductive `HirBytes` and `HirBytes.matches`; in the new `LeangrepProofs/GrepRegex/Build.lean`, `ConfiguredHIR.new_wf`, `ConfiguredHIR.wrapped_wf`, `ConfiguredHIR.toRegex_spec` and `InnerLiterals.oneRegex_spec`. Both modules are imported by `LeangrepProofs.lean`.
+Helper lemmas: `HirBytes.matches_aux`, `HirBytes.seq_aux`, `HirBytes.rep_aux` (mutual, structural recursion on `Matches`, `MatchesSeq`, `MatchesRep`, as `Matches.span`; `HirBytes` is inverted with `cases`), `fixed_wf`, `new_literals`.
+Route: `HirBytes.matches` reads a literal's, a byte class's and a Unicode class's bytes with `bytesAt_get` (P20.5). `new_wf` is `new_lineTerminator`'s unfolding with `fixed_wf` (`alternation_spec`, `literal_spec`), `TranslatesWF`, `Ban.check` unchanged and `stripFromMatch_avoid`'s first conjunct, `config` kept by every branch (`rfl`). `wrapped_wf` is `concat_spec` with `look_spec`. `toRegex_spec` is `mapError_ok` on `toRegex`, the configuration the `let` gives (the three facts are `rfl`). `oneRegex_spec`: `new_literals` (the three declining branches give `Seq.infinite`, no literals) gives the extractor's result, the empty-literals branch gives `ok none`, `extractUntagged_sound` gives `InnerSound`, `Array.map_map` the alternation.
+No printed statement was false and none needed a different port text. One deviation of form: `HirBytes.matches` ends `:= by exact HirBytes.matches_aux P hm hb` (`verify-printed.py` cuts at `:= by`).
+
+**Port definitions changed:** none. **lean-regex citations:** none: the task names no lean-regex file and no proof follows one. `verify-printed.py PLAN.md P20.20b` (the two modules concatenated): 6 pieces ok, 0 bad. `primary-spec` docstring lines: 16 (16 before).
+**Counts, before and after** (`.lake/p20/P20.20b/four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 479 jobs (477); `lake test` 76 summary lines, 733,075 passed (733,074: the new check), 0 failed, 25,968 skipped (the same), `regex-spec: 202 passed, 0 failed, 0 skipped` (201); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed` (the same); `lint: ok`. `leangrep` sha256 before and after: `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (unchanged); `leangrep_test` before `1af3b5e21a3aface381440428d89e5fc1ed8b74c4d543d23b690798d9569e491`, after `fad4d2201574f4c706b2e332566956221dc2f9aee16059e997fe02650b18b5d3` (the new check). Suite wall time for `lake test -- regex-spec`: 1 min 59 s before (`runfirst0.txt`).
+**Changed:** `LeangrepProofs/GrepRegex/HirBytes.lean` and `Build.lean` (new), `LeangrepProofs.lean`, `Tests/RegexSpec.lean`, `PLAN.md` (P20.20b `[x]`, its session line), `PORT_MAP.md` (the `config.rs` and `literal.rs` rows' notes), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.20c (P20.20 stays `[~]`; the first `[ ]` in file order with its dependencies done).
+
+## Session 448: 2026-12-01: P20.20c: the matcher, piece c: the bytes of the extracted literals
+
+Started from `265efb30342d8805aa048a3a20a515526763e269`.
+
+**Run first** (`.lake/p20/P20.20c/runfirst.txt`, before any proof): `regex-spec: 202 passed, 0 failed, 0 skipped` (`buildMany_built/innerBytes` among them).
+
+**Proved**, in the new module `LeangrepProofs/GrepRegex/LiteralBytes.lean` (imported by `LeangrepProofs.lean`), the printed text as printed, with its axiom guard (`[propext, Classical.choice, Quot.sound]`): `Extractor.extractUntagged_bytes`.
+Helper lemmas: `LitsP`, `SeqP`, `Sub`, `SeqSub` (definitions), `Sub.refl`, `Sub.trans`, `SeqSub.refl`, `SeqSub.trans`, `LitsP.sub`, `SeqP.sub`, `SeqP.infinite`, `SeqP.empty`, `SeqP.singleton`, `makeInexact_sub`, `keepFirstBytes_sub`, `dedup_sub`, `mem_modify`, `modifyInexact_sub`, `modify_loop`, `minimize_sub`, `minSeq_sub`, `optimizeByPreference_sub`, `SeqP.makeInexact`, `SeqP.keepFirstBytes`, `SeqP.dedup`, `SeqP.optimize`, `SeqP.union`, `SeqP.push`, `SeqP.crossForward`, `Extractor.enforceLiteralLen_bytes`, `Extractor.cross_bytes`, `Extractor.union_bytes`, `bind_forIn_Q`, `Extractor.extractClassBytes_bytes`, `Extractor.extractClassUnicode_bytes`, `Extractor.extractAlternation_bytes`, `Extractor.extractConcat_bytes`, `Extractor.extractRepetition_bytes`, `Extractor.extract_bytes`.
+Route: `Sub old new` (each literal of `new` is a prefix of one of `old`) holds for `makeInexact`, `keepFirstBytes` (`keepFirstBytes_prefix`), `dedup` (P20.10's `dedup_fold`, its `DedupRel`'s second half), `PreferenceTrie.minimize` (kept literals are original ones: a loop invariant `∀ y ∈ kept, y ∈ pre`, then the `modify` loop only flips `exact`) and, by P20.10's `optimizeByPreference_refines` proof text with `SeqSub s` for `SeqRel Refines s` (`QK`, `QD`, `QM`, `Qinf`, `bind_forIn_inv`, `opt_exact`), the whole of `optimizeByPreference true`. `SeqP P s` (every byte of every literal satisfies `P`) is kept by those through `Sub`, and by `crossForward` (`crossOut_toList`, `crossLit_spec`: concatenation), `union` (`dedup` of the concatenation), `push`, and `TSeq.choose` (`choose_cases`). The extractor's induction is on `HirBytes` (not `Hir.WF`): the class cases are P20.12's `classBytes_spec` and `classUnicode_spec` (every literal's bytes are `[b]` or `utf8EncodeChar c` for a member), `extractConcat`, `extractAlternation` and `extractRepetition` run their loops under `bind_forIn_Q` (a `bind_forIn_inv2` with one invariant) with `SeqP` on the running sequence (and on the set-aside one). `extractUntagged_bytes`: the `Seq.infinite` branch has no literals, the other is `SeqP.optimize` of `extract_bytes`. No printed statement was false and none needed a different port text. No split was needed. The relation is a direct "all bytes satisfy `P`" invariant rather than provenance for every operation (the plan's How asks for `Sub` on each; `crossForward` cannot have it: a concatenation is not a prefix of one literal).
+
+**Port definitions changed:** none. **lean-regex citations:** none: the task names no lean-regex file and no proof follows one. `verify-printed.py PLAN.md P20.20c …/LiteralBytes.lean`: 1 piece ok, 0 bad. `primary-spec` docstring lines: 16 (16 before).
+**Counts, before and after** (`.lake/p20/P20.20c/four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 480 jobs (479, the new module); `lake test` 76 summary lines, 733,075 passed (the same), 0 failed, 25,968 skipped (the same), `regex-spec: 202 passed, 0 failed, 0 skipped` (the same); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed` (the same); `lint: ok`. `leangrep` sha256 before and after: `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (unchanged); `leangrep_test`: `fad4d2201574f4c706b2e332566956221dc2f9aee16059e997fe02650b18b5d3` (unchanged, `four-sha.txt`). Evidence: `.lake/p20/P20.20c/` (not committed).
+**Changed:** `LeangrepProofs/GrepRegex/LiteralBytes.lean` (new), `LeangrepProofs.lean`, `PLAN.md` (P20.20c `[x]`, its session line), `PORT_MAP.md` (the grep-regex `literal.rs` row's note), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.20d1 (P20.20 stays `[~]`; the first `[ ]` in file order with its dependencies done).
+
+## Session 449: 2026-12-01: P20.20d1: the matcher, piece d1: the smart constructors keep `HirBytes`
+
+Started from `316d8231842173a4aaf0b6851dc7e000e263eebd`.
+
+**Check first** (Phase 20 rule 5), in `Tests/RegexSpec.lean` (178 lines added, no other change): `hirBytesB (p : UInt8 → Bool) : Hir → Bool` (as `HirBytes`; a Unicode class by the UTF-8 bytes of the scalar values of its ranges, scanned a UTF-8 length at a time by `scalarsOkB`, a byte class by its members), its helpers `scalarsOkB`, `scalarsOkBrute` and `asciiLeaf` (all in `Leangrep.RegexSyntax.Hir`, after `subsAll`), and `ctorTests` (`regex-spec/hirBytes_ctor`, called after `matcherTests`). On groups of sub-terms of the corpus's well formed HIRs (windows of two and three, pairs among the first six, and alternations of two raw concatenations with a common first member) the check runs `Hir.concat` and `Hir.alternation`; on each class of those sub-terms (as it is, empty, its first range, one scalar or byte) `Hir.class`; on each repetition and on repetitions of each sub-term (`{0}`, `{1}`, `{0,1}`, `{2,}`) `Hir.repetition`; for three predicates each: the ASCII bytes of the leaves themselves (bytes from `0x80` on free), `≠ 10`, and a random set of 16 excluded bytes. Only cases whose members satisfy the predicate count. Negative control: for an ASCII byte `x` a leaf can consume, the result must be refused by `≠ x` (the constructors keep every leaf; not for a repetition with `max = some 0`, which is `empty`). `scalarsOkB` (the arithmetic scan) is compared with `scalarsOkBrute` (one scalar value at a time) on 4,632 (range, predicate) pairs, 1,175 of them refused. Counts on every second regex of the corpus (3,106 of 6,212; the first version, every pattern, added about 30 s, so it samples: PLAN.md's "If the suite slows by more than about 30 seconds, sample"): `concat` and `alternation` 125,461 each (the alternation made a class 2,386 times, lifted a prefix 21,196 times, stayed an alternation 101,787 times), `class` 39,400, `repetition` 121,244, control 93,107, scan 4,632; 0 wrong; floors (about 95%) 119,000, 119,000, 2,200 (class), 20,000 (lift), 37,400, 115,000, 88,000, 4,400 and 1,100 (refused scans). Suite wall time (`leangrep_test regex-spec`, the binary alone): 126 s before, 141 s after (`timing-before.txt`, `timing-after.txt`). The first scan (blocks of 64 scalars with `String.utf8EncodeChar`) took 5 ms for `.` or `\W`; the arithmetic one does not encode.
+**Run first:** `.lake/p20/P20.20d1/runfirst0.txt` (before the test change): `regex-spec: 202 passed, 0 failed, 0 skipped`; `runfirst.txt` (with `hirBytes_ctor`, before any proof): `regex-spec: 203 passed, 0 failed, 0 skipped` (`hirBytes_ctor` and `buildMany_built/innerBytes` pass).
+
+**Proved**, in the new module `LeangrepProofs/GrepRegex/HirBytesCtor.lean` (imported by `LeangrepProofs.lean`), the printed text as printed, each with its axiom guard (`[propext, Classical.choice, Quot.sound]`): `hirBytes_concat`, `hirBytes_alternation`, `hirBytes_class`, `hirBytes_repetition`.
+Helper lemmas: `hirBytes_empty`, `hirBytes_fail`, `hirBytes_literal`, `hirBytes_class_aux`, `BInv` (definition), `bInv_lit`, `bInv_push_none`, `bInv_push_some`, `cInner_bytes`, `cInner_loop_bytes`, `cOuter_bytes`, `cOuter_loop_bytes`, `cTail_bytes`, `cFinish_bytes`, `bytesAt_self`, `bytes_of_matches`, `hasU_bytes`, `hasB_bytes`, `class_matches_of`, `singletonChars_canon`, `singletonBytes_canon`, `class_bytes_of`, `aStep_loop_bytes`, `aRest_bytes`, `lift_bytes`, `altGo_bytes`.
+Route: `hirBytes_repetition` and `hirBytes_class` by `unfold` and the cases of the port (`classBytes_literal`, `classUnicode_literal` of P20.7 for the one-member class). `hirBytes_concat` by P20.7's `concat_eq` (`cInner`, `cOuter`, `cTail`, `cFinish`) with the invariant `BInv` (the members kept and the pending literal's bytes satisfy `P`; WF is not needed). `hirBytes_alternation` by P20.7's `alternationGo_eq` and `aStep`/`aRest`, `lift_deconstruct` and `concat_elem_spec`, by induction on the fuel (`altGo_bytes`, `lift_bytes`, with `alternationGo_spec`'s WF). The classes `alternationGo` makes need no look inside the leaves: such a class matches what some member matches (`singletonChars_class`, `singletonBytes_class`, `classChars_spec`, `classBytes_spec`), so a scalar value or byte of the class is matched by a member at a haystack of its UTF-8 bytes, and `HirBytes.matches` (P20.20b) of that member gives `P` of them (`hasU_bytes`, `hasB_bytes`). `hirBytes_class`'s proof is `hirBytes_class_aux`, placed before the alternation because the alternation uses it (the printed order is concat, alternation, class, repetition). No printed statement was false and none needed a different port text. No split was needed.
+
+**Port definitions changed:** none. **lean-regex citations:** none: the task names no lean-regex file and no proof follows one. `verify-printed.py PLAN.md P20.20d1 …/HirBytesCtor.lean`: 4 pieces ok, 0 bad. `primary-spec` docstring lines: 16 (16 before).
+**Counts, before and after** (`.lake/p20/P20.20d1/four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 481 jobs (480, the new module); `lake test` 76 summary lines, 733,076 passed (733,075, the new check), 0 failed, 25,968 skipped (the same), `regex-spec: 203 passed, 0 failed, 0 skipped` (202); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed` (the same); `lint: ok`. `leangrep` sha256 before and after: `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (unchanged); `leangrep_test`: `fad4d2201574f4c706b2e332566956221dc2f9aee16059e997fe02650b18b5d3` before, `28c71a9f2267c720c5bc2f6358865db1c5b8291bfa9631aadda5a4a6837d9930` after (the new check). Evidence: `.lake/p20/P20.20d1/` (not committed).
+**Changed:** `LeangrepProofs/GrepRegex/HirBytesCtor.lean` (new), `LeangrepProofs.lean`, `Tests/RegexSpec.lean`, `PLAN.md` (P20.20d1 `[x]`, its session line), `PORT_MAP.md` (the `hir/mod.rs` row's note), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.20d2 (P20.20 stays `[~]`; the first `[ ]` in file order with its dependencies done).
+
+## Session 450: 2026-12-01: P20.20d2: the matcher, piece d2: where `HirBytes` comes from
+
+Started from `01ff3825d17a183e53d8ff1a56bed5ca52e3b75a`.
+
+**Run first** (`.lake/p20/P20.20d2/runfirst.txt`, before any proof): `regex-spec: 203 passed, 0 failed, 0 skipped` (`buildMany_built/innerBytes`, `/nonMatching`, `/lineTerm` and `hirBytes_ctor` among them).
+
+**Proved**, in the new module `LeangrepProofs/GrepRegex/Bytes.lean` (imported by `LeangrepProofs.lean`), the printed text as printed, with the axiom guards (`[propext, Classical.choice, Quot.sound]` for each): `nonMatchingBytes_hirBytes`, `stripFromMatchAscii_bytes`, `ConfiguredHIR.new_bytes`, `ConfiguredHIR.wrapped_bytes`.
+Helper lemmas: `HirBytes.mono`, `rmb_bytes`, `f2_all`, `enc_ne_byte`, `strip_bytes_aux`, `fixed_bytes`, `stripFromMatch_bytes`.
+Route: `rmb_bytes` is `rmb_spec`'s induction on `WF` with the predicate "removed from every starting set": a leaf's own bytes by `foldl_hit` (`Utf8.byte_covered` for a Unicode class), the siblings of a concatenation or alternation by `rmb_mono` (`foldl_arr_hit`), the predicate widened by `HirBytes.mono`; `nonMatchingBytes_hirBytes` specialises it to `ByteSet.full`. `strip_bytes_aux` is `strip_aux`'s induction (a kept literal does not contain the byte; a class lost it by `has_diffB`/`has_diffU`, and an ASCII byte is in the encoding of `c` only if it is `c`, `enc_ne_byte` from `enc_ascii` and `enc_big`; the rebuilt HIRs by P20.20d1's four constructors, the stripped sub-terms being WF by `strip_aux`, related by `array_mapM_ok` and `f2_all`). `new_bytes` follows `ConfiguredHIR.new_lineTerminator`'s unfolding (`fixed_bytes`: `fixed_aux`, `hasLT_false`, `hirBytes_alternation`; `stripFromMatch_bytes`: for CRLF the second strip, of `\n`, which is `asByte`, so no two-byte case was needed). `wrapped_bytes` is `hirBytes_concat` with `HirBytes.look` and `hwf`.
+No printed statement was false and none needed a different port text.
+
+**Port definitions changed:** none. **lean-regex citations:** none: the task names no lean-regex file and no proof follows one. `verify-printed.py PLAN.md P20.20d2 LeangrepProofs/GrepRegex/Bytes.lean`: 4 pieces ok, 0 bad. `primary-spec` docstring lines: 16 (16 before).
+**Counts, before and after** (`.lake/p20/P20.20d2/four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 482 jobs (481, the new module); `lake test` 76 summary lines, 733,076 passed, 0 failed, 25,968 skipped (all the same), `regex-spec: 203 passed, 0 failed, 0 skipped` (the same); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed` (the same); `lint: ok`. `leangrep` sha256 before and after: `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (unchanged).
+**Changed:** `LeangrepProofs/GrepRegex/Bytes.lean` (new), `LeangrepProofs.lean`, `PLAN.md` (P20.20d2 `[x]`, its session line), `PORT_MAP.md` (the `non_matching.rs`, `strip.rs` and `config.rs` rows' notes), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.20e (P20.20 stays `[~]`; the first `[ ]` in file order with its dependencies done).
+
+## Session 451: 2026-12-01: P20.20e: the matcher, piece e: `buildMany_built`
+
+Started from `9fd00221980fc165831fac2bbe29eaea9ce8237f`.
+
+**Run first** (`.lake/p20/P20.20e/runfirst.txt`, before any proof): `regex-spec: 203 passed, 0 failed, 0 skipped` (`buildMany_built/lineTerm`, `/nonMatching` and `/innerBytes` among them).
+
+**Proved**, in `LeangrepProofs/GrepRegex/Matcher.lean`, between `RegexMatcher.Built` and `RegexMatcher.CacheOf` (an insertion; the module now imports `LeangrepProofs.GrepRegex.Bytes` and `LeangrepProofs.GrepRegex.LiteralBytes`, neither of which imports `Matcher.lean`): `RegexMatcherBuilder.buildMany_built` (printed text as printed, `primary-spec` docstring, axiom guard `[propext, Classical.choice, Quot.sound]`).
+Helper lemma: `built_aux` (what `RegexMatcher.Built` needs of one wrapped configured HIR `c'`, given `c'.hir.WF`, `HirBytes (· ≠ lt.asByte) c'.hir` for its line terminator, and the two regexes `toRegex` and `oneRegex` made).
+Route: `buildMany_built` unfolds `buildMany`, peels the `Except` binds and splits the printed `if` three ways (`intoWholeLine`, `intoWord`, the configured HIR itself); each branch is `built_aux` with `ConfiguredHIR.new_wf` and `wrapped_wf` (`wf`), `toRegex_spec` (`regex`), `oneRegex_spec` and `extractUntagged_bytes` twice (`fast`: `nonMatchingBytes_hirBytes`; `new_bytes` and `wrapped_bytes` through `lineTerminator_config`), `HirBytes.matches` (`lineTerm`) and `nonMatchingBytes_spec` (`nonMatching`). Lean detail: `refine ⟨_, cfg, h1, h2, h3, ?_, h4⟩` for the `fast` existential timed out in `whnf` (heartbeats); `refine ⟨_, cfg, ?_, ?_, ?_, ?_, ?_⟩` and one `exact` per goal does not.
+No printed statement was false and none needed a different port text.
+
+**Port definitions changed:** none. **lean-regex citations:** none: the task names no lean-regex file and no proof follows one. `verify-printed.py PLAN.md P20.20 …/Matcher.lean` (7 pieces) and `PLAN.md P20.20e` (1 piece): ok, 0 bad, no `MISSING`. `primary-spec` docstring lines: 17 (16 before).
+**Counts, before and after** (`.lake/p20/P20.20e/four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 482 jobs (482); `lake test` 76 summary lines, 733,076 passed, 0 failed, 25,968 skipped (all the same), `regex-spec: 203 passed, 0 failed, 0 skipped` (the same); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed` (the same); `lint: ok`. `leangrep` sha256 before and after: `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (unchanged).
+**Changed:** `LeangrepProofs/GrepRegex/Matcher.lean`, `PLAN.md` (P20.20e `[x]`, P20.20 `[x]` with its session line), `PORT_MAP.md` (the `matcher.rs` row's note), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.21 is the first `[ ]` in file order whose dependencies are done (P20.20 is closed).
+
+## Session 452: 2026-12-01: P20.21: the phase's close (Part 1: the review's four oracle findings)
+
+Started from `f9adc1ae51bfa70e5489ee95c7969b41442e460a`. Two commits this session: Part 1 (the four oracle findings of the review's "Executable specification and regression checks", `Tests/RegexSpec.lean` only), then Part 2 (the five steps of P20.21; this entry is completed there).
+
+**Run first** (`.lake/p20/P20.21/runfirst.txt`): `regex-spec: 203 passed, 0 failed, 0 skipped`.
+
+**Part 1, in `Tests/RegexSpec.lean`** (no file under `Leangrep/`, `scripts/` or `LeangrepProofs/` changed):
+1. `halfOk`: the least start is `minStart` (a fold from `none`; the empty collection is `none`, and `halfOk` then accepts only `none`), and the two folds of `matcherTests` (`findCandidateLineWindow_spec`, `shortestMatchAt_spec`) use the same `minStart`; no `1000000000` is left. Unit check `regex-spec/oracle/halfOk`: empty (with `none` and with a match), one match `(0, 1000000001, 1000000002)`, competing starts `(0,5,7) (1,3,9) (0,3,4)`, and `minStart` itself.
+2. `final_flag`: `flagOk` (the match bit and the pattern ID of the first match thread) is the one assertion; `loopTrace` runs it on the actual byte and on every representative of its class (`okM` asked the bit only). Its `| _ => true` arm (a thread that is no match state) is now `false`. New cases `loopCompeting` (seven pattern sets such as `b|a` as two patterns, `a|ab|b`, `\bz|z|a`, on eight haystacks, every span, with and without `earliest`): 456 `final_flag` points, 0 wrong. Unit check `regex-spec/oracle/final_flag`: on the DFA of `b`, `a`, the state after `a` then a byte is a match whose pattern is 1; `flagOk` is true for the match state of pattern 1, and false for the match state of pattern 0 and for none, with the match bit true throughout.
+3. `nextState_dead`: `sameCache` compares every field of `Hybrid.Cache` (`trans`, `starts`, the states' bytes, `statesToId` by size and the ID of each key, both sparse sets, `stateSaver`, `memoryUsageState`, `clearCount`, `bytesSearched`, `progress` by value, `stackCapacity`, `misses`); the check of `nextState_dead` uses it (it compared `trans` and the number of states), and so does `eoiFwd_dead`, which already used `sameCache`. Both still pass. Unit check `regex-spec/oracle/nextState_dead`: the new cache is the same as itself, and each of thirteen one-field damages is seen (a same-length replacement of a state among them), and a different `progress.pos` is seen.
+4. Names and floors: each group's name array and floor array became one array of pairs (`fragChecks`, `u8Checks`, `buildFloored`, `pikeChecks`, `dfaChecks`, `cacheChecks`, `loopChecks`; the old `...Names` are `map (·.1)` of them, and the `...Floors` arrays are gone, but for `loopQFloors`, which is the quit-byte floor of the loop group's checks 23 to 31). `reportAll` reports each pair with `Tally.passes`, which is false for a floor of 0, and a name with no tally fails by name ("no tally for this check"); the loop group's checks 23 to 31 fail the same way when the tally or the quit floor is missing. Unit check `regex-spec/oracle/report`: a tally that ran 9 passes, one that ran none, one with a wrong point and a floor of 0 fail, and a name with no tally fails.
+
+**Negative controls** (evidence, not committed: `.lake/p20/P20.21/control-all-damaged.txt`): one build with all four oracles damaged (`halfOk` with the sentinel; `flagOk` asking the bit only; `sameCache` of `trans` and the number of states; `Tally.passes` without the floor test and a missing tally read as empty; and a pair `("bogus_never_exercised", 5)` added to `u8Checks`) fails `regex-spec/oracle/halfOk`, `/final_flag`, `/nextState_dead` (it names the twelve fields it does not see), `/report` and `regex-spec/bogus_never_exercised` (`0 checks (floor 5)`): `regex-spec: 203 passed, 5 failed, 0 skipped` (208 checks). The file was restored byte for byte (`RegexSpec.good`).
+**Counts** (`.lake/p20/P20.21/part1/four-*.txt`, all four exits 0): `lake build` 482 jobs (482); `lake test` 76 summary lines, 733,080 passed (+4), 0 failed, 25,968 skipped; `regex-spec: 207 passed, 0 failed, 0 skipped` (203 + the four `regex-spec/oracle/*` checks: the only count that moved); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed`; `lint: ok`. Wall time of `lake test -- regex-spec` (it builds the suite first) 2:45 after the changes (the run before them was not timed). `leangrep` sha256 before and after: `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (unchanged).
+No floor changed, and no repaired oracle found a wrong answer.
+
+**Part 2: the five steps of P20.21** (`.lake/p20/P20.21/`: `guards.txt`, `inventory.txt`, `leanregex.txt`, `guards.py`).
+1. `/usr/bin/grep -rn '^/-- primary-spec (' LeangrepProofs | wc -l` prints `17`.
+2. Each of the seventeen has its axiom guard, all `[propext, Classical.choice, Quot.sound]` (`guards.txt`, made by `guards.py` from the docstrings; the guard of `findCandidateLineWindow_spec` is printed over three lines). Theorem, module:
+   `Hir.matchEndsB_iff`, `Hir.props_sound` (`RegexSyntax/Hir.lean`); `Meta.RegexInfo.isImpossible_spec` (`RegexAutomata/Meta/Strategy.lean`); `GrepRegex.nonMatchingBytes_spec` (`GrepRegex/NonMatching.lean`); `GrepRegex.stripFromMatchAscii_spec` (`GrepRegex/Strip.lean`); `GrepRegex.ConfiguredHIR.new_lineTerminator` (`GrepRegex/Config.lean`); `Util.Prefilter.prefixes_sound`, `prefixes_exact` (`RegexAutomata/Util/Prefilter.lean`); `GrepRegex.Extractor.extractUntagged_sound` (`GrepRegex/Literal.lean`); `Nfa.Thompson.Compiler.compile_spec` (`Nfa/Thompson/Compiler.lean`); `Nfa.Thompson.PikeVM.search_spec` (`Nfa/Thompson/PikeVM.lean`); `Hybrid.DFA.trySearchFwd_spec` (`Hybrid/Search.lean`); `Meta.Regex.searchHalfWith_spec`, `isMatchWith_spec` (`Meta/Regex.lean`); `GrepRegex.RegexMatcherBuilder.buildMany_built`, `RegexMatcher.findCandidateLineWindow_spec`, `RegexMatcher.shortestMatchAt_spec` (`GrepRegex/Matcher.lean`).
+   The inventory (`inventory.txt`): the six planned markers of the review (`DFA.trySearchFwd_spec`, `Regex.searchHalfWith_spec`, `Regex.isMatchWith_spec`, `RegexMatcherBuilder.buildMany_built`, `RegexMatcher.findCandidateLineWindow_spec`, `RegexMatcher.shortestMatchAt_spec`) are all present, and the other eleven are the review's eleven implemented ones (the review lists no names for them; they are the rows of the Phase 20 table).
+3. `/usr/bin/grep -rn 'lean-regex' LeangrepProofs` (55 lines, `leanregex.txt`). Read module by module. A `Structure after lean-regex` header line: `Hir.lean`, `Util/Determinize.lean` (two), `Compiler.lean`, `Nfa.lean`, `PikeVM.lean`, `Builder.lean`: each followed a lean-regex file and says which. **Added**: `LiteralTrie.lean` had five `After lean-regex's` theorem citations (`Path.eq_or_path_next`, `Loop.introAux`) and no header line; it has one now. **Removed**: `Bytes.lean` and `HirBytesCtor.lean` carried `Structure after lean-regex: none (no file ... is followed)`, a header line for a module that follows none (their sessions 450 and 447 say none is followed; rule 3: "if a task uses no lean-regex file, it cites none"); each now says `No lean-regex file is followed`, as `Hybrid/Dfa.lean`'s notes do, which has no header line and needs none. Only comment text changed: the three modules build (`lake build` of the whole project below). Not checked: a module that followed a lean-regex file and says nothing of it (the audit is of the text).
+4. PLAN.md's "What the phase does not prove, and what stays tested" gained the bullet "What the phase found": bounds the proofs carry (`hsz`, `hpn`, `hay.size < USize.size` in each haystack of a cache's history), anchored searches outside the loop lemmas (`hno`), the start past the end (`hun`), `hapre`, the strengthened invariants that limit no scope (`Cache.Ok`, `Cache.Held`, `Rep`, `FwdInv.dead`/`FwdMid.exits`, `hU`), the matcher and `TwoWayAgrees`, and the repaired oracles. The user's own words in the introduction are unchanged.
+5. This entry.
+
+**The hypotheses that stay tested** (suite `regex-spec`, not proved): `TranslatesWF` (the translator's output is well formed; check `TranslatesWF`), `TwoWayAgrees` (Phase 13's `hTW`: the finder `Finder.new` builds agrees with `findNaive`, for haystacks below `USize.size`; checks `AltDenotes.matches_iff` and `Pre.fromAlternationLiterals_half` and the prefilter contracts of Phase 13), and the haystack bound `hay.size < USize.size` (`hsz`), of each haystack in a cache's history.
+**`regex-spec`'s counts after Part 1** (this session's two commits): 207 passed, 0 failed, 0 skipped (203 before; the four `regex-spec/oracle/*` checks are new).
+**Counts after Part 2** (`.lake/p20/P20.21/part2/four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 482 jobs (482); `lake test` 76 summary lines, 733,080 passed, 0 failed, 25,968 skipped (the counts of Part 1; 733,076 before the session), `regex-spec: 207 passed, 0 failed, 0 skipped`; `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed`; `lint: ok`. `leangrep` sha256 before and after: `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (unchanged). `primary-spec` docstring lines: 17.
+**Changed (Part 2):** `LeangrepProofs/RegexAutomata/Nfa/Thompson/LiteralTrie.lean`, `LeangrepProofs/GrepRegex/Bytes.lean`, `LeangrepProofs/GrepRegex/HirBytesCtor.lean` (header comments only), `PLAN.md` (P20.21 `[x]`, its session lines, the new bullet "What the phase found"), `PROGRESS.md`. `PORT_MAP.md`: none (no note names a scope that changed). Stubs: none added or removed. Performance notes: none.
+
+Next: no task of Phase 20 is left (P20.1 to P20.21 are `[x]`); the next task by PLAN.md's rule is the first `[ ]` after Phase 20, if any (the coordinator decides).
+
+## Session 453: 2026-12-01: a profile of every cost class against rg, three prototypes, PR-62 (no code changed)
+
+Asked by the user, outside the task list (Phase 20 has no task left): "profile and evaluate the execution of leangrep. The goal is to find ways to optimize the code to at least ripgrep's performance, if not better for a single thread at least. If possible, take advantage of the proven theorems so that we can be sure that the implementation is correct, but only whenever it makes sense." A measurement session as session 220 was. Started from `5944221`. **Changed: `DECISIONS.md` (PR-62, Q-74 to Q-78) and this file. No file under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `testdata/`, `scripts/` or `c/`; `PLAN.md` and `PORT_MAP.md` unchanged** (no task is planned and no status moved). **The four commands** (`session453-profile/four/`, all four exits 0, run after the write-up): `lake build` "Build completed successfully (482 jobs)", nothing rebuilt; `lake test` 76 summary lines, 733,080 passed, 0 failed, 25,968 skipped (summed from the lines as printed; `FAIL` appears nowhere); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed`; `lint: ok`. `leangrep` sha256 `e0f1032e37dbbbb7…`, as session 452 left it. Two commits: the write-up, then its corrections (below).
+
+**Evidence** (kept): `/home/semar/.cache/leangrep-baselines/session453-profile/` (`bench.hist.txt`, `bench.ctl.txt`: `scripts/bench.sh -n 5 -t 300` and `--controls`, every row `ok`; `pstat.txt` and `pstat.sh`: `perf stat -r 3 -e instructions:u,cycles:u,task-clock` of both binaries on every case; `prof/`: flat `perf` profiles of 24 cases; `alloc.*.txt`, `alloc.py`: allocation call sites sampled with gdb, every 997th call of `lean_alloc_small_object_core`; `initalloc.txt`: the same before `main`, by module initialiser; `strace.*.txt`; `floor/`, `swar/`, `hello/`: the three scratch programs and their output; `table.md`; `commit.txt`).
+
+**Method, and its limits.** The bench ran at a 1-minute load of 1.8 (start) with other work on the machine: five runs a case, medians below; not a gate schedule (no A, B, B, A, nothing to decide). Instruction counts are the stable column (start-up: 22,694,312, 22,694,838 and 22,693,991 in three sets of ten runs). `perf record --call-graph` does not unwind through the Lean code of this binary (the chains stop in the leaf), so the profiles are flat; inclusive shares come from the allocation samples and from sessions 232 and 255. `scripts/bench.sh -P` at 1000 Hz gives 48 samples in 30 runs of `start_literal`: not used.
+
+**The table** (medians of five, ms; instructions in millions, user space, mean of three; "gap" is leangrep - rg):
+
+| case | rg ms | leangrep ms | ÷ rg | gap ms | rg Minstr | leangrep Minstr | ÷ rg |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| tree_files | 9.3 | 18.6 | 2.0x | 9.4 | 21 | 84 | 4.1x |
+| tree_files_pipe | 10.1 | 17.7 | 1.8x | 7.7 | 21 | 84 | 4.1x |
+| tree_literal | 14.8 | 40.2 | 2.7x | 25.5 | 35 | 208 | 5.9x |
+| tree_literal_pipe | 16.0 | 42.1 | 2.6x | 26.1 | 35 | 208 | 5.9x |
+| tree_literal_casei | 16.2 | 51.3 | 3.2x | 35.1 | 49 | 352 | 7.2x |
+| tree_re_literal_suffix | 16.0 | 47.6 | 3.0x | 31.7 | 38 | 258 | 6.9x |
+| tree_word | 15.7 | 42.3 | 2.7x | 26.6 | 37 | 211 | 5.7x |
+| tree_unicode_greek | 37.2 | 78.1 | 2.1x | 40.9 | 160 | 966 | 6.1x |
+| tree_unicode_word | 19.2 | 49.3 | 2.6x | 30.2 | 88 | 259 | 2.9x |
+| tree_no_literal | 47.3 | 111.2 | 2.4x | 63.9 | 212 | 1465 | 6.9x |
+| tree_alternates | 15.9 | 48.1 | 3.0x | 32.2 | 47 | 345 | 7.4x |
+| tree_alternates_casei | 18.9 | 70.2 | 3.7x | 51.3 | 85 | 655 | 7.7x |
+| tree_type | 13.1 | 34.7 | 2.6x | 21.6 | 32 | 184 | 5.7x |
+| one_literal | 6.1 | 11.3 | 1.8x | 5.1 | 12 | 38 | 3.2x |
+| one_literal_casei | 7.6 | 20.1 | 2.7x | 12.6 | 25 | 183 | 7.2x |
+| one_literal_word | 6.8 | 15.9 | 2.3x | 9.1 | 17 | 115 | 6.6x |
+| one_alternate | 7.4 | 24.3 | 3.3x | 16.8 | 27 | 249 | 9.3x |
+| one_surrounding_words | 12.0 | 27.4 | 2.3x | 15.5 | 74 | 261 | 3.5x |
+| one_no_literal | 37.2 | 87.2 | 2.3x | 50.1 | 192 | 1366 | 7.1x |
+| one_dense | 8.4 | 30.0 | 3.6x | 21.6 | 27 | 245 | 9.1x |
+| one_invert | 72.6 | 468.5 | 6.5x | 395.9 | 769 | 5176 | 6.7x |
+| one_every_line | 31.0 | 441.4 | 14.2x | 410.4 | 431 | 5327 | 12.3x |
+| one_only_matching | 11.4 | 37.4 | 3.3x | 25.9 | 87 | 353 | 4.0x |
+| one_multiline | 12.4 | 21.0 | 1.7x | 8.7 | 13 | 97 | 7.5x |
+| start_literal | 4.7 | 7.9 | 1.7x | 3.1 | 3 | 23 | 8.3x |
+| start_unicode | 12.2 | 40.4 | 3.3x | 28.2 | 52 | 435 | 8.4x |
+| start_unicode_casei | 11.8 | 39.2 | 3.3x | 27.4 | 52 | 435 | 8.4x |
+| ml_dense_1m | 7.9 | 35.0 | 4.4x | 27.1 | 44 | 405 | 9.2x |
+| ml_dense_4m | 17.4 | 110.2 | 6.3x | 92.8 | 168 | 1553 | 9.2x |
+| one_miss | 6.3 | 10.7 | 1.7x | 4.4 | 12 | 38 | 3.2x |
+| out_invert_2m | 10.5 | 42.9 | 4.1x | 32.4 | 60 | 403 | 6.7x |
+| out_invert_8m | 46.0 | 329.3 | 7.2x | 283.3 | 557 | 3806 | 6.8x |
+| json_invert_2m | 48.5 | 137.8 | 2.8x | 89.3 | 541 | 1227 | 2.3x |
+| json_invert_8m | 407.0 | 1212.2 | 3.0x | 805.2 | 5332 | 11786 | 2.2x |
+| one_only_matching_count | 10.8 | 18.1 | 1.7x | 7.2 | 74 | 118 | 1.6x |
+| one_dense_captures | 10.7 | 98.0 | 9.2x | 87.3 | 63 | 779 | 12.4x |
+| one_alternate_casei | 10.6 | 44.7 | 4.2x | 34.1 | 65 | 556 | 8.5x |
+| one_needles_dense | 11.1 | 53.3 | 4.8x | 42.2 | 59 | 564 | 9.6x |
+| one_needles_long | 13.9 | 62.5 | 4.5x | 48.6 | 98 | 977 | 10.0x |
+| one_unicode_boundary | 145.1 | 560.8 | 3.9x | 415.7 | 2093 | 9952 | 4.8x |
+| walk_many_roots | 9.9 | 20.2 | 2.0x | 10.3 | 20 | 98 | 5.0x |
+| walk_ignore_rules | 29.1 | 32.2 | 1.1x | 3.1 | 205 | 271 | 1.3x |
+| walk_ignore_strategies | 10.2 | 20.3 | 2.0x | 10.1 | 27 | 118 | 4.3x |
+| walk_ignore_suffix | 10.0 | 20.3 | 2.0x | 10.3 | 31 | 123 | 4.0x |
+| compile_words_100 | 6.2 | 10.7 | 1.7x | 4.5 | 16 | 68 | 4.3x |
+| compile_words_1k | 8.5 | 19.6 | 2.3x | 11.1 | 35 | 177 | 5.1x |
+| compile_words_10k | 15.8 | 35.2 | 2.2x | 19.4 | 89 | 386 | 4.4x |
+| one_count_dense | 12.2 | 84.1 | 6.9x | 71.9 | 90 | 953 | 10.6x |
+| one_count_matches_dense | 29.3 | 357.5 | 12.2x | 328.2 | 327 | 3835 | 11.7x |
+| one_only_matching_dense | 63.6 | 617.8 | 9.7x | 554.2 | 679 | 6919 | 10.2x |
+| one_count_invert_dense | 17.6 | 149.2 | 8.5x | 131.6 | 173 | 1933 | 11.2x |
+| one_words_100 | 32.6 | 60.4 | 1.9x | 27.8 | 298 | 1122 | 3.8x |
+| one_words_1k | 46.8 | 125.0 | 2.7x | 78.2 | 233 | 1630 | 7.0x |
+| one_words_10k | 54.3 | 208.8 | 3.8x | 154.4 | 539 | 2795 | 5.2x |
+| ctl_short_lines | 7.3 | 45.6 | 6.3x | 38.3 | 39 | 456 | 11.8x |
+| ctl_long_lines | 5.2 | 9.0 | 1.7x | 3.8 | 4 | 27 | 7.0x |
+| ctl_words_100_w | 36.9 | 76.2 | 2.1x | 39.2 | 317 | 1312 | 4.1x |
+
+Geometric mean of leangrep ÷ rg on the medians: **3.17** (54 cases), 2.93 (the first 47); session 255 had 3.13 and 2.90 on means of 18. Phases 19 and 20 moved one case: `one_unicode_boundary` 645 to 560 ms.
+
+**Unit costs** (on `one.txt`: 15,593,146 bytes, 797,435 lines, 192,056 lines with `e`, 746,226 matches of `e`, 322,147 of `[A-Z]\w+`; start-up taken off): a counted line 560 ns and 6,650 instructions (rg 33 ns, 540); a printed line 540 to 560 ns (rg 69 to 75); a match 470 ns for `--count-matches e`, 1.9 µs for `-c -o '[A-Z]\w+'`, 380 ns for `-U -c 'x\n'` (rg 31, 177, 38); start-up 19.4 M instructions for `--version` and 22.7 M for a literal on an empty file (rg 1.0 M and 4.3 M).
+
+**Allocations, counted** (gdb; `-c .` on `short_lines.txt`, 65,536 lines: 2,415,731, so 36.2 a line): the searcher's round 14.2 a line (`matchByLineFast`'s loop 7.1, `findByLineFast`'s loop and body 7.1), the lazy DFA's search 10.1 (`findFwdImp` 3.9, `fwdAfter` 3.9, `fwdLoop` 1.2, `scanFwdFast`'s record 1.1), the matcher's wrappers 6 (`Input.new` 2, `Input.setRange`, `withHybrid`, `candidateLine`, `Match.new` 1 each), `SummarySink.matched` 2.9, `Lines.locate`'s two `Option`s 2, `CounterWriter.takeOutput` 1. On a 1 MB slice: `--count-matches e` 1,602,179 for 67,017 matches in 27,303 lines; `-n -v zzzzqqqq` 705,876 for 27,303 lines (25.8 a line: `StandardSink.matched` 12, the invert loop 5); `-c -o '[A-Z]\w+'` 2,165,484 for 15,184 matches (the cache's own construction included).
+
+**Prototype 1, the Lean floor of a line** (`floor/Floor.lean`, `run2.txt`; in-process, best of three or five; every count is rg's):
+
+| Loop over `one.txt` | `''` | `.` | `[A-Z]\w+` | `\p{Greek}` |
+|---|---:|---:|---:|---:|
+| matching lines | 797,435 | 665,967 | 184,381 | 2,897 |
+| the matcher's entry and `Lines.locate` (as `findByLineFast`) | 189 ms | 168 ms | 79 ms | 26.1 ms |
+| the matcher's entry and one `memchr` | 175 ms, 219 ns a line | 145 ms, 217 ns | 72 ms, 390 ns | 26.4 ms |
+| the lazy DFA's tables read without a write, and one `memchr` | **20.9 ms, 26 ns** | **21.7 ms, 32 ns** | 33.6 ms, 182 ns | 44.9 ms |
+| searches left to the port's path | 1 | 34 | 51 | 304 |
+| read-only answers that differ from the port's offset, of the calls decided (`run3.txt`, row 8) | 0 of 797,434 | 0 of 665,933 | 0 of 184,331 | 0 of 2,594 |
+
+Also (two runs of the probe): `Lines.countRange` 4.04 to 4.21 ms; a line by `Memchr.memchr` alone 7.6 to 7.8 ms (9 ns a line, its `Option` included); a byte loop that counts the lines holding `e` and allocates nothing 8.0 to 9.5 ms (rg's whole `-c e` run: 12 ms). The read-only loop is slower than the port's on `\p{Greek}` because its byte loop is on `Nat` with checked reads; it does not update `bytesSearched` or `progress`. It has no `Lines.locate`, sink, line number or binary check, and the times are in-process: a whole run adds about 10 ms of start-up and reading (`one_miss` is 10 ms), so against rg's 28 to 31 ms for `-c ''` it is a floor near parity, not a result. It covers a `Core` with a lazy DFA and no prefilter only (`one_every_line`, `ctl_short_lines`, the line search of `one_only_matching_dense`); `Pre` and a `Core` with a prefilter never reach it. For those the floor measured is `-c e` by two `memchr`s a matching line: 4.3 ms, 22 ns a line (the port's matcher entry for `e`: 90 to 128 ns).
+
+**Prototype 2, the line count** (`swar/`): `countFrom`'s loop 4.17 ms (267 ps a byte); eight bytes a step in Lean 1.06 ms (68 ps); C `cc -O2` 1.52 ms; one libc `memchr` a line 3.97 ms. The same step scanning for any of two bytes (`q`, `Q`) 1.28 ms (81 ps a byte), for any of four (`U`, `L`, `B`, `S`) 1.86 ms (119 ps; 159,681 positions): candidates only, their verification not measured. The Lean probe's bounds proofs are `sorry` (timing only).
+
+**Prototype 3, start-up** (`hello/`): a Lean program printing one line, linked with this tree's objects, 2,755,706 instructions; the same with `import Leangrep` 19,312,915; `leangrep --version` 19,429,942. Allocations before `main` by initialiser: `RegexSyntax.Unicode` 30.0%, `Ignore.Gitignore` 22.6%, `Dfa.Determinize` 12.4%, `Core.Flags.Doc.Help` 2.0%, `Core.Flags.Parse` 1.4%; by backtrace `SimpleCaseFolder.new` (forces `caseFoldingSimple`), `excludesFileRe` (`Meta.Regex.Builder.build`), `Dense.Builder.buildFromNfa` (`alwaysMatch`, `neverMatch`). Not built with the constants made lazy: the gain (1.5 to 2 ms) is an estimate from these shares, and a search under `-i` would still decode the table (`Hir.Translate.caseFoldChar`).
+
+**System calls** of `-n Utf8Sequences` in `tree/` (`strace -c`): leangrep 2,848 `read`, 2,516 `stat` (1,001 failing), 940 `openat`, 942 `close`, 939 `fstat`, 778 `fcntl`, 298 `getdents64`; rg 2,377 `read`, 1,028 `statx` (1,000 failing), 938 `openat`, 937 `close`, 298 `getdents64`, 171 `fstat`.
+
+**Conclusions** (DECISIONS.md PR-62 has them in full). The ten cases above 5 times rg are allocation on the line and match paths (36, 26 and 24 allocations a line or match). An allocation-free loop in Lean runs a line at rg's order of cost (9 to 32 ns against 33): **measured for one engine path** (the lazy DFA without a prefilter: two of the ten cases), extrapolated from the same cause for the rest. Start-up and the line count are small and touch every case. Seven needle-set cases (`one_literal_casei`, `one_alternate`, `one_alternate_casei`, `tree_alternates`, `tree_alternates_casei`, `one_needles_dense`, `one_needles_long`) are on the Rabin-Karp skip scan where rg has Teddy: whether they reach rg without SIMD is **not shown either way** (the candidate scan alone is in rg's range in Lean). Phase 20's theorems carry over to any path proved equal to the present one; used directly (the specification route) they would need one new lemma about the searcher, and tier A does not fix the match's end.
+
+**Corrected after the first commit of this session** (`93426b9`; a review of its claims against its evidence). That commit's PR-62 said the ten cases "can reach rg inside the present rules" and that seven cases "do not reach rg while rule 9 stands". The first was measured for two cases; the second was not tested, and prototype 2's extra rows point the other way. It compared line counts where it said the read-only run equals the port's (now compared call by call: 0 differ), set an in-process 20.9 ms against rg's whole run, and said the other three commands were not run when `lint` had been. PR-62, Q-74, Q-75 and Q-76 are rewritten accordingly; Q-75 no longer asks for SIMD.
+
+**Not done, and why.** No candidate built (CLAUDE.md rule 4; A-29 answer 11: a planning session first). No gate schedule (nothing to decide). The start-up gain is an estimate from allocation shares, not a build. Items 3b, 5 and 6 of PR-62 (the `Pre` entry, the match iterator, the printing sinks) have counts or floors but no prototype; item 8 (a word-at-a-time needle scan) has the candidate scan only. The dwarf call graphs failed; nothing here rests on them.
+
+Stubs: none added or removed. Performance notes: one added ("A profile of every cost class").
+
+**The user's answers, the same session** (DECISIONS.md A-59): Q-74 yes (a round planned from PR-62's items 1 to 6, each step in a planning session of its own), Q-75 "sure" to the recommendation (a `read(2)` in the shim if item 9 is planned; no C line count; SIMD not asked), Q-78 yes (start-up gated on instruction counts). Q-76 and Q-77 "need further explanation": explained, rewritten in DECISIONS.md, still open. Third commit of the session: documents only.
+
+Next: a planning session for the round's first step (PR-62 items 1 and 2: lazy start-up constants, the line count eight bytes a step), which writes its tasks into PLAN.md with exact text. Q-76 is needed before item 3a's theorem can be printed. Q-77 was answered after the explanation (A-60, a fourth commit, documents only): PR-25's "same cache at the stop" may be weakened to "a valid cache" where the design that needs it is measured to be faster; items 1 to 6 do not use it.
+
+## Session 453, continued: 2026-12-01: Phase 21 planned: step 1 in exact text (P21.1 to P21.3), the later steps as briefs
+
+Asked by the user after A-60: "ok so lets plan the performance round properly now" (DECISIONS.md A-61). Started from `9c07e56`. **Changed: `PLAN.md` (Phase 21, before "Needs planning"; a row in the table of phases; a line in "How to use this file" and in the dependencies), `DECISIONS.md` (A-61; PR-62's status), this file. No file under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `scripts/` or `c/`**: the two patches are printed in PLAN.md and applied by P21.1 and P21.2, not by this session. `PORT_MAP.md` unchanged.
+
+**What is planned.** Step 1 of A-59's order, PR-62's items 1 and 2, as Phase 19's tasks were: each task one printed patch.
+- **P21.1**: `Unicode.SimpleCaseFolder.new`, `Ignore.excludesFileRe` and `Dfa.Dense.DFA.alwaysMatch`/`neverMatch` become functions of `Unit` (they were constants, computed before `main` on every run). 6 files, 121 patch lines. Gate: start-up instructions (A-59), and the time schedule for regressions only.
+- **P21.2**: `Lines.countFromWords`, eight bytes a step (`word8`, `zeroBytes`), which `countRange` now calls; `countFrom` stays and is what it is proved equal to (`countFromWords_eq`, in `LeangrepProofs/Searcher/Lines.lean`, guard `[propext, Classical.choice, Quot.sound]`; `countRange_eq`'s statement unchanged, one `rw` more in its proof); the run-first check `lineCountWords`. 3 files, 458 patch lines. Gate: time, targets the six `-n` searches of the tree.
+- **P21.3**: the step's table.
+- **Briefs** (no markers): step 2 (a line without allocation: PR-62 items 3 and 4; waits for Q-76), step 3 (the match iterator), step 4 (the printing sinks), a probe of a word-at-a-time needle scan, system calls per file, and two found here: start-up under `-i`, and the rest of start-up.
+
+**Built and checked in a scratch worktree of `9c07e56`** (`/home/semar/.cache/leangrep-baselines/phase21-plan/`: `wt/`, `P21.1.patch`, `P21.2.patch`, `proof/`, `four/`, `startup.txt`, `estimate/`; evidence, not a dependency):
+- **The proof was written here, not left to the task.** The word step goes to `Nat` as eight byte lanes (`Lanes.L`); `&&&`, `|||`, `^^^` lane by lane through `Nat.testBit`; additions and the complement by `omega`; one byte's flag by `decide` over its 256 values; the multiply that adds the flags by `decide` over the 256 flag patterns (`omega` alone did not close it: Lean's `omega` is not complete for this size); eight unfoldings of `countFrom` against one word step; a strong induction for the loop. No `bv_decide`. What did not work on the way: a `decide` over 256 values needs `maxRecDepth` raised; `(1 : USize) + 1 = 2` is not `rfl`, `decide` or `simp`, and is `grind`; `a &&& b + c` parses as `a &&& (b + c)`.
+- **Two cheaper forms of the line count were measured and dropped**: eight per-byte tests a step with no word arithmetic (2.80 ms the file against the word step's 1.08 and the byte loop's 4.12), and the word step with the lanes added by shifts in place of the multiply (3.13 ms).
+- **The four commands on the tree with both patches** (`four/`, all exits 0): `lake build` 482 jobs; `lake test` 76 summary lines, 733,081 passed, 0 failed, 25,968 skipped (733,080 before: `searcher-lines` 99,853 to 99,854, the floor of `lineCountWords`); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed`; `lint: ok`. Binary with both: `506c0a592a5bd06c`; with P21.1 alone: `aff36ace1899ccee`; before: `e0f1032e37dbbbb7`.
+- **The plan's blocks were run as printed** on a second fresh worktree with this PLAN.md (`dry.sh`): the two scripts extracted and parsed, both patches extracted, `git apply --check` and `git apply` of each, and the nine files they leave are byte for byte the scratch tree's.
+
+**Start-up, by the plan's script as extracted** (`startup.txt`; user-space instructions, ten runs a reading):
+
+| Command | before `e0f1032e` | P21.1 `aff36ace` | both `506c0a59` | rg |
+|---|---:|---:|---:|---:|
+| `--version` | 19,357,542 | 4,323,647 | 4,323,648 | 958,427 |
+| a literal in an empty file | 22,708,385 | 7,676,790 | 7,676,502 | 4,284,883 |
+| the same under `-i` | 27,172,981 | 24,405,033 | 24,406,178 | 6,730,503 |
+
+So start-up is 22% of what it was, 1.8 times rg's for a search; under `-i` the case-folding table is still decoded (a brief).
+
+**Time, an estimate only** (`estimate/`; six batches A, B1, B2, B2, B1, A of the 54 cases, five runs a batch, 1-minute loads 2.9 to 5.1; `mean-table.py` on the pooled ten samples; every row `ok`, every exit 0):
+
+| Comparison | geometric mean, after ÷ before (54; first 47) | after ÷ rg (54; first 47) | eligible regressions | eligible gains on its cases |
+|---|---|---|---|---|
+| P21.1 against before | 0.981; 0.983 | 3.10; 2.87 | none | none eligible (`start_literal` 7.89 to 7.32 ms, `one_literal` 11.4 to 9.8, `tree_files` 18.7 to 17.3, `one_miss` 10.8 to 10.1) |
+| P21.2 against P21.1 | 0.963; 0.960 | 2.98; 2.74 | none | `tree_literal` -9.0%, `tree_literal_pipe` -10.9%, `tree_word` -9.3%, `tree_alternates` -8.2% (`tree_literal_casei` -6.8%, `tree_re_literal_suffix` -6.6%; under the floor `one_dense` 28.9 to 25.6 ms) |
+| both against before | 0.944; 0.943 | 3.00; 2.77 | none | `tree_literal` 42.9 to 37.6 ms (-12.2%), `tree_type` -12.2% |
+
+Two things the estimate says and the plan records. P21.1's gain in time (0.6 to 1.7 ms a run) is smaller than its gain in instructions (15 M): the rest of start-up is not user-space instructions (a brief). P21.2's gain on its targets (3.6 to 4.5 ms) is near rule 4's bar, and at this load cases neither patch reaches moved by 8 to 10% (`walk_ignore_rules`, `compile_words_10k`, `one_needles_dense`): the tasks' own schedules, on a quiet machine, decide.
+
+**Not done, and why.** No gate schedule: the gate script waited for a 1-minute load under 2 and the machine stayed near 4 with other work (it was stopped after 13 minutes; the tasks run their own schedules, which decide). The later steps have no tasks (A-59). Q-76 is still open; step 2's planning session needs it.
+
+**A second commit, after a review of the plan** (the first was `d7a12da`). (1) Rule 6 could stall the phase on this machine: an untimed P21.1 stayed `[~]` and P21.2 would not start. Now P21.1 closes on its instruction reading when the schedule goes over the cap (P21.3's table carries its regression check), and P21.2 is committed `[~]` and the next session does only its gate. (2) P21.2's patch gained the line CLAUDE.md asks for in the port module's header (`Leangrep/Searcher/Lines.lean`, "Deliberate differences from Rust"): the scratch tree was rebuilt with it (482 jobs, `lint: ok`), the binary is the same `506c0a592a5bd06c` (a comment), so the four commands' counts above stand; the patch is now 458 lines, and the extraction was run again as printed on a fresh worktree (nine files, byte for byte). (3) P21.1's claim that each value is still built once was read in the generated C (`lean_obj_once` on the closed terms of `SimpleCaseFolder.new` and `excludesFileRe`), not inferred.
+
+**On this checkout** the four commands were not run again for the plan's commits: no file they read has changed since the run recorded in "Session 453" (`lint` was run before each commit: `lint: ok`).
+
+Stubs: none added or removed. Performance notes: none added (nothing is on the tree yet; P21.3 adds the step's).
+
+Next: P21.1 (the first `[ ]` task).

@@ -8,8 +8,14 @@ import LeangrepProofs.BitMask
 import LeangrepProofs.Core.Search
 import LeangrepProofs.Globset
 import LeangrepProofs.Globset.Glob
+import LeangrepProofs.GrepRegex.Build
+import LeangrepProofs.GrepRegex.Bytes
 import LeangrepProofs.GrepRegex.Config
+import LeangrepProofs.GrepRegex.HirBytes
+import LeangrepProofs.GrepRegex.HirBytesCtor
 import LeangrepProofs.GrepRegex.Literal
+import LeangrepProofs.GrepRegex.LiteralBytes
+import LeangrepProofs.GrepRegex.Matcher
 import LeangrepProofs.GrepRegex.NonMatching
 import LeangrepProofs.GrepRegex.Strip
 import LeangrepProofs.Ignore.Dir
@@ -19,6 +25,7 @@ import LeangrepProofs.Printer.Util
 import LeangrepProofs.RegexAutomata.Hybrid.Dfa
 import LeangrepProofs.RegexAutomata.Hybrid.Search
 import LeangrepProofs.RegexAutomata.Meta.Literal
+import LeangrepProofs.RegexAutomata.Meta.Regex
 import LeangrepProofs.RegexAutomata.Meta.Strategy
 import LeangrepProofs.RegexAutomata.Nfa.Thompson.Builder
 import LeangrepProofs.RegexAutomata.Nfa.Thompson.Compiler
