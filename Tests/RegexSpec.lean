@@ -123,6 +123,60 @@ def subsAll : Hir → List Hir
   | h@⟨.alternation subs, _⟩ => h :: subs.attach.toList.flatMap fun ⟨x, _⟩ => subsAll x
   | h => [h]
 
+/-- The UTF-8 bytes of the scalar values `lo` to `hi` (`lo ≤ hi`; the range may span the surrogates) all satisfy `p`,
+for `hirBytesB`. One UTF-8 length at a time (`segOk`, for `k` bytes and scalar values `a` to `b` of that length, none a
+surrogate): the lead byte, and each continuation byte, take the values `q`, `q` from `a >>> s` to `b >>> s`, as `a` to `b`
+run, the lead `0xC0`, `0xE0` or `0xF0` plus `q`, a continuation `0x80` plus `q % 64`, and all 64 of them once there are 64
+values of `q`; `low` is `p` on all of `0x80` to `0xBF`. -/
+def scalarsOkB (p : UInt8 → Bool) (low : Bool) (lo hi : Nat) : Bool :=
+  let segOk := fun (k a b : Nat) => a > b || (List.range k).all fun i =>
+    let s := 6 * (k - 1 - i)
+    let qlo := a >>> s
+    let qhi := b >>> s
+    if i == 0 then
+      let base := if k == 1 then 0 else if k == 2 then 0xC0 else if k == 3 then 0xE0 else 0xF0
+      (List.range (qhi + 1 - qlo)).all fun j => p (base + qlo + j).toUInt8
+    else if qhi + 1 - qlo ≥ 64 then low
+    else (List.range (qhi + 1 - qlo)).all fun j => p (0x80 + (qlo + j) % 64).toUInt8
+  segOk 1 lo (Nat.min hi 0x7F) && segOk 2 (Nat.max lo 0x80) (Nat.min hi 0x7FF) &&
+  segOk 3 (Nat.max lo 0x800) (Nat.min hi 0xD7FF) && segOk 3 (Nat.max lo 0xE000) (Nat.min hi 0xFFFF) &&
+  segOk 4 (Nat.max lo 0x10000) (Nat.min hi 0x10FFFF)
+
+/-- `scalarsOkB`, one scalar value at a time (for the check that the two agree). -/
+def scalarsOkBrute (p : UInt8 → Bool) (lo hi : Nat) : Bool :=
+  (List.range (hi + 1 - lo)).all fun k =>
+    let c := lo + k
+    (0xD800 ≤ c && c < 0xE000) || (String.utf8EncodeChar (Char.ofNat c)).all p
+
+/-- `HirBytes p` as a program (PLAN.md P20.20d1): every byte a leaf can consume satisfies `p` (a literal's bytes, a byte
+class's members, the UTF-8 bytes of the scalar values of a Unicode class's ranges; looks and `empty` consume none). -/
+def hirBytesB (p : UInt8 → Bool) : Hir → Bool
+  | ⟨.empty, _⟩ => true
+  | ⟨.look _, _⟩ => true
+  | ⟨.literal lit, _⟩ => lit.bytes.data.all p
+  | ⟨.class (.bytes cls), _⟩ => cls.ranges.all fun r =>
+      (List.range (r.end.toNat + 1 - r.start.toNat)).all fun k => p (r.start.toNat + k).toUInt8
+  | ⟨.class (.unicode cls), _⟩ =>
+      let low := (List.range 64).all fun d => p (0x80 + d).toUInt8
+      cls.ranges.all fun r => scalarsOkB p low r.start.toNat r.end.toNat
+  | ⟨.repetition ⟨_, _, _, sub⟩, _⟩ => hirBytesB p sub
+  | ⟨.capture ⟨_, _, sub⟩, _⟩ => hirBytesB p sub
+  | ⟨.concat subs, _⟩ => subs.attach.all fun ⟨x, _⟩ => hirBytesB p x
+  | ⟨.alternation subs, _⟩ => subs.attach.all fun ⟨x, _⟩ => hirBytesB p x
+
+/-- The ASCII bytes some leaf can consume (for the predicate "the bytes of the leaves themselves"). -/
+def asciiLeaf : Hir → List Nat
+  | ⟨.literal lit, _⟩ => lit.bytes.data.toList.filterMap fun b => if b.toNat < 128 then some b.toNat else none
+  | ⟨.class (.bytes cls), _⟩ => cls.ranges.toList.flatMap fun r =>
+      (List.range (Nat.min r.end.toNat 127 + 1 - r.start.toNat)).map (r.start.toNat + ·)
+  | ⟨.class (.unicode cls), _⟩ => cls.ranges.toList.flatMap fun r =>
+      (List.range (Nat.min r.end.toNat 127 + 1 - r.start.toNat)).map (r.start.toNat + ·)
+  | ⟨.repetition ⟨_, _, _, sub⟩, _⟩ => asciiLeaf sub
+  | ⟨.capture ⟨_, _, sub⟩, _⟩ => asciiLeaf sub
+  | ⟨.concat subs, _⟩ => subs.attach.toList.flatMap fun ⟨x, _⟩ => asciiLeaf x
+  | ⟨.alternation subs, _⟩ => subs.attach.toList.flatMap fun ⟨x, _⟩ => asciiLeaf x
+  | _ => []
+
 end Leangrep.RegexSyntax.Hir
 
 namespace Tests.RegexSpec
@@ -612,6 +666,129 @@ def matcherTests : TestM Unit := do
   report "findCandidateLineWindow_spec" candidate 22000
   report "findCandidateLineWindow_spec/control" candidateControl 20400
   report "shortestMatchAt_spec" shortest 36100
+
+/-- P20.20d1 (`hirBytes_concat`, `hirBytes_alternation`, `hirBytes_class`, `hirBytes_repetition`): the smart constructors
+keep `hirBytesB p` for the predicates "the ASCII bytes of the leaves themselves" (bytes from 0x80 on are free), `≠ 10` and a
+random set of 16 excluded bytes, on groups of the sub-terms of the corpus's well formed HIRs (windows, pairs, and
+alternations of two concatenations with a common first member), on their classes (as they are, one scalar or one byte, the
+first range, empty) and on repetitions of them (with the `{0}`, `{1}`, `{0,1}`, `{2,}` bounds). Only the cases whose members
+satisfy the predicate count. The negative control: a predicate a leaf does not satisfy (`≠ x` for an ASCII byte `x` a leaf
+can consume) is refused by the constructor's result, which keeps every leaf. The scan of `hirBytesB`'s Unicode classes is
+checked against one scalar value at a time. -/
+def ctorTests (tests : Array RegexTest) : TestM Unit := do
+  let mut concatT : Tally := {}
+  let mut altT : Tally := {}
+  let mut classT : Tally := {}
+  let mut repT : Tally := {}
+  let mut ctrl : Tally := {}
+  let mut scan : Tally := {}
+  let mut scanNeg : Nat := 0
+  let mut altKinds : Array Nat := #[0, 0, 0]
+  -- `Hir.scalarsOkB` against `Hir.scalarsOkBrute`: ranges around the UTF-8 length and surrogate boundaries, and four large ones
+  let mut ranges : Array (Nat × Nat) := #[(0, 0x10FFFF), (0x80, 0x10FFFF), (0x800, 0xFFFF), (0x3000, 0x2FFFF)]
+  for bd in [0x7F, 0x80, 0x7FF, 0x800, 0xD7FF, 0xE000, 0xFFFF, 0x10000, 0x10FFFF] do
+    for off in [0, 1, 63, 64, 70] do
+      for len in [0, 1, 63, 64, 65, 200] do
+        let lo := bd - Nat.min bd off
+        let hi := Nat.min (lo + len) 0x10FFFF
+        if !(0xD800 ≤ lo && lo < 0xE000) && !(0xD800 ≤ hi && hi < 0xE000) then ranges := ranges.push (lo, hi)
+  for (lo, hi) in ranges do
+    let big := hi - lo > 5000
+    for x in [10, 0x41, 0x7F, 0x80, 0x90, 0x9F, 0xA0, 0xA9, 0xBF, 0xC2, 0xC3, 0xDF, 0xE0, 0xED, 0xEE, 0xEF, 0xF0, 0xF3, 0xF4, 0xFF] do
+      if big && x != 0xBF && x != 0xF4 && x != 0xED then continue
+      let p : UInt8 → Bool := fun b => b != x.toUInt8
+      let low := (List.range 64).all fun d => p (0x80 + d).toUInt8
+      let want := Hir.scalarsOkBrute p lo hi
+      if !want then scanNeg := scanNeg + 1
+      scan := scan.add (Hir.scalarsOkB p low lo hi == want) s!"[{lo}, {hi}] x={x}"
+  let mut st := 4242
+  let mut idx := 0
+  for t in tests do
+    for pat in t.regexes do
+      idx := idx + 1
+      if idx % 2 != 0 then continue  -- every other pattern: all of them take about 30 s
+      let b := Meta.Regex.builder.syntax { caseInsensitive := t.caseInsensitive, unicode := t.unicode, utf8 := false }
+      let .ok ast := RegexSyntax.Ast.parse b.ast pat | continue
+      let .ok h := b.hir.build.translate pat ast | continue
+      let ss := (h.subsAll.filter (·.wfB)).toArray
+      let predsOf := fun (g : Array Hir) (seed : Nat) => Id.run do
+        let own := g.foldl (fun m x => (Hir.asciiLeaf x).foldl (fun m n => m.set! n true) m) (Array.replicate 128 false)
+        let mut ex := Array.replicate 256 false
+        let mut sd := seed
+        for _ in [0:16] do
+          let (sd', v) := rnd sd 256
+          sd := sd'; ex := ex.set! v true
+        let ps : Array (UInt8 → Bool) := #[fun x => x.toNat ≥ 128 || own[x.toNat]!, fun x => x != 10, fun x => !ex[x.toNat]!]
+        return (ps, sd)
+      -- the groups for `concat` and `alternation`
+      let mut groups : Array (Array Hir) := #[]
+      for i in [0:ss.size] do
+        if i + 1 < ss.size then groups := groups.push #[ss[i]!, ss[i+1]!]
+        if i + 2 < ss.size then
+          groups := groups.push #[ss[i]!, ss[i+1]!, ss[i+2]!]
+          let cat := fun (a b : Hir) => (⟨.concat #[a, b], Hir.Properties.concat #[a, b]⟩ : Hir)
+          groups := groups.push #[cat ss[i]! ss[i+1]!, cat ss[i]! ss[i+2]!]
+      for i in [0:Nat.min ss.size 6] do
+        for j in [i+1:Nat.min ss.size 6] do groups := groups.push #[ss[i]!, ss[j]!]
+      for g in groups do
+        let (ps, st') := predsOf g (st + idx)
+        st := st'
+        let what := s!"{repr pat} group of {g.size}"
+        for p in ps do
+          if g.all (Hir.hirBytesB p) then
+            concatT := concatT.add (Hir.hirBytesB p (Hir.concat g)) what
+            let a := Hir.alternation g
+            altT := altT.add (Hir.hirBytesB p a) what
+            match a.kind with
+            | .class _ => altKinds := altKinds.modify 0 (· + 1)
+            | .concat _ => altKinds := altKinds.modify 1 (· + 1)
+            | .alternation _ => altKinds := altKinds.modify 2 (· + 1)
+            | _ => pure ()
+        if let some x := (g.toList.flatMap Hir.asciiLeaf).head? then
+          let q : UInt8 → Bool := fun b => b != x.toUInt8
+          ctrl := ctrl.add (!Hir.hirBytesB q (Hir.concat g) && !Hir.hirBytesB q (Hir.alternation g)) s!"{what} x={x}"
+      -- the classes
+      for node in ss do
+        let vs : List Hir.Class := match node.kind with
+          | .class (.unicode c) =>
+            [.unicode c, .unicode (.new #[]), .unicode (.new (c.ranges.extract 0 1))] ++
+              (c.ranges[0]?.toList.flatMap fun r => [.unicode (.new #[.new r.start r.start]), .unicode (.new #[.new r.end r.end])])
+          | .class (.bytes c) =>
+            [.bytes c, .bytes (.new #[]), .bytes (.new (c.ranges.extract 0 1))] ++
+              (c.ranges[0]?.toList.flatMap fun r => [.bytes (.new #[.new r.start r.start]), .bytes (.new #[.new r.end r.end])])
+          | _ => []
+        if vs.isEmpty then continue
+        let (ps, st') := predsOf #[node] (st + idx)
+        st := st'
+        for v in vs do
+          let raw : Hir := ⟨.class v, Hir.Properties.empty⟩
+          for p in ps do
+            if Hir.hirBytesB p raw then classT := classT.add (Hir.hirBytesB p (Hir.class v)) s!"{repr pat} {repr v}"
+          if let some x := (Hir.asciiLeaf raw).head? then
+            let q : UInt8 → Bool := fun b => b != x.toUInt8
+            ctrl := ctrl.add (!Hir.hirBytesB q (Hir.class v)) s!"{repr pat} class {repr v} x={x}"
+      -- the repetitions
+      for node in ss do
+        let (ps, st') := predsOf #[node] (st + idx)
+        st := st'
+        let reps : List Hir.Repetition := match node.kind with
+          | .repetition r => [r, { r with min := 0, max := some 0 }, { r with min := 1, max := some 1 },
+              { r with min := 0, max := some 1 }, { r with min := 2, max := none }]
+          | _ => [⟨0, some 1, true, node⟩, ⟨2, none, false, node⟩, ⟨1, some 1, true, node⟩]
+        for r in reps do
+          for p in ps do
+            if Hir.hirBytesB p r.sub then repT := repT.add (Hir.hirBytesB p (Hir.repetition r)) s!"{repr pat} {repr r.min} {repr r.max}"
+          if r.max != some 0 then
+            if let some x := (Hir.asciiLeaf r.sub).head? then
+              let q : UInt8 → Bool := fun b => b != x.toUInt8
+              ctrl := ctrl.add (!Hir.hirBytesB q (Hir.repetition r)) s!"{repr pat} rep {repr r.min} {repr r.max} x={x}"
+  -- floors: about 95% of the counts (concat and alternation 125,461 each, of which 2,386 made a class and 21,196 lifted a
+  -- prefix; class 39,400; repetition 121,244; control 93,107; scan 4,632, of which 1,175 refused)
+  check "regex-spec/hirBytes_ctor"
+    (concatT.n ≥ 119000 && altT.n ≥ 119000 && altKinds[0]! ≥ 2200 && altKinds[1]! ≥ 20000 && classT.n ≥ 37400 &&
+      repT.n ≥ 115000 && ctrl.n ≥ 88000 && scan.n ≥ 4400 && scanNeg ≥ 1100 &&
+      concatT.bad == 0 && altT.bad == 0 && classT.bad == 0 && repT.bad == 0 && ctrl.bad == 0 && scan.bad == 0)
+    s!"concat {concatT.n}/{concatT.bad} alternation {altT.n}/{altT.bad} (class {altKinds[0]!}, lift {altKinds[1]!}, kept {altKinds[2]!}) class {classT.n}/{classT.bad} repetition {repT.n}/{repT.bad} control {ctrl.n}/{ctrl.bad} scan {scan.n}/{scan.bad} negative {scanNeg}; first: {concatT.first} {altT.first} {classT.first} {repT.first} {ctrl.first} {scan.first}"
 
 /-! ### P20.13b to P20.13r: the compiler's fragments, the UTF-8 compiler, the literal trie, `Builder.build`
 
@@ -3882,6 +4059,7 @@ def run : TestM Unit := do
   engineTests tests
   wfTests tests
   matcherTests
+  ctorTests tests
   eqbTests tests
   fragTests tests
   altTests

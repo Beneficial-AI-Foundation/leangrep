@@ -11,6 +11,7 @@ import LeangrepProofs.Globset.Glob
 import LeangrepProofs.GrepRegex.Build
 import LeangrepProofs.GrepRegex.Config
 import LeangrepProofs.GrepRegex.HirBytes
+import LeangrepProofs.GrepRegex.HirBytesCtor
 import LeangrepProofs.GrepRegex.Literal
 import LeangrepProofs.GrepRegex.LiteralBytes
 import LeangrepProofs.GrepRegex.Matcher
