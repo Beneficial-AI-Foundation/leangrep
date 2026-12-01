@@ -31,6 +31,8 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
 
 - **Phase 18, after P18.6 (session 255).** The step (P18.6a to P18.6g: the noncontiguous NFA and the DFA of Aho-Corasick, a specification of a leftmost-first automaton and the search proved from it; P18.6h-prep and P18.6h: the prefilter above 64 needles; P18.6i with P18.6i2: a plain alternation of 3,000 literals or more, up to a 1 MiB byte budget) is timed against `main` as a whole, one schedule under A-35 (binary `f8a60ab2a5086b96` against `3f87821357aa3cc3`), and published by fast-forward on the coordinator's word: the 54 cases are 3.13 times rg on the geometric mean (the 47 earlier cases 2.90), 0.972 and 0.997 of `main`'s before the step (3.28 and 2.98 times rg after P18.5). The targets are eligible gains on the pooled medians: `one_words_100` 155.110 to 57.666 ms (-62.82%, 4.8x to 1.8x rg), `compile_words_10k` 77.273 to 34.758 (-55.02%, 4.7x to 2.1x), `one_words_10k` 290.029 to 190.520 (-34.31%, 5.4x to 3.6x), and in the controls `ctl_words_100_w` 170.773 to 72.511 (-57.54%, 5.0x to 2.1x); no eligible case is more than 8% slower. `compile_words_100` (under the 30 ms floor) is 8.558 to 11.226 ms, the start-up cost of the DFA of 101 words. Cases still above 5 times rg (after ÷ rg, means): `one_every_line` 13.5, `one_count_matches_dense` 12.0, `one_only_matching_dense` 9.4, `one_dense_captures` 8.4, `one_count_invert_dense` 8.0, `ml_dense_4m` 6.7, `out_invert_8m` 6.7, `one_invert` 6.5, `one_count_dense` 6.5, and in the controls `ctl_short_lines` 5.9: each has a fresh profile and a line in "Session 255", and all are the per-line or per-match cost of the search and sink path (allocator and reference counts 23% to 47% of the samples), which this step does not touch. The tables are in "Session 255".
 
+- **A profile of every cost class (session 453).** Nothing built; binary `e0f1032e37dbbbb7`. 3.17 times rg on the geometric mean of the 54 cases (medians of five runs, survey quality; the first 47: 2.93). By unit cost: start-up 4 ms against 1 (16.5 M of 19.4 M instructions are module initialisers: `SimpleCaseFolder.new`, `excludesFileRe`, `Dense.DFA.alwaysMatch` and `neverMatch`, evaluated on every run); a matching line 560 ns and 36.2 allocations against 33 ns; a printed line 550 ns against 70; an iterated match 0.4 to 1.9 µs against 0.03 to 0.18; the `-n` line count 267 ps a byte (20% of `tree_literal`); a file of a tree search 32 µs against 7; a scanned byte at rg's speed where the port has rg's algorithm (lazy DFA, `memmem`) and 3 to 6 times slower where rg has Teddy. Three scratch prototypes: the lazy DFA's tables read without a write take the matcher's entry from 219 to 26 ns a line (`''`: a count loop of the whole file in 20.9 ms, rg's run 28 to 31); a line count eight bytes a step 4.17 to 1.06 ms; start-up traced to those constants. DECISIONS.md PR-62 has the table of costs, the eleven candidates and Q-74 to Q-78; the case table is in "Session 453". No `ponytail:` marker: no code changed.
+
 - **P18.2 as planned (session 221).** The sink and printer path, measured before it was planned: with the four port tasks of PLAN.md P18.2 the 54 cases are 0.850 of `main` on the geometric mean (3.48 times rg; the 47 earlier cases 0.876 and 3.15), `one_invert` 804 to 444 ms, `one_count_matches_dense` 888 to 357, `ml_dense_4m` 276 to 103, no case more than 8% slower. Not on `main` until P18.2e merges it. What stays after it (a printed line still makes 24 small allocations; the stdout block buffer; `DrainSink`'s drain after every event; `findIterAtInContext`'s haystack copy) is DECISIONS.md PR-21. The tables are in "Session 221".
 
 - **P18.3 as planned (session 222).** The search entry, measured before it was planned, on the tree with P18.2: 37 `@[inline]` lines in the lazy DFA and the accessors it reads (P18.3a) make `one_every_line` 494 to 411 ms and `one_only_matching_dense` 697 to 600 (best of five, five passes); the fast path's loop as a recursion, proved equal to the `for` loop (P18.3b), a further 411 to 383 and `one_count_dense` 75 to 69, which is at rule 4's bar, so the task waits for the user (DECISIONS.md Q-33). After both, `one_every_line` is 12.8 times rg: rule 7's proposal is due (P18.3c). A matching line still makes 32 to 36 small allocations; what variant A leaves is in DECISIONS.md PR-22. Not on `main` until P18.3c merges it.
@@ -22648,3 +22650,105 @@ No floor changed, and no repaired oracle found a wrong answer.
 **Changed (Part 2):** `LeangrepProofs/RegexAutomata/Nfa/Thompson/LiteralTrie.lean`, `LeangrepProofs/GrepRegex/Bytes.lean`, `LeangrepProofs/GrepRegex/HirBytesCtor.lean` (header comments only), `PLAN.md` (P20.21 `[x]`, its session lines, the new bullet "What the phase found"), `PROGRESS.md`. `PORT_MAP.md`: none (no note names a scope that changed). Stubs: none added or removed. Performance notes: none.
 
 Next: no task of Phase 20 is left (P20.1 to P20.21 are `[x]`); the next task by PLAN.md's rule is the first `[ ]` after Phase 20, if any (the coordinator decides).
+
+## Session 453: 2026-12-01: a profile of every cost class against rg, three prototypes, PR-62 (no code changed)
+
+Asked by the user, outside the task list (Phase 20 has no task left): "profile and evaluate the execution of leangrep. The goal is to find ways to optimize the code to at least ripgrep's performance, if not better for a single thread at least. If possible, take advantage of the proven theorems so that we can be sure that the implementation is correct, but only whenever it makes sense." A measurement session as session 220 was. Started from `5944221`. **Changed: `DECISIONS.md` (PR-62, Q-74 to Q-78) and this file. No file under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `testdata/`, `scripts/` or `c/`; `PLAN.md` and `PORT_MAP.md` unchanged** (no task is planned and no status moved). `lake build`: "Build completed successfully (482 jobs)", nothing rebuilt; `leangrep` sha256 `e0f1032e37dbbbb7…`, as session 452 left it. The other three commands were not run: no input of theirs changed.
+
+**Evidence** (kept): `/home/semar/.cache/leangrep-baselines/session453-profile/` (`bench.hist.txt`, `bench.ctl.txt`: `scripts/bench.sh -n 5 -t 300` and `--controls`, every row `ok`; `pstat.txt` and `pstat.sh`: `perf stat -r 3 -e instructions:u,cycles:u,task-clock` of both binaries on every case; `prof/`: flat `perf` profiles of 24 cases; `alloc.*.txt`, `alloc.py`: allocation call sites sampled with gdb, every 997th call of `lean_alloc_small_object_core`; `initalloc.txt`: the same before `main`, by module initialiser; `strace.*.txt`; `floor/`, `swar/`, `hello/`: the three scratch programs and their output; `table.md`; `commit.txt`).
+
+**Method, and its limits.** The bench ran at a 1-minute load of 1.8 (start) with other work on the machine: five runs a case, medians below; not a gate schedule (no A, B, B, A, nothing to decide). Instruction counts are the stable column (start-up: 22,694,312, 22,694,838 and 22,693,991 in three sets of ten runs). `perf record --call-graph` does not unwind through the Lean code of this binary (the chains stop in the leaf), so the profiles are flat; inclusive shares come from the allocation samples and from sessions 232 and 255. `scripts/bench.sh -P` at 1000 Hz gives 48 samples in 30 runs of `start_literal`: not used.
+
+**The table** (medians of five, ms; instructions in millions, user space, mean of three; "gap" is leangrep - rg):
+
+| case | rg ms | leangrep ms | ÷ rg | gap ms | rg Minstr | leangrep Minstr | ÷ rg |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| tree_files | 9.3 | 18.6 | 2.0x | 9.4 | 21 | 84 | 4.1x |
+| tree_files_pipe | 10.1 | 17.7 | 1.8x | 7.7 | 21 | 84 | 4.1x |
+| tree_literal | 14.8 | 40.2 | 2.7x | 25.5 | 35 | 208 | 5.9x |
+| tree_literal_pipe | 16.0 | 42.1 | 2.6x | 26.1 | 35 | 208 | 5.9x |
+| tree_literal_casei | 16.2 | 51.3 | 3.2x | 35.1 | 49 | 352 | 7.2x |
+| tree_re_literal_suffix | 16.0 | 47.6 | 3.0x | 31.7 | 38 | 258 | 6.9x |
+| tree_word | 15.7 | 42.3 | 2.7x | 26.6 | 37 | 211 | 5.7x |
+| tree_unicode_greek | 37.2 | 78.1 | 2.1x | 40.9 | 160 | 966 | 6.1x |
+| tree_unicode_word | 19.2 | 49.3 | 2.6x | 30.2 | 88 | 259 | 2.9x |
+| tree_no_literal | 47.3 | 111.2 | 2.4x | 63.9 | 212 | 1465 | 6.9x |
+| tree_alternates | 15.9 | 48.1 | 3.0x | 32.2 | 47 | 345 | 7.4x |
+| tree_alternates_casei | 18.9 | 70.2 | 3.7x | 51.3 | 85 | 655 | 7.7x |
+| tree_type | 13.1 | 34.7 | 2.6x | 21.6 | 32 | 184 | 5.7x |
+| one_literal | 6.1 | 11.3 | 1.8x | 5.1 | 12 | 38 | 3.2x |
+| one_literal_casei | 7.6 | 20.1 | 2.7x | 12.6 | 25 | 183 | 7.2x |
+| one_literal_word | 6.8 | 15.9 | 2.3x | 9.1 | 17 | 115 | 6.6x |
+| one_alternate | 7.4 | 24.3 | 3.3x | 16.8 | 27 | 249 | 9.3x |
+| one_surrounding_words | 12.0 | 27.4 | 2.3x | 15.5 | 74 | 261 | 3.5x |
+| one_no_literal | 37.2 | 87.2 | 2.3x | 50.1 | 192 | 1366 | 7.1x |
+| one_dense | 8.4 | 30.0 | 3.6x | 21.6 | 27 | 245 | 9.1x |
+| one_invert | 72.6 | 468.5 | 6.5x | 395.9 | 769 | 5176 | 6.7x |
+| one_every_line | 31.0 | 441.4 | 14.2x | 410.4 | 431 | 5327 | 12.3x |
+| one_only_matching | 11.4 | 37.4 | 3.3x | 25.9 | 87 | 353 | 4.0x |
+| one_multiline | 12.4 | 21.0 | 1.7x | 8.7 | 13 | 97 | 7.5x |
+| start_literal | 4.7 | 7.9 | 1.7x | 3.1 | 3 | 23 | 8.3x |
+| start_unicode | 12.2 | 40.4 | 3.3x | 28.2 | 52 | 435 | 8.4x |
+| start_unicode_casei | 11.8 | 39.2 | 3.3x | 27.4 | 52 | 435 | 8.4x |
+| ml_dense_1m | 7.9 | 35.0 | 4.4x | 27.1 | 44 | 405 | 9.2x |
+| ml_dense_4m | 17.4 | 110.2 | 6.3x | 92.8 | 168 | 1553 | 9.2x |
+| one_miss | 6.3 | 10.7 | 1.7x | 4.4 | 12 | 38 | 3.2x |
+| out_invert_2m | 10.5 | 42.9 | 4.1x | 32.4 | 60 | 403 | 6.7x |
+| out_invert_8m | 46.0 | 329.3 | 7.2x | 283.3 | 557 | 3806 | 6.8x |
+| json_invert_2m | 48.5 | 137.8 | 2.8x | 89.3 | 541 | 1227 | 2.3x |
+| json_invert_8m | 407.0 | 1212.2 | 3.0x | 805.2 | 5332 | 11786 | 2.2x |
+| one_only_matching_count | 10.8 | 18.1 | 1.7x | 7.2 | 74 | 118 | 1.6x |
+| one_dense_captures | 10.7 | 98.0 | 9.2x | 87.3 | 63 | 779 | 12.4x |
+| one_alternate_casei | 10.6 | 44.7 | 4.2x | 34.1 | 65 | 556 | 8.5x |
+| one_needles_dense | 11.1 | 53.3 | 4.8x | 42.2 | 59 | 564 | 9.6x |
+| one_needles_long | 13.9 | 62.5 | 4.5x | 48.6 | 98 | 977 | 10.0x |
+| one_unicode_boundary | 145.1 | 560.8 | 3.9x | 415.7 | 2093 | 9952 | 4.8x |
+| walk_many_roots | 9.9 | 20.2 | 2.0x | 10.3 | 20 | 98 | 5.0x |
+| walk_ignore_rules | 29.1 | 32.2 | 1.1x | 3.1 | 205 | 271 | 1.3x |
+| walk_ignore_strategies | 10.2 | 20.3 | 2.0x | 10.1 | 27 | 118 | 4.3x |
+| walk_ignore_suffix | 10.0 | 20.3 | 2.0x | 10.3 | 31 | 123 | 4.0x |
+| compile_words_100 | 6.2 | 10.7 | 1.7x | 4.5 | 16 | 68 | 4.3x |
+| compile_words_1k | 8.5 | 19.6 | 2.3x | 11.1 | 35 | 177 | 5.1x |
+| compile_words_10k | 15.8 | 35.2 | 2.2x | 19.4 | 89 | 386 | 4.4x |
+| one_count_dense | 12.2 | 84.1 | 6.9x | 71.9 | 90 | 953 | 10.6x |
+| one_count_matches_dense | 29.3 | 357.5 | 12.2x | 328.2 | 327 | 3835 | 11.7x |
+| one_only_matching_dense | 63.6 | 617.8 | 9.7x | 554.2 | 679 | 6919 | 10.2x |
+| one_count_invert_dense | 17.6 | 149.2 | 8.5x | 131.6 | 173 | 1933 | 11.2x |
+| one_words_100 | 32.6 | 60.4 | 1.9x | 27.8 | 298 | 1122 | 3.8x |
+| one_words_1k | 46.8 | 125.0 | 2.7x | 78.2 | 233 | 1630 | 7.0x |
+| one_words_10k | 54.3 | 208.8 | 3.8x | 154.4 | 539 | 2795 | 5.2x |
+| ctl_short_lines | 7.3 | 45.6 | 6.3x | 38.3 | 39 | 456 | 11.8x |
+| ctl_long_lines | 5.2 | 9.0 | 1.7x | 3.8 | 4 | 27 | 7.0x |
+| ctl_words_100_w | 36.9 | 76.2 | 2.1x | 39.2 | 317 | 1312 | 4.1x |
+
+Geometric mean of leangrep ÷ rg on the medians: **3.17** (54 cases), 2.93 (the first 47); session 255 had 3.13 and 2.90 on means of 18. Phases 19 and 20 moved one case: `one_unicode_boundary` 645 to 560 ms.
+
+**Unit costs** (on `one.txt`: 15,593,146 bytes, 797,435 lines, 192,056 lines with `e`, 746,226 matches of `e`, 322,147 of `[A-Z]\w+`; start-up taken off): a counted line 560 ns and 6,650 instructions (rg 33 ns, 540); a printed line 540 to 560 ns (rg 69 to 75); a match 470 ns for `--count-matches e`, 1.9 µs for `-c -o '[A-Z]\w+'`, 380 ns for `-U -c 'x\n'` (rg 31, 177, 38); start-up 19.4 M instructions for `--version` and 22.7 M for a literal on an empty file (rg 1.0 M and 4.3 M).
+
+**Allocations, counted** (gdb; `-c .` on `short_lines.txt`, 65,536 lines: 2,415,731, so 36.2 a line): the searcher's round 14.2 a line (`matchByLineFast`'s loop 7.1, `findByLineFast`'s loop and body 7.1), the lazy DFA's search 10.1 (`findFwdImp` 3.9, `fwdAfter` 3.9, `fwdLoop` 1.2, `scanFwdFast`'s record 1.1), the matcher's wrappers 6 (`Input.new` 2, `Input.setRange`, `withHybrid`, `candidateLine`, `Match.new` 1 each), `SummarySink.matched` 2.9, `Lines.locate`'s two `Option`s 2, `CounterWriter.takeOutput` 1. On a 1 MB slice: `--count-matches e` 1,602,179 for 67,017 matches in 27,303 lines; `-n -v zzzzqqqq` 705,876 for 27,303 lines (25.8 a line: `StandardSink.matched` 12, the invert loop 5); `-c -o '[A-Z]\w+'` 2,165,484 for 15,184 matches (the cache's own construction included).
+
+**Prototype 1, the Lean floor of a line** (`floor/Floor.lean`, `run2.txt`; in-process, best of three or five; every count is rg's):
+
+| Loop over `one.txt` | `''` | `.` | `[A-Z]\w+` | `\p{Greek}` |
+|---|---:|---:|---:|---:|
+| matching lines | 797,435 | 665,967 | 184,381 | 2,897 |
+| the matcher's entry and `Lines.locate` (as `findByLineFast`) | 189 ms | 168 ms | 79 ms | 26.1 ms |
+| the matcher's entry and one `memchr` | 175 ms, 219 ns a line | 145 ms, 217 ns | 72 ms, 390 ns | 26.4 ms |
+| the lazy DFA's tables read without a write, and one `memchr` | **20.9 ms, 26 ns** | **21.7 ms, 32 ns** | 33.6 ms, 182 ns | 44.9 ms |
+| searches left to the port's path | 1 | 34 | 51 | 304 |
+
+Also (two runs of the probe): `Lines.countRange` 4.04 to 4.21 ms; a line by `Memchr.memchr` alone 7.6 to 7.8 ms (9 ns a line, its `Option` included); a byte loop that counts the lines holding `e` and allocates nothing 8.0 to 9.5 ms (rg's whole `-c e` run: 12 ms). The read-only loop is slower than the port's on `\p{Greek}` because its byte loop is on `Nat` with checked reads; it does not update `bytesSearched` or `progress`. It shows the entry's cost, not a finished design.
+
+**Prototype 2, the line count** (`swar/`): `countFrom`'s loop 4.17 ms (267 ps a byte); eight bytes a step in Lean 1.06 ms (68 ps); C `cc -O2` 1.52 ms; one libc `memchr` a line 3.97 ms. The Lean probe's bounds proofs are `sorry` (timing only).
+
+**Prototype 3, start-up** (`hello/`): a Lean program printing one line, linked with this tree's objects, 2,755,706 instructions; the same with `import Leangrep` 19,312,915; `leangrep --version` 19,429,942. Allocations before `main` by initialiser: `RegexSyntax.Unicode` 30.0%, `Ignore.Gitignore` 22.6%, `Dfa.Determinize` 12.4%, `Core.Flags.Doc.Help` 2.0%, `Core.Flags.Parse` 1.4%; by backtrace `SimpleCaseFolder.new` (forces `caseFoldingSimple`), `excludesFileRe` (`Meta.Regex.Builder.build`), `Dense.Builder.buildFromNfa` (`alwaysMatch`, `neverMatch`).
+
+**System calls** of `-n Utf8Sequences` in `tree/` (`strace -c`): leangrep 2,848 `read`, 2,516 `stat` (1,001 failing), 940 `openat`, 942 `close`, 939 `fstat`, 778 `fcntl`, 298 `getdents64`; rg 2,377 `read`, 1,028 `statx` (1,000 failing), 938 `openat`, 937 `close`, 298 `getdents64`, 171 `fstat`.
+
+**Conclusions** (DECISIONS.md PR-62 has them in full). The ten cases above 5 times rg are allocation on the line and match paths, and a loop that allocates nothing runs at rg's speed in Lean (prototype 1): they can reach rg inside the present rules, with a read-only entry into the lazy DFA and the searcher's round and the match iterator rewritten without the monad's cells, each proved equal to what it replaces. Start-up and the line count are small and touch every case. Seven cases (`one_literal_casei`, `one_alternate`, `one_alternate_casei`, `tree_alternates`, `tree_alternates_casei`, `one_needles_dense`, `one_needles_long`) are bounded by Phase 18's rule 9: rg has Teddy there. Phase 20's theorems carry over to any path proved equal to the present one; used directly (the specification route) they would need one new lemma about the searcher, and tier A does not fix the match's end.
+
+**Not done, and why.** No candidate built (CLAUDE.md rule 4; A-29 answer 11: a planning session first). No gate schedule (nothing to decide). The start-up gain is an estimate from allocation shares, not a build. Items 5 and 6 of PR-62 (the match iterator, the printing sinks) have counts but no prototype. The dwarf call graphs failed; nothing here rests on them.
+
+Stubs: none added or removed. Performance notes: one added ("A profile of every cost class").
+
+Next: the user's answers to Q-74 to Q-78. Until then no task: Phase 20 has none left, and PR-62's candidates are proposals.
