@@ -22142,3 +22142,33 @@ P20.17n4, session lines), `DECISIONS.md` (A-57, PR-59), `PORT_MAP.md` (the `hybr
 `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17n4 (`step_start_jump`, now with `hU`; it uses `jump_rep_univ`, `step_start_none`'s argument and its helpers) and P20.17o1, then P20.17n5, then P20.17o2.
+
+## Session 432: 2026-12-01: P20.17n4: A6: the prefilter's jump over a quit byte: `step_start_jump` (split from P20.17n, A-56)
+
+Started from `9903b188b3b6721aacc29b50de43e866eda5308c` (session 431, P20.17n3).
+
+**Theorem proved**, in `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` (appended after `step_start_none`'s guard; nothing earlier changed), with its axiom
+guard (`propext`, `Classical.choice`, `Quot.sound`): `step_start_jump`. **Helper lemmas** (two): `step_rep_w`, `start_jump_nomatch`.
+
+**Proof.** Two cases on the candidate. (1) `span.start = k + 1`: the state the transition reached is a start state (`hU`), so `j` is no match ID
+(`ustart_nomatch`); `step_rep_w` (`step_rep`'s proof with `next_rep`'s `hq` fed by `hq'`'s first conjunct instead of the quit set: the byte at the
+candidate is ASCII under a Unicode word look) gives `Rep` at `k + 1` for it with `mat = none`, and `jump_rep_univ` at `k + 1` (`p0 = k`, so `hk` and
+`hjump` hold, `hq'` is its `hq`) finishes. (2) `span.start > k + 1` (the byte at `k + 1` may be a quit byte, so there is no `Rep` at `k + 1`):
+`start_jump_nomatch` is `step_start_none`'s argument with the prefilter's skip only on `[k, B)` for `B = span.start > k + 1` (the fresh start it finds
+at `k + 1` is excluded by it), concluding that every match starts at `B` or later; that gives `startRep`'s `hold` and `hacc`, and `LookOk` at the
+candidate is `jump_rep_univ`'s (`startBuilder_universal`, `start_look` with `hq'`). `hj` is not used (the printed binder stays).
+
+**Port definitions changed:** none (no file under `Leangrep/`, `Tests/` or `scripts/` changed).
+**lean-regex citations:** none: the task names no lean-regex file (lean-regex has no lazy DFA).
+
+**Run first** (`.lake/p20/P20.17n4/runfirst.txt`): `regex-spec: 198 passed, 0 failed, 0 skipped` (the check `step_start_jump` is among them; the suite prints
+only its summary). **Counts, before and after** (`four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 475 jobs (475); `lake test` 76 summary
+lines, 733,071 passed, 0 failed, 25,968 skipped (the same), `regex-spec: 198 passed, 0 failed, 0 skipped`; `difftest-selftest: 26 passed, 0 failed` (the same),
+`difftest: 2903 passed, 0 failed` (the same); `lint: ok`. `leangrep` sha256 before and after: `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205`
+(unchanged); `leangrep_test` before and after: `5f393f7c74d17e32d68acd46bd1cca6ab602e7e6787daa6d5619f15b3b14b435`. `primary-spec` docstring lines: 11 (unchanged).
+`verify-printed.py PLAN.md P20.17n4 LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`: ok. Evidence: `.lake/p20/P20.17n4/`.
+
+**Changed:** `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`, `PLAN.md` (P20.17n4 `[x]`, the session line), `PORT_MAP.md` (the `hybrid/dfa.rs` note names
+`step_start_jump` and its helpers; status unchanged), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17o1, then P20.17n5, then P20.17o2.

@@ -10462,4 +10462,314 @@ theorem step_start_none (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (s
 #guard_msgs in
 #print axioms step_start_none
 
+/-! ## P20.17n4: the prefilter's jump over a quit byte (session 432)
+
+`step_start_jump`: after a transition at `k` to a start state with no match recorded, the prefilter's candidate `span.start > k`.
+With the candidate at `k + 1` the state the transition reached has `Rep` at `k + 1` (`step_rep_w`: the byte at `k + 1` is ASCII
+under a Unicode word look, `hq'`'s first conjunct), and `jump_rep_univ` at `k + 1` finishes. With it past `k + 1` (the byte at
+`k + 1` may be a quit byte: no `Rep` at `k + 1`), `start_jump_nomatch` (`step_start_none`'s argument up to a bound) shows that no
+match starts before the candidate and `startRep` gives `Rep` there, as `jump_rep` does. No lean-regex file is followed. -/
+
+/-- `step_rep` with the byte at `k + 1` asked only to be ASCII when the NFA has a Unicode word look (`hq1`), not to be outside the
+quit set: the proof is `step_rep`'s (`next_rep`'s `hq` is all it reads of the byte at `k + 1`). -/
+theorem step_rep_w (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid j : LazyStateID) (k : Nat)
+    (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.Valid) (hno : input.anchored = .no)
+    (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (hk : k < input.end)
+    (hinv : FwdInv dfa input anch c sid k mat)
+    (hnext : NextRes dfa c (dfa.getCachedState c sid) input.haystack[k]! j)
+    (hq : dfa.quitset.contains input.haystack[k]! = false)
+    (hq1 : dfa.nfa.lookSetAny.containsWordUnicode = true → k + 1 < input.haystack.size → input.haystack[k + 1]! < 0x80) :
+    ∃ th rs, Rep dfa.nfa input anch (k + 1) (dfa.getCachedState c j)
+      (if j.isMatch then some (HalfMatch.new (dfa.matchPattern c j 0) k) else mat) th rs := by
+  obtain ⟨th, rs, hrep⟩ := hinv.rep ⟨hv, hno⟩ (fun _ => hq)
+  obtain ⟨hjok, -, hjn⟩ := hnext
+  obtain ⟨hjq, hju, b', hcl, hqb', hT⟩ := hjn hq
+  have hksz : k < input.haystack.size := Nat.lt_of_lt_of_le hk hv.end_le
+  have hS := hrep.ok
+  generalize hSg : dfa.getCachedState c sid = S at hrep hT hS
+  have hnew : (SparseSet.new dfa.nfa.states.size).Wf dfa.nfa.states.size := (sparseSet_new_wf _ hN.hsz).1
+  have hq' : dfa.nfa.lookSetAny.containsWordUnicode = true →
+      input.haystack[k]! < 0x80 ∧ (k + 1 < input.haystack.size → input.haystack[k + 1]! < 0x80) := by
+    intro hw
+    have h80 : ∀ x : UInt8, dfa.quitset.contains x = false → x < 0x80 := by
+      intro x hx
+      by_cases hn : x < 0x80
+      · exact hn
+      · have h80 : (0x80 : UInt8) ≤ x := by
+          rw [UInt8.le_iff_toNat_le]; rw [UInt8.lt_iff_toNat_lt] at hn; omega
+        have := hN.hquit hw x h80
+        rw [hx] at this; exact absurd this (by decide)
+    exact ⟨h80 _ hq, hq1 hw⟩
+  obtain ⟨-, -, -, th', rs', hrep'⟩ := next_rep dfa.nfa dfa.config.getMatchKind input anch k _ mat th rs
+    (SparseSets.new dfa.nfa.states.size) {} hN.hwf hN.hsz hN.hpre hN.hsum hN.hrev hN.hkind hv hno hN.hsa hanch hk hq'
+    hnew hnew rfl hrep
+  rw [next_scratch _ _ _ _ _ _ hN.hwf hN.hsz hS hnew hnew rfl, unitAt_eq _ _ hksz] at hrep'
+  obtain ⟨b, hb⟩ : ∃ b, input.haystack[k]! = b := ⟨_, rfl⟩
+  rw [hb] at hrep' hcl
+  have hab : dfa.nfa.ByteEquiv b b' :=
+    hN.hbyte b b' (byteClassesFromNfa_refines dfa.config dfa.nfa dfa.quitset b b'
+      (by rw [← hN.hdfa.2.2.2.1]; exact hcl.symm))
+  have heq := next_class dfa.nfa dfa.config.getMatchKind S b b' hN.hwf hN.hsum hN.hrev hS hab
+  have hTok : (dfa.getCachedState c j).Ok dfa.nfa := by
+    rw [hT]; exact next_ok _ _ _ _ hN.hwf hN.hsz hS
+  have hjm : j.isMatch = (succState dfa.nfa dfa.config.getMatchKind S (.u8 b)).isMatch := by
+    have h := Bool.eq_iff_iff.mpr hjok.2.2.1
+    rw [hT] at h
+    rw [h, heq.2.1]
+  have hpat : (succState dfa.nfa dfa.config.getMatchKind S (.u8 b)).isMatch = true →
+      dfa.matchPattern c j 0 = (succState dfa.nfa dfa.config.getMatchKind S (.u8 b)).matchPattern 0 := by
+    intro hm
+    unfold DFA.matchPattern
+    by_cases h1 : (dfa.patternLen == 1) = true
+    · simp only [h1, ↓reduceIte]
+      have hr' := hrep'.record
+      simp only [hm, ↓reduceIte] at hr'
+      rcases hr' with ⟨h, -⟩ | ⟨r, p, e, hme, -, hIM, -⟩
+      · exact absurd h (by simp)
+      · have hp : (succState dfa.nfa dfa.config.getMatchKind S (.u8 b)).matchPattern 0 = p := by
+          exact congrArg HalfMatch.pattern (Option.some.inj hme)
+        simp only [NFA.InputMatch, hno] at hIM
+        have := hN.hpid _ _ _ _ _ hIM.2.2
+        rw [hp]
+        exact (pid_zero p (by have := beq_iff_eq.mp h1; omega)).symm
+    · have h1' : (dfa.patternLen == 1) = false := by simpa using h1
+      simp only [h1', Bool.false_eq_true, ↓reduceIte]
+      rw [hT]
+      obtain ⟨hm1, hP1⟩ := succ_match dfa.nfa dfa.config.getMatchKind S (.u8 b) hN.hwf hN.hsz hN.hkind hS
+      obtain ⟨-, hP2⟩ := succ_match dfa.nfa dfa.config.getMatchKind S (.u8 b') hN.hwf hN.hsz hN.hkind hS
+      have hrc : recomp dfa.nfa S (.u8 b) = recomp dfa.nfa S (.u8 b') :=
+        recomp_congr dfa.nfa S S (.u8 b) (.u8 b') hN.hsum hS rfl rfl (fun _ => ⟨rfl, rfl, fun _ _ => rfl⟩)
+          (Or.inr ⟨b, b', rfl, rfl, hab⟩)
+      rw [hm1] at hm
+      obtain ⟨m, hmf⟩ := Option.isSome_iff_exists.mp hm
+      have hms := List.find?_some hmf
+      obtain ⟨pid, hpid⟩ : ∃ pid, dfa.nfa.state m = .match pid := by
+        revert hms
+        simp only [NFA.isMatchState]
+        cases dfa.nfa.state m <;> simp
+      rw [hP1 m pid hmf hpid, hP2 m pid (hrc ▸ hmf) hpid]
+  have hr := rep_equiv dfa.nfa input anch (k + 1) _ _ _ th' rs' hN.hsum hN.hrev hTok (by rw [hT]; exact heq) hrep'
+  refine ⟨th', rs', ?_⟩
+  rw [hjm]
+  by_cases hm : (succState dfa.nfa dfa.config.getMatchKind S (.u8 b)).isMatch = true
+  · simp only [hm, ↓reduceIte, hpat hm] at hr ⊢; exact hr
+  · simp only [hm] at hr ⊢; exact hr
+
+/-- The core of `step_start_none` with the prefilter's skip only up to a bound `B` (`hskip0`, past `k + 1`): after a transition at
+`k` to a start state, no match recorded, every match starts at `B` or later (a thread of an earlier start that is alive at
+`k + 1` is a fresh start at `k + 1`, which `hskip0` excludes: `step_start_none`'s argument, whose conclusion is `B` the end). -/
+theorem start_jump_nomatch (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid j : LazyStateID) (k : Nat)
+    (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.Valid) (hno : input.anchored = .no)
+    (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (hk : k < input.end)
+    (hinv : FwdInv dfa input anch c sid k mat)
+    (hnext : NextRes dfa c (dfa.getCachedState c sid) input.haystack[k]! j)
+    (hq : dfa.quitset.contains input.haystack[k]! = false) (hU : dfa.UStart (dfa.getCachedState c j)) (hm : mat = none)
+    (hf : anch = false) (B : Nat) (hB : k + 1 < B)
+    (hskip0 : ∀ p, k ≤ p → p < B → ¬ dfa.nfa.Starts input p) :
+    ∀ pid s e, dfa.nfa.InputMatch input pid s e → B ≤ s := by
+  have hksz : k < input.haystack.size := Nat.lt_of_lt_of_le hk hv.end_le
+  subst hm
+  obtain ⟨th, rs, hrep⟩ := hinv.rep ⟨hv, hno⟩ (fun _ => hq)
+  obtain ⟨-, -, hjn⟩ := hnext
+  obtain ⟨-, -, b', hcl, -, hT⟩ := hjn hq
+  have hS := hrep.ok
+  obtain ⟨st, hst⟩ := hU
+  have hTU : succState dfa.nfa dfa.config.getMatchKind (dfa.getCachedState c sid) (.u8 b') =
+      startState0 dfa.nfa dfa.nfa.startUnanchored st := by rw [← hT]; exact hst
+  generalize hSg : dfa.getCachedState c sid = S at hrep hTU hS
+  have hnew : (SparseSet.new dfa.nfa.states.size).Wf dfa.nfa.states.size := (sparseSet_new_wf _ hN.hsz).1
+  obtain ⟨b, hb⟩ : ∃ b, input.haystack[k]! = b := ⟨_, rfl⟩
+  rw [hb] at hcl
+  have hab : dfa.nfa.ByteEquiv b b' :=
+    hN.hbyte b b' (byteClassesFromNfa_refines dfa.config dfa.nfa dfa.quitset b b'
+      (by rw [← hN.hdfa.2.2.2.1]; exact hcl.symm))
+  have heq := next_class dfa.nfa dfa.config.getMatchKind S b b' hN.hwf hN.hsum hN.hrev hS hab
+  have hUS : (startState0 dfa.nfa dfa.nfa.startUnanchored st).isMatch = false :=
+    ustart_nomatch dfa.nfa _ hN.hwf hN.hsz ⟨st, rfl⟩
+  have hM' : (next dfa.nfa dfa.config.getMatchKind (SparseSets.new dfa.nfa.states.size) {} S
+      (unitAt input.haystack k) StateBuilderEmpty.new).1.toState.isMatch = false := by
+    rw [next_scratch _ _ _ _ _ _ hN.hwf hN.hsz hS hnew hnew rfl, unitAt_eq _ _ hksz, hb, heq.2.1, hTU]; exact hUS
+  have hidsN : (next dfa.nfa dfa.config.getMatchKind (SparseSets.new dfa.nfa.states.size) {} S
+      (unitAt input.haystack k) StateBuilderEmpty.new).1.toState.decode.ids =
+      (startState0 dfa.nfa dfa.nfa.startUnanchored st).decode.ids := by
+    rw [next_scratch _ _ _ _ _ _ hN.hwf hN.hsz hS hnew hnew rfl, unitAt_eq _ _ hksz, hb, heq.1, hTU]
+  obtain ⟨hC, hX⟩ := next_start_facts dfa.nfa dfa.config.getMatchKind input anch k S none th rs
+    (SparseSets.new dfa.nfa.states.size) {} hN.hwf hN.hsz hN.hpre hN.hrev hN.hkind hv hk hnew hnew rfl hrep hM'
+  rw [hb] at hX
+  -- the look-behind facts of the start state hold at `k + 1` (the byte before it is the byte at `k`)
+  have hq' : dfa.nfa.lookSetAny.containsWordUnicode = true → input.haystack[k]! < 0x80 := by
+    intro hw
+    by_cases hn : input.haystack[k]! < 0x80
+    · exact hn
+    · have h80 : (0x80 : UInt8) ≤ input.haystack[k]! := by
+        rw [UInt8.le_iff_toNat_le]; rw [UInt8.lt_iff_toNat_lt] at hn; omega
+      have := hN.hquit hw _ h80
+      rw [hq] at this; exact absurd this (by decide)
+  have hhs : input.haystackStart ≤ k := Nat.le_trans hv.hs_le hrep.pos_range.1
+  have hfl := next_flags dfa.nfa dfa.config.getMatchKind input.haystack k S (SparseSets.new dfa.nfa.states.size) {}
+    hN.hrev hksz
+  rw [next_scratch _ _ _ _ _ _ hN.hwf hN.hsz hS hnew hnew rfl, unitAt_eq _ _ hksz, hb] at hfl
+  have hsound := behindLook_sound dfa.nfa input k hN.hsum hN.hrev hhs hksz hq'
+  rw [hb] at hsound
+  have hlh : (startState0 dfa.nfa dfa.nfa.startUnanchored st).lookNeed.isEmpty = false → ∀ q l n,
+      dfa.nfa.state q = .look l n →
+      (startState0 dfa.nfa dfa.nfa.startUnanchored st).lookHave.contains l = true →
+      dfa.nfa.lookMatcher.matches l input.haystack (k + 1) input.haystackStart = true := by
+    intro hne q l n hql hc
+    have hne' : (succState dfa.nfa dfa.config.getMatchKind S (.u8 b)).lookNeed.isEmpty = false := by
+      rw [heq.2.2.2.1, hTU]; exact hne
+    obtain ⟨-, -, hLH⟩ := hfl hne'
+    obtain ⟨-, -, hag⟩ := heq.2.2.2.2 hne'
+    have hlA := hN.hsum q l n hql
+    have := hag l hlA
+    rw [hLH, hTU] at this
+    apply hsound q l n hql
+    rw [this]; exact hc
+  have hne_of : dfa.nfa.startAnchored ≠ dfa.nfa.startUnanchored := by
+    intro heq'
+    have : dfa.nfa.isAlwaysStartAnchored = true := (stateID_beq_iff _ _).mpr heq'
+    rw [← hanch] at this; rw [hf] at this; exact absurd this (by decide)
+  have hrs : rs = none := by
+    rcases hrep.record with ⟨-, h⟩ | ⟨r, p, e, h, -⟩
+    · exact h
+    · cases h
+  intro pid s e hm'
+  refine Nat.le_of_not_lt (fun hsB => ?_)
+  · by_cases hs : k ≤ s
+    · exact hskip0 s hs hsB ⟨pid, e, hm'⟩
+    · have hanch' := NFA.anch_start hv hno hN.hsa hanch hm'
+      by_cases hek : e < k
+      · obtain ⟨r, hr, -⟩ := hrep.accounted pid s e hm' hek
+        rw [hrs] at hr; cases hr
+      · obtain ⟨hs1, hend, hacc⟩ := hm'
+        rw [hno] at hacc
+        obtain ⟨q, hqc, p1, hu, hcond⟩ := match_cut'' dfa.nfa input pid s e k (by omega) (by omega) hend hacc
+        rcases hrep.covers s q hs1 (by omega) hanch' hqc p1 hu with ⟨s', hmem, -⟩ | ⟨r, hr, -⟩
+        · have hqR : q ∈ recomp dfa.nfa S (unitAt input.haystack k) := by
+            have : q ∈ th.map (·.1) := List.mem_map.mpr ⟨(q, s'), hmem, rfl⟩
+            rw [← hrep.ids] at this
+            exact (List.mem_filter.mp this).1
+          rcases hcond with hmq | ⟨y, m, pid', hst', hp, hm''⟩
+          · have := hC q hqR
+            rw [hmq] at this
+            exact absurd this (by decide)
+          · obtain ⟨x, hxc, hreachx, hpx⟩ := path_first_nc' dfa.nfa input.haystack input.haystackStart
+              (behindLook dfa.nfa b) (y, k + 1) (m, e) hp (by simp [NFA.isCaptureState, hm''])
+            have hxids := hX (q, s') hmem y x hst' hreachx hxc
+            rw [hidsN] at hxids
+            have hqnp : dfa.nfa.isPrefixState q = false := by
+              have : q ∈ (recomp dfa.nfa S (unitAt input.haystack k)).filter
+                  (fun q => !dfa.nfa.isPrefixState q && !dfa.nfa.isCaptureState q) := by
+                rw [hrep.ids]; exact List.mem_map.mpr ⟨(q, s'), hmem, rfl⟩
+              have h2 := (List.mem_filter.mp this).2
+              simp at h2; exact h2.1
+            have hqlt := (recomp_blocks dfa.nfa S (unitAt input.haystack k) hN.hwf hN.hsz hS).2.1 q hqR
+            have hynp := succ_not_prefix dfa.nfa q y hN.hpre hne_of hqlt hqnp (step_mem_succs _ _ _ _ _ _ _ hst')
+            have hylt := hN.hwf.succs_lt q hqlt y (step_mem_succs _ _ _ _ _ _ _ hst')
+            have hfresh := ustart_ids_fresh dfa.nfa input (k + 1) st hN.hwf hN.hsz hN.hpre hlh x hxids
+              (fun hne => epsReachL_nonprefix dfa.nfa _ hN.hwf hN.hpre hne hreachx hylt hynp)
+            have hacc' : NFA.AcceptsFrom dfa.nfa input.haystack input.haystackStart dfa.nfa.startAnchored pid' (k + 1) e :=
+              ⟨m, hfresh.trans hpx, hm''⟩
+            exact hskip0 (k + 1) (by omega) hB ⟨pid', e, by have := hrep.pos_range.1; omega, hend, by rw [hno]; exact hacc'⟩
+        · rw [hrs] at hr; cases hr
+
+/-- The prefilter's jump from a start-tagged state at `k`, over a quit byte at `k + 1` (the fourth cell: `Contract.out` `jump-loop`,
+`\bzz` on `x z y C3 sp z z`: the jump from 2 to 5, the answer `some 7`): `Rep` at the candidate, from `FwdInv` at `k` and the
+transition, as `jump_rep_univ` gets it from `Rep` at `k + 1`. -/
+theorem step_start_jump (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid j : LazyStateID) (k : Nat)
+    (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.Valid) (hno : input.anchored = .no)
+    (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (hk : k < input.end)
+    (hinv : FwdInv dfa input anch c sid k mat)
+    (hnext : NextRes dfa c (dfa.getCachedState c sid) input.haystack[k]! j)
+    (hq : dfa.quitset.contains input.haystack[k]! = false) (hj : j.isStart = true)
+    (hU : dfa.UStart (dfa.getCachedState c j)) (hm : mat = none)
+    (hf : anch = false) (p : Util.Prefilter) (span : Span) (S2 : State)
+    (hskip : PrefilterSkips p input (dfa.nfa.Starts input))
+    (hfind : p.find input.haystack ⟨k, input.end⟩ = some span) (hjump : k < span.start) (hle : span.start ≤ input.end)
+    (hS2 : (dfa.nfa.lookSetPrefixAny.isEmpty = true ∧ S2 = dfa.getCachedState c j) ∨
+      S2 = startState0 dfa.nfa dfa.nfa.startUnanchored
+        (startOfLB dfa.nfa (Util.Start.Config.fromInputForward (input.setStart span.start)).lookBehind))
+    (hq' : dfa.nfa.lookSetAny.containsWordUnicode = true →
+      (span.start < input.haystack.size → input.haystack[span.start]! < 0x80) ∧
+      (dfa.nfa.lookSetPrefixAny.isEmpty = false → input.haystackStart < span.start →
+        input.haystack[span.start - 1]! < 0x80)) :
+    ∃ th rs, Rep dfa.nfa input anch span.start S2 none th rs := by
+  have hksz : k < input.haystack.size := Nat.lt_of_lt_of_le hk hv.end_le
+  subst hm
+  obtain ⟨th0, rs0, hrep0⟩ := hinv.rep ⟨hv, hno⟩ (fun _ => hq)
+  have hpos0 := hrep0.pos_range
+  have hjok := hnext.1
+  obtain ⟨st, hst⟩ := hU
+  have hskip0 : ∀ p, k ≤ p → p < span.start → ¬ dfa.nfa.Starts input p := by
+    have h := hskip k hpos0.1 hpos0.2
+    rw [hfind] at h
+    exact h.2
+  obtain ⟨st', hS2'⟩ : ∃ st', S2 = startState0 dfa.nfa dfa.nfa.startUnanchored st' := by
+    rcases hS2 with ⟨-, rfl⟩ | h
+    · exact ⟨st, hst⟩
+    · exact ⟨_, h⟩
+  by_cases hc1 : span.start = k + 1
+  · -- the candidate is `k + 1`: `Rep` at `k + 1` for the state the transition reached (the byte at `k + 1` is ASCII under
+    -- a Unicode word look, `hq'`), then `jump_rep_univ`
+    have hjm : j.isMatch = false := by
+      cases h : j.isMatch
+      · rfl
+      · have := hjok.2.2.1.mp h
+        rw [ustart_nomatch dfa.nfa _ hN.hwf hN.hsz ⟨st, hst⟩] at this
+        exact absurd this (by decide)
+    obtain ⟨th, rs, hrep1⟩ := step_rep_w dfa input anch c sid j k none hN hv hno hanch hk hinv hnext hq
+      (fun hw h => by have := (hq' hw).1; rw [hc1] at this; exact this h)
+    simp only [hjm, Bool.false_eq_true, ↓reduceIte] at hrep1
+    exact jump_rep_univ dfa.nfa input anch p k (k + 1) (dfa.getCachedState c j) S2 th rs span hN.hwf hN.hsz hN.hpre
+      hN.hsum hN.hpl hN.hrev hv hno hN.hsa hanch hskip hpos0.1 (by omega) ⟨by omega, Nat.le_refl _⟩ hrep1 ⟨st, hst⟩
+      hfind (by omega) hle hS2 hq'
+  · -- the candidate is past `k + 1`: no match starts before it
+    have hB : k + 1 < span.start := by omega
+    have hnoM := start_jump_nomatch dfa input anch c sid j k none hN hv hno hanch hk hinv hnext hq ⟨st, hst⟩ rfl hf
+      span.start hB hskip0
+    have hsl : dfa.nfa.startUnanchored.asUsize < dfa.nfa.states.size := hN.hwf.unanchored_lt
+    have hnw := (sparseSet_new_wf dfa.nfa.states.size hN.hsz).1
+    have hlook2 : LookOk dfa.nfa input span.start S2 := by
+      by_cases huni : dfa.nfa.lookSetPrefixAny.isEmpty = true
+      · have := (startBuilder_universal dfa.nfa st' st' hN.hwf hN.hsz hN.hpl huni).1
+        intro hne
+        rw [hS2', this] at hne
+        cases hne
+      · rcases hS2 with ⟨h, -⟩ | h
+        · exact absurd h huni
+        · have hset : input.setStart span.start = { input with span := { input.span with start := span.start } } := by
+            have hc : (input.span.end ≤ input.haystack.size && span.start ≤ input.span.end + 1) = true := by
+              have := hv.end_le
+              simp only [Bool.and_eq_true, decide_eq_true_eq]
+              exact ⟨this, by have h2 : input.end = input.span.end := rfl; omega⟩
+            simp only [Input.setStart, Input.setSpan, hc, ↓reduceIte]
+          rw [hset] at h
+          have hv' : ({ input with span := { input.span with start := span.start } } : Input).Valid :=
+            ⟨hv.end_le, by have := hv.hs_le; show input.haystackStart ≤ span.start; omega, hv.size_lt⟩
+          rw [h]
+          exact start_look dfa.nfa { input with span := { input.span with start := span.start } } dfa.nfa.startUnanchored {}
+            (SparseSet.new dfa.nfa.states.size) hN.hwf hN.hsz hN.hsum hN.hrev hv' (by show span.start ≤ input.end; exact hle)
+            hsl hnw rfl (fun hw => ⟨(hq' hw).1, (hq' hw).2 (by simpa using huni)⟩)
+    have hk2 : input.start ≤ span.start ∧ span.start ≤ input.end := ⟨by omega, hle⟩
+    have hold : ∀ s q, input.start ≤ s → s < span.start → dfa.nfa.isCaptureState q = false →
+        NFA.Path dfa.nfa input.haystack input.haystackStart (dfa.nfa.startAnchored, s) (q, span.start) →
+        dfa.nfa.Useful input q span.start → False := by
+      intro s q hs1 hs2 _ hp hu
+      obtain ⟨pid, e, he, m, hp2, hm⟩ := hu
+      have hm' : dfa.nfa.InputMatch input pid s e := ⟨hs1, he, by rw [hno]; exact ⟨m, hp.trans hp2, hm⟩⟩
+      have := hnoM pid s e hm'
+      omega
+    have hacc : ∀ pid s e, dfa.nfa.InputMatch input pid s e → span.start ≤ e := by
+      intro pid s e hm
+      have := hnoM pid s e hm
+      have := hm.start_le
+      omega
+    obtain ⟨th2, hth2⟩ := startRep dfa.nfa input anch span.start st' hN.hwf hN.hsz hN.hpre hN.hsum hN.hrev hv hno hN.hsa
+      hanch hk2 (by rw [← hS2']; exact hlook2) hold hacc
+    exact ⟨th2, none, by rw [hS2']; exact hth2⟩
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.step_start_jump' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms step_start_jump
+
 end Leangrep.RegexAutomata.Hybrid
