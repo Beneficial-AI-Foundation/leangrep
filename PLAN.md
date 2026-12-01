@@ -27527,6 +27527,7 @@ index 3f1d6d2..274a274 100644
 ### P20.19 `[ ]` The meta regex: `Regex.searchHalfWith_spec` and `Regex.isMatchWith_spec`
 
 - Revise the printed agreement premise before proving the two search theorems. See [Phase 20 review findings](#phase-20-review-findings-2026-11-30).
+- Session 437: waits Q-72 (PR-60): `TwoWayAgrees` as printed is false, and so is the review's repair without a bound on the haystack (`memchr` wraps `stop.toUSize`); PR-60 proposes the needle form with `h.size < USize.size`, a lemma `TwoWayAgrees.hTW`, and the same bound on the local `hTW` of three Phase 13 theorems. The block below is not final.
 - Depends on: P20.4, P20.11, P20.14, P20.16, P20.18.
 - **Statements**, in a new module `LeangrepProofs/RegexAutomata/Meta/Regex.lean` (namespace
   `Leangrep.RegexAutomata.Meta`; `InputMatch` and `HalfSpec` are P20.4's):
@@ -27615,6 +27616,7 @@ index 3f1d6d2..274a274 100644
 ### P20.20 `[ ]` The matcher: `buildMany_built`, `findCandidateLineWindow_spec`, `shortestMatchAt_spec`
 
 - Revise the candidate branch and cache history, and use P20.19’s repaired agreement premise. See [Phase 20 review findings](#phase-20-review-findings-2026-11-30).
+- Session 437: waits Q-73 (PR-61): the `.candidate i` branch gets `pos ≤ i ∧ i ≤ hay.size ∧`, and each of `RegexMatcher.CacheOf`'s five search constructors gets `(hsz : hay.size < USize.size)`, with the bridge lemma `RegexMatcher.CacheOf.bridge` printed (proved in scratch). The block below is not final; it also waits Q-72 through P20.19.
 - Depends on: P20.5, P20.9, P20.12, P20.19.
 - **Statements**, in a new module `LeangrepProofs/GrepRegex/Matcher.lean`:
   ```lean

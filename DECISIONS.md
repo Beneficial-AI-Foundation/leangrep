@@ -3299,7 +3299,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-72.
+the answer.` Numbering continues from Q-74.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -3325,6 +3325,15 @@ the answer.` Numbering continues from Q-72.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
+- **Q-72 (PR-60; PLAN.md P20.19, P20.20).** P20.19's `TwoWayAgrees` is false as printed (it quantifies over every `Finder` record, so over `⟨"a", .empty⟩`; the
+  four theorems that take it are vacuous), and the repair the review suggests first (quantify over needles) is false too, for a haystack of `USize.size + 1` bytes, because
+  `memchr`'s Lean body reads `stop.toUSize` (proved: `.lake/p20/R20/Oversized.lean`). Do you accept option A: `TwoWayAgrees` over needles with `0 < needle.size` and `h.size < USize.size`, a
+  lemma `TwoWayAgrees.hTW` that gives the local `hTW`, and the bound added to the local `hTW` of the three finished Phase 13 theorems `Choice.find_memmem_exact`, `Choice.find_exact` and
+  `Choice.find_sound_skip` (one hypothesis each, proofs by one token, typechecked)? Or A′ (the same premise, those three left alone, bounded copies added in P20.19), or B (a `Finder` that came from the
+  constructor)? P20.19 and P20.20 wait.
+- **Q-73 (PR-61; PLAN.md P20.20).** The `.candidate i` branch of `findCandidateLineWindow_spec` holds of `.candidate 0` for every window, and `RegexMatcher.CacheOf` lets a history contain a search
+  on a haystack of any size, which `Regex.CacheOf` does not allow. Do you accept option A for both: `pos ≤ i ∧ i ≤ hay.size ∧` in the candidate branch (true of all 38,093 windows of `matcherTests`' corpus), and
+  `(hsz : hay.size < USize.size)` in each of `CacheOf`'s five search constructors with the bridge lemma `RegexMatcher.CacheOf.bridge` printed (proved in scratch)? P20.20 waits.
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
@@ -5338,3 +5347,155 @@ held ID names a `UStart` state; the loop never forges a tag. `regex-spec`'s chec
 **The fix (accepted, A-57).** Both statements take `(hU : dfa.UStart (dfa.getCachedState c j))` immediately after `(hj : j.isStart = true)`.
 The caller P20.17n5 has it from `FwdMid.held` and `FwdMid.tags` through `held_ustart` (`Hybrid/Search.lean`, session 428). The alternative
 `hheld : Cache.Held dfa c j` (with `held_ustart` restated in `Dfa.lean`) was offered and not chosen.
+
+### PR-60 `TwoWayAgrees` (P20.19) is false as printed, and the review's repair is false too unless the haystack is bounded (2026-12-01, session 437, status: proposed, Q-72)
+
+**What is false.** `Meta.TwoWayAgrees` as PLAN.md P20.19 prints it quantifies over every `Memchr.memmem.Finder` record, so over the record `⟨"a", .empty⟩`:
+searching `"b"` on `[0, 1)` gives `some 0` and `findNaive` gives `none`. Its negation is provable, so `Regex.searchHalfWith_spec`, `Regex.isMatchWith_spec` (P20.19) and
+`RegexMatcher.findCandidateLineWindow_spec`, `RegexMatcher.shortestMatchAt_spec` (P20.20), the four theorems that take `htw : TwoWayAgrees`, hold of anything. This is the user's
+review finding (PLAN.md "Phase 20 review findings (2026-11-30)", "P20.19: the proposed TwoWayAgrees premise is false"). **A second fact, not in the review:** the repair the review
+suggests first (quantify over needles, `(Finder.new needle).find h start stop = findNaive h needle start stop`, with or without `0 < needle.size`) is **also false**, when `h` is any
+`ByteArray`.
+
+**Why.** (1) The first: `Finder` has two fields, `needle` and `kind`, and `find` reads `kind`; nothing ties them. (2) The second: `Memchr.memchr`'s Lean body (the definition the kernel and
+`LeangrepProofs` see; the C shim is only its implementation) is `Memchr.findByte`, which clamps `stop` to `hay.size` and then reads `stop.toUSize`. For an array of `USize.size + 1`
+bytes that is `1`: the search covers `[0, 1)` and nothing else. `Finder.find` calls `memchr` for a one-byte needle (`.oneByte`), and the packed-pair prefilter of Two-Way
+(`Prefilter.find`) calls it for every candidate. The `-- unreachable: a ByteArray's size fits in a USize` of `findByte` is reachable in the logic: `ByteArray.mk ⟨List.replicate USize.size 98 ++ [97]⟩`
+exists. Phase 13's own memchr theorems say so (`LeangrepProofs/Memchr.lean` header: `hay.size < USize.size` "is true of every array at run time and not provable in Lean"); `TwoWayAgrees`
+and the local `hTW` of `Choice.find_exact` (P13.26) quantify over every `h` and carry no such bound. `find_exact` has `hsz : hay.size < USize.size` for the haystack it searches, so the bound
+is available where `hTW` is used.
+
+**Evidence** (all run with `lake env lean` from the worktree root, or natively where the file says so; `.lake/p20/R20/`):
+- `TwoWayFalse.lean`, `TwoWayFalse.out`, `TwoWayFalse.exit`: the review's block, `(some 0, none)`, exit 0.
+- `NotTwoWayOld.lean`, `.out`, `.exit`: P20.19's and P20.20's blocks as printed now, and `not_TwoWayAgrees_old : ¬ TwoWayAgrees` on the printed definition, exit 0, axioms `[propext, Classical.choice, Quot.sound]`.
+- `Oversized.lean`, `.out`, `.exit`: `not_unbounded : ¬ ∀ (needle h : ByteArray) (start stop : Nat), 0 < needle.size → (Finder.new needle).find h start stop = findNaive h needle start stop`,
+  proved with no `sorry`, axioms `[propext, Classical.choice, Quot.sound]` (`h` is `USize.size` bytes of `98` and one `97`, needle `[97]`: `Finder.new` gives `.oneByte`, `memchr` gives `none`, `findNaive` gives `some USize.size`).
+  The same reading says the finders `Choice.new` makes for `.memmem` (two or more bytes) disagree with `findNaive` on oversized arrays whenever they have a prefilter; not proved. If so, the unbounded local `hTW` of P13.25 to P13.27 is, in the model,
+  a false hypothesis for those finders: the three theorems stay true, but `htw` turned into that `hTW` would be vacuous again.
+- `TwoWayNew.lean`, `.out`, `.exit` (native: `build.sh`; the interpreter has no `memchr`): the constructor's finders agree with `findNaive`. The review's needle and haystack: `Finder.new "a"` gives `none`, `findNaive` `none`; the empty needle: `some 0` and `some 0`;
+  every needle of 0 to 5 bytes and every haystack of 0 to 8 bytes over `{a, b}`, every `start` and `stop` in `[0, 11)`: 3,833,522 comparisons with a nonempty needle, 0 mismatches, and 61,831 with the empty needle, 0 mismatches.
+- The tested form already exists twice. `Tests/Memchr.lean`, `generated` (suite `memchr`: `memchr: 193550 passed, 0 failed, 0 skipped`, `memchr.out`): for each of 10,000 generated inputs, `checkEq "find …" (memmem.find hay needle start stop) (findNaive hay needle start stop)`
+  (`memmem.find` is `(Finder.new needle).find`) and three `checkEq "finder from …"` with `Finder.new needle`: 40,000 comparisons by the code (the suite prints no count for them; empty needles and ranges up to two past the end are among them; haystacks are at most 3,000 bytes).
+  And `Tests/AutomataPrefilter.lean`, check `automata-prefilter/contracts/memmem/two-way`: `Finder.find` against `findNaive` for the finders `Choice.new` builds, every `start` and `stop`: 94,648 comparisons, 0 mismatches (`automata-prefilter.out`, line 21; floor 10,000).
+- `PrefilterBdd.lean`, `.out`, `.exit`: the whole of `LeangrepProofs/RegexAutomata/Util/Prefilter.lean`, copied, with the edits of option A below, and the new statements of P20.19 proved on it: exit 0, no `sorry`, every axiom guard of the module passes. It holds `TwoWayAgrees`, `TwoWayAgrees.hTW`,
+  `Choice.find_start_ge` (two lines: `(Choice.find_exact …).1 h`, then the first conjunct of `OccursIn`) and the two call sites as `example`s (`Choice.find_start_ge … (htw.hTW kind needles c hc)`, `Choice.find_sound_skip … (htw.hTW kind needles c hc)`); option B's text with the same lemma proved.
+  `DeriveTWUnbounded.lean` is the same lemma for the unbounded forms (A′ below, B without the bound): exit 0.
+- `StmtsR20.lean`, `.out`, `.exit`: both blocks as PLAN.md would print them after PR-60 and PR-61, typechecked with `sorry` (exit 0, 8 `declaration uses 'sorry'` warnings: 5 theorems and `find_start_ge` of the old blocks, the new `TwoWayAgrees.hTW` and `RegexMatcher.CacheOf.bridge`);
+  `StmtsOld.lean`, `.out` is the same for the blocks as they are now (exit 0, 6 warnings).
+
+**Why the port is not at fault.** No haystack of `USize.size` bytes exists at run time (Phase 13's `hsz`, the third tested hypothesis of the phase's introduction); the constructor's finders agree with `findNaive` on every case run (above). The statement was one the port cannot meet, not a bug.
+
+**Options** (the first is recommended). The `hTW` that `Choice.find_exact`, `Choice.find_sound_skip` and `Choice.find_start_ge` take is local (`∀ finder, c = .memmem finder → …`); every option below gives it from `htw` by `TwoWayAgrees.hTW` (proved in `PrefilterBdd.lean`: `Choice.new_eq_memmem` gives `finder = Finder.new needles[0]!` and `0 < needles[0]!.size`, and `(Finder.new n).needle = n` is `rfl`).
+
+- **A (recommended): quantify over needles, with `0 < needle.size` and `h.size < USize.size`; the local `hTW` of the three Phase 13 theorems gets the same bound.**
+  ```lean
+  /-- Memchr's Two-Way search agrees with the naive one on every finder `Finder.new` builds, on every haystack a `USize` can index:
+  tested, not proved (PLAN.md Phase 13, `hTW`; PR-60). -/
+  def TwoWayAgrees : Prop :=
+    ∀ (needle h : ByteArray) (start stop : Nat), 0 < needle.size → h.size < USize.size →
+      (Memchr.memmem.Finder.new needle).find h start stop = Memchr.memmem.findNaive h needle start stop
+  /-- `TwoWayAgrees` gives the local `hTW` of `Choice.find_exact` and `Choice.find_start_ge`, for a choice `Choice.new` built (PR-60). -/
+  theorem TwoWayAgrees.hTW (htw : TwoWayAgrees) (kind : MatchKind) (needles : Array ByteArray)
+      (c : Util.Prefilter.Choice) (hc : Util.Prefilter.Choice.new kind needles = some c) :
+      ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat),
+        h.size < USize.size → finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop := by sorry
+  ```
+  (P20.19's first block, directly after `TwoWayAgrees` and before `Regex.CacheOf`; the proof is five lines, `PrefilterBdd.lean`.) `0 < needle.size` because that is all `Choice.new_eq_memmem` gives and all Two-Way is asked for; the empty needle also agrees (`some start` on both sides: `TwoWayNew.out`, and by reading `Finder.find` and `findNaive`)
+  but is not needed, and a smaller premise is a stronger theorem. Without the positivity the premise is also true, and `DeriveTWUnbounded.lean` (`OptA'`) shows the derivation; the choice is only what the tested hypothesis names. The three Phase 13 statements change by the bound (their proofs by one token each):
+  ```lean
+  -- Choice.find_memmem_exact (P13.25): hTW and a new last binder
+      (hTW : ∀ (h : ByteArray) (start stop : Nat), h.size < USize.size →
+        finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop)
+      (hay : ByteArray) (span sp : Span) (hsz : hay.size < USize.size) :
+  -- (its proof: `rw [hTW _ _ _ hsz, hneedle, Option.map_eq_some_iff]`)
+  -- Choice.find_exact (P13.26) and Choice.find_sound_skip (P13.27): hTW
+      (hTW : ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat),
+        h.size < USize.size → finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop)
+  -- (find_exact's memmem case: `(hTW finder rfl) hay span sp hsz`; find_sound_skip's proof unchanged)
+  ```
+  and `Choice.find_start_ge` (P20.19, new) is printed with the same bounded `hTW`. Nothing else reads these three theorems: `grep` finds them only in `Prefilter.lean`, a comment in `Hybrid/Dfa.lean` and the test docstrings. A weaker hypothesis, so a stronger theorem: an unbounded `hTW` still gives the bounded one.
+- **A′: the same premise and lemma, no change to Phase 13.** P20.19 adds bounded copies of the three theorems (`Choice.find_memmem_exact_bdd`, `Choice.find_exact_bdd`, `Choice.find_sound_skip_bdd`, about 70 lines, the proofs those of P13.25 to P13.27 with `hTW _ _ _ hsz`) and uses them. Closed tasks keep their printed text; the module has two forms of each theorem. Not typechecked as copies (the retrofit is, `PrefilterBdd.lean`).
+- **B: keep a `Finder`, and require that it came from the constructor** (the review's alternative).
+  ```lean
+  def TwoWayAgrees : Prop :=
+    ∀ (finder : Memchr.memmem.Finder), finder = Memchr.memmem.Finder.new finder.needle → 0 < finder.needle.size →
+      ∀ (h : ByteArray) (start stop : Nat), h.size < USize.size →
+        finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop
+  ```
+  Equivalent to A (take `finder := Finder.new needle`, and conversely `needle := finder.needle`); `TwoWayAgrees.hTW` is proved (`PrefilterBdd.lean`, `OptB`) with `rw [hf]; rfl` for the constructor equation. It needs the same retrofit or A′. One more line to read, and the tested form (`Tests/Memchr.lean`) is the needle form: not preferred.
+- **C: the review's first repair as written (no bound on `h`).** Not an option: `Oversized.lean` refutes it.
+
+**What changes** (if A). PLAN.md P20.19: the printed `TwoWayAgrees` (above), the lemma `TwoWayAgrees.hTW` (new, printed with `sorry`), `Choice.find_start_ge`'s `hTW` (bounded); "How": `Pre.fromPrefixes` ("with `htw.hTW kind needles c hc` as its `hTW`"), the `hmono` bullet ("`htw : TwoWayAgrees` gives its `hTW` by `TwoWayAgrees.hTW`"); "Run first" also names the two tested checks (`automata-prefilter/contracts/memmem/two-way` and suite `memchr`); "Done when": the lemma compiles with its axiom guard; a line saying the three Phase 13 theorems are edited (the bound) and their guards still hold.
+`LeangrepProofs/RegexAutomata/Util/Prefilter.lean`: the three statements above (P20.19's session does it; `PrefilterBdd.lean` is the typechecked result). P20.20: no printed change from this proposal (its four statements keep `htw : Meta.TwoWayAgrees` and feed it to P20.19's). The introduction's list of tested hypotheses: "`TwoWayAgrees` (Phase 13's `hTW`: on the finders `Finder.new` builds, for haystacks of fewer than `USize.size` bytes)". `Tests/`: no change needed;
+P20.19 may add a named, floored check for the premise in suite `memchr` (a tally of the `find` and `finder from` comparisons of `generated` with a nonempty needle, `memchr/TwoWayAgrees`, floor about 95% of its count) so a loop that stops running cannot pass silently; the existing `automata-prefilter/contracts/memmem/two-way` is the constructed-finder run the review asks for.
+
+**Until Q-72 is answered** P20.19 and P20.20 wait (they print `TwoWayAgrees`); everything before them is unaffected. Found by the user's review (the false record); the oversized-haystack fact and the repair by session 437.
+
+### PR-61 The candidate offset has no bounds, and the matcher's cache history has no size premise (P20.20) (2026-12-01, session 437, status: proposed, Q-73)
+
+**What is too weak.** Two statements of P20.20, both from the user's review ("P20.20: two gaps in the matcher statements").
+(1) The `.candidate i` branch of `RegexMatcher.findCandidateLineWindow_spec` says only `∀ s e, WindowMatch hir hay pos s e → s < i → ∀ j, s ≤ j → j < i → hay[j]! ≠ b`. A matcher that always answers `.candidate 0` meets it for every window with `pos > 0` (`s < 0` is never true), whether or not the window has a match.
+`Searcher/Core.lean`'s `findByLineFast` uses the offset to locate a line (`Lines.locate buf lineTerm (Match.zero i)`), confirms it, and continues from `line.end`: an offset before the window makes it re-read earlier lines and, when `line.end ≤ pos`, stop advancing.
+(2) `RegexMatcher.CacheOf`'s five search constructors admit an earlier call on any haystack. The `Regex.CacheOf` constructors of P20.19 that the bridge needs ("The caches", P20.20's "How") take `hsz : input.haystack.size < USize.size` and `hno : input.anchored = .no` of each earlier search, so the bridge cannot be proved: the bound on today's call says nothing of yesterday's.
+
+**Why.** (1) The branch is an implication about matches that start before `i`; nothing says where `i` is. (2) Each matcher constructor runs one meta search on a cache, as in the table; `Regex.CacheOf` has a constructor for each, with the size premise.
+
+| `RegexMatcher.CacheOf` constructor | what `Matcher` runs (`Leangrep/GrepRegex/Matcher.lean`) | `Regex.CacheOf` constructor | input | cache |
+|---|---|---|---|---|
+| `findAt` | `m.regex.searchWith (input hay pos)` | `search` | `(Input.new hay).setRange pos` | main |
+| `shortestMatchAt` | `m.regex.searchHalfWith (input hay pos)` | `searchHalf` | the same | main |
+| `capturesAt` | `m.regex.searchCapturesWith (input hay pos) caps.caps`, which is `searchSlotsWith` on `(caps.caps.setPattern none).slots` | `searchSlots` | the same | main |
+| `findWindow` | `m.regex.searchWith (window hay start)` | `search` | `{ (Input.new hay).setRange start with haystackStart := start }` | main |
+| `findCandidateLineWindow` | with a fast line regex `re`: `re.searchHalfWith (window hay start)` on `fastLine.getD re.createCache`; without: `m.regex.searchHalfWith (window hay start)` | `searchHalf` | the window | fast (the main cache is left alone) / main |
+
+Every input has `anchored = .no` (`Input.new`; `setRange`, `window` keep it), so `hno` is free; the haystack is `hay`, so `hsz` of the earlier call is `hay.size < USize.size` and nothing more. A span the panic branch of `Input.setSpan` rejects (`pos > hay.size + 1`) gives `default`, whose haystack is empty and whose `anchored` is `.no`
+(`Imp.lean`, `Imp.out`: `(default : Input).anchored == .no` is `true`, its haystack size `0`, and `(Input.new "abc".toUTF8).setRange 9 = default` is `rfl`; the output also holds the panic message the interpreter prints), so the constructors need no `pos ≤ hay.size`. The fast cache is `some` whenever the matcher has a fast regex (`create` makes it; no constructor drops it), so `getD` never makes a new one under `CacheOf`.
+
+**Evidence** (`.lake/p20/R20/`):
+- `Candidate.lean` (native: `build.sh`), `Candidate.out`, `Candidate.exit`: `matcherTests`' corpus (the same seeds and generators), every window start `pos`, the real `findCandidateLineWindow`: 38,093 windows, 16,656 `none`, 20,473 `.confirmed`, 964 `.candidate`, 0 errors;
+  every `.candidate i` and every `.confirmed i` has `pos ≤ i ≤ hay.size` (0 violations; 864 of the candidates have `pos > 0`, 108 have `i = hay.size`, none has `i = pos`). The negative control: at the 35,396 windows with `pos > 0`, the printed oracle's candidate condition accepts the answer `.candidate 0` (35,396 times) and `pos ≤ i ∧ i ≤ hay.size` rejects it (35,396 times).
+- `BridgeR20.lean`, `.out`, `.exit`: option A's blocks (below), and `RegexMatcher.CacheOf.bridge` **proved** by induction on the history (the main cache's `Regex.CacheOf`, and the fast one's, with successive calls on different haystacks: each constructor's own `hsz`), with the helper lemmas `inputNew_ok` and `window_ok`: exit 0, no `sorry` in them, axioms `[propext]` and `[propext, Classical.choice, Quot.sound]`. The only warnings are the statements' `sorry`.
+- `StmtsR20.lean`, `.out`, `.exit`: both blocks as they would be printed, typechecked with `sorry`: exit 0 (see PR-60).
+
+**Why the port is not at fault.** (1) The candidate is the end of a half match of the fast regex on the window (`candidateLine`), whose span is `[start, hay.size]`; a half match's end is inside its span (`Candidate.out`). The consumer needs exactly what the statement now says. (2) The searcher's haystacks are buffers in memory.
+`USize.size` is the same bound `hsz` already is (introduction's third tested hypothesis), now on each haystack of a history; the matcher never searches one of `USize.size` bytes.
+
+**Options.**
+(1) **A (recommended): the review's text.**
+```lean
+    | .ok (some (.candidate i)) => pos ≤ i ∧ i ≤ hay.size ∧
+        ∀ s e, WindowMatch hir hay pos s e → s < i → ∀ j, s ≤ j → j < i → hay[j]! ≠ b
+```
+The two new conjuncts are provable from P20.19's `HalfSpec` on the half search that gave `i`: its `some hm` case has `InputMatch … hm.offset`, which gives `input.start ≤ s`, `hm.offset ≤ input.end` (here `pos` and `hay.size`), and `Matches.le` gives `s ≤ hm.offset`. They hold with or without a fast regex (the main regex's `.confirmed` branch already has them through `WindowMatch`). There is no other option worth printing: `pos < i` is not what the code promises (an empty match at `pos`).
+`matcherTests` (not edited here): the oracle's `.candidate` line becomes `| .ok (some (.candidate i)) => pos ≤ i && i ≤ hay.size && ms.all fun (s, _) => …` (the bound outside `ms.all`, so a window with no match is checked too), moved into a small function `candidateOk hay pos i ms` of its own, and a control tally
+`findCandidateLineWindow_spec/control` that requires `!candidateOk hay pos 0 ms` at every window with `pos > 0` (35,396 cases; floor 33,600); `findCandidateLineWindow_spec`'s floor stays.
+(2) **A (recommended): each constructor takes `(hsz : hay.size < USize.size)`, and the bridge is printed.**
+```lean
+  inductive RegexMatcher.CacheOf (m : RegexMatcher) : RegexCache → Prop
+    | create : RegexMatcher.CacheOf m (Matcher.newCache m)
+    | findAt (hay : ByteArray) (pos : Nat) (hsz : hay.size < USize.size) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
+        RegexMatcher.CacheOf m (Matcher.findAt m hay pos c).1
+    | shortestMatchAt (hay : ByteArray) (pos : Nat) (hsz : hay.size < USize.size) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
+        RegexMatcher.CacheOf m (Matcher.shortestMatchAt m hay pos c).1
+    | capturesAt (hay : ByteArray) (pos : Nat) (hsz : hay.size < USize.size) (caps : RegexCaptures) (c : RegexCache)
+        (h : RegexMatcher.CacheOf m c) : RegexMatcher.CacheOf m (Matcher.capturesAt m hay pos caps c).1
+    | findWindow (hay : ByteArray) (start : Nat) (hsz : hay.size < USize.size) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
+        RegexMatcher.CacheOf m (Matcher.findWindow m hay start c).1
+    | findCandidateLineWindow (hay : ByteArray) (start : Nat) (hsz : hay.size < USize.size) (c : RegexCache)
+        (h : RegexMatcher.CacheOf m c) :
+        RegexMatcher.CacheOf m (Matcher.findCandidateLineWindow m hay start c).1
+  /-- The history of a matcher's cache is a history of each regex's cache (PR-61): the main regex's, and the fast line regex's when
+  the matcher has one. -/
+  theorem RegexMatcher.CacheOf.bridge (m : RegexMatcher) (c : RegexCache) (h : m.CacheOf c) :
+      Meta.Regex.CacheOf m.regex c.regex ∧
+      ∀ re, m.fastLineRegex = some re → ∃ fc, c.fastLine = some fc ∧ Meta.Regex.CacheOf re fc := by sorry
+```
+(`Regex.CacheOf`'s constructors keep their printed text; the bridge's proof is `BridgeR20.lean`, about 40 lines: `create` is `Regex.CacheOf.create`; the four main-cache constructors are `search`, `searchHalf`, `searchSlots`, `search` with `inputNew_ok` and `window_ok`; the fast-line case splits on `m.fastLineRegex`.)
+(2) **B: prove that a search on an oversized input keeps `Regex.CacheOf` anyway.** Not plausible from the code. The PikeVM's `Wf` is kept by `searchImp_inv_inp` only with `hmono` (the prefilter's candidate is not before the span's start), which is the induction measure of `searchLoop_wf_inp` (`input.end + 1 - pos`), and `hmono` for the prefilter `Core` builds is `Choice.find_start_ge`, which needs `hsz`; and for an oversized array `memchr` wraps (`Oversized.lean`), so `hmono` is plausibly false in the model, not only unproved.
+(The lazy DFA's invariant needs no size bound: `DFA.trySearchFwd_spec`'s second conjunct.) So B would reopen P20.16, which is closed, and would still need a measure that does not exist. Not preferred.
+Note, not a finding: `Matcher.findCandidateLine` (the whole-haystack version) is a sixth searching method with no `CacheOf` constructor. Nothing under `Leangrep/` calls it on a `RegexMatcher` (the searcher uses `findCandidateLineWindow`; the tests call it), so the history is closed over the calls the port makes; if a caller is added, its constructor is `findCandidateLine (hay) (hsz) (c) (h)`, with `Matcher.candidateLine m (Input.new hay) c` as its one search.
+
+**What changes** (if A and A). PLAN.md P20.20: the five constructors and the `.candidate` branch as above, `RegexMatcher.CacheOf.bridge` printed after the inductive; "How", "The caches": "`RegexMatcher.CacheOf.bridge` (statement above, proved by induction on the history; each constructor's `hsz` gives the `Regex.CacheOf` constructor's; the fast cache is `some` whenever the matcher has a fast regex)"; "How", `findCandidateLineWindow_spec`: the sentence that `pos ≤ i ∧ i ≤ hay.size` comes from P20.19's `HalfSpec` on the half search (`InputMatch`'s bounds and `Matches.le`); "Run first" and "Done when" unchanged except that the theorems and the bridge compile.
+The introduction's list of tested hypotheses: "the haystack bound `hay.size < USize.size` (Phase 13's `hsz`), of each haystack in a cache's history as well as of the one searched". `Tests/RegexSpec.lean`: the `matcherTests` oracle as in (1). No port file changes. Another statement of P20.20 changes with PR-60 only through P20.19.
+
+**Until Q-73 is answered** P20.20 waits (it prints both). Found by the user's review; the table, the proved bridge and the checks by session 437.
