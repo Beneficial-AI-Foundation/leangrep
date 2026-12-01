@@ -16,6 +16,10 @@ P20.17m (session 428): the loop's second half, `fwdAfter`: `fwdAfter_spec`. Its 
 cache keeps without `Rep`): `fwdLoop_out`, `fwdAfter_out` (helpers `wk_next`, `wk_step`, `wk_eoi`, `wk_scan`,
 `wk_restart`, `ss_notUnknown`, `fwdFinish_out`, `fwd_out_aux`; P20.17n and P20.17o call them too). Its answer half
 reads `FwdMid.exits` and the induction hypothesis `IH` (helpers `start_info`, `mid_inv`, `restart_spec`, `jump_inv`).
+
+P20.17n5 (session 433): the loop itself, `fwdLoop_spec` and `fwd_spec` (the induction), at the end of the module (helpers
+`cns_cur_ok`, `ghostId`, `ghostId_ok`, `nextState_ghost`, `FwdInv.update`, `FwdInv.ghost`, `mid_nd`, `step_run`, `step_mid`,
+`fwdFinish_post`).
 -/
 namespace Leangrep.RegexAutomata.Hybrid
 open Leangrep.RegexAutomata.Hybrid.Search
@@ -990,5 +994,348 @@ theorem fwdAfter_spec (dfa : DFA) (input : Input) (anch : Bool) (pre : Option Ut
 /-- info: 'Leangrep.RegexAutomata.Hybrid.fwdAfter_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms fwdAfter_spec
+
+/-! ## P20.17n5 (session 433): `fwdLoop_spec` and `fwd_spec`
+
+The cache moves from `c` to `c'` in a transition, and a clear leaves the old ID `sid` no row of `c'` (`Cache.Pres` says nothing of
+it): `nextState_ghost` finds a copy of its state in `c'` (from `cns_cur`), with no start tag (`Cache.Held` of the copy is not known,
+and the step lemmas read only its state), and `FwdInv.ghost` moves `FwdInv` to it, so the six step lemmas apply on `c'`
+(`mid_nd`, `step_mid`). -/
+/-- The ID `cacheNextState` leaves `current`'s state under (no clear: `current`; a clear: the re-added copy). -/
+theorem cns_cur_ok (dfa : DFA) (current : LazyStateID) (u : Util.Alphabet.Unit) (c : Cache)
+    (hdfa : dfa.Wf) (hwf : dfa.nfa.WF) (hsz : dfa.nfa.states.size ≤ StateID.LIMIT) (hc : Cache.Ok dfa c)
+    (hcur : Cache.IdOk dfa c current ∧ 3 ≤ current.asUsizeUntagged / dfa.stride) :
+    ∀ j, ((Lazy.cacheNextState dfa current u).runOn c).1 = .ok j →
+      ∃ cur', Cache.IdOk dfa ((Lazy.cacheNextState dfa current u).runOn c).2 cur' ∧
+        3 ≤ cur'.asUsizeUntagged / dfa.stride ∧
+        dfa.getCachedState ((Lazy.cacheNextState dfa current u).runOn c).2 cur' = dfa.getCachedState c current := by
+  have hSok : (dfa.getCachedState c current).Ok dfa.nfa := by
+    rw [getCachedState_eq]; exact hc.states_ok _ hcur.1.2.1
+  have hSne : dfa.getCachedState c current ≠ State.dead := by
+    rw [getCachedState_eq]; exact hc.rows_ne_dead _ hcur.2 hcur.1.2.1
+  have hstack : ({ cap := c.stackCapacity } : Stack).items = #[] := rfl
+  have hbuild : (cnsB dfa current u c).1.toState = succState dfa.nfa dfa.config.getMatchKind
+      (dfa.getCachedState c current) u :=
+    next_scratch dfa.nfa dfa.config.getMatchKind c.sparses { cap := c.stackCapacity } _ u hwf hsz hSok
+      hc.sparses_ok.1 hc.sparses_ok.2 hstack
+  have hb : (cnsB dfa current u c).1.toState.Ok dfa.nfa := by
+    rw [hbuild]; exact next_ok dfa.nfa dfa.config.getMatchKind _ u hwf hsz hSok
+  have hsp := next_sparses dfa.nfa dfa.config.getMatchKind c.sparses { cap := c.stackCapacity } _ u hwf hsz hSok
+    hc.sparses_ok.1 hc.sparses_ok.2 hstack
+  have hc2 : Cache.Ok dfa (cnsC2 dfa current u c) := { hc with sparses_ok := hsp }
+  have hc3 : Cache.Ok dfa (cnsC3 dfa current u c) := by
+    unfold cnsC3
+    split
+    · exact Cache.Ok.setSaver hc2 _ (fun id st h => by
+        obtain ⟨-, rfl⟩ := StateSaver.toSave.inj h
+        exact ⟨hSok, hSne⟩)
+    · exact hc2
+  obtain ⟨hP, -, -, -⟩ := Lazy.addBuilderState_spec dfa (cnsB dfa current u c).1 id (cnsC3 dfa current u c)
+    hdfa hc3 hb (fun _ => Or.inl rfl)
+  rcases hR : (Lazy.addBuilderState dfa (cnsB dfa current u c).1 id).runOn (cnsC3 dfa current u c) with ⟨r, c4⟩
+  rw [hR] at hP
+  cases r with
+  | error e =>
+    rw [cns_err dfa current u c e c4 hR]
+    intro j hj; cases hj
+  | ok j =>
+    intro j' hj'
+    rw [cns_okc dfa current u c j c4 hR] at hj' ⊢
+    obtain ⟨hcI, hcrow, hcg⟩ := cns_cur dfa hdfa current u c hcur hSne hb hc3 j c4 hR hP.1
+    refine ⟨cnsCur dfa current u c c4, ?_, hcrow, ?_⟩
+    · rw [cnsFin_eq]; exact IdOk_of_states dfa c4 _ rfl _ hcI
+    · rw [cnsFin_eq]; exact (gcs_of_states dfa c4 _ rfl _).symm.trans hcg
+
+/-- An ID of the same row as `i` with no tag but (when the state is a match state) the match tag. -/
+def ghostId (M : Bool) (i : LazyStateID) : LazyStateID :=
+  LazyStateID.newUnchecked (i.asUsizeUntagged + (if M then 134217728 else 0))
+
+theorem ghostId_val (M : Bool) (i : LazyStateID) :
+    (ghostId M i).val.toNat = i.asUsizeUntagged + (if M then 134217728 else 0) := by
+  have h : i.asUsizeUntagged < 134217728 := by
+    rw [LazyStateID.untagged_eq]; exact Nat.mod_lt _ (by decide)
+  unfold ghostId
+  apply LazyStateID.newUnchecked_val
+  cases M <;> simp <;> omega
+
+theorem ghostId_ok (dfa : DFA) (c : Cache) (i : LazyStateID) (hi : Cache.IdOk dfa c i)
+    (h3 : 3 ≤ i.asUsizeUntagged / dfa.stride) :
+    ∃ g, Cache.IdOk dfa c g ∧ 3 ≤ g.asUsizeUntagged / dfa.stride ∧ g.isStart = false ∧
+      dfa.getCachedState c g = dfa.getCachedState c i := by
+  have hn : i.asUsizeUntagged < 134217728 := by
+    rw [LazyStateID.untagged_eq]; exact Nat.mod_lt _ (by decide)
+  obtain ⟨M, hM⟩ : ∃ M, (dfa.getCachedState c i).isMatch = M := ⟨_, rfl⟩
+  have hv := ghostId_val M i
+  have hu : (ghostId M i).asUsizeUntagged = i.asUsizeUntagged := by
+    rw [LazyStateID.untagged_eq, hv]
+    cases M <;> simp <;> omega
+  have hg : dfa.getCachedState c (ghostId M i) = dfa.getCachedState c i := by
+    rw [getCachedState_eq, getCachedState_eq, hu]
+  have hts : ∀ k, (k = 28 ∨ k = 29 ∨ k = 30 ∨ k = 31) → (ghostId M i).val.toNat.testBit k = false := by
+    intro k hk
+    rw [Nat.testBit_eq_decide_div_mod_eq, hv]
+    rcases hk with rfl | rfl | rfl | rfl <;> cases M <;> simp <;> omega
+  have hm : (ghostId M i).isMatch = M := by
+    rw [LazyStateID.isMatch_eq, Nat.testBit_eq_decide_div_mod_eq, hv]
+    cases M <;> simp <;> omega
+  refine ⟨ghostId M i, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, hg⟩
+  · rw [hu]; exact hi.1
+  · rw [hu]; exact hi.2.1
+  · rw [hg, hm, hM]
+  · intro h; rw [LazyStateID.isUnknown_eq, hts 31 (by omega)] at h; cases h
+  · intro h; rw [LazyStateID.isDead_eq, hts 30 (by omega)] at h; cases h
+  · intro h; rw [LazyStateID.isQuit_eq, hts 29 (by omega)] at h; cases h
+  · intro h; rw [hu] at h; omega
+  · rw [hu]; exact h3
+  · rw [LazyStateID.isStart_eq]; exact hts 28 (by omega)
+
+/-- After a successful `nextState` from a row past the sentinels, the cache holds a copy of the state of `sid` under an
+ID with no start tag (a clear moves it: `Cache.Pres` says nothing about the old ID; `Lazy.cacheNextState_spec` drops the
+ID `cns_cur` finds, so it is taken from there). The tag is dropped because `Cache.Held` of the copy is not known. -/
+theorem nextState_ghost (dfa : DFA) (sid : LazyStateID) (b : UInt8) (c : Cache) (hdfa : dfa.Wf)
+    (hwf : dfa.nfa.WF) (hsz : dfa.nfa.states.size ≤ StateID.LIMIT) (hc : Cache.Ok dfa c)
+    (hsid : Cache.IdOk dfa c sid ∧ 3 ≤ sid.asUsizeUntagged / dfa.stride) :
+    ∀ j, ((dfa.nextState sid b).runOn c).1 = .ok j →
+      ∃ g, Cache.IdOk dfa ((dfa.nextState sid b).runOn c).2 g ∧ 3 ≤ g.asUsizeUntagged / dfa.stride ∧
+        g.isStart = false ∧ dfa.getCachedState ((dfa.nextState sid b).runOn c).2 g = dfa.getCachedState c sid := by
+  intro j hj
+  rw [nextState_run] at hj ⊢
+  by_cases hk : (!(c.trans[sid.asUsizeUntagged + (dfa.classes.get b).toNat]!).isUnknown) = true
+  · rw [ite_eq_left_of_eq_true _ _ (eq_true hk)]
+    exact ghostId_ok dfa c sid hsid.1 hsid.2
+  · rw [ite_eq_right_of_eq_false _ _ (eq_false hk)] at hj ⊢
+    obtain ⟨cur', h1, h2, h3⟩ := cns_cur_ok dfa sid (.u8 b) c hdfa hwf hsz hc hsid j hj
+    obtain ⟨g, hg1, hg2, hg3, hg4⟩ := ghostId_ok dfa _ cur' h1 h2
+    exact ⟨g, hg1, hg2, hg3, hg4.trans h3⟩
+
+/-- `FwdInv` after `Cache.searchUpdate`: only the search's progress changes. -/
+theorem FwdInv.update {dfa : DFA} {input : Input} {anch : Bool} {c : Cache} {sid : LazyStateID} {k : Nat}
+    {mat : Option HalfMatch} (h : FwdInv dfa input anch c sid k mat) (pos : Nat) :
+    FwdInv dfa input anch ((Cache.searchUpdate pos).run c).2 sid k mat := by
+  obtain ⟨p, hp⟩ : ∃ p, c.progress = some p := by
+    cases hh : c.progress with
+    | none => have := h.prog; rw [hh] at this; cases this
+    | some p => exact ⟨p, rfl⟩
+  obtain ⟨⟨hok, hprog, hK⟩, -⟩ := (Cache.search_ok dfa c pos h.cache).2 h.prog
+  have e := searchUpdate_some c p pos hp
+  rw [e] at hok hprog hK ⊢
+  exact { cache := hok, tags := hK _ h.tags, held := h.held, prog := hprog, id := h.id, rep := h.rep,
+          nostart := h.nostart, noprefix := h.noprefix, dead := h.dead }
+
+/-- `FwdInv` for the copy `nextState_ghost` finds, in the cache after the transition. -/
+theorem FwdInv.ghost {dfa : DFA} (hdfa : dfa.Wf) {input : Input} {anch : Bool} {c c' : Cache} {sid g : LazyStateID}
+    {k : Nat} {mat : Option HalfMatch} (h : FwdInv dfa input anch c sid k mat) (hop : FwdOp dfa c c')
+    (hI : Cache.IdOk dfa c' g) (h3 : 3 ≤ g.asUsizeUntagged / dfa.stride) (hs : g.isStart = false)
+    (hg : dfa.getCachedState c' g = dfa.getCachedState c sid) : FwdInv dfa input anch c' g k mat := by
+  refine ⟨hop.1.1, hop.2 h.tags, (fun h' => by rw [hs] at h'; cases h'), ?_, ⟨hI, Or.inl h3⟩, ?_, ?_, ?_, ?_⟩
+  · have := hop.1.2; rw [this]; exact h.prog
+  · rw [hg]; exact h.rep
+  · rw [hg]; exact h.nostart
+  · rw [hg]; exact h.noprefix
+  · intro _ hd
+    have := deadId_untagged dfa hdfa
+    rw [hd, this, Nat.div_self (stride_pos' dfa)] at h3
+    omega
+
+/-- `FwdMid` for the ID `j` a transition gave, from `FwdInv` and `NextRes` on the cache after it (for the copy of the
+state `sid` was in, `nextState_ghost`): the six step lemmas. -/
+theorem mid_nd {dfa : DFA} (hN : FwdNfa dfa) {input : Input} {anch : Bool}
+    (hanch : anch = dfa.nfa.isAlwaysStartAnchored) {c' : Cache} {g j : LazyStateID} {k : Nat}
+    {mat : Option HalfMatch} (hk : k < input.end) (hinvg : FwdInv dfa input anch c' g k mat)
+    (hnext : NextRes dfa c' (dfa.getCachedState c' g) input.haystack[k]! j) (hwk : FwdWk dfa c' j) :
+    FwdMid dfa input anch c' j k mat := by
+  have hqb : j.isQuit = false → dfa.quitset.contains input.haystack[k]! = false := fun hq => by
+    cases h : dfa.quitset.contains input.haystack[k]!
+    · rfl
+    · have := hnext.2.1 h
+      rw [hq] at this; cases this
+  refine ⟨hwk.cache, hwk.tags, hwk.held, hwk.prog, ⟨hwk.id, hwk.nu, ?_⟩, ?_, ?_, ?_, ?_⟩
+  · rcases hwk.cases with h | h | h
+    · exact Or.inl h.2
+    · exact Or.inr (Or.inl h)
+    · exact Or.inr (Or.inr h)
+  · intro hvn hjq hjd hq1
+    exact step_rep dfa input anch c' g j k mat hN hvn.1 hvn.2 hanch hk hinvg hnext (hqb hjq) hq1
+  · intro hvn hjq ha hm
+    exact (step_nostart_nq dfa input anch c' g j k mat hN hvn.1 hvn.2 hanch hk hinvg hnext (hqb hjq)).1 ha hm
+  · intro hvn hjq ha hm
+    exact (step_nostart_nq dfa input anch c' g j k mat hN hvn.1 hvn.2 hanch hk hinvg hnext (hqb hjq)).2 ha hm
+  · intro hvn hjq
+    refine ⟨fun hd => step_dead_post dfa input anch c' g j k mat hN hvn.1 hvn.2 hanch hk hinvg hnext (hqb hjq) hd,
+      fun hm => step_match_some dfa input anch c' g j k mat hN hvn.1 hvn.2 hanch hk hinvg hnext (hqb hjq) hm,
+      fun ha hs hmat p hsk hf => ?_, fun ha hs hmat p span S2 hsk hf hjmp hle hS2 hq' => ?_⟩
+    · exact step_start_none dfa input anch c' g j k mat hN hvn.1 hvn.2 hanch hk hinvg hnext (hqb hjq) hs
+        (held_ustart hwk.cache hwk.tags hs (hwk.held hs)) hmat ha p hsk hf
+    · exact step_start_jump dfa input anch c' g j k mat hN hvn.1 hvn.2 hanch hk hinvg hnext (hqb hjq) hs
+        (held_ustart hwk.cache hwk.tags hs (hwk.held hs)) hmat ha p span S2 hsk hf hjmp hle hS2 hq'
+
+/-- `Search.step` is `nextState` with its error changed. -/
+theorem step_run (dfa : DFA) (sid : LazyStateID) (b : UInt8) (n : Nat) (c : Cache) (j : LazyStateID)
+    (hj : ((Search.step dfa sid b n).runOn c).1 = .ok j) :
+    ((Search.step dfa sid b n).runOn c).2 = ((dfa.nextState sid b).runOn c).2 ∧
+      ((dfa.nextState sid b).runOn c).1 = .ok j := by
+  unfold Search.step at hj ⊢
+  rw [runOn_adapt] at hj ⊢
+  dsimp only at hj ⊢
+  refine ⟨rfl, ?_⟩
+  revert hj
+  generalize ((dfa.nextState sid b).runOn c).1 = r
+  cases r with
+  | error e => intro hj; cases hj
+  | ok a => intro hj; exact congrArg Except.ok (Except.ok.inj hj)
+
+/-- **`FwdMid` after a transition** (the transition at `k`, on the cache `searchUpdate k` left): for every `j` the step
+gives. The cache moves from `c` to `c'` (a clear moves the state of `sid` to a new ID), so the step lemmas are applied to
+`c'` and a copy of `sid` (`nextState_ghost`). -/
+theorem step_mid (dfa : DFA) (hN : FwdNfa dfa) (input : Input) (anch : Bool)
+    (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (c : Cache) (sid : LazyStateID) (k : Nat)
+    (mat : Option HalfMatch) (hk : k < input.end) (hinv : FwdInv dfa input anch c sid k mat) (j : LazyStateID)
+    (hj : ((Search.step dfa sid input.haystack[k]! k).runOn c).1 = .ok j) :
+    FwdMid dfa input anch ((Search.step dfa sid input.haystack[k]! k).runOn c).2 j k mat := by
+  obtain ⟨hop, hjw⟩ := wk_step dfa hN c sid input.haystack[k]! k (hinv.wk hN.hdfa)
+  have hwk := hjw j hj
+  obtain ⟨e2, e1⟩ := step_run dfa sid input.haystack[k]! k c j hj
+  rw [e2] at hwk ⊢
+  by_cases hd : sid = dfa.deadId
+  · subst hd
+    rw [nextState_dead dfa c _ hN.hdfa hinv.cache] at e1 hwk ⊢
+    have hjd : j = dfa.deadId := (Except.ok.inj e1).symm
+    subst hjd
+    obtain ⟨-, -, -, -, h5, hdm, hdq, -⟩ := sentinel_tags dfa hN.hdfa
+    refine ⟨hwk.cache, hwk.tags, hwk.held, hwk.prog, ⟨hwk.id, hwk.nu, hwk.cases.elim (fun h => Or.inl h.2) Or.inr⟩,
+      ?_, ?_, ?_, ?_⟩
+    · intro _ _ hne; exact absurd rfl hne
+    · intro hvn _ ha hm
+      refine hinv.nostart hvn ha ?_
+      rcases hm with hm | hm
+      · rw [hdm] at hm; cases hm
+      · exact hm
+    · intro hvn _ ha hm
+      refine hinv.noprefix hvn ha ?_
+      rcases hm with hm | hm
+      · rw [hdm] at hm; cases hm
+      · exact hm
+    · intro hvn _
+      exact ⟨fun _ => hinv.dead hvn rfl, (fun hm => by rw [hdm] at hm; cases hm),
+        (fun _ hs => by rw [h5] at hs; cases hs), (fun _ hs => by rw [h5] at hs; cases hs)⟩
+  · have h3 : 3 ≤ sid.asUsizeUntagged / dfa.stride := hinv.id.2.resolve_right hd
+    have hsid : Cache.IdOk dfa c sid ∧ 3 ≤ sid.asUsizeUntagged / dfa.stride := ⟨hinv.id.1, h3⟩
+    obtain ⟨hP, hK, hR⟩ := DFA.nextState_spec dfa sid input.haystack[k]! c hN.hdfa hN.hwf hN.hsz hinv.cache hsid
+      hinv.held
+    obtain ⟨g, hgI, hg3, hgs, hgg⟩ := nextState_ghost dfa sid input.haystack[k]! c hN.hdfa hN.hwf hN.hsz hinv.cache
+      hsid j e1
+    have hinvg := hinv.ghost hN.hdfa (FwdOp.of_keeps ⟨hP, hK⟩) hgI hg3 hgs hgg
+    obtain ⟨hI, -, hq1, hq2⟩ := hR j e1
+    exact mid_nd hN hanch hk hinvg ⟨hI, hq1, fun hq => by rw [hgg]; exact hq2 hq⟩ hwk
+
+/-- The end of the span: `fwdFinish` from a `FwdInv` at `input.end` answers `FwdPost` (the dead ID by `eoiFwd_dead` and
+`FwdInv.dead`, every other ID by `eoiFwd_spec_tagged`, which does not ask for an untagged ID). -/
+theorem fwdFinish_post (dfa : DFA) (hN : FwdNfa dfa) (input : Input) (anch : Bool)
+    (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (c : Cache) (sid : LazyStateID) (mat : Option HalfMatch)
+    (hinv : FwdInv dfa input anch c sid input.end mat) (hv : input.Valid) (hno : input.anchored = .no) :
+    ∀ m, ((Search.fwdFinish dfa input sid mat).runOn c).1 = .ok m → FwdPost dfa.nfa input m := by
+  intro m hm
+  unfold Search.fwdFinish at hm
+  simp only [runOn_bind] at hm
+  by_cases hd : sid = dfa.deadId
+  · subst hd
+    rw [eoiFwd_dead dfa input c mat hN.hdfa hinv.cache] at hm
+    simp only [runOn_lift, runOn_pure] at hm
+    exact (Except.ok.inj hm) ▸ hinv.dead ⟨hv, hno⟩ rfl
+  · have hsp := (eoiFwd_spec_tagged dfa input anch c sid mat hN hanch hinv hd).2.2 hv hno
+    generalize hr : (Search.eoiFwd dfa input sid mat).runOn c = r at hsp hm
+    obtain ⟨r1, c1⟩ := r
+    cases r1 with
+    | error e => cases hm
+    | ok x =>
+      obtain ⟨s, last⟩ := x
+      simp only [runOn_lift, runOn_pure] at hm
+      exact (Except.ok.inj hm) ▸ hsp (s, last) rfl
+
+theorem fwdLoop_spec (dfa : DFA) (input : Input) (anch : Bool) (pre : Option Util.Prefilter)
+    (earliest univ : Bool) (k : Nat) (hN : FwdNfa dfa) (hanch : anch = dfa.nfa.isAlwaysStartAnchored)
+    (hno : input.anchored = .no) (hearly : earliest = input.earliest) (huni : univ = dfa.nfa.lookSetPrefixAny.isEmpty)
+    (IH : ∀ k', k < k' → FwdLoopOk dfa input anch pre earliest univ k') :
+    FwdLoopOk dfa input anch pre earliest univ k := by
+  intro hk c sid mat hinv
+  refine ⟨fwdLoop_out dfa hN input hno pre earliest univ k c sid mat (hinv.wk hN.hdfa), ?_⟩
+  intro hFI m hm
+  have hv := hFI.hv
+  rw [Search.fwdLoop.eq_def] at hm
+  by_cases hat : k < input.end
+  · simp only [hat, ↓reduceDIte] at hm
+    by_cases ht : sid.isTagged = true
+    · simp only [ht, ↓reduceIte, runOn_bind, runOn_lift] at hm
+      have hmidf := step_mid dfa hN input anch hanch _ sid k mat hat (hinv.update k)
+      generalize hr : (Search.step dfa sid input.haystack[k]! k).runOn ((Cache.searchUpdate k).run c).2 = r at hmidf hm
+      obtain ⟨r1, c1⟩ := r
+      cases r1 with
+      | error e => cases hm
+      | ok j =>
+        exact (fwdAfter_spec dfa input anch pre earliest univ k j mat c1 hat hN hanch hno hearly huni IH
+          (hmidf j rfl)).2 hFI m hm
+    · simp only [ht, Bool.false_eq_true, ↓reduceIte, runOn_bind, runOn_get] at hm
+      have hu : sid.isTagged = false := by simpa using ht
+      obtain ⟨hp1, hp2, hs0, hs1⟩ := scanFwd_spec dfa input anch c k sid mat hN hv hno hanch hat hinv hu
+      obtain ⟨-, -, -, -, hwst⟩ := wk_scan dfa hN c input.haystack input.end k sid (hinv.wk hN.hdfa) hu
+      rw [← scanFwdFast_eq dfa c input.haystack input.end k sid] at hp1 hp2 hs0 hs1 hwst
+      by_cases hst : (Search.scanFwdFast dfa.classes.classes c.trans input.haystack input.end k sid).stopped = true
+      · obtain ⟨hpos, hinvp, -, -, hnx⟩ := hs1 hst
+        obtain ⟨-, hwn⟩ := hwst hst
+        simp only [hst, Bool.not_true, Bool.false_eq_true, ↓reduceDIte] at hm
+        by_cases hunk : (Search.scanFwdFast dfa.classes.classes c.trans input.haystack input.end k sid).next.isUnknown = true
+        · simp only [hunk, ↓reduceIte, runOn_bind, runOn_lift] at hm
+          have hmidf := step_mid dfa hN input anch hanch _
+            (Search.scanFwdFast dfa.classes.classes c.trans input.haystack input.end k sid).prev
+            (Search.scanFwdFast dfa.classes.classes c.trans input.haystack input.end k sid).pos mat hpos
+            (hinvp.update (Search.scanFwdFast dfa.classes.classes c.trans input.haystack input.end k sid).pos)
+          generalize hr : (Search.step dfa (Search.scanFwdFast dfa.classes.classes c.trans input.haystack input.end k sid).prev
+            input.haystack[(Search.scanFwdFast dfa.classes.classes c.trans input.haystack input.end k sid).pos]!
+            (Search.scanFwdFast dfa.classes.classes c.trans input.haystack input.end k sid).pos).runOn
+              ((Cache.searchUpdate (Search.scanFwdFast dfa.classes.classes c.trans input.haystack input.end k sid).pos).run c).2 = r
+            at hmidf hm
+          obtain ⟨r1, c1⟩ := r
+          cases r1 with
+          | error e => cases hm
+          | ok j =>
+            exact (fwdAfter_spec dfa input anch pre earliest univ (Search.scanFwdFast dfa.classes.classes c.trans input.haystack input.end k sid).pos j mat c1 hpos hN hanch hno hearly huni
+              (fun k' h => IH k' (by omega)) (hmidf j rfl)).2 hFI m hm
+        · simp only [hunk, Bool.false_eq_true, ↓reduceIte] at hm
+          have hmid := mid_nd hN hanch hpos hinvp (hnx.resolve_left hunk) (hwn.resolve_left hunk)
+          exact (fwdAfter_spec dfa input anch pre earliest univ (Search.scanFwdFast dfa.classes.classes c.trans input.haystack input.end k sid).pos (Search.scanFwdFast dfa.classes.classes c.trans input.haystack input.end k sid).next mat c hpos hN hanch hno hearly huni
+            (fun k' h => IH k' (by omega)) hmid).2 hFI m hm
+      · have hst' : (Search.scanFwdFast dfa.classes.classes c.trans input.haystack input.end k sid).stopped = false := by
+          simpa using hst
+        simp only [hst', Bool.not_false, ↓reduceDIte] at hm
+        obtain ⟨-, -, hinvn⟩ := hs0 hst'
+        exact fwdFinish_post dfa hN input anch hanch c _ mat hinvn hv hno m hm
+  · simp only [hat, ↓reduceDIte] at hm
+    have hke : k = input.end := by omega
+    subst hke
+    exact fwdFinish_post dfa hN input anch hanch c sid mat hinv hv hno m hm
+
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.fwdLoop_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms fwdLoop_spec
+
+theorem fwd_spec (dfa : DFA) (input : Input) (anch : Bool) (pre : Option Util.Prefilter)
+    (earliest univ : Bool) (hN : FwdNfa dfa) (hanch : anch = dfa.nfa.isAlwaysStartAnchored)
+    (hno : input.anchored = .no) (hearly : earliest = input.earliest) (huni : univ = dfa.nfa.lookSetPrefixAny.isEmpty) :
+    ∀ k, FwdLoopOk dfa input anch pre earliest univ k := by
+  suffices h : ∀ n k, input.end + 1 - k = n → FwdLoopOk dfa input anch pre earliest univ k from fun k => h _ k rfl
+  intro n
+  induction n using Nat.strongRecOn with
+  | _ n ih =>
+    intro k hn
+    by_cases hk : k ≤ input.end
+    · exact fwdLoop_spec dfa input anch pre earliest univ k hN hanch hno hearly huni
+        (fun k' hk' => ih (input.end + 1 - k') (by omega) k' rfl)
+    · exact fun h => absurd h hk
+
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.fwd_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms fwd_spec
 
 end Leangrep.RegexAutomata.Hybrid

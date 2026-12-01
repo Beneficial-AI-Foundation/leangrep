@@ -27170,7 +27170,9 @@ index 3f1d6d2..274a274 100644
 - **Evidence**: `.lake/p20/P20.17/` (session 334): `Stmts-p4.lean` and `Stmts-p4.out` (the statements of this task and its siblings P20.17h to P20.17o, each task in its own sub-namespace, typechecked: exit 0, 21 `declaration uses 'sorry'` warnings and no other; `blocks4/mk.py` extracts them), `AdvH.lean` and `AdvH.out` (the adversarial inputs, run with `lake env lean`), `AdvH0.lean`, `AdvH1.lean` and `AdvH1.out` (a search for a counterexample to `trySearchFwd_spec` itself: below), `runfirst-p4.txt` (the run first), `loop5.txt` and `loop6.txt` (the suite with the counts), `counts-p4.txt` and `floors-p4.txt`, `after.txt` (the suite at the end), `tests-p4.lean` (the checks as added to `Tests/RegexSpec.lean`), `defs-p4.lean` (the definitions as appended to the module).
 - Done when: `fwdAfter_spec` compiles with the printed statement (up to `:= by`) and an axiom guard; the four commands pass. (If one session is not enough: split by the tag of `sid`, Phase 13 rule 7.)
 
-### P20.17n `[~]` A6: `fwdLoop` and the induction: `fwdLoop_spec`, `fwd_spec`
+### P20.17n `[x]` A6: `fwdLoop` and the induction: `fwdLoop_spec`, `fwd_spec`
+
+- Session 433: done (its pieces P20.17n1 to P20.17n5).
 
 - Resolve the counterexample to the printed loop contract in [Phase 20 review findings](#phase-20-review-findings-2026-11-30).
 - Session 426: Q-71 answered by A-56 (PR-58 option A): `FwdInv.dead` (the dead ID's record is the answer) and `FwdMid.exits` now carry what `FwdLoopOk` was missing at the dead ID on a quit byte, and `step_dead_post`, `step_match_some`, `step_start_none`, `step_start_jump`, `eoiFwd_dead` and `eoiFwd_spec_tagged` establish them, so this task probably splits; its new lemmas are printed by A56b (session 427); this task no longer waits.
@@ -27372,7 +27374,9 @@ index 3f1d6d2..274a274 100644
 - **Evidence**: `.lake/p20/A56b/` (session 427): `blocks.lean` (the statements as cut out of `.lake/p20/P20.17m/DfaA.lean` by `mkplan.py`), `blocks.diff` (each block of this file against `DfaA.lean`: empty but the list indentation), `Stmts.lean` and `Stmts.out` (every statement block of P20.17h to P20.17o, their new pieces and P20.18, cut out of this file and typechecked: exit 0, only `declaration uses 'sorry'` warnings, one per theorem), `Stmts-h.lean` and `Stmts-h.out` (the new pieces alone under exactly P20.17h's header), `counts.txt` (the nine checks' counts), `negctl-V1.txt` to `negctl-V9.txt` (the wrong variants of the checks, each of which fails), `runfirst.txt` (the run first), `edit_tests.py` (the checks as added to `Tests/RegexSpec.lean`), `verify-before.txt` and `verify-after.txt`.
 - Done when: `step_start_jump` compiles with the printed statement (up to `:= by`) and an axiom guard; the four commands pass.
 
-### P20.17n5 `[ ]` A6: `fwdLoop_spec` and `fwd_spec` with the repair (split from P20.17n, A-56)
+### P20.17n5 `[x]` A6: `fwdLoop_spec` and `fwd_spec` with the repair (split from P20.17n, A-56)
+
+- Session 433: done. `fwdLoop_spec` and `fwd_spec` in `LeangrepProofs/RegexAutomata/Hybrid/Search.lean` (helpers `cns_cur_ok`, `ghostId`, `ghostId_val`, `ghostId_ok`, `nextState_ghost`, `FwdInv.update`, `FwdInv.ghost`, `mid_nd`, `step_run`, `step_mid`, `fwdFinish_post`). The "carry `FwdInv` from `c` to `c'`" route of this task's "How" does not hold after a cache clear (the old `sid` is no row of `c'`; `Cache.Pres` says nothing of it): `nextState_ghost` finds a copy of the state under a new ID (from `cns_cur`) and the six step lemmas are applied to it on `c'`, unchanged (coordinator's answer to the worker's question, option R).
 
 - Session 431: `step_start_none` and `step_start_jump` take `hU` (A-57, PR-59): P20.17n5 gives it from `FwdMid.held`, `FwdMid.tags` and `held_ustart` (session 428, `Hybrid/Search.lean`).
 

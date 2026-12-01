@@ -22172,3 +22172,49 @@ lines, 733,071 passed, 0 failed, 25,968 skipped (the same), `regex-spec: 198 pas
 `step_start_jump` and its helpers; status unchanged), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17o1, then P20.17n5, then P20.17o2.
+
+## Session 433: 2026-12-01: P20.17n5: A6: `fwdLoop_spec` and `fwd_spec` with the repair (split from P20.17n, A-56)
+
+Started from `7157f1fcba8789cd97b1dbc72ebb3e5e96bf657d` (session 432, P20.17n4).
+
+**Theorems proved**, in `LeangrepProofs/RegexAutomata/Hybrid/Search.lean` (appended after `fwdAfter_spec`'s guard; nothing earlier changed), with their
+axiom guards (`propext`, `Classical.choice`, `Quot.sound`): `fwdLoop_spec`, `fwd_spec` (this closes P20.17n). **Helper lemmas**: `cns_cur_ok`, `ghostId`,
+`ghostId_val`, `ghostId_ok`, `nextState_ghost`, `FwdInv.update`, `FwdInv.ghost`, `mid_nd`, `step_run`, `step_mid`, `fwdFinish_post`.
+
+**The brief's route did not hold after a cache clear** (`.lake/p20/P20.17n5/gap.md`; the coordinator answered with option R). The task's "How" says to carry
+`FwdInv … sid k mat` from `c` to the cache `c'` the transition leaves and read `NextRes` there, "`Cache.Pres` keeps the states of the IDs `c` has". It does
+not: `Cache.Pres` is `Cache.Ok c'` and the search-progress flag, and `DFA.nextState_spec` / `Lazy.cacheNextState_spec` give `getCachedState c' j =
+succState … (getCachedState c sid) …` (the old cache for `sid`); `cacheNextState` can clear the cache (`Lazy.tryClearCache`: `c'` has at most 4 states) and
+re-adds the current state under a new ID (`cnsCur`), so the old `sid` is no row of `c'` and `FwdInv … c' sid` is false. The six step lemmas take `FwdInv` and
+`NextRes` on one cache. **What was done (option R, no statement changed):** `cns_cur_ok` (from `cns_cur`, P20.17g2d2) and `nextState_ghost` give, after a
+successful `nextState`, an ID `g` of `c'` with `IdOk`, a row past the sentinels and `getCachedState c' g = getCachedState c sid`; `ghostId_ok` strips the
+start tag of the copy (`ghostId`: the row's untagged ID, plus the match tag when the state is a match state), so `Cache.Held c' g` is not needed (`FwdInv.held`
+is vacuous for it; the step lemmas read only its state, `Cache.IdOk` ignores the start bit, and their conclusions are about `j`); `FwdInv.ghost` moves
+`FwdInv` to `(c', g)` (`rep`, `nostart`, `noprefix` read only the state, `dead` is vacuous for a row past the sentinels, `tags` from `FwdOp`); `mid_nd` builds
+`FwdMid dfa input anch c' j k mat` from `FwdInv … g`, `NextRes dfa c' (getCachedState c' g) b j` and `FwdWk c' j` with the six step lemmas unchanged
+(`FwdMid.exits` by `step_dead_post`, `step_match_some`, `step_start_none` and `step_start_jump`, their `hU` from `FwdWk.held`, `FwdWk.tags` and `held_ustart`;
+`rep` by `step_rep`; `nostart` and `noprefix` by `step_nostart_nq`); `step_mid` adds the dead `sid` (`nextState_dead`: no step lemma, `FwdInv.dead`,
+`nostart` and `noprefix` of `FwdInv` carry over) and peels `Search.step` (`step_run`); `FwdInv.update` is `FwdInv` after `Cache.searchUpdate`.
+
+**Proof of `fwdLoop_spec`.** The cache conjunct is `fwdLoop_out` from `FwdInv.wk` (session 428). The answer conjunct unfolds `Search.fwdLoop.eq_def`: `k < input.end`
+with a tagged `sid`: `searchUpdate`, `step_mid`, `fwdAfter_spec` with the same `IH`; an untagged `sid`: `scanFwdFast_eq`, `scanFwd_spec` (`hv`, `hno`), not stopped:
+`fwdFinish_post` at `scan.next` (`FwdInv` at `input.end`), stopped with the unknown next ID: `searchUpdate`, `step_mid` at `scan.prev`, `fwdAfter_spec` at `scan.pos`
+with `IH` weakened, stopped with a known next ID: `mid_nd` on the same cache (`g = scan.prev`, `FwdWk` of `scan.next` from `wk_scan`) and `fwdAfter_spec`; `k = input.end`:
+`fwdFinish_post`. `fwdFinish_post`: the dead ID by `eoiFwd_dead` and `FwdInv.dead`, any other ID by `eoiFwd_spec_tagged` (which asks no untagged ID, so
+`eoiFwd_spec` is not used). `fwd_spec` is `Nat.strongRecOn` on `input.end + 1 - k`; `k > input.end` is `FwdLoopOk`'s vacuous case. The lower bound
+`input.start ≤ k` was not needed (the step lemmas get `Rep`).
+
+**Port definitions changed:** none (no file under `Leangrep/`, `Tests/` or `scripts/` changed).
+**lean-regex citations:** none: the task names no lean-regex file (lean-regex has no lazy DFA).
+
+**Run first** (`.lake/p20/P20.17n5/runfirst.txt`): `regex-spec: 198 passed, 0 failed, 0 skipped`. **Counts, before and after** (`four-*.txt`, `four-counts.txt`;
+all four exits 0): `lake build` 475 jobs (475); `lake test` 76 summary lines, 733,071 passed, 0 failed, 25,968 skipped (the same), `regex-spec: 198 passed, 0 failed,
+0 skipped`; `difftest-selftest: 26 passed, 0 failed` (the same), `difftest: 2903 passed, 0 failed` (the same); `lint: ok`. `leangrep` sha256 before and after:
+`e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (unchanged); `leangrep_test`: `5f393f7c74d17e32d68acd46bd1cca6ab602e7e6787daa6d5619f15b3b14b435`.
+`primary-spec` docstring lines: 11 (unchanged). `verify-printed.py PLAN.md P20.17n LeangrepProofs/RegexAutomata/Hybrid/Search.lean`: ok (2 blocks, 0 bad). Evidence:
+`.lake/p20/P20.17n5/`.
+
+**Changed:** `LeangrepProofs/RegexAutomata/Hybrid/Search.lean`, `PLAN.md` (P20.17n5 and P20.17n `[x]`, the session lines), `PORT_MAP.md` (the `hybrid/search.rs`
+note names `fwdLoop_spec` and `fwd_spec`; status unchanged), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17o1 (`start_dead_post`, `entry_jump_rep`), then P20.17o2.
