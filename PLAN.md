@@ -28352,6 +28352,7 @@ index 3f1d6d2..274a274 100644
   5. Write PROGRESS.md's entry: the seventeen theorems with their modules, the hypotheses that stay
      tested, and `regex-spec`'s counts.
 - Done when: the five steps are done, and the four commands pass.
+- Session 452: the review's four oracle findings repaired (`Tests/RegexSpec.lean`: `halfOk` and the two `matcherTests` folds through `minStart`; `final_flag` through `flagOk` on every representative of the byte's class, with competing patterns (`loopCompeting`); `nextState_dead` through `sameCache` of every field of the cache; each name with its floor and `reportAll`; `regex-spec` 203 to 207 checks, the four `regex-spec/oracle/*` unit checks, each with its negative control).
 
 ## Needs planning (a later tier, A-43): briefs, not tasks
 

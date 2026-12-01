@@ -202,13 +202,18 @@ def specMatches (lm : LookMatcher) (hirs : Array Hir) (input : Input) : Array (N
         if e ≤ input.end then out := out.push (pid, s, e)
   return out
 
+/-- The smallest of the starts, none for no start at all (session 452, the review's finding: the fold of `halfOk` and of the two
+folds of `matcherTests` began at the sentinel `1000000000`, so a match that starts above it was refused). -/
+def minStart (starts : Array Nat) : Option Nat :=
+  starts.foldl (fun m s => some (match m with | none => s | some m => Nat.min m s)) none
+
 /-- `HalfSpec` in decidable form: none when there is no match, else the end of a match that starts
 where the leftmost ones start. -/
 def halfOk (ms : Array (Nat × Nat × Nat)) (hm : Option HalfMatch) : Bool :=
-  let s0 := ms.foldl (fun m (_, s, _) => Nat.min m s) 1000000000
+  let s0 := minStart (ms.map (·.2.1))
   match hm with
   | none => ms.isEmpty
-  | some hm => ms.any fun (pid, s, e) => pid == hm.pattern.asUsize && s == s0 && e == hm.offset
+  | some hm => ms.any fun (pid, s, e) => pid == hm.pattern.asUsize && some s == s0 && e == hm.offset
 
 /-- A small LCG: the next state and a value below `n`. -/
 def rnd (st : Nat) (n : Nat) : Nat × Nat :=
@@ -327,8 +332,24 @@ structure Tally where
 def Tally.add (t : Tally) (ok : Bool) (what : String) : Tally :=
   { n := t.n + 1, bad := if ok then t.bad else t.bad + 1, first := if ok || t.first != "" then t.first else what }
 
+/-- The tally passes: it ran at least `floor` checks, none wrong. A floor of 0 never passes (session 452, the review's finding:
+a check with no floor, or an empty tally, used to be accepted). -/
+def Tally.passes (t : Tally) (floor : Nat) : Bool := decide (0 < floor) && t.n ≥ floor && t.bad == 0
+
 def report (name : String) (t : Tally) (floor : Nat) : TestM Unit :=
-  check s!"regex-spec/{name}" (t.n ≥ floor && t.bad == 0) s!"{t.n} checks (floor {floor}), {t.bad} wrong; first: {t.first}"
+  check s!"regex-spec/{name}" (t.passes floor) s!"{t.n} checks (floor {floor}), {t.bad} wrong; first: {t.first}"
+
+/-- The outcome of every check of a group, each name with its floor (`reportAll`); a check with no tally fails by name. -/
+def reportOutcomes (checks : Array (String × Nat)) (ts : Array Tally) : Array (String × Bool × String) :=
+  checks.zipIdx.map fun ((name, floor), i) =>
+    match ts[i]? with
+    | some t => (name, t.passes floor, s!"{t.n} checks (floor {floor}), {t.bad} wrong; first: {t.first}")
+    | none => (name, false, "no tally for this check")
+
+/-- Report a group of checks: each name is reported with its own floor, and a name with no tally fails (it was never exercised). -/
+def reportAll (checks : Array (String × Nat)) (ts : Array Tally) : TestM Unit := do
+  for (name, ok, msg) in reportOutcomes checks ts do
+    check s!"regex-spec/{name}" ok msg
 
 /-- P20.15: `searchHalfNofail`, now the PikeVM's half search, gives what it gave as the whole search's
 end and pattern, on every leftmost-first test, with and without `earliest`. -/
@@ -632,13 +653,13 @@ def matcherTests : TestM Unit := do
     let mut cache := Matcher.newCache m
     for pos in [0:hay.size + 1] do
       let ms := windowMs pos
-      let s0 := ms.foldl (fun a (s, _) => Nat.min a s) 1000000000
+      let s0 := minStart (ms.map (·.1))
       let (cache', r) := Matcher.findCandidateLineWindow m hay pos cache
       cache := cache'
       if m.config.lineTerminator.isSome || m.nonMatchingBytes.contains 10 then
         let ok := match r with
           | .ok none => ms.isEmpty
-          | .ok (some (.confirmed i)) => ms.any fun (s, e) => s == s0 && e == i
+          | .ok (some (.confirmed i)) => ms.any fun (s, e) => some s == s0 && e == i
           | .ok (some (.candidate i)) => candidateOk hay pos i ms
           | .error _ => false
         candidate := candidate.add ok s!"{repr pat} pos={pos}"
@@ -649,10 +670,10 @@ def matcherTests : TestM Unit := do
       let (cache', r) := Matcher.shortestMatchAt m hay pos cache
       cache := cache'
       let ms0 := all0.filter fun (s, _) => pos ≤ s
-      let s00 := ms0.foldl (fun a (s, _) => Nat.min a s) 1000000000
+      let s00 := minStart (ms0.map (·.1))
       let ok := match r with
         | .ok none => ms0.isEmpty
-        | .ok (some i) => ms0.any fun (s, e) => s == s00 && e == i
+        | .ok (some i) => ms0.any fun (s, e) => some s == s00 && e == i
         | .error _ => false
       shortest := shortest.add ok s!"{repr pat} pos={pos}"
       let (cache', _) := Matcher.findAt m hay pos cache
@@ -876,13 +897,15 @@ def fragTally (t : Tally) (lm : LookMatcher) (hay : ByteArray) (m : BuilderM Tho
       t := t.add (sameSet (fragEnds lm hay hs s f) (want hs s)) s!"{what} hs={hs} s={s}"
   return t
 
-def fragNames : Array String := #["cFail_compiled", "cByteClass_hir", "cLiteral_hir", "cAltIter_hir",
-  "cCap_hir", "cZeroOrOne_hir", "cExactly_hir", "cBounded_hir", "cAtLeast_zero_hir", "cAtLeast_succ_hir",
-  "cRepetition_hir", "unanchoredPrefix_compiled", "cUnicodeClass_hir", "LiteralTrie.compile_hir",
-  "cAltSlice_hir", "c_hir"]
-
-/-- The floors of `fragNames`, 95% of the counts (PLAN.md P20.13b to P20.13o, "Run first"). -/
-def fragFloors : Array Nat := #[55900, 18200, 57700, 43900, 138000, 14100, 4390, 22800, 11100, 14000, 48000, 64600, 63700, 1210, 43900, 390000]
+/-- The names of the fragment checks with their floors, 95% of the counts (PLAN.md P20.13b to P20.13o, "Run first"); each check's
+name stands with its floor, so that no name is without one (session 452, the review's finding). -/
+def fragChecks : Array (String × Nat) := #[
+  ("cFail_compiled", 55900), ("cByteClass_hir", 18200), ("cLiteral_hir", 57700), ("cAltIter_hir", 43900),
+  ("cCap_hir", 138000), ("cZeroOrOne_hir", 14100), ("cExactly_hir", 4390), ("cBounded_hir", 22800),
+  ("cAtLeast_zero_hir", 11100), ("cAtLeast_succ_hir", 14000), ("cRepetition_hir", 48000),
+  ("unanchoredPrefix_compiled", 64600), ("cUnicodeClass_hir", 63700), ("LiteralTrie.compile_hir", 1210),
+  ("cAltSlice_hir", 43900), ("c_hir", 390000)]
+def fragNames : Array String := fragChecks.map (·.1)
 
 /-- Run the compiler functions of every kind that applies to the node `h` against `h`. -/
 def fragNode (ts : Array Tally) (lm : LookMatcher) (hay : ByteArray) (comp : Compiler) (h : Hir)
@@ -1056,9 +1079,11 @@ def u8Class (ts : Array Tally) (cls : Hir.ClassUnicode) (what : String) : Array 
   | none => ts := ts.modify 4 (·.add false what)
   return ts
 
-def u8Names : Array String := #["Utf8Compiler.new_spec", "Utf8Compiler.compile_ok",
-  "Utf8Compiler.compileFrom_spec", "Utf8Compiler.add_spec", "Utf8Compiler.finish_compiled"]
-def u8Floors : Array Nat := #[63, 630, 630, 630, 63]
+/-- Each check's name with its floor, so that no name is without one (session 452, the review's finding). -/
+def u8Checks : Array (String × Nat) := #[
+  ("Utf8Compiler.new_spec", 63), ("Utf8Compiler.compile_ok", 630), ("Utf8Compiler.compileFrom_spec", 630),
+  ("Utf8Compiler.add_spec", 630), ("Utf8Compiler.finish_compiled", 63)]
+def u8Names : Array String := u8Checks.map (·.1)
 
 /-! The literal trie (P20.13m) -/
 
@@ -1194,13 +1219,16 @@ def closedB (sts : Array Builder.State) : Bool :=
 def bMatches (sts : Array Builder.State) (r : Array (StateID × Nat)) (pid : Nat) : List Nat :=
   (r.filter fun (q, _) => sts[q.asUsize]? == some (Builder.State.match (PatternID.newUnchecked pid))).map (·.2) |>.toList.eraseDups
 
-def buildNames : Array String := #["compile_eq", "compileStarts_spec/closed", "compileStarts_spec/anchored",
-  "compileStarts_spec/unanchored", "compileStarts_spec/patterns", "compileStarts_spec/starts",
-  "Builder.build_shape", "Builder.build_spec/wf", "Builder.build_spec/anchored",
-  "Builder.build_spec/unanchored", "Builder.build_spec/patterns", "Compiler.compilePattern_accepting",
-  "Compiler.cAltIter_accepting", "compileStarts_size", "compileStarts_patterns", "Compiler.cCap_pre",
-  "Compiler.c_goto", "Compiler.compileStarts_utf8"]
-def buildFloors : Array Nat := #[4730, 4730, 64500, 64500, 64500, 54000, 4730, 4730, 64500, 64500, 64500, 70200, 69300, 4730, 4730, 5600, 50046, 9400]
+/-- Each check's name with its floor, so that no name is without one (session 452, the review's finding). -/
+def buildFloored : Array (String × Nat) := #[
+  ("compile_eq", 4730), ("compileStarts_spec/closed", 4730), ("compileStarts_spec/anchored", 64500),
+  ("compileStarts_spec/unanchored", 64500), ("compileStarts_spec/patterns", 64500),
+  ("compileStarts_spec/starts", 54000), ("Builder.build_shape", 4730), ("Builder.build_spec/wf", 4730),
+  ("Builder.build_spec/anchored", 64500), ("Builder.build_spec/unanchored", 64500),
+  ("Builder.build_spec/patterns", 64500), ("Compiler.compilePattern_accepting", 70200),
+  ("Compiler.cAltIter_accepting", 69300), ("compileStarts_size", 4730), ("compileStarts_patterns", 4730),
+  ("Compiler.cCap_pre", 5600), ("Compiler.c_goto", 50046), ("Compiler.compileStarts_utf8", 9400)]
+def buildNames : Array String := buildFloored.map (·.1)
 
 /-- `Builder.GotoEnds` in decidable form. -/
 def gotoEndsB (sts : Array Builder.State) : Bool :=
@@ -1430,10 +1458,10 @@ def fragTests (tests : Array RegexTest) : TestM Unit := do
             trieT := trieAdds trieT lits key
         | _ => pure ()
     bt := buildChecks bt comp lm hay hirs s!"{t.fullName} {repr t.regexes}"
-  for i in [0:fragNames.size] do report fragNames[i]! (ts[i]?.getD {}) (fragFloors[i]?.getD 0)
-  for i in [0:u8Names.size] do report u8Names[i]! (u8[i]?.getD {}) (u8Floors[i]?.getD 0)
+  reportAll fragChecks ts
+  reportAll u8Checks u8
   report "LiteralTrie.add_spec" trieT 194
-  for i in [0:buildNames.size] do report buildNames[i]! (bt[i]?.getD {}) (buildFloors[i]?.getD 0)
+  reportAll buildFloored bt
 
 end builderChecks
 
@@ -1677,13 +1705,17 @@ def cacheFp (c : PikeVM.Cache) :=
   (membersB c.curr.set, membersB c.next.set, c.stack.toList, c.curr.slotTable.table.toList,
     c.next.slotTable.table.toList)
 
-def pikeNames : Array String := #["PikeVM.LoopInv", "PikeVM.startClosure_spec", "PikeVM.round_spec",
-  "PikeVM.nexts_spec", "PikeVM.searchLoop_spec", "PikeVM.next_spec", "PikeVM.epsilonClosure_spec",
-  "PikeVM.searchLoop_wf", "PikeVM.searchImp_inv", "PikeVM.searchImp_half", "PikeVM.searchSlots_eq",
-  "PikeVM.searchHalf_eq", "PikeVM.isMatch_eq", "NFA.Path.pos_le", "NFA.Path.trans", "NFA.EpsReach.toPath",
-  "NFA.Path.eps", "NFA.Path.last_byte", "NFA.Path.split_at", "SparseSet.clear_wf", "SparseSet.resize_wf",
-  "PikeVM.createCache_wf", "PikeVM.Cache.setupSearch_wf"]
-def pikeFloors : Array Nat := #[12200, 22100, 17500, 22100, 11300, 284000, 1230000, 6410, 77000, 22700, 77000, 22700, 22700, 121000, 121000, 121000, 121000, 121000, 121000, 12800, 9620, 3200, 3200]
+/-- Each check's name with its floor, so that no name is without one (session 452, the review's finding). -/
+def pikeChecks : Array (String × Nat) := #[
+  ("PikeVM.LoopInv", 12200), ("PikeVM.startClosure_spec", 22100), ("PikeVM.round_spec", 17500),
+  ("PikeVM.nexts_spec", 22100), ("PikeVM.searchLoop_spec", 11300), ("PikeVM.next_spec", 284000),
+  ("PikeVM.epsilonClosure_spec", 1230000), ("PikeVM.searchLoop_wf", 6410), ("PikeVM.searchImp_inv", 77000),
+  ("PikeVM.searchImp_half", 22700), ("PikeVM.searchSlots_eq", 77000), ("PikeVM.searchHalf_eq", 22700),
+  ("PikeVM.isMatch_eq", 22700), ("NFA.Path.pos_le", 121000), ("NFA.Path.trans", 121000),
+  ("NFA.EpsReach.toPath", 121000), ("NFA.Path.eps", 121000), ("NFA.Path.last_byte", 121000),
+  ("NFA.Path.split_at", 121000), ("SparseSet.clear_wf", 12800), ("SparseSet.resize_wf", 9620),
+  ("PikeVM.createCache_wf", 3200), ("PikeVM.Cache.setupSearch_wf", 3200)]
+def pikeNames : Array String := pikeChecks.map (·.1)
 
 /-- The checks of P20.15's statements (a to g): the PikeVM's loop traced with its own `epsilonClosure` and
 `nexts`, the closure from seeded `next` sets, the loop from junk sets, the cache, and the path lemmas. -/
@@ -1805,7 +1837,7 @@ def pikeInvTests (tests : Array RegexTest) : TestM Unit := do
               tl := tl.modify 12 (·.add (m.1 == r2.1.1.isSome && cacheFp m.2 == cacheFp r2.2) s!"{what0}")
             -- the trace
             tl := pikeTrace vm inp' tl s!"{what0} hs={inp.haystackStart}"
-  for i in [0:pikeNames.size] do report pikeNames[i]! (tl[i]?.getD {}) (pikeFloors[i]?.getD 0)
+  reportAll pikeChecks tl
 
 end pikeInvDrv
 
@@ -2560,22 +2592,30 @@ def addStepRes (tl : Array Tally) (res : Array (Nat × Bool)) (what : String) : 
 /-- One transition in this many of the traced searches runs the checks of P20.17c16 to P20.17c22 (the time of the suite). -/
 def stepSample : Nat := 2
 
-/-- Names and floors of the checks of this section. -/
-def dfaNames : Array String := #["Determinize.Rep", "Determinize.next_rep", "Determinize.epsilonClosure_spec",
-  "Determinize.epsReachL_iff", "Determinize.addNfaStates_spec", "StateBuilderMatches.intoNfa_closed",
-  "Determinize.look_step", "Determinize.next_flags", "compile_lookSummary", "compile_prefixShape", "compile_size",
-  "StateBuilderEmpty.new_intoMatches_wf", "StateBuilderMatches.setIsFromWord_wf",
-  "StateBuilderMatches.setIsHalfCrlf_wf", "StateBuilderMatches.setLookHave_wf",
-  "StateBuilderMatches.addMatchPatternId_wf", "StateBuilderNFA.setLookNeed_closed",
-  "StateBuilderNFA.setLookHave_closed", "hand-built NFAs", "Determinize.epsilonClosure_congr",
-  "Determinize.insertFold_congr", "Determinize.closureFold_congr", "Determinize.headOf_spec", "Determinize.next_head",
-  "Determinize.nextLoop_spec", "Determinize.nextTail_state", "Determinize.nextTail_blocks", "Determinize.next_look",
-  "Determinize.closureFold_blocks", "Determinize.recomp_blocks", "Determinize.blocks_tag", "Determinize.epsilonClosure_last",
-  "Determinize.nextTail_last", "Determinize.recomp_last", "Determinize.prefix_closure", "Determinize.prefix_avoid",
-  "Determinize.path_not_prefix", "Determinize.epsReachL_sound", "Determinize.behindLook_sound", "Determinize.epsStep_agree",
-  "Determinize.stepTargets_iff", "Determinize.next_stage1", "Determinize.next_th_same", "Determinize.next_th_grow",
-  "Determinize.next_prefix", "Determinize.rsAfter_spec", "Determinize.next_covers", "Determinize.next_record"]
-def dfaFloors : Array Nat := #[41900, 32300, 408000, 136000, 136000, 45400, 281000, 32300, 5670, 5670, 5670, 5670, 45400, 45400, 45400, 136000, 45400, 45400, 68, 204379, 56791, 170373, 64603, 64603, 337200, 132753, 66376, 31429, 51111, 64603, 98678, 28178, 86440, 33048, 66365, 289126, 49105, 68118, 41057, 7777, 13341, 13341, 12771, 570, 13341, 13341, 13341, 13341]
+/-- Names and floors of the checks of this section.
+Each check's name with its floor, so that no name is without one (session 452, the review's finding). -/
+def dfaChecks : Array (String × Nat) := #[
+  ("Determinize.Rep", 41900), ("Determinize.next_rep", 32300), ("Determinize.epsilonClosure_spec", 408000),
+  ("Determinize.epsReachL_iff", 136000), ("Determinize.addNfaStates_spec", 136000),
+  ("StateBuilderMatches.intoNfa_closed", 45400), ("Determinize.look_step", 281000),
+  ("Determinize.next_flags", 32300), ("compile_lookSummary", 5670), ("compile_prefixShape", 5670),
+  ("compile_size", 5670), ("StateBuilderEmpty.new_intoMatches_wf", 5670),
+  ("StateBuilderMatches.setIsFromWord_wf", 45400), ("StateBuilderMatches.setIsHalfCrlf_wf", 45400),
+  ("StateBuilderMatches.setLookHave_wf", 45400), ("StateBuilderMatches.addMatchPatternId_wf", 136000),
+  ("StateBuilderNFA.setLookNeed_closed", 45400), ("StateBuilderNFA.setLookHave_closed", 45400),
+  ("hand-built NFAs", 68), ("Determinize.epsilonClosure_congr", 204379), ("Determinize.insertFold_congr", 56791),
+  ("Determinize.closureFold_congr", 170373), ("Determinize.headOf_spec", 64603), ("Determinize.next_head", 64603),
+  ("Determinize.nextLoop_spec", 337200), ("Determinize.nextTail_state", 132753),
+  ("Determinize.nextTail_blocks", 66376), ("Determinize.next_look", 31429),
+  ("Determinize.closureFold_blocks", 51111), ("Determinize.recomp_blocks", 64603), ("Determinize.blocks_tag", 98678),
+  ("Determinize.epsilonClosure_last", 28178), ("Determinize.nextTail_last", 86440),
+  ("Determinize.recomp_last", 33048), ("Determinize.prefix_closure", 66365), ("Determinize.prefix_avoid", 289126),
+  ("Determinize.path_not_prefix", 49105), ("Determinize.epsReachL_sound", 68118),
+  ("Determinize.behindLook_sound", 41057), ("Determinize.epsStep_agree", 7777),
+  ("Determinize.stepTargets_iff", 13341), ("Determinize.next_stage1", 13341), ("Determinize.next_th_same", 12771),
+  ("Determinize.next_th_grow", 570), ("Determinize.next_prefix", 13341), ("Determinize.rsAfter_spec", 13341),
+  ("Determinize.next_covers", 13341), ("Determinize.next_record", 13341)]
+def dfaNames : Array String := dfaChecks.map (·.1)
 
 /-- The forward lazy DFA run by hand (no prefilter, one transition at a time with the real `nextState`), a
 `Rep` check at every position, and the transition checked against `Determinize.next` run directly. -/
@@ -2806,7 +2846,7 @@ def dfaTests (tests : Array RegexTest) : TestM Unit := do
   tl := lookStepChecks #["(?-u:\\b)g|(?-u:\\B)h|(?-u:\\b{start})i|(?-u:\\b{end})j|(?-u:\\b{start-half})k|(?-u:\\b{end-half})l|(?m:^)m|(?m:$)n|(?mR:^)o|(?mR:$)p|^q|$r|\\Az|\\zy"] false 10 tl
   tl := lookStepChecks #["(?-u:\\b)g|(?-u:\\B)h|(?-u:\\b{start})i|(?-u:\\b{end})j|(?-u:\\b{start-half})k|(?-u:\\b{end-half})l|(?m:^)m|(?m:$)n|(?mR:^)o|(?mR:$)p|^q|$r|\\Az|\\zy"] false 13 tl
   tl := handChecks tl
-  for i in [0:dfaNames.size] do report dfaNames[i]! (tl[i]?.getD {}) (dfaFloors[i]?.getD 0)
+  reportAll dfaChecks tl
 
 end dfaDrv
 
@@ -2963,16 +3003,19 @@ def presOkB (dfa : Hybrid.DFA) (c c' : Hybrid.Cache) : String :=
   else if c'.progress.isSome != c.progress.isSome then "progress"
   else ""
 
-/-- Names of the checks of this section, in the order of the tallies. -/
-def cacheNames : Array String := #["compile_prefixLooks", "compile_byteSummary",
-  "Determinize.setLookbehindFromStart_wf", "Determinize.startBuilder_spec", "Determinize.start_look",
-  "Determinize.startBuilder_rep", "Determinize.startBuilder_universal",
-  "Determinize.next_scratch", "Determinize.next_eoi", "Determinize.next_ok", "Determinize.next_class",
-  "Determinize.rep_equiv", "byteClassesFromNfa_refines", "byteClassesFromNfa_quit", "buildFromNfa_quit",
-  "buildFromNfa_wf", "Cache.new_ok", "Lazy.tryClearCache_spec", "Lazy.addBuilderState_spec",
-  "Lazy.cacheNextState_spec", "DFA.nextState_spec", "DFA.nextEoiState_spec", "DFA.startState_spec",
-  "Cache.search_ok", "Cache.Ok"]
-def cacheFloors : Array Nat := #[5690, 5690, 675000, 337000, 52300, 26100, 156000, 38600, 38600, 38600, 91700, 89500, 5690, 5690, 5690, 5690, 14000, 34700, 34700, 16300, 29000, 13900, 28100, 14000, 42100]
+/-- Names of the checks of this section, in the order of the tallies.
+Each check's name with its floor, so that no name is without one (session 452, the review's finding). -/
+def cacheChecks : Array (String × Nat) := #[
+  ("compile_prefixLooks", 5690), ("compile_byteSummary", 5690), ("Determinize.setLookbehindFromStart_wf", 675000),
+  ("Determinize.startBuilder_spec", 337000), ("Determinize.start_look", 52300),
+  ("Determinize.startBuilder_rep", 26100), ("Determinize.startBuilder_universal", 156000),
+  ("Determinize.next_scratch", 38600), ("Determinize.next_eoi", 38600), ("Determinize.next_ok", 38600),
+  ("Determinize.next_class", 91700), ("Determinize.rep_equiv", 89500), ("byteClassesFromNfa_refines", 5690),
+  ("byteClassesFromNfa_quit", 5690), ("buildFromNfa_quit", 5690), ("buildFromNfa_wf", 5690), ("Cache.new_ok", 14000),
+  ("Lazy.tryClearCache_spec", 34700), ("Lazy.addBuilderState_spec", 34700), ("Lazy.cacheNextState_spec", 16300),
+  ("DFA.nextState_spec", 29000), ("DFA.nextEoiState_spec", 13900), ("DFA.startState_spec", 28100),
+  ("Cache.search_ok", 14000), ("Cache.Ok", 42100)]
+def cacheNames : Array String := cacheChecks.map (·.1)
 
 /-- `DFA.Wf` in decidable form. -/
 def dfaWfB (dfa : Hybrid.DFA) : Bool :=
@@ -3346,8 +3389,7 @@ def cacheTests (tests : Array RegexTest) : TestM Unit := do
     tl := dfaStaticChecks dfa tl nm
     for hay in ["", "a", "aa", "ab", "ba", "a a", "\na", "aab", "ba\n"] do
       tl := runCacheOne dfa hay tl s!"hand {nm} {repr hay}"
-  for i in [0:cacheNames.size] do
-    report cacheNames[i]! (tl[i]?.getD {}) (cacheFloors[i]?.getD 0)
+  reportAll cacheChecks tl
 
 end dfaCacheDrv
 
@@ -3392,14 +3434,17 @@ def skipsOkB (pre : Util.Prefilter) (input : Input) (starts : List Nat) : Bool �
 /-- The floor of `hapre`: 95% of its count, rounded down (session 396). -/
 def hapreFloor : Nat := 89
 
-def loopNames : Array String := #["rep_post_dead", "rep_post_some", "nextState_dead", "trans_res", "step_rep",
-  "step_nostart", "compile_matchPids", "scanFwd_spec", "prefilter_find_le", "ustart_fresh", "jump_none",
-  "jump_rep", "final_flag", "eoiFwd_spec", "fwdAfter_spec", "fwdLoop_spec", "fwd_spec", "fwdOut_new",
-  "findFwdImp_spec", "trySearchFwd_inv", "ustart_prefix", "fwdLoop_spec/dead", "FwdInv.dead/review",
-  "step_dead_post", "step_match_some", "step_start_none", "step_start_jump", "jump_rep_univ", "entry_jump_rep",
-  "start_dead_post", "eoiFwd_dead", "eoiFwd_spec_tagged"]
-def loopFloors : Array Nat := #[2009, 2868, 1495, 3198, 4275, 4275, 1501, 2177, 193, 287, 169, 104, 5684, 1281, 5323, 6807, 2990, 1501, 4503, 4503, 2240, 1255, 2,
-  2281, 953, 166, 67, 298, 234, 277, 8637, 802]
+/-- Each check's name with its floor, so that no name is without one (session 452, the review's finding). -/
+def loopChecks : Array (String × Nat) := #[
+  ("rep_post_dead", 2009), ("rep_post_some", 2868), ("nextState_dead", 1495), ("trans_res", 3198),
+  ("step_rep", 4275), ("step_nostart", 4275), ("compile_matchPids", 1501), ("scanFwd_spec", 2177),
+  ("prefilter_find_le", 193), ("ustart_fresh", 287), ("jump_none", 169), ("jump_rep", 104), ("final_flag", 5684),
+  ("eoiFwd_spec", 1281), ("fwdAfter_spec", 5323), ("fwdLoop_spec", 6807), ("fwd_spec", 2990), ("fwdOut_new", 1501),
+  ("findFwdImp_spec", 4503), ("trySearchFwd_inv", 4503), ("ustart_prefix", 2240), ("fwdLoop_spec/dead", 1255),
+  ("FwdInv.dead/review", 2), ("step_dead_post", 2281), ("step_match_some", 953), ("step_start_none", 166),
+  ("step_start_jump", 67), ("jump_rep_univ", 298), ("entry_jump_rep", 234), ("start_dead_post", 277),
+  ("eoiFwd_dead", 8637), ("eoiFwd_spec_tagged", 802)]
+def loopNames : Array String := loopChecks.map (·.1)
 /-- A-56 (PR-58): the checks 23 to 31 are the lemmas of P20.17n1 to P20.17n4, P20.17o1 and the end of the span; each also counts
 its points of the case PR-58 is about (`quit`: the byte at `k + 1` is a quit byte; `start`: the byte at `input.start` is; `end`: the
 byte after the span is; `univ`: `jump_rep_univ` where `jump_rep`'s `hq` is false), in the tally `loopNames.size + (i - 23)`, with the
@@ -3515,12 +3560,40 @@ def jumpConcl (dfa : Hybrid.DFA) (g : PGhost) (pre : Util.Prefilter) (p0 lo : Na
       addQ tl slot (if qOfSpan then !asciiAtB nfa hay input.haystackStart span.start else qcond)
     else tl
 
-/-- The caches `a` and `b` are the same cache (the fields that can be compared; `statesToId` by its size). -/
+/-- `final_flag`'s whole assertion on a successor state `T` (session 452, the review's finding: the check of the byte's class
+asked the match bit only): `T` is a match state exactly when the first thread that is a match state exists, and then its first
+pattern is that state's pattern. -/
+def flagOk (nfa : NFA) (first? : Option (StateID × Nat)) (T : DSt) : Bool :=
+  T.isMatch == first?.isSome && (match first? with
+    | some t => match nfa.state t.1 with
+      | .match pid => (T.matchPattern 0).asUsize == pid.asUsize
+      | _ => false
+    | none => true)
+
+/-- The sparse sets `a` and `b` hold the same data. -/
+def sameSparse (a b : Util.SparseSet) : Bool :=
+  a.len == b.len && a.dense.map (·.asUsize) == b.dense.map (·.asUsize) &&
+    a.sparse.map (·.asUsize) == b.sparse.map (·.asUsize)
+
+/-- The caches `a` and `b` are the same cache: every field of `Hybrid.Cache` (session 452, the review's finding: `nextState_dead`
+promises the whole cache back, and the check compared the table and the number of states). The map `statesToId` is compared by
+its size and by the ID of every key of `a`. -/
 def sameCache (a b : Hybrid.Cache) : Bool :=
   a.trans == b.trans && a.starts == b.starts && (a.states.map (·.bytes.data)) == (b.states.map (·.bytes.data)) &&
-    a.statesToId.size == b.statesToId.size && a.memoryUsageState == b.memoryUsageState && a.clearCount == b.clearCount &&
-    a.bytesSearched == b.bytesSearched && a.progress.isSome == b.progress.isSome && a.stackCapacity == b.stackCapacity &&
-    a.misses == b.misses
+    a.statesToId.size == b.statesToId.size && a.statesToId.toList.all (fun (k, v) => b.statesToId[k]? == some v) &&
+    sameSparse a.sparses.set1 b.sparses.set1 && sameSparse a.sparses.set2 b.sparses.set2 &&
+    (match a.stateSaver, b.stateSaver with
+      | .none, .none => true
+      | .toSave i x, .toSave j y => i == j && x.bytes.data == y.bytes.data
+      | .saved i, .saved j => i == j
+      | _, _ => false) &&
+    a.memoryUsageState == b.memoryUsageState && a.clearCount == b.clearCount &&
+    a.bytesSearched == b.bytesSearched &&
+    (match a.progress, b.progress with
+      | none, none => true
+      | some p, some q => p.start == q.start && p.pos == q.pos
+      | _, _ => false) &&
+    a.stackCapacity == b.stackCapacity && a.misses == b.misses
 
 /-- The loop's statements on one search, run by hand a transition at a time (as `dfaRepTrace`), with the real
 `fwdLoop`, `fwdAfter`, `eoiFwd`, `scanFwd`, `findFwdImp` and `trySearchFwd` run at every other position from the
@@ -3584,8 +3657,7 @@ def loopTrace (dfa : Hybrid.DFA) (ms : Array (Nat × Nat × Nat)) (input : Input
   let mut k := input.start
   let mut fin := false
   let (rd, cd) := (dfa.nextState dfa.deadId (hay[input.start]?.getD 0)).runOn cache
-  tl := tl.modify 2 (·.add ((match rd with | .ok j => j == dfa.deadId | .error _ => false) &&
-    cd.trans == cache.trans && cd.states.size == cache.states.size) what)
+  tl := tl.modify 2 (·.add ((match rd with | .ok j => j == dfa.deadId | .error _ => false) && sameCache cd cache) what)
   if let some p := pre then
     if skOk && uStartB dfa (stOf dfa cache sid) then
       tl := jumpChecks dfa g ms p input.start input.start (stOf dfa cache sid) tl s!"{what} first"
@@ -3613,13 +3685,9 @@ def loopTrace (dfa : Hybrid.DFA) (ms : Array (Nat × Nat × Nat)) (input : Input
     if !quitHere && repE == "" then
       let first? := (thOf g S k).find? fun t => isMatchSt nfa t.1
       let T := succStateT nfa kind S (unitAtT hay k)
-      let okF := T.isMatch == first?.isSome && (match first? with
-        | some t => match nfa.state t.1 with
-          | .match pid => (T.matchPattern 0).asUsize == pid.asUsize
-          | _ => true
-        | none => true)
+      let okF := flagOk nfa first? T
       let mates := if k < hay.size then (classMates dfa hay[k]!).filter (fun b' => byteEquivB nfa b' hay[k]!) else []
-      let okM := mates.all fun b' => (succStateT nfa kind S (.u8 b')).isMatch == first?.isSome
+      let okM := mates.all fun b' => flagOk nfa first? (succStateT nfa kind S (.u8 b'))
       tl := tl.modify 12 (·.add (okF && okM) s!"{what} k={k}")
     -- fwdLoop_spec (and fwd_spec at the start): the real loop from here
     if heavy then
@@ -3738,23 +3806,44 @@ def bytePre (bs : List UInt8) : Util.Prefilter :=
       if bs.contains i.toUInt8 then (1 : UInt8) else 0).toArray), isFast := true, maxNeedleLen := 1 }
 
 /-- The lazy DFA of `pat` under `cfg` (no UTF-8 mode) and its HIR, for the spec's matches. -/
-def loopBuild (pat : String) (cfg : Hybrid.Config) : Option (Hybrid.DFA × Array Hir) := Id.run do
+def loopBuildMany (pats : Array String) (cfg : Hybrid.Config) : Option (Hybrid.DFA × Array Hir) := Id.run do
   let .ok dfa := ((Hybrid.Builder.new.configure cfg).syntax { utf8 := false }
-      |>.thompson' { utf8 := some false }).buildMany #[pat] | return none
+      |>.thompson' { utf8 := some false }).buildMany pats | return none
   let b := Meta.Regex.builder |>.configure { matchKind := .leftmostFirst, utf8Empty := false, hybrid := true }
     |>.syntax { utf8 := false }
-  let hirsE : Except String (Array Hir) := #[pat].mapM fun p => do
+  let hirsE : Except String (Array Hir) := pats.mapM fun p => do
     let ast ← (RegexSyntax.Ast.parse b.ast p).mapError (fun _ => "parse")
     (b.hir.build.translate p ast).mapError (fun _ => "translate")
   match hirsE with
   | .ok hirs => return some (dfa, hirs)
   | .error _ => return none
 
+/-- `loopBuildMany` of one pattern. -/
+def loopBuild (pat : String) (cfg : Hybrid.Config) : Option (Hybrid.DFA × Array Hir) := loopBuildMany #[pat] cfg
+
 /-- `loopTrace` of one pattern, configuration and input. -/
 def loopCase (pat : String) (cfg : Hybrid.Config) (input : Input) (tl : Array Tally) (what : String) : Array Tally :=
   match loopBuild pat cfg with
   | some (dfa, hirs) => loopTrace dfa (specMatches {} hirs input) input tl what
   | none => tl
+
+/-- Session 452, the review's finding on `final_flag`: competing patterns, so that a wrong pattern ID can fail while the match bit
+stays true (the winner is the second pattern, or one of two that start together; the corpus has few of these). Every haystack
+and every span of it, with and without `earliest`. -/
+def loopCompeting (tl : Array Tally) : Array Tally := Id.run do
+  let mut tl := tl
+  let sets : List (Array String) := [#["b", "a"], #["a", "ab", "b"], #["ab", "a"], #["a|b", "b", "a"], #["\\bz", "z", "a"],
+    #["x", "a+", "a"], #["(?i:a)", "b", "a"]]
+  for pats in sets do
+    let some (dfa, hirs) := loopBuildMany pats {} | continue
+    for hay in ["", "a", "b", "ab", "ba", "zab", "aab", "xaa"] do
+      let bs := hay.toUTF8
+      for (s, e) in [(0, bs.size), (1, bs.size)] do
+        if e < s then continue
+        for early in [false, true] do
+          let input := ((Input.new bs).setSpan ⟨s, e⟩).setEarliest early
+          tl := loopTrace dfa (specMatches {} hirs input) input tl s!"competing {repr pats} {repr hay} [{s},{e}) early={early}"
+  return tl
 
 /-- Random cases: a pattern (half of them behind `\A`), a haystack and a byte-set prefilter, with every start state
 tagged (`specializeStartStates`), so that the prefilter's jump is taken. -/
@@ -3900,19 +3989,20 @@ def loopTests (tests : Array RegexTest) : TestM Unit := do
     for inp in [input0, { input0 with haystackStart := input0.start }] do
       tl := loopTrace h.forward (specMatches lm hirs inp) inp tl s!"{t.fullName} {repr t.regexes} hs={inp.haystackStart}"
   tl := loopRandom 120 tl
+  tl := loopCompeting tl
   tl := loopQuitCases tl
   tl := loopRandomQ 80 tl
   tl := loopRandomJ 150 tl
   tl := loopDeadHand tl
   tl := deadReview tl
-  for i in [0:loopNames.size] do
-    if i < 23 then report loopNames[i]! (tl[i]?.getD {}) (loopFloors[i]?.getD 0)
-    else
-      let t := tl[i]?.getD {}
-      let q := tl[loopNames.size + (i - 23)]?.getD {}
-      let qf := loopQFloors[i - 23]?.getD 0
-      check s!"regex-spec/{loopNames[i]!}" (t.n ≥ loopFloors[i]! && t.bad == 0 && q.n ≥ qf)
-        s!"{t.n} checks (floor {loopFloors[i]?.getD 0}), {t.bad} wrong, {q.n} at the quit byte (floor {qf}); first: {t.first}"
+  reportAll (loopChecks.extract 0 23) tl
+  for h : i in [23:loopChecks.size] do
+    let (name, floor) := loopChecks[i]
+    match tl[i]?, tl[loopNames.size + (i - 23)]?, loopQFloors[i - 23]? with
+    | some t, some q, some qf =>
+      check s!"regex-spec/{name}" (t.passes floor && q.n ≥ qf)
+        s!"{t.n} checks (floor {floor}), {t.bad} wrong, {q.n} at the quit byte (floor {qf}); first: {t.first}"
+    | _, _, _ => check s!"regex-spec/{name}" false "no tally or no floor at the quit byte"
 
 /-- Session 396 (A-50, PR-53 option A), `FwdIn.hapre`: on the corpus's Core regexes (as `dfaTests` builds them), every
 one whose forward lazy DFA has an always-anchored NFA (`startAnchored = startUnanchored`) has no prefilter in that DFA's
@@ -4048,7 +4138,70 @@ def altTests (control : Bool := false) : TestM Unit := do
   report "Pre.fromAlternationLiterals_half" half 228
   report "AltDenotes.matches_iff" iff 2410000
 
+/-- Session 452, the review's four findings on the oracles of this suite, each with its negative control run on the damaged
+function (`halfOk` with a sentinel for the least start; `final_flag` that asks the match bit only; `sameCache` of the table and
+the number of states; `report` that takes a missing tally or floor for zero). -/
+def oracleUnits : TestM Unit := do
+  -- `halfOk`: empty, one match at a large offset, competing starts
+  let hm (pid o : Nat) : Option HalfMatch := some (HalfMatch.new (PatternID.newUnchecked pid) o)
+  let big : Array (Nat × Nat × Nat) := #[(0, 1000000001, 1000000002)]
+  let comp : Array (Nat × Nat × Nat) := #[(0, 5, 7), (1, 3, 9), (0, 3, 4)]
+  check "regex-spec/oracle/halfOk"
+    (halfOk #[] none && !halfOk #[] (hm 0 0) && halfOk big (hm 0 1000000002) && !halfOk big none && !halfOk big (hm 0 1000000001) &&
+     halfOk comp (hm 1 9) && halfOk comp (hm 0 4) && !halfOk comp (hm 0 7) && !halfOk comp (hm 2 9) && !halfOk comp none &&
+     minStart #[] == none && minStart #[4, 2, 9] == some 2 && minStart #[1000000001] == some 1000000001) "halfOk or minStart"
+  -- `final_flag`: the whole assertion (the match bit and the pattern ID) on a hand-picked pair of competing patterns
+  match loopBuildMany #["b", "a"] {} with
+  | none => check "regex-spec/oracle/final_flag" false "no DFA"
+  | some (dfa, _) =>
+    let nfa := dfa.nfa
+    let kind := dfa.config.getMatchKind
+    let S := startState0T nfa nfa.startUnanchored (startOfLBT nfa none)
+    let matchStateOf (pid : Nat) : Option (StateID × Nat) :=
+      (List.range nfa.states.size).findSome? fun i =>
+        match nfa.state (StateID.newUnchecked i) with
+        | .match p => if p.asUsize == pid then some (StateID.newUnchecked i, 0) else none
+        | _ => none
+    -- the match is seen one byte late: after `a` the state holds the match state of the second pattern, and the next byte makes
+    -- the match state
+    let T := succStateT nfa kind (succStateT nfa kind S (.u8 97)) (.u8 120)
+    check "regex-spec/oracle/final_flag"
+      (T.isMatch && (T.matchPattern 0).asUsize == 1 && (matchStateOf 0).isSome && (matchStateOf 1).isSome &&
+       flagOk nfa (matchStateOf 1) T && !flagOk nfa (matchStateOf 0) T && !flagOk nfa none T)
+      "flagOk on a match state of the wrong pattern must fail while the match bit is true"
+  -- `nextState_dead`: every field of a cache, one at a time, is seen by `sameCache`
+  match loopBuild "a" {} with
+  | none => check "regex-spec/oracle/nextState_dead" false "no DFA"
+  | some (dfa, _) =>
+    let c := Hybrid.Cache.new dfa
+    let flip (s : Util.Determinize.State) : Util.Determinize.State := { s with bytes := ⟨s.bytes.data.modify 0 (· ^^^ 1)⟩ }
+    let bump (i : Hybrid.LazyStateID) : Hybrid.LazyStateID := ⟨i.val + 1⟩
+    let damaged : List (String × Hybrid.Cache) := [
+      ("trans", { c with trans := c.trans.modify 0 bump }), ("starts", { c with starts := c.starts.modify 0 bump }),
+      ("states (same length)", { c with states := c.states.modify 0 flip }),
+      ("statesToId", { c with statesToId := c.statesToId.insert c.states[0]! ⟨12345⟩ }),
+      ("sparses.set1", { c with sparses := { c.sparses with set1 := { c.sparses.set1 with len := c.sparses.set1.len + 1 } } }),
+      ("sparses.set2", { c with sparses := { c.sparses with set2 := { c.sparses.set2 with len := c.sparses.set2.len + 1 } } }),
+      ("stateSaver", { c with stateSaver := .saved ⟨4⟩ }), ("memoryUsageState", { c with memoryUsageState := c.memoryUsageState + 1 }),
+      ("clearCount", { c with clearCount := c.clearCount + 1 }), ("bytesSearched", { c with bytesSearched := c.bytesSearched + 1 }),
+      ("progress", { c with progress := some ⟨1, 2⟩ }),
+      ("stackCapacity", { c with stackCapacity := c.stackCapacity + 1 }), ("misses", { c with misses := c.misses + 1 })]
+    let c2 : Hybrid.Cache := { c with progress := some ⟨1, 2⟩ }
+    let missed := (damaged.filter fun (_, d) => sameCache c d).map (·.1)
+    check "regex-spec/oracle/nextState_dead"
+      (sameCache c c && c.states.size > 0 && c.trans.size > 0 && c.starts.size > 0 && missed.isEmpty &&
+       sameCache c2 c2 && !sameCache c2 { c with progress := some ⟨1, 3⟩ })
+      s!"sameCache missed {missed}"
+  -- `report`: a missing tally, a tally that never ran and a floor of 0 fail
+  let ok := reportOutcomes #[("a", 5), ("b", 5), ("c", 5), ("d", 0)] #[{ n := 9 }, {}, { n := 9, bad := 1 }, { n := 9 }]
+  check "regex-spec/oracle/report"
+    (ok.map (·.2.1) == #[true, false, false, false] &&
+     (reportOutcomes #[("a", 5), ("b", 5)] #[{ n := 9 }]).map (·.2.1) == #[true, false] &&
+     (reportOutcomes #[("a", 5)] #[]).map (·.2.1) == #[false] && loopQFloors.size + 23 == loopChecks.size)
+    "report or reportOutcomes"
+
 def run : TestM Unit := do
+  oracleUnits
   let tests ← corpus
   halfNofailTests tests
   pikeInvTests tests
