@@ -153,7 +153,7 @@ is about what the pool does), `lazy.rs`.
 | 18 | Performance, round two (A-29, PR-20; planned in session 220): each fast path proved equal to the code it replaces. P18.1 adds seven bench cases (dense matches, `-F -f` word lists searched) and records the 54-case baseline. P18.2, the sink and printer path, was planned in session 221 (A-30) as P18.2a to P18.2e: attributes that inline one line's path, the search compiled once for each printer's sink, `trimLineTerminator` without its copy, then the table and the merge. P18.3, the search entry, was planned in session 222 (A-31) as P18.3a to P18.3c: attributes that inline the lazy DFA's entry, the fast path's loop as a recursion proved equal to the `for` loop, then the table, the merge and rule 7. P18.4, two needle items, was planned in session 223 (A-32) as P18.4a and P18.4b: `verify` as a loop over machine words proved equal to its first form, then the table and the merge; the brief's second item, no Rabin-Karp prefilter above 64 needles, was measured and is not planned (Q-34). Session 235 (A-35) added P18.1b (the timing protocol: nine runs, medians, a RAM disk) and P18.4c (P18.4a timed again under it). P18.5, regex compile, was planned in session 237 (A-36) as P18.5a to P18.5c: `ByteSet` as four machine words, each operation proved to be the one it was on the 256-bit number; the UTF-8 sequences of a range in one loop, proved equal to `toArray`; then the table and the merge. P18.6, a port of Aho-Corasick, was planned in session 242 (A-37) as P18.6a to P18.6j: the noncontiguous NFA and the DFA, not used; a specification of a leftmost-first automaton and the search proved from it; five proof tasks that the two automata meet it; shared checked construction; the prefilter of more than 64 needles and the strategy from 3,000 literals switched to it; then the table and the merge. Each step is built on its own branch and merged only if it makes a target case faster | 27 tasks | not estimated |
 | 19 | Totality (A-41; planned in session 257): every `partial def` that can be total is made total, 78 of 83, in 13 tasks of whole files, each one printed patch; the five that read unbounded input stay, and `scripts/partial-allowed.txt`, which lint checks, lists them. P19.14 times the phase | 14 | 14 (done: sessions 258 to 271) |
 | 20 | The regex engine proved correct, tier A (A-45, PR-29; planned in session 272): what decides which lines rg prints, against one specification, the HIR's semantics over bytes (`Hir.Matches`, with a runnable form run by suite `regex-spec`). Seventeen primary theorems, each marked `primary-spec` in its docstring: the spec's runnable form, the HIR's properties and `isImpossible` (A5), `nonMatchingBytes`, the strip and the configured HIR (A3), the prefix and inner literals (A4), the compiler (A1), the PikeVM (A2), the forward lazy DFA (A6), the meta regex's half search and `isMatch`, and the matcher's candidate-line search and `shortestMatchAt`. Two port changes, each waiting for the user (Q-45: `Hir.eqb`; Q-46: the PikeVM's half search). Three opening tasks write the intermediate statements of the compiler, the PikeVM and the lazy DFA. Tier B is NP-7 | 21, and the tasks P20.13, P20.15 and P20.17 write | not estimated |
-| 21 | Performance, round three (A-59, A-60, PR-62; planned in session 453): the costs of a run, a line and a match. Step 1 is planned: three constants computed before `main` become functions (P21.1, gated on start-up instructions), the line count of `-n` eight bytes a step, proved equal to the byte loop (P21.2), the step's table (P21.3); each a printed patch. Steps 2 to 4 (a line without allocation, the match iterator, the printing sinks) and two probes are briefs, each planned in a session of its own; step 2 waits for Q-76 | 3, and briefs | 3, then a planning session a step |
+| 21 | Performance, round three (A-59, A-60, PR-62; planned in session 453): the costs of a run, a line and a match. Step 1 is planned: three constants computed before `main` become functions (P21.1, gated on start-up instructions), the line count of `-n` eight bytes a step, proved equal to the byte loop (P21.2), the step's table (P21.3); each a printed patch. Steps 2 to 4 (a line without allocation, the match iterator, the printing sinks) and two probes are briefs, each planned in a session of its own; Q-76 answered (A-62): equality | 3, and briefs | 3, then a planning session a step |
 | later | **Needs planning** (A-43, session 256 continued): six things ripgrep has that the port lacks (the one-pass DFA and the bounded backtracker; SIMD searchers; the reverse strategies of `meta`; Aho-Corasick's contiguous NFA and prefilters; threads and memory maps; and, since A-44, a dense DFA in `meta` that is fast), as briefs NP-1 to NP-6 at the end of this file; and, since A-45, tier B of the regex engine's proof (NP-7). No task: each needs a planning session first | - | - |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
@@ -202,8 +202,8 @@ Phase 20 (session 272, A-45) needs the phases before it only for their code; its
 the order inside it. P20.1 is first. P20.6 (and P20.7 to P20.9) wait for the user's answer to Q-45, P20.15 (and P20.16, P20.19)
 for Q-46; the tasks that need neither answer run meanwhile. P18.3b stays as A-42 left it, so after P19.14 the next task is P20.1.
 Phase 21 (session 453, A-59) needs the phases before it only for their code: P21.1, P21.2 and P21.3 in file order (P21.2 needs P21.1
-done or recorded as undone; their patches touch different files). Its briefs are not tasks: step 2 needs the user's answer to Q-76
-and a planning session, steps 3 and 4 a planning session each.
+done or recorded as undone; their patches touch different files). Its briefs are not tasks: steps 2, 3 and 4 need a planning session
+each (Q-76 is answered, A-62: step 2's read-only entry is proved equal to the present search).
 
 ---
 
@@ -28414,7 +28414,7 @@ PR-62's):
 | Step | PR-62 items | State |
 |---|---|---|
 | 1 | 1 (start-up constants) and 2 (the line count eight bytes a step) | **planned here: P21.1, P21.2, P21.3** |
-| 2 | 3 and 4: an entry into the matcher that allocates nothing, and the searcher's round without the monad's cells | a brief below; **Q-76 first** |
+| 2 | 3 and 4: an entry into the matcher that allocates nothing, and the searcher's round without the monad's cells | a brief below; Q-76 answered (A-62): equality |
 | 3 | 5: the match iterator | a brief below |
 | 4 | 6: the printing sinks | a brief below |
 | beside them | 8: a probe of a word-at-a-time scan for small needle sets; 9: system calls per file | briefs below |
@@ -29315,8 +29315,11 @@ session does first. The numbers are PR-62's (survey quality) unless a line says 
   (not built; A-42 put it with this step) is the outer loop alone and measured 7%: the gain is in the whole round.
   The `Matcher` `Api` does not change; PR-25's batched scan is the alternative if this does not reach the floor, and
   A-60 says when its cache obligation may be weakened.
-- **First**, in this order: (1) **the user's answer to Q-76** (equality with `findFwdImp`, or the specification route),
-  without which item 3a's theorem cannot be printed; (2) a prototype of items 3a and 4 together in a scratch worktree,
+- **Decided (A-62, the answer to Q-76): item 3a is proved equal to `findFwdImp`** on the same cache, the result and the
+  cache's counters, so the matcher stays the function the `primary-spec` theorems are about. The user said "try": if
+  the probe of (1) below fails, the specification route goes back to the user as a proposal; it is not planned here.
+- **First**, in this order: (1) a probe of the equality's induction over `fwdLoop` and `fwdAfter`: the statement run
+  first with the cache compared, then the proof of one step of the loop; (2) a prototype of items 3a and 4 together in a scratch worktree,
   on the real searcher and `SummarySink`, timed on `one_every_line` and `ctl_short_lines` against the floor (about
   30 ms for `one_every_line` with start-up and the read; rg 28 to 31); (3) a run-first check of item 3a's statement,
   cache counters included, on the patterns of `Tests/RegexSpec.lean`; (4) the same prototype for one `Pre` pattern

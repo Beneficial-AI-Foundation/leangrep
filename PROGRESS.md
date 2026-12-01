@@ -22803,3 +22803,5 @@ Two things the estimate says and the plan records. P21.1's gain in time (0.6 to 
 Stubs: none added or removed. Performance notes: none added (nothing is on the tree yet; P21.3 adds the step's).
 
 Next: P21.1 (the first `[ ]` task).
+
+**The user's answer to Q-76, the same session** (DECISIONS.md A-62, a commit of documents only): "lets try the equality route". Step 2's read-only entry into the lazy DFA is to be proved equal to `findFwdImp`, result and cache counters; its planning session probes the induction first, and the specification route is the fallback only through a proposal. No open question of PR-62 is left. Next is unchanged: P21.1.
