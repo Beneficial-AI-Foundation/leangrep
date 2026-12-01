@@ -538,6 +538,8 @@ def matcherTests : TestM Unit := do
   let mut candidate : Tally := {}
   let mut candidateControl : Tally := {}
   let mut shortest : Tally := {}
+  let mut wrapped : Tally := {}
+  let mut wrappedControl : Tally := {}
   let mut st := 777
   for _ in [0:3000] do
     let (st1, pat) := genPat st 3
@@ -554,6 +556,12 @@ def matcherTests : TestM Unit := do
     let .ok chir := cfg.buildMany #[pat] | continue
     let chirW := if chir.config.wholeLine then chir.intoWholeLine else if chir.config.word then chir.intoWord else chir
     let hir := chirW.hir
+    -- P20.20b: the wrapped HIRs (`intoWholeLine`, `intoWord`) are well formed; the negative control is the same wrapper built with
+    -- the raw constructor and `Hir.Properties.empty`, which `wfB` must refuse where the properties differ
+    for w in [chir.intoWholeLine, chir.intoWord] do
+      wrapped := wrapped.add w.hir.wfB (repr pat).pretty
+      if w.hir.properties != Hir.Properties.empty then
+        wrappedControl := wrappedControl.add (!(Hir.mk w.hir.kind Hir.Properties.empty).wfB) (repr pat).pretty
     let lm : LookMatcher := {}
     let windowMs := fun (pos : Nat) => Id.run do
       let mut out : Array (Nat × Nat) := #[]
@@ -595,6 +603,9 @@ def matcherTests : TestM Unit := do
       shortest := shortest.add ok s!"{repr pat} pos={pos}"
       let (cache', _) := Matcher.findAt m hay pos cache
       cache := cache'
+  -- `wrapped_wf` (P20.20b): the wrapped HIRs and its negative control, one check
+  check "regex-spec/wrapped_wf" (wrapped.n ≥ 5124 && wrappedControl.n ≥ 5124 && wrapped.bad == 0 && wrappedControl.bad == 0)
+    s!"{wrapped.n} checks (floor 5124), {wrapped.bad} wrong; control {wrappedControl.n} (floor 5124), {wrappedControl.bad} wrong; first: {wrapped.first} {wrappedControl.first}"
   report "buildMany_built/lineTerm" lineTerm 1550
   report "buildMany_built/nonMatching" nonMatching 2550
   report "buildMany_built/innerBytes" innerBytes 180

@@ -28147,7 +28147,7 @@ index 3f1d6d2..274a274 100644
 - Session 446: done. Helper lemmas in the module: `setRange_eq` (and the printed helpers `inputNew_ok` to `candidate_core`, each with an axiom guard). `verify-printed.py PLAN.md P20.20a` ok; `PLAN.md P20.20` shows `buildMany_built` MISSING until P20.20e.
 
 
-### P20.20b `[ ]` The matcher, piece b: what `buildMany` makes, and `HirBytes`
+### P20.20b `[x]` The matcher, piece b: what `buildMany` makes, and `HirBytes`
 
 - Depends on: P20.7 (`concat_spec`), P20.9 (`ConfiguredHIR.new_lineTerminator`'s proof pattern: `fixed_aux`, `mapError_ok`, `TranslatesWF`), P20.12 (`extractUntagged_sound`), P20.19.
 - This piece creates two modules, each imported by `LeangrepProofs.lean`: `LeangrepProofs/GrepRegex/HirBytes.lean` (the invariant `HirBytes` and what it says of a match) and `LeangrepProofs/GrepRegex/Build.lean` (what `ConfiguredHIR.new`, the wrapper, `toRegex` and `InnerLiterals.oneRegex` make). Their header doc comments name grep-regex `config.rs`, `literal.rs` and P20.20b. `HirBytes` is the one new idea of P20.20b to P20.20e: every byte any leaf of an HIR can consume (a literal's bytes, a byte class's members, the UTF-8 bytes of a Unicode class's scalar values; looks and `empty` consume none) satisfies a predicate `P`. It is syntactic on purpose: an extracted literal can be unreachable (`a\bb`), and the byte clause of `Built.fast` still has to hold.
@@ -28213,6 +28213,7 @@ index 3f1d6d2..274a274 100644
   - `oneRegex_spec`: unfold `InnerLiterals.new` (its `none` branches give no regex) and `oneRegex`; `extractUntagged_sound` (P20.12) for `InnerSound`, `Array.map_map` for `(lits.map (·.bytes)).map Hir.literal`.
 - **Run first**: `regex-spec` checks `wrapped_wf` (new), `buildMany_built/lineTerm`, `buildMany_built/nonMatching` and `buildMany_built/innerBytes`.
 - Done when: the six declarations compile with the printed statements (up to `:= by`; `HirBytes` pasted as printed) and axiom guards; the check `wrapped_wf` exists, passes, has a floor and a negative control; `HirBytes.lean` and `Build.lean` are imported by `LeangrepProofs.lean`; the four commands pass.
+- Session 447: done. Helper lemmas: `HirBytes.matches_aux`, `HirBytes.seq_aux`, `HirBytes.rep_aux` (mutual, by recursion on `Matches`), `fixed_wf`, `new_literals`. The check `wrapped_wf` (in `matcherTests`; 5,394 HIRs wrapped with `intoWholeLine` or `intoWord` and 5,394 negative controls, the same wrapper built with `Hir.Properties.empty`, which `wfB` must refuse; the check requires both counts to reach a floor of 5,124 each, 95%): passes; the other floors are unchanged. `verify-printed.py PLAN.md P20.20b` ok.
 
 
 ### P20.20c `[ ]` The matcher, piece c: the bytes of the extracted literals

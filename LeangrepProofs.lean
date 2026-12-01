@@ -8,7 +8,9 @@ import LeangrepProofs.BitMask
 import LeangrepProofs.Core.Search
 import LeangrepProofs.Globset
 import LeangrepProofs.Globset.Glob
+import LeangrepProofs.GrepRegex.Build
 import LeangrepProofs.GrepRegex.Config
+import LeangrepProofs.GrepRegex.HirBytes
 import LeangrepProofs.GrepRegex.Literal
 import LeangrepProofs.GrepRegex.Matcher
 import LeangrepProofs.GrepRegex.NonMatching
