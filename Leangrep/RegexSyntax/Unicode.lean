@@ -56,7 +56,9 @@ structure SimpleCaseFolder where
 
 namespace SimpleCaseFolder
 
-def new : SimpleCaseFolder := { table := caseFoldingSimple.get }
+/-- A function, as Rust's `new()`: as a constant it decoded the case folding table when the
+program started, on every run (PLAN.md P21.1). -/
+def new (_ : Unit) : SimpleCaseFolder := { table := caseFoldingSimple.get }
 
 /-- Rust's `binary_search_by_key` on the keys: `.ok i` if `c` is the key at `i`, else `.error i`
 with `i` the index where `c` would be inserted. -/
@@ -303,7 +305,7 @@ open Unicode
 of the range, as single-value ranges (Rust's `Interval::case_fold_simple` for this type). -/
 def Hir.ClassUnicodeRange.caseFoldSimple (self : ClassUnicodeRange)
     (ranges : Array ClassUnicodeRange) : Array ClassUnicodeRange := Id.run do
-  let mut folder := SimpleCaseFolder.new
+  let mut folder := SimpleCaseFolder.new ()
   if !folder.overlaps self.start self.end then return ranges
   let mut ranges := ranges
   -- ponytail: asks the folder about every scalar value of the range, as Rust does (about

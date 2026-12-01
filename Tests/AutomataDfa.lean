@@ -597,9 +597,9 @@ def denseTests : TestM Unit := do
   let search (d : Except _ Dense.DFA) (hay : String) := match d with
     | .ok d => searchResult (trySearchFwd d (Input.new hay.toUTF8))
     | .error e => s!"build error {e}"
-  checkEq "always_match doc" ([search Dense.DFA.alwaysMatch "", search Dense.DFA.alwaysMatch "foo"])
+  checkEq "always_match doc" ([search (Dense.DFA.alwaysMatch ()) "", search (Dense.DFA.alwaysMatch ()) "foo"])
     ["match 0 0", "match 0 0"]
-  checkEq "never_match doc" ([search Dense.DFA.neverMatch "", search Dense.DFA.neverMatch "foo"])
+  checkEq "never_match doc" ([search (Dense.DFA.neverMatch ()) "", search (Dense.DFA.neverMatch ()) "foo"])
     ["null", "null"]
   -- `quit_fwd` of `tests/dfa/api.rs` (its first assertion; the second is an overlapping search).
   let quitX : Leangrep.RegexAutomata.Dfa.Dense.Config :=

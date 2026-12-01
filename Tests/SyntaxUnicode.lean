@@ -76,9 +76,9 @@ def manifest : TestM Unit := do
     ((List.range (cf.size - 1)).all fun i => cf[i]!.1 < cf[i + 1]!.1)
   check "case_folding_simple: no empty class" (cf.all (!·.2.isEmpty))
 
-def simpleFoldOk (ch : Char) : List Char := (SimpleCaseFolder.new.mapping ch).1.toList
+def simpleFoldOk (ch : Char) : List Char := ((SimpleCaseFolder.new ()).mapping ch).1.toList
 
-def containsCaseMap (s e : Char) : Bool := SimpleCaseFolder.new.overlaps s e
+def containsCaseMap (s e : Char) : Bool := (SimpleCaseFolder.new ()).overlaps s e
 
 def simpleFold : TestM Unit := do
   checkEq "simple_fold_k 1" (simpleFoldOk 'k') ['K', c 0x212A]
@@ -98,7 +98,7 @@ def simpleFold : TestM Unit := do
   -- The folder's fast path (lookups in increasing order) gives what a search of the table
   -- gives, for every scalar value up to U+1FFFF (every key of the table is below it).
   let table := UnicodeTables.caseFoldingSimple.get
-  let mut folder := SimpleCaseFolder.new
+  let mut folder := SimpleCaseFolder.new ()
   let mut bad : Option Nat := none
   for cp in [0:0x20000] do
     if cp.isValidChar && bad.isNone then

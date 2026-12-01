@@ -123,7 +123,7 @@ def caseFoldChar (_span : Ast.Span) (c : Char) : M (Option Hir) := do
   if !f.caseInsensitive? then return none
   if f.unicode? then
     -- If case folding won't do anything, then don't bother trying.
-    if !Unicode.SimpleCaseFolder.new.overlaps c c then return none
+    if !(Unicode.SimpleCaseFolder.new ()).overlaps c c then return none
     let cls := (ClassUnicode.new #[.new c c]).caseFoldSimple
     return some (Hir.class (.unicode cls))
   else

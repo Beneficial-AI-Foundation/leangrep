@@ -273,10 +273,10 @@ def new (pattern : String) : Except BuildError DFA := Builder.new.build pattern
 def newMany (patterns : Array String) : Except BuildError DFA := Builder.new.buildMany patterns
 
 /-- `always_match`: a DFA that matchMap every position. -/
-def alwaysMatch : Except BuildError DFA := Builder.new.buildFromNfa NFA.alwaysMatch
+def alwaysMatch (_ : Unit) : Except BuildError DFA := Builder.new.buildFromNfa NFA.alwaysMatch
 
 /-- `never_match`: a DFA that matchMap nothing. -/
-def neverMatch : Except BuildError DFA := Builder.new.buildFromNfa NFA.neverMatch
+def neverMatch (_ : Unit) : Except BuildError DFA := Builder.new.buildFromNfa NFA.neverMatch
 
 end DFA
 

@@ -28528,7 +28528,7 @@ With `T` the task's ID, from the repository root, in this order:
 5. If step 1 was forgotten: `git apply -R .lake/p21/T.patch`, `lake build`, copy the binary to `.lake/p21/T/A`, apply
    the patch again and go on from step 3.
 
-### P21.1 `[ ]` Start-up: three constants computed before `main` become functions
+### P21.1 `[x]` Start-up: three constants computed before `main` become functions
 
 **Depends on:** nothing of this phase. **Files:** `Leangrep/RegexSyntax/Unicode.lean`,
 `Leangrep/RegexSyntax/Hir/Translate.lean`, `Leangrep/Ignore/Gitignore.lean`,

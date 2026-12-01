@@ -217,8 +217,10 @@ def expandTilde (home : Option String) (path : String) : String :=
   | some home => path.replace "~" (Bstr.ByteSlice.toStrLossy (Os.encode home))
 
 open RegexAutomata in
-/-- The regex of `parse_excludes_file`, built once. `none` cannot happen (Rust `unwrap`s). -/
-private def excludesFileRe : Option Meta.Regex :=
+/-- The regex of `parse_excludes_file`. `none` cannot happen (Rust `unwrap`s). A function, as
+Rust's lazy static is built at its first use: as a constant it was compiled when the program
+started, on every run (PLAN.md P21.1). `parseExcludesFile` runs at most once a run. -/
+private def excludesFileRe (_ : Unit) : Option Meta.Regex :=
   let syn : SyntaxConfig := { utf8 := false }
   let config : Config := { utf8Empty := false }
   (Meta.Regex.builder.«syntax» syn |>.configure config
@@ -228,7 +230,7 @@ open RegexAutomata in
 /-- `parse_excludes_file`: git's `core.excludesFile` from a config file's raw contents, with
 `~` expanded to `home`. A lazy regex, not an INI parser, exactly as in Rust. -/
 def parseExcludesFile (home : Option String) (data : ByteArray) : Option String := do
-  let re ← excludesFileRe
+  let re ← excludesFileRe ()
   let caps := re.captures (Input.new data) re.createCaptures
   let span ← caps.getGroup 1
   let candidate ← String.fromUTF8? (data.extract span.start span.end)
