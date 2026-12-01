@@ -9,6 +9,7 @@ import LeangrepProofs.Core.Search
 import LeangrepProofs.Globset
 import LeangrepProofs.Globset.Glob
 import LeangrepProofs.GrepRegex.Build
+import LeangrepProofs.GrepRegex.Bytes
 import LeangrepProofs.GrepRegex.Config
 import LeangrepProofs.GrepRegex.HirBytes
 import LeangrepProofs.GrepRegex.HirBytesCtor

@@ -22582,3 +22582,20 @@ Route: `hirBytes_repetition` and `hirBytes_class` by `unfold` and the cases of t
 **Changed:** `LeangrepProofs/GrepRegex/HirBytesCtor.lean` (new), `LeangrepProofs.lean`, `Tests/RegexSpec.lean`, `PLAN.md` (P20.20d1 `[x]`, its session line), `PORT_MAP.md` (the `hir/mod.rs` row's note), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
 
 Next: P20.20d2 (P20.20 stays `[~]`; the first `[ ]` in file order with its dependencies done).
+
+## Session 450: 2026-12-01: P20.20d2: the matcher, piece d2: where `HirBytes` comes from
+
+Started from `01ff3825d17a183e53d8ff1a56bed5ca52e3b75a`.
+
+**Run first** (`.lake/p20/P20.20d2/runfirst.txt`, before any proof): `regex-spec: 203 passed, 0 failed, 0 skipped` (`buildMany_built/innerBytes`, `/nonMatching`, `/lineTerm` and `hirBytes_ctor` among them).
+
+**Proved**, in the new module `LeangrepProofs/GrepRegex/Bytes.lean` (imported by `LeangrepProofs.lean`), the printed text as printed, with the axiom guards (`[propext, Classical.choice, Quot.sound]` for each): `nonMatchingBytes_hirBytes`, `stripFromMatchAscii_bytes`, `ConfiguredHIR.new_bytes`, `ConfiguredHIR.wrapped_bytes`.
+Helper lemmas: `HirBytes.mono`, `rmb_bytes`, `f2_all`, `enc_ne_byte`, `strip_bytes_aux`, `fixed_bytes`, `stripFromMatch_bytes`.
+Route: `rmb_bytes` is `rmb_spec`'s induction on `WF` with the predicate "removed from every starting set": a leaf's own bytes by `foldl_hit` (`Utf8.byte_covered` for a Unicode class), the siblings of a concatenation or alternation by `rmb_mono` (`foldl_arr_hit`), the predicate widened by `HirBytes.mono`; `nonMatchingBytes_hirBytes` specialises it to `ByteSet.full`. `strip_bytes_aux` is `strip_aux`'s induction (a kept literal does not contain the byte; a class lost it by `has_diffB`/`has_diffU`, and an ASCII byte is in the encoding of `c` only if it is `c`, `enc_ne_byte` from `enc_ascii` and `enc_big`; the rebuilt HIRs by P20.20d1's four constructors, the stripped sub-terms being WF by `strip_aux`, related by `array_mapM_ok` and `f2_all`). `new_bytes` follows `ConfiguredHIR.new_lineTerminator`'s unfolding (`fixed_bytes`: `fixed_aux`, `hasLT_false`, `hirBytes_alternation`; `stripFromMatch_bytes`: for CRLF the second strip, of `\n`, which is `asByte`, so no two-byte case was needed). `wrapped_bytes` is `hirBytes_concat` with `HirBytes.look` and `hwf`.
+No printed statement was false and none needed a different port text.
+
+**Port definitions changed:** none. **lean-regex citations:** none: the task names no lean-regex file and no proof follows one. `verify-printed.py PLAN.md P20.20d2 LeangrepProofs/GrepRegex/Bytes.lean`: 4 pieces ok, 0 bad. `primary-spec` docstring lines: 16 (16 before).
+**Counts, before and after** (`.lake/p20/P20.20d2/four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 482 jobs (481, the new module); `lake test` 76 summary lines, 733,076 passed, 0 failed, 25,968 skipped (all the same), `regex-spec: 203 passed, 0 failed, 0 skipped` (the same); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed` (the same); `lint: ok`. `leangrep` sha256 before and after: `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (unchanged).
+**Changed:** `LeangrepProofs/GrepRegex/Bytes.lean` (new), `LeangrepProofs.lean`, `PLAN.md` (P20.20d2 `[x]`, its session line), `PORT_MAP.md` (the `non_matching.rs`, `strip.rs` and `config.rs` rows' notes), `PROGRESS.md`. Stubs: none added or removed. Performance notes: none.
+
+Next: P20.20e (P20.20 stays `[~]`; the first `[ ]` in file order with its dependencies done).

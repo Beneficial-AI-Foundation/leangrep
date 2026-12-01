@@ -28277,7 +28277,7 @@ index 3f1d6d2..274a274 100644
 - Session 449: done. The module `LeangrepProofs/GrepRegex/HirBytesCtor.lean` (imported by `LeangrepProofs.lean`). Helpers: `hirBytes_empty`, `hirBytes_fail`, `hirBytes_literal`, `hirBytes_class_aux` (`hirBytes_class`'s proof, placed first because the alternation uses it), `BInv`, `bInv_lit`, `bInv_push_none`, `bInv_push_some`, `cInner_bytes`, `cInner_loop_bytes`, `cOuter_bytes`, `cOuter_loop_bytes`, `cTail_bytes`, `cFinish_bytes`, `bytesAt_self`, `bytes_of_matches`, `hasU_bytes`, `hasB_bytes`, `class_matches_of`, `singletonChars_canon`, `singletonBytes_canon`, `class_bytes_of`, `aStep_loop_bytes`, `aRest_bytes`, `lift_bytes`, `altGo_bytes`. The definitions `hirBytesB` (with `scalarsOkB`, `scalarsOkBrute`, `asciiLeaf`) and the check `ctorTests` (`regex-spec/hirBytes_ctor`) are in `Tests/RegexSpec.lean`: on every second regex of the regex corpus (3,106 of 6,212; all of them took about 30 s, every second one adds 15 s: 126 s to 141 s for `leangrep_test regex-spec`), 125,461 groups of sub-terms for `concat` and for `alternation` (2,386 made a class, 21,196 lifted a prefix), 39,400 classes, 121,244 repetitions, 93,107 negative controls (a predicate a leaf does not satisfy is refused by the result) and 4,632 comparisons of `scalarsOkB` with one scalar value at a time (1,175 refused); the check requires 95% of each as its floor, 0 wrong. `verify-printed.py PLAN.md P20.20d1` ok.
 
 
-### P20.20d2 `[ ]` The matcher, piece d2: where `HirBytes` comes from
+### P20.20d2 `[x]` The matcher, piece d2: where `HirBytes` comes from
 
 - Depends on: P20.5 (`NonMatching.lean`: `rmb_spec`, `rmb_mono`, `spec_literal`, `spec_classBytes`, `spec_classUnicode`), P20.8 (`Strip.lean`: `Stripped`, `strip_aux`, `enc_avoid`, `has_diffB`, `has_diffU`), P20.9 (`Config.lean`: `fixed_aux`, `hasLT_false`, `mapError_ok`), P20.20b (`HirBytes`, `new_wf`), P20.20d1.
 - This piece creates `LeangrepProofs/GrepRegex/Bytes.lean` (imported by `LeangrepProofs.lean`).
@@ -28310,6 +28310,7 @@ index 3f1d6d2..274a274 100644
   - `wrapped_bytes`: `hirBytes_concat` with the two looks (`HirBytes.look`) and `hwf`.
 - **Run first**: `regex-spec` checks `buildMany_built/innerBytes`, `buildMany_built/nonMatching` and `buildMany_built/lineTerm`.
 - Done when: the four theorems compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass.
+- Session 450: done. The module `LeangrepProofs/GrepRegex/Bytes.lean` (imported by `LeangrepProofs.lean`). Helpers: `HirBytes.mono`, `rmb_bytes`, `f2_all`, `enc_ne_byte`, `strip_bytes_aux`, `fixed_bytes`, `stripFromMatch_bytes`. `verify-printed.py PLAN.md P20.20d2` ok.
 
 
 ### P20.20e `[ ]` The matcher, piece e: `buildMany_built`
