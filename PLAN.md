@@ -26,7 +26,8 @@ Contents: [how to use](#how-to-use-this-file) · [survey](#survey) ·
   17 (session 149) stands after Phase 12. Phase 18 (session 220) stands after them, then Phase 19
   (session 257, A-41), Phase 20 (session 272, A-45), and Phase 21 (session 453, A-59) last: its step 1 is P21.1 to
   P21.3, and its later steps are briefs until each has had its planning session (step 2's: session 457 measured it, session
-  458 printed P21.4 and the two `Api` changes, A-66; session 460 printed P21.5 to P21.7 and P21.9, A-68; P21.8 is a brief after the gate). Each of Phase 18's steps
+  458 printed P21.4 and the two `Api` changes, A-66; session 460 printed P21.5 to P21.7 and P21.9, A-68; P21.8, a brief after the gate, was planned in session 465, A-69:
+  P21.10). Each of Phase 18's steps
   was planned by the user in a session of its own before it was built (A-29). P18.2
   was planned in session 221 (A-30) as P18.2a to P18.2e, P18.3 in session 222 (A-31) as
   P18.3a to P18.3c, P18.4 in session 223 (A-32) as P18.4a and P18.4b, P18.5 in session 237
@@ -154,7 +155,7 @@ is about what the pool does), `lazy.rs`.
 | 18 | Performance, round two (A-29, PR-20; planned in session 220): each fast path proved equal to the code it replaces. P18.1 adds seven bench cases (dense matches, `-F -f` word lists searched) and records the 54-case baseline. P18.2, the sink and printer path, was planned in session 221 (A-30) as P18.2a to P18.2e: attributes that inline one line's path, the search compiled once for each printer's sink, `trimLineTerminator` without its copy, then the table and the merge. P18.3, the search entry, was planned in session 222 (A-31) as P18.3a to P18.3c: attributes that inline the lazy DFA's entry, the fast path's loop as a recursion proved equal to the `for` loop, then the table, the merge and rule 7. P18.4, two needle items, was planned in session 223 (A-32) as P18.4a and P18.4b: `verify` as a loop over machine words proved equal to its first form, then the table and the merge; the brief's second item, no Rabin-Karp prefilter above 64 needles, was measured and is not planned (Q-34). Session 235 (A-35) added P18.1b (the timing protocol: nine runs, medians, a RAM disk) and P18.4c (P18.4a timed again under it). P18.5, regex compile, was planned in session 237 (A-36) as P18.5a to P18.5c: `ByteSet` as four machine words, each operation proved to be the one it was on the 256-bit number; the UTF-8 sequences of a range in one loop, proved equal to `toArray`; then the table and the merge. P18.6, a port of Aho-Corasick, was planned in session 242 (A-37) as P18.6a to P18.6j: the noncontiguous NFA and the DFA, not used; a specification of a leftmost-first automaton and the search proved from it; five proof tasks that the two automata meet it; shared checked construction; the prefilter of more than 64 needles and the strategy from 3,000 literals switched to it; then the table and the merge. Each step is built on its own branch and merged only if it makes a target case faster | 27 tasks | not estimated |
 | 19 | Totality (A-41; planned in session 257): every `partial def` that can be total is made total, 78 of 83, in 13 tasks of whole files, each one printed patch; the five that read unbounded input stay, and `scripts/partial-allowed.txt`, which lint checks, lists them. P19.14 times the phase | 14 | 14 (done: sessions 258 to 271) |
 | 20 | The regex engine proved correct, tier A (A-45, PR-29; planned in session 272): what decides which lines rg prints, against one specification, the HIR's semantics over bytes (`Hir.Matches`, with a runnable form run by suite `regex-spec`). Seventeen primary theorems, each marked `primary-spec` in its docstring: the spec's runnable form, the HIR's properties and `isImpossible` (A5), `nonMatchingBytes`, the strip and the configured HIR (A3), the prefix and inner literals (A4), the compiler (A1), the PikeVM (A2), the forward lazy DFA (A6), the meta regex's half search and `isMatch`, and the matcher's candidate-line search and `shortestMatchAt`. Two port changes, each waiting for the user (Q-45: `Hir.eqb`; Q-46: the PikeVM's half search). Three opening tasks write the intermediate statements of the compiler, the PikeVM and the lazy DFA. Tier B is NP-7 | 21, and the tasks P20.13, P20.15 and P20.17 write | not estimated |
-| 21 | Performance, round three (A-59, A-60, PR-62; planned in session 453): the costs of a run, a line and a match. Step 1 is done (sessions 454 to 456), both tasks kept: three constants computed before `main` become functions (P21.1, gated on start-up instructions), the line count of `-n` eight bytes a step, proved equal to the byte loop (P21.2), the step's table (P21.3: 0.936 of before on the geometric mean of the 54 cases, 2.97 times rg, no eligible regression); each a printed patch. Steps 2 to 4 (a line without allocation, the match iterator, the printing sinks) and two probes are briefs, each planned in a session of its own; Q-76 answered (A-62): equality. Step 2 measured in session 457 (PR-63: the read-only search proved equal to `findFwdImp`); Q-79 answered B (A-65: the batched round, two `Api` changes); planned in part in session 458 (A-66): P21.4 printed (the read-only search resumed where it stops, proved), P21.5 to P21.9 for its next planning session; P21.4 done (session 459); Q-80 answered A (A-67: `mayQuit`); planned in session 460 (A-68): P21.5 (the matcher's batch, proved equal to its default), P21.6 (the sink's batch and the laws of a sink that takes runs, proved for the summary sink), P21.7 (the round, proved equal to the loop) and P21.9 (the step's gate) printed; in instructions the step is 0.185 of before on `one_every_line` and 0.921 on the geometric mean of the 54 cases; P21.5 to P21.7 done (sessions 461 to 463); **step 2 done and kept** (P21.9, session 464: 0.930 of before on the geometric mean of the 54 cases, 2.74 times rg; `one_every_line` 435 to 63 ms; no eligible regression) | 8, and briefs | 3 (done: sessions 454 to 456), then a planning session a step |
+| 21 | Performance, round three (A-59, A-60, PR-62; planned in session 453): the costs of a run, a line and a match. Step 1 is done (sessions 454 to 456), both tasks kept: three constants computed before `main` become functions (P21.1, gated on start-up instructions), the line count of `-n` eight bytes a step, proved equal to the byte loop (P21.2), the step's table (P21.3: 0.936 of before on the geometric mean of the 54 cases, 2.97 times rg, no eligible regression); each a printed patch. Steps 2 to 4 (a line without allocation, the match iterator, the printing sinks) and two probes are briefs, each planned in a session of its own; Q-76 answered (A-62): equality. Step 2 measured in session 457 (PR-63: the read-only search proved equal to `findFwdImp`); Q-79 answered B (A-65: the batched round, two `Api` changes); planned in part in session 458 (A-66): P21.4 printed (the read-only search resumed where it stops, proved), P21.5 to P21.9 for its next planning session; P21.4 done (session 459); Q-80 answered A (A-67: `mayQuit`); planned in session 460 (A-68): P21.5 (the matcher's batch, proved equal to its default), P21.6 (the sink's batch and the laws of a sink that takes runs, proved for the summary sink), P21.7 (the round, proved equal to the loop) and P21.9 (the step's gate) printed; in instructions the step is 0.185 of before on `one_every_line` and 0.921 on the geometric mean of the 54 cases; P21.5 to P21.7 done (sessions 461 to 463); **step 2 done and kept** (P21.9, session 464: 0.930 of before on the geometric mean of the 54 cases, 2.74 times rg; `one_every_line` 435 to 63 ms; no eligible regression); P21.8 planned in session 465 (A-69): P21.10 printed (the step's pair and its `some` gone, the run record updated in place, gated in time on `one_every_line`), the rest DECISIONS.md PR-64 with Q-82 | 9, and briefs | 3 (done: sessions 454 to 456), then a planning session a step |
 | later | **Needs planning** (A-43, session 256 continued): six things ripgrep has that the port lacks (the one-pass DFA and the bounded backtracker; SIMD searchers; the reverse strategies of `meta`; Aho-Corasick's contiguous NFA and prefilters; threads and memory maps; and, since A-44, a dense DFA in `meta` that is fast), as briefs NP-1 to NP-6 at the end of this file; and, since A-45, tier B of the regex engine's proof (NP-7). No task: each needs a planning session first | - | - |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
@@ -28425,17 +28426,18 @@ PR-62's):
 | Step | PR-62 items | State |
 |---|---|---|
 | 1 | 1 (start-up constants) and 2 (the line count eight bytes a step) | **done: P21.1, P21.2, P21.3** (sessions 454 to 456; both patches kept) |
-| 2 | 3 and 4: an entry into the matcher that allocates nothing, and the searcher's round without the monad's cells | **measured in session 457** (PR-63); Q-79 answered (A-65): B, the batched round; **planned in part in session 458** (A-66, "Step 2: the batched round" below): P21.4 printed, **done in session 459**; Q-80 answered (A-67): A, `mayQuit`; **planned in session 460** (A-68): P21.5, P21.6, P21.7 and P21.9 printed; P21.8 a brief after the gate; **done and kept: P21.4 to P21.7, P21.9** (sessions 459 to 464; P21.9's gate: 0.930 of before on the geometric mean of the 54 cases, 2.74 times rg, no eligible regression) |
+| 2 | 3 and 4: an entry into the matcher that allocates nothing, and the searcher's round without the monad's cells | **measured in session 457** (PR-63); Q-79 answered (A-65): B, the batched round; **planned in part in session 458** (A-66, "Step 2: the batched round" below): P21.4 printed, **done in session 459**; Q-80 answered (A-67): A, `mayQuit`; **planned in session 460** (A-68): P21.5, P21.6, P21.7 and P21.9 printed; P21.8 a brief after the gate; **done and kept: P21.4 to P21.7, P21.9** (sessions 459 to 464; P21.9's gate: 0.930 of before on the geometric mean of the 54 cases, 2.74 times rg, no eligible regression); **P21.8 planned in session 465** (A-69): P21.10 printed, the rest PR-64 and Q-82 |
 | 3 | 5: the match iterator | a brief below |
 | 4 | 6: the printing sinks | a brief below |
 | beside them | 8: a probe of a word-at-a-time scan for small needle sets; 9: system calls per file | briefs below |
 
-**The tasks a session may take from this phase are P21.1 to P21.7 and P21.9**, in that order. A session that finds
-them `[x]` stops and reports that the next step needs its planning session (P21.8 and steps 3 and 4 are briefs). It
+**The tasks a session may take from this phase are P21.1 to P21.7, P21.9 and P21.10**, in that order. A session that
+finds them `[x]` (P21.10 `[x]` or `[~]`) stops and reports that the next step needs its planning session (steps 3 and 4
+are briefs; what P21.8 left is DECISIONS.md PR-64, Q-82). It
 does not plan a step and does not build from a brief. Step 2's first planning session (session 457, A-64) wrote no
 task; after the user's answer B to Q-79 (A-65: the batched round) its second (session 458, A-66) printed P21.4 and the
-two `Api` changes; its third (session 460, A-68) printed P21.5, P21.6, P21.7 and P21.9; no session builds from a task
-without a marker.
+two `Api` changes; its third (session 460, A-68) printed P21.5, P21.6, P21.7 and P21.9; P21.8's (session 465, A-69) printed
+P21.10; no session builds from a task without a marker.
 
 **What was checked in session 453, on a scratch worktree of `9c07e56`** (evidence, not a dependency:
 `/home/semar/.cache/leangrep-baselines/phase21-plan/`):
@@ -35364,7 +35366,7 @@ instruction counts (finding 13) say what to expect; they are not the gate.
 two tables of PLAN.md say so, or it is undone with its proposal in DECISIONS.md; the four commands pass with the counts
 step 6 or step 7 names.
 
-### P21.8 What is left of a line (a brief, not a task: no marker; after the gate, by a planning session of its own)
+### P21.8 What is left of a line (a brief, not a task: no marker; planned in session 465, A-69: P21.10 below, the rest PR-64)
 
 What the round still allocates a line, measured by session 460 on the binary of P21.7's port text (finding 14): 5.0
 objects a line in the loop on `ctl_short_lines`: the run record and the step's pair (2, in `coreLines`), `memchr`'s
@@ -35375,6 +35377,307 @@ tree P21.9 kept (`perf` and gdb as PROGRESS.md "Session 460" says); (2) a protot
 instructions on `one_every_line`, `ctl_short_lines` and `one_count_dense`; (3) what each costs in proof: the run record
 and the pair are in P21.5's `coreLines` and P21.7's `runStep`, whose theorems must keep their statements; then the
 text of what pays, or the brief dropped with the numbers.
+
+**What session 465 found** (A-69; the planning of this brief; DECISIONS.md PR-64 has the tables, PROGRESS.md "Session 465"
+the rest):
+
+18. **The allocations a line again**, on the binary P21.9 kept (`2986edfbf6879925`), by gdb as session 460 counted them: on
+    `ctl_short_lines` 367,727 objects, five a line in the loop, as finding 14 says in number. What it names is corrected:
+    the two in `coreLines` are the step's pair (24 bytes) and its `some` (16 bytes); the run record is updated in place.
+    The other three: `memchr`'s `some` (in `lineEndAt`), `FwdRO.done` (`fwdAfterRO`), `Scan` (`scanFwdFast`).
+19. **Each removal alone**, in a scratch worktree, in instructions (PR-64's table): A, the step called at one place in
+    `coreLines`, 0.933 on `one_every_line`, 0.945 on `ctl_short_lines`, 0.998 on `one_count_dense`; R, `runStep`'s four
+    record updates out of line, 1.023, 1.018 and 0.944; **A and R together 0.855, 0.875 and 0.944**, 3 allocations a
+    line. A alone rebuilds the run record a line (the step inlined, the record update is taken apart into a join point's
+    parameters); R alone keeps it in place, but the step's pair stays. D (`FwdRO.done` in a word) 0.935; C (`Scan` in a
+    word) 0.968; B (the line's end eight bytes a step) 0.976, slower in time on the `Pre` cases; B-C (a C `memchr`
+    without `Option`) 0.953, no gain in time, and new C.
+20. **What each costs in proof.** A: nothing; P21.5's proof (`coreLines_eq_aux`) compiles unchanged on the new text. R:
+    six `simp` calls of P21.7's proof name the helper they unfold; no statement changes, and the three copies of port
+    text of finding 17c (`round`, `matchByLineFastInvert`, `runRound`) are not touched. D, C and B: a new equality each,
+    not written (PR-64 says which).
+21. **What clears the bar.** A and R: 0.858 to 0.899 of the base on `one_every_line` in six quick timings, so they are
+    P21.10 below. On top of them D is 0.863 to 0.927 in four quick timings (0.936 in instructions) but searches a line
+    twice where the lazy DFA misses its cache, which raises `one_words_1k` (eligible) by 5.8% in instructions; its proof
+    is not written. C does not clear the bar on top of D (0.937, 0.930). They are PR-64 and Q-82, not tasks.
+
+### P21.10 `[ ]` What is left of a line: the step's pair and its `some` gone, the run record updated in place
+
+**Depends on:** P21.9 `[x]` (the step kept). **Files:** `Leangrep/GrepRegex/Matcher.lean`, `Leangrep/Searcher/Core.lean`,
+`LeangrepProofs/Searcher/Core.lean`.
+
+**Why.** After P21.9 the round still allocates five objects for each line it takes on the lazy DFA's path (finding 18).
+Two are the step's result, a pair and a `some`: `coreLines` calls the step at three places, so the compiler lifts it into
+a function of its own that returns them on the heap. This task calls the step at one place, where the compiler inlines it
+and builds neither, and keeps the run record updated in place. Session 465 measured it at 0.855 of the instructions on
+`one_every_line` (finding 19).
+
+**What the patch does.**
+- `Leangrep/GrepRegex/Matcher.lean`, `RegexMatcher.coreLines`: a local function `found` runs the step on a match and
+  goes on to the next line, or finishes as `finish` does. The three places that find a match (the slow search's answer,
+  the PikeVM's after a lazy DFA error, the read-only search's `.done`) call `found` in place of their own `match step s
+  off with ...`. Nothing else changes; no type, no `Api`.
+- `Leangrep/Searcher/Core.lean`: `runStep`'s four record updates become `RunScan.setAtEnd`, `RunScan.first`,
+  `RunScan.extend` and `RunScan.setNext`, each `@[noinline]`, and `runStep` calls them. Inlined into `coreLines` (or
+  `preLines`), an update is taken apart into a join point's parameters and the record (64 bytes) is built again a line;
+  out of line, it is updated in place.
+- `LeangrepProofs/Searcher/Core.lean`: in six `simp` calls that unfold `runStep`, the helper the case meets is unfolded
+  too (`RunScan.setAtEnd` at the buffer's end, `.first`, `.extend`, `.setNext`). No statement changes. P21.5's proof
+  needs no change.
+
+**Measured in session 465** (the patch on `a43ea61` with the collaborator's rename in `RabinKarp.lean`; the base is
+`.lake/p21/P21.9/B`, `2986edfbf6879925`): in instructions, `.lake/p21/instr.sh`'s six cases and `ctl_short_lines`
+(three runs a reading):
+
+| case | A (before) | B (after) | B ÷ A |
+|---|---:|---:|---:|
+| `one_every_line` | 965,793,996 | 825,566,134 | 0.855 |
+| `one_count_dense` | 356,802,395 | 336,812,243 | 0.944 |
+| `one_count_invert_dense` | 483,885,375 | 464,491,763 | 0.960 |
+| `one_words_1k` | 1,541,734,001 | 1,538,310,880 | 0.998 |
+| `ctl_words_100_w` | 1,284,294,480 | 1,283,723,994 | 1.000 |
+| `one_only_matching_count` | 107,421,989 | 107,428,674 | 1.000 |
+| `ctl_short_lines` | 93,097,524 | 81,424,194 | 0.875 |
+
+These are step 2's lines below, run as printed, with A = `.lake/p21/P21.9/B` and B the patch's binary (`cbeb2850e8379b71`).
+On all 57 cases (54 and the three controls) in instructions the geometric mean is 0.993 and no case is above 1.000; every
+output is equal (the two `--json` cases differ in every pair of runs: their output holds the elapsed time). Allocations on
+`ctl_short_lines`: 367,727 to 236,680 (three a line in the loop, finding 18). Quick times (hyperfine medians of 15 runs,
+the 1-minute load 1.8 to 5, not a gate): `one_every_line` 0.858 to 0.899 of A in six readings.
+
+**Steps.** From the repository root, in this order, one line at a time.
+
+1. The patch and the two binaries (A before it, B after):
+
+   ```
+   mkdir -p .lake/p21/P21.10 && lake build && cp .lake/build/bin/leangrep .lake/p21/P21.10/A
+   awk -v id="P21.10" '$0 == "```diff " id {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p21/P21.10.patch
+   git apply --check .lake/p21/P21.10.patch
+   git apply .lake/p21/P21.10.patch
+   lake build && cp .lake/build/bin/leangrep .lake/p21/P21.10/B
+   sha256sum .lake/p21/P21.10/A .lake/p21/P21.10/B
+   ```
+
+   A's hash should be P21.9's B (`2986edfbf6879925`); if it is another, PROGRESS.md says why (`git status --short`: the
+   collaborator's uncommitted `Leangrep/AhoCorasick/Packed/RabinKarp.lean` is in both A and B, which is right).
+2. The instructions. If `.lake/p21/instr.sh` does not exist, extract it with the two lines P21.7's "Steps" gives (its
+   block is `P21-instr`). If `.lake/bench/controls/short_lines.txt` does not exist, run `scripts/bench.sh --controls -n 1
+   ctl_short_lines` once. Then:
+
+   ```
+   .lake/p21/instr.sh .lake/p21/P21.10/A .lake/p21/P21.10/B > .lake/p21/P21.10/instr.txt
+   awk 'NR <= 6 {a[$2] = $3} NR > 6 {printf "%-26s %.3f\n", $2, $3 / a[$2]}' .lake/p21/P21.10/instr.txt
+   (h=$(pwd)/.lake/bench/home && cd .lake/bench/controls && perf stat -x, -r 3 -e instructions:u -o ../../p21/P21.10/ctl.A.txt env -i HOME="$h" PATH=/usr/bin:/bin ../../p21/P21.10/A -j1 --no-mmap -c . short_lines.txt > /dev/null)
+   (h=$(pwd)/.lake/bench/home && cd .lake/bench/controls && perf stat -x, -r 3 -e instructions:u -o ../../p21/P21.10/ctl.B.txt env -i HOME="$h" PATH=/usr/bin:/bin ../../p21/P21.10/B -j1 --no-mmap -c . short_lines.txt > /dev/null)
+   awk -F, '/instructions/ {v[++n] = $1} END {printf "ctl_short_lines %d %d %.3f\n", v[1], v[2], v[2] / v[1]}' .lake/p21/P21.10/ctl.A.txt .lake/p21/P21.10/ctl.B.txt
+   ```
+
+   The second line prints B's instructions over A's for six cases, the last line A's and B's counts and the ratio for
+   `ctl_short_lines`. **If a ratio is outside the "done when" bounds, stop before timing**: undo the patch (step 6) and
+   record the readings.
+3. The four commands of CLAUDE.md "Build and test", with the counts below.
+4. The gate (Phase 21 rule 4, "Time"; Phase 18 rules 3 and 4): if `.lake/p21/gate.sh` does not exist, extract it with the
+   lines under "The two scripts (rule 4)". Then `.lake/p21/gate.sh .lake/p21/P21.10` in the background; wait for
+   `.lake/p21/P21.10/DONE` or `.lake/p21/P21.10/overcap.log` (wait on the file, not on the process) and run nothing else
+   on the machine meanwhile. Over the cap the task stays `[ ]` (rule 6 does not apply: this gate asks for a gain); try
+   again later in the session or in the next. Read it as P21.9's step 5 says: every `*.exit` is `0`, every `*.err` is
+   empty, both `pooled.hist.txt` and `pooled.ctl.txt` have the line `Checks passed`; then
+   - **no eligible regression:** both files say `ELIGIBLE REGRESSIONS: none.`;
+   - **a gain on the target:** the line `ELIGIBLE TARGET GAINS` of `.lake/p21/P21.10/pooled.hist.txt` names
+     `one_every_line`. No other case is a target: `one_count_dense` and `one_count_invert_dense` fall 5.6% and 4.0% in
+     instructions, under the bar, and `ctl_short_lines` (12.4 ms) is under the 30 ms floor and read in step 2 only.
+
+   `one_every_line` named as a regression, or not named as a gain, fails the gate at once (step 6). If the only
+   regressions named are other cases, Phase 18's "One confirmation schedule" applies exactly as P21.9's step 5 prints it,
+   with `P21.10` and `P21.10b` in place of `P21.9` and `P21.9b`: a case is a regression only if named in both
+   `.lake/p21/P21.10b/pooled.<suite>.txt` and `.lake/p21/P21.10b/pooled2.<suite>.txt`, and the gain must be named in the
+   first schedule and in `pooled2.hist.txt`. "No discretionary discards" applies.
+5. **Kept** (both readings hold): this task `[x]`. PROGRESS.md: the two hashes, step 2's seven ratios, both pooled tables
+   (`mean-table.py`'s whole output), the geometric means against rg, the batch start loads
+   (`.lake/p21/P21.10/*.start.load`), and one bullet under "Performance notes" in two sentences. In PLAN.md: this task
+   `[x]`, and row 2 of "The steps" table says P21.10 is done and kept, with `one_every_line`'s change. One commit (rule 7):
+   the three files of the patch, PLAN.md and PROGRESS.md, added by name.
+6. **Not kept** (a ratio of step 2 out of bounds, a count of step 3 that moved, a confirmed eligible regression, or no
+   gain on the target): `git apply -R .lake/p21/P21.10.patch`, then `lake build` and the four commands with the counts
+   below (they are the same before and after). Mark this task `[~]`; write the readings and the case in PROGRESS.md and
+   a proposal in DECISIONS.md part 3. One commit: PLAN.md, PROGRESS.md and DECISIONS.md, added by name.
+
+**Counts (rule 3).** The patch moves none: `lake build` 358 jobs; `lake test` 80 summary lines, 733,096 passed, 0 failed,
+25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`.
+
+**Gate: time**, step 4: no eligible regression, and `one_every_line` an eligible gain (Phase 18 rules 3 and 4; the gain
+is required, A-69).
+
+**Done when:** the patch is applied as printed; `/usr/bin/grep -c '^@\[noinline\] def RunScan\.' Leangrep/Searcher/Core.lean` prints 4 and
+`/usr/bin/grep -c 'found capmatches' Leangrep/GrepRegex/Matcher.lean` prints 3; step 2 prints under 0.90 for
+`one_every_line` and for `ctl_short_lines`, under 0.97 for `one_count_dense`, under 0.98 for `one_count_invert_dense`,
+and not above 1.01 for `one_words_1k`, `ctl_words_100_w` and `one_only_matching_count`; the four commands pass with the
+counts above; the gate's two readings hold and PROGRESS.md has what step 5 lists, or the task is `[~]` with what step 6
+lists.
+
+The patch:
+
+```diff P21.10
+diff --git a/Leangrep/GrepRegex/Matcher.lean b/Leangrep/GrepRegex/Matcher.lean
+index 35091ec..8f5ad3e 100644
+--- a/Leangrep/GrepRegex/Matcher.lean
++++ b/Leangrep/GrepRegex/Matcher.lean
+@@ -186,6 +186,18 @@ outside `[pos, hay.size]` (no prefilter answers one) sends the line to `findFwdI
+     let finish (forward : Hybrid.Cache) (acc : Nat) (searched : Bool) (s : σ) : RegexCache × (σ × Option Nat) :=
+       let forward := if searched then addSearched forward acc else forward
+       ({ regex := { capmatches, pikevm, hybrid := some { forward, reverse }, nofail }, fastLine }, (s, none))
++    -- The step on a match at `off`, then the next line. The three places that find a match call the
++    -- step only through `found` (P21.10): at one call site the compiler inlines the step, and
++    -- builds neither its pair nor its `some`.
++    let found (capmatches : Util.Captures) (pikevm : Nfa.Thompson.PikeVM.Cache) (reverse : Hybrid.Cache) (nofail : Nat)
++        (forward : Hybrid.Cache) (acc : Nat) (searched : Bool) (s : σ) (off : Nat) : RegexCache × (σ × Option Nat) :=
++      match step s off with
++      | (s, some next) =>
++        coreLines core info dfa pre univ inputF hay step capmatches pikevm reverse nofail fastLine fuel next
++          forward acc searched s
++      | (s, none) =>
++        let forward := if searched then addSearched forward acc else forward
++        ({ regex := { capmatches, pikevm, hybrid := some { forward, reverse }, nofail }, fastLine }, (s, none))
+     if pos ≥ hay.size || impossibleAt info hay.size pos then finish forward acc searched s else
+     let slow (forward : Hybrid.Cache) (acc : Nat) (searched : Bool) (s : σ)
+         (act : LazyM MatchError (Option HalfMatch)) : RegexCache × (σ × Option Nat) :=
+@@ -193,12 +205,7 @@ outside `[pos, hay.size]` (no prefilter answers one) sends the line to `findFwdI
+       let w := RegexMatcher.window hay pos
+       match act.runOn forward with
+       | (.ok none, forward) => finish forward 0 false s
+-      | (.ok (some hm), forward) =>
+-        match step s hm.offset with
+-        | (s, some next) =>
+-          coreLines core info dfa pre univ inputF hay step capmatches pikevm reverse nofail fastLine fuel next
+-            forward 0 false s
+-        | (s, none) => finish forward 0 false s
++      | (.ok (some hm), forward) => found capmatches pikevm reverse nofail forward 0 false s hm.offset
+       | (.error _, forward) =>
+         let mc : Meta.Cache := { capmatches, pikevm, hybrid := some { forward, reverse }, nofail }
+         let (r, mc) := (core.searchHalfNofail w).run mc
+@@ -207,13 +214,7 @@ outside `[pos, hay.size]` (no prefilter answers one) sends the line to `findFwdI
+           match r with
+           | none =>
+             ({ regex := { capmatches, pikevm, hybrid := some { forward, reverse }, nofail }, fastLine }, (s, none))
+-          | some hm =>
+-            match step s hm.offset with
+-            | (s, some next) =>
+-              coreLines core info dfa pre univ inputF hay step capmatches pikevm reverse nofail fastLine fuel
+-                next forward 0 false s
+-            | (s, none) =>
+-              ({ regex := { capmatches, pikevm, hybrid := some { forward, reverse }, nofail }, fastLine }, (s, none))
++          | some hm => found capmatches pikevm reverse nofail forward 0 false s hm.offset
+         | mc => ({ regex := mc, fastLine }, (s, none)) -- unreachable: `searchHalfNofail` keeps `hybrid`
+     let entry : FwdStart := match pre with
+       | none =>
+@@ -237,11 +238,7 @@ outside `[pos, hay.size]` (no prefilter answers one) sends the line to `findFwdI
+       | .done fin _ matAt =>
+         let acc := acc + (fin - at0)
+         if matAt = 0 then finish forward acc true s else
+-        match step s (matAt - 1) with
+-        | (s, some next) =>
+-          coreLines core info dfa pre univ inputF hay step capmatches pikevm reverse nofail fastLine fuel next
+-            forward acc true s
+-        | (s, none) => finish forward acc true s
++        found capmatches pikevm reverse nofail forward acc true s (matAt - 1)
+       | r =>
+         let w := RegexMatcher.window hay pos
+         slow forward acc searched s (do
+diff --git a/Leangrep/Searcher/Core.lean b/Leangrep/Searcher/Core.lean
+index 266f966..0ad3a01 100644
+--- a/Leangrep/Searcher/Core.lean
++++ b/Leangrep/Searcher/Core.lean
+@@ -436,19 +436,36 @@ structure RunScan where
+   hasNext : Bool := false
+   atEnd : Bool := false
+ 
++/-- The scan ends at the buffer's end. This and the next three are `runStep`'s record updates, out of
++line (`@[noinline]`, P21.10): inlined into `RegexMatcher.coreLines` or `preLines`, an update is taken
++apart into a join point's parameters and the record is built again a line; out of line, it is
++updated in place. -/
++@[noinline] def RunScan.setAtEnd (r : RunScan) : RunScan := { r with atEnd := true }
++/-- The line `[ls, le)` is the run's first. -/
++@[noinline] def RunScan.first (r : RunScan) (ls le : Nat) : RunScan :=
++  { r with start := ls, «end» := le, lines := 1, left := r.left - 1 }
++/-- The line that ends at `le` follows the run. -/
++@[noinline] def RunScan.extend (r : RunScan) (le : Nat) : RunScan :=
++  { r with «end» := le, lines := r.lines + 1, left := r.left - 1 }
++/-- The line `[ls, le)` does not follow the run: the scan ends. -/
++@[noinline] def RunScan.setNext (r : RunScan) (ls le : Nat) : RunScan :=
++  { r with nextStart := ls, nextEnd := le, hasNext := true }
++
+ /-- The round's `step`: the line of the match that ends at `i` joins the run when it is the run's
+ first or follows it, and the scan goes on while the run may take more; any other line ends the
+ scan. -/
+ @[inline] def runStep (buf : ByteArray) (lt : UInt8) (r : RunScan) (i : Nat) : RunScan × Option Nat :=
+   let ls := lineStartFrom buf lt r.end i
+-  if ls == buf.size then ({ r with atEnd := true }, none)
++  if ls == buf.size then (r.setAtEnd, none)
+   else
+     let le := lineEndAt buf lt ls i
+     if r.lines == 0 then
+-      ({ r with start := ls, «end» := le, lines := 1, left := r.left - 1 }, if r.left > 1 then some le else none)
++      let more := r.left > 1
++      (r.first ls le, if more then some le else none)
+     else if ls == r.end then
+-      ({ r with «end» := le, lines := r.lines + 1, left := r.left - 1 }, if r.left > 1 then some le else none)
+-    else ({ r with nextStart := ls, nextEnd := le, hasNext := true }, none)
++      let more := r.left > 1
++      (r.extend le, if more then some le else none)
++    else (r.setNext ls le, none)
+ 
+ /-- What a round leaves of the core. -/
+ structure RoundOut (Cache S : Type) where
+diff --git a/LeangrepProofs/Searcher/Core.lean b/LeangrepProofs/Searcher/Core.lean
+index 9b09f2b..55aa534 100644
+--- a/LeangrepProofs/Searcher/Core.lean
++++ b/LeangrepProofs/Searcher/Core.lean
+@@ -657,7 +657,7 @@ theorem scan_eq (buf : ByteArray) (se : Searcher) (ma : M) (lt : UInt8) (abs : N
+         generalize he : lineEndAt buf se.config.lineTerm.asByte a i = e at hloc hae hesz hline heok
+         by_cases hasz : a = buf.size
+         · have hasz' : (a == buf.size) = true := by simpa using hasz
+-          simp only [runStep, hls, hasz', ↓reduceIte, roundAfter, hrunsink, pure_bind, stepRec, findRec, hp, hf, hloc]
++          simp only [runStep, RunScan.setAtEnd, hls, hasz', ↓reduceIte, roundAfter, hrunsink, pure_bind, stepRec, findRec, hp, hf, hloc]
+         · have hasz' : (a == buf.size) = false := by simpa using hasz
+           obtain ⟨s'', hmat, hP''⟩ := hsink.matched s' (runMatch se buf abs a e) hPs'
+           have hline' := hline hasz
+@@ -680,13 +680,13 @@ theorem scan_eq (buf : ByteArray) (se : Searcher) (ma : M) (lt : UInt8) (abs : N
+               by_cases hk : k = 0
+               · subst hk
+                 obtain ⟨rfl, rfl⟩ := hrun.zero
+-                exact ⟨a, Run.snoc (Run.nil a _) hline' hmat, by simp [runStep, hls, he, hasz']⟩
++                exact ⟨a, Run.snoc (Run.nil a _) hline' hmat, by simp [runStep, RunScan.first, hls, he, hasz']⟩
+               · have hap : a = p := by
+                   rcases hj with h | h
+                   · exact absurd h hk
+                   · exact h
+                 subst hap
+-                exact ⟨s0, Run.snoc hrun hline' hmat, by simp [runStep, hls, he, hasz', hk]⟩
++                exact ⟨s0, Run.snoc hrun hline' hmat, by simp [runStep, RunScan.extend, hls, he, hasz', hk]⟩
+             dsimp only
+             rw [hstep]
+             cases L' with
+@@ -707,7 +707,7 @@ theorem scan_eq (buf : ByteArray) (se : Searcher) (ma : M) (lt : UInt8) (abs : N
+             have hmin : min (L' + 1) fuel = L' + 1 := by
+               have : k ≠ 0 := fun h => hj (Or.inl h)
+               omega
+-            simp only [runStep, hls, he, hasz', hk, hap, Bool.false_eq_true, ↓reduceIte, roundAfter, hrunsink, pure_bind,
++            simp only [runStep, RunScan.setNext, hls, he, hasz', hk, hap, Bool.false_eq_true, ↓reduceIte, roundAfter, hrunsink, pure_bind,
+               hmat, hmin, Nat.add_sub_cancel]
+             exact hround _ _ _ _ _ _ _ _ _ (Or.inl (by omega)) hP'' heok'
+       · obtain ⟨hloc, hae, hesz, hastart, hline, heok⟩ := locate_spec buf se.config.lineTerm.asByte i hsz hlt
+@@ -907,8 +907,8 @@ theorem firstLine_eq (buf : ByteArray) (se : Searcher) (ma : M) (hsz : buf.size
+         generalize lineStartFrom buf se.config.lineTerm.asByte 0 i = a at hloc hae hesz hastart hline heok hls
+         generalize he : lineEndAt buf se.config.lineTerm.asByte a i = e at hloc hae hesz hline heok
+         by_cases hasz : a = buf.size
+-        · simp [runStep, hls, hasz, hloc, lineOut]
+-        · simp [runStep, hls, he, hasz, hloc, lineOut]
++        · simp [runStep, RunScan.setAtEnd, hls, hasz, hloc, lineOut]
++        · simp [runStep, RunScan.first, hls, he, hasz, hloc, lineOut]
+       · obtain ⟨hloc, hae, hesz, hastart, hline, heok⟩ := locate_spec buf se.config.lineTerm.asByte i hsz hlt
+         have hls := lineStartFrom_eq buf se.config.lineTerm.asByte pos i hsz hlt hstart
+         generalize lineStartFrom buf se.config.lineTerm.asByte 0 i = a at hloc hae hesz hastart hline heok hls
+```
 
 ### The later steps: briefs, not tasks
 

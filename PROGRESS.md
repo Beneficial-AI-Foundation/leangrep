@@ -23373,3 +23373,59 @@ d006acfe51619144  -j1 --no-mmap -i Utf8Sequences        6725072 instructions:u
 - The collaborator's uncommitted edit of `RabinKarp.lean`, `.verilib/`, `bench.txt`, `bench-ctl.txt` and `install.sh` left alone and not committed. `PORT_MAP.md` unchanged (Phase 21 rule 7).
 - Stubs: none added or removed. Performance notes: one bullet added, "Phase 21, after step 2 (session 464)".
 - **Next: no task.** P21.1 to P21.7 and P21.9 are `[x]`; Phase 21 says a session that finds them so stops and reports that the next step needs its planning session. P21.8 (what is left of a line: 5.0 allocations, finding 14) is a brief whose planning session P21.9's keeping now allows; steps 3 and 4 are briefs. The only other open marker, P18.3b, waits for the user's answer to Q-81, whose choice is now live: its option (A), "close P18.3b as overtaken once P21.9 keeps the step" (recommended there), has its condition met; (B) plans it again for the searches that keep the loop.
+
+## Session 465: 2026-12-02: P21.8 planned (A-69): the allocations a line again, six removals prototyped, P21.10 printed, the rest PR-64
+
+Started from `a43ea61` (`main`; session 464's last commit). A planning session the user asked for (A-69), overriding Phase
+21's stop: the three "does first" items of P21.8 in order, in a scratch worktree of `a43ea61` with the collaborator's
+uncommitted rename in `Leangrep/AhoCorasick/Packed/RabinKarp.lean` applied (so its base binary is `.lake/p21/P21.9/B`,
+`2986edfbf6879925`). **No file under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `scripts/` or `c/` changed on `main`.**
+Edited: DECISIONS.md (A-69; Q-82; PR-64), PLAN.md (under P21.8: findings 18 to 21 and P21.10 with its patch; P21.8's
+heading; the table of phases, step 2's row, the paragraph of the tasks a session may take, and the "Next task" note) and
+this file. Evidence (not a dependency): `/home/semar/.cache/leangrep-baselines/phase21-p218/` (the prototypes' patches,
+the allocation tables, the instruction tables, the quick timings, the planning schedule).
+
+- **(1) The allocations a line** (gdb, a breakpoint on `lean_alloc_small_object_core`, every Nth call sampled with its size
+  and two or three callers, as session 460 counted them). The base on `ctl_short_lines` (65,536 lines): 367,727 objects,
+  five a line in the loop, each 65.5k: the step's pair (24 bytes, `coreLines`), the step's `some` (16, `coreLines`),
+  `memchr`'s `some` (16, `mk_some` under `coreLines`), `FwdRO.done` (32, `fwdAfterRO`), `Scan` (32, `scanFwdFast`).
+  Finding 14 named the first two "the run record and the step's pair": the record is updated in place, and the two are
+  the pair and its `some` (finding 18 corrects it). `one_every_line` (797,435 lines): the same five, 4.03 M objects.
+  `one_count_dense` (the `Pre` path): 1.64 M objects; per line the step's pair and `some` in `preLines`, the record
+  rebuilt (64 bytes), `Choice.find`'s `Span` and `some`; per run the round's and the summary sink's objects.
+- **(2) The removals, alone and stacked** (instructions: `perf stat -r 3 -e instructions:u`; base 965,804,963 on
+  `one_every_line`, 93,107,614 on `ctl_short_lines`, 356,877,089 on `one_count_dense`, 483,985,253 on
+  `one_count_invert_dense`; DECISIONS.md PR-64 has the whole table): A (the step called at one place in `coreLines`)
+  0.933, 0.945, 0.998, 0.999; R (`runStep`'s record updates out of line) 1.023, 1.018, 0.944, 0.960; **A and R 0.855,
+  0.875, 0.944, 0.960**; B (the line's end eight bytes a step) 0.976, 0.982, 1.004, 1.001; B-C (a C `memchr` with no
+  `Option`) 0.953, 0.962, 0.970, 0.975; C (`Scan` in a word) 0.968, 0.971, 1.000, 1.000; D (`FwdRO.done` in a word) 0.935,
+  0.944, 1.000, 1.000; A, R and D 0.800, 0.828, 0.944, 0.960; A, R, C and D 0.760, 0.792, 0.944, 0.960. Allocations on
+  `ctl_short_lines`: A 302,252 (four a line: the record rebuilt, 64 bytes), A and R 236,680 (three), A, R, B, C and D
+  40,061 (none). Every output equal.
+- **Quick times** (hyperfine 2.0.0, `-N -w 3 -r 15`, the binaries of a case interleaved, medians; two rounds a ranking;
+  1-minute load 1.8 to 5: estimates, not a gate). `one_every_line` against the base: A and R 0.865, 0.880, 0.858, 0.870,
+  0.865, 0.899; D 0.923, 0.959; C 0.932, 0.968; B 0.981, 1.038 (and 1.063, 1.074 on `one_count_dense`, 1.075, 1.065 on
+  `one_count_invert_dense`); B-C 1.019, 1.044; all five 0.772, 0.774. On top of A and R: D 0.913, 0.863, 0.899, 0.927 on
+  `one_every_line`, 1.063 and 0.954 on `one_words_1k`; C on top of A, R and D 0.937, 0.930.
+- **All 57 cases in instructions** (session 460's `pstat3.sh`; B, A and R, A R D, A R C D): A and R against the base, the
+  geometric mean 0.993, no case above 1.000, the largest falls the four line cases; D on top of them raises `one_words_1k`
+  1.058 and `ctl_words_100_w` 1.013 (D's second search where the lazy DFA misses its cache, PR-64 item 3); C on top of D
+  raises none. Every output equal but the two `--json` cases, which differ between any two runs (their elapsed time).
+- **(3) What each costs in proof.** A: nothing; P21.5's `LeangrepProofs/GrepRegex/ScanLines.lean` compiles unchanged on
+  the new `coreLines`. R: six `simp` calls of `LeangrepProofs/Searcher/Core.lean` (P21.7's) name the helper their case
+  unfolds (one name each; each name checked used: the unused-argument linter is silent on those lines); no statement
+  changes, and finding 17c's three copies (`round`, `matchByLineFastInvert`, `runRound`) are untouched. D, C and B: a new
+  equality each, not written (PR-64 items 3 to 5).
+- **P21.10 printed** (A and R). Built on the scratch tree with its proof; the four commands there: `lake build` 358 jobs;
+  `lake test` 80 summary lines, 733,096 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`;
+  `difftest: 2903 passed, 0 failed`; `lint: ok` (P21.7's counts: the patch moves none). The binary is `cbeb2850e8379b71`,
+  the same bytes as the prototype's (the comments change no code). The patch extracted from PLAN.md with the task's own
+  `awk` line is byte-identical to the tested diff; `git apply --check` passes on `main`; applied to a `git archive` copy of
+  HEAD it gives the three tested files. Step 2's lines were run as printed (A = `.lake/p21/P21.9/B`): 0.855, 0.944, 0.960,
+  0.998, 1.000, 1.000, and `ctl_short_lines 93097524 81424194 0.875`, inside the "done when" bounds.
+- **The planning schedule** (P21.10's step 4 as printed, on the same two binaries; evidence, not the task's gate): started 19:42 with `WAITCAP` at its default (45 minutes a batch); at this commit its first batch
+  still waits for a 1-minute load under 2 (2.6 to 3.6, other users' processes). A later commit records it.
+- **Not done.** D's proof and its second search (PR-64, Q-82); the `Pre` path's step pair and `some` in `preLines`; no
+  time schedule of any prototype but A and R.
+- **Next:** P21.10 (the first `[ ]` task in file order whose dependencies are `[x]`). Q-82 and Q-81 wait for the user;
+  nothing waits on them.

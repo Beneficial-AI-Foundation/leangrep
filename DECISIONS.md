@@ -2766,6 +2766,46 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
        the user, Q-81. Its "Depends on" in PLAN.md says so; it stays skipped.
   - Statuses: PR-63 "accepted, option B (A-65); planned, A-66 and A-68"; PR-25 "planned as PLAN.md P21.4 to P21.9". Open
     questions: Q-19, Q-42, Q-43 and Q-81; numbering continues from Q-82.
+- **A-69 (A-68; PR-62; PR-63; PLAN.md Phase 21, step 2, P21.8; 2026-12-02, the user, session 465).** The user: "This is a
+  planning session, and I'm asking for it: plan what is left of Phase 21 step 2, "a line without allocation". The live brief
+  is PLAN.md "P21.8 What is left of a line". It overrides Phase 21's rule that a session finding P21.1–P21.9 [x] stops.
+  [...] Do P21.8's three "does first" items in order. Baseline: `.lake/p21/P21.9/B` (sha256 starts `2986edfbf6879925`).
+  (1) Count the allocations a line again on that binary. [...] (2) Prototype each removal on its own, in a scratch worktree,
+  never on main, and measure it in instructions on `one_every_line`, `ctl_short_lines` and `one_count_dense`. (3) Say what
+  each removal costs in proof. The statements of P21.5's and P21.7's theorems must stay as they are (`coreLines`,
+  `runStep`, `Core.matchByLineFast_eq`). P21.7's proof file ties three copies of port text to the port by `rfl` (finding
+  17c). No `Api` change without me: write a proposal in DECISIONS.md part 3. The gate: `ctl_short_lines` now runs at 12.4
+  ms, under the 30 ms floor, so it can only be read in instructions. Choose the time targets from cases that are still
+  eligible (A median ≥ 30 ms). If no removal clears the 8% bar, bring that to me as a question. Do not waive the gain
+  yourself (A-63 was my call, for P21.2 only). Two possible endings, either is fine: (a) Tasks with markers, in exact
+  text, each patch built, proved and run through the four commands on a scratch tree, then extracted from PLAN.md and
+  checked with `git apply --check`, with checkable "done when" lines. (b) The brief dropped, with its numbers recorded. A
+  probe that fails becomes a proposal, not a plan. [...] Record this request as the next A-entry in DECISIONS.md."
+  - **What the session did with it** (its reading, for the user to overrule). The three items ran in their order in a
+    scratch worktree of `a43ea61` with the collaborator's rename in `RabinKarp.lean` (whose base binary hashes
+    `2986edfbf6879925`); nothing under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `scripts/` or `c/` changed on `main`.
+    (1) Finding 14 holds in number and is corrected in what it names: on `ctl_short_lines` the loop allocates 5 objects a
+    line, the step's pair (24 bytes) and its `some` (16 bytes) in `coreLines`, `memchr`'s `some`, `FwdRO.done` and `Scan`;
+    the run record is updated in place. (2) Six removals were prototyped alone and in stacks (PLAN.md "What session 465
+    found"; PROGRESS.md "Session 465" has the tables). (3) Each one's proof cost is written there. **One task is printed,
+    P21.10** (A and R below together: the step's pair and its `some` gone, the run record updated in place; 0.855 of the
+    instructions on `one_every_line`, 0.875 on `ctl_short_lines`, 0.944 on `one_count_dense`), built, proved (the
+    statements unchanged) and run through the four commands on the scratch tree, then extracted from PLAN.md and checked
+    with `git apply --check`. Its gate is time, with `one_every_line` the named target. **The rest is a proposal, PR-64,
+    with Q-82**: the one removal near the bar on top of P21.10 (D, `FwdRO` packed in a word: 0.863 to 0.927 of its time
+    on `one_every_line` in four quick timings) also raises `one_words_1k`, an eligible case, by 5.8% in instructions, and
+    its proof was not written. No `Api` changes.
+  - **Decided in the planning, for the user to overrule** (PLAN.md has each where it applies):
+    1. **A and R are one task.** A alone (the step called at one place in `coreLines`) is 0.933 of the instructions on
+       `one_every_line`, but the run record is then rebuilt a line (64 bytes); R alone (`runStep`'s four record updates out
+       of line) is 1.023 there and 0.944 on `one_count_dense`. Together: 0.855 and 0.944, 3 allocations a line.
+    2. **P21.10's gain target is `one_every_line` alone** (63.0 ms in P21.9's table; the prototype 0.858 to 0.899 of the
+       base in six quick timings). `one_count_dense` and `one_count_invert_dense` fall 5.6% and 4.0% in instructions,
+       under the bar, so they are not named; `ctl_short_lines` is read in instructions only, in the "done when" line.
+    3. **B is dropped**: the line end found eight bytes a step in Lean in place of `memchr` is 0.976 of the instructions
+       on `one_every_line` but slower in time on both `Pre` cases (1.06 to 1.08). **B-C is not proposed**: the same with
+       a C function that returns no `Option` is new C (rule 9 as A-59 amended it) and showed no time gain.
+  - Statuses: PR-64 open, with Q-82. Open questions: Q-19, Q-42, Q-43, Q-81 and Q-82; numbering continues from Q-83.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -3542,6 +3582,16 @@ the answer.` Numbering continues from Q-74.
   once P21.9 keeps the step (recommended: its measured gain is the round's now, and the loop's cost on the printing searches
   is step 4's subject). **(B)** Plan it again after P21.9, for the searches that keep the loop; a planning session measures
   first. If P21.9 undoes the step, P18.3b stands as A-42 left it. Nothing waits on the answer: P18.3b is skipped meanwhile.
+- **Q-82 (A-69; PR-64; PLAN.md Phase 21, step 2, P21.10).** After P21.10 a matching line of the round's lazy DFA path still
+  allocates three objects: `memchr`'s `some`, the read-only search's `FwdRO.done` and its scan's `Scan` (PR-64 has what was
+  measured). Packing `FwdRO.done` in a word (PR-64's D) is 0.863 to 0.927 of P21.10's time on `one_every_line` in four
+  quick timings, 0.936 in instructions; but where the lazy DFA misses its cache it searches the line twice, which raises
+  `one_words_1k` (eligible, 119 ms) by 5.8% in instructions, and its proof (a copy of the read-only loops, proved equal to
+  them by induction) is not written. The other two removals do not clear the bar. **(A)** Plan D in a planning session of
+  its own: remove its second search first, then print it with its proof and a time gate on top of P21.10. **(B)** Close
+  step 2 with P21.10 and keep PR-64 as the record (recommended: D's gain is on one case and two of its four readings are
+  at the bar or above it, it needs a design not yet made, and steps 3 and 4 hold the larger per-line costs of PR-62).
+  Nothing waits on the answer: P21.10 is printed either way.
 Q-35 was settled for this phase in A-33.
 Q-74, Q-75 and Q-78 were answered as A-59 (their text is this file at commit `92605a1`); Q-76 and Q-77 were rewritten there.
 Q-77 was answered as A-60 (its text is this file at commit `c47cc15`).
@@ -6006,3 +6056,67 @@ per-line sink call) would be built, proved and replaced by the batched round, wh
 about 173 ms on `one_every_line`, 12 against 23 on `-c .` short lines, 23 against 34 on `-c e` (finding 6). Neither design is
 shown to reach rg: the batched round's ceilings are still 2.3 to 4 times rg. The pieces of finding 7 are the batched round's
 first tasks either way.
+
+### PR-64 What a line still allocates after P21.10: the line's end, the read-only search's result and its scan, measured; the one removal near the bar searches a line twice on a cache miss (2026-12-02, session 465, status: open, Q-82)
+
+Asked by the user (A-69), as the end of P21.8's planning for whatever does not become a task. Evidence (not a dependency):
+the session's scratchpad, summarised in PROGRESS.md "Session 465"; the patches are the prototypes' text, not printed. Base:
+the tree P21.9 kept, binary `2986edfbf6879925` (`.lake/p21/P21.9/B`). Instructions are `perf stat -e instructions:u`, three
+runs, the mean; times are hyperfine medians of two rounds at a 1-minute load of 1.8 to 5 (estimates, not a gate).
+
+**1. What a line allocates** (gdb on `lean_alloc_small_object_core`, every 97th call, on `ctl_short_lines`, 65,536 lines).
+The base: 367,727 objects, five a line in the loop: the step's pair (24 bytes) and its `some` (16), both in `coreLines`;
+`memchr`'s `some` (16, in `lineEndAt`); `FwdRO.done` (32, `fwdAfterRO`); `Scan` (32, `scanFwdFast`). The run record is
+updated in place. After P21.10: 236,680, three a line (`memchr`'s `some`, `FwdRO.done`, `Scan`). With A, R, B, C and D (below)
+stacked: 40,061, none a line. On `one_count_dense` (the `Pre` path, `preLines`) the base allocates more kinds: the step's
+pair and `some`, the record rebuilt (64 bytes), `Choice.find`'s `Span` and its `some`, and the round's and the summary
+sink's per-run objects; P21.10 removes the record's (1,641,710 objects to 1,450,094). The rest of the `Pre` path's
+per-line objects (the step's pair and `some` in `preLines`, `Choice.find`'s `Span` and `some`) was not prototyped.
+
+**2. The removals, each alone on the base** (instructions, the base's counts first):
+
+| removal | `one_every_line` | `ctl_short_lines` | `one_count_dense` | `one_count_invert_dense` |
+|---|---:|---:|---:|---:|
+| base | 965,804,963 | 93,107,614 | 356,877,089 | 483,985,253 |
+| A: the step called at one place in `coreLines` | 0.933 | 0.945 | 0.998 | 0.999 |
+| R: `runStep`'s record updates out of line | 1.023 | 1.018 | 0.944 | 0.960 |
+| A and R (P21.10) | 0.855 | 0.875 | 0.944 | 0.960 |
+| B: the line's end eight bytes a step, in Lean | 0.976 | 0.982 | 1.004 | 1.001 |
+| B-C: the line's end by a C `memchr` that returns no `Option` | 0.953 | 0.962 | 0.970 | 0.975 |
+| C: `Scan` packed in a `UInt64` | 0.968 | 0.971 | 1.000 | 1.000 |
+| D: `FwdRO.done` packed in a `UInt64` | 0.935 | 0.944 | 1.000 | 1.000 |
+| A, R and D | 0.800 | 0.828 | 0.944 | 0.960 |
+| A, R, C and D | 0.760 | 0.792 | 0.944 | 0.960 |
+
+In time, against the base, on `one_every_line` (two readings each): A and R 0.865 and 0.880 (and 0.858, 0.870, 0.865,
+0.899 in two later rankings); D 0.923 and 0.959; C 0.932 and 0.968; B 0.981 and 1.038, and 1.063 and 1.074 on
+`one_count_dense`, 1.075 and 1.065 on `one_count_invert_dense`; B-C 1.019 and 1.044. **On top of A and R**, D is 0.913, 0.863,
+0.899 and 0.927 on `one_every_line` (0.936 in instructions), and 1.063 and 0.954 on `one_words_1k`; C on top of A, R and D is 0.937 and 0.930 (0.950 in instructions). Every
+output equal. On all 57 cases in instructions: A and R raise none (geometric mean 0.993; no case above 1.000, and none but
+the four above falls by more than 0.6%); D on top of them raises `one_words_1k` by 5.8% and `ctl_words_100_w` by 1.3%; C on top of D raises none.
+
+**3. D, and why it is a proposal.** The text: a copy of the read-only loops, `fwdLoopROd` and `fwdAfterROd`, whose leaves
+are `encDone r : UInt64` (`.done fin _ matAt` as `fin <<< 32 ||| matAt <<< 1 ||| 1`, every other result 0; the compiler
+returns a `UInt64` unboxed). `coreLines` runs it first; on 0 it runs `fwdLoopRO` from the line's start, as now, for the
+result that resumes the search (`.loop`, `.after` and `.restart` carry a state, a position and an `Option HalfMatch`, which do
+not fit in the word). Where the lazy DFA misses its cache, the line is therefore searched twice up to the miss: that is
+`one_words_1k`'s 5.8% (an eligible case, 119 ms in P21.9's table). Ways out, none tried: the miss's fields in a second word
+held in the cache; after a miss, the rest of the batch on the present path. **Its proof, not written**: (1) `fwdLoopROd = encDone
+∘ fwdLoopRO`, and the same for `fwdAfterROd`, by strong induction on `input.end - «at»` with both bodies (40 lines of port
+text) unfolded branch by branch; (2) the decoding, a lemma about bits, which needs no bound on the search if `encDone`
+tests that `fin` and `matAt` fit and answers 0 otherwise; (3) one branch of P21.5's `coreLines_eq_aux`, rewritten with (1)
+and split on the result. No statement of P21.5 or P21.7 changes.
+
+**4. C.** `scanFwdFastN` returns the scan's position and state in one `UInt64` (a position under 2^32, else the present
+scan). Its proof: `scanFwdFastN` equal to `scanFwdFast`'s fields packed, by induction on `stop - pos`, and either a second
+copy of `fwdLoopRO` that uses it, with its equality, or `fwdLoopRO` itself changed, which P21.4's resume lemmas
+(`LeangrepProofs/RegexAutomata/Hybrid/SearchRO.lean`) unfold. It does not clear the bar on its own or on top of D.
+
+**5. B and B-C.** B (`findByteWords`, `Lines.word8` and `Lines.zeroBytes` from P21.2) would need a lemma that it finds the
+first terminator as `memchr` does, as P21.2's `countFromWords_eq` did for the count; it is slower on the `Pre` cases, so it
+is dropped. B-C's Lean body would be `(memchr ..).getD ..`, so its proof is a few lines, but it is new C (Phase 18 rule 9
+as A-59 amended it) and shows no gain in time; it is not proposed.
+
+**Recommendation** (Q-82): B, close step 2 with P21.10. What D gives is on one case, two of its four readings there (0.913,
+0.927) are at the bar or above it, and it needs its second search removed by a design not yet made; steps 3 and 4 hold the larger per-line costs of
+PR-62.
