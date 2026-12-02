@@ -2666,6 +2666,24 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     the geometric mean of the 54 cases, 2.73 on the first 47). The files `bench.txt` and `bench-ctl.txt` at the root of
     the checkout (untracked) are from 2026-11-25, binary `43538b2d` (before Phases 19 to 21): stale, not read.
   - Statuses: PR-63 proposed. Open questions: Q-19, Q-42, Q-43 and Q-79; numbering continues from Q-80.
+- **A-65 (Q-79; PR-63; PR-25; PLAN.md Phase 21, step 2; 2026-12-01, the user, session 457, after PR-63).** The user: "ok lets
+  try B on Q-79".
+  - **The answer.** Option B of Q-79: step 2 is the batched round. The round holds the matcher's cache across lines and writes
+    the lazy DFA's counters once at its end, so the cache at each stop is exactly the one the per-line loop leaves (A-62's
+    equality kept; A-60's weakening not used), through PR-25's `scanCandidateLines` (a new `Matcher` method with a default
+    body); and the summary sink's count mode is handed n matched lines at once, which brings part of step 4 (PR-62 item 6)
+    into step 2. Both are `Api` changes, which this answer allows for this purpose (CLAUDE.md rule 4): the planning session
+    prints them before anything is built.
+  - **The session's readings** (its own, for the user to overrule). (1) The sink's batch is a new `Sink` method with a default
+    body (the n calls of `matched`), as Q-79 said the session would take, not a round in `Core/Search.lean` that names
+    `SummarySink`: the user did not pick the other. (2) "Try", as A-62 read it: the planning sessions of step 2 probe first
+    (the undecided calls counted on the six regressing cases, the read-only loop in its resuming shape with its equality, the
+    fold's theorem against `findByLineFast`'s loop, the sink's law). If a probe shows B does not hold (a theorem that does not go
+    through, or a prototype whose gain is not above A's), it comes back to the user as a proposal; option A is not planned
+    without one. (3) Not a promise of parity: PR-63's ceilings for B are 2.3 to 4 times rg.
+  - Statuses: Q-79 answered here and off the list. PR-63 "accepted, option B (A-65)". PR-25 "accepted in principle (A-35); its
+    batched scan is step 2 of Phase 21 (A-65); obligation (c) kept exactly there". Open questions: Q-19, Q-42 and Q-43; numbering
+    continues from Q-80.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -3433,30 +3451,11 @@ the answer.` Numbering continues from Q-74.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
-- **Q-79 (PR-63; PLAN.md Phase 21, step 2; PR-25; A-42, A-62).** Step 2's prototype, inside today's `Api`s (the matcher entered
-  once a line, the sink called once a line), takes `one_every_line` from 422 to about 173 ms (rg 31), `ctl_short_lines` from 44
-  to 23 (rg 7) and `one_count_dense` from 81 to 38 (rg 12). What is left is per line: writing the lazy DFA's counters through
-  four nested caches (about 45 ms) and the sink event (about 55 to 60 ms); without both the same prototype runs in 72 ms. Which
-  should step 2 be?
-  - **A. The per-line design**, as the brief has it: the read-only search (handing over mid-search), `findCandidateLineWindow`'s
-    `Pre` branch, the round as a recursion (with the invert loop), each proved equal to the present code; the `Matcher` `Api`
-    unchanged. About 2 to 2.4 times on four cases; the batched round later, as PR-25's own step.
-  - **B. The batched round now** (recommended): the same read-only search and round, but the round holds the matcher's cache
-    across lines and writes the lazy DFA's counters once at its end (still A-62's equality: the cache at each stop is exactly
-    the per-line loop's), through PR-25's `scanCandidateLines` (a new `Matcher` method with a default body: an `Api` change,
-    accepted in principle in A-35); and the summary sink's count mode as a batch (n matched lines, one addition), which is part
-    of step 4 brought forward. **That is two `Api` changes, not one**: the generic round cannot hand a sink n lines at once
-    without a `Sink` method for it (a second new method with a default body: the n calls of `matched`, in
-    `Leangrep/Searcher/Api.lean`'s contract), or else a round in `Leangrep/Core/Search.lean` that names `SummarySink` (no `Api`
-    change, but a path Rust does not have). The session would take the `Sink` method; say if you prefer the other. Larger:
-    its planning session prints both changes and the fold's theorem, and it is likely two planning sessions, not one. Its
-    measured ceilings are 2.3 to 4 times rg (PR-63 finding 6), not rg.
-  - **C. A, then B** as step 2b: banks A's gain first, and rebuilds the round and the entry when B comes.
-  Nothing else waits on the answer; until it comes, no task of step 2 is written.
 Q-35 was settled for this phase in A-33.
 Q-74, Q-75 and Q-78 were answered as A-59 (their text is this file at commit `92605a1`); Q-76 and Q-77 were rewritten there.
 Q-77 was answered as A-60 (its text is this file at commit `c47cc15`).
 Q-76 was answered as A-62 (its text is this file at commit `5ff6807`).
+Q-79 was answered as A-65 (its text is this file at commit `41cd8d5`).
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
 Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-45 and Q-46 as A-46 (their text is this file at commit `e780601`); Q-47 to Q-53 as A-47 (their text is this file at commit `c837517`); Q-54 to Q-61 as A-48 (their text is this file at commit `aeb44c4`); Q-62 as A-49 (its text is PR-47's); Q-63 to Q-68 as A-50 (their text is this file at commit `faa7396`); Q-69 as A-51 (its text is PR-54's); Q-70 as A-52 (its text is PR-55's); Q-71 as A-56 (its text is PR-58's); Q-72 and Q-73 as A-58 (their text is PR-60's and PR-61's); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
@@ -4181,7 +4180,7 @@ says what Aho-Corasick takes over.
    the cursor strictly or terminates, covering rejection, invert runs, EOF and slow-path
    transfer. These propositions complement the existing equalities to the old implementations.
 
-### PR-25 Variant B: a stoppable batched candidate scan behind `Matcher`'s `Api` (2026-11-25, session 232, status: accepted in principle, A-35; obligation (c) may be weakened where it is measured to gain, A-60; not planned)
+### PR-25 Variant B: a stoppable batched candidate scan behind `Matcher`'s `Api` (2026-11-25, session 232, status: accepted in principle, A-35; obligation (c) may be weakened where it is measured to gain, A-60; the batched scan is Phase 21's step 2, with (c) kept exactly, A-65; not planned yet)
 
 Written by P18.3c as Phase 18 rule 7 requires: after the merge of P18.3 (binary `43538b2d89d10579`) `one_every_line` (`-c ''`, 797,435 matching lines) is
 **13.277 times rg**: 441.9636 ms against rg's 33.2881 ms (the leangrep mean of the two B batches, ten samples; rg pooled over all four batches, twenty
@@ -5784,7 +5783,7 @@ entry, so they are the step's first targets); item 5; item 6; item 8's probe. **
 known**: it is supported by measurement for the cost of a line on one engine path, by counts for the other cases above 5 times rg, and
 open for the seven cases of item 8, regex compile, `one_unicode_boundary`, the word lists and the tree walk.
 
-### PR-63 Phase 21's step 2 measured: the read-only search checked, a per-line prototype at 2.4 times faster on `one_every_line`, and what holding the work across lines would add (2026-12-01, session 457, status: proposed; Q-79)
+### PR-63 Phase 21's step 2 measured: the read-only search checked, a per-line prototype at 2.4 times faster on `one_every_line`, and what holding the work across lines would add (2026-12-01, session 457, status: accepted, option B, A-65)
 
 Asked by the user (A-64). Step 2's planning session (PR-62 items 3 and 4; PLAN.md Phase 21, "Step 2"). It did the brief's four
 "First" items in a scratch worktree of `e88a67d` (with the collaborator's uncommitted rename in `RabinKarp.lean`, so that the

@@ -23057,3 +23057,12 @@ A review of `cc67dac`'s claims against its evidence. **Changed: `DECISIONS.md` (
 - **The cause of the six instruction regressions is inferred**, not counted (p1 against p2 places them in the read-only branch; nothing counted the undecided calls). PR-63 finding 4 and step 2's brief now say "expected", and the next planning session counts the undecided calls on those cases first. The session entry above says "must"; this entry corrects it.
 - **Checked, and they held**: the proof file has no `variable` and the two statements as DECISIONS quotes them carry no hypothesis; `json_invert_2m` on p4 prints `ok` under `scripts/bench.sh` (the differing hashes in `pstat-all.txt` are the statistics' elapsed time).
 - Stubs: none. Performance notes: the session's bullet reworded.
+
+## Session 457, continued: 2026-12-01: the user's answer to Q-79 (A-65): B
+
+The user: "ok lets try B on Q-79". **Changed: `DECISIONS.md` (A-65; Q-79 off the open list; PR-63's and PR-25's status lines), `PLAN.md` (Phase 21: step 2's row, the line after the table of steps, a "Decided (A-65)" bullet in step 2's brief with what its planning sessions do first, and the three other mentions of step 2) and this file.** Documents only; `lint: ok`.
+
+- **The answer**: step 2 is the batched round. The round holds the matcher's cache across lines and writes the lazy DFA's counters once at its end (A-62's equality, the cache at each stop exact), through PR-25's `scanCandidateLines`; the summary sink's count mode takes n matched lines at once through a new `Sink` method with a default body (the session's reading: the user did not pick the other form Q-79 offered). Two `Api` changes, allowed by the answer, printed by the planning session first.
+- **"Try"** is read as A-62 was: the planning sessions probe first (PLAN.md lists six probes in order, starting with the undecided calls on the six regressing cases); a probe that fails goes back to the user as a proposal. Not a promise of parity: B's measured ceilings are 2.3 to 4 times rg.
+- Stubs: none. Performance notes: none added.
+- **Next:** step 2's planning session (probably two), starting with PLAN.md's list under "Decided (A-65)". No task is open.
