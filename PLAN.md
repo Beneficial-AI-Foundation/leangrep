@@ -29308,7 +29308,8 @@ dependency: `/home/semar/.cache/leangrep-baselines/phase21-step2-b/` (`NOTES.md`
    regressed (`one_alternate_casei` 67 of 431, `one_no_literal` 88 of 256, `ctl_words_100_w` 158 of 4,015,
    `tree_no_literal` 125 of 849, `tree_alternates_casei` 77 of 1,028, `one_words_1k` 5,384 of 24,387), against 2 of
    797,435 on `one_every_line`. With the search resumed where it stops (2), four of the six run at p1's count
-   (1.000 to 1.003): **the restart was their cause**. The other two are not explained by it: see 6.
+   (1.000 to 1.003): **the restart was their cause**. On the other two it is unconfirmed: the copies of finding 6 mask
+   them.
 2. **The read-only loop in its resuming shape**, and its equality, are P21.4: run first on 2,445,956 calls with every
    cache field compared (every stop kind, 262,200 cache clears, clears through the bytes-per-state test), 0
    differences; proved, 12 theorems, no hypothesis on `findFwdImpFast_eq`.
@@ -29331,11 +29332,13 @@ dependency: `/home/semar/.cache/leangrep-baselines/phase21-step2-b/` (`NOTES.md`
 6. **The prototype** (`b6`, binary `92bc5e36`; everything below in one build), against session 457's base, p1 and
    p4: `one_every_line` 0.182 of base (0.357 of p4), `ctl_short_lines` 0.207 (0.386), `one_count_dense` 0.401
    (0.848), `one_count_invert_dense` 0.248 (0.271; the invert path is new); the 54 cases 0.938 of base on the
-   geometric mean (p4: 0.958). Every output equal to base's. **B holds**: the gain is far above A's on every target.
+   geometric mean (p4: 0.958). Every output equal to base's, and on its tree `difftest` (26 and 2,903 passed, 0 failed)
+   and the `searcher*` suites pass. **B holds**: against p4 (A's prototype) the four targets are
+   0.357, 0.386, 0.848 and 0.271 in instructions.
    Two regressions, both of the code, not of the design, which P21.7 must remove before the gate:
-   - **A shared cache at the round's call**: `one_words_1k` 2.17 of p1, `ctl_words_100_w` 1.06. The core reaches the
-     hook unshared, but the matcher's cache is shared at `round`'s first line on every buffer (239 of 239,
-     `dbgTraceIfShared`), so the buffer's first write copies the lazy DFA's tables (`lean_copy_expand_array` 22% and
+   - **A shared cache at the round's call**: `one_words_1k` 2.17 of p1, and probably `ctl_words_100_w` 1.06 (inferred:
+     the sharing was traced on `one_words_1k` only). The core reaches the hook unshared, but the matcher's cache is
+     shared at `round`'s first line on every buffer (239 of 239, `dbgTraceIfShared`), so the buffer's first write copies the lazy DFA's tables (`lean_copy_expand_array` 22% and
      the frees 20% of the profile). Two references were removed on the way (a cache captured by `resumeFwd`: 32 times
      base's instructions on `one_words_1k` down to about 2; a local closure's: no change measured); the one left is at the
      call into the monadic `round` and was not found.
@@ -31025,7 +31028,8 @@ a suite comparing `matchedRun` with the n `matched` calls on every summary kind;
 `matchByLineFast`'s round for the shape with no context, no `-m`, no `--passthru`, no stop on a non-match, no binary
 detection by the core and no line numbers, as a recursion whose state is its arguments (`round`, `roundInvert`,
 `runStep`, `lineStartFrom`, `lineEndAt`, `linesIn`); the hook in `matchByLineFast` that takes the core apart once with
-no `get` before, and `matchByLine` reading `isLineByLineFast` by `modifyGet`. Before it is printed: **the shared cache
+no `get` before, and `matchByLine` reading `isLineByLineFast` by `modifyGet` (with both the core reaches the hook
+unshared; which of the two did it is not known, the build with the first alone was not traced). Before it is printed: **the shared cache
 at `round`'s call is found and removed** (finding 6: in the generated C of the specialisation the binary runs), the
 one-line mode calls `matched` itself, and the remaining allocations a line are measured again. Its theorem: the round
 equals the present loop for that shape (fuel laid out as the two loops', P18.3b's pattern), for every matcher whose
