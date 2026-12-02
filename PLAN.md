@@ -25,7 +25,8 @@ Contents: [how to use](#how-to-use-this-file) · [survey](#survey) ·
   before Phase 11, P11.4b stands inside Phase 15, after the task that unblocks it, and Phase
   17 (session 149) stands after Phase 12. Phase 18 (session 220) stands after them, then Phase 19
   (session 257, A-41), Phase 20 (session 272, A-45), and Phase 21 (session 453, A-59) last: its step 1 is P21.1 to
-  P21.3, and its later steps are briefs until each has had its planning session. Each of Phase 18's steps
+  P21.3, and its later steps are briefs until each has had its planning session (step 2's ran in session 457 and its tasks
+  wait for the user's answer to Q-79). Each of Phase 18's steps
   was planned by the user in a session of its own before it was built (A-29). P18.2
   was planned in session 221 (A-30) as P18.2a to P18.2e, P18.3 in session 222 (A-31) as
   P18.3a to P18.3c, P18.4 in session 223 (A-32) as P18.4a and P18.4b, P18.5 in session 237
@@ -153,7 +154,7 @@ is about what the pool does), `lazy.rs`.
 | 18 | Performance, round two (A-29, PR-20; planned in session 220): each fast path proved equal to the code it replaces. P18.1 adds seven bench cases (dense matches, `-F -f` word lists searched) and records the 54-case baseline. P18.2, the sink and printer path, was planned in session 221 (A-30) as P18.2a to P18.2e: attributes that inline one line's path, the search compiled once for each printer's sink, `trimLineTerminator` without its copy, then the table and the merge. P18.3, the search entry, was planned in session 222 (A-31) as P18.3a to P18.3c: attributes that inline the lazy DFA's entry, the fast path's loop as a recursion proved equal to the `for` loop, then the table, the merge and rule 7. P18.4, two needle items, was planned in session 223 (A-32) as P18.4a and P18.4b: `verify` as a loop over machine words proved equal to its first form, then the table and the merge; the brief's second item, no Rabin-Karp prefilter above 64 needles, was measured and is not planned (Q-34). Session 235 (A-35) added P18.1b (the timing protocol: nine runs, medians, a RAM disk) and P18.4c (P18.4a timed again under it). P18.5, regex compile, was planned in session 237 (A-36) as P18.5a to P18.5c: `ByteSet` as four machine words, each operation proved to be the one it was on the 256-bit number; the UTF-8 sequences of a range in one loop, proved equal to `toArray`; then the table and the merge. P18.6, a port of Aho-Corasick, was planned in session 242 (A-37) as P18.6a to P18.6j: the noncontiguous NFA and the DFA, not used; a specification of a leftmost-first automaton and the search proved from it; five proof tasks that the two automata meet it; shared checked construction; the prefilter of more than 64 needles and the strategy from 3,000 literals switched to it; then the table and the merge. Each step is built on its own branch and merged only if it makes a target case faster | 27 tasks | not estimated |
 | 19 | Totality (A-41; planned in session 257): every `partial def` that can be total is made total, 78 of 83, in 13 tasks of whole files, each one printed patch; the five that read unbounded input stay, and `scripts/partial-allowed.txt`, which lint checks, lists them. P19.14 times the phase | 14 | 14 (done: sessions 258 to 271) |
 | 20 | The regex engine proved correct, tier A (A-45, PR-29; planned in session 272): what decides which lines rg prints, against one specification, the HIR's semantics over bytes (`Hir.Matches`, with a runnable form run by suite `regex-spec`). Seventeen primary theorems, each marked `primary-spec` in its docstring: the spec's runnable form, the HIR's properties and `isImpossible` (A5), `nonMatchingBytes`, the strip and the configured HIR (A3), the prefix and inner literals (A4), the compiler (A1), the PikeVM (A2), the forward lazy DFA (A6), the meta regex's half search and `isMatch`, and the matcher's candidate-line search and `shortestMatchAt`. Two port changes, each waiting for the user (Q-45: `Hir.eqb`; Q-46: the PikeVM's half search). Three opening tasks write the intermediate statements of the compiler, the PikeVM and the lazy DFA. Tier B is NP-7 | 21, and the tasks P20.13, P20.15 and P20.17 write | not estimated |
-| 21 | Performance, round three (A-59, A-60, PR-62; planned in session 453): the costs of a run, a line and a match. Step 1 is done (sessions 454 to 456), both tasks kept: three constants computed before `main` become functions (P21.1, gated on start-up instructions), the line count of `-n` eight bytes a step, proved equal to the byte loop (P21.2), the step's table (P21.3: 0.936 of before on the geometric mean of the 54 cases, 2.97 times rg, no eligible regression); each a printed patch. Steps 2 to 4 (a line without allocation, the match iterator, the printing sinks) and two probes are briefs, each planned in a session of its own; Q-76 answered (A-62): equality | 3, and briefs | 3 (done: sessions 454 to 456), then a planning session a step |
+| 21 | Performance, round three (A-59, A-60, PR-62; planned in session 453): the costs of a run, a line and a match. Step 1 is done (sessions 454 to 456), both tasks kept: three constants computed before `main` become functions (P21.1, gated on start-up instructions), the line count of `-n` eight bytes a step, proved equal to the byte loop (P21.2), the step's table (P21.3: 0.936 of before on the geometric mean of the 54 cases, 2.97 times rg, no eligible regression); each a printed patch. Steps 2 to 4 (a line without allocation, the match iterator, the printing sinks) and two probes are briefs, each planned in a session of its own; Q-76 answered (A-62): equality. Step 2 measured in session 457 (PR-63: the read-only search proved equal to `findFwdImp`); its tasks wait for Q-79 | 3, and briefs | 3 (done: sessions 454 to 456), then a planning session a step |
 | later | **Needs planning** (A-43, session 256 continued): six things ripgrep has that the port lacks (the one-pass DFA and the bounded backtracker; SIMD searchers; the reverse strategies of `meta`; Aho-Corasick's contiguous NFA and prefilters; threads and memory maps; and, since A-44, a dense DFA in `meta` that is fast), as briefs NP-1 to NP-6 at the end of this file; and, since A-45, tier B of the regex engine's proof (NP-7). No task: each needs a planning session first | - | - |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
@@ -203,7 +204,8 @@ the order inside it. P20.1 is first. P20.6 (and P20.7 to P20.9) wait for the use
 for Q-46; the tasks that need neither answer run meanwhile. P18.3b stays as A-42 left it, so after P19.14 the next task is P20.1.
 Phase 21 (session 453, A-59) needs the phases before it only for their code: P21.1, P21.2 and P21.3 in file order (P21.2 needs P21.1
 done or recorded as undone; their patches touch different files). Its briefs are not tasks: steps 2, 3 and 4 need a planning session
-each (Q-76 is answered, A-62: step 2's read-only entry is proved equal to the present search).
+each (Q-76 is answered, A-62: step 2's read-only entry is proved equal to the present search). Step 2's planning session ran
+(session 457, PR-63: the equality is proved) and its tasks wait for Q-79.
 
 ---
 
@@ -29338,17 +29340,20 @@ session does first. The numbers are PR-62's (survey quality) unless a line says 
     earliest`, with no hypothesis (`proof/SearchRO.lean` in the evidence, 531 lines, no `sorry`). Run first with every cache
     field compared: 1,052,461 decided calls, 0 differences (`ro/`). The text compiled on `e88a67d`; it is evidence, not a
     patch to apply.
-  - **Its shape must change before it is printed**: the prototype's entry restarts `findFwdImp` from the start when the
-    read-only loop stops undecided, which costs 2.6 to 8.2% more instructions on six cases (`one_alternate_casei`,
-    `one_no_literal`, `ctl_words_100_w`, `tree_no_literal`, `tree_alternates_casei`, `one_words_1k`). The loop is to return
-    where it stopped and `fwdLoop` to go on from there; its equality is the proved one plus the case of a stop.
+  - **Its shape is expected to change before it is printed**: with the prototype's entry, which restarts `findFwdImp` from
+    the start when the read-only loop stops undecided, six cases run 2.6 to 8.2% more instructions (`one_alternate_casei`,
+    `one_no_literal`, `ctl_words_100_w`, `tree_no_literal`, `tree_alternates_casei`, `one_words_1k`). That the restart is the
+    cause is inferred, not counted: **the next planning session first counts the undecided calls on those cases**. If it
+    holds, the loop returns where it stopped and `fwdLoop` goes on from there; its equality is expected to be the proved one
+    plus the case of a stop.
   - **The per-line prototype** (round as a recursion with its state as arguments, `Pre` branch, read-only entry, lines
     located without `Option`s): `one_every_line` 422 to about 173 ms, `ctl_short_lines` 44 to 23, `one_count_dense` 81 to 38
     (rg 31, 7, 12); `one_count_invert_dense` unmoved (the invert loop was not prototyped). The 30 ms estimate of the
     "First" item (2) above was wrong (PR-63, finding 6).
   - **What is left is per line**: the lazy DFA's counters written through four nested caches each line (about 45 ms of
-    `one_every_line`) and the sink event (about 55 to 60 ms). Holding both across lines is PR-25's ground; Q-79 asks
-    whether step 2 takes it on.
+    `one_every_line`) and the sink event (about 55 to 60 ms). Holding both across lines is PR-25's ground (and a `Sink`
+    method's); Q-79 asks whether step 2 takes it on. Its measured ceilings are 2.3 to 4 times rg (PR-63 finding 6): nothing
+    in this step is shown to reach rg.
 
 #### Step 3: the match iterator (PR-62 item 5)
 

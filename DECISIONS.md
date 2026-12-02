@@ -3445,8 +3445,12 @@ the answer.` Numbering continues from Q-74.
     across lines and writes the lazy DFA's counters once at its end (still A-62's equality: the cache at each stop is exactly
     the per-line loop's), through PR-25's `scanCandidateLines` (a new `Matcher` method with a default body: an `Api` change,
     accepted in principle in A-35); and the summary sink's count mode as a batch (n matched lines, one addition), which is part
-    of step 4 brought forward. Larger: its planning session prints the `Api` change and the fold's theorem, and it is likely two
-    planning sessions, not one.
+    of step 4 brought forward. **That is two `Api` changes, not one**: the generic round cannot hand a sink n lines at once
+    without a `Sink` method for it (a second new method with a default body: the n calls of `matched`, in
+    `Leangrep/Searcher/Api.lean`'s contract), or else a round in `Leangrep/Core/Search.lean` that names `SummarySink` (no `Api`
+    change, but a path Rust does not have). The session would take the `Sink` method; say if you prefer the other. Larger:
+    its planning session prints both changes and the fold's theorem, and it is likely two planning sessions, not one. Its
+    measured ceilings are 2.3 to 4 times rg (PR-63 finding 6), not rg.
   - **C. A, then B** as step 2b: banks A's gain first, and rebuilds the round and the entry when B comes.
   Nothing else waits on the answer; until it comes, no task of step 2 is written.
 Q-35 was settled for this phase in A-33.
@@ -5844,8 +5848,9 @@ prototyped: `one_count_invert_dense`, a named target, does not move.
 `one_alternate_casei` 1.082, `one_no_literal` 1.069, `ctl_words_100_w` 1.051, `tree_no_literal` 1.033, `tree_alternates_casei`
 1.027, `one_words_1k` 1.026 (p1 is 0.996 to 1.000 on each). Where the read-only search stops undecided (states still being
 built, or start states not yet computed for a prefilter's restart), p2 throws its scan away and runs `findFwdImp` from the
-start: the brief's "the read-only entry must cost nothing where it does not apply" fails. **So the entry must hand over in the
-middle**: the read-only loop returns where it stopped (position, state, match so far) and `fwdLoop` goes on from there, on the
+start: the brief's "the read-only entry must cost nothing where it does not apply" fails. That this is the cause is an
+inference (p1 against p2 places the regressions in the read-only branch; nothing counted the undecided calls on these six
+cases): the next planning session counts them first. **If it holds, the entry must hand over in the middle**: the read-only loop returns where it stopped (position, state, match so far) and `fwdLoop` goes on from there, on the
 cache with the search's progress set. The equality to prove becomes "the read-only prefix, then `fwdLoop` from its stop, is
 `findFwdImp`", of which the probe's lemma (finding 2) is the case with no stop: one more case of the same induction.
 
@@ -5880,8 +5885,13 @@ in process) was 20 ms.
   `findFwdImp` leave: still A-62's equality, none of A-60's weakening, and PR-25's obligation (c) ("the cache at the stop")
   kept exactly. To prove: one lemma, by induction on k. The count: `SummarySink.matched` in count mode without statistics
   only adds one and answers `!quitEarly`, and `DrainSink` takes nothing; n events are one addition of n (a law of the concrete
-  instance, as Phase 18 rule 1 allows). Ceiling with both: 72 ms; with the per-line plumbing left above also removed, the
-  floor's order (about 30, rg 31).
+  instance, as Phase 18 rule 1 allows). **What is measured of that, per case** (`diag/ceilings-other.txt`, `perf stat -r 5`;
+  the ceilings run with wrong behaviour, so they bound a design, they are not one): `one_every_line` 72 ms against rg's 31
+  (2.3 times; instructions 1.30 G against 0.43 G); `-c .` on `short_lines.txt` 12 ms against 3 (128 M against 40 M
+  instructions); `-c e` (`Pre`: no counters, so only the sink is left out) 23 ms against 9 (269 M against 89 M);
+  `-c -v e` none (the invert path was not prototyped: base 143, p4 125, rg 15). Nothing measured here reaches rg: the
+  batched round's ceilings are 2.3 to 4 times rg, and the rest (start-up, and the per-line work finding 5 lists) is not
+  measured. Session 453's 20 ms is an in-process floor of one loop, not a result.
 - **Holding the matcher's cache across lines needs the matcher to keep a search across candidates**: that is PR-25's
   `scanCandidateLines` (a `Matcher` method with a default body; accepted in principle, A-35; "the user plans it", A-42), with the
   read-only search as `RegexMatcher`'s side of it. The count's batch is the summary sink's (PR-62 item 6 is step 4's). Neither
@@ -5900,7 +5910,8 @@ prototyped. `findFwdImpROEnd` and the matcher-level entry not compared cache for
 (finding 7 says why it should be P18.3b's kind). No gate schedule: the load stayed between 2.4 and 6.8 all session; the
 instruction counts stand in for it.
 
-**Recommendation** (Q-79): B. The per-line design is a real gain, but two thirds of what it builds (the counter-writing entry,
-the per-line round and sink call) would be built, proved and replaced by the batched round, and only the batched round reaches
-rg's order on `one_every_line`, `ctl_short_lines` and the two `-c` dense cases. The pieces of finding 7 are the batched
-round's first tasks either way.
+**Recommendation** (Q-79): B. The per-line design is a real gain, but part of what it builds (the counter-writing entry, the
+per-line sink call) would be built, proved and replaced by the batched round, whose measured ceilings are lower: 72 against
+about 173 ms on `one_every_line`, 12 against 23 on `-c .` short lines, 23 against 34 on `-c e` (finding 6). Neither design is
+shown to reach rg: the batched round's ceilings are still 2.3 to 4 times rg. The pieces of finding 7 are the batched round's
+first tasks either way.
