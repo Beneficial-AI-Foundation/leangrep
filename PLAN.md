@@ -25,8 +25,8 @@ Contents: [how to use](#how-to-use-this-file) · [survey](#survey) ·
   before Phase 11, P11.4b stands inside Phase 15, after the task that unblocks it, and Phase
   17 (session 149) stands after Phase 12. Phase 18 (session 220) stands after them, then Phase 19
   (session 257, A-41), Phase 20 (session 272, A-45), and Phase 21 (session 453, A-59) last: its step 1 is P21.1 to
-  P21.3, and its later steps are briefs until each has had its planning session (step 2's ran in session 457 and its tasks
-  wait for its planning sessions: Q-79 was answered B, A-65). Each of Phase 18's steps
+  P21.3, and its later steps are briefs until each has had its planning session (step 2's: session 457 measured it, session
+  458 printed P21.4 and the two `Api` changes, A-66; P21.5 to P21.9 have no marker until the next one prints them). Each of Phase 18's steps
   was planned by the user in a session of its own before it was built (A-29). P18.2
   was planned in session 221 (A-30) as P18.2a to P18.2e, P18.3 in session 222 (A-31) as
   P18.3a to P18.3c, P18.4 in session 223 (A-32) as P18.4a and P18.4b, P18.5 in session 237
@@ -154,7 +154,7 @@ is about what the pool does), `lazy.rs`.
 | 18 | Performance, round two (A-29, PR-20; planned in session 220): each fast path proved equal to the code it replaces. P18.1 adds seven bench cases (dense matches, `-F -f` word lists searched) and records the 54-case baseline. P18.2, the sink and printer path, was planned in session 221 (A-30) as P18.2a to P18.2e: attributes that inline one line's path, the search compiled once for each printer's sink, `trimLineTerminator` without its copy, then the table and the merge. P18.3, the search entry, was planned in session 222 (A-31) as P18.3a to P18.3c: attributes that inline the lazy DFA's entry, the fast path's loop as a recursion proved equal to the `for` loop, then the table, the merge and rule 7. P18.4, two needle items, was planned in session 223 (A-32) as P18.4a and P18.4b: `verify` as a loop over machine words proved equal to its first form, then the table and the merge; the brief's second item, no Rabin-Karp prefilter above 64 needles, was measured and is not planned (Q-34). Session 235 (A-35) added P18.1b (the timing protocol: nine runs, medians, a RAM disk) and P18.4c (P18.4a timed again under it). P18.5, regex compile, was planned in session 237 (A-36) as P18.5a to P18.5c: `ByteSet` as four machine words, each operation proved to be the one it was on the 256-bit number; the UTF-8 sequences of a range in one loop, proved equal to `toArray`; then the table and the merge. P18.6, a port of Aho-Corasick, was planned in session 242 (A-37) as P18.6a to P18.6j: the noncontiguous NFA and the DFA, not used; a specification of a leftmost-first automaton and the search proved from it; five proof tasks that the two automata meet it; shared checked construction; the prefilter of more than 64 needles and the strategy from 3,000 literals switched to it; then the table and the merge. Each step is built on its own branch and merged only if it makes a target case faster | 27 tasks | not estimated |
 | 19 | Totality (A-41; planned in session 257): every `partial def` that can be total is made total, 78 of 83, in 13 tasks of whole files, each one printed patch; the five that read unbounded input stay, and `scripts/partial-allowed.txt`, which lint checks, lists them. P19.14 times the phase | 14 | 14 (done: sessions 258 to 271) |
 | 20 | The regex engine proved correct, tier A (A-45, PR-29; planned in session 272): what decides which lines rg prints, against one specification, the HIR's semantics over bytes (`Hir.Matches`, with a runnable form run by suite `regex-spec`). Seventeen primary theorems, each marked `primary-spec` in its docstring: the spec's runnable form, the HIR's properties and `isImpossible` (A5), `nonMatchingBytes`, the strip and the configured HIR (A3), the prefix and inner literals (A4), the compiler (A1), the PikeVM (A2), the forward lazy DFA (A6), the meta regex's half search and `isMatch`, and the matcher's candidate-line search and `shortestMatchAt`. Two port changes, each waiting for the user (Q-45: `Hir.eqb`; Q-46: the PikeVM's half search). Three opening tasks write the intermediate statements of the compiler, the PikeVM and the lazy DFA. Tier B is NP-7 | 21, and the tasks P20.13, P20.15 and P20.17 write | not estimated |
-| 21 | Performance, round three (A-59, A-60, PR-62; planned in session 453): the costs of a run, a line and a match. Step 1 is done (sessions 454 to 456), both tasks kept: three constants computed before `main` become functions (P21.1, gated on start-up instructions), the line count of `-n` eight bytes a step, proved equal to the byte loop (P21.2), the step's table (P21.3: 0.936 of before on the geometric mean of the 54 cases, 2.97 times rg, no eligible regression); each a printed patch. Steps 2 to 4 (a line without allocation, the match iterator, the printing sinks) and two probes are briefs, each planned in a session of its own; Q-76 answered (A-62): equality. Step 2 measured in session 457 (PR-63: the read-only search proved equal to `findFwdImp`); Q-79 answered B (A-65: the batched round, two `Api` changes); its tasks wait for its planning sessions | 3, and briefs | 3 (done: sessions 454 to 456), then a planning session a step |
+| 21 | Performance, round three (A-59, A-60, PR-62; planned in session 453): the costs of a run, a line and a match. Step 1 is done (sessions 454 to 456), both tasks kept: three constants computed before `main` become functions (P21.1, gated on start-up instructions), the line count of `-n` eight bytes a step, proved equal to the byte loop (P21.2), the step's table (P21.3: 0.936 of before on the geometric mean of the 54 cases, 2.97 times rg, no eligible regression); each a printed patch. Steps 2 to 4 (a line without allocation, the match iterator, the printing sinks) and two probes are briefs, each planned in a session of its own; Q-76 answered (A-62): equality. Step 2 measured in session 457 (PR-63: the read-only search proved equal to `findFwdImp`); Q-79 answered B (A-65: the batched round, two `Api` changes); planned in part in session 458 (A-66): P21.4 printed (the read-only search resumed where it stops, proved), P21.5 to P21.9 for its next planning session; Q-80 open | 4, and briefs | 3 (done: sessions 454 to 456), then a planning session a step |
 | later | **Needs planning** (A-43, session 256 continued): six things ripgrep has that the port lacks (the one-pass DFA and the bounded backtracker; SIMD searchers; the reverse strategies of `meta`; Aho-Corasick's contiguous NFA and prefilters; threads and memory maps; and, since A-44, a dense DFA in `meta` that is fast), as briefs NP-1 to NP-6 at the end of this file; and, since A-45, tier B of the regex engine's proof (NP-7). No task: each needs a planning session first | - | - |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
@@ -28417,16 +28417,17 @@ PR-62's):
 | Step | PR-62 items | State |
 |---|---|---|
 | 1 | 1 (start-up constants) and 2 (the line count eight bytes a step) | **done: P21.1, P21.2, P21.3** (sessions 454 to 456; both patches kept) |
-| 2 | 3 and 4: an entry into the matcher that allocates nothing, and the searcher's round without the monad's cells | **measured in session 457** (PR-63: the read-only search proved equal to `findFwdImp`; a prototype 2.4 times faster on `one_every_line`); Q-79 answered (A-65): B, the batched round; its tasks wait for its planning sessions |
+| 2 | 3 and 4: an entry into the matcher that allocates nothing, and the searcher's round without the monad's cells | **measured in session 457** (PR-63); Q-79 answered (A-65): B, the batched round; **planned in part in session 458** (A-66, "Step 2: the batched round" below): P21.4 printed; P21.5 to P21.9 wait for its next planning session and Q-80 |
 | 3 | 5: the match iterator | a brief below |
 | 4 | 6: the printing sinks | a brief below |
 | beside them | 8: a probe of a word-at-a-time scan for small needle sets; 9: system calls per file | briefs below |
 
-**The tasks a session may take from this phase are P21.1, P21.2 and P21.3**, in that order. A session that finds
+**The tasks a session may take from this phase are P21.1, P21.2, P21.3 and P21.4**, in that order. A session that finds
 them `[x]` stops and reports that the next step needs its planning session. It does not plan a step and does not build
-from a brief. Step 2's planning session ran (session 457, A-64) and wrote no task. The user answered Q-79 with B (A-65: the
-batched round), so step 2's tasks are written by its next planning sessions (probably two), which begin with the probes A-65
-lists; no session builds from the brief.
+from a brief. Step 2's first planning session (session 457, A-64) wrote no task; after the user's answer B to Q-79 (A-65:
+the batched round) its second (session 458, A-66) printed P21.4 and the two `Api` changes, and left P21.5 to P21.9 without a
+status marker for a third, which begins with the list at the end of "Step 2: the batched round"; no session builds from a
+task without a marker.
 
 **What was checked in session 453, on a scratch worktree of `9c07e56`** (evidence, not a dependency:
 `/home/semar/.cache/leangrep-baselines/phase21-plan/`):
@@ -29293,6 +29294,1765 @@ index 0903a27..1814920 100644
 **Done when:** the table and `startup.txt` are in PROGRESS.md (or the reason there is none); the four commands pass
 with the counts P21.2 recorded.
 
+### Step 2: the batched round (A-65), planned in part (session 458)
+
+Planned by session 458 (A-66) as A-65 asks: its six probes, in order, then the tasks. **This session printed P21.4 in
+exact text and the two `Api` changes; P21.5 to P21.9 have their content and their "done when" lines but not their
+text, and carry no status marker, so the next-task rule picks none of them.** Step 2's next planning session prints
+them (CLAUDE.md rule 7: the step is split, and PROGRESS.md "Session 458" logs what is left). Evidence, not a
+dependency: `/home/semar/.cache/leangrep-baselines/phase21-step2-b/` (`NOTES.md` indexes it).
+
+**What the probes found** (A-65's list; numbers are instructions, `perf stat -e instructions:u`, the load being 2.5 to
+6.8 all session):
+1. **The undecided calls.** Session 457's per-line entry stops undecided on 4 to 34% of its calls on the six cases it
+   regressed (`one_alternate_casei` 67 of 431, `one_no_literal` 88 of 256, `ctl_words_100_w` 158 of 4,015,
+   `tree_no_literal` 125 of 849, `tree_alternates_casei` 77 of 1,028, `one_words_1k` 5,384 of 24,387), against 2 of
+   797,435 on `one_every_line`. With the search resumed where it stops (2), four of the six run at p1's count
+   (1.000 to 1.003): **the restart was their cause**. The other two are not explained by it: see 6.
+2. **The read-only loop in its resuming shape**, and its equality, are P21.4: run first on 2,445,956 calls with every
+   cache field compared (every stop kind, 262,200 cache clears, clears through the bytes-per-state test), 0
+   differences; proved, 12 theorems, no hypothesis on `findFwdImpFast_eq`.
+3. **k finished searches and one counter write**: `addSearched`, proved (`addSearched_add`, `searchStart_searchFinish`,
+   `findFwdImp_done`, `findFwdImp_nothing`, and that the read-only loops read neither counter), run first on 687,950
+   finished window searches, 0 differences. The write must happen only if a counted search ran: a search whose
+   prefilter finds nothing writes nothing, and a cache left with a search in progress (an error path) must keep it.
+4. **The fold.** `RegexMatcher`'s `scanCandidateLines` (below) against the default body, the state, the candidate and
+   the whole `RegexCache` compared (both lazy DFA caches, the PikeVM's, `nofail`): 163,972 calls, 352,764 lines, 20
+   patterns (`-F -f words1k` and `-w` included), 0 differences. Not proved yet (P21.5). The round's equality with the
+   present loop: not written yet (P21.7); the prototype's output equals the present loop's on all 57 bench cases.
+5. **The sink.** A-65's method as decided (a run of matched lines, by default the n calls of `matched`) is exact only
+   if the round never searches ahead of a sink that could stop it: a sink that answers `false` on the k-th line of a
+   run would find the matcher's cache further on than the per-line loop leaves it (PR-25 obligation (c), kept
+   exactly by A-65). Two sinks can answer `false`: the summary sink's quit-early kinds (`-l`, `-q`) and the standard
+   sink when binary data is converted. So the round needs to know first: a second `Sink` method, `mayQuit` (default
+   `true`: hand each line over before the next is searched). That is a third `Api` addition: **Q-80**. The summary
+   sink counting lines answers `false` and takes a run as one addition (`countRange` over the run); the standard and
+   JSON sinks keep both defaults, so they get one line at a time, as now.
+6. **The prototype** (`b6`, binary `92bc5e36`; everything below in one build), against session 457's base, p1 and
+   p4: `one_every_line` 0.182 of base (0.357 of p4), `ctl_short_lines` 0.207 (0.386), `one_count_dense` 0.401
+   (0.848), `one_count_invert_dense` 0.248 (0.271; the invert path is new); the 54 cases 0.938 of base on the
+   geometric mean (p4: 0.958). Every output equal to base's. **B holds**: the gain is far above A's on every target.
+   Two regressions, both of the code, not of the design, which P21.7 must remove before the gate:
+   - **A shared cache at the round's call**: `one_words_1k` 2.17 of p1, `ctl_words_100_w` 1.06. The core reaches the
+     hook unshared, but the matcher's cache is shared at `round`'s first line on every buffer (239 of 239,
+     `dbgTraceIfShared`), so the buffer's first write copies the lazy DFA's tables (`lean_copy_expand_array` 22% and
+     the frees 20% of the profile). Two references were removed on the way (a cache captured by `resumeFwd`: 32 times
+     base's instructions on `one_words_1k` down to about 2; a local closure's: no change measured); the one left is at the
+     call into the monadic `round` and was not found.
+   - **The one-line mode** (a sink that may quit) costs 4% on `-o` (`one_only_matching` 1.036, `one_only_matching_count`
+     1.042): `matchedRun`'s default finds each line's end again. It should call `matched` directly for one line.
+7. **The per-line plumbing** (the user's request). The ceiling of session 457 (p4 without the sink event and the
+   counter write, 72 ms on `one_every_line`) spends 30% in the allocator, 18% in a byte-at-a-time line-end loop, 6% in
+   `isImpossible` and `getPrefilter`, 18% in the read-only search; 8.6 allocations a line (the window `Input` and its
+   `Span` with the result pair 3, `Lines.locate`'s two `Option`s 2, `Match.new` 1, `FwdRO` 1, `Scan` 1). In `b6`:
+   5.6 a line on `ctl_short_lines` and 5.1 on `one_every_line` (base 36.2): one `Input` for the whole fold, proved
+   to answer as each line's window (`fwdLoopRO_input`); `isImpossible` of a window reduced to two comparisons
+   (`impossibleAt`), and the prefilter read once a fold; the line found by `memrchr` from the window's start and
+   `memchr` (not `Lines.locate`). Left: the run record and the step's pair (2), `memchr`'s `Option` (1), `Scan` (1),
+   `FwdRO` (1). The fold itself is specialised for the round's step by the compiler (`coreLines___at___..round..`).
+
+**Rules of step 2** (Phase 21's rules stand; these add to them):
+1. The tasks commit on the branch of the checkout the session runs in, one commit a task (rule 7). **P21.4 to P21.8
+   are not timed**: nothing they add is fast alone, and P21.4 adds code nothing calls. **P21.9 times the whole step**
+   against `.lake/p21/P21.4/A` (the binary before P21.4) and keeps it only with a gain on a target and no eligible
+   regression (Phase 18 rules 3 and 4). If it fails: the step's patches are undone in reverse order (`git apply -R`
+   with each task's file, P21.8 first), one commit, and a proposal goes to the user (A-65's "try").
+2. **The `Api` changes are the ones printed below**, applied by P21.5 and P21.6 as their patches carry them; a change to
+   them is a redesign (CLAUDE.md rule 4) and needs the user. `mayQuit` waits for Q-80: without it P21.6 cannot be
+   exact (finding 5).
+3. Every port change ships with its proof (Phase 18 rule 1): P21.5 the fold's equality with its default body; P21.6
+   the summary sink's law; P21.7 the round's equality with the present loop, by the instances' laws (a proof that uses
+   a sink's behaviour names the instance).
+
+**The `Api` changes** (A-65; compiled in session 458's prototype; `Leangrep/Matcher.lean` is grep-matcher's contract and
+`Leangrep/Searcher/Sink.lean` holds the `Sink` class that `Leangrep/Searcher/Api.lean` is written against). Rust has
+neither: its matcher keeps its own cache and its sink is called once a line. `scanCandidateLines`' default is the
+`findCandidateLineWindow` calls the searcher makes today, one a line; `matchedRun`'s is the `matched` calls, one a line,
+stopping at the first `false`; `mayQuit`'s is `true` (Q-80):
+
+```diff P21-api
+diff --git a/Leangrep/Matcher.lean b/Leangrep/Matcher.lean
+index 30eb9f5..b3c72f7 100644
+--- a/Leangrep/Matcher.lean
++++ b/Leangrep/Matcher.lean
+@@ -195,6 +195,27 @@ inductive Matcher.LineMatchKind where
+   | candidate (pos : Nat)
+   deriving BEq, Repr, Inhabited
+ 
++/-- The loop of `scanCandidateLines`' default body (PLAN.md Phase 21, step 2): `find pos cache` is
++`findCandidateLineWindow` of the haystack from `pos`, `size` the haystack's size. From `pos`, each
++confirmed line goes to `step`, which answers the state and where to go on (`none`: stop); a
++candidate line ends the scan, its offset returned, for the caller to confirm; so do no line, the
++end of the haystack and an error. The cache is the one the last search left. `fuel` bounds the
++lines (`size + 1` suffices when `step` always moves forward). -/
++def Matcher.scanLines {Cache Err σ : Type}
++    (find : Nat → Cache → Cache × Except Err (Option Matcher.LineMatchKind)) (size : Nat)
++    (step : σ → Nat → σ × Option Nat) : Nat → Nat → Cache → σ → Cache × Except Err (σ × Option Nat)
++  | 0, _, cache, s => (cache, .ok (s, none))
++  | fuel + 1, pos, cache, s =>
++    if pos ≥ size then (cache, .ok (s, none)) else
++    match find pos cache with
++    | (cache, .error e) => (cache, .error e)
++    | (cache, .ok none) => (cache, .ok (s, none))
++    | (cache, .ok (some (.candidate i))) => (cache, .ok (s, some i))
++    | (cache, .ok (some (.confirmed i))) =>
++      match step s i with
++      | (s, some next) => Matcher.scanLines find size step fuel next cache s
++      | (s, none) => (cache, .ok (s, none))
++
+ open Matcher in
+ /-- A regex implementation that the searcher and printer are written against. `Caps` and
+ `Err` are Rust's associated types `Captures` and `Error`; `Cache` is what a search needs and
+@@ -252,6 +273,17 @@ class Matcher (M : Type) (Caps : outParam Type) (Err : outParam Type) (Cache : o
+       (cache, r.map (·.map fun
+         | .confirmed i => .confirmed (i + start)
+         | .candidate i => .candidate (i + start)))
++  /-- The searcher's candidate lines from `start`, many in one call (PLAN.md Phase 21, step 2; not
++  Rust's): each confirmed line goes to `step` (the end offset of its match), which answers the new
++  state and where the next search begins (`none`: stop); a candidate line, no line, the end of the
++  haystack or an error ends the call. By default the `findCandidateLineWindow` calls the
++  searcher made one a line (`Matcher.scanLines`); a matcher overrides it to keep its search state
++  between lines, and must answer what the default answers, the cache included. -/
++  scanCandidateLines {σ : Type} : M → ByteArray → Nat → Cache → σ → (σ → Nat → σ × Option Nat) →
++      Cache × Except Err (σ × Option Nat) :=
++    fun m haystack start cache s step =>
++      Matcher.scanLines (findCandidateLineWindow m haystack) haystack.size step (haystack.size + 1)
++        start cache s
+ 
+ namespace Matcher
+ 
+diff --git a/Leangrep/Searcher/Sink.lean b/Leangrep/Searcher/Sink.lean
+index 6f54db5..12fe574 100644
+--- a/Leangrep/Searcher/Sink.lean
++++ b/Leangrep/Searcher/Sink.lean
+@@ -1,5 +1,6 @@
+ import Leangrep.Searcher.Searcher
+ import Leangrep.Searcher.Lines
++import Leangrep.Memchr
+ 
+ /-!
+ Port of `ripgrep/crates/searcher/src/sink.rs`: the events a searcher reports and the `Sink`
+@@ -79,6 +80,27 @@ structure SinkContext where
+   absoluteByteOffset : Nat
+   lineNumber : Option Nat
+ 
++/-- The default of `Sink.matchedRun` (PLAN.md Phase 21, step 2): `matched` once for each line of
++`mat`'s range, in order, each line's offset and number its own, until one answers `false`. The
++result is that answer and the end of the last line handed over. -/
++def Sink.matchedRunLines {S : Type} {m : Type → Type} [Monad m]
++    (matched : S → Searcher → SinkMatch → m (Except SinkError (Bool × S))) (searcher : Searcher)
++    (mat : SinkMatch) : Nat → Nat → Option Nat → S → m (Except SinkError (Bool × Nat × S))
++  | 0, pos, _, s => pure (.ok (true, pos, s))
++  | fuel + 1, pos, lineNumber, s => do
++    let range := mat.bytesRangeInBuffer
++    if pos ≥ range.end then return .ok (true, pos, s)
++    let lineEnd := match Memchr.memchr mat.lineTerm.asByte mat.buffer pos range.end with
++      | some i => i + 1
++      | none => range.end
++    let line : SinkMatch := { mat with
++      absoluteByteOffset := mat.absoluteByteOffset + (pos - range.start), lineNumber,
++      bytesRangeInBuffer := ⟨pos, lineEnd⟩ }
++    match ← matched s searcher line with
++    | .error e => return .error e
++    | .ok (false, s) => return .ok (false, lineEnd, s)
++    | .ok (true, s) => Sink.matchedRunLines matched searcher mat fuel lineEnd (lineNumber.map (· + 1)) s
++
+ /-- Receives the events of a search (Rust's `Sink` trait). `matched` is required; the other
+ methods default to Rust's: continue, do nothing. -/
+ class Sink (S : Type) (m : Type → Type) [Monad m] where
+@@ -99,5 +121,17 @@ class Sink (S : Type) (m : Type → Type) [Monad m] where
+   /-- Called when the search ends without error, including after a sink returned `false`. -/
+   finish : S → Searcher → SinkFinish → m (Except SinkError S) :=
+     fun s _ _ => pure (.ok s)
++  /-- Matching lines that follow one another (PLAN.md Phase 21, step 2; not Rust's): `mat`'s range
++  holds whole lines, terminators included, and `mat.lineNumber` is the first one's number. By
++  default `matched` once a line, in order, until one answers `false` (`Sink.matchedRunLines`); the
++  result is that answer and the end of the last line handed over. -/
++  matchedRun : S → Searcher → SinkMatch → m (Except SinkError (Bool × Nat × S)) :=
++    fun s searcher mat =>
++      Sink.matchedRunLines matched searcher mat (mat.bytesRangeInBuffer.len + 1)
++        mat.bytesRangeInBuffer.start mat.lineNumber s
++  /-- Whether `matched` may answer `false` (PLAN.md Phase 21, step 2; not Rust's). The searcher hands
++  a sink that answers `false` here runs of more than one line, found before any is handed over; by
++  default `true`, and the searcher hands over each line before it searches for the next. -/
++  mayQuit : S → Searcher → Bool := fun _ _ => true
+ 
+ end Leangrep.Searcher
+```
+
+### P21.4 `[ ]` The read-only forward search, resumed where it stops, proved equal to `findFwdImp`
+
+**Depends on:** P21.3 `[x]`. **Files:** `Leangrep/RegexAutomata/Hybrid/Search.lean`,
+`LeangrepProofs/RegexAutomata/Hybrid/SearchRO.lean` (new), `LeangrepProofs.lean`, `Tests/HybridFwdRO.lean` (new),
+`Tests/Main.lean`.
+
+**Why.** P21.5's matcher searches line after line on the lazy DFA's cache and writes it only where it must. That needs
+the search split in two: a part that only reads the cache and says where it stopped, and the present search going on
+from there. Session 457's version restarted the whole search at a stop, which cost 2.6 to 8.2% on six cases (PR-63
+finding 4); this one resumes (finding 1 above: 1.000 to 1.003 of p1 on four of them).
+
+**What the patch does.**
+- `Leangrep/RegexAutomata/Hybrid/Search.lean`: a bullet in the module header's list of differences from Rust, and a
+  section after `findFwd`, before `revFinish`. `findFwdImp` and everything else stay as they are.
+  - `nextStateRO`, `unknownRO`, `startStateRO`: `nextState` and `startState` that read the cache and answer an unknown
+    ID where those would write or fail. `matOf`: the match the loops keep as a state and an offset, made into a
+    `HalfMatch` once.
+  - `FwdRO`: `done fin matSid matAt` (the search finished at `fin`), or a stop: `loop`, `after` or `restart`, each with
+    the position, the state, the match so far (built at the stop, before anything is written: a cache clear would
+    invalidate the match state) and `upd`, the position of the last `Cache.searchUpdate` `fwdLoop` would have made
+    (`fwdFinish` and `prefilterRestart` write without one, and a write may clear the cache, which reads it).
+  - `fwdFinishRO`, `fwdLoopRO`, `fwdAfterRO`: `fwdFinish`, `fwdLoop` and `fwdAfter` branch by branch, without a write.
+  - `resumeFwd`: `fwdLoop` (or `fwdAfter`, or `prefilterRestart` then `fwdLoop`) from a stop. It takes no cache: its
+    `.done` case reads the match's pattern from the state, because a cache held beside the state makes the resumed
+    search's first write copy the tables (session 458: 32 times the instructions on `one_words_1k`).
+  - `FwdStart`, `fwdStartRO`: `findFwdImp`'s first half (the start state, the prefilter's first candidate, its
+    restart) without a write.
+  - `findFwdImpFast`: the two together; equal to `findFwdImp`.
+  - `addSearched c n`: the counters of finished searches written at once.
+- `LeangrepProofs/RegexAutomata/Hybrid/SearchRO.lean` (857 lines; a subagent of session 458 wrote it, the session
+  checked it), its import in `LeangrepProofs.lean`. Each main theorem has its axiom guard, all
+  `[propext, Classical.choice, Quot.sound]`:
+
+  ```lean
+  theorem fwdLoop_resume (dfa : DFA) (c₀ : Cache) (input : Input) (pre : Option Util.Prefilter)
+      (earliest univ : Bool) (b s : Nat) («at» : Nat) (sid matSid : LazyStateID) (matAt upd : Nat) :
+      (fwdLoop dfa input pre earliest univ «at» sid (matOf dfa c₀ matSid matAt)).runOn
+          { c₀ with bytesSearched := b, progress := some ⟨s, upd⟩ } =
+        (resumeFwd dfa input pre earliest univ
+            (fwdLoopRO dfa c₀ input pre earliest univ «at» sid matSid matAt upd)).runOn
+          { c₀ with bytesSearched := b, progress := some ⟨s, upd⟩ }
+  theorem findFwdImpFast_eq (dfa : DFA) (input : Input) (pre : Option Util.Prefilter) (earliest : Bool) :
+      findFwdImpFast dfa input pre earliest = findFwdImp dfa input pre earliest
+  theorem findFwdImp_done (dfa : DFA) (c : Cache) (input : Input) (pre : Option Util.Prefilter) (earliest : Bool)
+      (at0 : Nat) (sid : LazyStateID) (fin : Nat) (matSid : LazyStateID) (matAt : Nat)
+      (hs : fwdStartRO dfa c input pre = .loop at0 sid)
+      (hl : fwdLoopRO dfa c input pre earliest dfa.nfa.lookSetPrefixAny.isEmpty at0 sid unknownRO 0 at0 =
+        .done fin matSid matAt) :
+      (findFwdImp dfa input pre earliest).runOn c =
+        (.ok (matOf dfa c matSid matAt), addSearched c ({ start := at0, pos := fin } : SearchProgress).len)
+  theorem addSearched_add (c : Cache) (a b : Nat) : addSearched (addSearched c a) b = addSearched c (a + b)
+  theorem fwdLoopRO_input (dfa : DFA) (c : Cache) (i₁ i₂ : Input) (pre : Option Util.Prefilter) (earliest univ : Bool)
+      («at» : Nat) (sid matSid : LazyStateID) (matAt upd : Nat)
+      (hh : i₁.haystack = i₂.haystack) (he : i₁.end = i₂.end) (ha : i₁.anchored = i₂.anchored)
+      (h₁ : i₁.haystackStart ≤ «at») (h₂ : i₂.haystackStart ≤ «at») :
+      fwdLoopRO dfa c i₁ pre earliest univ «at» sid matSid matAt upd =
+        fwdLoopRO dfa c i₂ pre earliest univ «at» sid matSid matAt upd
+  ```
+
+  and `fwdAfter_resumeU`, `fwdAfter_resume`, `findFwdImp_nothing`, `searchStart_searchFinish`, `fwdLoopRO_counters`,
+  `fwdStartRO_counters`, `matOf_counters`. How it is proved, for whoever must repair it: strong induction on
+  `input.end - at` over caches `{ c₀ with bytesSearched := b, progress := some ⟨s, upd⟩ }` (session 457's induction,
+  `LoopR`/`AfterR`, `loop_all`), the claim for every `upd`; `resume_pos` (each case of `resumeFwd` overwrites the
+  position before it reads the cache); `fwdLoop_scanUnknown` (`fwdLoop` from a scan's stop does what it does from the
+  scan's start, by `scanFwdFast_rescan` and `scanFwdFast_prev`); `step_known`, `nextEoi_known`, `startState_known` (a
+  read of a known entry writes nothing); the counters and the input by one congruence induction (`RoSame`,
+  `loop_s_all`), the input case through `fromInputForward_setStart`. A public copy of the private
+  `Search.scanFwdFast_stopped` (`scanFwdFast_stopped'`).
+- `Tests/HybridFwdRO.lean`, suite `hybrid-fwd-ro` (Phase 13 rule 3, run first): `findFwdImpFast` against `findFwdImp`
+  call by call, the answer and every field of the cache; the regex suite's leftmost-first tests (haystacks up to 40
+  bytes, prefilter on and off, every start of the span, the window's origin at 0 and at the start, earliest off and
+  on), with caches that clear at every state, caches whose clear fails, and caches that clear through the
+  bytes-per-state test, one test in five; grep's own matchers on a window from each line's start of a fixed file
+  (`testdata/golden/glob.jsonl`, after six lines that make the prefilter's restarts happen), 24 patterns, the default
+  cache and a small one with the bytes-per-state test; and probe 3: over each run of finished searches, the cache is
+  one `addSearched` of their lengths. Six checks (two parts by three: the equality, the counters, a floor of 300,000
+  and 20,000 searches with at least five kinds of ending). Of the seven endings, the stop `restart` (a prefilter
+  restart in the middle of a search) does not occur in it (it did 117 times in session 458's longer run on PLAN.md);
+  the proof covers it.
+
+**Measured in session 458** (the tree of this patch, on `60e0132` with the collaborator's rename in `RabinKarp.lean`):
+the suite in 24 s: corpus 450,878 searches (done 243,871, entry 105,860, loop 58,724, after 29,731, none 12,504,
+restart0 188), 108,656 errors, 4,631 clears, 0 differences; grep 37,086 searches (done 23,698, entry 5,341, loop 2,694,
+after 16, none 5,336, restart0 1), 1,855 clears, 0 differences; probe 3 29,034 runs, 0 differences. The floors count the
+searches that are not `none`: 438,374 and 31,750. Nothing in the binary calls the new definitions until P21.5.
+
+**Steps.** From the repository root, in this order:
+
+```
+mkdir -p .lake/p21/P21.4 && lake build && cp .lake/build/bin/leangrep .lake/p21/P21.4/A
+awk -v id="P21.4" '$0 == "```diff " id {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p21/P21.4.patch
+git apply --check .lake/p21/P21.4.patch
+git apply .lake/p21/P21.4.patch
+lake build && cp .lake/build/bin/leangrep .lake/p21/P21.4/B
+```
+
+`.lake/p21/P21.4/A` is step 2's "before": P21.9 times the step against it. Then the four commands.
+
+**Counts (rule 3).** `lake build`: 354 jobs (353 before: the new `LeangrepProofs.RegexAutomata.Hybrid.SearchRO`, whose twelve axiom guards pass silently). `lake test`: 77 summary lines (76 before), 733,087 passed (733,081 before: `hybrid-fwd-ro`'s six checks), 0 failed, 25,968 skipped (unchanged). `difftest-selftest: 26 passed, 0 failed`;
+`difftest: 2903 passed, 0 failed`; `lint: ok`.
+
+**Gate: none** (rule 1 of step 2): nothing calls the new code; P21.9 times the step.
+
+**Done when:** the patch is applied as printed; `lake test -- hybrid-fwd-ro` prints `6 passed, 0 failed` and its
+`corpus` and `grep` lines say `fast differs 0` and `differ 0`; `/usr/bin/grep -c 'findFwdImpFast_eq'
+LeangrepProofs/RegexAutomata/Hybrid/SearchRO.lean` prints at least 3; the four commands pass with the counts above;
+PROGRESS.md has the hashes of `.lake/p21/P21.4/A` and `B`.
+
+The patch:
+
+```diff P21.4
+diff --git a/Leangrep/RegexAutomata/Hybrid/Search.lean b/Leangrep/RegexAutomata/Hybrid/Search.lean
+index edbc68f..bb61f12 100644
+--- a/Leangrep/RegexAutomata/Hybrid/Search.lean
++++ b/Leangrep/RegexAutomata/Hybrid/Search.lean
+@@ -43,6 +43,12 @@ Deliberate differences from Rust:
+   `Start.Config.fromInputForward`; `LookSet.isEmpty`. Called and not inlined, a helper in `LazyM`
+   returns its result in an `Except` in a pair with the cache, and an accessor is a call into
+   another module's object file. No definition changes.
++- Not Rust's (PLAN.md P21.4): the forward search on a cache it only reads (`fwdLoopRO`, `fwdAfterRO`,
++  `fwdFinishRO`, `fwdStartRO`), which stops where `findFwdImp` would write the cache or fail and says where
++  (`FwdRO`), so that `resumeFwd` goes on from there; `findFwdImpFast` is the two together and is
++  `findFwdImp` (`LeangrepProofs/RegexAutomata/Hybrid/SearchRO.lean`, `findFwdImpFast_eq`). A caller that
++  searches many windows of one haystack writes the counters of the finished searches once
++  (`addSearched`). Nothing in Rust corresponds: there the cache is written in place.
+ - `fwdAfter`, `revLoop` and `revAfter` take a proof of the position's bound (`«at» < input.end`,
+   `input.start ≤ «at»`), and `scanRev` stops at `pos ≤ lo` (Rust: `at == start`), so that the
+   loops end by a measure (PLAN.md P19.12); `findRevImp` tests `start < end` where Rust tests
+@@ -312,6 +318,214 @@ def findFwd (dfa : DFA) (input : Input) : LazyM MatchError (Option HalfMatch) :=
+     let pre := if input.getAnchored.isAnchored then none else dfa.config.getPrefilter
+     findFwdImp dfa input pre input.getEarliest
+ 
++/-! ### The forward search on a cache it only reads (PLAN.md Phase 21, step 2)
++
++`fwdLoopRO`, `fwdAfterRO` and `fwdFinishRO` run `fwdLoop`, `fwdAfter` and `fwdFinish` on a cache
++they only read, branch by branch. Where `fwdLoop` would compute a transition or a start state, or
++meet a quit byte, they stop and say where (`FwdRO.loop`, `.after`, `.restart`): `fwdLoop` goes on
++from there (`resumeFwd`), so nothing is searched twice. Where they finish (`FwdRO.done`), the answer
++is `fwdLoop`'s and the cache `fwdLoop` leaves is the one given with its two counters moved
++(`bytesSearched`, `progress`). The match is kept as its state and offset (`matSid`, `matAt`: 0 for
++none, `n + 1` for a match ending at `n`), so that a byte read in a match state builds nothing, and
++made into a `HalfMatch` once (`matOf`), at the end or at a stop. `upd` is the position of the last
++`Cache.searchUpdate` `fwdLoop` would have made: `fwdFinish` and `prefilterRestart` write without
++one, and a write may clear the cache, which reads the search's progress (`Lazy.tryClearCache`).
++`findFwdImpFast` is `findFwdImp` by them (`findFwdImpFast_eq`, `LeangrepProofs`). -/
++
++/-- `dfa.nextState` without a write: the table's entry, unknown for a transition not computed. -/
++@[inline]
++def nextStateRO (dfa : DFA) (cache : @& Cache) (sid : LazyStateID) (byte : UInt8) : LazyStateID :=
++  cache.trans[sid.asUsizeUntagged + (dfa.classes.get byte).toNat]!
++
++/-- An unknown ID: what the read-only lookups give where `findFwdImp` would write or fail. -/
++@[inline]
++def unknownRO : LazyStateID := LazyStateID.newUnchecked LazyStateID.MASK_UNKNOWN
++
++/-- `dfa.startState` without a write: the start state when the cache has it, else an unknown
++ID (a start state not computed, a quit look-behind byte, an anchored mode the DFA lacks). -/
++@[inline]
++def startStateRO (dfa : DFA) (cache : @& Cache) (config : Util.Start.Config) : LazyStateID :=
++  let anchored := config.getAnchored
++  match config.getLookBehind with
++  | some byte =>
++    if !dfa.quitset.isEmpty && dfa.quitset.contains byte then unknownRO
++    else match dfa.getCachedStartId cache anchored (dfa.startMap.get byte) with
++      | .ok sid => sid
++      | .error _ => unknownRO
++  | none =>
++    match dfa.getCachedStartId cache anchored Util.Start.Start.text with
++    | .ok sid => sid
++    | .error _ => unknownRO
++
++/-- The match the read-only loops keep, as `fwdAfter` would have built it. -/
++@[inline]
++def matOf (dfa : DFA) (cache : @& Cache) (matSid : LazyStateID) (matAt : Nat) : Option HalfMatch :=
++  if matAt = 0 then none else some (HalfMatch.new (dfa.matchPattern cache matSid 0) (matAt - 1))
++
++/-- What the read-only loops found. -/
++inductive FwdRO where
++  /-- The search finished at `fin`, with the match `matOf dfa cache matSid matAt`. -/
++  | done (fin : Nat) (matSid : LazyStateID) (matAt : Nat)
++  /-- `fwdLoop` from `«at»` in `sid` with the match `mat` writes the cache or fails. -/
++  | loop («at» : Nat) (sid : LazyStateID) (mat : Option HalfMatch) (upd : Nat)
++  /-- `fwdAfter` at `«at»` in `sid` (a quit state) fails. -/
++  | after («at» : Nat) (sid : LazyStateID) (mat : Option HalfMatch) (upd : Nat)
++  /-- The prefilter's candidate at `«at»` needs a start state the cache does not have. -/
++  | restart («at» : Nat) (mat : Option HalfMatch) (upd : Nat)
++  deriving Inhabited
++
++/-- `fwdFinish` without a write. A stop resumes `fwdLoop` at `input.end`, which is `fwdFinish`. -/
++@[inline]
++def fwdFinishRO (dfa : DFA) (cache : @& Cache) (input : Input) (sid : LazyStateID)
++    (matSid : LazyStateID) (matAt upd : Nat) : FwdRO :=
++  let sp := input.getSpan
++  let hay := input.haystack
++  if sp.end < hay.size then
++    let nxt := nextStateRO dfa cache sid hay[sp.end]!
++    if nxt.isUnknown || nxt.isQuit then .loop input.end sid (matOf dfa cache matSid matAt) upd
++    else if nxt.isMatch then .done input.end nxt (sp.end + 1)
++    else .done input.end matSid matAt
++  else
++    let nxt := cache.trans[sid.asUsizeUntagged + dfa.classes.eoi.asUsize]!
++    if nxt.isUnknown then .loop input.end sid (matOf dfa cache matSid matAt) upd
++    else if nxt.isMatch then .done input.end nxt (hay.size + 1)
++    else .done input.end matSid matAt
++
++mutual
++/-- `fwdLoop` without a write. -/
++def fwdLoopRO (dfa : DFA) (cache : @& Cache) (input : Input) (pre : Option Util.Prefilter)
++    (earliest universalStart : Bool) («at» : Nat) (sid : LazyStateID) (matSid : LazyStateID)
++    (matAt upd : Nat) : FwdRO :=
++  if hat : «at» < input.end then
++    let hay := input.haystack
++    if sid.isTagged then
++      let nxt := nextStateRO dfa cache sid hay[«at»]!
++      if nxt.isUnknown then .loop «at» sid (matOf dfa cache matSid matAt) upd
++      else fwdAfterRO dfa cache input pre earliest universalStart «at» nxt matSid matAt «at» hat
++    else
++      let scan := scanFwdFast dfa.classes.classes cache.trans hay input.end «at» sid
++      if hstop : !scan.stopped then
++        fwdFinishRO dfa cache input scan.next matSid matAt upd
++      else
++        have hscan := scanFwdFast_stopped dfa.classes.classes cache.trans input.haystack input.end
++          «at» sid (by simpa using hstop)
++        if scan.next.isUnknown then .loop scan.pos scan.prev (matOf dfa cache matSid matAt) upd
++        else fwdAfterRO dfa cache input pre earliest universalStart scan.pos scan.next matSid matAt upd
++          hscan.2
++  else fwdFinishRO dfa cache input sid matSid matAt upd
++termination_by (input.end - «at», 1)
++decreasing_by all_goals (simp only [Prod.lex_def, true_and]; omega)
++
++/-- `fwdAfter` without a write. -/
++def fwdAfterRO (dfa : DFA) (cache : @& Cache) (input : Input) (pre : Option Util.Prefilter)
++    (earliest universalStart : Bool) («at» : Nat) (sid : LazyStateID) (matSid : LazyStateID)
++    (matAt upd : Nat) (hat : «at» < input.end) : FwdRO :=
++  let hay := input.haystack
++  if sid.isTagged then
++    if sid.isStart then
++      match pre with
++      | none => fwdLoopRO dfa cache input pre earliest universalStart («at» + 1) sid matSid matAt upd
++      | some p =>
++        match p.find hay ⟨«at», input.end⟩ with
++        | none => .done input.end matSid matAt
++        | some span =>
++          if span.start > «at» then
++            if !universalStart then
++              let sid := startStateRO dfa cache
++                (Util.Start.Config.fromInputForward (input.setStart span.start))
++              if sid.isUnknown then .restart span.start (matOf dfa cache matSid matAt) upd
++              else fwdLoopRO dfa cache input pre earliest universalStart span.start sid matSid matAt upd
++            else fwdLoopRO dfa cache input pre earliest universalStart span.start sid matSid matAt upd
++          else fwdLoopRO dfa cache input pre earliest universalStart («at» + 1) sid matSid matAt upd
++    else if sid.isMatch then
++      if earliest then .done «at» sid («at» + 1)
++      else fwdLoopRO dfa cache input pre earliest universalStart («at» + 1) sid sid («at» + 1) upd
++    else if sid.isDead then .done «at» matSid matAt
++    else .after «at» sid (matOf dfa cache matSid matAt) upd
++  else fwdLoopRO dfa cache input pre earliest universalStart («at» + 1) sid matSid matAt upd
++termination_by (input.end - «at», 0)
++decreasing_by all_goals (simp only [Prod.lex_def]; omega)
++end
++
++/-- `fwdLoop` from where the read-only loops stopped (`FwdRO.loop`, `.after`, `.restart`), on
++the cache with the search's progress at `upd`. `.done` is not a stop: its answer is returned (its
++match read from the state, not from an argument: a cache held beside the state would make the
++resumed search's first write copy its tables). -/
++def resumeFwd (dfa : DFA) (input : Input) (pre : Option Util.Prefilter)
++    (earliest universalStart : Bool) : FwdRO → LazyM MatchError (Option HalfMatch)
++  | .done fin matSid matAt => do
++    Cache.searchFinish fin
++    return matOf dfa (← get) matSid matAt
++  | .loop «at» sid mat upd => do
++    Cache.searchUpdate upd
++    fwdLoop dfa input pre earliest universalStart «at» sid mat
++  | .after «at» sid mat upd => do
++    Cache.searchUpdate upd
++    if hat : «at» < input.end then fwdAfter dfa input pre earliest universalStart «at» sid mat hat
++    else fwdLoop dfa input pre earliest universalStart «at» sid mat
++  | .restart «at» mat upd => do
++    Cache.searchUpdate upd
++    let sid ← prefilterRestart dfa input «at»
++    fwdLoop dfa input pre earliest universalStart «at» sid mat
++
++/-- Where `findFwdImp` begins, read from the cache without a write. -/
++inductive FwdStart where
++  /-- The start state is not in the cache: `findFwdImp` from the start. -/
++  | fresh
++  /-- The prefilter finds nothing: no match, and no counter is written. -/
++  | nothing
++  /-- The prefilter's first candidate, at `at0`, needs a start state the cache does not have. -/
++  | restart (at0 : Nat)
++  /-- The loops begin at `at0` in `sid`. -/
++  | loop (at0 : Nat) (sid : LazyStateID)
++  deriving Inhabited
++
++/-- `findFwdImp`'s first half (`initFwd`, the prefilter's first candidate, `prefilterRestart`) on a
++cache it only reads. -/
++@[inline]
++def fwdStartRO (dfa : DFA) (cache : @& Cache) (input : Input) (pre : Option Util.Prefilter) : FwdStart :=
++  let sid := startStateRO dfa cache (Util.Start.Config.fromInputForward input)
++  if sid.isUnknown then .fresh else
++  match pre with
++  | none => .loop input.start sid
++  | some p =>
++    match p.find input.haystack ⟨input.start, input.end⟩ with
++    | none => .nothing
++    | some span =>
++      if !dfa.nfa.lookSetPrefixAny.isEmpty then
++        let sid := startStateRO dfa cache (Util.Start.Config.fromInputForward (input.setStart span.start))
++        if sid.isUnknown then .restart span.start else .loop span.start sid
++      else .loop span.start sid
++
++/-- `findFwdImp` by the read-only loops: they search until they finish or stop, and `fwdLoop` goes
++on from a stop. Equal to `findFwdImp` (`findFwdImpFast_eq`). -/
++def findFwdImpFast (dfa : DFA) (input : Input) (pre : Option Util.Prefilter) (earliest : Bool) :
++    LazyM MatchError (Option HalfMatch) := do
++  let cache ← get
++  let universalStart := dfa.nfa.lookSetPrefixAny.isEmpty
++  match fwdStartRO dfa cache input pre with
++  | .fresh => findFwdImp dfa input pre earliest
++  | .nothing => return none
++  | .restart at0 =>
++    let sid ← prefilterRestart dfa input at0
++    Cache.searchStart at0
++    fwdLoop dfa input pre earliest universalStart at0 sid none
++  | .loop at0 sid =>
++    Cache.searchStart at0
++    resumeFwd dfa input pre earliest universalStart
++      (fwdLoopRO dfa cache input pre earliest universalStart at0 sid unknownRO 0 at0)
++
++/-- The counters `k` finished searches write, at once: what is left of a search in progress is
++counted (as `Cache.searchStart` does), then the `n` bytes they searched, and no search is in
++progress. `Cache.searchStart s` and `Cache.searchFinish f` in turn are `addSearched` of `f - s`
++(`addSearched_start_finish`), and two writes are one (`addSearched_add`). -/
++@[inline]
++def addSearched (c : Cache) (n : Nat) : Cache :=
++  let bytes := match c.progress with
++    | some p => c.bytesSearched + p.len
++    | none => c.bytesSearched
++  { c with bytesSearched := bytes + n, progress := none }
++
+ /-- The end of `find_rev_imp`. -/
+ def revFinish (dfa : DFA) (input : Input) (sid : LazyStateID) (mat : Option HalfMatch) :
+     LazyM MatchError (Option HalfMatch) := do
+diff --git a/LeangrepProofs.lean b/LeangrepProofs.lean
+index a9b2467..9eedd3f 100644
+--- a/LeangrepProofs.lean
++++ b/LeangrepProofs.lean
+@@ -24,6 +24,7 @@ import LeangrepProofs.Memchr
+ import LeangrepProofs.Printer.Util
+ import LeangrepProofs.RegexAutomata.Hybrid.Dfa
+ import LeangrepProofs.RegexAutomata.Hybrid.Search
++import LeangrepProofs.RegexAutomata.Hybrid.SearchRO
+ import LeangrepProofs.RegexAutomata.Meta.Literal
+ import LeangrepProofs.RegexAutomata.Meta.Regex
+ import LeangrepProofs.RegexAutomata.Meta.Strategy
+diff --git a/LeangrepProofs/RegexAutomata/Hybrid/SearchRO.lean b/LeangrepProofs/RegexAutomata/Hybrid/SearchRO.lean
+new file mode 100644
+index 0000000..81ff9ae
+--- /dev/null
++++ b/LeangrepProofs/RegexAutomata/Hybrid/SearchRO.lean
+@@ -0,0 +1,881 @@
++import LeangrepProofs.RegexAutomata.Hybrid.Search
++
++/-!
++# The forward search on a cache it only reads (PLAN.md Phase 21, step 2)
++
++`fwdLoopRO`, `fwdAfterRO` and `fwdFinishRO` (in `Leangrep/RegexAutomata/Hybrid/Search.lean`) run
++`fwdLoop`, `fwdAfter` and `fwdFinish` on a cache they only read, and stop where those would write.
++`resumeFwd` goes on from a stop.
++
++Main theorems: `fwdLoop_resume` and `fwdAfter_resume` (`fwdLoop` is the read-only loops then
++`resumeFwd`, on a cache whose search progress is at the `upd` they are given), `findFwdImpFast_eq`,
++`findFwdImp_done`, `findFwdImp_nothing`; the counters: `addSearched_add`, `searchStart_searchFinish`,
++`fwdLoopRO_counters`, `fwdStartRO_counters`, `matOf_counters`; and `fwdLoopRO_input`.
++The induction is that of session 457's probe of the shape without a resume (PLAN.md P21.4): strong induction on `input.end - at`
++(`LoopR`/`AfterR`, `loop_all`). Its claim holds for every `upd` (`fwdAfter_resumeU`): `resumeFwd`
++overwrites the search's position before it reads the cache (`resume_pos`). `fwdLoopRO_counters` and
++`fwdLoopRO_input` are one congruence induction (`RoSame`, `LoopS`/`AfterS`, `loop_s_all`).
++-/
++
++namespace Leangrep.RegexAutomata.Hybrid
++open Search
++
++/-! ## The cache in the middle of a search -/
++
++/-- A cache in the middle of a search from `s`, at `p`, with `bytesSearched` `b`. -/
++def inProgB (c₀ : Cache) (b s p : Nat) : Cache := { c₀ with bytesSearched := b, progress := some ⟨s, p⟩ }
++
++/-- The cache after a search from `s` that finished at `fin`, with `bytesSearched` `b` before. -/
++def finishedB (c₀ : Cache) (b s fin : Nat) : Cache :=
++  { c₀ with bytesSearched := b + ({ start := s, pos := fin } : SearchProgress).len, progress := none }
++
++/-- What `Cache.searchStart` folds into `bytesSearched`. -/
++def bytesOf (c : Cache) : Nat :=
++  match c.progress with
++  | some p => c.bytesSearched + p.len
++  | none => c.bytesSearched
++
++theorem searchUpdate_inProgB (c₀ : Cache) (b s p q : Nat) :
++    ((Cache.searchUpdate q).run (inProgB c₀ b s p)).2 = inProgB c₀ b s q := rfl
++
++theorem searchFinish_inProgB (c₀ : Cache) (b s p fin : Nat) :
++    ((Cache.searchFinish fin).run (inProgB c₀ b s p)).2 = finishedB c₀ b s fin := rfl
++
++theorem searchStart_inProgB (c : Cache) (pos : Nat) :
++    ((Cache.searchStart pos).run c).2 = inProgB c (bytesOf c) pos pos := rfl
++
++theorem matchPattern_inProgB (dfa : DFA) (c₀ : Cache) (b s p : Nat) (sid : LazyStateID) (i : Nat) :
++    dfa.matchPattern (inProgB c₀ b s p) sid i = dfa.matchPattern c₀ sid i := rfl
++
++theorem trans_inProgB (c₀ : Cache) (b s p : Nat) : (inProgB c₀ b s p).trans = c₀.trans := rfl
++
++theorem nextStateRO_inProgB (dfa : DFA) (c₀ : Cache) (b s p : Nat) (sid : LazyStateID) (u : UInt8) :
++    nextStateRO dfa (inProgB c₀ b s p) sid u = nextStateRO dfa c₀ sid u := rfl
++
++theorem startStateRO_inProgB (dfa : DFA) (c₀ : Cache) (b s p : Nat) (config : Util.Start.Config) :
++    startStateRO dfa (inProgB c₀ b s p) config = startStateRO dfa c₀ config := rfl
++
++theorem unknownRO_isUnknown : unknownRO.isUnknown = true := by decide
++
++theorem matOf_none (dfa : DFA) (c : Cache) : matOf dfa c unknownRO 0 = none := rfl
++
++theorem lazyM_ext {α : Type} (x y : LazyM MatchError α) (h : ∀ c, x.runOn c = y.runOn c) : x = y :=
++  funext h
++
++/-- `step` on a transition the table has: the entry, and no write. -/
++theorem step_known (dfa : DFA) (sid : LazyStateID) (b : UInt8) (n : Nat) (c : Cache)
++    (h : (nextStateRO dfa c sid b).isUnknown = false) :
++    (step dfa sid b n).runOn c = (.ok (nextStateRO dfa c sid b), c) := by
++  unfold step DFA.nextState
++  rw [runOn_adapt]
++  unfold nextStateRO at h
++  simp only [runOn_bind, runOn_get, h, Bool.not_false, ↓reduceIte, runOn_pure]
++  rfl
++
++/-- `nextEoiState` on a transition the table has: the entry, and no write. -/
++theorem nextEoi_known (dfa : DFA) (sid : LazyStateID) (c : Cache)
++    (h : (c.trans[sid.asUsizeUntagged + dfa.classes.eoi.asUsize]!).isUnknown = false) :
++    (dfa.nextEoiState sid).runOn c = (.ok c.trans[sid.asUsizeUntagged + dfa.classes.eoi.asUsize]!, c) := by
++  unfold DFA.nextEoiState
++  simp only [runOn_bind, runOn_get, h, Bool.not_false, ↓reduceIte, runOn_pure]
++
++/-- `startState` on a configuration whose start state the cache has: that state, and no write. -/
++theorem startState_known (dfa : DFA) (c : Cache) (config : Util.Start.Config)
++    (h : (startStateRO dfa c config).isUnknown = false) :
++    (dfa.startState config).runOn c = (.ok (startStateRO dfa c config), c) := by
++  unfold DFA.startState
++  unfold startStateRO at h ⊢
++  dsimp only at h ⊢
++  cases hlb : config.getLookBehind with
++  | none =>
++    simp only [hlb] at h ⊢
++    simp only [runOn_bind, runOn_pure, runOn_get, runOn_liftExcept]
++    cases hg : dfa.getCachedStartId c config.getAnchored Util.Start.Start.text with
++    | error e => simp only [hg] at h; rw [unknownRO_isUnknown] at h; cases h
++    | ok j =>
++      simp only [hg] at h ⊢
++      simp only [h, Bool.not_false, ↓reduceIte, runOn_pure]
++  | some byte =>
++    simp only [hlb] at h ⊢
++    by_cases hq : (!dfa.quitset.isEmpty && dfa.quitset.contains byte) = true
++    · simp only [hq, ↓reduceIte] at h; rw [unknownRO_isUnknown] at h; cases h
++    · simp only [hq, Bool.false_eq_true, ↓reduceIte] at h ⊢
++      simp only [runOn_bind, runOn_pure, runOn_get, runOn_liftExcept]
++      cases hg : dfa.getCachedStartId c config.getAnchored (dfa.startMap.get byte) with
++      | error e => simp only [hg] at h; rw [unknownRO_isUnknown] at h; cases h
++      | ok j =>
++        simp only [hg] at h ⊢
++        simp only [h, Bool.not_false, ↓reduceIte, runOn_pure]
++
++/-- `startStateForward` on an input whose start state the cache has. -/
++theorem startStateForward_known (dfa : DFA) (c : Cache) (inp : Input)
++    (h : (startStateRO dfa c (Util.Start.Config.fromInputForward inp)).isUnknown = false) :
++    (dfa.startStateForward inp).runOn c = (.ok (startStateRO dfa c (Util.Start.Config.fromInputForward inp)), c) := by
++  unfold DFA.startStateForward
++  rw [runOn_adapt, startState_known dfa c _ h]
++
++/-! ## The forward scan -/
++
++/-- A public copy of `Search.scanFwdFast_stopped` (private there). -/
++theorem scanFwdFast_stopped' (classes : ByteArray) (trans : Array LazyStateID)
++    (hay : ByteArray) (stop pos : Nat) (sid : LazyStateID)
++    (h : (scanFwdFast classes trans hay stop pos sid).stopped = true) :
++    pos ≤ (scanFwdFast classes trans hay stop pos sid).pos ∧
++      (scanFwdFast classes trans hay stop pos sid).pos < stop := by
++  rw [scanFwdFast] at h ⊢
++  split
++  · rename_i hlt
++    dsimp only
++    split
++    · exact ⟨Nat.le_refl _, hlt⟩
++    · rename_i htag
++      simp only [hlt, ↓reduceIte, htag] at h
++      have := scanFwdFast_stopped' classes trans hay stop (pos + 1) _ h
++      omega
++  · rename_i hlt
++    simp [hlt] at h
++termination_by stop - pos
++
++/-- A stopped scan, run again from where it stopped, stops there again. -/
++theorem scanFwdFast_rescan (classes : ByteArray) (trans : Array LazyStateID)
++    (hay : ByteArray) (stop pos : Nat) (sid : LazyStateID)
++    (h : (scanFwdFast classes trans hay stop pos sid).stopped = true) :
++    scanFwdFast classes trans hay stop (scanFwdFast classes trans hay stop pos sid).pos
++      (scanFwdFast classes trans hay stop pos sid).prev = scanFwdFast classes trans hay stop pos sid := by
++  by_cases hlt : pos < stop
++  · by_cases htag : (trans[sid.val.toNat + (classes[hay[pos]!.toNat]!).toNat]!).val.toNat > LazyStateID.MAX
++    · have e : scanFwdFast classes trans hay stop pos sid =
++          { pos, prev := sid, next := trans[sid.val.toNat + (classes[hay[pos]!.toNat]!).toNat]!,
++            stopped := true } := by
++        rw [scanFwdFast]; simp [hlt, htag]
++      rw [e]
++      exact e
++    · have e : scanFwdFast classes trans hay stop pos sid =
++          scanFwdFast classes trans hay stop (pos + 1) trans[sid.val.toNat + (classes[hay[pos]!.toNat]!).toNat]! := by
++        rw [scanFwdFast]; simp [hlt, htag]
++      rw [e] at h ⊢
++      exact scanFwdFast_rescan classes trans hay stop (pos + 1) _ h
++  · rw [scanFwdFast] at h
++    simp [hlt] at h
++termination_by stop - pos
++
++/-- A scan from an untagged state stops in an untagged state. -/
++theorem scanFwdFast_prev (classes : ByteArray) (trans : Array LazyStateID)
++    (hay : ByteArray) (stop pos : Nat) (sid : LazyStateID) (h : sid.isTagged = false) :
++    (scanFwdFast classes trans hay stop pos sid).prev.isTagged = false := by
++  rw [scanFwdFast]
++  split
++  · rename_i hlt
++    dsimp only
++    split
++    · exact h
++    · rename_i htag
++      apply scanFwdFast_prev
++      simp only [LazyStateID.isTagged, LazyStateID.asUsizeUnchecked]
++      simpa using htag
++  · exact h
++termination_by stop - pos
++
++/-- A scan that stops on an unknown transition: `fwdLoop` from where it stopped does what
++`fwdLoop` from where it began does. -/
++theorem fwdLoop_scanUnknown (dfa : DFA) (input : Input) (pre : Option Util.Prefilter) (earliest univ : Bool)
++    («at» : Nat) (sid : LazyStateID) (mat : Option HalfMatch) (c : Cache)
++    (hat : «at» < input.end) (ht : sid.isTagged = false)
++    (hst : (scanFwdFast dfa.classes.classes c.trans input.haystack input.end «at» sid).stopped = true)
++    (hu : (scanFwdFast dfa.classes.classes c.trans input.haystack input.end «at» sid).next.isUnknown = true) :
++    (fwdLoop dfa input pre earliest univ «at» sid mat).runOn c =
++      (fwdLoop dfa input pre earliest univ (scanFwdFast dfa.classes.classes c.trans input.haystack input.end «at» sid).pos
++        (scanFwdFast dfa.classes.classes c.trans input.haystack input.end «at» sid).prev mat).runOn c := by
++  have hpos := scanFwdFast_stopped' _ _ _ _ _ _ hst
++  have hres := scanFwdFast_rescan _ _ _ _ _ _ hst
++  have hprev := scanFwdFast_prev dfa.classes.classes c.trans input.haystack input.end «at» sid ht
++  conv => rhs; rw [fwdLoop.eq_def]
++  conv => lhs; rw [fwdLoop.eq_def]
++  simp only [hat, hpos.2, ↓reduceDIte, ht, hprev, Bool.false_eq_true, ↓reduceIte, runOn_bind, runOn_get,
++    hres, hst, Bool.not_true, hu]
++  congr
++  funext a c'
++  have key : ∀ (x y : Nat) (_ : x = y) (h1 : x < input.end) (h2 : y < input.end),
++      (fwdAfter dfa input pre earliest univ x a mat h1).runOn c' =
++        (fwdAfter dfa input pre earliest univ y a mat h2).runOn c' := by
++    intro x y hxy; subst hxy; intros; rfl
++  exact key _ _ (congrArg Scan.pos hres).symm _ _
++
++/-- `fwdLoop` at the end of input is `fwdFinish`. -/
++theorem fwdLoop_end (dfa : DFA) (input : Input) (pre : Option Util.Prefilter) (earliest univ : Bool)
++    (sid : LazyStateID) (mat : Option HalfMatch) :
++    fwdLoop dfa input pre earliest univ input.end sid mat = fwdFinish dfa input sid mat := by
++  rw [fwdLoop.eq_def]
++  simp
++
++/-! ## `resumeFwd` on each stop -/
++
++theorem resume_done (dfa : DFA) (c₀ : Cache) (input : Input) (pre : Option Util.Prefilter) (earliest univ : Bool)
++    (b s p fin : Nat) (ms : LazyStateID) (ma : Nat) :
++    (resumeFwd dfa input pre earliest univ (.done fin ms ma)).runOn (inProgB c₀ b s p) =
++      (.ok (matOf dfa c₀ ms ma), finishedB c₀ b s fin) := by
++  simp only [resumeFwd, runOn_bind, runOn_lift, runOn_get, runOn_pure, searchFinish_inProgB]
++  rfl
++
++theorem resume_loop (dfa : DFA) (c₀ : Cache) (input : Input) (pre : Option Util.Prefilter) (earliest univ : Bool)
++    (b s p «at» : Nat) (sid : LazyStateID) (mat : Option HalfMatch) (upd : Nat) :
++    (resumeFwd dfa input pre earliest univ (.loop «at» sid mat upd)).runOn (inProgB c₀ b s p) =
++      (fwdLoop dfa input pre earliest univ «at» sid mat).runOn (inProgB c₀ b s upd) := by
++  simp only [resumeFwd, runOn_bind, runOn_lift, searchUpdate_inProgB]
++
++theorem resume_after (dfa : DFA) (c₀ : Cache) (input : Input) (pre : Option Util.Prefilter) (earliest univ : Bool)
++    (b s p «at» : Nat) (sid : LazyStateID) (mat : Option HalfMatch) (upd : Nat) (hat : «at» < input.end) :
++    (resumeFwd dfa input pre earliest univ (.after «at» sid mat upd)).runOn (inProgB c₀ b s p) =
++      (fwdAfter dfa input pre earliest univ «at» sid mat hat).runOn (inProgB c₀ b s upd) := by
++  simp only [resumeFwd, runOn_bind, runOn_lift, searchUpdate_inProgB, hat, ↓reduceDIte]
++
++theorem resume_restart (dfa : DFA) (c₀ : Cache) (input : Input) (pre : Option Util.Prefilter) (earliest univ : Bool)
++    (b s p «at» : Nat) (mat : Option HalfMatch) (upd : Nat) :
++    (resumeFwd dfa input pre earliest univ (.restart «at» mat upd)).runOn (inProgB c₀ b s p) =
++      (prefilterRestart dfa input «at» >>= fun sid => fwdLoop dfa input pre earliest univ «at» sid mat).runOn
++        (inProgB c₀ b s upd) := by
++  simp only [resumeFwd, runOn_bind, runOn_lift, searchUpdate_inProgB]
++
++/-- `resumeFwd` overwrites the search's position first: it does not read it. -/
++theorem resume_pos (dfa : DFA) (c₀ : Cache) (input : Input) (pre : Option Util.Prefilter) (earliest univ : Bool)
++    (b s p q : Nat) (r : FwdRO) :
++    (resumeFwd dfa input pre earliest univ r).runOn (inProgB c₀ b s p) =
++      (resumeFwd dfa input pre earliest univ r).runOn (inProgB c₀ b s q) := by
++  cases r with
++  | done fin ms ma => rw [resume_done, resume_done]
++  | loop «at» sid mat upd => rw [resume_loop, resume_loop]
++  | after «at» sid mat upd =>
++    simp only [resumeFwd, runOn_bind, runOn_lift, searchUpdate_inProgB]
++  | restart «at» mat upd => rw [resume_restart, resume_restart]
++
++/-! ## The finish step -/
++
++theorem fwdFinish_resume (dfa : DFA) (c₀ : Cache) (input : Input) (pre : Option Util.Prefilter) (earliest univ : Bool)
++    (sid matSid : LazyStateID) (matAt b s upd : Nat) :
++    (fwdFinish dfa input sid (matOf dfa c₀ matSid matAt)).runOn (inProgB c₀ b s upd) =
++      (resumeFwd dfa input pre earliest univ (fwdFinishRO dfa c₀ input sid matSid matAt upd)).runOn
++        (inProgB c₀ b s upd) := by
++  have e : input.getSpan.end = input.end := rfl
++  unfold fwdFinishRO
++  dsimp only
++  by_cases hlt : input.getSpan.end < input.haystack.size
++  · simp only [hlt, ↓reduceIte]
++    by_cases hu : (nextStateRO dfa c₀ sid input.haystack[input.getSpan.end]!).isUnknown = true
++    · simp only [hu, Bool.true_or, ↓reduceIte]
++      rw [resume_loop, fwdLoop_end]
++    by_cases hq : (nextStateRO dfa c₀ sid input.haystack[input.getSpan.end]!).isQuit = true
++    · simp only [hq, Bool.or_true, ↓reduceIte]
++      rw [resume_loop, fwdLoop_end]
++    simp only [hu, hq, Bool.or_false, Bool.false_eq_true, ↓reduceIte]
++    unfold fwdFinish eoiFwd
++    dsimp only
++    rw [dite_eq_left_of_eq_true (eq_true hlt)]
++    have hb : input.haystack[input.getSpan.end] = input.haystack[input.getSpan.end]! := getElem_eq_bang _ _ hlt
++    rw [hb]
++    have hu' : (nextStateRO dfa (inProgB c₀ b s upd) sid input.haystack[input.getSpan.end]!).isUnknown = false := by
++      simpa [nextStateRO_inProgB] using hu
++    simp only [runOn_bind, step_known dfa sid _ _ _ hu', nextStateRO_inProgB]
++    by_cases hm : (nextStateRO dfa c₀ sid input.haystack[input.getSpan.end]!).isMatch = true
++    · simp only [hm, ↓reduceIte, runOn_bind, runOn_get, runOn_pure, runOn_lift, searchFinish_inProgB]
++      rw [resume_done]
++      simp [matOf, matchPattern_inProgB, e]
++    · simp only [hm, hq, Bool.false_eq_true, ↓reduceIte, runOn_pure, runOn_lift, searchFinish_inProgB]
++      rw [resume_done]
++  · simp only [hlt, ↓reduceIte]
++    by_cases hu : (c₀.trans[sid.asUsizeUntagged + dfa.classes.eoi.asUsize]!).isUnknown = true
++    · simp only [hu, ↓reduceIte]
++      rw [resume_loop, fwdLoop_end]
++    simp only [hu, Bool.false_eq_true, ↓reduceIte]
++    unfold fwdFinish eoiFwd
++    dsimp only
++    rw [dite_eq_right_of_eq_false (eq_false hlt)]
++    have hu' : ((inProgB c₀ b s upd).trans[sid.asUsizeUntagged + dfa.classes.eoi.asUsize]!).isUnknown = false := by
++      simpa [trans_inProgB] using hu
++    simp only [runOn_bind, runOn_adapt, nextEoi_known dfa sid _ hu', trans_inProgB]
++    by_cases hm : (c₀.trans[sid.asUsizeUntagged + dfa.classes.eoi.asUsize]!).isMatch = true
++    · simp only [hm, ↓reduceIte, runOn_bind, runOn_get, runOn_pure, runOn_lift, searchFinish_inProgB]
++      rw [resume_done]
++      simp [matOf, matchPattern_inProgB]
++    · simp only [hm, Bool.false_eq_true, ↓reduceIte, runOn_pure, runOn_lift, searchFinish_inProgB]
++      rw [resume_done]
++
++/-! ## The loop: `fwdLoop` is the read-only loops, then `resumeFwd` -/
++
++/-- The loop's claim at `«at»`: on a cache whose search progress is at `upd`. -/
++def LoopR (dfa : DFA) (c₀ : Cache) (input : Input) (pre : Option Util.Prefilter) (earliest univ : Bool)
++    (b s : Nat) («at» : Nat) : Prop :=
++  ∀ (sid matSid : LazyStateID) (matAt upd : Nat),
++    (fwdLoop dfa input pre earliest univ «at» sid (matOf dfa c₀ matSid matAt)).runOn (inProgB c₀ b s upd) =
++      (resumeFwd dfa input pre earliest univ
++        (fwdLoopRO dfa c₀ input pre earliest univ «at» sid matSid matAt upd)).runOn (inProgB c₀ b s upd)
++
++/-- The second half's claim at `«at»`. -/
++def AfterR (dfa : DFA) (c₀ : Cache) (input : Input) (pre : Option Util.Prefilter) (earliest univ : Bool)
++    (b s : Nat) («at» : Nat) : Prop :=
++  ∀ (hat : «at» < input.end) (sid matSid : LazyStateID) (matAt upd : Nat),
++    (fwdAfter dfa input pre earliest univ «at» sid (matOf dfa c₀ matSid matAt) hat).runOn (inProgB c₀ b s upd) =
++      (resumeFwd dfa input pre earliest univ
++        (fwdAfterRO dfa c₀ input pre earliest univ «at» sid matSid matAt upd hat)).runOn (inProgB c₀ b s upd)
++
++theorem after_r (dfa : DFA) (c₀ : Cache) (input : Input) (pre : Option Util.Prefilter) (earliest univ : Bool)
++    (b s : Nat) («at» : Nat) (H : ∀ at', «at» < at' → LoopR dfa c₀ input pre earliest univ b s at') :
++    AfterR dfa c₀ input pre earliest univ b s «at» := by
++  intro hat sid matSid matAt upd
++  rw [fwdAfterRO.eq_def]
++  dsimp only
++  by_cases ht : sid.isTagged = true
++  · simp only [ht, ↓reduceIte]
++    by_cases hs : sid.isStart = true
++    · simp only [hs, ↓reduceIte]
++      cases pre with
++      | none =>
++        rw [fwdAfter.eq_def]
++        simp only [ht, hs, ↓reduceIte]
++        exact H («at» + 1) (by omega) sid matSid matAt upd
++      | some pf =>
++        dsimp only
++        cases hf : pf.find input.haystack ⟨«at», input.end⟩ with
++        | none =>
++          rw [resume_done, fwdAfter.eq_def]
++          simp only [ht, hs, ↓reduceIte, hf, runOn_bind, runOn_lift, runOn_pure, searchFinish_inProgB]
++        | some span =>
++          dsimp only
++          by_cases hgt : span.start > «at»
++          · simp only [hgt, ↓reduceIte]
++            by_cases hu : (!univ) = true
++            · simp only [hu, ↓reduceIte]
++              by_cases hk : (startStateRO dfa c₀
++                  (Util.Start.Config.fromInputForward (input.setStart span.start))).isUnknown = true
++              · simp only [hk, ↓reduceIte]
++                rw [resume_restart, fwdAfter.eq_def]
++                simp only [ht, hs, ↓reduceIte, hf, hgt, hu]
++              · simp only [hk, Bool.false_eq_true, ↓reduceIte]
++                have hk' : (startStateRO dfa (inProgB c₀ b s upd)
++                    (Util.Start.Config.fromInputForward (input.setStart span.start))).isUnknown = false := by
++                  simpa [startStateRO_inProgB] using hk
++                rw [fwdAfter.eq_def]
++                simp only [ht, hs, ↓reduceIte, hf, hgt, hu, runOn_bind, prefilterRestart, initFwd,
++                  startStateForward_known dfa _ _ hk', startStateRO_inProgB]
++                exact H span.start hgt _ matSid matAt upd
++            · simp only [hu, Bool.false_eq_true, ↓reduceIte]
++              rw [fwdAfter.eq_def]
++              simp only [ht, hs, ↓reduceIte, hf, hgt, hu, Bool.false_eq_true, runOn_bind, runOn_pure]
++              exact H span.start hgt sid matSid matAt upd
++          · simp only [hgt, ↓reduceIte]
++            rw [fwdAfter.eq_def]
++            simp only [ht, hs, ↓reduceIte, hf, hgt]
++            exact H («at» + 1) (by omega) sid matSid matAt upd
++    · simp only [hs, Bool.false_eq_true, ↓reduceIte]
++      by_cases hm : sid.isMatch = true
++      · simp only [hm, ↓reduceIte]
++        by_cases he : earliest = true
++        · simp only [he, ↓reduceIte]
++          rw [resume_done, fwdAfter.eq_def]
++          simp only [ht, hs, hm, Bool.false_eq_true, ↓reduceIte, runOn_bind, runOn_get, runOn_lift,
++            runOn_pure, searchFinish_inProgB]
++          simp [matOf, matchPattern_inProgB]
++        · obtain rfl : earliest = false := by simpa using he
++          simp only [Bool.false_eq_true, ↓reduceIte]
++          rw [fwdAfter.eq_def]
++          simp only [ht, hs, hm, Bool.false_eq_true, ↓reduceIte, runOn_bind, runOn_get]
++          have hmo : some (HalfMatch.new (dfa.matchPattern (inProgB c₀ b s upd) sid 0) «at») =
++              matOf dfa c₀ sid («at» + 1) := by simp [matOf, matchPattern_inProgB]
++          rw [hmo]
++          exact H («at» + 1) (by omega) sid sid («at» + 1) upd
++      · simp only [hm, Bool.false_eq_true, ↓reduceIte]
++        by_cases hd : sid.isDead = true
++        · simp only [hd, ↓reduceIte]
++          rw [resume_done, fwdAfter.eq_def]
++          simp only [ht, hs, hm, hd, Bool.false_eq_true, ↓reduceIte, runOn_bind, runOn_lift, runOn_pure,
++            searchFinish_inProgB]
++        · simp only [hd, Bool.false_eq_true, ↓reduceIte]
++          rw [resume_after (hat := hat)]
++  · simp only [ht, Bool.false_eq_true, ↓reduceIte]
++    rw [fwdAfter.eq_def]
++    simp only [ht, Bool.false_eq_true, ↓reduceIte]
++    exact H («at» + 1) (by omega) sid matSid matAt upd
++
++theorem loop_r (dfa : DFA) (c₀ : Cache) (input : Input) (pre : Option Util.Prefilter) (earliest univ : Bool)
++    (b s : Nat) («at» : Nat)
++    (H : «at» < input.end → ∀ at', «at» < at' → LoopR dfa c₀ input pre earliest univ b s at') :
++    LoopR dfa c₀ input pre earliest univ b s «at» := by
++  intro sid matSid matAt upd
++  rw [fwdLoopRO.eq_def]
++  by_cases hat : «at» < input.end
++  · have hA : ∀ at', «at» ≤ at' → AfterR dfa c₀ input pre earliest univ b s at' :=
++      fun at' _ => after_r dfa c₀ input pre earliest univ b s at' (fun a ha => H hat a (by omega))
++    rw [dite_eq_left_of_eq_true (eq_true hat)]
++    dsimp only
++    by_cases ht : sid.isTagged = true
++    · simp only [ht, ↓reduceIte]
++      by_cases hu : (nextStateRO dfa c₀ sid input.haystack[«at»]!).isUnknown = true
++      · simp only [hu, ↓reduceIte]
++        rw [resume_loop]
++      · simp only [hu, Bool.false_eq_true, ↓reduceIte]
++        rw [fwdLoop.eq_def]
++        simp only [hat, ↓reduceDIte, ht, ↓reduceIte, runOn_bind, runOn_lift, searchUpdate_inProgB]
++        rw [step_known dfa sid _ _ (inProgB c₀ b s «at») (by rw [nextStateRO_inProgB]; simpa using hu)]
++        dsimp only
++        rw [nextStateRO_inProgB, hA «at» (Nat.le_refl _) hat _ matSid matAt «at»]
++        exact resume_pos _ _ _ _ _ _ _ _ _ _ _
++    · simp only [ht, Bool.false_eq_true, ↓reduceIte]
++      have ht' : sid.isTagged = false := by simpa using ht
++      by_cases hst : (scanFwdFast dfa.classes.classes c₀.trans input.haystack input.end «at» sid).stopped = true
++      · have hpos := scanFwdFast_stopped' dfa.classes.classes c₀.trans input.haystack input.end «at» sid hst
++        simp only [hst, Bool.not_true, Bool.false_eq_true, ↓reduceDIte]
++        by_cases hu : (scanFwdFast dfa.classes.classes c₀.trans input.haystack input.end «at» sid).next.isUnknown = true
++        · simp only [hu, ↓reduceIte]
++          rw [resume_loop]
++          exact fwdLoop_scanUnknown dfa input pre earliest univ «at» sid _ (inProgB c₀ b s upd) hat ht' hst hu
++        · simp only [hu, Bool.false_eq_true, ↓reduceIte]
++          rw [fwdLoop.eq_def]
++          simp only [hat, ↓reduceDIte, ht, Bool.false_eq_true, ↓reduceIte, runOn_bind, runOn_get, trans_inProgB,
++            hst, Bool.not_true, hu]
++          exact hA _ hpos.1 hpos.2 _ matSid matAt upd
++      · have hst' : (scanFwdFast dfa.classes.classes c₀.trans input.haystack input.end «at» sid).stopped = false := by
++          simpa using hst
++        simp only [hst', Bool.not_false, ↓reduceDIte]
++        rw [fwdLoop.eq_def]
++        simp only [hat, ↓reduceDIte, ht, Bool.false_eq_true, ↓reduceIte, runOn_bind, runOn_get, trans_inProgB,
++          hst', Bool.not_false]
++        exact fwdFinish_resume dfa c₀ input pre earliest univ _ matSid matAt b s upd
++  · rw [dite_eq_right_of_eq_false (eq_false hat), fwdLoop.eq_def]
++    simp only [hat, ↓reduceDIte]
++    exact fwdFinish_resume dfa c₀ input pre earliest univ sid matSid matAt b s upd
++
++theorem loop_all (dfa : DFA) (c₀ : Cache) (input : Input) (pre : Option Util.Prefilter) (earliest univ : Bool)
++    (b s : Nat) : ∀ «at», LoopR dfa c₀ input pre earliest univ b s «at» := by
++  suffices h : ∀ n «at», input.end - «at» = n → LoopR dfa c₀ input pre earliest univ b s «at» from
++    fun «at» => h _ «at» rfl
++  intro n
++  induction n using Nat.strongRecOn with
++  | _ n ih =>
++    intro «at» hn
++    exact loop_r dfa c₀ input pre earliest univ b s «at»
++      (fun hat at' hlt => ih (input.end - at') (by omega) at' rfl)
++
++theorem fwdLoop_resume (dfa : DFA) (c₀ : Cache) (input : Input) (pre : Option Util.Prefilter)
++    (earliest univ : Bool) (b s : Nat) («at» : Nat) (sid matSid : LazyStateID) (matAt upd : Nat) :
++    (fwdLoop dfa input pre earliest univ «at» sid (matOf dfa c₀ matSid matAt)).runOn
++        { c₀ with bytesSearched := b, progress := some ⟨s, upd⟩ } =
++      (resumeFwd dfa input pre earliest univ
++          (fwdLoopRO dfa c₀ input pre earliest univ «at» sid matSid matAt upd)).runOn
++        { c₀ with bytesSearched := b, progress := some ⟨s, upd⟩ } :=
++  loop_all dfa c₀ input pre earliest univ b s «at» sid matSid matAt upd
++
++/-- info: 'Leangrep.RegexAutomata.Hybrid.fwdLoop_resume' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms fwdLoop_resume
++
++/-- `fwdAfter_resume` with the search's progress at any `upd`. -/
++theorem fwdAfter_resumeU (dfa : DFA) (c₀ : Cache) (input : Input) (pre : Option Util.Prefilter)
++    (earliest univ : Bool) (b s : Nat) («at» : Nat) (sid matSid : LazyStateID) (matAt upd : Nat)
++    (hat : «at» < input.end) :
++    (fwdAfter dfa input pre earliest univ «at» sid (matOf dfa c₀ matSid matAt) hat).runOn
++        { c₀ with bytesSearched := b, progress := some ⟨s, upd⟩ } =
++      (resumeFwd dfa input pre earliest univ
++          (fwdAfterRO dfa c₀ input pre earliest univ «at» sid matSid matAt upd hat)).runOn
++        { c₀ with bytesSearched := b, progress := some ⟨s, upd⟩ } :=
++  after_r dfa c₀ input pre earliest univ b s «at» (fun a _ => loop_all dfa c₀ input pre earliest univ b s a)
++    hat sid matSid matAt upd
++
++/-- info: 'Leangrep.RegexAutomata.Hybrid.fwdAfter_resumeU' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms fwdAfter_resumeU
++
++set_option linter.unusedVariables false in
++theorem fwdAfter_resume (dfa : DFA) (c₀ : Cache) (input : Input) (pre : Option Util.Prefilter)
++    (earliest univ : Bool) (b s : Nat) («at» : Nat) (sid matSid : LazyStateID) (matAt upd : Nat)
++    (hat : «at» < input.end) :
++    (fwdAfter dfa input pre earliest univ «at» sid (matOf dfa c₀ matSid matAt) hat).runOn
++        { c₀ with bytesSearched := b, progress := some ⟨s, «at»⟩ } =
++      (resumeFwd dfa input pre earliest univ
++          (fwdAfterRO dfa c₀ input pre earliest univ «at» sid matSid matAt «at» hat)).runOn
++        { c₀ with bytesSearched := b, progress := some ⟨s, «at»⟩ } :=
++  fwdAfter_resumeU dfa c₀ input pre earliest univ b s «at» sid matSid matAt «at» hat
++
++/-- info: 'Leangrep.RegexAutomata.Hybrid.fwdAfter_resume' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms fwdAfter_resume
++
++/-! ## Counters -/
++
++theorem addSearched_add (c : Cache) (a b : Nat) : addSearched (addSearched c a) b = addSearched c (a + b) := by
++  unfold addSearched
++  cases h : c.progress <;> simp [Nat.add_assoc]
++
++/-- info: 'Leangrep.RegexAutomata.Hybrid.addSearched_add' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms addSearched_add
++
++theorem searchStart_searchFinish (c : Cache) (s f : Nat) :
++    ((do Cache.searchStart s; Cache.searchFinish f : StateM Cache Unit).run c).2 =
++      addSearched c ({ start := s, pos := f } : SearchProgress).len := rfl
++
++/-- info: 'Leangrep.RegexAutomata.Hybrid.searchStart_searchFinish' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms searchStart_searchFinish
++
++theorem matOf_counters (dfa : DFA) (c : Cache) (bs : Nat) (pr : Option SearchProgress) (ms : LazyStateID) (ma : Nat) :
++    matOf dfa { c with bytesSearched := bs, progress := pr } ms ma = matOf dfa c ms ma := rfl
++
++/-- info: 'Leangrep.RegexAutomata.Hybrid.matOf_counters' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms matOf_counters
++
++theorem fwdStartRO_counters (dfa : DFA) (c : Cache) (bs : Nat) (pr : Option SearchProgress) (input : Input)
++    (pre : Option Util.Prefilter) :
++    fwdStartRO dfa { c with bytesSearched := bs, progress := pr } input pre = fwdStartRO dfa c input pre := rfl
++
++/-- info: 'Leangrep.RegexAutomata.Hybrid.fwdStartRO_counters' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms fwdStartRO_counters
++
++/-! ## `findFwdImp` from where the read-only start says it begins -/
++
++theorem findFwdImp_loop (dfa : DFA) (c : Cache) (input : Input) (pre : Option Util.Prefilter) (earliest : Bool)
++    (at0 : Nat) (sid : LazyStateID) (hs : fwdStartRO dfa c input pre = .loop at0 sid) :
++    (findFwdImp dfa input pre earliest).runOn c =
++      (fwdLoop dfa input pre earliest dfa.nfa.lookSetPrefixAny.isEmpty at0 sid none).runOn
++        (inProgB c (bytesOf c) at0 at0) := by
++  unfold fwdStartRO at hs
++  dsimp only at hs
++  by_cases hk : (startStateRO dfa c (Util.Start.Config.fromInputForward input)).isUnknown = true
++  · simp [hk] at hs
++  have hk' : (startStateRO dfa c (Util.Start.Config.fromInputForward input)).isUnknown = false := by
++    simpa using hk
++  simp only [hk', Bool.false_eq_true, ↓reduceIte] at hs
++  unfold findFwdImp
++  simp only [runOn_bind, initFwd, startStateForward_known dfa c input hk']
++  cases pre with
++  | none =>
++    simp only [FwdStart.loop.injEq] at hs
++    obtain ⟨rfl, rfl⟩ := hs
++    simp only [runOn_bind, runOn_lift, searchStart_inProgB]
++  | some pf =>
++    dsimp only at hs ⊢
++    cases hf : pf.find input.haystack ⟨input.start, input.end⟩ with
++    | none => simp [hf] at hs
++    | some span =>
++      simp only [hf] at hs ⊢
++      by_cases hu : (!dfa.nfa.lookSetPrefixAny.isEmpty) = true
++      · simp only [hu, ↓reduceIte] at hs ⊢
++        by_cases hk2 : (startStateRO dfa c
++            (Util.Start.Config.fromInputForward (input.setStart span.start))).isUnknown = true
++        · simp [hk2] at hs
++        have hk2' : (startStateRO dfa c
++            (Util.Start.Config.fromInputForward (input.setStart span.start))).isUnknown = false := by
++          simpa using hk2
++        simp only [hk2', Bool.false_eq_true, ↓reduceIte, FwdStart.loop.injEq] at hs
++        obtain ⟨rfl, rfl⟩ := hs
++        simp only [runOn_bind, prefilterRestart, initFwd, startStateForward_known dfa c _ hk2', runOn_lift,
++          searchStart_inProgB]
++      · simp only [hu, Bool.false_eq_true, ↓reduceIte, FwdStart.loop.injEq] at hs ⊢
++        obtain ⟨rfl, rfl⟩ := hs
++        simp only [runOn_bind, runOn_lift, searchStart_inProgB]
++
++theorem findFwdImp_restart (dfa : DFA) (c : Cache) (input : Input) (pre : Option Util.Prefilter) (earliest : Bool)
++    (at0 : Nat) (hs : fwdStartRO dfa c input pre = .restart at0) :
++    (findFwdImp dfa input pre earliest).runOn c =
++      match (prefilterRestart dfa input at0).runOn c with
++      | (.ok sid, c') =>
++        (fwdLoop dfa input pre earliest dfa.nfa.lookSetPrefixAny.isEmpty at0 sid none).runOn
++          (inProgB c' (bytesOf c') at0 at0)
++      | (.error e, c') => (.error e, c') := by
++  unfold fwdStartRO at hs
++  dsimp only at hs
++  by_cases hk : (startStateRO dfa c (Util.Start.Config.fromInputForward input)).isUnknown = true
++  · simp [hk] at hs
++  have hk' : (startStateRO dfa c (Util.Start.Config.fromInputForward input)).isUnknown = false := by
++    simpa using hk
++  simp only [hk', Bool.false_eq_true, ↓reduceIte] at hs
++  unfold findFwdImp
++  simp only [runOn_bind, initFwd, startStateForward_known dfa c input hk']
++  cases pre with
++  | none => simp at hs
++  | some pf =>
++    dsimp only at hs ⊢
++    cases hf : pf.find input.haystack ⟨input.start, input.end⟩ with
++    | none => simp [hf] at hs
++    | some span =>
++      simp only [hf] at hs ⊢
++      by_cases hu : (!dfa.nfa.lookSetPrefixAny.isEmpty) = true
++      · simp only [hu, ↓reduceIte] at hs ⊢
++        by_cases hk2 : (startStateRO dfa c
++            (Util.Start.Config.fromInputForward (input.setStart span.start))).isUnknown = true
++        · simp only [hk2, ↓reduceIte, FwdStart.restart.injEq] at hs
++          subst hs
++          simp only [runOn_bind, runOn_lift, searchStart_inProgB]
++          rcases (prefilterRestart dfa input span.start).runOn c with ⟨r, c'⟩
++          cases r <;> rfl
++        · simp [hk2] at hs
++      · simp [hu] at hs
++
++/-- A search whose prefilter finds nothing writes nothing. -/
++theorem findFwdImp_nothing (dfa : DFA) (c : Cache) (input : Input) (pre : Option Util.Prefilter) (earliest : Bool)
++    (hs : fwdStartRO dfa c input pre = .nothing) :
++    (findFwdImp dfa input pre earliest).runOn c = (.ok none, c) := by
++  unfold fwdStartRO at hs
++  dsimp only at hs
++  by_cases hk : (startStateRO dfa c (Util.Start.Config.fromInputForward input)).isUnknown = true
++  · simp [hk] at hs
++  have hk' : (startStateRO dfa c (Util.Start.Config.fromInputForward input)).isUnknown = false := by
++    simpa using hk
++  simp only [hk', Bool.false_eq_true, ↓reduceIte] at hs
++  unfold findFwdImp
++  simp only [runOn_bind, initFwd, startStateForward_known dfa c input hk']
++  cases pre with
++  | none => simp at hs
++  | some pf =>
++    dsimp only at hs ⊢
++    cases hf : pf.find input.haystack ⟨input.start, input.end⟩ with
++    | none => simp only [runOn_pure]
++    | some span =>
++      simp only [hf] at hs
++      by_cases hu : (!dfa.nfa.lookSetPrefixAny.isEmpty) = true
++      · simp only [hu, ↓reduceIte] at hs
++        split at hs <;> simp at hs
++      · simp [hu] at hs
++
++/-- info: 'Leangrep.RegexAutomata.Hybrid.findFwdImp_nothing' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms findFwdImp_nothing
++
++theorem findFwdImpFast_eq (dfa : DFA) (input : Input) (pre : Option Util.Prefilter) (earliest : Bool) :
++    findFwdImpFast dfa input pre earliest = findFwdImp dfa input pre earliest := by
++  apply lazyM_ext
++  intro c
++  unfold findFwdImpFast
++  simp only [runOn_bind, runOn_get]
++  cases hs : fwdStartRO dfa c input pre with
++  | fresh => rfl
++  | nothing => rw [findFwdImp_nothing dfa c input pre earliest hs]; rfl
++  | restart at0 =>
++    rw [findFwdImp_restart dfa c input pre earliest at0 hs]
++    simp only [runOn_bind, runOn_lift, searchStart_inProgB]
++    rcases (prefilterRestart dfa input at0).runOn c with ⟨r, c'⟩
++    cases r <;> rfl
++  | loop at0 sid =>
++    rw [findFwdImp_loop dfa c input pre earliest at0 sid hs]
++    simp only [runOn_bind, runOn_lift, searchStart_inProgB]
++    exact (loop_all dfa c input pre earliest _ (bytesOf c) at0 at0 sid unknownRO 0 at0).symm
++
++/-- info: 'Leangrep.RegexAutomata.Hybrid.findFwdImpFast_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms findFwdImpFast_eq
++
++/-- A search the read-only loops finish is `findFwdImp`'s, and its counters are one `addSearched`. -/
++theorem findFwdImp_done (dfa : DFA) (c : Cache) (input : Input) (pre : Option Util.Prefilter) (earliest : Bool)
++    (at0 : Nat) (sid : LazyStateID) (fin : Nat) (matSid : LazyStateID) (matAt : Nat)
++    (hs : fwdStartRO dfa c input pre = .loop at0 sid)
++    (hl : fwdLoopRO dfa c input pre earliest dfa.nfa.lookSetPrefixAny.isEmpty at0 sid unknownRO 0 at0 = .done fin matSid matAt) :
++    (findFwdImp dfa input pre earliest).runOn c =
++      (.ok (matOf dfa c matSid matAt), addSearched c ({ start := at0, pos := fin } : SearchProgress).len) := by
++  rw [findFwdImp_loop dfa c input pre earliest at0 sid hs]
++  have h := loop_all dfa c input pre earliest dfa.nfa.lookSetPrefixAny.isEmpty (bytesOf c) at0 at0 sid unknownRO 0 at0
++  rw [hl, resume_done] at h
++  exact h
++
++/-- info: 'Leangrep.RegexAutomata.Hybrid.findFwdImp_done' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms findFwdImp_done
++
++/-! ## What the read-only loops read: two caches and two inputs that agree on it -/
++
++/-- Two caches and two inputs agree on what the read-only loops read, at positions after `lo`. -/
++structure RoSame (dfa : DFA) (c c' : Cache) (i i' : Input) (lo : Nat) : Prop where
++  trans : c.trans = c'.trans
++  start : ∀ cfg, startStateRO dfa c cfg = startStateRO dfa c' cfg
++  mat : ∀ ms ma, matOf dfa c ms ma = matOf dfa c' ms ma
++  hay : i.haystack = i'.haystack
++  «end» : i.end = i'.end
++  restart : ∀ p, lo < p →
++    Util.Start.Config.fromInputForward (i.setStart p) = Util.Start.Config.fromInputForward (i'.setStart p)
++
++theorem RoSame.next {dfa : DFA} {c c' : Cache} {i i' : Input} {lo : Nat} (h : RoSame dfa c c' i i' lo)
++    (sid : LazyStateID) (u : UInt8) : nextStateRO dfa c sid u = nextStateRO dfa c' sid u := by
++  unfold nextStateRO; rw [h.trans]
++
++theorem RoSame.finish {dfa : DFA} {c c' : Cache} {i i' : Input} {lo : Nat} (h : RoSame dfa c c' i i' lo)
++    (sid ms : LazyStateID) (ma upd : Nat) :
++    fwdFinishRO dfa c i sid ms ma upd = fwdFinishRO dfa c' i' sid ms ma upd := by
++  have he : i.getSpan.end = i'.getSpan.end := h.end
++  unfold fwdFinishRO
++  simp only [he, h.hay, h.next, h.mat, h.trans, h.end]
++
++/-- The loop's claim at `«at»`. -/
++def LoopS (dfa : DFA) (c c' : Cache) (i i' : Input) (pre : Option Util.Prefilter) (earliest univ : Bool)
++    («at» : Nat) : Prop :=
++  ∀ (sid ms : LazyStateID) (ma upd : Nat),
++    fwdLoopRO dfa c i pre earliest univ «at» sid ms ma upd = fwdLoopRO dfa c' i' pre earliest univ «at» sid ms ma upd
++
++/-- The second half's claim at `«at»`. -/
++def AfterS (dfa : DFA) (c c' : Cache) (i i' : Input) (pre : Option Util.Prefilter) (earliest univ : Bool)
++    («at» : Nat) : Prop :=
++  ∀ (h : «at» < i.end) (h' : «at» < i'.end) (sid ms : LazyStateID) (ma upd : Nat),
++    fwdAfterRO dfa c i pre earliest univ «at» sid ms ma upd h =
++      fwdAfterRO dfa c' i' pre earliest univ «at» sid ms ma upd h'
++
++theorem after_s {dfa : DFA} {c c' : Cache} {i i' : Input} {lo : Nat} (hS : RoSame dfa c c' i i' lo)
++    (pre : Option Util.Prefilter) (earliest univ : Bool) («at» : Nat) (hlo : lo ≤ «at»)
++    (H : ∀ at', «at» < at' → LoopS dfa c c' i i' pre earliest univ at') :
++    AfterS dfa c c' i i' pre earliest univ «at» := by
++  intro h h' sid ms ma upd
++  rw [fwdAfterRO.eq_def, fwdAfterRO.eq_def]
++  dsimp only
++  by_cases ht : sid.isTagged = true
++  · simp only [ht, ↓reduceIte]
++    by_cases hs : sid.isStart = true
++    · simp only [hs, ↓reduceIte]
++      cases pre with
++      | none => exact H _ (by omega) _ _ _ _
++      | some pf =>
++        dsimp only
++        rw [hS.hay, hS.end]
++        cases pf.find i'.haystack ⟨«at», i'.end⟩ with
++        | none => rfl
++        | some span =>
++          dsimp only
++          by_cases hgt : span.start > «at»
++          · simp only [hgt, ↓reduceIte]
++            cases univ
++            · simp only [Bool.not_false, ↓reduceIte]
++              rw [hS.start, hS.restart span.start (by omega)]
++              by_cases hk : (startStateRO dfa c'
++                  (Util.Start.Config.fromInputForward (i'.setStart span.start))).isUnknown = true
++              · simp only [hk, ↓reduceIte, hS.mat]
++              · simp only [hk, Bool.false_eq_true, ↓reduceIte]
++                exact H _ hgt _ _ _ _
++            · simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
++              exact H _ hgt _ _ _ _
++          · simp only [hgt, ↓reduceIte]
++            exact H _ (by omega) _ _ _ _
++    · simp only [hs, Bool.false_eq_true, ↓reduceIte]
++      by_cases hm : sid.isMatch = true
++      · simp only [hm, ↓reduceIte]
++        cases earliest
++        · simp only [Bool.false_eq_true, ↓reduceIte]
++          exact H _ (by omega) _ _ _ _
++        · simp only [↓reduceIte]
++      · simp only [hm, Bool.false_eq_true, ↓reduceIte]
++        by_cases hd : sid.isDead = true
++        · simp only [hd, ↓reduceIte]
++        · simp only [hd, Bool.false_eq_true, ↓reduceIte, hS.mat]
++  · simp only [ht, Bool.false_eq_true, ↓reduceIte]
++    exact H _ (by omega) _ _ _ _
++
++theorem loop_s {dfa : DFA} {c c' : Cache} {i i' : Input} {lo : Nat} (hS : RoSame dfa c c' i i' lo)
++    (pre : Option Util.Prefilter) (earliest univ : Bool) («at» : Nat) (hlo : lo ≤ «at»)
++    (H : «at» < i.end → ∀ at', «at» < at' → LoopS dfa c c' i i' pre earliest univ at') :
++    LoopS dfa c c' i i' pre earliest univ «at» := by
++  intro sid ms ma upd
++  rw [fwdLoopRO.eq_def, fwdLoopRO.eq_def]
++  by_cases hat : «at» < i.end
++  · have hat' : «at» < i'.end := hS.end ▸ hat
++    have hA : ∀ at', «at» ≤ at' → AfterS dfa c c' i i' pre earliest univ at' :=
++      fun at' hle => after_s hS pre earliest univ at' (by omega) (fun a ha => H hat a (by omega))
++    rw [dite_eq_left_of_eq_true (eq_true hat), dite_eq_left_of_eq_true (eq_true hat')]
++    dsimp only
++    by_cases ht : sid.isTagged = true
++    · simp only [ht, ↓reduceIte]
++      rw [hS.next, hS.hay]
++      by_cases hu : (nextStateRO dfa c' sid i'.haystack[«at»]!).isUnknown = true
++      · simp only [hu, ↓reduceIte, hS.mat]
++      · simp only [hu, Bool.false_eq_true, ↓reduceIte]
++        exact hA «at» (Nat.le_refl _) hat hat' _ _ _ _
++    · simp only [ht, Bool.false_eq_true, ↓reduceIte]
++      have hr : scanFwdFast dfa.classes.classes c.trans i.haystack i.end «at» sid =
++          scanFwdFast dfa.classes.classes c'.trans i'.haystack i'.end «at» sid := by
++        rw [hS.trans, hS.hay, hS.end]
++      by_cases hst : (scanFwdFast dfa.classes.classes c.trans i.haystack i.end «at» sid).stopped = true
++      · have hst' : (scanFwdFast dfa.classes.classes c'.trans i'.haystack i'.end «at» sid).stopped = true :=
++          hr ▸ hst
++        have hpos := scanFwdFast_stopped' _ _ _ _ _ _ hst
++        simp only [hst, hst', Bool.not_true, Bool.false_eq_true, ↓reduceDIte]
++        by_cases hu : (scanFwdFast dfa.classes.classes c.trans i.haystack i.end «at» sid).next.isUnknown = true
++        · have hu' : (scanFwdFast dfa.classes.classes c'.trans i'.haystack i'.end «at» sid).next.isUnknown = true :=
++            hr ▸ hu
++          simp only [hu', ↓reduceIte, hS.mat, hr]
++        · have hu' : (scanFwdFast dfa.classes.classes c'.trans i'.haystack i'.end «at» sid).next.isUnknown = false := by
++            rw [← hr]; simpa using hu
++          simp only [hu, hu', Bool.false_eq_true, ↓reduceIte]
++          have key : ∀ (x y : Scan), x = y → «at» ≤ x.pos → ∀ (h1 : x.pos < i.end) (h2 : y.pos < i'.end),
++              fwdAfterRO dfa c i pre earliest univ x.pos x.next ms ma upd h1 =
++                fwdAfterRO dfa c' i' pre earliest univ y.pos y.next ms ma upd h2 := by
++            rintro x _ rfl hx h1 h2
++            exact hA x.pos hx h1 h2 _ _ _ _
++          exact key _ _ hr hpos.1 _ _
++      · have hst' : (scanFwdFast dfa.classes.classes c'.trans i'.haystack i'.end «at» sid).stopped = false := by
++          rw [← hr]; simpa using hst
++        have hst1 : (scanFwdFast dfa.classes.classes c.trans i.haystack i.end «at» sid).stopped = false := by
++          simpa using hst
++        simp only [hst1, hst', Bool.not_false, ↓reduceDIte]
++        rw [hr]
++        exact hS.finish _ _ _ _
++  · rw [dite_eq_right_of_eq_false (eq_false hat), dite_eq_right_of_eq_false (eq_false (hS.end ▸ hat))]
++    exact hS.finish _ _ _ _
++
++theorem loop_s_all {dfa : DFA} {c c' : Cache} {i i' : Input} {lo : Nat} (hS : RoSame dfa c c' i i' lo)
++    (pre : Option Util.Prefilter) (earliest univ : Bool) :
++    ∀ «at», lo ≤ «at» → LoopS dfa c c' i i' pre earliest univ «at» := by
++  suffices h : ∀ n «at», i.end - «at» = n → lo ≤ «at» → LoopS dfa c c' i i' pre earliest univ «at» from
++    fun «at» => h _ «at» rfl
++  intro n
++  induction n using Nat.strongRecOn with
++  | _ n ih =>
++    intro «at» hn hlo
++    exact loop_s hS pre earliest univ «at» hlo
++      (fun hat at' hlt => ih (i.end - at') (by omega) at' rfl (by omega))
++
++/-- The read-only loops read nothing of the two counters. -/
++theorem fwdLoopRO_counters (dfa : DFA) (c : Cache) (bs : Nat) (pr : Option SearchProgress) (input : Input)
++    (pre : Option Util.Prefilter) (earliest univ : Bool) («at» : Nat) (sid matSid : LazyStateID) (matAt upd : Nat) :
++    fwdLoopRO dfa { c with bytesSearched := bs, progress := pr } input pre earliest univ «at» sid matSid matAt upd =
++      fwdLoopRO dfa c input pre earliest univ «at» sid matSid matAt upd :=
++  have hS : RoSame dfa { c with bytesSearched := bs, progress := pr } c input input 0 :=
++    ⟨rfl, fun _ => rfl, fun _ _ => rfl, rfl, rfl, fun _ _ => rfl⟩
++  loop_s_all hS pre earliest univ «at» (Nat.zero_le _) sid matSid matAt upd
++
++/-- info: 'Leangrep.RegexAutomata.Hybrid.fwdLoopRO_counters' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms fwdLoopRO_counters
++
++/-- After both inputs' `haystackStart`, a restart's start configuration reads of the input only its
++haystack, end and anchored mode. -/
++theorem fromInputForward_setStart (i₁ i₂ : Input) (p : Nat) (hh : i₁.haystack = i₂.haystack)
++    (he : i₁.end = i₂.end) (ha : i₁.anchored = i₂.anchored) (h₁ : i₁.haystackStart < p)
++    (h₂ : i₂.haystackStart < p) :
++    Util.Start.Config.fromInputForward (i₁.setStart p) = Util.Start.Config.fromInputForward (i₂.setStart p) := by
++  obtain ⟨hay₁, ⟨s₁, e₁⟩, a₁, ea₁, hs₁⟩ := i₁
++  obtain ⟨hay₂, ⟨s₂, e₂⟩, a₂, ea₂, hs₂⟩ := i₂
++  simp only [Input.end] at he
++  dsimp only at hh ha h₁ h₂ he
++  subst hh he ha
++  unfold Input.setStart Input.setSpan
++  dsimp only
++  by_cases hc : (decide (e₁ ≤ hay₁.size) && decide (p ≤ e₁ + 1)) = true
++  · simp only [hc, ↓reduceIte, Util.Start.Config.fromInputForward, Input.start, Input.getAnchored]
++    have n1 : (p == hs₁) = false := by simp; omega
++    have n2 : (p == hs₂) = false := by simp; omega
++    simp only [n1, n2]
++  · simp only [hc, Bool.false_eq_true, ↓reduceIte]
++
++/-- Input independence, for a caller that searches many windows of one haystack with one `Input`:
++the read-only loops read of `input` only its haystack, end and anchored mode, once `at` is at or
++after both inputs' `haystackStart`. -/
++theorem fwdLoopRO_input (dfa : DFA) (c : Cache) (i₁ i₂ : Input) (pre : Option Util.Prefilter) (earliest univ : Bool)
++    («at» : Nat) (sid matSid : LazyStateID) (matAt upd : Nat)
++    (hh : i₁.haystack = i₂.haystack) (he : i₁.end = i₂.end) (ha : i₁.anchored = i₂.anchored)
++    (h₁ : i₁.haystackStart ≤ «at») (h₂ : i₂.haystackStart ≤ «at») :
++    fwdLoopRO dfa c i₁ pre earliest univ «at» sid matSid matAt upd =
++      fwdLoopRO dfa c i₂ pre earliest univ «at» sid matSid matAt upd :=
++  have hS : RoSame dfa c c i₁ i₂ «at» :=
++    ⟨rfl, fun _ => rfl, fun _ _ => rfl, hh, he,
++      fun p hp => fromInputForward_setStart i₁ i₂ p hh he ha (by omega) (by omega)⟩
++  loop_s_all hS pre earliest univ «at» (Nat.le_refl _) sid matSid matAt upd
++
++/-- info: 'Leangrep.RegexAutomata.Hybrid.fwdLoopRO_input' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms fwdLoopRO_input
++
++end Leangrep.RegexAutomata.Hybrid
+diff --git a/Tests/HybridFwdRO.lean b/Tests/HybridFwdRO.lean
+new file mode 100644
+index 0000000..d0ed604
+--- /dev/null
++++ b/Tests/HybridFwdRO.lean
+@@ -0,0 +1,237 @@
++import Tests.RegexSpec
++import Leangrep.GrepRegex.Matcher
++
++/-!
++PLAN.md P21.4: the read-only forward search with its resume (`Search.findFwdImpFast`) against `findFwdImp`, call
++by call, the answer and every field of the cache compared; and the counters of finished searches as one
++`Search.addSearched` (`LeangrepProofs/RegexAutomata/Hybrid/SearchRO.lean` proves both). The stops of each kind
++and the clears are counted, and floors keep the suite from passing vacuously.
++-/
++namespace Tests.HybridFwdRO
++open Leangrep.RegexAutomata
++open Leangrep.RegexAutomata.Hybrid
++open Tests.RegexSuite
++
++def spEq (a b : Option SearchProgress) : Bool := match a, b with
++  | none, none => true
++  | some x, some y => x.start == y.start && x.pos == y.pos
++  | _, _ => false
++
++def ssEq (a b : Util.SparseSet) : Bool := a.len == b.len && a.dense == b.dense && a.sparse == b.sparse
++
++def saverEq : StateSaver → StateSaver → Bool
++  | .none, .none => true
++  | .toSave i s, .toSave j t => i == j && s == t
++  | .saved i, .saved j => i == j
++  | _, _ => false
++
++/-- Every field of the cache. -/
++def cacheEq (a b : Cache) : Bool :=
++  a.trans == b.trans && a.starts == b.starts && a.states == b.states &&
++  a.statesToId.size == b.statesToId.size && a.statesToId.toList == b.statesToId.toList &&
++  ssEq a.sparses.set1 b.sparses.set1 && ssEq a.sparses.set2 b.sparses.set2 &&
++  saverEq a.stateSaver b.stateSaver && a.memoryUsageState == b.memoryUsageState &&
++  a.clearCount == b.clearCount && a.bytesSearched == b.bytesSearched && spEq a.progress b.progress &&
++  a.stackCapacity == b.stackCapacity && a.misses == b.misses
++
++def errEq (a b : MatchError) : Bool := toString a == toString b
++
++def resEq (a b : Except MatchError (Option HalfMatch)) : Bool := match a, b with
++  | .ok x, .ok y => x == y
++  | .error x, .error y => errEq x y
++  | _, _ => false
++
++structure Tally where
++  decided : Nat := 0
++  undecided : Nat := 0
++  fastBad : Nat := 0
++  errors : Nat := 0
++  clears : Nat := 0
++  kinds : Std.HashMap String Nat := {}
++  /-- Probe 3: runs of finished searches whose cache is not one `addSearched` of their lengths. -/
++  flushBad : Nat := 0
++  flushChecked : Nat := 0
++  firstBad : Array String := #[]
++
++def Tally.note (tl : Tally) (msg : String) : Tally :=
++  if tl.firstBad.size < 10 then { tl with firstBad := tl.firstBad.push msg } else tl
++
++/-- How the read-only loops end on `c` for this search, as `findFwdImpFast` runs them. -/
++def kindOf (dfa : DFA) (c : Cache) (input : Input) (pre : Option Util.Prefilter) (earliest : Bool) : String :=
++  let univ := dfa.nfa.lookSetPrefixAny.isEmpty
++  let sid := Search.startStateRO dfa c (Util.Start.Config.fromInputForward input)
++  if sid.isUnknown then "entry" else
++  let go («at» : Nat) (sid : LazyStateID) : String :=
++    match Search.fwdLoopRO dfa c input pre earliest univ «at» sid Search.unknownRO 0 «at» with
++    | .done .. => "done"
++    | .loop .. => "loop"
++    | .after .. => "after"
++    | .restart .. => "restart"
++  match pre with
++  | none => go input.start sid
++  | some p =>
++    match p.find input.haystack ⟨input.start, input.end⟩ with
++    | none => "none"
++    | some span =>
++      if !univ then
++        let sid := Search.startStateRO dfa c (Util.Start.Config.fromInputForward (input.setStart span.start))
++        if sid.isUnknown then "restart0" else go span.start sid
++      else go span.start sid
++
++/-- `(at0, fin)` of a search the read-only loops finish on `c`: where `searchStart` and `searchFinish` are. -/
++def doneSpan (dfa : DFA) (c : Cache) (input : Input) (pre : Option Util.Prefilter) (earliest : Bool) :
++    Option (Nat × Nat) :=
++  let univ := dfa.nfa.lookSetPrefixAny.isEmpty
++  let sid := Search.startStateRO dfa c (Util.Start.Config.fromInputForward input)
++  if sid.isUnknown then none else
++  let go («at» : Nat) (sid : LazyStateID) : Option (Nat × Nat) :=
++    match Search.fwdLoopRO dfa c input pre earliest univ «at» sid Search.unknownRO 0 «at» with
++    | .done fin _ _ => some («at», fin)
++    | _ => none
++  match pre with
++  | none => go input.start sid
++  | some p =>
++    match p.find input.haystack ⟨input.start, input.end⟩ with
++    | none => none
++    | some span =>
++      if !univ then
++        let sid := Search.startStateRO dfa c (Util.Start.Config.fromInputForward (input.setStart span.start))
++        if sid.isUnknown then none else go span.start sid
++      else go span.start sid
++
++/-- One search on `c`: `findFwdImpFast` against `findFwdImp`, the answer and every field of the cache;
++the cache `findFwdImp` leaves is returned. -/
++def stepOne (dfa : DFA) (input : Input) (c : Cache) (tl : Tally) (what : String) : Cache × Tally :=
++  let pre := if input.getAnchored.isAnchored then none else dfa.config.getPrefilter
++  let earliest := input.getEarliest
++  let (r, c') := Id.run ((Search.findFwdImp dfa input pre earliest).run.run c)
++  let (rf, cf) := Id.run ((Search.findFwdImpFast dfa input pre earliest).run.run c)
++  let k := kindOf dfa c input pre earliest
++  let tl := { tl with kinds := tl.kinds.insert k (tl.kinds.getD k 0 + 1),
++                      errors := tl.errors + (if r matches .error _ then 1 else 0),
++                      clears := tl.clears + (c'.clearCount - c.clearCount) }
++  let tl := if k == "done" then { tl with decided := tl.decided + 1 } else
++    if k == "none" then tl else { tl with undecided := tl.undecided + 1 }
++  if resEq r rf && cacheEq c' cf then (c', tl)
++  else (c', ({ tl with fastBad := tl.fastBad + 1 }).note
++    s!"{what} kind={k} span={input.start}..{input.end} hs={input.haystackStart} e={earliest} r={repr r.toOption} rf={repr rf.toOption} bytes {c'.bytesSearched} {cf.bytesSearched}")
++
++/-- The inputs of one test: its own, then every start of its span unanchored, with the window's
++origin at 0 and at the start, earliest off and on; twice over, so that the second round finds
++the cache warm. -/
++def inputsOf (input0 : Input) : List Input := Id.run do
++  let mut xs := [input0]
++  for s in [input0.start:input0.end + 1] do
++    for e in [false, true] do
++      let i := ({ input0 with span := ⟨s, input0.end⟩, anchored := .no } : Input).setEarliest e
++      xs := xs ++ [i, { i with haystackStart := s }]
++  return xs
++
++def runDfa (dfa : DFA) (input0 : Input) (tl : Tally) (what : String) : Tally := Id.run do
++  let mut c := Cache.new dfa
++  let mut tl := tl
++  for i in inputsOf input0 do
++    if i.start ≤ i.end && i.end ≤ i.haystack.size then
++      let (c', tl') := stepOne dfa i c tl what
++      c := c'; tl := tl'
++  return tl
++
++def corpusTally (tests : Array RegexTest) : Tally := Id.run do
++  let mut tl : Tally := {}
++  let mut idx := 0
++  for t in tests do
++    if t.matchKind != .leftmostFirst || t.searchKind == .overlapping || t.haystack.size > 40 then continue
++    for autoPre in [true, false] do
++      let b := Meta.Regex.builder
++        |>.configure { matchKind := .leftmostFirst, utf8Empty := false, lineTerminator := t.lineTerminator,
++                       hybrid := true, autoPrefilter := autoPre }
++        |>.syntax { caseInsensitive := t.caseInsensitive, unicode := t.unicode, utf8 := t.utf8,
++                    lineTerminator := t.lineTerminator }
++      let .ok re := b.buildMany t.regexes | continue
++      let .core core := re.strat | continue
++      let some h := core.hybrid | continue
++      let input0 := createInput t
++      let what := s!"{t.fullName} pre={autoPre}"
++      tl := runDfa h.forward input0 tl what
++      idx := idx + 1
++      if idx % 5 == 0 then
++        let cfgT := { h.forward.config with cacheCapacity := some 0, skipCacheCapacityCheck := some true }
++        if let .ok d := (Hybrid.Builder.new.configure cfgT).buildFromNfa h.forward.nfa then
++          tl := runDfa d input0 tl (what ++ " tiny")
++        if let .ok d := (Hybrid.Builder.new.configure { cfgT with minimumCacheClearCount := some (some 0) }).buildFromNfa h.forward.nfa then
++          tl := runDfa d input0 tl (what ++ " tinyErr")
++        -- Clears that read the search's progress: the efficiency test of `tryClearCache`.
++        for mb in [2, 8] do
++          let cfgB := { cfgT with minimumCacheClearCount := some (some 1), minimumBytesPerState := some (some mb) }
++          if let .ok d := (Hybrid.Builder.new.configure cfgB).buildFromNfa h.forward.nfa then
++            tl := runDfa d input0 tl (what ++ s!" bytes{mb}")
++  return tl
++
++/-- Grep's own matchers (`\n` line terminator) on a text, searched as `findByLineFast` does: a
++window from each line's start. -/
++def grepTally (hay : ByteArray) (pats : List String) : Tally := Id.run do
++  let mut tl : Tally := {}
++  for pat in pats do
++    let b : Leangrep.GrepRegex.RegexMatcherBuilder := { config := { lineTerminator := some (.byte 10) } }
++    let .ok m := b.build pat | continue
++    let regexes := [m.regex] ++ m.fastLineRegex.toList
++    for re in regexes do
++      let .core core := re.strat | continue
++      let some h := core.hybrid | continue
++      let cfgT := { h.forward.config with cacheCapacity := some 0, skipCacheCapacityCheck := some true }
++      let cfgT := { cfgT with minimumCacheClearCount := some (some 3), minimumBytesPerState := some (some 10) }
++      let dfas := [h.forward] ++ (match (Hybrid.Builder.new.configure cfgT).buildFromNfa h.forward.nfa with
++        | .ok d => [d] | .error _ => [])
++      for dfa in dfas do
++        let mut c := Cache.new dfa
++        let mut pos := 0
++        let mut n := 0
++        -- Probe 3: the cache before the run of finished searches, their summed lengths, whether any.
++        let mut c0 := c
++        let mut acc := 0
++        let mut counted := false
++        while pos < hay.size && n < 3000 do
++          n := n + 1
++          let input : Input := { (Input.new hay).setRange pos with haystackStart := pos }
++          let pre := dfa.config.getPrefilter
++          let k := kindOf dfa c input pre false
++          let ds := doneSpan dfa c input pre false
++          let (c', tl') := stepOne dfa input c tl s!"grep {pat}"
++          c := c'; tl := tl'
++          if k == "done" || k == "none" then
++            if let some (a, f) := ds then
++              acc := acc + (f - a); counted := true
++            let expect := if counted then Search.addSearched c0 acc else c0
++            tl := { tl with flushChecked := tl.flushChecked + 1 }
++            if !cacheEq expect c then
++              tl := ({ tl with flushBad := tl.flushBad + 1 }).note s!"flush grep {pat} at {pos}"
++          else
++            c0 := c; acc := 0; counted := false
++          let next := match Leangrep.Memchr.memchr 10 hay pos hay.size with
++            | some j => j + 1
++            | none => hay.size
++          pos := next
++  return tl
++
++def report (name : String) (tl : Tally) (floor : Nat) : TestM Unit := do
++  let ks := tl.kinds.toList.toArray.qsort (fun a b => a.1 < b.1)
++  IO.println s!"{name}: decided {tl.decided}, stopped {tl.undecided}, kinds {ks.toList}, errors {tl.errors}, clears {tl.clears}, fast differs {tl.fastBad}"
++  IO.println s!"{name}: probe 3, finished searches checked {tl.flushChecked}, differ {tl.flushBad}"
++  for m in tl.firstBad do IO.println s!"  {m}"
++  check s!"{name} fast" (tl.fastBad == 0)
++  check s!"{name} flush" (tl.flushBad == 0)
++  check s!"{name} floor" (tl.decided + tl.undecided ≥ floor && tl.kinds.size ≥ 5)
++
++def run : TestM Unit := do
++  let tests ← Tests.RegexSpec.corpus
++  report "corpus" (corpusTally tests) 300000
++  -- First, lines where a candidate fails on its look-behind and the next one needs a start state
++  -- not yet computed: the prefilter's restart in the middle of a search (`FwdRO.restart`).
++  let hay := "needle\nneedlex /needle\nxneedle /needle\nxtest (test)\nxhello Hello\nxone two\n".toUTF8 ++
++    (← IO.FS.readBinFile "testdata/golden/glob.jsonl")
++  report "grep" (grepTally hay ["", ".", "e", "[A-Z]\\w+", "\\p{Greek}", "\\w+\\s+Error\\s+\\w+", "(?i)sherlock",
++    "Sherlock|Holmes|Watson", "\\bP[0-9]+\\b", "^#", "^$", "(?m)^\\s*$", "\\w+$", "[a-z]+_[a-z]+\\(", "\\b\\w{5}\\b",
++    "(?i)\\bphase\\b", "x*", "(a|b)*c", "^\\s+-\\s", "é|ü|ß|→|…", "\\bneedle\\b", "\\btest\\b",
++    "(?i)\\bhello\\b", "\\b(?:one|two|path)\\b"]) 20000
++
++end Tests.HybridFwdRO
+diff --git a/Tests/Main.lean b/Tests/Main.lean
+index f014627..3c9117b 100644
+--- a/Tests/Main.lean
++++ b/Tests/Main.lean
+@@ -1,4 +1,5 @@
+ import Tests.Harness
++import Tests.HybridFwdRO
+ import Tests.Bstr
+ import Tests.BstrGrapheme
+ import Tests.SyntaxTypes
+@@ -120,7 +121,8 @@ def suites : List (String × Tests.TestM Unit) := [
+   ("encoding-rs", Tests.EncodingRs.run),
+   ("encoding-rs-io", Tests.EncodingRsIo.run),
+   ("os", Tests.Os.run),
+-  ("aho-corasick", Tests.AhoCorasick.run)
++  ("aho-corasick", Tests.AhoCorasick.run),
++  ("hybrid-fwd-ro", Tests.HybridFwdRO.run)
+ ]
+ 
+ /-- A panic in pure code only prints `PANIC` and returns a default value, so a test that
+```
+
+### P21.5 The matcher's batch: `scanCandidateLines`, and `RegexMatcher`'s, proved equal to the default (no marker: text by step 2's next planning session)
+
+The `Matcher` half of the printed `Api` change (`Matcher.scanLines`, the method and its default), and `RegexMatcher`'s
+override: `impossibleAt` (a window's `isImpossible`), `preLines` (the `Pre` strategy: the prefilter's search, pure),
+`coreLines` (the lazy DFA: the forward cache out of the `RegexCache` from line to line, each line searched by P21.4's
+loops on one `Input`, the counters summed and written by one `addSearched` before the cache goes back or is written, a
+stop resumed by `resumeFwd`, an error sent to the PikeVM as `Core.searchHalf` does), and the default elsewhere (a
+fast-line regex, a lazy DFA that skips empty matches in UTF-8 mode). The theorem, run first by probe 4:
+
+```lean
+theorem RegexMatcher.scanCandidateLines_eq (m : RegexMatcher) (hay : ByteArray) (start : Nat) (cache : RegexCache)
+    {σ : Type} (s : σ) (step : σ → Nat → σ × Option Nat) :
+    Matcher.scanCandidateLines m hay start cache s step =
+      Matcher.scanLines (Matcher.findCandidateLineWindow m hay) hay.size step (hay.size + 1) start cache s
+```
+
+Its pieces: `impossibleAt` equals `isImpossible` of the window; `candidateLine` of a window unfolded through
+`onRegex`, `Regex.searchHalfWith`, `Strategy.searchHalf`, `Core.searchHalf`, `withHybrid`, `onForward`,
+`trySearchFwd` and `findFwd` to `findFwdImp` and the PikeVM's fallback; then P21.4's theorems. `RegexMatcher.CacheOf`
+needs no new constructor: the override's cache is the default's, a chain of `findCandidateLineWindow` caches.
+**Done when** (to be made exact): the theorem and its axiom guard; probe 4's check as a suite (`scan-lines`, a floor);
+the four commands; not timed.
+
+### P21.6 The sink's batch: `matchedRun` and `mayQuit`, and the summary sink's (no marker: text by step 2's next planning session; waits for Q-80)
+
+The `Sink` half of the printed `Api` change; the summary sink's override (counting lines without statistics and not
+quitting early: a run is `countRange` over it, one addition; else the default) and `mayQuit` (`stats.isNone &&
+kind.quitEarly`); `DrainSink`'s forwarding (one take and write a run). Laws, as theorems about the named instances:
+for the summary sink, `matchedRun` on a run of whole lines equals the default; `mayQuit = false` means `matched` answers
+`true` and leaves `mayQuit` `false`; the same for `DrainSink` over it, whose `take` returns nothing while the summary
+sink only counts. The standard and JSON sinks keep both defaults. **Done when** (to be made exact): the laws proved;
+a suite comparing `matchedRun` with the n `matched` calls on every summary kind; the four commands; not timed.
+
+### P21.7 The round (no marker: text by step 2's next planning session)
+
+`matchByLineFast`'s round for the shape with no context, no `-m`, no `--passthru`, no stop on a non-match, no binary
+detection by the core and no line numbers, as a recursion whose state is its arguments (`round`, `roundInvert`,
+`runStep`, `lineStartFrom`, `lineEndAt`, `linesIn`); the hook in `matchByLineFast` that takes the core apart once with
+no `get` before, and `matchByLine` reading `isLineByLineFast` by `modifyGet`. Before it is printed: **the shared cache
+at `round`'s call is found and removed** (finding 6: in the generated C of the specialisation the binary runs), the
+one-line mode calls `matched` itself, and the remaining allocations a line are measured again. Its theorem: the round
+equals the present loop for that shape (fuel laid out as the two loops', P18.3b's pattern), for every matcher whose
+`scanCandidateLines` is its default body (P21.5 proves it for `RegexMatcher`) and every sink that keeps P21.6's laws,
+the invert loop included; run first on the bench's outputs and on a recording sink. **Done when** (to be made exact):
+the theorem; the four commands; `one_words_1k` and `ctl_words_100_w` within 1% of P21.4's binary in instructions; not
+timed.
+
+### P21.8 What is left of a line (no marker: text by step 2's next planning session)
+
+What P21.7's prototype still allocates a line (the run record and the step's pair, `memchr`'s `Option`, `Scan`,
+`FwdRO`), each removed only where a measurement shows it pays and its proof follows. Dropped if the next planning
+session measures nothing worth it.
+
+### P21.9 The step's gate (no marker: text by step 2's next planning session)
+
+One schedule of the gate script, A = `.lake/p21/P21.4/A`, B = the tree after P21.8; targets `one_every_line`,
+`ctl_short_lines`, `one_count_dense`, `one_count_invert_dense`; not to regress: every case (eligible regressions, Phase
+18 rule 3), the cases with a prefilter first. The table, `startup.txt` and the geometric means against rg in PROGRESS.md.
+A failure undoes the step (rule 1 of step 2).
+
+**What step 2's next planning session does first**, in this order: (1) the answer to Q-80, or the step without the
+sink's batch if the user says so; (2) the shared cache at `round`'s call (finding 6), found in the generated C and
+removed, and the one-line mode; (3) P21.5's proof, then its text; (4) the round's statement in Lean, run first, then
+its proof; (5) the sink's laws; (6) the remaining allocations a line, measured; (7) a time schedule of the prototype
+against P21.4's binary when the load allows (Phase 21 rule 4; this session had none); then the texts of P21.5 to P21.9.
+
 ### The later steps: briefs, not tasks
 
 Nothing below has a status marker, so the next-task rule never picks it. Each is built only after a planning session
@@ -29360,8 +31120,8 @@ session does first. The numbers are PR-62's (survey quality) unless a line says 
   lazy DFA's counters once at its end (the cache at each stop exactly the per-line loop's: A-62's equality), through PR-25's
   `scanCandidateLines`, a new `Matcher` method with a default body; and a new `Sink` method with a default body (the n calls of
   `matched`) through which the summary sink's count mode takes n matched lines at once (PR-62 item 6 brought in from step 4).
-  Two `Api` changes, allowed by A-65 and printed by the planning session before anything is built. **Its planning sessions
-  do first**, in this order: (1) count the read-only search's undecided calls on the six regressing cases (PR-63 finding 4);
+  Two `Api` changes, allowed by A-65 and printed by the planning session before anything is built (session 458 printed them,
+  and found that the sink's needs a second method: Q-80). **Its planning sessions do first**, in this order: (1) count the read-only search's undecided calls on the six regressing cases (PR-63 finding 4);
   (2) the read-only loop in its resuming shape and its equality (the proved `findFwdImpFast_eq` plus the case of a stop),
   run first with every cache field compared, `findFwdImpROEnd`'s analogue included; (3) the lemma that k decided searches
   and one counter write leave the cache k calls of `findFwdImp` leave; (4) the fold's statement against `findByLineFast`'s

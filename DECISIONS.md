@@ -2684,6 +2684,30 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   - Statuses: Q-79 answered here and off the list. PR-63 "accepted, option B (A-65)". PR-25 "accepted in principle (A-35); its
     batched scan is step 2 of Phase 21 (A-65); obligation (c) kept exactly there". Open questions: Q-19, Q-42 and Q-43; numbering
     continues from Q-80.
+- **A-66 (A-65; PR-63; PLAN.md Phase 21, step 2; 2026-12-01, the user, session 458).** The user: "This is a planning-only
+  session: plan Phase 21's step 2 as option B (DECISIONS.md A-65, the batched round). [...] Do the six probes the 'Decided
+  (A-65)' bullet lists, in that order, in a scratch worktree [...]. Also measure the per-line plumbing that B leaves (the
+  window Input, the read-only loop's Scan and FwdRO records, isImpossible and getPrefilter per line) and fold its removal into
+  the step. Prefer instruction counts to wall times if the load is above 2. If a probe shows B does not hold, stop and write
+  it up as a proposal for me (A-65's 'try'). Otherwise write step 2's tasks into PLAN.md in exact, compiled text, including
+  the two Api changes [...]. If that doesn't fit in one session, finish a coherent part, split the rest per CLAUDE.md rule 7,
+  and log it. Commit documents only."
+  - **What the session did with it** (its reading, for the user to overrule). The six probes ran in order in two scratch
+    worktrees (PLAN.md Phase 21, "Step 2: the batched round", lists what each found). No probe showed that B does not hold:
+    the prototype of the whole is 0.36 of session 457's per-line prototype on `one_every_line` and 0.27 to 0.85 of it on the
+    other targets, in instructions, and its two regressions are of its code (a cache shared at one call; a line end found
+    twice), so no proposal was written. One probe changed the design: A-65's `Sink` method as decided is exact only with a
+    second method, `mayQuit` (Q-80). "Exact, compiled text" did not fit: P21.4 (the read-only search with its resume, proved)
+    and the two `Api` changes are printed and were compiled; P21.5 to P21.9 have their content and "done when" lines and no
+    status marker, for step 2's second planning session (CLAUDE.md rule 7). The per-line plumbing was measured (a ceiling's
+    profile and allocations, then the prototype's) and its removal is in P21.5 and P21.7: one `Input` a fold, proved
+    (`fwdLoopRO_input`), `isImpossible` and the prefilter read once a fold, lines found without `Lines.locate`.
+  - **Decided in the planning, for the user to overrule**: step 2's tasks commit on the branch of the checkout (rule 7 of
+    Phase 21), not on a branch of their own; P21.4 to P21.8 are not timed and P21.9 times the whole step against the binary
+    before P21.4, undoing the step's patches if it fails. A new branch would need the user (D-019); undoing by `git apply -R`
+    is Phase 19's and step 1's model.
+  - Statuses: PR-63 "accepted, option B (A-65); planned in part, A-66". Open questions: Q-19, Q-42, Q-43 and Q-80; numbering
+    continues from Q-81.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -3451,6 +3475,22 @@ the answer.` Numbering continues from Q-74.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
+- **Q-80 (A-65; PLAN.md Phase 21, step 2, P21.6; PR-25 obligation (c)).** A-65 decided the sink's batch as one new `Sink`
+  method whose default is the n calls of `matched`. Session 458 found that alone it cannot be exact: to hand a sink a run of
+  lines, the round must find them first, and a sink that answers `false` on a line of the run (the summary sink under `-l`
+  or `-q`, the standard sink converting binary data) would then find the matcher's cache further on than the per-line loop
+  leaves it, which A-65 forbids (obligation (c) kept exactly). Which should step 2 take?
+  - **A. A-65's method and a second one** (recommended): `matchedRun` as decided, and `mayQuit : S → Searcher → Bool`,
+    default `true`, "whether `matched` may answer `false`". The round batches only for a sink that answers `false` (the
+    summary sink counting, without `-l`/`-q`), and hands every other sink each line before it searches for the next. Three
+    `Api` additions instead of two; printed in PLAN.md, compiled in the prototype that measured B.
+  - **B. One method that is a query**: `matchedCount : S → Searcher → Option (Nat → m (Except SinkError S))`, default
+    `none` (the round then calls `matched` once a line). Two `Api` additions, but the default is not the n calls of
+    `matched`, and the round hands over counts, not runs, so only a sink blind to its lines can batch. A little faster on
+    `-c e` (one call a buffer instead of one a run: 59,287 runs for 192,056 lines); not measured.
+  - **C. The batch kept, its exactness weakened** for a sink that may stop (A-60 allows it where measured to gain; nothing
+    measured needs it).
+  Step 2's tasks that do not use the sink's batch (P21.4, P21.5) do not wait on the answer; P21.6 and P21.7 do.
 Q-35 was settled for this phase in A-33.
 Q-74, Q-75 and Q-78 were answered as A-59 (their text is this file at commit `92605a1`); Q-76 and Q-77 were rewritten there.
 Q-77 was answered as A-60 (its text is this file at commit `c47cc15`).
@@ -5783,7 +5823,7 @@ entry, so they are the step's first targets); item 5; item 6; item 8's probe. **
 known**: it is supported by measurement for the cost of a line on one engine path, by counts for the other cases above 5 times rg, and
 open for the seven cases of item 8, regex compile, `one_unicode_boundary`, the word lists and the tree walk.
 
-### PR-63 Phase 21's step 2 measured: the read-only search checked, a per-line prototype at 2.4 times faster on `one_every_line`, and what holding the work across lines would add (2026-12-01, session 457, status: accepted, option B, A-65)
+### PR-63 Phase 21's step 2 measured: the read-only search checked, a per-line prototype at 2.4 times faster on `one_every_line`, and what holding the work across lines would add (2026-12-01, session 457, status: accepted, option B, A-65; planned in part, A-66: PLAN.md Phase 21 "Step 2: the batched round")
 
 Asked by the user (A-64). Step 2's planning session (PR-62 items 3 and 4; PLAN.md Phase 21, "Step 2"). It did the brief's four
 "First" items in a scratch worktree of `e88a67d` (with the collaborator's uncommitted rename in `RabinKarp.lean`, so that the
