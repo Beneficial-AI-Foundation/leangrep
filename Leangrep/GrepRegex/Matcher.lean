@@ -186,6 +186,18 @@ outside `[pos, hay.size]` (no prefilter answers one) sends the line to `findFwdI
     let finish (forward : Hybrid.Cache) (acc : Nat) (searched : Bool) (s : σ) : RegexCache × (σ × Option Nat) :=
       let forward := if searched then addSearched forward acc else forward
       ({ regex := { capmatches, pikevm, hybrid := some { forward, reverse }, nofail }, fastLine }, (s, none))
+    -- The step on a match at `off`, then the next line. The three places that find a match call the
+    -- step only through `found` (P21.10): at one call site the compiler inlines the step, and
+    -- builds neither its pair nor its `some`.
+    let found (capmatches : Util.Captures) (pikevm : Nfa.Thompson.PikeVM.Cache) (reverse : Hybrid.Cache) (nofail : Nat)
+        (forward : Hybrid.Cache) (acc : Nat) (searched : Bool) (s : σ) (off : Nat) : RegexCache × (σ × Option Nat) :=
+      match step s off with
+      | (s, some next) =>
+        coreLines core info dfa pre univ inputF hay step capmatches pikevm reverse nofail fastLine fuel next
+          forward acc searched s
+      | (s, none) =>
+        let forward := if searched then addSearched forward acc else forward
+        ({ regex := { capmatches, pikevm, hybrid := some { forward, reverse }, nofail }, fastLine }, (s, none))
     if pos ≥ hay.size || impossibleAt info hay.size pos then finish forward acc searched s else
     let slow (forward : Hybrid.Cache) (acc : Nat) (searched : Bool) (s : σ)
         (act : LazyM MatchError (Option HalfMatch)) : RegexCache × (σ × Option Nat) :=
@@ -193,12 +205,7 @@ outside `[pos, hay.size]` (no prefilter answers one) sends the line to `findFwdI
       let w := RegexMatcher.window hay pos
       match act.runOn forward with
       | (.ok none, forward) => finish forward 0 false s
-      | (.ok (some hm), forward) =>
-        match step s hm.offset with
-        | (s, some next) =>
-          coreLines core info dfa pre univ inputF hay step capmatches pikevm reverse nofail fastLine fuel next
-            forward 0 false s
-        | (s, none) => finish forward 0 false s
+      | (.ok (some hm), forward) => found capmatches pikevm reverse nofail forward 0 false s hm.offset
       | (.error _, forward) =>
         let mc : Meta.Cache := { capmatches, pikevm, hybrid := some { forward, reverse }, nofail }
         let (r, mc) := (core.searchHalfNofail w).run mc
@@ -207,13 +214,7 @@ outside `[pos, hay.size]` (no prefilter answers one) sends the line to `findFwdI
           match r with
           | none =>
             ({ regex := { capmatches, pikevm, hybrid := some { forward, reverse }, nofail }, fastLine }, (s, none))
-          | some hm =>
-            match step s hm.offset with
-            | (s, some next) =>
-              coreLines core info dfa pre univ inputF hay step capmatches pikevm reverse nofail fastLine fuel
-                next forward 0 false s
-            | (s, none) =>
-              ({ regex := { capmatches, pikevm, hybrid := some { forward, reverse }, nofail }, fastLine }, (s, none))
+          | some hm => found capmatches pikevm reverse nofail forward 0 false s hm.offset
         | mc => ({ regex := mc, fastLine }, (s, none)) -- unreachable: `searchHalfNofail` keeps `hybrid`
     let entry : FwdStart := match pre with
       | none =>
@@ -237,11 +238,7 @@ outside `[pos, hay.size]` (no prefilter answers one) sends the line to `findFwdI
       | .done fin _ matAt =>
         let acc := acc + (fin - at0)
         if matAt = 0 then finish forward acc true s else
-        match step s (matAt - 1) with
-        | (s, some next) =>
-          coreLines core info dfa pre univ inputF hay step capmatches pikevm reverse nofail fastLine fuel next
-            forward acc true s
-        | (s, none) => finish forward acc true s
+        found capmatches pikevm reverse nofail forward acc true s (matAt - 1)
       | r =>
         let w := RegexMatcher.window hay pos
         slow forward acc searched s (do
