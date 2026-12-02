@@ -23475,7 +23475,8 @@ changed (Phase 21 rule 7). Evidence: `.lake/p21/P21.10/`.
   `overcap.log`. Batch start loads (`*.start.load`): 1.71 (A), 1.93 (B), 1.74 (B), 1.73 (A); the `--controls` suites
   started at 2.38, 3.11, 2.28 and 4.24 (`*.ctl.uptime`: the gate checks the load at a batch's start only). All eight
   `*.exit` are `0`, all eight `*.err` empty, both pooled files say `Checks passed` and every row `ok`. Meanwhile this
-  session ran only a loop waiting on `DONE`; the machine is shared. rg: `/usr/bin/rg` 15.2.0, sha256 prefix
+  session ran two light file reads (`sed` and `grep` of PLAN.md and PROGRESS.md) just after the launch, when the load
+  was 2.65 and the script was still waiting to start batch 1, then only a loop waiting on `DONE`; the machine is shared. rg: `/usr/bin/rg` 15.2.0, sha256 prefix
   `d006acfe51619144`.
 - **The readings** (step 4). No eligible regression: both files say `ELIGIBLE REGRESSIONS: none.` A gain on the target:
   `pooled.hist.txt` says `ELIGIBLE TARGET GAINS: ['one_every_line']` (60.174 to 52.334 ms on the medians, −13.03%;
