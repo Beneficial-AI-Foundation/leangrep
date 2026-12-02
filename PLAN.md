@@ -33138,7 +33138,11 @@ index 0000000..88933e5
   as the terminator on one seed in three: `searcher-round: cases 143496, rounds 24972, invert rounds 24972, loop only
   93552, errors 2185, events 88399, joined 43383, out of rounds 3, differ 0`. The check has teeth: without finding
   11's repair it fails.
-- **The proof** is begun and not finished (`roundwt/LeangrepProofs/Searcher/Core.lean` in the evidence directory; a
+- **The proof** is begun and not finished. In the evidence directory: `roundproof/Core.lean`, the file for
+  `LeangrepProofs/Searcher/Core.lean` as the session left it, and `roundproof/private.patch`, which deletes the
+  keyword `private` from the nine definitions of `Leangrep/Searcher/Core.lean` the proof names (`callSink`,
+  `callMatcher`, `isMatch`, `countLines`, `binaryStop`, `sinkBreakContext`, `sinkMatched`, `findByLineFast`,
+  `matchByLineFastInvert`) and changes nothing else. It was written by a
   subagent of session 460). Its route: a recursion that takes one line at a time (`findByLineFast` as `findRec`, then
   the loop's round); the loop equals it by unrolling the two `for`s; `round` equals it by induction on the fuels, a
   run of k lines being k rounds of it (`hscan` and `Matcher.scanLines`' recursion for the matcher's side,
@@ -33276,8 +33280,10 @@ and the pair are in P21.5's `coreLines` and P21.7's `runStep`, whose theorems mu
 text of what pays, or the brief dropped with the numbers.
 
 **What step 2's next planning session does first**, in this order: (1) the proof of `Core.matchByLineFast_eq`, from
-where it stands (`roundwt/LeangrepProofs/Searcher/Core.lean` in session 460's evidence directory), on the tree P21.6
-leaves with `P21.7-port.patch` applied. If the statement turns out false once more, the port is repaired where the
+where it stands. The files are in session 460's evidence directory: on the tree P21.6 leaves, `git apply`
+`P21.7-port.patch`, then `roundproof/private.patch`; copy `roundproof/Core.lean` to
+`LeangrepProofs/Searcher/Core.lean` and add `import LeangrepProofs.Searcher.Core` to `LeangrepProofs.lean`, above
+`import LeangrepProofs.Searcher.Lines`. If the statement turns out false once more, the port is repaired where the
 loop's behaviour allows and the statement is not weakened, and the suite is made to see the case first (findings 9
 and 11 are the model); a repair that changes what a search does is a proposal for the user. (2) The two compositions
 of P21.7's brief with their axiom guards, in `LeangrepProofs/Core/Search.lean`. (3) The four commands and the
