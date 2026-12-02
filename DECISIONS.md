@@ -2808,6 +2808,13 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
        on `one_every_line` but slower in time on both `Pre` cases (1.06 to 1.08). **B-C is not proposed**: the same with
        a C function that returns no `Option` is new C (rule 9 as A-59 amended it) and showed no time gain.
   - Statuses: PR-64 open, with Q-82. Open questions: Q-19, Q-42, Q-43, Q-81 and Q-82; numbering continues from Q-83.
+- **A-70 (Q-82; PR-64; A-69; PLAN.md Phase 21, step 2; 2026-12-02, the user, session 465, after the planning).** The user,
+  on Q-82: "if the performance improvement is too little and it also raises another case I don't think D is worth it".
+  - **Decided:** option B. D (`FwdRO.done` packed in a word) is not planned: its gain on `one_every_line` is near the bar
+    and it raises `one_words_1k`. C, which did not clear the bar even on top of D, and B and B-C (PR-64 items 4 and 5)
+    are not planned either. Step 2 ends with P21.10; PR-64 stays as the record of what a line still allocates after it.
+  - Statuses: Q-82 answered here and off the list. PR-64 "closed, option B (A-70): not planned, kept as the record".
+    Open questions: Q-19, Q-42, Q-43 and Q-81; numbering continues from Q-83.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -3584,22 +3591,13 @@ the answer.` Numbering continues from Q-74.
   once P21.9 keeps the step (recommended: its measured gain is the round's now, and the loop's cost on the printing searches
   is step 4's subject). **(B)** Plan it again after P21.9, for the searches that keep the loop; a planning session measures
   first. If P21.9 undoes the step, P18.3b stands as A-42 left it. Nothing waits on the answer: P18.3b is skipped meanwhile.
-- **Q-82 (A-69; PR-64; PLAN.md Phase 21, step 2, P21.10).** After P21.10 a matching line of the round's lazy DFA path still
-  allocates three objects: `memchr`'s `some`, the read-only search's `FwdRO.done` and its scan's `Scan` (PR-64 has what was
-  measured). Packing `FwdRO.done` in a word (PR-64's D) is 0.863 to 0.927 of P21.10's time on `one_every_line` in four
-  quick timings, 0.936 in instructions; but where the lazy DFA misses its cache it searches the line twice, which raises
-  `one_words_1k` (eligible, 119 ms) by 5.8% in instructions, and its proof (a copy of the read-only loops, proved equal to
-  them by induction) is not written. The other two removals do not clear the bar. **(A)** Plan D in a planning session of
-  its own: remove its second search first, then print it with its proof and a time gate on top of P21.10. **(B)** Close
-  step 2 with P21.10 and keep PR-64 as the record (recommended: D's gain is on one case and two of its four readings are
-  at the bar or above it, it needs a design not yet made, and steps 3 and 4 hold the larger per-line costs of PR-62).
-  Nothing waits on the answer: P21.10 is printed either way.
 Q-35 was settled for this phase in A-33.
 Q-74, Q-75 and Q-78 were answered as A-59 (their text is this file at commit `92605a1`); Q-76 and Q-77 were rewritten there.
 Q-77 was answered as A-60 (its text is this file at commit `c47cc15`).
 Q-76 was answered as A-62 (its text is this file at commit `5ff6807`).
 Q-79 was answered as A-65 (its text is this file at commit `41cd8d5`).
 Q-80 was answered as A-67 (its text is this file at commit `d6030d6`).
+Q-82 was answered as A-70 (its text is this file at commit `65afcdc`).
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
 Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-45 and Q-46 as A-46 (their text is this file at commit `e780601`); Q-47 to Q-53 as A-47 (their text is this file at commit `c837517`); Q-54 to Q-61 as A-48 (their text is this file at commit `aeb44c4`); Q-62 as A-49 (its text is PR-47's); Q-63 to Q-68 as A-50 (their text is this file at commit `faa7396`); Q-69 as A-51 (its text is PR-54's); Q-70 as A-52 (its text is PR-55's); Q-71 as A-56 (its text is PR-58's); Q-72 and Q-73 as A-58 (their text is PR-60's and PR-61's); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
@@ -6059,7 +6057,7 @@ about 173 ms on `one_every_line`, 12 against 23 on `-c .` short lines, 23 agains
 shown to reach rg: the batched round's ceilings are still 2.3 to 4 times rg. The pieces of finding 7 are the batched round's
 first tasks either way.
 
-### PR-64 What a line still allocates after P21.10: the line's end, the read-only search's result and its scan, measured; the one removal near the bar searches a line twice on a cache miss (2026-12-02, session 465, status: open, Q-82)
+### PR-64 What a line still allocates after P21.10: the line's end, the read-only search's result and its scan, measured; the one removal near the bar searches a line twice on a cache miss (2026-12-02, session 465, status: closed, option B, A-70: not planned, kept as the record)
 
 Asked by the user (A-69), as the end of P21.8's planning for whatever does not become a task. Evidence (not a dependency):
 the session's scratchpad, summarised in PROGRESS.md "Session 465"; the patches are the prototypes' text, not printed. Base:

@@ -23444,3 +23444,6 @@ the allocation tables, the instruction tables, the quick timings, the planning s
   time schedule of any prototype but A and R.
 - **Next:** P21.10 (the first `[ ]` task in file order whose dependencies are `[x]`). Q-82 and Q-81 wait for the user;
   nothing waits on them.
+- **Continued: Q-82 answered B** (A-70; the user: "if the performance improvement is too little and it also raises another
+  case I don't think D is worth it"). D, C, B and B-C are not planned; step 2 ends with P21.10, and PR-64 is closed as the
+  record. Q-81 is the only question of Phase 21 still open.
