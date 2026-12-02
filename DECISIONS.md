@@ -2725,6 +2725,50 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     instead of one a run) stays unmeasured.
   - Statuses: Q-80 answered here and off the list. No proposal's status changes (PR-63 "planned in part, A-66"; PR-25 "(c)
     kept exactly, A-65"). Open questions: Q-19, Q-42 and Q-43; numbering continues from Q-81.
+- **A-68 (A-65; A-66; A-67; PR-63; PR-25; Q-81; PLAN.md Phase 21, step 2; 2026-12-02, the user, session 460).** The user:
+  "This is a planning-only session: finish planning Phase 21's step 2 (option B, A-65). [...] Do the list at the end of the
+  step 2 section in its order. First, find and remove the shared matcher cache at the prototype's call into `round` (it makes
+  one_words_1k 2.17 times base); look in the generated C of the specialisation the binary runs, and confirm the fix with
+  dbgTraceIfShared and instruction counts on one_words_1k and ctl_words_100_w. Prefer instruction counts to wall times if the
+  load is above 2; time a schedule only if the load allows. Then write P21.5 to P21.9 into PLAN.md in exact, compiled text, as
+  P21.4 is written: each task one printed patch with its proof, built and run through the four commands in the scratch
+  worktree before it is printed, and the printed patch extracted back from PLAN.md and checked with git apply --check against
+  main. If a probe shows B does not hold, stop and write it up as a proposal for me. If it doesn't fit in one session, finish
+  a coherent part, split the rest per CLAUDE.md rule 7, and log it. Commit documents only."
+  - **What the session did with it** (its reading, for the user to overrule). The list ran in its order (PLAN.md "What
+    session 460 found", findings 8 to 16). The shared cache was found in the generated C (a closure of 17 parameters, which
+    `lean_apply_1` cannot hand its captured values without a retain) and removed, confirmed both ways as asked. **No probe
+    showed that B does not hold, so no proposal was written**: in instructions the whole step is 0.185 of the binary before
+    it on `one_every_line`, 0.211 on `ctl_short_lines`, 0.252 on `one_count_invert_dense`, 0.380 on `one_count_dense`, 0.921
+    on the geometric mean of the 54 cases, every output equal. Two printed statements were false and both were kept by
+    repairing the port, not weakened: P21.5's for session 458's prototype text (a `step` that goes back), and the round's
+    for NUL as the line terminator. No time schedule ran (the load).
+    **"Exact, compiled text" fit for P21.5 and P21.6**, each a printed patch with its proof, run through the four commands
+    and extracted back from PLAN.md. **It did not fit for P21.7**: its port text, its statement (compiled, and run first on
+    143,496 cases with a check that fails without the NUL repair) and its suite are settled, its proof is begun and not
+    finished, and rule 3 of step 2 lets no port change in without its proof. So P21.7 and P21.9 (the gate, whose text is
+    written) carry no status marker, for step 2's next planning session (CLAUDE.md rule 7; its list ends the section).
+  - **Decided in the planning, for the user to overrule** (PLAN.md has each where it applies):
+    1. **The round is batch-only.** It runs only for a sink whose `mayQuit` answers `false`; every other sink runs the loop
+       as it is today (renamed `matchByLineFastLoop`). Session 458's prototype also ran a one-line mode of the round for
+       the other sinks, which cost 4% on `-o`; it is gone. A-67's sentence for those sinks ("hands every other sink each
+       line before it searches for the next") is what the loop does, so this is read as inside A-67.
+    2. **No round with NUL as the line terminator** (`--null-data` keeps the loop): there the round's equality with the loop
+       is false for a matcher that answers an offset beyond the buffer, and the theorem is about every matcher.
+    3. **The sink's laws** are one structure with an invariant (`Sink.TakesRuns`), proved for the summary sink (for a
+       matcher that cannot fail, which `RegexMatcher` is) and for `DrainSink` over a sink that keeps them. That the worker's
+       printer holds no output when a round begins is a hypothesis of the theorem about the worker's sink, not proved.
+    4. **P21.8 (what a line still allocates) is not part of the step's gate**: the session measured 5.0 allocations a line
+       left and prototyped no removal, so P21.8 is a brief after P21.9 for a planning session of its own, and P21.9 times
+       the tree P21.7 leaves. Rule 1 of step 2 is reworded for it (P21.4 to P21.7 not timed; undo from P21.7).
+    5. **Two cases rise in instructions and are not tuned**: `ctl_long_lines` 1.100 and `one_only_matching_count` 1.043, both
+       under 15 ms, so under the 30 ms floor of Phase 18 rule 3 and not eligible regressions. P21.9's table will show their
+       times.
+    6. **Session 459's open item** (a check of `hybrid-fwd-ro` that passes on nothing recorded) is settled in P21.7's patch.
+    7. **P18.3b** (A-42: "let it ride with PR-25"): this step takes its two targets, so where it goes is a question for
+       the user, Q-81. Its "Depends on" in PLAN.md says so; it stays skipped.
+  - Statuses: PR-63 "accepted, option B (A-65); planned in part, A-66 and A-68"; PR-25 "planned in part as PLAN.md P21.4 to
+    P21.9". Open questions: Q-19, Q-42, Q-43 and Q-81; numbering continues from Q-82.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -3492,6 +3536,15 @@ the answer.` Numbering continues from Q-74.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
+- **Q-81 (A-42; A-68; PLAN.md P18.3b; Phase 21, step 2).** P18.3b (the fast path's loop written as a recursion) was to ride
+  with the step of PR-25 (A-42). That step is Phase 21's step 2, and it takes P18.3b's two targets: `one_every_line` and
+  `one_count_dense` are searches P21.7's round runs in place of the loop (0.185 and 0.380 of the instructions before, where
+  P18.3b measured 6.8% and 8.0% in time). What P18.3b could still give is on the searches that keep the loop (line numbers,
+  context, the printing sinks); nobody has measured it there. Its printed text is also stale: it rewrites a loop P21.7
+  renames, creates a proof file P21.7 creates, and declares two instances P21.6 declares. **(A)** Close P18.3b as overtaken
+  once P21.9 keeps the step (recommended: its measured gain is the round's now, and the loop's cost on the printing searches
+  is step 4's subject). **(B)** Plan it again after P21.9, for the searches that keep the loop; a planning session measures
+  first. If P21.9 undoes the step, P18.3b stands as A-42 left it. Nothing waits on the answer: P18.3b is skipped meanwhile.
 Q-35 was settled for this phase in A-33.
 Q-74, Q-75 and Q-78 were answered as A-59 (their text is this file at commit `92605a1`); Q-76 and Q-77 were rewritten there.
 Q-77 was answered as A-60 (its text is this file at commit `c47cc15`).
@@ -4222,7 +4275,7 @@ says what Aho-Corasick takes over.
    the cursor strictly or terminates, covering rejection, invert runs, EOF and slow-path
    transfer. These propositions complement the existing equalities to the old implementations.
 
-### PR-25 Variant B: a stoppable batched candidate scan behind `Matcher`'s `Api` (2026-11-25, session 232, status: accepted in principle, A-35; obligation (c) may be weakened where it is measured to gain, A-60; the batched scan is Phase 21's step 2, with (c) kept exactly, A-65; not planned yet)
+### PR-25 Variant B: a stoppable batched candidate scan behind `Matcher`'s `Api` (2026-11-25, session 232, status: accepted in principle, A-35; obligation (c) may be weakened where it is measured to gain, A-60; the batched scan is Phase 21's step 2, with (c) kept exactly, A-65; planned in part as PLAN.md P21.4 to P21.9, A-66 and A-68)
 
 Written by P18.3c as Phase 18 rule 7 requires: after the merge of P18.3 (binary `43538b2d89d10579`) `one_every_line` (`-c ''`, 797,435 matching lines) is
 **13.277 times rg**: 441.9636 ms against rg's 33.2881 ms (the leangrep mean of the two B batches, ten samples; rg pooled over all four batches, twenty
@@ -5825,7 +5878,7 @@ entry, so they are the step's first targets); item 5; item 6; item 8's probe. **
 known**: it is supported by measurement for the cost of a line on one engine path, by counts for the other cases above 5 times rg, and
 open for the seven cases of item 8, regex compile, `one_unicode_boundary`, the word lists and the tree walk.
 
-### PR-63 Phase 21's step 2 measured: the read-only search checked, a per-line prototype at 2.4 times faster on `one_every_line`, and what holding the work across lines would add (2026-12-01, session 457, status: accepted, option B, A-65; planned in part, A-66: PLAN.md Phase 21 "Step 2: the batched round")
+### PR-63 Phase 21's step 2 measured: the read-only search checked, a per-line prototype at 2.4 times faster on `one_every_line`, and what holding the work across lines would add (2026-12-01, session 457, status: accepted, option B, A-65; planned in part, A-66 and A-68: PLAN.md Phase 21 "Step 2: the batched round")
 
 Asked by the user (A-64). Step 2's planning session (PR-62 items 3 and 4; PLAN.md Phase 21, "Step 2"). It did the brief's four
 "First" items in a scratch worktree of `e88a67d` (with the collaborator's uncommitted rename in `RabinKarp.lean`, so that the

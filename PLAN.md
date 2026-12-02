@@ -26,7 +26,7 @@ Contents: [how to use](#how-to-use-this-file) · [survey](#survey) ·
   17 (session 149) stands after Phase 12. Phase 18 (session 220) stands after them, then Phase 19
   (session 257, A-41), Phase 20 (session 272, A-45), and Phase 21 (session 453, A-59) last: its step 1 is P21.1 to
   P21.3, and its later steps are briefs until each has had its planning session (step 2's: session 457 measured it, session
-  458 printed P21.4 and the two `Api` changes, A-66; P21.5 to P21.9 have no marker until the next one prints them). Each of Phase 18's steps
+  458 printed P21.4 and the two `Api` changes, A-66; session 460 printed P21.5 and P21.6, A-68; P21.7 and P21.9 have no marker until the next one prints P21.7, whose proof is not finished; P21.8 is a brief after the gate). Each of Phase 18's steps
   was planned by the user in a session of its own before it was built (A-29). P18.2
   was planned in session 221 (A-30) as P18.2a to P18.2e, P18.3 in session 222 (A-31) as
   P18.3a to P18.3c, P18.4 in session 223 (A-32) as P18.4a and P18.4b, P18.5 in session 237
@@ -154,7 +154,7 @@ is about what the pool does), `lazy.rs`.
 | 18 | Performance, round two (A-29, PR-20; planned in session 220): each fast path proved equal to the code it replaces. P18.1 adds seven bench cases (dense matches, `-F -f` word lists searched) and records the 54-case baseline. P18.2, the sink and printer path, was planned in session 221 (A-30) as P18.2a to P18.2e: attributes that inline one line's path, the search compiled once for each printer's sink, `trimLineTerminator` without its copy, then the table and the merge. P18.3, the search entry, was planned in session 222 (A-31) as P18.3a to P18.3c: attributes that inline the lazy DFA's entry, the fast path's loop as a recursion proved equal to the `for` loop, then the table, the merge and rule 7. P18.4, two needle items, was planned in session 223 (A-32) as P18.4a and P18.4b: `verify` as a loop over machine words proved equal to its first form, then the table and the merge; the brief's second item, no Rabin-Karp prefilter above 64 needles, was measured and is not planned (Q-34). Session 235 (A-35) added P18.1b (the timing protocol: nine runs, medians, a RAM disk) and P18.4c (P18.4a timed again under it). P18.5, regex compile, was planned in session 237 (A-36) as P18.5a to P18.5c: `ByteSet` as four machine words, each operation proved to be the one it was on the 256-bit number; the UTF-8 sequences of a range in one loop, proved equal to `toArray`; then the table and the merge. P18.6, a port of Aho-Corasick, was planned in session 242 (A-37) as P18.6a to P18.6j: the noncontiguous NFA and the DFA, not used; a specification of a leftmost-first automaton and the search proved from it; five proof tasks that the two automata meet it; shared checked construction; the prefilter of more than 64 needles and the strategy from 3,000 literals switched to it; then the table and the merge. Each step is built on its own branch and merged only if it makes a target case faster | 27 tasks | not estimated |
 | 19 | Totality (A-41; planned in session 257): every `partial def` that can be total is made total, 78 of 83, in 13 tasks of whole files, each one printed patch; the five that read unbounded input stay, and `scripts/partial-allowed.txt`, which lint checks, lists them. P19.14 times the phase | 14 | 14 (done: sessions 258 to 271) |
 | 20 | The regex engine proved correct, tier A (A-45, PR-29; planned in session 272): what decides which lines rg prints, against one specification, the HIR's semantics over bytes (`Hir.Matches`, with a runnable form run by suite `regex-spec`). Seventeen primary theorems, each marked `primary-spec` in its docstring: the spec's runnable form, the HIR's properties and `isImpossible` (A5), `nonMatchingBytes`, the strip and the configured HIR (A3), the prefix and inner literals (A4), the compiler (A1), the PikeVM (A2), the forward lazy DFA (A6), the meta regex's half search and `isMatch`, and the matcher's candidate-line search and `shortestMatchAt`. Two port changes, each waiting for the user (Q-45: `Hir.eqb`; Q-46: the PikeVM's half search). Three opening tasks write the intermediate statements of the compiler, the PikeVM and the lazy DFA. Tier B is NP-7 | 21, and the tasks P20.13, P20.15 and P20.17 write | not estimated |
-| 21 | Performance, round three (A-59, A-60, PR-62; planned in session 453): the costs of a run, a line and a match. Step 1 is done (sessions 454 to 456), both tasks kept: three constants computed before `main` become functions (P21.1, gated on start-up instructions), the line count of `-n` eight bytes a step, proved equal to the byte loop (P21.2), the step's table (P21.3: 0.936 of before on the geometric mean of the 54 cases, 2.97 times rg, no eligible regression); each a printed patch. Steps 2 to 4 (a line without allocation, the match iterator, the printing sinks) and two probes are briefs, each planned in a session of its own; Q-76 answered (A-62): equality. Step 2 measured in session 457 (PR-63: the read-only search proved equal to `findFwdImp`); Q-79 answered B (A-65: the batched round, two `Api` changes); planned in part in session 458 (A-66): P21.4 printed (the read-only search resumed where it stops, proved), P21.5 to P21.9 for its next planning session; P21.4 done (session 459); Q-80 answered A (A-67: `mayQuit`) | 4, and briefs | 3 (done: sessions 454 to 456), then a planning session a step |
+| 21 | Performance, round three (A-59, A-60, PR-62; planned in session 453): the costs of a run, a line and a match. Step 1 is done (sessions 454 to 456), both tasks kept: three constants computed before `main` become functions (P21.1, gated on start-up instructions), the line count of `-n` eight bytes a step, proved equal to the byte loop (P21.2), the step's table (P21.3: 0.936 of before on the geometric mean of the 54 cases, 2.97 times rg, no eligible regression); each a printed patch. Steps 2 to 4 (a line without allocation, the match iterator, the printing sinks) and two probes are briefs, each planned in a session of its own; Q-76 answered (A-62): equality. Step 2 measured in session 457 (PR-63: the read-only search proved equal to `findFwdImp`); Q-79 answered B (A-65: the batched round, two `Api` changes); planned in part in session 458 (A-66): P21.4 printed (the read-only search resumed where it stops, proved), P21.5 to P21.9 for its next planning session; P21.4 done (session 459); Q-80 answered A (A-67: `mayQuit`); planned further in session 460 (A-68): P21.5 (the matcher's batch, proved equal to its default) and P21.6 (the sink's batch and the laws of a sink that takes runs, proved for the summary sink) printed; P21.7 (the round) has its port text, its statement and its suite but not its proof, so it and P21.9 (the gate) have no marker yet; in instructions the round is 0.185 of before on `one_every_line` and 0.921 on the geometric mean of the 54 cases | 6, and briefs | 3 (done: sessions 454 to 456), then a planning session a step |
 | later | **Needs planning** (A-43, session 256 continued): six things ripgrep has that the port lacks (the one-pass DFA and the bounded backtracker; SIMD searchers; the reverse strategies of `meta`; Aho-Corasick's contiguous NFA and prefilters; threads and memory maps; and, since A-44, a dense DFA in `meta` that is fast), as briefs NP-1 to NP-6 at the end of this file; and, since A-45, tier B of the regex engine's proof (NP-7). No task: each needs a planning session first | - | - |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
@@ -197,8 +197,8 @@ P18.3b, which is still open and whose port files it does not touch), P18.6b thro
 depend on that preparation. Attempt h first, then i on the retained tree (P18.6i2, added by A-39, follows i). P18.6j records both outcomes.
 Phase 19 (session 257, A-41) needs the phases before it only for their code: P19.1 to P19.14 in file order, each needing the
 one before it (the phase's rule 2: a patch's context is the tree the task before it leaves). It shares no file with P18.3b,
-Phase 18's one open task. Since A-42 (session 256, continued) P18.3b is not a task to take: it rides with the step of PR-25, which is
-not planned (its "Depends on" says so), so the next task is P19.1.
+Phase 18's one open task. Since A-42 (session 256, continued) P18.3b is not a task to take: it rides with the step of PR-25 (Phase 21's step 2
+since A-65; its "Depends on" says where it stands since session 460: it waits for Q-81), so the next task was P19.1.
 Phase 20 (session 272, A-45) needs the phases before it only for their code; its own section, "Order and dependencies", gives
 the order inside it. P20.1 is first. P20.6 (and P20.7 to P20.9) wait for the user's answer to Q-45, P20.15 (and P20.16, P20.19)
 for Q-46; the tasks that need neither answer run meanwhile. P18.3b stays as A-42 left it, so after P19.14 the next task is P20.1.
@@ -11803,12 +11803,20 @@ the safe rollback procedure above if the gate fails.
   (regex-automata) and `hir/mod.rs` (regex-syntax).
 
 ### P18.3b `[ ]` The fast path's loop as a recursion: `matchByLineFastGo`, proved equal to `matchByLineFast` (the rewrite; since A-42 it waits for the step of PR-25)
-- **Depends on the step of DECISIONS.md PR-25, which is not in this file yet (A-42, session 256, continued): skip this task.** The
-  user let it ride with the batched candidate scan and does not want it built alone (its predicted gains, 6.8% and 8.0%, are at rule 4's
-  bar). The planning session of PR-25's step writes that step's tasks and says where this rewrite goes; until then this task is not the
-  next task, and a session takes the first task after it whose dependencies are done (P19.1). When it is taken up, its text below needs
-  fresh numbers first: it names the totals of the `main` before P18.5 and P18.6 (442 jobs, 732,447 passed, difftest 2865), and
-  `main` at `193d922` has 459 jobs, 732,873 passed and difftest 2903.
+- **Depends on the user's answer to DECISIONS.md Q-81 (session 460): skip this task.** The user let it ride with the
+  step of PR-25 and does not want it built alone (A-42, session 256, continued; its predicted gains, 6.8% and 8.0%, are
+  at rule 4's bar). That step is Phase 21's step 2 (A-65), and its planning session (session 460, A-68) says where this
+  rewrite goes: **nowhere before P21.9, and after it only if the user says so.** Its two targets, `one_every_line` and
+  `one_count_dense`, are searches P21.7's round runs in place of the loop (0.185 and 0.380 of the instructions before:
+  Phase 21, step 2, finding 13), so the gain it measured is the round's now. What it could still give is on the
+  searches that keep the loop (line numbers, context, the printing sinks), and nobody has measured that. Its text below
+  is stale in three more ways: it rewrites `matchByLineFast`, whose loop P21.7 renames `matchByLineFastLoop`; it
+  creates `LeangrepProofs/Searcher/Core.lean`, which P21.7 creates; and it declares the `LawfulMonad` instances of
+  `EST` and `EIO`, which P21.6 puts in `LeangrepProofs/Searcher/Sink.lean`. Q-81 asks whether to close it as overtaken
+  or to plan it again after P21.9. Until the answer this task is not the next task, and a session takes the first task
+  after it whose dependencies are done. Planned again, its text needs fresh numbers too: it names the totals of the
+  `main` before P18.5 and P18.6 (442 jobs, 732,447 passed, difftest 2865), and `main` at `193d922` has 459 jobs,
+  732,873 passed and difftest 2903.
 - Depended on, before A-42: P18.3a (`[x]`, or dropped by rule 4), **and the user's answer to DECISIONS.md Q-33**.
   *A-35 answered Q-33 yes, after P18.3c*: P18.3b is built by the late path below, after P18.4c, from
   the `main` P18.4c leaves, and judged by the protocol of "Paired timing" since A-35. With P18.4a
@@ -28417,17 +28425,17 @@ PR-62's):
 | Step | PR-62 items | State |
 |---|---|---|
 | 1 | 1 (start-up constants) and 2 (the line count eight bytes a step) | **done: P21.1, P21.2, P21.3** (sessions 454 to 456; both patches kept) |
-| 2 | 3 and 4: an entry into the matcher that allocates nothing, and the searcher's round without the monad's cells | **measured in session 457** (PR-63); Q-79 answered (A-65): B, the batched round; **planned in part in session 458** (A-66, "Step 2: the batched round" below): P21.4 printed, **done in session 459**; Q-80 answered (A-67): A, `mayQuit`; P21.5 to P21.9 wait for its next planning session |
+| 2 | 3 and 4: an entry into the matcher that allocates nothing, and the searcher's round without the monad's cells | **measured in session 457** (PR-63); Q-79 answered (A-65): B, the batched round; **planned in part in session 458** (A-66, "Step 2: the batched round" below): P21.4 printed, **done in session 459**; Q-80 answered (A-67): A, `mayQuit`; **planned further in session 460** (A-68): P21.5 and P21.6 printed; P21.7's port text, statement and suite settled, its proof not finished: it and P21.9 wait for the step's next planning session; P21.8 a brief after the gate |
 | 3 | 5: the match iterator | a brief below |
 | 4 | 6: the printing sinks | a brief below |
 | beside them | 8: a probe of a word-at-a-time scan for small needle sets; 9: system calls per file | briefs below |
 
-**The tasks a session may take from this phase are P21.1, P21.2, P21.3 and P21.4**, in that order. A session that finds
-them `[x]` stops and reports that the next step needs its planning session. It does not plan a step and does not build
-from a brief. Step 2's first planning session (session 457, A-64) wrote no task; after the user's answer B to Q-79 (A-65:
-the batched round) its second (session 458, A-66) printed P21.4 and the two `Api` changes, and left P21.5 to P21.9 without a
-status marker for a third, which begins with the list at the end of "Step 2: the batched round"; no session builds from a
-task without a marker.
+**The tasks a session may take from this phase are P21.1 to P21.6**, in that order. A session that finds them `[x]`
+stops and reports that step 2 needs its next planning session. It does not plan a step and does not build from a
+brief. Step 2's first planning session (session 457, A-64) wrote no task; after the user's answer B to Q-79 (A-65: the
+batched round) its second (session 458, A-66) printed P21.4 and the two `Api` changes; its third (session 460, A-68)
+printed P21.5 and P21.6 and left P21.7 and P21.9 without a status marker for a fourth, which begins with the list at
+the end of "Step 2: the batched round"; no session builds from a task without a marker.
 
 **What was checked in session 453, on a scratch worktree of `9c07e56`** (evidence, not a dependency:
 `/home/semar/.cache/leangrep-baselines/phase21-plan/`):
@@ -29294,13 +29302,18 @@ index 0903a27..1814920 100644
 **Done when:** the table and `startup.txt` are in PROGRESS.md (or the reason there is none); the four commands pass
 with the counts P21.2 recorded.
 
-### Step 2: the batched round (A-65), planned in part (session 458)
+### Step 2: the batched round (A-65), planned in part (sessions 458 and 460)
 
-Planned by session 458 (A-66) as A-65 asks: its six probes, in order, then the tasks. **This session printed P21.4 in
-exact text and the two `Api` changes; P21.5 to P21.9 have their content and their "done when" lines but not their
-text, and carry no status marker, so the next-task rule picks none of them.** Step 2's next planning session prints
-them (CLAUDE.md rule 7: the step is split, and PROGRESS.md "Session 458" logs what is left). Evidence, not a
-dependency: `/home/semar/.cache/leangrep-baselines/phase21-step2-b/` (`NOTES.md` indexes it).
+Planned by session 458 (A-66) as A-65 asks: its six probes, in order, then P21.4 in exact text and the two `Api`
+changes. **Session 460 (A-68) did the list session 458 left ("What session 460 found" below) and printed P21.5 and
+P21.6 in exact text**: each is one patch with its proof, built and run through the four commands on a scratch
+worktree of `2a71d81` before it was printed, then extracted from this file with the command its task prints and
+checked with `git apply --check`, one after the other, on a fresh tree. **P21.7's port text, its statement and its
+suite are settled and run, but its proof is not finished: P21.7 and P21.9 carry no status marker, so the next-task
+rule picks neither** (CLAUDE.md rule 7: the step is split, and PROGRESS.md "Session 460" logs what is left). Step 2's
+next planning session finishes them: the list at the end of this section. P21.8 is a brief after the gate. Evidence,
+not a dependency: `/home/semar/.cache/leangrep-baselines/phase21-step2-b/` (session 458) and
+`/home/semar/.cache/leangrep-baselines/phase21-step2-c/` (session 460); a `NOTES.md` indexes each.
 
 **What the probes found** (A-65's list; numbers are instructions, `perf stat -e instructions:u`, the load being 2.5 to
 6.8 all session):
@@ -29354,18 +29367,93 @@ dependency: `/home/semar/.cache/leangrep-baselines/phase21-step2-b/` (`NOTES.md`
    `memchr` (not `Lines.locate`). Left: the run record and the step's pair (2), `memchr`'s `Option` (1), `Scan` (1),
    `FwdRO` (1). The fold itself is specialised for the round's step by the compiler (`coreLines___at___..round..`).
 
+**What session 460 found** (step 2's third planning session, A-68; the list at the end of session 458's text, in its
+order; numbers are instructions, `perf stat -e instructions:u`; evidence, not a dependency:
+`/home/semar/.cache/leangrep-baselines/phase21-step2-c/`, whose `NOTES.md` indexes it):
+8. **The shared cache at the round's call (finding 6): found and removed.** Read in the generated C of the
+   specialisation the binary runs: the prototype's hook was a `do` block in the monad with `let r ← if c then A else B`.
+   Each branch compiles to a closure, and the one that calls `round` held 16 captured values and took the world: 17
+   parameters. `lean_apply_1` hands a closure's captured values over without a retain only when its arity is at most
+   16, so the matcher's cache was held twice while `round` ran, and the lazy DFA's tables were copied at the first
+   write of every buffer. The fix is in P21.7's text: `matchByLineFast` reads `roundKind` by `modifyGet` and calls the
+   round with its arguments through an `@[inline]` `runRound`; no closure holds the cache. Confirmed both ways:
+   `dbgTraceIfShared` at the round prints 239 traces on `one_words_1k` in the prototype (239 buffers: the positive
+   control) and none in the new round on nine count searches; `one_words_1k` 2.124 of P21.4's binary in the prototype,
+   0.955 now; `ctl_words_100_w` 1.056, 0.990 now (so finding 6's "probably" was right: the same cause).
+9. **P21.5's statement was false for the prototype's text**, and session 458's probe 4 could not see it: its steps only
+   went forward. Pattern `(?-u:\b)foo` on `xfoo afoo foo`, `start = 6`, a `step` that answers position 0 twice: the
+   override answered `[9, 13, 9]`, the default body `[13, 13, 9]`. The fold's one `Input` began at the call's start, so
+   a `step` that goes back before it broke the hypothesis of P21.4's `fwdLoopRO_input`. **The port was repaired and the
+   statement kept** (it has no hypothesis: every `step`): the `Input` is the whole haystack's, `coreLines` hands a line
+   to `findFwdImp` itself when the prefilter's first candidate is before the line's start or beyond the haystack, and
+   `preLines` reads the offset as `Match.new` gives it. Then it was proved (572 lines), and the suite has a `step` that
+   jumps. P21.5 below is that text.
+10. **The round is batch-only; the one-line mode is gone.** The round runs only for a sink whose `mayQuit` answers
+    `false`. Every other sink runs the loop as it is (renamed `matchByLineFastLoop`), so it gets each line before the
+    next is searched for, which is A-67's sentence for such a sink, and `matchedRun`'s default body is never run by the
+    searcher. With the mode goes its cost: `one_only_matching` is 1.000 of base (the prototype: 1.036). This is the
+    session's reading of A-65 and A-67, recorded in A-68 for the user to overrule.
+11. **The round's statement was false for one line terminator, NUL** (`--null-data`), and the first run of its check
+    did not see it: the subagent proving it found the case. A byte read beyond the buffer is 0. With NUL as the
+    terminator, a matcher that answers an offset beyond the buffer's end gives the loop
+    a line that ends beyond the buffer (`[0, 2)` on a buffer of one byte): the loop hands it to `Sink.matched`, the
+    round to `Sink.matchedRun`, outside the range the sink's law covers. No real matcher answers so, but the theorem is
+    about every matcher. **Repaired in the port, the statement kept**: `roundKind` names no round when the terminator
+    is NUL (`cfg.lineTerm.asByte != 0`), so `--null-data` keeps the loop. The suite (`searcher-round`) was made to see
+    it: its sink keeps the laws and nothing more (a run outside the buffer is an error), one seed in three searches
+    NUL-terminated lines, and the check was tried without the repair: it fails there, and passes with it. The table
+    matcher of the suite cannot give the two answers on which the loop itself panics (an offset beyond the buffer;
+    with `--invert-match`, a line that starts before the search), because the test driver aborts on a panic; a run
+    with both, the driver not aborting, compared 190,764 cases with 0 differences (51,296 of them panic on both
+    sides; `wild2.err`).
+12. **The sink's laws** are one structure, `Sink.TakesRuns S m se P`, with an invariant `P` of the sink's value:
+    while `P` holds, `matched` answers `true` in a `pure` and keeps `P`, and `matchedRun` on a range of the buffer is
+    the `matched` calls, one a line. Proved for the summary sink (`P`: its `mayQuit` is `false` and its printer is a
+    given one; the matcher's error type must be empty, which `RegexMatcher`'s is) and for `DrainSink` over a sink that
+    keeps them (if its take returns nothing while `P` holds). That the worker's printer holds no output when a round
+    begins is a hypothesis of the composed theorem, not proved (P21.6 says why it is true).
+13. **The instruction table of the whole step** (binary `061a16ad24bb6960`, the tree of P21.7's port text, against
+    `.lake/p21/P21.4/A`, `506c0a592a5bd06c`; P21.4's own binary has A's counts on every case): `one_every_line` 0.185
+    (5,219.9 M to 965.8 M), `ctl_short_lines` 0.211, `one_count_invert_dense` 0.252, `one_count_dense` 0.380,
+    `one_words_10k` 0.861, `one_only_matching_dense` 0.882, `one_count_matches_dense` 0.888, `one_words_1k` 0.955,
+    `one_words_100` 0.989, `ctl_words_100_w` 0.990; the geometric mean 0.921 on the 54 cases and 0.902 on all 57.
+    Every output equal to A's (the two JSON cases differ in the `elapsed` fields only, as A does from itself). Two
+    cases rise by more than 2%: `ctl_long_lines` 1.100 (11.7 M to 12.9 M) and `one_only_matching_count` 1.043
+    (103.0 M to 107.4 M). Both run in under 15 ms, under the 30 ms floor of Phase 18 rule 3, so neither can be an
+    eligible regression; they are not tuned (CLAUDE.md rule 6) and are logged under PROGRESS.md "Performance notes".
+    `one_needles_dense` is 1.019. **B holds.**
+14. **The allocations a line**, counted by gdb on the final binary: 5.6 a line on `ctl_short_lines` (367,727 for 65,536
+    lines), 5.0 of them in the loop: the run record and the step's pair (2, in `coreLines`), `memchr`'s `Option` (1),
+    `FwdRO` (1), `Scan` (1). Nothing was prototyped to remove them. **P21.8 is therefore not a task of this step's
+    gate**: it stands after P21.9 as a brief, for a planning session of its own, and P21.9 times the tree P21.7 leaves.
+15. **No time schedule** (item 7 of the list): the 1-minute load was above 2 at every reading but one (1.5 to 5.3),
+    and the session's own proof builds ran all the while, so no schedule could have had the machine to itself. The
+    instruction table of finding 13 stands in; the times are P21.9's.
+16. **Session 459's open item** (`hybrid-fwd-ro`'s `corpus flush` check passes on nothing recorded, PROGRESS.md
+    "Session 459, continued") is settled in P21.7's patch: the check is made only where a floor is given, and the grep
+    corpus, where the path is reached, gives one. The suite prints `5 passed` in place of `6`.
+17. **Not finished: the round's proof.** Finding 11's statement is being proved by an intermediate recursion that
+    takes one line at a time; the line arithmetic and the monad's unfolding lemmas are written, the two inductions are
+    not (P21.7's brief says where it stands). Rule 3 of step 2 lets no port change in without its proof, so P21.7 is
+    not printed, and P21.9, which times it, has its text and no marker.
+
 **Rules of step 2** (Phase 21's rules stand; these add to them):
-1. The tasks commit on the branch of the checkout the session runs in, one commit a task (rule 7). **P21.4 to P21.8
-   are not timed**: nothing they add is fast alone, and P21.4 adds code nothing calls. **P21.9 times the whole step**
-   against `.lake/p21/P21.4/A` (the binary before P21.4) and keeps it only with a gain on a target and no eligible
-   regression (Phase 18 rules 3 and 4). If it fails: the step's patches are undone in reverse order (`git apply -R`
-   with each task's file, P21.8 first), one commit, and a proposal goes to the user (A-65's "try").
+1. The tasks commit on the branch of the checkout the session runs in, one commit a task (rule 7). **P21.4 to P21.7
+   are not timed**: P21.4 to P21.6 add code nothing calls, and P21.7, which calls it, is read in instructions.
+   **P21.9 times the whole step** against `.lake/p21/P21.4/A` (the binary before P21.4) and keeps it only with a gain
+   on a target and no eligible regression (Phase 18 rules 3 and 4). If it fails: the step's patches are undone in
+   reverse order (`git apply -R` with each task's file, P21.7 first), one commit, and a proposal goes to the user
+   (A-65's "try"). P21.8 is not part of the gate (session 460, finding 14): it is a brief after it.
 2. **The `Api` changes are the ones printed below**, applied by P21.5 and P21.6 as their patches carry them; a change to
    them is a redesign (CLAUDE.md rule 4) and needs the user. `mayQuit` is decided (Q-80 answered A, A-67): without it P21.6 cannot be
    exact (finding 5).
 3. Every port change ships with its proof (Phase 18 rule 1): P21.5 the fold's equality with its default body; P21.6
-   the summary sink's law; P21.7 the round's equality with the present loop, by the instances' laws (a proof that uses
-   a sink's behaviour names the instance).
+   the laws of a sink that takes runs, proved for the summary sink and for `DrainSink` over it; P21.7 the round's
+   equality with the loop for every matcher whose `scanCandidateLines` is its default body and every sink that keeps
+   the laws, and its composition for the instances the binary runs, which names them.
+4. **A patch applies to the tree the task before it leaves** (Phase 19's rule 2): P21.5 to P21.4's, P21.6 to P21.5's,
+   P21.7 to P21.6's. They were cut on `2a71d81` with the collaborator's uncommitted rename in
+   `Leangrep/AhoCorasick/Packed/RabinKarp.lean`, a file no patch of this step touches.
 
 **The `Api` changes** (A-65; compiled in session 458's prototype; `Leangrep/Matcher.lean` is grep-matcher's contract and
 `Leangrep/Searcher/Sink.lean` holds the `Sink` class that `Leangrep/Searcher/Api.lean` is written against). Rust has
@@ -30990,72 +31078,2213 @@ index f014627..3c9117b 100644
  /-- A panic in pure code only prints `PANIC` and returns a default value, so a test that
 ```
 
-### P21.5 The matcher's batch: `scanCandidateLines`, and `RegexMatcher`'s, proved equal to the default (no marker: text by step 2's next planning session)
+### P21.5 `[ ]` The matcher's batch: `scanCandidateLines`, and `RegexMatcher`'s, proved equal to the default
 
-The `Matcher` half of the printed `Api` change (`Matcher.scanLines`, the method and its default), and `RegexMatcher`'s
-override: `impossibleAt` (a window's `isImpossible`), `preLines` (the `Pre` strategy: the prefilter's search, pure),
-`coreLines` (the lazy DFA: the forward cache out of the `RegexCache` from line to line, each line searched by P21.4's
-loops on one `Input`, the counters summed and written by one `addSearched` before the cache goes back or is written, a
-stop resumed by `resumeFwd`, an error sent to the PikeVM as `Core.searchHalf` does), and the default elsewhere (a
-fast-line regex, a lazy DFA that skips empty matches in UTF-8 mode). The theorem, run first by probe 4:
+**Depends on:** P21.4 `[x]`. **Files:** `Leangrep/Matcher.lean`, `Leangrep/GrepRegex/Matcher.lean`,
+`LeangrepProofs/GrepRegex/ScanLines.lean` (new), `LeangrepProofs.lean`, `Tests/ScanLines.lean` (new), `Tests/Main.lean`.
 
-```lean
-theorem RegexMatcher.scanCandidateLines_eq (m : RegexMatcher) (hay : ByteArray) (start : Nat) (cache : RegexCache)
-    {σ : Type} (s : σ) (step : σ → Nat → σ × Option Nat) :
-    Matcher.scanCandidateLines m hay start cache s step =
-      Matcher.scanLines (Matcher.findCandidateLineWindow m hay) hay.size step (hay.size + 1) start cache s
+**Why.** The round of P21.7 asks the matcher for the candidate lines of a buffer in one call, so that the matcher
+keeps its search state from line to line: the lazy DFA's forward cache stays out of the `RegexCache`, each line is
+searched by P21.4's read-only loops, and the counters are written once. This task adds the method with its default
+body (the `findCandidateLineWindow` calls the searcher makes today, one a line) and `RegexMatcher`'s override, proved
+equal to the default, the whole cache included. Nothing calls the method until P21.7.
+
+**What the patch does.**
+- `Leangrep/Matcher.lean`: the `Matcher` half of the `P21-api` block as printed above (`Matcher.scanLines`, and the
+  method `scanCandidateLines` with its default body), and a bullet in the module header.
+- `Leangrep/GrepRegex/Matcher.lean`: a bullet in the module header; `window` and `candidateLine` lose `private` (the
+  proof names them); a section after `candidateLine`:
+  - `impossibleAt info size pos`: `info.isImpossible` of the window at `pos`, as two comparisons.
+  - `preLines`: the `Pre` strategy's lines, each the prefilter's `find`, pure (the cache is not touched).
+  - `coreLines`: the lazy DFA's lines. The forward cache is an argument from line to line; a line is searched by
+    `fwdStartRO` and `fwdLoopRO` on one `Input` for the whole call; the counters of the searches that finish are summed
+    and written by one `addSearched` before the cache goes back or is written; a stop is resumed by `resumeFwd`; an
+    error goes to the PikeVM (`Core.searchHalfNofail`), as `Core.searchHalf` sends it.
+  - `scanCandidateLinesImpl`: `preLines` or `coreLines` where they apply, else the default body (a fast-line regex,
+    another strategy, a lazy DFA that skips empty matches in UTF-8 mode, a cache without the lazy DFA's); and the
+    instance's line `scanCandidateLines := RegexMatcher.scanCandidateLinesImpl`.
+  - **Three things are not session 458's prototype** (finding 9 of "What session 460 found"): the one
+    `Input` is the whole haystack's (`Input.new hay`), not the window's at the call's start; `coreLines` hands a line to
+    `findFwdImp` itself when the prefilter's first candidate is before the line's start or beyond the haystack; and
+    `preLines` reads the offset as `Match.new` gives it. With the prototype's text the theorem below is false.
+- `LeangrepProofs/GrepRegex/ScanLines.lean` (572 lines; a subagent of session 460 wrote it, the session checked it:
+  the statement is the one session 458 printed, no `sorry`, compiled from scratch), its import in `LeangrepProofs.lean`:
+
+  ```lean
+  theorem RegexMatcher.scanCandidateLines_eq (m : RegexMatcher) (hay : ByteArray) (start : Nat) (cache : RegexCache)
+      {σ : Type} (s : σ) (step : σ → Nat → σ × Option Nat) :
+      Matcher.scanCandidateLines m hay start cache s step =
+        Matcher.scanLines (Matcher.findCandidateLineWindow m hay) hay.size step (hay.size + 1) start cache s
+  ```
+
+  No hypothesis: every `step`, every start, every cache. Its axiom guard prints `[propext, Classical.choice,
+  Quot.sound]`. How it is proved, for whoever must repair it: `impossibleAt_eq` (the window's `isImpossible`);
+  `find_pre` and `preLines_eq` (the `Pre` branch, by induction on the fuel); `find_core` (the default body's one-line
+  search of the lazy DFA unfolded through `candidateLine`, `Regex.searchHalfWith`, `Core.searchHalf` and `trySearchFwd`
+  to `findFwdImp` with `searchHalfNofail` on an error); `fwdStartRO_virt` and `fwdLoopRO_virt` (the read-only start and
+  loops on the default body's cache and the line's window equal `coreLines`' on its own cache and the whole haystack's
+  `Input`: P21.4's `fwdLoopRO_input`, `fwdLoopRO_counters`, `fwdStartRO_counters`); `fwdLoopRO_done_ge` (a search the
+  read-only loops finish ends at or after its start, so its length is a subtraction); `fast_restart` and `fast_loop`
+  (the slow path's `do` blocks are `findFwdImp`, from `findFwdImpFast_eq`); `coreLines_eq_aux`, the induction on the
+  fuel, whose invariant carries `searched = false → acc = 0` and is general over the PikeVM's cache and `nofail`,
+  which the fallback changes. `coreLines`' equation lemmas need the prefilter split into `none` and `some` first.
+- `Tests/ScanLines.lean`, suite `scan-lines` (Phase 13 rule 3, run first), registered in `Tests/Main.lean`: the
+  override against the default body call by call, the state, the candidate and every field of the `RegexCache`
+  compared (both lazy DFA caches, the PikeVM's, `nofail`, the fast-line regex's), on 25 matchers (22 patterns, and
+  three sets of fixed strings taken from the text: 40 words, 40 words with `-w`, all 701) and three buffers (120,000
+  bytes of `testdata/golden/glob.jsonl`, 60,000 of `testdata/rgtest-data/sherlock-nul.txt`, and a small one where a
+  candidate fails on its look-behind). Two kinds of `step`: the searcher's (each line seen, the scan going on after
+  it, stopping after 1 or 3 lines or never), and one no searcher has, which jumps to a computed position anywhere in
+  the buffer, before the call's start included (the kind session 458's probe 4 lacked, and the one that shows the
+  prototype's text wrong). Six checks: no difference; a floor on the calls, lines, jumps and PikeVM fallbacks; a floor
+  on each of the four branches the patterns reach. No pattern reaches the fifth (a lazy DFA that skips empty matches
+  in UTF-8 mode: the matcher's builder makes none), where the override is the default body.
+
+**Measured in session 460** (the tree of this patch, on `2a71d81` with the collaborator's rename in `RabinKarp.lean`):
+`scan-lines: words 701, calls 27249, lines 37452, jumps 4574, PikeVM fallbacks 154, differ 0`; `scan-lines: by branch
+[(fast-line, 7410), (lazy DFA, 13586), (lazy DFA, prefilter, 3526), (pre, 2727)]`. Nothing in the binary calls the new
+definitions until P21.7.
+
+**Steps.** From the repository root, in this order:
+
+```
+mkdir -p .lake/p21/P21.5 && lake build && cp .lake/build/bin/leangrep .lake/p21/P21.5/A
+awk -v id="P21.5" '$0 == "```diff " id {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p21/P21.5.patch
+git apply --check .lake/p21/P21.5.patch
+git apply .lake/p21/P21.5.patch
+lake build && cp .lake/build/bin/leangrep .lake/p21/P21.5/B
 ```
 
-Its pieces: `impossibleAt` equals `isImpossible` of the window; `candidateLine` of a window unfolded through
-`onRegex`, `Regex.searchHalfWith`, `Strategy.searchHalf`, `Core.searchHalf`, `withHybrid`, `onForward`,
-`trySearchFwd` and `findFwd` to `findFwdImp` and the PikeVM's fallback; then P21.4's theorems. `RegexMatcher.CacheOf`
-needs no new constructor: the override's cache is the default's, a chain of `findCandidateLineWindow` caches.
-**Done when** (to be made exact): the theorem and its axiom guard; probe 4's check as a suite (`scan-lines`, a floor);
-the four commands; not timed.
+Then the four commands.
 
-### P21.6 The sink's batch: `matchedRun` and `mayQuit`, and the summary sink's (no marker: text by step 2's next planning session; Q-80 answered A, A-67)
+**Counts (rule 3).** `lake build`: 355 jobs (354 before: the new `LeangrepProofs.GrepRegex.ScanLines`, whose axiom
+guard passes silently). `lake test`: 78 summary lines (77 before), 733,093 passed (733,087 before: `scan-lines`' six
+checks), 0 failed, 25,968 skipped (unchanged). `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0
+failed`; `lint: ok`.
 
-The `Sink` half of the printed `Api` change; the summary sink's override (counting lines without statistics and not
-quitting early: a run is `countRange` over it, one addition; else the default) and `mayQuit` (`stats.isNone &&
-kind.quitEarly`); `DrainSink`'s forwarding (one take and write a run). Laws, as theorems about the named instances:
-for the summary sink, `matchedRun` on a run of whole lines equals the default; `mayQuit = false` means `matched` answers
-`true` and leaves `mayQuit` `false`; the same for `DrainSink` over it, whose `take` returns nothing while the summary
-sink only counts. The standard and JSON sinks keep both defaults. **Done when** (to be made exact): the laws proved;
-a suite comparing `matchedRun` with the n `matched` calls on every summary kind; the four commands; not timed.
+**Gate: none** (rule 1 of step 2): nothing calls the new code; P21.9 times the step.
 
-### P21.7 The round (no marker: text by step 2's next planning session)
+**Done when:** the patch is applied as printed; `lake test -- scan-lines` prints `6 passed, 0 failed` and its first
+line ends `differ 0`; `/usr/bin/grep -c 'scanCandidateLines_eq' LeangrepProofs/GrepRegex/ScanLines.lean` prints at
+least 3; the four commands pass with the counts above; PROGRESS.md has the hashes of `.lake/p21/P21.5/A` and `B`.
 
-`matchByLineFast`'s round for the shape with no context, no `-m`, no `--passthru`, no stop on a non-match, no binary
-detection by the core and no line numbers, as a recursion whose state is its arguments (`round`, `roundInvert`,
-`runStep`, `lineStartFrom`, `lineEndAt`, `linesIn`); the hook in `matchByLineFast` that takes the core apart once with
-no `get` before, and `matchByLine` reading `isLineByLineFast` by `modifyGet` (with both the core reaches the hook
-unshared; which of the two did it is not known, the build with the first alone was not traced). Before it is printed: **the shared cache
-at `round`'s call is found and removed** (finding 6: in the generated C of the specialisation the binary runs), the
-one-line mode calls `matched` itself, and the remaining allocations a line are measured again. Its theorem: the round
-equals the present loop for that shape (fuel laid out as the two loops', P18.3b's pattern), for every matcher whose
-`scanCandidateLines` is its default body (P21.5 proves it for `RegexMatcher`) and every sink that keeps P21.6's laws,
-the invert loop included; run first on the bench's outputs and on a recording sink. **Done when** (to be made exact):
-the theorem; the four commands; `one_words_1k` and `ctl_words_100_w` within 1% of P21.4's binary in instructions; not
-timed.
+The patch:
 
-### P21.8 What is left of a line (no marker: text by step 2's next planning session)
+```diff P21.5
+diff --git a/Leangrep/GrepRegex/Matcher.lean b/Leangrep/GrepRegex/Matcher.lean
+index d0557f0..35091ec 100644
+--- a/Leangrep/GrepRegex/Matcher.lean
++++ b/Leangrep/GrepRegex/Matcher.lean
+@@ -20,6 +20,12 @@ Deliberate differences from Rust:
+   the instance calls the `*With` searches (`searchWith`, `searchHalfWith`,
+   `searchCapturesWith`) on them: the candidate-line search uses the fast-line regex's cache, the
+   confirming searches the main regex's. The cache belongs to the matcher that made it.
++- `scanCandidateLines` (PLAN.md Phase 21, step 2, P21.5; not Rust's: `Matcher.lean` header) is
++  overridden where no fast-line regex confirms the lines: the `Pre` strategy's lines are the
++  prefilter's (`preLines`), and the lazy DFA's are searched on its forward cache, taken out of the
++  `RegexCache` once for the call, by the read-only loops of `Hybrid/Search.lean` (`coreLines`).
++  `LeangrepProofs/GrepRegex/ScanLines.lean` proves the override equal to the default body, the
++  cache included. `window` and `candidateLine` are no longer `private`: the proof names them.
+ -/
+ namespace Leangrep.GrepRegex
+ 
+@@ -100,7 +106,7 @@ def newLineMatcher (pattern : String) : Except Error RegexMatcher :=
+ private def input (haystack : ByteArray) (pos : Nat) : Input := (Input.new haystack).setRange pos
+ 
+ /-- The search of `haystack[start..]` as a haystack of its own, with offsets in `haystack`. -/
+-private def window (haystack : ByteArray) (start : Nat) : Input :=
++def window (haystack : ByteArray) (start : Nat) : Input :=
+   { (Input.new haystack).setRange start with haystackStart := start }
+ 
+ /-- Run a search of `regex` on the cache's main half, and give the cache back with the
+@@ -113,7 +119,7 @@ result. The cache is taken apart first, so the `Meta.Cache` has one owner while
+ 
+ /-- `findCandidateLine`'s search on `input`: with a `fastLineRegex`, its cache decides and the
+ line is only a candidate; without, the main regex's cache confirms. -/
+-private def candidateLine (m : RegexMatcher) (input : Input) (cache : RegexCache) :
++def candidateLine (m : RegexMatcher) (input : Input) (cache : RegexCache) :
+     Option Matcher.LineMatchKind × RegexCache :=
+   match m.fastLineRegex, cache with
+   | some re, { regex, fastLine } =>
+@@ -125,6 +131,146 @@ private def candidateLine (m : RegexMatcher) (input : Input) (cache : RegexCache
+       let (r, c) := (m.regex.searchHalfWith input).run c
+       (r.map (.confirmed ·.offset), c)
+ 
++/-! ### `scanCandidateLines` (PLAN.md Phase 21, step 2, P21.5) -/
++
++open RegexAutomata (Input) in
++/-- `info.isImpossible (window hay pos)`, for `pos ≤ hay.size`: the window starts at its own
++haystack's start and ends at the haystack's end, so only the lengths are left. -/
++@[inline] def impossibleAt (info : RegexAutomata.Meta.RegexInfo) (size pos : Nat) : Bool :=
++  match info.propsUnion.minimumLen with
++  | none => false
++  | some minlen =>
++    if size - pos < minlen then true
++    else if info.isAlwaysAnchoredStart && info.isAlwaysAnchoredEnd then
++      match info.propsUnion.maximumLen with
++      | none => false
++      | some maxlen => size - pos > maxlen
++    else false
++
++/-- The `Pre` strategy without a fast-line regex: each line's search is the prefilter's, pure.
++The offset is the end of `Pre.search`'s match: the span's end, read through `Match.new` only for a
++span that is not one (no prefilter answers one), so that the answer is the default's for every
++`Choice`. -/
++@[specialize] def preLines {σ : Type} (pre : RegexAutomata.Util.Prefilter.Choice) (info : RegexAutomata.Meta.RegexInfo)
++    (hay : ByteArray) (step : σ → Nat → σ × Option Nat) : Nat → Nat → σ → σ × Option Nat
++  | 0, _, s => (s, none)
++  | fuel + 1, pos, s =>
++    if pos ≥ hay.size || impossibleAt info hay.size pos then (s, none) else
++    match pre.find hay ⟨pos, hay.size⟩ with
++    | none => (s, none)
++    | some sp =>
++      let offset := if sp.start ≤ sp.end then sp.end
++        else (RegexAutomata.Match.new RegexAutomata.PatternID.ZERO sp).end
++      match step s offset with
++      | (s, some next) => preLines pre info hay step fuel next s
++      | (s, none) => (s, none)
++
++open RegexAutomata RegexAutomata.Hybrid RegexAutomata.Hybrid.Search in
++/-- The main regex's lazy DFA without a fast-line regex: the forward cache stays out of the
++`RegexCache` from line to line, each line is searched by the read-only loops, and their counters
++are summed (`acc`, `searched`) and written once (`addSearched`) before the cache goes back or is
++written. A stop resumes the search where it stopped (`resumeFwd`) and an error falls back to the
++PikeVM, as `Core.searchHalf` does. `inputF` is one `Input` for every line, the whole haystack with
++`haystackStart = 0`: the read-only loops read of it only the haystack, its end and the anchored
++mode once they are past the line's start (`fwdLoopRO_input`), so a prefilter's first candidate
++outside `[pos, hay.size]` (no prefilter answers one) sends the line to `findFwdImp` itself. -/
++@[specialize] def coreLines {σ : Type} (core : Meta.Core) (info : Meta.RegexInfo) (dfa : Hybrid.DFA)
++    (pre : Option Util.Prefilter) (univ : Bool) (inputF : Input) (hay : ByteArray)
++    (step : σ → Nat → σ × Option Nat) (capmatches : Util.Captures) (pikevm : Nfa.Thompson.PikeVM.Cache)
++    (reverse : Hybrid.Cache) (nofail : Nat) (fastLine : Option Meta.Cache) :
++    Nat → Nat → Hybrid.Cache → Nat → Bool → σ → RegexCache × (σ × Option Nat)
++  | 0, _, forward, acc, searched, s =>
++    let forward := if searched then addSearched forward acc else forward
++    ({ regex := { capmatches, pikevm, hybrid := some { forward, reverse }, nofail }, fastLine }, (s, none))
++  | fuel + 1, pos, forward, acc, searched, s =>
++    let finish (forward : Hybrid.Cache) (acc : Nat) (searched : Bool) (s : σ) : RegexCache × (σ × Option Nat) :=
++      let forward := if searched then addSearched forward acc else forward
++      ({ regex := { capmatches, pikevm, hybrid := some { forward, reverse }, nofail }, fastLine }, (s, none))
++    if pos ≥ hay.size || impossibleAt info hay.size pos then finish forward acc searched s else
++    let slow (forward : Hybrid.Cache) (acc : Nat) (searched : Bool) (s : σ)
++        (act : LazyM MatchError (Option HalfMatch)) : RegexCache × (σ × Option Nat) :=
++      let forward := if searched then addSearched forward acc else forward
++      let w := RegexMatcher.window hay pos
++      match act.runOn forward with
++      | (.ok none, forward) => finish forward 0 false s
++      | (.ok (some hm), forward) =>
++        match step s hm.offset with
++        | (s, some next) =>
++          coreLines core info dfa pre univ inputF hay step capmatches pikevm reverse nofail fastLine fuel next
++            forward 0 false s
++        | (s, none) => finish forward 0 false s
++      | (.error _, forward) =>
++        let mc : Meta.Cache := { capmatches, pikevm, hybrid := some { forward, reverse }, nofail }
++        let (r, mc) := (core.searchHalfNofail w).run mc
++        match mc with
++        | { capmatches, pikevm, hybrid := some { forward, reverse }, nofail } =>
++          match r with
++          | none =>
++            ({ regex := { capmatches, pikevm, hybrid := some { forward, reverse }, nofail }, fastLine }, (s, none))
++          | some hm =>
++            match step s hm.offset with
++            | (s, some next) =>
++              coreLines core info dfa pre univ inputF hay step capmatches pikevm reverse nofail fastLine fuel
++                next forward 0 false s
++            | (s, none) =>
++              ({ regex := { capmatches, pikevm, hybrid := some { forward, reverse }, nofail }, fastLine }, (s, none))
++        | mc => ({ regex := mc, fastLine }, (s, none)) -- unreachable: `searchHalfNofail` keeps `hybrid`
++    let entry : FwdStart := match pre with
++      | none =>
++        let sid := startStateRO dfa forward { lookBehind := none, anchored := .no }
++        if sid.isUnknown then .fresh else .loop pos sid
++      | some _ => fwdStartRO dfa forward (RegexMatcher.window hay pos) pre
++    match entry with
++    | .nothing => finish forward acc searched s
++    | .fresh => slow forward acc searched s (findFwdImp dfa (RegexMatcher.window hay pos) pre false)
++    | .restart at0 =>
++      let w := RegexMatcher.window hay pos
++      slow forward acc searched s (do
++        let sid ← prefilterRestart dfa w at0
++        Cache.searchStart at0
++        fwdLoop dfa w pre false univ at0 sid none)
++    | .loop at0 sid =>
++      if at0 < pos || at0 > hay.size then
++        slow forward acc searched s (findFwdImp dfa (RegexMatcher.window hay pos) pre false)
++      else
++      match fwdLoopRO dfa forward inputF pre false univ at0 sid unknownRO 0 at0 with
++      | .done fin _ matAt =>
++        let acc := acc + (fin - at0)
++        if matAt = 0 then finish forward acc true s else
++        match step s (matAt - 1) with
++        | (s, some next) =>
++          coreLines core info dfa pre univ inputF hay step capmatches pikevm reverse nofail fastLine fuel next
++            forward acc true s
++        | (s, none) => finish forward acc true s
++      | r =>
++        let w := RegexMatcher.window hay pos
++        slow forward acc searched s (do
++          Cache.searchStart at0
++          resumeFwd dfa w pre false univ r)
++
++/-- `scanCandidateLines` for `RegexMatcher`: the two loops above where they apply, else the
++default body (a fast-line regex, another strategy, a lazy DFA that skips empty matches in UTF-8
++mode, a cache without the lazy DFA's). -/
++@[inline] def scanCandidateLinesImpl {σ : Type} (m : RegexMatcher) (hay : ByteArray) (start : Nat)
++    (cache : RegexCache) (s : σ) (step : σ → Nat → σ × Option Nat) : RegexCache × Except NoError (σ × Option Nat) :=
++  let dflt (cache : RegexCache) := Matcher.scanLines (fun pos cache =>
++      let (r, cache) := m.candidateLine (window hay pos) cache
++      (cache, (.ok r : Except NoError _))) hay.size step (hay.size + 1) start cache s
++  match m.fastLineRegex, m.regex.strat with
++  | none, .pre p => (cache, .ok (preLines p.pre m.regex.info hay step (hay.size + 1) start s))
++  | none, .core c =>
++    match c.hybrid, cache with
++    | some h, { regex := { capmatches, pikevm, hybrid := some { forward, reverse }, nofail }, fastLine } =>
++      let dfa := h.forward
++      if dfa.nfa.hasEmpty && dfa.nfa.isUtf8 then
++        dflt { regex := { capmatches, pikevm, hybrid := some { forward, reverse }, nofail }, fastLine }
++      else
++        let (cache, r) := coreLines c m.regex.info dfa dfa.config.getPrefilter dfa.nfa.lookSetPrefixAny.isEmpty
++          (Input.new hay) hay step capmatches pikevm reverse nofail fastLine (hay.size + 1) start forward 0 false s
++        (cache, .ok r)
++    | _, cache => dflt cache
++  | _, _ => dflt cache
++
+ end RegexMatcher
+ 
+ instance : Matcher.Captures RegexCaptures where
+@@ -160,5 +306,6 @@ instance : Matcher RegexMatcher RegexCaptures NoError RegexCache where
+   findCandidateLineWindow m haystack start cache :=
+     let (r, cache) := m.candidateLine (RegexMatcher.window haystack start) cache
+     (cache, .ok r)
++  scanCandidateLines := RegexMatcher.scanCandidateLinesImpl
+ 
+ end Leangrep.GrepRegex
+diff --git a/Leangrep/Matcher.lean b/Leangrep/Matcher.lean
+index 30eb9f5..cae89b6 100644
+--- a/Leangrep/Matcher.lean
++++ b/Leangrep/Matcher.lean
+@@ -18,6 +18,11 @@ Deliberate differences from Rust:
+   once per match: copying there was quadratic). Their defaults copy, so a matcher that does
+   not override them answers as before; `RegexMatcher` overrides both with a window of its
+   regex's `Input`. Only the start moves: both calls search to the end of the buffer.
++- A third, `scanCandidateLines` (PLAN.md Phase 21, step 2, P21.5; PR-25, A-65): the searcher's
++  candidate lines of a buffer, many in one call, each confirmed line handed to a pure `step`.
++  Its default is the `findCandidateLineWindow` calls, one a line (`Matcher.scanLines`), so a
++  matcher that does not override it answers as before; `RegexMatcher` overrides it to keep its
++  search state between lines, and its override is proved equal to the default, the cache included.
+ - `Matcher`'s associated types are the class's `outParam`s `Caps`, `Err` and `Cache`. Its fields
+   are the required methods (`newCache`, `findAt`, `newCaptures`) and the methods ripgrep's
+   matchers override, with Rust's defaults. The other provided methods are functions after the class, so no
+@@ -195,6 +200,27 @@ inductive Matcher.LineMatchKind where
+   | candidate (pos : Nat)
+   deriving BEq, Repr, Inhabited
+ 
++/-- The loop of `scanCandidateLines`' default body (PLAN.md Phase 21, step 2): `find pos cache` is
++`findCandidateLineWindow` of the haystack from `pos`, `size` the haystack's size. From `pos`, each
++confirmed line goes to `step`, which answers the state and where to go on (`none`: stop); a
++candidate line ends the scan, its offset returned, for the caller to confirm; so do no line, the
++end of the haystack and an error. The cache is the one the last search left. `fuel` bounds the
++lines (`size + 1` suffices when `step` always moves forward). -/
++def Matcher.scanLines {Cache Err σ : Type}
++    (find : Nat → Cache → Cache × Except Err (Option Matcher.LineMatchKind)) (size : Nat)
++    (step : σ → Nat → σ × Option Nat) : Nat → Nat → Cache → σ → Cache × Except Err (σ × Option Nat)
++  | 0, _, cache, s => (cache, .ok (s, none))
++  | fuel + 1, pos, cache, s =>
++    if pos ≥ size then (cache, .ok (s, none)) else
++    match find pos cache with
++    | (cache, .error e) => (cache, .error e)
++    | (cache, .ok none) => (cache, .ok (s, none))
++    | (cache, .ok (some (.candidate i))) => (cache, .ok (s, some i))
++    | (cache, .ok (some (.confirmed i))) =>
++      match step s i with
++      | (s, some next) => Matcher.scanLines find size step fuel next cache s
++      | (s, none) => (cache, .ok (s, none))
++
+ open Matcher in
+ /-- A regex implementation that the searcher and printer are written against. `Caps` and
+ `Err` are Rust's associated types `Captures` and `Error`; `Cache` is what a search needs and
+@@ -252,6 +278,17 @@ class Matcher (M : Type) (Caps : outParam Type) (Err : outParam Type) (Cache : o
+       (cache, r.map (·.map fun
+         | .confirmed i => .confirmed (i + start)
+         | .candidate i => .candidate (i + start)))
++  /-- The searcher's candidate lines from `start`, many in one call (PLAN.md Phase 21, step 2; not
++  Rust's): each confirmed line goes to `step` (the end offset of its match), which answers the new
++  state and where the next search begins (`none`: stop); a candidate line, no line, the end of the
++  haystack or an error ends the call. By default the `findCandidateLineWindow` calls the
++  searcher made one a line (`Matcher.scanLines`); a matcher overrides it to keep its search state
++  between lines, and must answer what the default answers, the cache included. -/
++  scanCandidateLines {σ : Type} : M → ByteArray → Nat → Cache → σ → (σ → Nat → σ × Option Nat) →
++      Cache × Except Err (σ × Option Nat) :=
++    fun m haystack start cache s step =>
++      Matcher.scanLines (findCandidateLineWindow m haystack) haystack.size step (haystack.size + 1)
++        start cache s
+ 
+ namespace Matcher
+ 
+diff --git a/LeangrepProofs.lean b/LeangrepProofs.lean
+index 9eedd3f..2a6aa54 100644
+--- a/LeangrepProofs.lean
++++ b/LeangrepProofs.lean
+@@ -17,6 +17,7 @@ import LeangrepProofs.GrepRegex.Literal
+ import LeangrepProofs.GrepRegex.LiteralBytes
+ import LeangrepProofs.GrepRegex.Matcher
+ import LeangrepProofs.GrepRegex.NonMatching
++import LeangrepProofs.GrepRegex.ScanLines
+ import LeangrepProofs.GrepRegex.Strip
+ import LeangrepProofs.Ignore.Dir
+ import LeangrepProofs.Ignore.Gitignore
+diff --git a/LeangrepProofs/GrepRegex/ScanLines.lean b/LeangrepProofs/GrepRegex/ScanLines.lean
+new file mode 100644
+index 0000000..aa3f898
+--- /dev/null
++++ b/LeangrepProofs/GrepRegex/ScanLines.lean
+@@ -0,0 +1,572 @@
++import Leangrep.GrepRegex.Matcher
++import LeangrepProofs.GrepRegex.Matcher
++import LeangrepProofs.RegexAutomata.Hybrid.SearchRO
++import LeangrepProofs.RegexAutomata.Meta.Regex
++
++/-!
++# Proofs about `scanCandidateLines` of `Leangrep/GrepRegex/Matcher.lean` (PLAN.md P21.5)
++
++`RegexMatcher`'s override of `Matcher.scanCandidateLines` (`scanCandidateLinesImpl`: `preLines` for the `Pre`
++strategy, `coreLines` for the lazy DFA, both without a fast-line regex) answers what the default body answers,
++the whole `RegexCache` included: `RegexMatcher.scanCandidateLines_eq`, for every matcher, cache and `step`.
++
++The default body is `Matcher.scanLines` over `candidateLine` of each line's window. `find_impossible`, `find_pre`
++and `find_core` say what one such search is; `preLines_eq` and `coreLines_eq_aux` are inductions on the fuel. In
++`coreLines_eq_aux` the forward cache the default body holds is the one `coreLines` holds with the counters of the
++finished read-only searches written (`if searched then addSearched forward acc else forward`, under
++`searched = false → acc = 0`). A line the read-only loops finish moves into the counters by `findFwdImp_done`
++(`fwdLoopRO_virt`: the loops on that cache and the line's window are the loops on `coreLines`'s cache and the whole
++haystack, by `fwdLoopRO_counters` and `fwdLoopRO_input`; `fwdLoopRO_done_ge`: the search's length is `fin - at0`,
++an induction of its own over the loops). Every other line is `findFwdImp` on that cache (`fast_restart`,
++`fast_loop`, from `findFwdImpFast_eq`), then `coreLines`'s `slow` arm by arm (the tactic `slow_tac`).
++-/
++
++namespace Leangrep.GrepRegex
++open Leangrep.RegexAutomata Leangrep.RegexAutomata.Hybrid Leangrep.RegexAutomata.Hybrid.Search
++
++/-! ## One line's search in the default body -/
++
++theorem window_eq (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) :
++    RegexMatcher.window hay pos =
++      { haystack := hay, span := ⟨pos, hay.size⟩, anchored := .no, earliest := false, haystackStart := pos } := by
++  unfold RegexMatcher.window
++  rw [setRange_eq hay pos hpos]
++
++/-- `impossibleAt` is `isImpossible` of the line's window. -/
++theorem impossibleAt_eq (info : Meta.RegexInfo) (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) :
++    info.isImpossible (RegexMatcher.window hay pos) = RegexMatcher.impossibleAt info hay.size pos := by
++  rw [window_eq hay pos hpos]
++  unfold Meta.RegexInfo.isImpossible RegexMatcher.impossibleAt
++  simp only [Id.run, pure, Input.start, Input.end, Input.getSpan, Span.len, Meta.RegexInfo.isAnchoredStart,
++    Input.getAnchored, Anchored.isAnchored, Nat.lt_irrefl, gt_iff_lt, decide_false, Bool.false_and,
++    Bool.false_eq_true, ↓reduceIte, Bool.false_or]
++  cases info.propsUnion.minimumLen with
++  | none => rfl
++  | some minlen =>
++    dsimp only
++    by_cases h1 : hay.size - pos < minlen
++    · simp only [h1, ↓reduceIte]
++    · simp only [h1, ↓reduceIte]
++      by_cases h2 : (info.isAlwaysAnchoredStart && info.isAlwaysAnchoredEnd) = true
++      · simp only [h2, ↓reduceIte]
++        cases info.propsUnion.maximumLen with
++        | none => rfl
++        | some maxlen =>
++          dsimp only
++          by_cases h3 : maxlen < hay.size - pos
++          · simp [h3]
++          · simp [h3]
++      · simp only [h2, Bool.false_eq_true, ↓reduceIte]
++
++/-- The default body's search of one line. -/
++theorem fclw_eq (m : RegexMatcher) (hay : ByteArray) (pos : Nat) (cache : RegexCache) :
++    Matcher.findCandidateLineWindow m hay pos cache =
++      ((m.candidateLine (RegexMatcher.window hay pos) cache).2,
++        .ok (m.candidateLine (RegexMatcher.window hay pos) cache).1) := rfl
++
++/-- Without a fast-line regex, the candidate-line search is the main regex's half search. -/
++theorem candidateLine_none (m : RegexMatcher) (hfl : m.fastLineRegex = none) (input : Input)
++    (regex : Meta.Cache) (fastLine : Option Meta.Cache) :
++    m.candidateLine input ⟨regex, fastLine⟩ =
++      (((m.regex.searchHalfWith input).run regex).1.map (fun x => Matcher.LineMatchKind.confirmed x.offset),
++        ⟨((m.regex.searchHalfWith input).run regex).2, fastLine⟩) := by
++  obtain ⟨config, rg, fl, nm⟩ := m
++  dsimp only at hfl
++  subst hfl
++  rfl
++
++/-- A line that cannot match: no search, the cache untouched. -/
++theorem find_impossible (m : RegexMatcher) (hfl : m.fastLineRegex = none) (hay : ByteArray) (pos : Nat)
++    (hpos : pos ≤ hay.size) (himp : RegexMatcher.impossibleAt m.regex.info hay.size pos = true)
++    (cache : RegexCache) :
++    Matcher.findCandidateLineWindow m hay pos cache = (cache, .ok none) := by
++  obtain ⟨regex, fastLine⟩ := cache
++  rw [fclw_eq, candidateLine_none m hfl, Meta.Regex.searchHalfWith_run, impossibleAt_eq _ _ _ hpos, himp]
++  rfl
++
++/-- The `Pre` strategy's search of one line: the prefilter's, the cache untouched. -/
++theorem find_pre (m : RegexMatcher) (hfl : m.fastLineRegex = none) (p : Meta.Pre) (hst : m.regex.strat = .pre p)
++    (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size)
++    (himp : RegexMatcher.impossibleAt m.regex.info hay.size pos = false) (cache : RegexCache) :
++    Matcher.findCandidateLineWindow m hay pos cache =
++      (cache, .ok ((p.pre.find hay ⟨pos, hay.size⟩).map fun sp =>
++        Matcher.LineMatchKind.confirmed (if sp.start ≤ sp.end then sp.end else (Match.new PatternID.ZERO sp).end))) := by
++  obtain ⟨regex, fastLine⟩ := cache
++  rw [fclw_eq, candidateLine_none m hfl, Meta.Regex.searchHalfWith_run, impossibleAt_eq _ _ _ hpos, himp, hst,
++    window_eq hay pos hpos]
++  simp only [Bool.false_eq_true, ↓reduceIte, Meta.Strategy.searchHalf, Meta.Pre.search, Input.isDone,
++    Input.getAnchored, Anchored.isAnchored, Input.getSpan]
++  have hd : ¬ pos > hay.size := by omega
++  simp only [gt_iff_lt, hd, decide_false, Bool.false_eq_true, ↓reduceIte]
++  have hrun : ∀ (a : Option HalfMatch), ((pure a : StateM Meta.Cache (Option HalfMatch)).run regex) = (a, regex) :=
++    fun _ => rfl
++  rw [hrun]
++  dsimp only
++  cases p.pre.find hay ⟨pos, hay.size⟩ with
++  | none => rfl
++  | some sp =>
++    simp only [Option.map_some, HalfMatch.new]
++    by_cases h : sp.start ≤ sp.end
++    · simp [h, Match.new, Match.end]
++    · simp [h]
++
++/-- The `Pre` strategy's lines. -/
++theorem preLines_eq (m : RegexMatcher) (hfl : m.fastLineRegex = none) (p : Meta.Pre) (hst : m.regex.strat = .pre p)
++    (hay : ByteArray) {σ : Type} (step : σ → Nat → σ × Option Nat) :
++    ∀ (fuel pos : Nat) (cache : RegexCache) (s : σ),
++      Matcher.scanLines (Matcher.findCandidateLineWindow m hay) hay.size step fuel pos cache s =
++        (cache, .ok (RegexMatcher.preLines p.pre m.regex.info hay step fuel pos s)) := by
++  intro fuel
++  induction fuel with
++  | zero => intro pos cache s; rfl
++  | succ fuel ih =>
++    intro pos cache s
++    rw [Matcher.scanLines, RegexMatcher.preLines]
++    by_cases hpos : pos ≥ hay.size
++    · simp only [hpos, ↓reduceIte, decide_true, Bool.true_or]
++    · have hle : pos ≤ hay.size := by omega
++      simp only [hpos, ↓reduceIte, decide_false, Bool.false_or]
++      cases himp : RegexMatcher.impossibleAt m.regex.info hay.size pos with
++      | true =>
++        rw [find_impossible m hfl hay pos hle himp]
++        rfl
++      | false =>
++        rw [find_pre m hfl p hst hay pos hle himp]
++        simp only [Bool.false_eq_true, ↓reduceIte]
++        cases p.pre.find hay ⟨pos, hay.size⟩ with
++        | none => rfl
++        | some sp =>
++          simp only [Option.map_some]
++          rcases hstep : step s (if sp.start ≤ sp.end then sp.end else (Match.new PatternID.ZERO sp).end) with ⟨s', n⟩
++          cases n with
++          | none => rfl
++          | some next => exact ih next cache s'
++
++/-! ## The lazy DFA's search of one line -/
++
++/-- Without the skip of empty matches in UTF-8 mode, the lazy DFA's search of a window is `findFwdImp`. -/
++theorem trySearchFwd_window (dfa : Hybrid.DFA) (hu : (dfa.nfa.hasEmpty && dfa.nfa.isUtf8) = false) (hay : ByteArray)
++    (pos : Nat) (hpos : pos ≤ hay.size) (c : Hybrid.Cache) :
++    (dfa.trySearchFwd (RegexMatcher.window hay pos)).runOn c =
++      (findFwdImp dfa (RegexMatcher.window hay pos) dfa.config.getPrefilter false).runOn c := by
++  have key : (dfa.trySearchFwd (RegexMatcher.window hay pos)).runOn c =
++      (findFwd dfa (RegexMatcher.window hay pos)).runOn c := by
++    unfold DFA.trySearchFwd
++    simp only [hu, runOn_bind]
++    generalize (Search.findFwd dfa _).runOn c = r
++    obtain ⟨r1, c1⟩ := r
++    cases r1 with
++    | error e => rfl
++    | ok x => cases x <;> rfl
++  rw [key, window_eq hay pos hpos]
++  unfold findFwd
++  have hd : ¬ pos > hay.size := by omega
++  simp [Input.isDone, Input.getAnchored, Anchored.isAnchored, Input.getEarliest, hd]
++
++/-- The lazy DFA's search of one line: `findFwdImp` on the forward cache, and the PikeVM on an error. -/
++theorem find_core (m : RegexMatcher) (hfl : m.fastLineRegex = none) (c : Meta.Core) (hst : m.regex.strat = .core c)
++    (h : Hybrid.Regex) (hh : c.hybrid = some h) (hu : (h.forward.nfa.hasEmpty && h.forward.nfa.isUtf8) = false)
++    (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size)
++    (himp : RegexMatcher.impossibleAt m.regex.info hay.size pos = false)
++    (capmatches : Util.Captures) (pikevm : Nfa.Thompson.PikeVM.Cache) (forward reverse : Hybrid.Cache) (nofail : Nat)
++    (fastLine : Option Meta.Cache) :
++    Matcher.findCandidateLineWindow m hay pos
++        ⟨{ capmatches, pikevm, hybrid := some { forward, reverse }, nofail }, fastLine⟩ =
++      match (findFwdImp h.forward (RegexMatcher.window hay pos) h.forward.config.getPrefilter false).runOn forward with
++      | (.ok r, f) =>
++        (⟨{ capmatches, pikevm, hybrid := some { forward := f, reverse }, nofail }, fastLine⟩,
++          .ok (r.map fun x => Matcher.LineMatchKind.confirmed x.offset))
++      | (.error _, f) =>
++        (⟨((c.searchHalfNofail (RegexMatcher.window hay pos)).run
++              { capmatches, pikevm, hybrid := some { forward := f, reverse }, nofail }).2, fastLine⟩,
++          .ok (((c.searchHalfNofail (RegexMatcher.window hay pos)).run
++              { capmatches, pikevm, hybrid := some { forward := f, reverse }, nofail }).1.map
++            fun x => Matcher.LineMatchKind.confirmed x.offset)) := by
++  rw [fclw_eq, candidateLine_none m hfl, Meta.Regex.searchHalfWith_run, impossibleAt_eq _ _ _ hpos, himp, hst]
++  simp only [Bool.false_eq_true, ↓reduceIte, Meta.Strategy.searchHalf]
++  rw [Meta.Core.searchHalf_run_some c h hh _ _ ⟨forward, reverse⟩ rfl, trySearchFwd_window _ hu _ _ hpos]
++  generalize (findFwdImp h.forward (RegexMatcher.window hay pos) h.forward.config.getPrefilter false).runOn forward = p
++  obtain ⟨r, f⟩ := p
++  cases r <;> rfl
++
++/-! ## A search the read-only loops finish ends at or after its start -/
++
++theorem finish_g (dfa : Hybrid.DFA) (c : Hybrid.Cache) (i : Input) (sid ms : LazyStateID) (ma upd fin : Nat)
++    (ms' : LazyStateID) (ma' : Nat) (h : fwdFinishRO dfa c i sid ms ma upd = .done fin ms' ma') : fin = i.end := by
++  unfold fwdFinishRO at h
++  dsimp only at h
++  split at h
++  · split at h
++    · cases h
++    · split at h <;> (simp only [FwdRO.done.injEq] at h; exact h.1.symm)
++  · split at h
++    · cases h
++    · split at h <;> (simp only [FwdRO.done.injEq] at h; exact h.1.symm)
++
++/-- The loop's claim at `«at»`: a finished search ends at or after `lo`. -/
++def LoopG (dfa : Hybrid.DFA) (c : Hybrid.Cache) (i : Input) (pre : Option Util.Prefilter) (earliest univ : Bool)
++    (lo «at» : Nat) : Prop :=
++  ∀ (sid ms : LazyStateID) (ma upd fin : Nat) (ms' : LazyStateID) (ma' : Nat),
++    fwdLoopRO dfa c i pre earliest univ «at» sid ms ma upd = .done fin ms' ma' → lo ≤ fin
++
++/-- The second half's claim at `«at»`. -/
++def AfterG (dfa : Hybrid.DFA) (c : Hybrid.Cache) (i : Input) (pre : Option Util.Prefilter) (earliest univ : Bool)
++    (lo «at» : Nat) : Prop :=
++  ∀ (h : «at» < i.end) (sid ms : LazyStateID) (ma upd fin : Nat) (ms' : LazyStateID) (ma' : Nat),
++    fwdAfterRO dfa c i pre earliest univ «at» sid ms ma upd h = .done fin ms' ma' → lo ≤ fin
++
++theorem after_g {dfa : Hybrid.DFA} {c : Hybrid.Cache} {i : Input} (pre : Option Util.Prefilter) (earliest univ : Bool)
++    (lo : Nat) (hlo : lo ≤ i.end) («at» : Nat) (hat0 : lo ≤ «at»)
++    (H : ∀ at', «at» < at' → LoopG dfa c i pre earliest univ lo at') :
++    AfterG dfa c i pre earliest univ lo «at» := by
++  intro h sid ms ma upd fin ms' ma' hd
++  rw [fwdAfterRO.eq_def] at hd
++  dsimp only at hd
++  by_cases ht : sid.isTagged = true
++  · simp only [ht, ↓reduceIte] at hd
++    by_cases hs : sid.isStart = true
++    · simp only [hs, ↓reduceIte] at hd
++      cases pre with
++      | none => exact H _ (by omega) _ _ _ _ _ _ _ hd
++      | some pf =>
++        dsimp only at hd
++        cases hf : pf.find i.haystack ⟨«at», i.end⟩ with
++        | none =>
++          rw [hf] at hd
++          simp only [FwdRO.done.injEq] at hd
++          omega
++        | some span =>
++          rw [hf] at hd
++          dsimp only at hd
++          by_cases hgt : span.start > «at»
++          · simp only [hgt, ↓reduceIte] at hd
++            cases univ
++            · simp only [Bool.not_false, ↓reduceIte] at hd
++              by_cases hk : (startStateRO dfa c
++                  (Util.Start.Config.fromInputForward (i.setStart span.start))).isUnknown = true
++              · simp only [hk, ↓reduceIte] at hd
++                cases hd
++              · simp only [hk, Bool.false_eq_true, ↓reduceIte] at hd
++                exact H _ hgt _ _ _ _ _ _ _ hd
++            · simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hd
++              exact H _ hgt _ _ _ _ _ _ _ hd
++          · simp only [hgt, ↓reduceIte] at hd
++            exact H _ (by omega) _ _ _ _ _ _ _ hd
++    · simp only [hs, Bool.false_eq_true, ↓reduceIte] at hd
++      by_cases hm : sid.isMatch = true
++      · simp only [hm, ↓reduceIte] at hd
++        cases earliest
++        · simp only [Bool.false_eq_true, ↓reduceIte] at hd
++          exact H _ (by omega) _ _ _ _ _ _ _ hd
++        · simp only [↓reduceIte, FwdRO.done.injEq] at hd
++          omega
++      · simp only [hm, Bool.false_eq_true, ↓reduceIte] at hd
++        by_cases hdd : sid.isDead = true
++        · simp only [hdd, ↓reduceIte, FwdRO.done.injEq] at hd
++          omega
++        · simp only [hdd, Bool.false_eq_true, ↓reduceIte] at hd
++          cases hd
++  · simp only [ht, Bool.false_eq_true, ↓reduceIte] at hd
++    exact H _ (by omega) _ _ _ _ _ _ _ hd
++
++theorem loop_g {dfa : Hybrid.DFA} {c : Hybrid.Cache} {i : Input} (pre : Option Util.Prefilter) (earliest univ : Bool)
++    (lo : Nat) (hlo : lo ≤ i.end) («at» : Nat) (hat0 : lo ≤ «at»)
++    (H : «at» < i.end → ∀ at', «at» < at' → LoopG dfa c i pre earliest univ lo at') :
++    LoopG dfa c i pre earliest univ lo «at» := by
++  intro sid ms ma upd fin ms' ma' hd
++  rw [fwdLoopRO.eq_def] at hd
++  by_cases hat : «at» < i.end
++  · have hA : ∀ at', «at» ≤ at' → AfterG dfa c i pre earliest univ lo at' :=
++      fun at' hle => after_g pre earliest univ lo hlo at' (by omega) (fun a ha => H hat a (by omega))
++    rw [dite_eq_left_of_eq_true (eq_true hat)] at hd
++    dsimp only at hd
++    by_cases ht : sid.isTagged = true
++    · simp only [ht, ↓reduceIte] at hd
++      by_cases hu : (nextStateRO dfa c sid i.haystack[«at»]!).isUnknown = true
++      · simp only [hu, ↓reduceIte] at hd
++        cases hd
++      · simp only [hu, Bool.false_eq_true, ↓reduceIte] at hd
++        exact hA «at» (Nat.le_refl _) hat _ _ _ _ _ _ _ hd
++    · simp only [ht, Bool.false_eq_true, ↓reduceIte] at hd
++      by_cases hst : (scanFwdFast dfa.classes.classes c.trans i.haystack i.end «at» sid).stopped = true
++      · have hpos := scanFwdFast_stopped' dfa.classes.classes c.trans i.haystack i.end «at» sid hst
++        simp only [hst, Bool.not_true, Bool.false_eq_true, ↓reduceDIte] at hd
++        by_cases hu : (scanFwdFast dfa.classes.classes c.trans i.haystack i.end «at» sid).next.isUnknown = true
++        · simp only [hu, ↓reduceIte] at hd
++          cases hd
++        · simp only [hu, Bool.false_eq_true, ↓reduceIte] at hd
++          exact hA _ hpos.1 hpos.2 _ _ _ _ _ _ _ hd
++      · have hst1 : (scanFwdFast dfa.classes.classes c.trans i.haystack i.end «at» sid).stopped = false := by
++          simpa using hst
++        simp only [hst1, Bool.not_false, ↓reduceDIte] at hd
++        have := finish_g _ _ _ _ _ _ _ _ _ _ hd
++        omega
++  · rw [dite_eq_right_of_eq_false (eq_false hat)] at hd
++    have := finish_g _ _ _ _ _ _ _ _ _ _ hd
++    omega
++
++theorem loop_g_all {dfa : Hybrid.DFA} {c : Hybrid.Cache} {i : Input} (pre : Option Util.Prefilter)
++    (earliest univ : Bool) (lo : Nat) (hlo : lo ≤ i.end) :
++    ∀ «at», lo ≤ «at» → LoopG dfa c i pre earliest univ lo «at» := by
++  suffices h : ∀ n «at», i.end - «at» = n → lo ≤ «at» → LoopG dfa c i pre earliest univ lo «at» from
++    fun «at» => h _ «at» rfl
++  intro n
++  induction n using Nat.strongRecOn with
++  | _ n ih =>
++    intro «at» hn hat0
++    exact loop_g pre earliest univ lo hlo «at» hat0
++      (fun hat at' hlt => ih (i.end - at') (by omega) at' rfl (by omega))
++
++/-- A search the read-only loops finish, begun at or before the input's end, ends at or after its start: its
++length is `fin - at`. -/
++theorem fwdLoopRO_done_ge (dfa : Hybrid.DFA) (c : Hybrid.Cache) (i : Input) (pre : Option Util.Prefilter)
++    (earliest univ : Bool) («at» : Nat) (sid ms : LazyStateID) (ma upd fin : Nat) (ms' : LazyStateID) (ma' : Nat)
++    (hle : «at» ≤ i.end) (h : fwdLoopRO dfa c i pre earliest univ «at» sid ms ma upd = .done fin ms' ma') :
++    «at» ≤ fin :=
++  loop_g_all pre earliest univ «at» hle «at» (Nat.le_refl _) sid ms ma upd fin ms' ma' h
++
++/-! ## The slow path's searches are `findFwdImp` -/
++
++theorem fast_restart (dfa : Hybrid.DFA) (V : Hybrid.Cache) (w : Input) (pre : Option Util.Prefilter) (at0 : Nat)
++    (hs : fwdStartRO dfa V w pre = .restart at0) :
++    (do
++      let sid ← prefilterRestart dfa w at0
++      Cache.searchStart at0
++      fwdLoop dfa w pre false dfa.nfa.lookSetPrefixAny.isEmpty at0 sid none :
++        LazyM MatchError (Option HalfMatch)).runOn V =
++      (findFwdImp dfa w pre false).runOn V := by
++  rw [← findFwdImpFast_eq]
++  unfold findFwdImpFast
++  simp only [runOn_bind, runOn_get, hs]
++
++theorem fast_loop (dfa : Hybrid.DFA) (V : Hybrid.Cache) (w : Input) (pre : Option Util.Prefilter) (at0 : Nat)
++    (sid : LazyStateID) (r : FwdRO) (hs : fwdStartRO dfa V w pre = .loop at0 sid)
++    (hl : fwdLoopRO dfa V w pre false dfa.nfa.lookSetPrefixAny.isEmpty at0 sid unknownRO 0 at0 = r) :
++    (do
++      Cache.searchStart at0
++      resumeFwd dfa w pre false dfa.nfa.lookSetPrefixAny.isEmpty r :
++        LazyM MatchError (Option HalfMatch)).runOn V =
++      (findFwdImp dfa w pre false).runOn V := by
++  rw [← findFwdImpFast_eq]
++  unfold findFwdImpFast
++  simp only [runOn_bind, runOn_get, hs, hl]
++
++/-! ## The lazy DFA's lines -/
++
++/-- `coreLines`'s answer as the default body's. -/
++def lift {σ : Type} (x : RegexCache × (σ × Option Nat)) : RegexCache × Except Matcher.NoError (σ × Option Nat) :=
++  (x.1, .ok x.2)
++
++/-- Without a prefilter, the search of a line's window begins in the start state of a text's start. -/
++theorem fwdStartRO_none (dfa : Hybrid.DFA) (forward : Hybrid.Cache) (hay : ByteArray) (pos : Nat)
++    (hpos : pos ≤ hay.size) :
++    fwdStartRO dfa forward (RegexMatcher.window hay pos) none =
++      if (startStateRO dfa forward { lookBehind := none, anchored := .no }).isUnknown then FwdStart.fresh
++      else FwdStart.loop pos (startStateRO dfa forward { lookBehind := none, anchored := .no }) := by
++  rw [window_eq hay pos hpos]
++  unfold fwdStartRO
++  simp [Util.Start.Config.fromInputForward, Input.start, Input.getAnchored]
++
++/-- The counters `coreLines` has not written yet change nothing the read-only start reads. -/
++theorem fwdStartRO_virt (dfa : Hybrid.DFA) (forward : Hybrid.Cache) (acc : Nat) (searched : Bool) (input : Input)
++    (pre : Option Util.Prefilter) :
++    fwdStartRO dfa (if searched = true then addSearched forward acc else forward) input pre =
++      fwdStartRO dfa forward input pre := by
++  cases searched <;> rfl
++
++/-- The read-only loops on the cache the default body holds and the line's window are `coreLines`'s, on the cache
++it holds and the whole haystack. -/
++theorem fwdLoopRO_virt (dfa : Hybrid.DFA) (forward : Hybrid.Cache) (acc : Nat) (searched : Bool) (hay : ByteArray)
++    (pos : Nat) (pre : Option Util.Prefilter) (univ : Bool) (at0 : Nat) (sid : LazyStateID) (hpos : pos ≤ hay.size)
++    (h1 : pos ≤ at0) :
++    fwdLoopRO dfa (if searched = true then addSearched forward acc else forward) (RegexMatcher.window hay pos) pre
++        false univ at0 sid unknownRO 0 at0 =
++      fwdLoopRO dfa forward (Input.new hay) pre false univ at0 sid unknownRO 0 at0 := by
++  have hc : fwdLoopRO dfa (if searched = true then addSearched forward acc else forward)
++      (RegexMatcher.window hay pos) pre false univ at0 sid unknownRO 0 at0 =
++      fwdLoopRO dfa forward (RegexMatcher.window hay pos) pre false univ at0 sid unknownRO 0 at0 := by
++    cases searched with
++    | false => rfl
++    | true => exact fwdLoopRO_counters dfa forward _ none _ pre false univ at0 sid unknownRO 0 at0
++  rw [hc, window_eq hay pos hpos]
++  exact fwdLoopRO_input dfa forward _ _ pre false univ at0 sid unknownRO 0 at0 rfl rfl rfl h1 (Nat.zero_le _)
++
++set_option hygiene false in
++/-- A goal of the slow path's shape, both sides a match on one `findFwdImp` run. -/
++local macro "slow_tac" : tactic => `(tactic| (
++  generalize (findFwdImp h.forward (RegexMatcher.window hay pos) _ false).runOn _ = p
++  obtain ⟨r, f⟩ := p
++  cases r with
++  | error e =>
++    dsimp only
++    rw [Meta.Core.searchHalfNofail_run]
++    dsimp only
++    generalize (c.pikevm.searchHalf (RegexMatcher.window hay pos)).run pikevm = q
++    obtain ⟨r', pc⟩ := q
++    cases r' with
++    | none => rfl
++    | some hm =>
++      simp only [Option.map_some]
++      rcases hstep : step s hm.offset with ⟨s', n⟩
++      cases n with
++      | none => rfl
++      | some next =>
++        have := ih next capmatches pc reverse (nofail + 1) f 0 false s' (fun _ => rfl)
++        simp only [Bool.false_eq_true, ↓reduceIte] at this
++        exact this
++  | ok x =>
++    cases x with
++    | none => rfl
++    | some hm =>
++      simp only [Option.map_some]
++      rcases hstep : step s hm.offset with ⟨s', n⟩
++      cases n with
++      | none => rfl
++      | some next =>
++        have := ih next capmatches pikevm reverse nofail f 0 false s' (fun _ => rfl)
++        simp only [Bool.false_eq_true, ↓reduceIte] at this
++        exact this))
++
++theorem coreLines_eq_aux (m : RegexMatcher) (hfl : m.fastLineRegex = none) (c : Meta.Core)
++    (hst : m.regex.strat = .core c) (h : Hybrid.Regex) (hh : c.hybrid = some h)
++    (hu : (h.forward.nfa.hasEmpty && h.forward.nfa.isUtf8) = false) (hay : ByteArray) {σ : Type}
++    (step : σ → Nat → σ × Option Nat) (fastLine : Option Meta.Cache) (pre : Option Util.Prefilter)
++    (hpre : h.forward.config.getPrefilter = pre) :
++    ∀ (fuel pos : Nat) (capmatches : Util.Captures) (pikevm : Nfa.Thompson.PikeVM.Cache) (reverse : Hybrid.Cache)
++      (nofail : Nat) (forward : Hybrid.Cache) (acc : Nat) (searched : Bool) (s : σ), (searched = false → acc = 0) →
++      Matcher.scanLines (Matcher.findCandidateLineWindow m hay) hay.size step fuel pos
++          ⟨{ capmatches, pikevm,
++             hybrid := some { forward := if searched then addSearched forward acc else forward, reverse }, nofail },
++            fastLine⟩ s =
++        lift (RegexMatcher.coreLines c m.regex.info h.forward pre h.forward.nfa.lookSetPrefixAny.isEmpty
++          (Input.new hay) hay step capmatches pikevm reverse nofail fastLine fuel pos forward acc searched s) := by
++  intro fuel
++  induction fuel with
++  | zero => intro pos capmatches pikevm reverse nofail forward acc searched s _; rfl
++  | succ fuel ih =>
++    intro pos capmatches pikevm reverse nofail forward acc searched s hacc
++    rw [Matcher.scanLines]
++    by_cases hpos : pos ≥ hay.size
++    · cases pre <;>
++        (rw [RegexMatcher.coreLines]; simp only [hpos, ↓reduceIte, decide_true, Bool.true_or]; rfl)
++    · have hle : pos ≤ hay.size := by omega
++      simp only [hpos, ↓reduceIte]
++      cases himp : RegexMatcher.impossibleAt m.regex.info hay.size pos with
++      | true =>
++        rw [find_impossible m hfl hay pos hle himp]
++        cases pre <;>
++          (rw [RegexMatcher.coreLines]; simp only [himp, ↓reduceIte, Bool.or_true]; rfl)
++      | false =>
++        rw [find_core m hfl c hst h hh hu hay pos hle himp, hpre]
++        cases pre
++        all_goals rw [RegexMatcher.coreLines]
++        all_goals simp only [hpos, himp, decide_false, Bool.or_self, Bool.false_eq_true, ↓reduceIte]
++        all_goals try rw [← fwdStartRO_none h.forward forward hay pos hle]
++        all_goals (
++          generalize hs : fwdStartRO h.forward forward (RegexMatcher.window hay pos) _ = e
++          have hsV := (fwdStartRO_virt h.forward forward acc searched (RegexMatcher.window hay pos) _).trans hs
++          cases e with
++          | nothing =>
++            rw [findFwdImp_nothing h.forward _ _ _ false hsV]
++            rfl
++          | fresh => slow_tac
++          | restart at0 =>
++            dsimp only
++            rw [fast_restart h.forward _ _ _ at0 hsV]
++            slow_tac
++          | loop at0 sid =>
++            by_cases hg : (decide (at0 < pos) || decide (at0 > hay.size)) = true
++            · simp only [hg, ↓reduceIte]
++              slow_tac
++            · simp only [hg, Bool.false_eq_true, ↓reduceIte]
++              have h1 : pos ≤ at0 := by
++                simp only [Bool.or_eq_true, decide_eq_true_eq, not_or] at hg
++                omega
++              have h2 : at0 ≤ hay.size := by
++                simp only [Bool.or_eq_true, decide_eq_true_eq, not_or] at hg
++                omega
++              generalize hl : fwdLoopRO h.forward forward (Input.new hay) _ false _ at0 sid unknownRO 0 at0 = r
++              have hin := (fwdLoopRO_virt h.forward forward acc searched hay pos _ _ at0 sid hle h1).trans hl
++              cases r with
++              | done fin ms matAt =>
++                dsimp only
++                have hge : at0 ≤ fin :=
++                  fwdLoopRO_done_ge h.forward forward (Input.new hay) _ false _ at0 sid unknownRO 0 at0 fin ms matAt
++                    h2 hl
++                have hlen : ({ start := at0, pos := fin } : SearchProgress).len = fin - at0 := by
++                  simp [SearchProgress.len, hge]
++                have hadd : addSearched (if searched = true then addSearched forward acc else forward) (fin - at0) =
++                    addSearched forward (acc + (fin - at0)) := by
++                  cases searched with
++                  | true => exact addSearched_add _ _ _
++                  | false => simp only [Bool.false_eq_true, ↓reduceIte, hacc rfl, Nat.zero_add]
++                rw [findFwdImp_done h.forward _ _ _ false at0 sid fin ms matAt hsV hin, hlen, hadd]
++                dsimp only
++                by_cases hm0 : matAt = 0
++                · simp only [hm0, ↓reduceIte, matOf, Option.map_none]
++                  rfl
++                · simp only [hm0, ↓reduceIte, matOf, Option.map_some, HalfMatch.new]
++                  rcases hstep : step s (matAt - 1) with ⟨s', n⟩
++                  cases n with
++                  | none => rfl
++                  | some next =>
++                    have := ih next capmatches pikevm reverse nofail forward (acc + (fin - at0)) true s'
++                      (fun hf => by cases hf)
++                    simp only [↓reduceIte] at this
++                    exact this
++              | loop a sd mt upd =>
++                dsimp only
++                rw [fast_loop h.forward _ _ _ at0 sid _ hsV hin]
++                slow_tac
++              | after a sd mt upd =>
++                dsimp only
++                rw [fast_loop h.forward _ _ _ at0 sid _ hsV hin]
++                slow_tac
++              | restart a mt upd =>
++                dsimp only
++                rw [fast_loop h.forward _ _ _ at0 sid _ hsV hin]
++                slow_tac)
++
++/-! ## The override is the default body -/
++
++/-- `RegexMatcher`'s `scanCandidateLines` answers what the default body answers, the whole `RegexCache` included. -/
++theorem RegexMatcher.scanCandidateLines_eq (m : RegexMatcher) (hay : ByteArray) (start : Nat) (cache : RegexCache)
++    {σ : Type} (s : σ) (step : σ → Nat → σ × Option Nat) :
++    Matcher.scanCandidateLines m hay start cache s step =
++      Matcher.scanLines (Matcher.findCandidateLineWindow m hay) hay.size step (hay.size + 1) start cache s := by
++  show RegexMatcher.scanCandidateLinesImpl m hay start cache s step = _
++  unfold RegexMatcher.scanCandidateLinesImpl
++  cases hfl : m.fastLineRegex with
++  | some re => cases m.regex.strat <;> rfl
++  | none =>
++    cases hst : m.regex.strat with
++    | pre p =>
++      dsimp only
++      exact (preLines_eq m hfl p hst hay step (hay.size + 1) start cache s).symm
++    | core c =>
++      dsimp only
++      cases hh : c.hybrid with
++      | none => rfl
++      | some h =>
++        obtain ⟨⟨capmatches, pikevm, hyb, nofail⟩, fastLine⟩ := cache
++        cases hyb with
++        | none => rfl
++        | some hc =>
++          obtain ⟨forward, reverse⟩ := hc
++          dsimp only
++          by_cases hu : (h.forward.nfa.hasEmpty && h.forward.nfa.isUtf8) = true
++          · simp only [hu, ↓reduceIte]
++            rfl
++          · have hu' : (h.forward.nfa.hasEmpty && h.forward.nfa.isUtf8) = false := by simpa using hu
++            simp only [hu', Bool.false_eq_true, ↓reduceIte]
++            have key := coreLines_eq_aux m hfl c hst h hh hu' hay step fastLine _ rfl (hay.size + 1) start capmatches
++              pikevm reverse nofail forward 0 false s (fun _ => rfl)
++            simp only [Bool.false_eq_true, ↓reduceIte] at key
++            rw [key]
++            rfl
++
++/-- info: 'Leangrep.GrepRegex.RegexMatcher.scanCandidateLines_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms RegexMatcher.scanCandidateLines_eq
++
++end Leangrep.GrepRegex
+diff --git a/Tests/Main.lean b/Tests/Main.lean
+index 3c9117b..31216e1 100644
+--- a/Tests/Main.lean
++++ b/Tests/Main.lean
+@@ -1,5 +1,6 @@
+ import Tests.Harness
+ import Tests.HybridFwdRO
++import Tests.ScanLines
+ import Tests.Bstr
+ import Tests.BstrGrapheme
+ import Tests.SyntaxTypes
+@@ -122,7 +123,8 @@ def suites : List (String × Tests.TestM Unit) := [
+   ("encoding-rs-io", Tests.EncodingRsIo.run),
+   ("os", Tests.Os.run),
+   ("aho-corasick", Tests.AhoCorasick.run),
+-  ("hybrid-fwd-ro", Tests.HybridFwdRO.run)
++  ("hybrid-fwd-ro", Tests.HybridFwdRO.run),
++  ("scan-lines", Tests.ScanLines.run)
+ ]
+ 
+ /-- A panic in pure code only prints `PANIC` and returns a default value, so a test that
+diff --git a/Tests/ScanLines.lean b/Tests/ScanLines.lean
+new file mode 100644
+index 0000000..f3e7fa2
+--- /dev/null
++++ b/Tests/ScanLines.lean
+@@ -0,0 +1,182 @@
++import Tests.HybridFwdRO
++import Leangrep.GrepRegex.Matcher
++import Leangrep.Searcher.Lines
++
++/-!
++PLAN.md P21.5: `RegexMatcher`'s `scanCandidateLines` against the default body (`Matcher.scanLines` over
++`findCandidateLineWindow`), call by call: the state, the candidate and the whole `RegexCache` compared
++(`LeangrepProofs/GrepRegex/ScanLines.lean` proves them equal). The steps go forward line by line, as the
++searcher's does, and also jump to positions that are not the start of a line or lie before the call's
++start: the override must answer as the default for every `step`. Calls are counted by the branch of the
++override they take, and floors keep the suite from passing vacuously.
++-/
++namespace Tests.ScanLines
++open Leangrep Leangrep.RegexAutomata Leangrep.GrepRegex
++open Tests.HybridFwdRO (cacheEq ssEq)
++
++def activeEq (a b : Nfa.Thompson.PikeVM.ActiveStates) : Bool :=
++  ssEq a.set b.set && a.slotTable.table == b.slotTable.table &&
++    a.slotTable.slotsPerState == b.slotTable.slotsPerState &&
++    a.slotTable.slotsForCaptures == b.slotTable.slotsForCaptures
++
++def metaEq (a b : Meta.Cache) : Bool :=
++  a.capmatches.pid == b.capmatches.pid && a.capmatches.slots == b.capmatches.slots &&
++  a.pikevm.stack == b.pikevm.stack && activeEq a.pikevm.curr b.pikevm.curr &&
++  activeEq a.pikevm.next b.pikevm.next && a.nofail == b.nofail &&
++  (match a.hybrid, b.hybrid with
++    | none, none => true
++    | some x, some y => cacheEq x.forward y.forward && cacheEq x.reverse y.reverse
++    | _, _ => false)
++
++/-- Every field of the matcher's cache. -/
++def rcEq (a b : RegexCache) : Bool :=
++  metaEq a.regex b.regex &&
++  (match a.fastLine, b.fastLine with
++    | none, none => true
++    | some x, some y => metaEq x y
++    | _, _ => false)
++
++/-- The searcher's kind of step: every confirmed line is seen and the scan goes on from its end,
++stopping after `k` lines (`k = 0`: never) or at a match beyond the end. -/
++def stepK (buf : ByteArray) (k : Nat) (acc : Array Nat) (i : Nat) : Array Nat × Option Nat :=
++  let line := Searcher.Lines.locate buf 10 (Matcher.Match.zero i)
++  let acc := acc.push i
++  if line.start == buf.size then (acc, none)
++  else if k != 0 && acc.size ≥ k then (acc, none)
++  else (acc, some line.end)
++
++/-- A step no searcher has: after each of the first `k` lines the scan jumps to a position computed
++from the match's end and `salt`, anywhere in the buffer, before the call's start included. -/
++def stepJump (buf : ByteArray) (k salt : Nat) (acc : Array Nat) (i : Nat) : Array Nat × Option Nat :=
++  let acc := acc.push i
++  if acc.size > k then (acc, none) else (acc, some ((i * 31 + salt * 7919 + acc.size * 104729) % (buf.size + 1)))
++
++/-- The branch of `scanCandidateLinesImpl` a matcher takes with a cache of its own. -/
++def branch (m : RegexMatcher) : String :=
++  match m.fastLineRegex, m.regex.strat with
++  | some _, _ => "fast-line"
++  | none, .pre _ => "pre"
++  | none, .core c =>
++    match c.hybrid with
++    | none => "core, no lazy DFA"
++    | some h =>
++      if h.forward.nfa.hasEmpty && h.forward.nfa.isUtf8 then "lazy DFA, empty UTF-8"
++      else if h.forward.config.getPrefilter.isSome then "lazy DFA, prefilter" else "lazy DFA"
++
++structure Tally where
++  calls : Nat := 0
++  lines : Nat := 0
++  jumps : Nat := 0
++  fallbacks : Nat := 0
++  bad : Nat := 0
++  byBranch : Std.HashMap String Nat := {}
++  firstBad : Array String := #[]
++
++/-- One call of both, compared; the default's cache and answer go back. -/
++def call (m : RegexMatcher) (buf : ByteArray) (pos : Nat) (cache : RegexCache)
++    (step : Array Nat → Nat → Array Nat × Option Nat) (tl : Tally) (what : String) :
++    Tally × RegexCache × Except Matcher.NoError (Array Nat × Option Nat) :=
++  let (c1, r1) := Matcher.scanCandidateLines m buf pos cache (#[] : Array Nat) step
++  let (c2, r2) := Matcher.scanLines (Matcher.findCandidateLineWindow m buf) buf.size step (buf.size + 1) pos cache
++    (#[] : Array Nat)
++  let ok := match r1, r2 with
++    | .ok (a, x), .ok (b, y) => a == b && x == y
++    | _, _ => false
++  let b := branch m
++  let tl := { tl with calls := tl.calls + 1, byBranch := tl.byBranch.insert b (tl.byBranch.getD b 0 + 1),
++                      fallbacks := tl.fallbacks + (c2.regex.nofail - cache.regex.nofail) }
++  let tl := if ok && rcEq c1 c2 then tl else
++    { tl with bad := tl.bad + 1,
++              firstBad := if tl.firstBad.size < 10 then tl.firstBad.push s!"{what} pos={pos} answer equal={ok}" else tl.firstBad }
++  (tl, c2, r2)
++
++/-- The whole buffer, call after call as the searcher makes them, each stopping after `k` lines. -/
++def forward (m : RegexMatcher) (buf : ByteArray) (k : Nat) (tl : Tally) (what : String) : Tally := Id.run do
++  let mut tl := tl
++  let mut cache := Matcher.newCache m
++  let mut pos := 0
++  let mut n := 0
++  while pos < buf.size && n < 100000 do
++    n := n + 1
++    let (tl', c, r) := call m buf pos cache (stepK buf k) tl s!"{what} forward k={k}"
++    tl := tl'
++    cache := c
++    match r with
++    | .ok (acc, cand) =>
++      tl := { tl with lines := tl.lines + acc.size }
++      -- Go on after the last line seen, or after the candidate's line.
++      let last := match cand with
++        | some i => some i
++        | none => acc.back?
++      match last with
++      | none => pos := buf.size
++      | some i =>
++        let line := Searcher.Lines.locate buf 10 (Matcher.Match.zero i)
++        pos := if line.end > pos then line.end else buf.size
++    | .error _ => pos := buf.size
++  return tl
++
++/-- Calls whose step jumps, from starts spread over the buffer, on one cache. -/
++def jumping (m : RegexMatcher) (buf : ByteArray) (tl : Tally) (what : String) : Tally := Id.run do
++  let mut tl := tl
++  let mut cache := Matcher.newCache m
++  for n in [0:60] do
++    let pos := (n * 6151 + 13) % (buf.size + 1)
++    let (tl', c, r) := call m buf pos cache (stepJump buf (1 + n % 4) n) tl s!"{what} jumping n={n}"
++    tl := tl'
++    cache := c
++    if let .ok (acc, _) := r then tl := { tl with jumps := tl.jumps + (acc.size - 1) }
++  return tl
++
++def run : TestM Unit := do
++  let glob ← IO.FS.readBinFile "testdata/golden/glob.jsonl"
++  let sherlock ← IO.FS.readBinFile "testdata/rgtest-data/sherlock-nul.txt"
++  -- Lines where a candidate fails on its look-behind, so that a search restarts at a later one.
++  let small := "xfoo afoo foo\nneedle\nneedlex /needle\nxneedle /needle\nfoo xfoo\n\nétude über → fin\nfoo".toUTF8
++  let bufs : List (String × ByteArray) :=
++    [("glob", glob.extract 0 120000), ("sherlock", sherlock.extract 0 60000), ("small", small)]
++  -- The words of the text, as fixed strings: a few, and enough for the Aho-Corasick strategy.
++  let mut words : Array String := #[]
++  let mut seen : Std.HashSet String := {}
++  let mut cur := ""
++  for byte in sherlock.extract 0 60000 do
++    let c := Char.ofNat byte.toNat
++    if byte < 128 && c.isAlpha then cur := cur.push c
++    else
++      if cur.length ≥ 3 && !seen.contains cur then
++        seen := seen.insert cur
++        words := words.push cur
++      cur := ""
++  let b : RegexMatcherBuilder := { config := { lineTerminator := some (.byte 10) } }
++  let bF : RegexMatcherBuilder := { config := { lineTerminator := some (.byte 10), fixedStrings := true } }
++  let bW : RegexMatcherBuilder := { config := { lineTerminator := some (.byte 10), fixedStrings := true, word := true } }
++  let mut ms : Array (String × RegexMatcher) := #[]
++  for p in ["", ".", "e", "[A-Z]\\w+", "\\p{Greek}", "\\w+\\s+the\\s+\\w+", "(?i)sherlock", "Sherlock|Holmes|Watson",
++      "\\b[0-9]+\\b", "^\\{", "^$", "\\w+$", "\\b\\w{5}\\b", "(?i)\\bholmes\\b", "x*", "é|ü|ß|→|…", "(?-u:\\b)foo",
++      "\\bneedle\\b", "\\w{5}\\s+\\w{5}\\s+\\w{5}", "(?i)glob|true|false|sherlock", "[a-z]+_[a-z]+", "foo"] do
++    match b.build p with
++    | .ok m => ms := ms.push (p, m)
++    | .error e => fail "scan-lines" s!"{p}: {e}"
++  for (name, bld, ws) in [("-F 40 words", bF, words.extract 0 40), ("-F -w 40 words", bW, words.extract 0 40),
++      ("-F all words", bF, words)] do
++    match bld.buildMany ws with
++    | .ok m => ms := ms.push (name, m)
++    | .error e => fail "scan-lines" s!"{name}: {e}"
++  let mut tl : Tally := {}
++  for (name, m) in ms do
++    for (bn, buf) in bufs do
++      for k in [0, 1, 3] do
++        tl := forward m buf k tl s!"{name} {bn}"
++      tl := jumping m buf tl s!"{name} {bn}"
++  let bs := tl.byBranch.toList.toArray.qsort (fun a b => a.1 < b.1)
++  IO.println s!"scan-lines: words {words.size}, calls {tl.calls}, lines {tl.lines}, jumps {tl.jumps}, PikeVM fallbacks {tl.fallbacks}, differ {tl.bad}"
++  IO.println s!"scan-lines: by branch {bs.toList}"
++  for x in tl.firstBad do IO.println s!"  {x}"
++  check "scan-lines differ" (tl.bad == 0)
++  check "scan-lines floor" (tl.calls ≥ 25000 && tl.lines ≥ 35000 && tl.jumps ≥ 4000 && tl.fallbacks ≥ 100)
++  -- No pattern here takes the override's fifth branch (a lazy DFA that skips empty matches in UTF-8
++  -- mode): the matcher's builder makes none. The proof covers it.
++  for (br, floor) in [("fast-line", 5000), ("pre", 2000), ("lazy DFA", 10000), ("lazy DFA, prefilter", 3000)] do
++    check s!"scan-lines branch {br}" (tl.byBranch.getD br 0 ≥ floor)
++
++end Tests.ScanLines
+```
 
-What P21.7's prototype still allocates a line (the run record and the step's pair, `memchr`'s `Option`, `Scan`,
-`FwdRO`), each removed only where a measurement shows it pays and its proof follows. Dropped if the next planning
-session measures nothing worth it.
+### P21.6 `[ ]` The sink's batch: `matchedRun` and `mayQuit`, and the summary sink's, with the laws of a sink that takes runs
 
-### P21.9 The step's gate (no marker: text by step 2's next planning session)
+**Depends on:** P21.5 `[x]`. **Files:** `Leangrep/Searcher/Sink.lean`, `Leangrep/Printer/Summary.lean`,
+`Leangrep/Core/Search.lean`, `LeangrepProofs/Searcher/Sink.lean` (new), `LeangrepProofs/Printer/Summary.lean` (new),
+`LeangrepProofs/Core/Search.lean`, `LeangrepProofs.lean`, `Tests/SinkRuns.lean` (new), `Tests/Main.lean`.
 
-One schedule of the gate script, A = `.lake/p21/P21.4/A`, B = the tree after P21.8; targets `one_every_line`,
-`ctl_short_lines`, `one_count_dense`, `one_count_invert_dense`; not to regress: every case (eligible regressions, Phase
-18 rule 3), the cases with a prefilter first. The table, `startup.txt` and the geometric means against rg in PROGRESS.md.
-A failure undoes the step (rule 1 of step 2).
+**Why.** The round of P21.7 hands a sink that cannot stop the search (`mayQuit` answers `false`) the matching lines
+that follow one another as one event, after it has found them all. For that to change nothing, such a sink must keep
+two laws: `matched` only goes on, and `matchedRun` is the `matched` calls, one a line. This task adds the two methods
+with their defaults (the `Sink` half of the `P21-api` block), the summary sink's and `DrainSink`'s, states the laws
+and proves them for those two instances. Nothing calls the methods until P21.7.
 
-**What step 2's next planning session does first**, in this order: (1) nothing to wait for: Q-80 is answered A (A-67: `matchedRun` and
-`mayQuit` as printed above); (2) the shared cache at `round`'s call (finding 6), found in the generated C and
-removed, and the one-line mode; (3) P21.5's proof, then its text; (4) the round's statement in Lean, run first, then
-its proof; (5) the sink's laws; (6) the remaining allocations a line, measured; (7) a time schedule of the prototype
-against P21.4's binary when the load allows (Phase 21 rule 4; this session had none); then the texts of P21.5 to P21.9.
+**What the patch does.**
+- `Leangrep/Searcher/Sink.lean`: the `Sink` half of the `P21-api` block as printed above (`Sink.matchedRunLines`, the
+  methods `matchedRun` and `mayQuit` with their defaults, `import Leangrep.Memchr`), and a bullet in the module header.
+- `Leangrep/Printer/Summary.lean`: a bullet in the module header, and in the `Sink` instance: `matchedRun` (a sink
+  with no statistics, on a single-line search, of a kind that does not quit at the first match adds the run's lines at
+  once: `Lines.countRange` over the range, and one more for a last line without its terminator; any other is the
+  default body) and `mayQuit s _ := s.stats.isNone && s.summary.config.kind.quitEarly`. `SummarySink.matched` is as it
+  was (session 458's prototype marked it `@[inline]`: not needed, and not in the patch).
+- `Leangrep/Core/Search.lean`: `DrainSink`'s `matchedRun` (the inner sink's, then one take and one write) and `mayQuit`
+  (the inner sink's).
+- `LeangrepProofs/Searcher/Sink.lean` (new): the laws as a structure, and the `LawfulMonad` instances of `EST` and
+  `EIO` (`IO` has none in this toolchain's core; they are P18.3b's printed text, which must not declare them again):
+
+  ```lean
+  structure Sink.TakesRuns (S : Type) (m : Type → Type) [Monad m] [Sink S m] (se : Searcher) (P : S → Prop) :
+      Prop where
+    matched : ∀ (s : S) (mat : SinkMatch), P s →
+      ∃ s', (Sink.matched s se mat : m (Except SinkError (Bool × S))) = pure (.ok (true, s')) ∧ P s'
+    matchedRun : ∀ (s : S) (mat : SinkMatch), P s →
+      mat.bytesRangeInBuffer.start ≤ mat.bytesRangeInBuffer.end → mat.bytesRangeInBuffer.end ≤ mat.buffer.size →
+      mat.buffer.size < USize.size →
+      (Sink.matchedRun s se mat : m (Except SinkError (Bool × Nat × S))) =
+        Sink.matchedRunLines Sink.matched se mat (mat.bytesRangeInBuffer.len + 1) mat.bytesRangeInBuffer.start
+          mat.lineNumber s
+  ```
+
+  `P` is an invariant of the sink's value: the law is about a sink while `P` holds, and `matched` keeps `P`. The
+  range's bounds are needed: outside the buffer the summary sink's count and the line-by-line count differ.
+- `LeangrepProofs/Printer/Summary.lean` (new, 262 lines) and additions to `LeangrepProofs/Core/Search.lean` (a
+  subagent of session 460 wrote both, the session checked them: the statements are the ones it was given, no `sorry`,
+  compiled from scratch); the import of the two new modules in `LeangrepProofs.lean`:
+
+  ```lean
+  theorem SummarySink.takesRuns {M Caps MErr Cache : Type} [Matcher M Caps MErr Cache] [ToString MErr]
+      {m : Type → Type} [Monad m] [LawfulMonad m] [MonadClock m] (hne : MErr → False) (se : Searcher) (sm : Summary) :
+      Sink.TakesRuns (SummarySink M Cache) m se
+        (fun s => (s.stats.isNone && s.summary.config.kind.quitEarly) = false ∧ s.summary = sm)
+  theorem DrainSink.takesRuns {S : Type} [Searcher.Sink S IO] (se : Searcher) (P : S → Prop)
+      (h : Searcher.Sink.TakesRuns S IO se P) (take : S → ByteArray × S) (write : ByteArray → IO Unit)
+      (htake : ∀ s, P s → take s = (ByteArray.empty, s)) :
+      Searcher.Sink.TakesRuns (DrainSink S) IO se (fun d => P d.inner ∧ d.take = take ∧ d.write = write)
+  theorem summaryTake_empty {M Cache : Type} (s : Printer.SummarySink M Cache)
+      (h : s.summary.wtr.wtr.bytes = ByteArray.empty) :
+      (let (bytes, summary) := s.summary.takeOutput
+       (bytes, { s with summary })) = (ByteArray.empty, s)
+  ```
+
+  The summary sink's invariant is "`mayQuit` answers `false`" (that Boolean, spelled out) and "the printer is `sm`"
+  (`matched` does not touch the printer; `DrainSink`'s law needs it, to know the output stays empty). `hne` says the
+  matcher cannot fail: with statistics, or on a multi-line search, `matched` runs the matcher, and a matcher's error
+  would be the sink's. It holds for `RegexMatcher`, whose error type is `NoError`. `DrainSink`'s law needs `htake`:
+  the take returns nothing and leaves the sink, which `summaryTake_empty` gives for the summary sink's take of
+  `SearchWorker.searchWith` while the printer's output is empty. That it is empty when a round begins is true of the
+  worker (every event ends with a take) and is **not proved here**: P21.7's theorem for the drained sink has it as a
+  hypothesis. The first two guards print `[propext, Classical.choice, Quot.sound]`, the third `does not depend on any
+  axioms`. Also `Sink.matchedRunLines_succ` (one round of the default body when `matched` goes on; public, guarded,
+  in `LeangrepProofs/Printer/Summary.lean` because both instances' proofs use it). How the summary sink's law is
+  proved, for whoever must repair it: `matched_ok` (by cases on the statistics; `findIterAtInContext`'s error part is
+  `.ok ()` for a matcher that cannot fail); `matchedRunLines_count`, the induction on the fuel for a sink that only
+  counts, with `countRange_first` and `countRange_eq_zero` (from `countRange_eq`) and `memchr`'s specification.
+- `Tests/SinkRuns.lean`, suite `sink-runs` (run first), registered in `Tests/Main.lean`: `Sink.matchedRun` against
+  `Sink.matchedRunLines Sink.matched` for the summary sink of each of the six kinds, with and without statistics, on a
+  single-line and a multi-line search, with `\n` and CRLF, on every range `[a, e)` of four small buffers (a last line
+  without its terminator, empty lines, CRLF), with and without a line number: the answer and every field of the sink
+  compared, the sink's matcher cache included; a sink whose `mayQuit` answers `false` must never answer `false`; and
+  for `DrainSink` over the summary sink in `IO`, with nothing to drain, the answer, the inner sink and the writes
+  compared. Two checks: no difference, and a floor (each of the five tallies reached).
+
+**Measured in session 460** (the tree of P21.5's patch and this one, on `2a71d81` with the collaborator's rename in
+`RabinKarp.lean`): `sink-runs: cases 79200, one addition 19800, line by line 59400, stopped 12208, lines 159648,
+drained 13296, differ 0`. Nothing in the binary calls the new methods until P21.7.
+
+**Steps.** From the repository root, in this order:
+
+```
+mkdir -p .lake/p21/P21.6 && lake build && cp .lake/build/bin/leangrep .lake/p21/P21.6/A
+awk -v id="P21.6" '$0 == "```diff " id {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p21/P21.6.patch
+git apply --check .lake/p21/P21.6.patch
+git apply .lake/p21/P21.6.patch
+lake build && cp .lake/build/bin/leangrep .lake/p21/P21.6/B
+```
+
+Then the four commands.
+
+**Counts (rule 3).** `lake build`: 357 jobs (355 before: the new `LeangrepProofs.Searcher.Sink` and
+`LeangrepProofs.Printer.Summary`). `lake test`: 79 summary lines (78 before), 733,095 passed (733,093 before:
+`sink-runs`' two checks), 0 failed, 25,968 skipped (unchanged). `difftest-selftest: 26 passed, 0 failed`; `difftest:
+2903 passed, 0 failed`; `lint: ok`.
+
+**Gate: none** (rule 1 of step 2): nothing calls the new code; P21.9 times the step.
+
+**Done when:** the patch is applied as printed; `lake test -- sink-runs` prints `2 passed, 0 failed` and its first
+line ends `differ 0`; `/usr/bin/grep -c 'takesRuns' LeangrepProofs/Printer/Summary.lean LeangrepProofs/Core/Search.lean`
+prints at least 3 for each file; the four commands pass with the counts above; PROGRESS.md has the hashes of
+`.lake/p21/P21.6/A` and `B`.
+
+The patch:
+
+```diff P21.6
+diff --git a/Leangrep/Core/Search.lean b/Leangrep/Core/Search.lean
+index fbd74da..8050c74 100644
+--- a/Leangrep/Core/Search.lean
++++ b/Leangrep/Core/Search.lean
+@@ -144,6 +144,17 @@ instance {S : Type} [Searcher.Sink S IO] : Searcher.Sink (DrainSink S) IO where
+     | { inner, take, write } => step take write (Searcher.Sink.binaryData inner searcher off)
+   begin s searcher :=
+     match s with | { inner, take, write } => step take write (Searcher.Sink.begin inner searcher)
++  -- A run is one event: one take and one write (PLAN.md Phase 21, step 2, P21.6).
++  matchedRun s searcher mat :=
++    match s with
++    | { inner, take, write } => do
++      match ← Searcher.Sink.matchedRun inner searcher mat with
++      | .error e => return .error e
++      | .ok (more, e, inner) =>
++        let (bytes, inner) := take inner
++        unless bytes.isEmpty do write bytes
++        return .ok (more, e, { inner, take, write })
++  mayQuit s searcher := Searcher.Sink.mayQuit (m := IO) s.inner searcher
+   finish s searcher fin :=
+     match s with
+     | { inner, take, write } => do
+diff --git a/Leangrep/Printer/Summary.lean b/Leangrep/Printer/Summary.lean
+index d04888c..2453d80 100644
+--- a/Leangrep/Printer/Summary.lean
++++ b/Leangrep/Printer/Summary.lean
+@@ -14,6 +14,9 @@ Deliberate differences from Rust:
+ - The writes go straight to the printer's `CounterWriter` (Rust's `RefCell`): none can fail.
+ - `binary_data` only logs in Rust; logging is not ported, so it does nothing.
+ - `u64` counts are `Nat` (D-021).
++- `matchedRun` and `mayQuit` (PLAN.md Phase 21, step 2, P21.6; not Rust's: `Searcher/Sink.lean`
++  header): counting lines with no statistics, a run of matching lines is one addition, where Rust's
++  sink is called once a line.
+ - The matcher's cache (P17.6b, PR-12, A-22; Lean-specific, `Matcher.lean` header): Rust's pool
+   serves the printer's searches (`find_iter_at_in_context`, the replacer) as it serves the
+   searcher's. Here the sink holds a cache of its own, made by the caller (`sink`, `sinkWithPath`
+@@ -198,6 +201,21 @@ def finish (self : SummarySink M Cache) (searcher : Searcher) (finish : SinkFini
+ 
+ instance {m : Type → Type} [Monad m] [MonadClock m] : Searcher.Sink (SummarySink M Cache) m where
+   matched s searcher mat := pure (s.matched searcher mat)
++  -- A run of lines (PLAN.md Phase 21, step 2, P21.6): a sink that only counts lines adds the run's
++  -- lines at once, its terminators counted and a last line without one; any other takes the lines
++  -- one by one, as the default does. `LeangrepProofs/Printer/Summary.lean` proves the two equal.
++  matchedRun s searcher mat :=
++    let r := mat.bytesRangeInBuffer
++    if s.stats.isNone && !s.multiLine searcher && !s.summary.config.kind.quitEarly then
++      let lt := mat.lineTerm.asByte
++      let n := Searcher.Lines.countRange mat.buffer lt r.start r.end +
++        (if r.end > r.start && mat.buffer[r.end - 1]! != lt then 1 else 0)
++      pure (.ok (true, r.end, { s with matchCount := s.matchCount + n }))
++    else
++      Searcher.Sink.matchedRunLines (fun s se mat => pure (s.matched se mat)) searcher mat (r.len + 1) r.start
++        mat.lineNumber s
++  -- `matched` answers `false` only without statistics, for the kinds that quit at the first match.
++  mayQuit s _ := s.stats.isNone && s.summary.config.kind.quitEarly
+   begin s searcher := do pure (s.begin searcher (← MonadClock.monoNanosNow))
+   finish s searcher fin := do pure (s.finish searcher fin (← MonadClock.monoNanosNow))
+ 
+diff --git a/Leangrep/Searcher/Sink.lean b/Leangrep/Searcher/Sink.lean
+index 6f54db5..8ca05e4 100644
+--- a/Leangrep/Searcher/Sink.lean
++++ b/Leangrep/Searcher/Sink.lean
+@@ -1,5 +1,6 @@
+ import Leangrep.Searcher.Searcher
+ import Leangrep.Searcher.Lines
++import Leangrep.Memchr
+ 
+ /-!
+ Port of `ripgrep/crates/searcher/src/sink.rs`: the events a searcher reports and the `Sink`
+@@ -25,6 +26,12 @@ Deliberate differences from Rust:
+ - `u64` offsets and line numbers are `Nat` (D-021).
+ - Not ported: the forwarding impls for `&mut S` and `Box<S>`, and the `sinks` module (`UTF8`,
+   `Lossy`, `Bytes`), which rg does not use; searcher tests that use them get a test sink.
++- Two methods Rust's trait has not (PLAN.md Phase 21, step 2, P21.6; A-65, A-67): `matchedRun`,
++  matching lines that follow one another in one call, by default the `matched` calls, one a line
++  (`Sink.matchedRunLines`); and `mayQuit`, whether `matched` may answer `false`, by default `true`.
++  The searcher hands runs only to a sink that answers `false` there, so a sink that keeps both
++  defaults is called as before. A sink that overrides either keeps the laws of
++  `LeangrepProofs/Searcher/Sink.lean` (`Sink.TakesRuns`).
+ -/
+ namespace Leangrep.Searcher
+ 
+@@ -79,6 +86,27 @@ structure SinkContext where
+   absoluteByteOffset : Nat
+   lineNumber : Option Nat
+ 
++/-- The default of `Sink.matchedRun` (PLAN.md Phase 21, step 2): `matched` once for each line of
++`mat`'s range, in order, each line's offset and number its own, until one answers `false`. The
++result is that answer and the end of the last line handed over. -/
++def Sink.matchedRunLines {S : Type} {m : Type → Type} [Monad m]
++    (matched : S → Searcher → SinkMatch → m (Except SinkError (Bool × S))) (searcher : Searcher)
++    (mat : SinkMatch) : Nat → Nat → Option Nat → S → m (Except SinkError (Bool × Nat × S))
++  | 0, pos, _, s => pure (.ok (true, pos, s))
++  | fuel + 1, pos, lineNumber, s => do
++    let range := mat.bytesRangeInBuffer
++    if pos ≥ range.end then return .ok (true, pos, s)
++    let lineEnd := match Memchr.memchr mat.lineTerm.asByte mat.buffer pos range.end with
++      | some i => i + 1
++      | none => range.end
++    let line : SinkMatch := { mat with
++      absoluteByteOffset := mat.absoluteByteOffset + (pos - range.start), lineNumber,
++      bytesRangeInBuffer := ⟨pos, lineEnd⟩ }
++    match ← matched s searcher line with
++    | .error e => return .error e
++    | .ok (false, s) => return .ok (false, lineEnd, s)
++    | .ok (true, s) => Sink.matchedRunLines matched searcher mat fuel lineEnd (lineNumber.map (· + 1)) s
++
+ /-- Receives the events of a search (Rust's `Sink` trait). `matched` is required; the other
+ methods default to Rust's: continue, do nothing. -/
+ class Sink (S : Type) (m : Type → Type) [Monad m] where
+@@ -99,5 +127,17 @@ class Sink (S : Type) (m : Type → Type) [Monad m] where
+   /-- Called when the search ends without error, including after a sink returned `false`. -/
+   finish : S → Searcher → SinkFinish → m (Except SinkError S) :=
+     fun s _ _ => pure (.ok s)
++  /-- Matching lines that follow one another (PLAN.md Phase 21, step 2; not Rust's): `mat`'s range
++  holds whole lines, terminators included, and `mat.lineNumber` is the first one's number. By
++  default `matched` once a line, in order, until one answers `false` (`Sink.matchedRunLines`); the
++  result is that answer and the end of the last line handed over. -/
++  matchedRun : S → Searcher → SinkMatch → m (Except SinkError (Bool × Nat × S)) :=
++    fun s searcher mat =>
++      Sink.matchedRunLines matched searcher mat (mat.bytesRangeInBuffer.len + 1)
++        mat.bytesRangeInBuffer.start mat.lineNumber s
++  /-- Whether `matched` may answer `false` (PLAN.md Phase 21, step 2; not Rust's). The searcher hands
++  a sink that answers `false` here runs of more than one line, found before any is handed over; by
++  default `true`, and the searcher hands over each line before it searches for the next. -/
++  mayQuit : S → Searcher → Bool := fun _ _ => true
+ 
+ end Leangrep.Searcher
+diff --git a/LeangrepProofs.lean b/LeangrepProofs.lean
+index 2a6aa54..5c24a8e 100644
+--- a/LeangrepProofs.lean
++++ b/LeangrepProofs.lean
+@@ -22,6 +22,7 @@ import LeangrepProofs.GrepRegex.Strip
+ import LeangrepProofs.Ignore.Dir
+ import LeangrepProofs.Ignore.Gitignore
+ import LeangrepProofs.Memchr
++import LeangrepProofs.Printer.Summary
+ import LeangrepProofs.Printer.Util
+ import LeangrepProofs.RegexAutomata.Hybrid.Dfa
+ import LeangrepProofs.RegexAutomata.Hybrid.Search
+@@ -42,6 +43,7 @@ import LeangrepProofs.RegexSyntax.Hir.Interval
+ import LeangrepProofs.RegexSyntax.Hir.Literal
+ import LeangrepProofs.RegexSyntax.Utf8
+ import LeangrepProofs.Searcher.Lines
++import LeangrepProofs.Searcher.Sink
+ import LeangrepProofs.Totality
+ 
+ /-!
+diff --git a/LeangrepProofs/Core/Search.lean b/LeangrepProofs/Core/Search.lean
+index 9dd89c5..7191d08 100644
+--- a/LeangrepProofs/Core/Search.lean
++++ b/LeangrepProofs/Core/Search.lean
+@@ -1,14 +1,21 @@
+ import Leangrep.Core.Search
++import LeangrepProofs.Searcher.Sink
++import LeangrepProofs.Printer.Summary
+ 
+ /-!
+-# Proofs about `Leangrep/Core/Search.lean` (PLAN.md P18.2b)
++# Proofs about `Leangrep/Core/Search.lean` (PLAN.md P18.2b, P21.6)
+ 
+ `SearchWorker.search` hands `searchWith` the search to run. It used to hand it a `fun`; it now
+ hands it `searchPathOn` or `searchStdinOn`, two definitions that exist so that the compiler makes
+ a copy of the search for each printer's sink. The two theorems say that each is the `fun` it
+ replaced: an equation between `IO` actions, true by unfolding the definition.
+ 
+-Main theorems: `searchPathOn_eq`, `searchStdinOn_eq`.
++`DrainSink` keeps the laws of a sink that takes runs (PLAN.md Phase 21, step 2, P21.6;
++`Sink.TakesRuns`, `LeangrepProofs/Searcher/Sink.lean`) over a sink that keeps them, while the sink's
++`take` returns nothing: `DrainSink.takesRuns`. `summaryTake_empty` says the summary sink's `take`
++returns nothing while the printer's output is empty.
++
++Main theorems: `searchPathOn_eq`, `searchStdinOn_eq`, `DrainSink.takesRuns`, `summaryTake_empty`.
+ -/
+ namespace Leangrep.Core.SearchWorker
+ 
+@@ -34,4 +41,93 @@ theorem searchStdinOn_eq (searcher : Searcher) (matcher : PatternMatcher)
+ #guard_msgs in
+ #print axioms searchStdinOn_eq
+ 
++/-- `DrainSink`'s `matched`, over a sink whose `matched` goes on and whose `take` then returns
++nothing: it goes on, with that sink inside, and writes nothing. -/
++private theorem DrainSink.matched_eq {S : Type} [Searcher.Sink S IO] (se : Searcher)
++    (mat : Searcher.SinkMatch) (take : S → ByteArray × S) (write : ByteArray → IO Unit) (s s' : S)
++    (hm : Searcher.Sink.matched (m := IO) s se mat = pure (.ok (true, s')))
++    (ht : take s' = (ByteArray.empty, s')) :
++    Searcher.Sink.matched (m := IO) (⟨s, take, write⟩ : DrainSink S) se mat =
++      pure (.ok (true, ⟨s', take, write⟩)) := by
++  show (Searcher.Sink.matched (m := IO) s se mat >>= _) = _
++  rw [hm, pure_bind]
++  simp only [ht]
++  rfl
++
++/-- The default `matchedRun` of a sink that takes runs, and of the `DrainSink` over it whose `take`
++returns nothing: both go on to the same end, the second with the first's sink inside. -/
++private theorem DrainSink.matchedRunLines_eq {S : Type} [Searcher.Sink S IO] (se : Searcher)
++    (P : S → Prop) (h : Searcher.Sink.TakesRuns S IO se P) (take : S → ByteArray × S)
++    (write : ByteArray → IO Unit) (htake : ∀ s, P s → take s = (ByteArray.empty, s))
++    (mat : Searcher.SinkMatch) :
++    ∀ (fuel pos : Nat) (ln : Option Nat) (s : S), P s →
++      ∃ (e : Nat) (s'' : S), P s'' ∧
++        Searcher.Sink.matchedRunLines (Searcher.Sink.matched (S := S) (m := IO)) se mat fuel pos ln s =
++          pure (.ok (true, e, s'')) ∧
++        Searcher.Sink.matchedRunLines (Searcher.Sink.matched (S := DrainSink S) (m := IO)) se mat fuel
++          pos ln ⟨s, take, write⟩ = pure (.ok (true, e, ⟨s'', take, write⟩)) := by
++  intro fuel
++  induction fuel with
++  | zero => intro pos ln s hP; exact ⟨pos, s, hP, rfl, rfl⟩
++  | succ fuel ih =>
++    intro pos ln s hP
++    by_cases hpe : pos < mat.bytesRangeInBuffer.end
++    · obtain ⟨lineEnd, hle⟩ : ∃ l,
++          (match Memchr.memchr mat.lineTerm.asByte mat.buffer pos mat.bytesRangeInBuffer.end with
++            | some i => i + 1
++            | none => mat.bytesRangeInBuffer.end) = l := ⟨_, rfl⟩
++      obtain ⟨s', hm, hP'⟩ := h.matched s { mat with
++        absoluteByteOffset := mat.absoluteByteOffset + (pos - mat.bytesRangeInBuffer.start),
++        lineNumber := ln, bytesRangeInBuffer := ⟨pos, lineEnd⟩ } hP
++      rw [Searcher.Sink.matchedRunLines_succ _ se mat fuel pos lineEnd ln s s' hpe hle hm,
++        Searcher.Sink.matchedRunLines_succ (Searcher.Sink.matched (S := DrainSink S) (m := IO)) se mat
++          fuel pos lineEnd ln ⟨s, take, write⟩ ⟨s', take, write⟩ hpe hle
++          (DrainSink.matched_eq se _ take write s s' hm (htake s' hP'))]
++      exact ih lineEnd _ s' hP'
++    · refine ⟨pos, s, hP, ?_, ?_⟩ <;>
++        rw [Searcher.Sink.matchedRunLines, ite_eq_left (by omega)] <;> rfl
++
++/-- `DrainSink` over a sink that takes runs, while the sink's `take` returns nothing (the printer
++has written nothing), takes runs: no event writes, and a run, one `take` and one `write`, is the
++`matched` calls, one a line. -/
++theorem DrainSink.takesRuns {S : Type} [Searcher.Sink S IO] (se : Searcher) (P : S → Prop)
++    (h : Searcher.Sink.TakesRuns S IO se P) (take : S → ByteArray × S) (write : ByteArray → IO Unit)
++    (htake : ∀ s, P s → take s = (ByteArray.empty, s)) :
++    Searcher.Sink.TakesRuns (DrainSink S) IO se (fun d => P d.inner ∧ d.take = take ∧ d.write = write) := by
++  refine ⟨?_, ?_⟩
++  · intro d mat hd
++    obtain ⟨inner, take', write'⟩ := d
++    change P inner ∧ take' = take ∧ write' = write at hd
++    obtain ⟨hP, rfl, rfl⟩ := hd
++    obtain ⟨s', hm, hP'⟩ := h.matched inner mat hP
++    exact ⟨⟨s', _, _⟩, DrainSink.matched_eq se mat _ _ inner s' hm (htake s' hP'), hP', rfl, rfl⟩
++  · intro d mat hd h1 h2 hsz
++    obtain ⟨inner, take', write'⟩ := d
++    change P inner ∧ take' = take ∧ write' = write at hd
++    obtain ⟨hP, rfl, rfl⟩ := hd
++    obtain ⟨e, s'', hP'', r1, r2⟩ := DrainSink.matchedRunLines_eq se P h _ _ htake mat
++      (mat.bytesRangeInBuffer.len + 1) mat.bytesRangeInBuffer.start mat.lineNumber inner hP
++    rw [r2]
++    show (Searcher.Sink.matchedRun (m := IO) inner se mat >>= _) = _
++    rw [h.matchedRun inner mat hP h1 h2 hsz, r1, pure_bind]
++    simp only [htake s'' hP'']
++    rfl
++
++/-- info: 'Leangrep.Core.SearchWorker.DrainSink.takesRuns' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms DrainSink.takesRuns
++
++/-- The summary sink's `take` of `SearchWorker.searchWith` returns nothing, and the sink as it was, while the printer's output is empty. -/
++theorem summaryTake_empty {M Cache : Type} (s : Printer.SummarySink M Cache)
++    (h : s.summary.wtr.wtr.bytes = ByteArray.empty) :
++    (let (bytes, summary) := s.summary.takeOutput
++     (bytes, { s with summary })) = (ByteArray.empty, s) := by
++  obtain ⟨matcher, cache, ⟨config, ⟨⟨bytes, ansi⟩, count, prior⟩⟩, path, mc, bbo, st, stats⟩ := s
++  subst h
++  rfl
++
++/-- info: 'Leangrep.Core.SearchWorker.summaryTake_empty' does not depend on any axioms -/
++#guard_msgs in
++#print axioms summaryTake_empty
++
+ end Leangrep.Core.SearchWorker
+diff --git a/LeangrepProofs/Printer/Summary.lean b/LeangrepProofs/Printer/Summary.lean
+new file mode 100644
+index 0000000..ceff17d
+--- /dev/null
++++ b/LeangrepProofs/Printer/Summary.lean
+@@ -0,0 +1,262 @@
++import Leangrep.Printer.Summary
++import LeangrepProofs.Searcher.Sink
++import LeangrepProofs.Searcher.Lines
++import LeangrepProofs.Memchr
++
++/-!
++# Proofs about `Leangrep/Printer/Summary.lean` (PLAN.md Phase 21, step 2, P21.6)
++
++The summary sink keeps the laws of a sink that takes runs (`Sink.TakesRuns`,
++`LeangrepProofs/Searcher/Sink.lean`), for a matcher that cannot fail, while `Sink.mayQuit` answers
++`false`: `matched` then only goes on, and `matchedRun`, which adds a run's lines at once when the
++sink only counts lines, is the `matched` calls, one a line.
++
++Main theorem: `SummarySink.takesRuns`. `Sink.matchedRunLines_succ`, one round of the default
++`matchedRun` when `matched` goes on, is also used by `LeangrepProofs/Core/Search.lean`.
++-/
++namespace Leangrep.Searcher
++
++/-- One round of `Sink.matchedRunLines`, when `matched` only goes on. -/
++theorem Sink.matchedRunLines_succ {S : Type} {m : Type → Type} [Monad m] [LawfulMonad m]
++    (matched : S → Searcher → SinkMatch → m (Except SinkError (Bool × S))) (se : Searcher)
++    (mat : SinkMatch) (fuel pos lineEnd : Nat) (ln : Option Nat) (s s' : S)
++    (hpos : pos < mat.bytesRangeInBuffer.end)
++    (hle : (match Memchr.memchr mat.lineTerm.asByte mat.buffer pos mat.bytesRangeInBuffer.end with
++      | some i => i + 1
++      | none => mat.bytesRangeInBuffer.end) = lineEnd)
++    (hm : matched s se { mat with
++      absoluteByteOffset := mat.absoluteByteOffset + (pos - mat.bytesRangeInBuffer.start),
++      lineNumber := ln, bytesRangeInBuffer := ⟨pos, lineEnd⟩ } = pure (.ok (true, s'))) :
++    Sink.matchedRunLines matched se mat (fuel + 1) pos ln s =
++      Sink.matchedRunLines matched se mat fuel lineEnd (ln.map (· + 1)) s' := by
++  rw [Sink.matchedRunLines, ite_eq_right (by omega)]
++  cases hmem : Memchr.memchr mat.lineTerm.asByte mat.buffer pos mat.bytesRangeInBuffer.end <;>
++    (simp only [hmem] at hle; subst hle; simp only [hm, pure_bind])
++
++/-- info: 'Leangrep.Searcher.Sink.matchedRunLines_succ' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms Sink.matchedRunLines_succ
++
++end Leangrep.Searcher
++
++namespace Leangrep.Printer
++
++open Leangrep.Searcher
++
++/-- A result whose error type has no value is `.ok ()`. -/
++private theorem except_eq_ok {E : Type} (hne : E → False) (x : Except E Unit) : x = .ok () := by
++  cases x with
++  | error e => exact (hne e).elim
++  | ok u => rfl
++
++/-- `findIterAtInContext` of a matcher that cannot fail reports no error. -/
++private theorem findIterAtInContext_snd {M Caps MErr Cache : Type} [Matcher M Caps MErr Cache]
++    [ToString MErr] (hne : MErr → False) (se : Searcher) (matcher : M) (cache : Cache)
++    (bytes : ByteArray) (range : Matcher.Match) (f : Matcher.Match → StateM Nat Bool) (n : Nat) :
++    (((findIterAtInContext (m := StateM Nat) se matcher cache bytes range f).run n).run).1.2 =
++      .ok () := by
++  unfold findIterAtInContext
++  simp only [bind, StateT.bind, StateT.run, Id.run, pure, StateT.pure]
++  split
++  rename_i a k _
++  rw [except_eq_ok hne a.snd]
++  rfl
++
++section
++variable {M Caps MErr Cache : Type} [Matcher M Caps MErr Cache] [ToString MErr]
++
++/-- `matched` of a sink that only counts lines and does not quit: one more line. -/
++private theorem SummarySink.matched_count (s : SummarySink M Cache) (se : Searcher) (mat : SinkMatch)
++    (hc : (s.stats.isNone && !s.multiLine se && !s.summary.config.kind.quitEarly) = true) :
++    s.matched se mat = .ok (true, { s with matchCount := s.matchCount + 1 }) := by
++  obtain ⟨matcher, cache, summary, path, matchCount, bbo, startTime, stats⟩ := s
++  cases stats with
++  | some st => simp at hc
++  | none =>
++    simp only [Option.isNone_none, Bool.true_and, Bool.and_eq_true, Bool.not_eq_true'] at hc
++    unfold SummarySink.matched
++    simp only [hc.1]
++    show Except.ok (!summary.config.kind.quitEarly, _) = _
++    rw [hc.2]
++    rfl
++
++/-- `matched` of a matcher that cannot fail, on a sink that may not quit: it goes on, and keeps
++the printer and whether there are statistics. -/
++private theorem SummarySink.matched_ok (hne : MErr → False) (s : SummarySink M Cache) (se : Searcher)
++    (mat : SinkMatch) (hP : (s.stats.isNone && s.summary.config.kind.quitEarly) = false) :
++    ∃ s', s.matched se mat = .ok (true, s') ∧ s'.stats.isNone = s.stats.isNone ∧
++      s'.summary = s.summary := by
++  obtain ⟨matcher, cache, summary, path, matchCount, bbo, startTime, stats⟩ := s
++  cases stats with
++  | none =>
++    have hq : summary.config.kind.quitEarly = false := by simpa using hP
++    cases hm : (SummarySink.multiLine
++      (⟨matcher, cache, summary, path, matchCount, bbo, startTime, none⟩ : SummarySink M Cache) se) with
++    | false => exact ⟨_, SummarySink.matched_count _ se mat (by simp [hm, hq]), rfl, rfl⟩
++    | true =>
++      unfold SummarySink.matched
++      simp only [hm]
++      rw [findIterAtInContext_snd hne]
++      refine Exists.intro ?w ⟨?h, ?_, ?_⟩
++      case h =>
++        refine Eq.trans (b := Except.ok (!summary.config.kind.quitEarly, _)) rfl ?_
++        rw [hq]
++        rfl
++      · rfl
++      · rfl
++  | some st =>
++    unfold SummarySink.matched
++    simp only [Option.isNone_some, Bool.false_and]
++    rw [findIterAtInContext_snd hne]
++    exact ⟨_, rfl, rfl, rfl⟩
++
++/-- A list count over `range (m + 1)` peels its first index. -/
++private theorem length_filter_range_succ (p : Nat → Bool) (m : Nat) :
++    ((List.range (m + 1)).filter p).length =
++      (if p 0 then 1 else 0) + ((List.range m).filter fun d => p (d + 1)).length := by
++  rw [List.range_succ_eq_map, List.filter_cons]
++  by_cases h : p 0 = true
++  · simp [h, List.filter_map, Function.comp_def]; omega
++  · simp [h, List.filter_map, Function.comp_def]
++
++/-- `countRange` peels its first index. -/
++private theorem countRange_succ (bytes : ByteArray) (t : UInt8) (pos stop : Nat)
++    (hsz : bytes.size < USize.size) (h1 : pos < stop) (h2 : stop ≤ bytes.size) :
++    Lines.countRange bytes t pos stop =
++      (if bytes[pos]! == t then 1 else 0) + Lines.countRange bytes t (pos + 1) stop := by
++  rw [countRange_eq bytes t pos stop hsz, countRange_eq bytes t (pos + 1) stop hsz]
++  have e : min stop bytes.size - pos = (min stop bytes.size - (pos + 1)) + 1 := by omega
++  rw [e, length_filter_range_succ]
++  have e2 : (fun d => bytes[pos + (d + 1)]! == t) = fun d => bytes[pos + 1 + d]! == t := by
++    funext d
++    rw [show pos + (d + 1) = pos + 1 + d by omega]
++  rw [e2]
++  rfl
++
++/-- `countRange` of a range without the byte is 0. -/
++private theorem countRange_eq_zero (bytes : ByteArray) (t : UInt8) (pos stop : Nat)
++    (hsz : bytes.size < USize.size) (h : ∀ j, pos ≤ j → j < stop → bytes[j]! ≠ t) :
++    Lines.countRange bytes t pos stop = 0 := by
++  rw [countRange_eq bytes t pos stop hsz, List.length_eq_zero_iff, List.filter_eq_nil_iff]
++  intro d hd
++  rw [List.mem_range] at hd
++  simpa using h (pos + d) (by omega) (by omega)
++
++/-- `countRange` of a range whose first occurrence of the byte is at `i`: one more than after it. -/
++private theorem countRange_first (bytes : ByteArray) (t : UInt8) (i stop : Nat)
++    (hsz : bytes.size < USize.size) (h2 : i < stop) (h3 : stop ≤ bytes.size) (hi : bytes[i]! = t) :
++    ∀ (n pos : Nat), i - pos = n → pos ≤ i → (∀ j, pos ≤ j → j < i → bytes[j]! ≠ t) →
++      Lines.countRange bytes t pos stop = 1 + Lines.countRange bytes t (i + 1) stop := by
++  intro n
++  induction n with
++  | zero =>
++    intro pos hn h1 _
++    have : pos = i := by omega
++    subst this
++    rw [countRange_succ bytes t pos stop hsz h2 h3]
++    simp [hi]
++  | succ n ih =>
++    intro pos hn h1 hb
++    rw [countRange_succ bytes t pos stop hsz (by omega) h3,
++      ih (pos + 1) (by omega) (by omega) (fun j hj1 hj2 => hb j (by omega) hj2)]
++    have := hb pos (Nat.le_refl _) (by omega)
++    simp [this]
++
++/-- `Sink.matchedRunLines` on a sink that only counts lines and does not quit: the lines of the
++range are added, its terminators counted and a last line without one. -/
++private theorem SummarySink.matchedRunLines_count {m : Type → Type} [inst : Monad m] [LawfulMonad m]
++    [MonadClock m] (se : Searcher) (mat : SinkMatch)
++    (hend : mat.bytesRangeInBuffer.end ≤ mat.buffer.size) (hsz : mat.buffer.size < USize.size) :
++    ∀ (fuel pos : Nat) (ln : Option Nat) (s : SummarySink M Cache),
++      pos ≤ mat.bytesRangeInBuffer.end → mat.bytesRangeInBuffer.end - pos + 1 ≤ fuel →
++      (s.stats.isNone && !s.multiLine se && !s.summary.config.kind.quitEarly) = true →
++      Sink.matchedRunLines (@Sink.matched (SummarySink M Cache) m inst _) se mat fuel pos ln s =
++        pure (.ok (true, mat.bytesRangeInBuffer.end, { s with matchCount := s.matchCount +
++          (Lines.countRange mat.buffer mat.lineTerm.asByte pos mat.bytesRangeInBuffer.end +
++            (if mat.bytesRangeInBuffer.end > pos &&
++                mat.buffer[mat.bytesRangeInBuffer.end - 1]! != mat.lineTerm.asByte then 1 else 0)) })) := by
++  intro fuel
++  induction fuel with
++  | zero => intro pos ln s h1 h2; omega
++  | succ fuel ih =>
++    intro pos ln s h1 h2 hc
++    by_cases hpe : pos < mat.bytesRangeInBuffer.end
++    · have hm : ∀ line : SinkMatch, @Sink.matched (SummarySink M Cache) m inst _ s se line =
++          pure (.ok (true, { s with matchCount := s.matchCount + 1 })) := by
++        intro line
++        show pure (s.matched se line) = _
++        rw [SummarySink.matched_count s se line hc]
++      cases hmem : Memchr.memchr mat.lineTerm.asByte mat.buffer pos mat.bytesRangeInBuffer.end with
++      | none =>
++        rw [Sink.matchedRunLines_succ Sink.matched se mat fuel pos mat.bytesRangeInBuffer.end ln s _ hpe
++          (by rw [hmem]) (hm _), ih _ _ { s with matchCount := s.matchCount + 1 } (Nat.le_refl _) (by omega) hc]
++        rw [Memchr.memchr_eq_none_iff _ _ _ _ hsz, Nat.min_eq_left hend] at hmem
++        refine congrArg (fun n => (pure (.ok (true, mat.bytesRangeInBuffer.end,
++          { s with matchCount := n })) : m (Except SinkError (Bool × Nat × SummarySink M Cache)))) ?_
++        have hlast := hmem (mat.bytesRangeInBuffer.end - 1) (by omega) (by omega)
++        have e1 := countRange_eq_zero mat.buffer mat.lineTerm.asByte mat.bytesRangeInBuffer.end
++          mat.bytesRangeInBuffer.end hsz (fun j h1 h2 => by omega)
++        have e2 := countRange_eq_zero mat.buffer mat.lineTerm.asByte pos mat.bytesRangeInBuffer.end
++          hsz hmem
++        simp [e1, e2, hpe, hlast]
++      | some i =>
++        rw [Sink.matchedRunLines_succ Sink.matched se mat fuel pos (i + 1) ln s _ hpe
++          (by rw [hmem]) (hm _)]
++        rw [Memchr.memchr_eq_some_iff _ _ _ _ _ hsz, Nat.min_eq_left hend] at hmem
++        obtain ⟨hi1, hi2, hi3, hi4⟩ := hmem
++        rw [ih _ _ { s with matchCount := s.matchCount + 1 } (by omega) (by omega) hc]
++        refine congrArg (fun n => (pure (.ok (true, mat.bytesRangeInBuffer.end,
++          { s with matchCount := n })) : m (Except SinkError (Bool × Nat × SummarySink M Cache)))) ?_
++        have hi3' : mat.buffer[i]! = mat.lineTerm.asByte := by simpa using hi3
++        have e1 := countRange_first mat.buffer mat.lineTerm.asByte i mat.bytesRangeInBuffer.end hsz
++          hi2 hend hi3' (i - pos) pos rfl hi1 (fun j a b => by simpa using hi4 j a b)
++        have e2 : (decide (mat.bytesRangeInBuffer.end > i + 1) &&
++              mat.buffer[mat.bytesRangeInBuffer.end - 1]! != mat.lineTerm.asByte) =
++            (decide (mat.bytesRangeInBuffer.end > pos) &&
++              mat.buffer[mat.bytesRangeInBuffer.end - 1]! != mat.lineTerm.asByte) := by
++          by_cases h : mat.bytesRangeInBuffer.end = i + 1
++          · simp [h, hi3']
++          · have a : mat.bytesRangeInBuffer.end > i + 1 := by omega
++            simp [a, hpe]
++        show s.matchCount + 1 + _ = _
++        rw [e1, e2]
++        omega
++    · have hp : pos = mat.bytesRangeInBuffer.end := by omega
++      subst hp
++      rw [Sink.matchedRunLines, ite_eq_left (Nat.le_refl _),
++        countRange_eq_zero _ _ _ _ hsz (fun j h1 h2 => by omega)]
++      simp only [gt_iff_lt, Nat.lt_irrefl, decide_false, Bool.false_and]
++      rfl
++
++end
++
++/-- The summary sink of a matcher that cannot fail takes runs while it may not quit (`Sink.mayQuit`
++answers `false`): `matched` goes on and keeps the printer `sm`, and `matchedRun`, one addition for
++a sink that only counts lines, is the `matched` calls, one a line. -/
++theorem SummarySink.takesRuns {M Caps MErr Cache : Type} [Matcher M Caps MErr Cache] [ToString MErr]
++    {m : Type → Type} [Monad m] [LawfulMonad m] [MonadClock m] (hne : MErr → False) (se : Searcher) (sm : Summary) :
++    Sink.TakesRuns (SummarySink M Cache) m se
++      (fun s => (s.stats.isNone && s.summary.config.kind.quitEarly) = false ∧ s.summary = sm) := by
++  refine ⟨?_, ?_⟩
++  · intro s mat hP
++    obtain ⟨s', e1, e2, e3⟩ := SummarySink.matched_ok hne s se mat hP.1
++    refine ⟨s', ?_, ?_⟩
++    · show pure (s.matched se mat) = _
++      rw [e1]
++    · rw [e2, e3]
++      exact hP
++  · intro s mat _ hstart hend hsz
++    by_cases hc : (s.stats.isNone && !s.multiLine se && !s.summary.config.kind.quitEarly) = true
++    · rw [SummarySink.matchedRunLines_count se mat hend hsz _ _ _ s hstart
++        (by show _ ≤ mat.bytesRangeInBuffer.end - mat.bytesRangeInBuffer.start + 1; omega) hc]
++      show (if _ then _ else _) = _
++      rw [ite_eq_left hc]
++    · show (if _ then _ else _) = _
++      rw [ite_eq_right hc]
++      rfl
++
++/-- info: 'Leangrep.Printer.SummarySink.takesRuns' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms SummarySink.takesRuns
++
++end Leangrep.Printer
+diff --git a/LeangrepProofs/Searcher/Sink.lean b/LeangrepProofs/Searcher/Sink.lean
+new file mode 100644
+index 0000000..6a5e336
+--- /dev/null
++++ b/LeangrepProofs/Searcher/Sink.lean
+@@ -0,0 +1,54 @@
++import Leangrep.Searcher.Sink
++
++/-!
++The laws of a sink that takes runs (PLAN.md Phase 21, step 2, P21.6; A-65, A-67): what the searcher's
++batched round (`Leangrep/Searcher/Core.lean`, P21.7) needs of a sink whose `Sink.mayQuit` answers
++`false`. `LeangrepProofs/Printer/Summary.lean` and `LeangrepProofs/Core/Search.lean` prove them for
++the summary sink and for `DrainSink` over a sink that keeps them.
++
++`IO`, the monad the search runs in, has no `LawfulMonad` instance in this toolchain's core, so this
++module proves one (`instLawfulMonadEST`, `instLawfulMonadEIO`: `EST` is a function of the state, and
++its three laws hold by cases on the result); the laws of `DrainSink`, whose monad is `IO`, and the
++round's theorem for `IO` use it.
++-/
++
++/-- `EST ε σ`, which `EIO` and `IO` are made of, is a lawful monad: `bind` runs the first action
++and looks at its result, so each law holds by cases on that result. -/
++instance Leangrep.Proofs.instLawfulMonadEST {ε σ : Type} : LawfulMonad (EST ε σ) :=
++  LawfulMonad.mk' (EST ε σ)
++    (id_map := by
++      intro α x
++      funext s
++      show EST.bind x (EST.pure ∘ id) s = x s
++      unfold EST.bind
++      cases x s <;> rfl)
++    (pure_bind := by intros; rfl)
++    (bind_assoc := by
++      intro α β γ x f g
++      funext s
++      show EST.bind (EST.bind x f) g s = EST.bind x (fun a => EST.bind (f a) g) s
++      unfold EST.bind
++      cases x s <;> rfl)
++
++/-- `EIO ε` is `EST ε IO.RealWorld`, so `IO`, which is `EIO IO.Error`, is a lawful monad. -/
++instance Leangrep.Proofs.instLawfulMonadEIO {ε : Type} : LawfulMonad (EIO ε) :=
++  inferInstanceAs (LawfulMonad (EST ε IO.RealWorld))
++
++namespace Leangrep.Searcher
++
++/-- A sink that takes runs, for the searcher `se`, as an invariant `P` of the sink's value: while `P`
++holds, `matched` only goes on (it answers `true`, raises nothing and does nothing in the monad) and
++leaves `P`; and `matchedRun` on a range inside the buffer is its default body, the `matched` calls,
++one a line. -/
++structure Sink.TakesRuns (S : Type) (m : Type → Type) [Monad m] [Sink S m] (se : Searcher) (P : S → Prop) :
++    Prop where
++  matched : ∀ (s : S) (mat : SinkMatch), P s →
++    ∃ s', (Sink.matched s se mat : m (Except SinkError (Bool × S))) = pure (.ok (true, s')) ∧ P s'
++  matchedRun : ∀ (s : S) (mat : SinkMatch), P s →
++    mat.bytesRangeInBuffer.start ≤ mat.bytesRangeInBuffer.end → mat.bytesRangeInBuffer.end ≤ mat.buffer.size →
++    mat.buffer.size < USize.size →
++    (Sink.matchedRun s se mat : m (Except SinkError (Bool × Nat × S))) =
++      Sink.matchedRunLines Sink.matched se mat (mat.bytesRangeInBuffer.len + 1) mat.bytesRangeInBuffer.start
++        mat.lineNumber s
++
++end Leangrep.Searcher
+diff --git a/Tests/Main.lean b/Tests/Main.lean
+index 31216e1..b5a9e9d 100644
+--- a/Tests/Main.lean
++++ b/Tests/Main.lean
+@@ -1,6 +1,7 @@
+ import Tests.Harness
+ import Tests.HybridFwdRO
+ import Tests.ScanLines
++import Tests.SinkRuns
+ import Tests.Bstr
+ import Tests.BstrGrapheme
+ import Tests.SyntaxTypes
+@@ -124,7 +125,8 @@ def suites : List (String × Tests.TestM Unit) := [
+   ("os", Tests.Os.run),
+   ("aho-corasick", Tests.AhoCorasick.run),
+   ("hybrid-fwd-ro", Tests.HybridFwdRO.run),
+-  ("scan-lines", Tests.ScanLines.run)
++  ("scan-lines", Tests.ScanLines.run),
++  ("sink-runs", Tests.SinkRuns.run)
+ ]
+ 
+ /-- A panic in pure code only prints `PANIC` and returns a default value, so a test that
+diff --git a/Tests/SinkRuns.lean b/Tests/SinkRuns.lean
+new file mode 100644
+index 0000000..88933e5
+--- /dev/null
++++ b/Tests/SinkRuns.lean
+@@ -0,0 +1,125 @@
++import Leangrep.GrepRegex
++import Leangrep.Printer
++import Leangrep.Core.Search
++import Tests.Harness
++import Tests.ScanLines
++
++/-!
++PLAN.md P21.6: `Sink.matchedRun` against its default body, the `matched` calls one a line
++(`Sink.matchedRunLines`): for the summary sink of every kind, with and without statistics, on a
++single-line and a multi-line searcher, on every range of four small buffers, the answer and the sink
++compared (`LeangrepProofs/Printer/Summary.lean` proves them equal); and for `DrainSink` over it, the
++writes compared too (`LeangrepProofs/Core/Search.lean`). A sink whose `mayQuit` answers `false` must
++answer `true` on every line. Floors keep the suite from passing vacuously.
++-/
++namespace Tests.SinkRuns
++open Tests Leangrep Leangrep.Printer Leangrep.Searcher
++open Leangrep.GrepRegex (RegexMatcher RegexMatcherBuilder RegexCache)
++open Leangrep.Core.SearchWorker (DrainSink)
++
++abbrev S := SummarySink RegexMatcher RegexCache
++
++def sinkEq (a b : S) : Bool :=
++  a.matchCount == b.matchCount && a.stats == b.stats && a.binaryByteOffset == b.binaryByteOffset &&
++  a.startTime == b.startTime && a.path.isSome == b.path.isSome &&
++  a.summary.wtr.wtr.bytes == b.summary.wtr.wtr.bytes && a.summary.wtr.count == b.summary.wtr.count &&
++  a.summary.wtr.priorCount == b.summary.wtr.priorCount &&
++  (match a.cache, b.cache with
++    | none, none => true
++    | some x, some y => Tests.ScanLines.rcEq x y
++    | _, _ => false)
++
++def resEq (a b : Except SinkError (Bool × Nat × S)) : Bool :=
++  match a, b with
++  | .ok (x, i, s), .ok (y, j, t) => x == y && i == j && sinkEq s t
++  | .error x, .error y => x == y
++  | _, _ => false
++
++structure Tally where
++  cases : Nat := 0
++  /-- Runs the sink took as one addition. -/
++  added : Nat := 0
++  /-- Runs it took line by line. -/
++  byLine : Nat := 0
++  /-- Runs stopped by a `false`. -/
++  stopped : Nat := 0
++  lines : Nat := 0
++  drained : Nat := 0
++  bad : Nat := 0
++  firstBad : Array String := #[]
++
++def kinds : List (String × SummaryKind) :=
++  [("count", .count), ("countMatches", .countMatches), ("pathWithMatch", .pathWithMatch),
++   ("pathWithoutMatch", .pathWithoutMatch), ("quietWithMatch", .quietWithMatch),
++   ("quietWithoutMatch", .quietWithoutMatch)]
++
++def run : TestM Unit := do
++  let bufs : List ByteArray :=
++    ["foo\nbar foo\n\nfoo foo foo\nlast foo".toUTF8, "foo\r\nx\r\n\r\nfoo foo\r\n".toUTF8, "\n\n\n".toUTF8, "foo".toUTF8]
++  -- A line matcher (the searcher is single-line whatever it is told) and one with no terminator.
++  let lineM ← match ({ config := { lineTerminator := some (.byte 10) } } : RegexMatcherBuilder).build "foo|^$" with
++    | .ok m => pure m
++    | .error e => fail "sink-runs" s!"{e}"; return
++  let anyM ← match RegexMatcherBuilder.new.build "foo" with
++    | .ok m => pure m
++    | .error e => fail "sink-runs" s!"{e}"; return
++  let mut tl : Tally := {}
++  for (kname, kind) in kinds do
++    for stats in [false, true] do
++      for (mname, m, multi) in [("line", lineM, false), ("multi", anyM, true)] do
++        for lt in [Matcher.LineTerminator.byte 10, .crlf] do
++          let se : Searcher := ({ multiLine := multi, lineTerm := lt } : Searcher.Config).build
++          let s0 : S := { (({ kind, stats } : SummaryConfig).build {}).sinkWithPath m (Matcher.newCache m) "p" with
++            matchCount := if stats then 3 else 0 }
++          let quits := Sink.mayQuit (m := Id) s0 se
++          for buf in bufs do
++            for a in [0:buf.size + 1] do
++              for e in [a:buf.size + 1] do
++                for ln in [none, some 5] do
++                  let mat : SinkMatch := { lineTerm := lt, absoluteByteOffset := 100 + a, lineNumber := ln,
++                                           buffer := buf, bytesRangeInBuffer := ⟨a, e⟩ }
++                  let x : Except SinkError (Bool × Nat × S) := Sink.matchedRun (m := Id) s0 se mat
++                  let y : Except SinkError (Bool × Nat × S) :=
++                    Sink.matchedRunLines (Sink.matched (m := Id)) se mat (e - a + 1) a ln s0
++                  let one := s0.stats.isNone && !s0.multiLine se && !kind.quitEarly
++                  tl := { tl with cases := tl.cases + 1, added := tl.added + (if one then 1 else 0),
++                                  byLine := tl.byLine + (if one then 0 else 1) }
++                  match y with
++                  | .ok (more, _, t) =>
++                    tl := { tl with lines := tl.lines + (t.matchCount - s0.matchCount),
++                                    stopped := tl.stopped + (if more then 0 else 1) }
++                    -- A sink that takes runs never answers `false`.
++                    if !quits && !more then
++                      tl := { tl with bad := tl.bad + 1, firstBad := tl.firstBad.push s!"{kname} stats={stats}: mayQuit false, answered false" }
++                  | .error _ => pure ()
++                  if !resEq x y then
++                    tl := { tl with bad := tl.bad + 1, firstBad :=
++                      if tl.firstBad.size < 10 then tl.firstBad.push s!"{kname} stats={stats} {mname} a={a} e={e}" else tl.firstBad }
++                  -- The drained sink, with nothing to drain: the same answer, the same sink, the same writes.
++                  if ln.isNone && (a + e) % 3 == 0 then
++                    let take := fun (sink : S) =>
++                      let (bytes, summary) := sink.summary.takeOutput
++                      (bytes, { sink with summary })
++                    let w1 ← IO.mkRef (#[] : Array ByteArray)
++                    let w2 ← IO.mkRef (#[] : Array ByteArray)
++                    let run1 : IO (Except SinkError (Bool × Nat × DrainSink S)) :=
++                      Sink.matchedRun (DrainSink.mk s0 take fun b => w1.modify (·.push b)) se mat
++                    let run2 : IO (Except SinkError (Bool × Nat × DrainSink S)) :=
++                      Sink.matchedRunLines Sink.matched se mat (e - a + 1) a ln
++                        (DrainSink.mk s0 take fun b => w2.modify (·.push b))
++                    let d1 ← run1
++                    let d2 ← run2
++                    let same := match d1, d2 with
++                      | .ok (p, i, u), .ok (q, j, v) => p == q && i == j && sinkEq u.inner v.inner
++                      | .error p, .error q => p == q
++                      | _, _ => false
++                    tl := { tl with drained := tl.drained + 1 }
++                    if !same || (← w1.get) != (← w2.get) then
++                      tl := { tl with bad := tl.bad + 1, firstBad :=
++                        if tl.firstBad.size < 10 then tl.firstBad.push s!"drain {kname} stats={stats} {mname} a={a} e={e}" else tl.firstBad }
++  IO.println s!"sink-runs: cases {tl.cases}, one addition {tl.added}, line by line {tl.byLine}, stopped {tl.stopped}, lines {tl.lines}, drained {tl.drained}, differ {tl.bad}"
++  for x in tl.firstBad do IO.println s!"  {x}"
++  check "sink-runs differ" (tl.bad == 0)
++  check "sink-runs floor" (tl.added ≥ 1 && tl.byLine ≥ 1 && tl.stopped ≥ 1 && tl.lines ≥ 1 && tl.drained ≥ 1)
++
++end Tests.SinkRuns
+```
+
+### P21.7 The round (no marker: its port text, its statement and its suite are settled and run; its proof is not finished; text by step 2's next planning session)
+
+`matchByLineFast` runs a batched round where `roundKind` names one, and the loop it has today (renamed
+`matchByLineFastLoop`, its body untouched) everywhere else. Session 460 settled everything but the proof:
+
+- **The port text** (`Leangrep/Searcher/Core.lean`; saved as `P21.7-port.patch` in session 460's evidence directory,
+  with the suite and the `hybrid-fwd-ro` change; it applies to the tree P21.6 leaves, and on that tree the four
+  commands pass: `lake build` 357 jobs; `lake test` 80 summary lines, 733,096 passed, 0 failed, 25,968 skipped;
+  `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`; binary `061a16ad24bb6960`):
+  - `roundKind c buf : Option Bool`: `some invert` when the search has no context, no `--max-count`, no `--passthru`,
+    no stop on a line that does not match, no binary detection by the core and no line numbers, begins at the start
+    of a line, has a line terminator that is not NUL (finding 11), and the sink's `mayQuit` answers `false`
+    (finding 10).
+  - `round` (and `roundInvert` with `firstLine` for `--invert-match`): a recursion whose state is its arguments. One
+    `Matcher.scanCandidateLines` call from the position gathers a run of matching lines that follow one another
+    (`RunScan`, `runStep`; the lines found by `lineStartFrom` and `lineEndAt`, `memrchr` and `memchr`, not
+    `Lines.locate`); the run goes to the sink as one `Sink.matchedRun`; what ended the scan is then acted on (a line
+    that does not follow the run goes to `Sink.matched`; a candidate line is confirmed by `Matcher.isMatch`). Two
+    fuels, laid out as the two loops': the rounds `matchByLineFastLoop` has left and the searches `findByLineFast` has
+    left, with `RunScan.left` bounding a run by the rounds left, so the recursion is the loop even where the loop's
+    fuel runs out (the suite reaches it: `out of rounds 3`).
+  - The hook (finding 8): `matchByLineFast` reads `roundKind` by `modifyGet` and calls the round through an
+    `@[inline]` `runRound`, which takes the core apart with no `get` before; `matchByLine` reads `isLineByLineFast` by
+    `modifyGet`.
+- **The statement**, compiled against the port text (`scratch/Stmt.lean` there, with the two compositions: for
+  `RegexMatcher` and the summary sink in any lawful monad with a clock, and for the worker's `DrainSink` over it in
+  `IO`, both by P21.5's and P21.6's theorems):
+
+  ```lean
+  theorem Core.matchByLineFast_eq {M Caps MErr Cache S : Type} {m : Type → Type} [Monad m] [LawfulMonad m]
+      [Matcher M Caps MErr Cache] [ToString MErr] [Sink S m] (buf : ByteArray) (c : Core M Cache S)
+      (hsz : buf.size < USize.size)
+      (hscan : ∀ (pos : Nat) (cache : Cache) (r : Core.RunScan),
+        Matcher.scanCandidateLines c.matcher buf pos cache r (Core.runStep buf c.searcher.config.lineTerm.asByte) =
+          Matcher.scanLines (Matcher.findCandidateLineWindow c.matcher buf) buf.size
+            (Core.runStep buf c.searcher.config.lineTerm.asByte) (buf.size + 1) pos cache r)
+      (P : S → Prop) (hsink : Sink.TakesRuns S m c.searcher P)
+      (hP : Sink.mayQuit (m := m) c.sink c.searcher = false → P c.sink) :
+      Core.matchByLineFast (m := m) buf c = Core.matchByLineFastLoop buf c
+  ```
+
+  Every core, every start position, every matcher whose `scanCandidateLines` is the default body on the round's
+  step, every sink that keeps P21.6's laws while `P` holds.
+- **Run first** (Phase 13 rule 3), suite `searcher-round` (`Tests/SearcherRound.lean`): `Core.matchByLineFast` against
+  `Core.matchByLineFastLoop`, the result and every field of the core, with a matcher that answers from a table (a line
+  before the search's start, the middle of a line, the buffer's end, candidates confirmed and rejected, errors; its
+  cache is the log of its calls) and a sink that keeps the laws and nothing more, on every buffer of at most six bytes
+  over a letter and the terminator and 150 longer ones, every start position, with and without `--invert-match`, NUL
+  as the terminator on one seed in three: `searcher-round: cases 143496, rounds 24972, invert rounds 24972, loop only
+  93552, errors 2185, events 88399, joined 43383, out of rounds 3, differ 0`. The check has teeth: without finding
+  11's repair it fails.
+- **The proof** is begun and not finished (`roundwt/LeangrepProofs/Searcher/Core.lean` in the evidence directory; a
+  subagent of session 460). Its route: a recursion that takes one line at a time (`findByLineFast` as `findRec`, then
+  the loop's round); the loop equals it by unrolling the two `for`s; `round` equals it by induction on the fuels, a
+  run of k lines being k rounds of it (`hscan` and `Matcher.scanLines`' recursion for the matcher's side,
+  `Sink.matchedRunLines` and `hsink` for the sink's), with the line arithmetic (`lineStartFrom` and `lineEndAt` are
+  `Lines.locate`'s when the position is the start of a line and the terminator is not NUL). The invariants: the
+  rounds left are at most `buf.size + 1`, `P` of the sink, the position is at or beyond the buffer's end or the start
+  of a line.
+
+**Done when** (to be made exact with the patch): the theorem and the two compositions with their axiom guards; the
+suite; the four commands; `one_words_1k` and `ctl_words_100_w` not above 1.01 times the tree before in instructions
+(session 460: 0.955 and 0.990), read with the `P21-instr` script below; not timed.
+
+```bash P21-instr
+#!/usr/bin/env bash
+# .lake/p21/instr.sh BIN... : for each binary, the user-space instructions (perf stat, three runs,
+# the mean) of six count searches of the bench's one.txt, run from the repository root. One line a
+# reading:
+#   SHA16  CASE  COUNT instructions:u
+# The corpus is scripts/bench.sh's (.lake/bench); perf's own output goes to a file.
+set -u
+bench=$(pwd)/.lake/bench
+[ -f "$bench/one.txt" ] && [ -f "$bench/gen/words1k.txt" ] || { echo "no bench corpus: run scripts/bench.sh -n 1 one_literal once" >&2; exit 2; }
+p=$(mktemp); trap 'rm -f "$p"' EXIT
+one() { # bin case args...
+  local bin=$1 name=$2; shift 2
+  (cd "$bench" && perf stat -x, -r 3 -e instructions:u -o "$p" \
+    env -i HOME="$bench/home" PATH=/usr/bin:/bin "$bin" -j1 --no-mmap "$@" one.txt >/dev/null 2>&1 </dev/null)
+  awk -F, -v b="$(sha256sum "$bin" | cut -c1-16)" -v n="$name" \
+    '/instructions/ {printf "%s  %-26s %14d instructions:u\n", b, n, $1}' "$p"
+}
+for bin in "$@"; do
+  bin=$(realpath "$bin")
+  one "$bin" one_every_line -c ''
+  one "$bin" one_count_dense -c e
+  one "$bin" one_count_invert_dense -c -v e
+  one "$bin" one_words_1k -c -F -f "$bench/gen/words1k.txt"
+  one "$bin" ctl_words_100_w -c -w -F -f "$bench/gen/words100.txt"
+  one "$bin" one_only_matching_count -c '(\w+)Error'
+done
+```
+
+### P21.9 (no marker until P21.7 is printed) The step's gate: the round timed against the binary before P21.4
+
+**Depends on:** P21.7 `[x]`. **Files:** PLAN.md, PROGRESS.md; DECISIONS.md and the files of P21.4 to P21.7 only if the
+step is undone (step 7).
+
+**Why.** P21.4 to P21.7 are not timed (rule 1 of step 2). This task times the whole step once and keeps it only with
+no eligible regression and a gain on a target (Phase 18 rules 3 and 4; Phase 21 rule 4, "Time"). Session 460's
+instruction counts (finding 13) say what to expect; they are not the gate.
+
+**Steps.** From the repository root, in this order:
+
+1. The binaries. A is `.lake/p21/P21.4/A`, the binary before P21.4: `sha256sum .lake/p21/P21.4/A` must begin
+   `506c0a592a5bd06c` (PROGRESS.md "Session 459"). B is the tree as it is, which is the tree P21.7 left:
+
+   ```
+   mkdir -p .lake/p21/P21.9 && cp .lake/p21/P21.4/A .lake/p21/P21.9/A
+   lake build && cp .lake/build/bin/leangrep .lake/p21/P21.9/B
+   sha256sum .lake/p21/P21.9/A .lake/p21/P21.9/B
+   ```
+
+   B's hash must be the one P21.7's PROGRESS.md entry gives for `.lake/p21/P21.7/B`. If `.lake/p21/P21.4/A` is missing
+   or its hash is another, use `.lake/p21/P21.5/A` in its place (the tree after P21.4: P21.4 added code nothing calls,
+   and its binary has A's instruction counts on all 57 cases, finding 13) and say so in PROGRESS.md. If that is
+   missing too, stop: leave the task `[ ]` and record it.
+2. The scripts: if `.lake/p21/gate.sh` or `.lake/p21/startup.sh` does not exist, extract both with the three commands
+   under "The two scripts (rule 4)".
+3. `.lake/p21/startup.sh .lake/p21/P21.9/A .lake/p21/P21.9/B /usr/bin/rg > .lake/p21/P21.9/startup.txt` (for the
+   record: the step changes nothing a run does before it searches).
+4. `.lake/p21/gate.sh .lake/p21/P21.9` in the background. Wait for `.lake/p21/P21.9/DONE` or
+   `.lake/p21/P21.9/overcap.log` (wait on the file, not on the process) and run nothing else on the machine meanwhile.
+   This schedule has no "not timed": over the cap, try again later in the session or in the next; the task stays `[ ]`.
+5. Read it as Phase 19's "The gate script" says: every `*.exit` is `0`, every `*.err` is empty, and both
+   `.lake/p21/P21.9/pooled.hist.txt` and `.lake/p21/P21.9/pooled.ctl.txt` have the line `Checks passed`. Then the two
+   readings:
+   - **No eligible regression:** both files say `ELIGIBLE REGRESSIONS: none.`
+   - **A gain on a target:** the line `ELIGIBLE TARGET GAINS` names at least one of `one_every_line`,
+     `one_count_dense`, `one_count_invert_dense` (in `pooled.hist.txt`) or `ctl_short_lines` (in `pooled.ctl.txt`).
+
+   A target named as a regression, or no target named as a gain, fails the gate at once (step 7). If the only
+   regressions named are other cases, Phase 18's "One confirmation schedule" applies: exactly one more schedule of the
+   same two binaries, then the two pooled:
+
+   ```
+   mkdir -p .lake/p21/P21.9b && cp .lake/p21/P21.9/A .lake/p21/P21.9/B .lake/p21/P21.9b/
+   .lake/p21/gate.sh .lake/p21/P21.9b
+   python3 -I scripts/mean-table.py .lake/p21/P21.9/1.A.hist.txt,.lake/p21/P21.9/4.A.hist.txt,.lake/p21/P21.9b/1.A.hist.txt,.lake/p21/P21.9b/4.A.hist.txt .lake/p21/P21.9/2.B.hist.txt,.lake/p21/P21.9/3.B.hist.txt,.lake/p21/P21.9b/2.B.hist.txt,.lake/p21/P21.9b/3.B.hist.txt before after > .lake/p21/P21.9b/pooled2.hist.txt
+   python3 -I scripts/mean-table.py .lake/p21/P21.9/1.A.ctl.txt,.lake/p21/P21.9/4.A.ctl.txt,.lake/p21/P21.9b/1.A.ctl.txt,.lake/p21/P21.9b/4.A.ctl.txt .lake/p21/P21.9/2.B.ctl.txt,.lake/p21/P21.9/3.B.ctl.txt,.lake/p21/P21.9b/2.B.ctl.txt,.lake/p21/P21.9b/3.B.ctl.txt before after > .lake/p21/P21.9b/pooled2.ctl.txt
+   ```
+
+   (the second line in the background, waited for as in step 4, the last two after its `DONE`). A case is then a
+   regression only if `ELIGIBLE REGRESSIONS` names it in `.lake/p21/P21.9b/pooled.<suite>.txt` **and** in
+   `.lake/p21/P21.9b/pooled2.<suite>.txt`; the gain must be named in the first schedule and in `pooled2`. No further
+   schedule is run. "No discretionary discards" applies: a schedule is repeated whole only for a mechanical reason
+   (an exit status that is not 0, a row that is not `ok`, `GATE INVALID`, an interrupted run), never for its look.
+6. **Kept** (both readings hold). Record in PROGRESS.md: both pooled tables (`mean-table.py`'s whole output), the
+   geometric means against rg (after step 1: 2.97 on the 54 cases), `startup.txt`, the batch start loads
+   (`.lake/p21/P21.9/*.start.load`), the two hashes, and a bullet under "Performance notes" with the step's result in two
+   sentences, the two cases of finding 13 that rose in instructions under the floor (`ctl_long_lines`,
+   `one_only_matching_count`) with their times in this table. In PLAN.md: this task `[x]`; in the table of phases,
+   Phase 21's row says step 2 is done and kept, with the geometric mean; in "The steps" table, row 2 says the same.
+   Then the four commands, with P21.7's counts.
+7. **Not kept** (a confirmed eligible regression, or no target gain). Undo the step's patches in reverse order, each
+   with the file its task extracted (extract it again with the task's `awk` line if it is missing):
+
+   ```
+   git apply -R .lake/p21/P21.7.patch
+   git apply -R .lake/p21/P21.6.patch
+   git apply -R .lake/p21/P21.5.patch
+   git apply -R .lake/p21/P21.4.patch
+   lake build
+   ```
+
+   Then the four commands, with the counts of the tree before P21.4 (`lake build` 353 jobs; `lake test` 76 summary
+   lines, 733,081 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0
+   failed`; `lint: ok`), and `sha256sum .lake/build/bin/leangrep` must begin `506c0a592a5bd06c` again. Mark this task
+   `[~]`; P21.4 to P21.7 keep their `[x]`, and "The steps" table says the step was built, timed and undone. Write the
+   tables and the case in PROGRESS.md and a proposal in DECISIONS.md part 3 (A-65's "try": the user decides what
+   follows). One commit: the files the four patches touch, PLAN.md, PROGRESS.md, DECISIONS.md, added by name.
+
+**Done when:** both pooled tables and `startup.txt` are in PROGRESS.md with the two hashes; the step is kept and the
+two tables of PLAN.md say so, or it is undone with its proposal in DECISIONS.md; the four commands pass with the counts
+step 6 or step 7 names.
+
+### P21.8 What is left of a line (a brief, not a task: no marker; after the gate, by a planning session of its own)
+
+What the round still allocates a line, measured by session 460 on the binary of P21.7's port text (finding 14): 5.0
+objects a line in the loop on `ctl_short_lines`: the run record and the step's pair (2, in `coreLines`), `memchr`'s
+`Option` (1), `FwdRO` (1), `Scan` (1). Session 460 prototyped no removal, so nothing here is planned: each is removed
+only where a measurement shows it pays, and its proof follows (rule 3 of step 2). It is not part of P21.9's gate, and
+it is taken up only if P21.9 keeps the step. Its planning session does first: (1) the allocation count again on the
+tree P21.9 kept (`perf` and gdb as PROGRESS.md "Session 460" says); (2) a prototype of each removal alone, in
+instructions on `one_every_line`, `ctl_short_lines` and `one_count_dense`; (3) what each costs in proof: the run record
+and the pair are in P21.5's `coreLines` and P21.7's `runStep`, whose theorems must keep their statements; then the
+text of what pays, or the brief dropped with the numbers.
+
+**What step 2's next planning session does first**, in this order: (1) the proof of `Core.matchByLineFast_eq`, from
+where it stands (`roundwt/LeangrepProofs/Searcher/Core.lean` in session 460's evidence directory), on the tree P21.6
+leaves with `P21.7-port.patch` applied. If the statement turns out false once more, the port is repaired where the
+loop's behaviour allows and the statement is not weakened, and the suite is made to see the case first (findings 9
+and 11 are the model); a repair that changes what a search does is a proposal for the user. (2) The two compositions
+of P21.7's brief with their axiom guards, in `LeangrepProofs/Core/Search.lean`. (3) The four commands and the
+`P21-instr` reading on that tree. (4) P21.7's text with its patch, extracted back from this file and checked with
+`git apply --check` on the tree P21.6 leaves; then P21.7 and P21.9 get their markers, and the lines of this file that
+say they have none are corrected ("How to use this file", the table of phases, "The steps" and the paragraph under
+it, this section's first paragraph and finding 17). No time schedule is needed before P21.9: it is the gate.
 
 ### The later steps: briefs, not tasks
 
