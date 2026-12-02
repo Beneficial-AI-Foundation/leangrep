@@ -29483,7 +29483,7 @@ index 6f54db5..12fe574 100644
  end Leangrep.Searcher
 ```
 
-### P21.4 `[ ]` The read-only forward search, resumed where it stops, proved equal to `findFwdImp`
+### P21.4 `[x]` The read-only forward search, resumed where it stops, proved equal to `findFwdImp`
 
 **Depends on:** P21.3 `[x]`. **Files:** `Leangrep/RegexAutomata/Hybrid/Search.lean`,
 `LeangrepProofs/RegexAutomata/Hybrid/SearchRO.lean` (new), `LeangrepProofs.lean`, `Tests/HybridFwdRO.lean` (new),

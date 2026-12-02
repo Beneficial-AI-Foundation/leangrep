@@ -43,6 +43,12 @@ Deliberate differences from Rust:
   `Start.Config.fromInputForward`; `LookSet.isEmpty`. Called and not inlined, a helper in `LazyM`
   returns its result in an `Except` in a pair with the cache, and an accessor is a call into
   another module's object file. No definition changes.
+- Not Rust's (PLAN.md P21.4): the forward search on a cache it only reads (`fwdLoopRO`, `fwdAfterRO`,
+  `fwdFinishRO`, `fwdStartRO`), which stops where `findFwdImp` would write the cache or fail and says where
+  (`FwdRO`), so that `resumeFwd` goes on from there; `findFwdImpFast` is the two together and is
+  `findFwdImp` (`LeangrepProofs/RegexAutomata/Hybrid/SearchRO.lean`, `findFwdImpFast_eq`). A caller that
+  searches many windows of one haystack writes the counters of the finished searches once
+  (`addSearched`). Nothing in Rust corresponds: there the cache is written in place.
 - `fwdAfter`, `revLoop` and `revAfter` take a proof of the position's bound (`«at» < input.end`,
   `input.start ≤ «at»`), and `scanRev` stops at `pos ≤ lo` (Rust: `at == start`), so that the
   loops end by a measure (PLAN.md P19.12); `findRevImp` tests `start < end` where Rust tests
@@ -311,6 +317,214 @@ def findFwd (dfa : DFA) (input : Input) : LazyM MatchError (Option HalfMatch) :=
   else
     let pre := if input.getAnchored.isAnchored then none else dfa.config.getPrefilter
     findFwdImp dfa input pre input.getEarliest
+
+/-! ### The forward search on a cache it only reads (PLAN.md Phase 21, step 2)
+
+`fwdLoopRO`, `fwdAfterRO` and `fwdFinishRO` run `fwdLoop`, `fwdAfter` and `fwdFinish` on a cache
+they only read, branch by branch. Where `fwdLoop` would compute a transition or a start state, or
+meet a quit byte, they stop and say where (`FwdRO.loop`, `.after`, `.restart`): `fwdLoop` goes on
+from there (`resumeFwd`), so nothing is searched twice. Where they finish (`FwdRO.done`), the answer
+is `fwdLoop`'s and the cache `fwdLoop` leaves is the one given with its two counters moved
+(`bytesSearched`, `progress`). The match is kept as its state and offset (`matSid`, `matAt`: 0 for
+none, `n + 1` for a match ending at `n`), so that a byte read in a match state builds nothing, and
+made into a `HalfMatch` once (`matOf`), at the end or at a stop. `upd` is the position of the last
+`Cache.searchUpdate` `fwdLoop` would have made: `fwdFinish` and `prefilterRestart` write without
+one, and a write may clear the cache, which reads the search's progress (`Lazy.tryClearCache`).
+`findFwdImpFast` is `findFwdImp` by them (`findFwdImpFast_eq`, `LeangrepProofs`). -/
+
+/-- `dfa.nextState` without a write: the table's entry, unknown for a transition not computed. -/
+@[inline]
+def nextStateRO (dfa : DFA) (cache : @& Cache) (sid : LazyStateID) (byte : UInt8) : LazyStateID :=
+  cache.trans[sid.asUsizeUntagged + (dfa.classes.get byte).toNat]!
+
+/-- An unknown ID: what the read-only lookups give where `findFwdImp` would write or fail. -/
+@[inline]
+def unknownRO : LazyStateID := LazyStateID.newUnchecked LazyStateID.MASK_UNKNOWN
+
+/-- `dfa.startState` without a write: the start state when the cache has it, else an unknown
+ID (a start state not computed, a quit look-behind byte, an anchored mode the DFA lacks). -/
+@[inline]
+def startStateRO (dfa : DFA) (cache : @& Cache) (config : Util.Start.Config) : LazyStateID :=
+  let anchored := config.getAnchored
+  match config.getLookBehind with
+  | some byte =>
+    if !dfa.quitset.isEmpty && dfa.quitset.contains byte then unknownRO
+    else match dfa.getCachedStartId cache anchored (dfa.startMap.get byte) with
+      | .ok sid => sid
+      | .error _ => unknownRO
+  | none =>
+    match dfa.getCachedStartId cache anchored Util.Start.Start.text with
+    | .ok sid => sid
+    | .error _ => unknownRO
+
+/-- The match the read-only loops keep, as `fwdAfter` would have built it. -/
+@[inline]
+def matOf (dfa : DFA) (cache : @& Cache) (matSid : LazyStateID) (matAt : Nat) : Option HalfMatch :=
+  if matAt = 0 then none else some (HalfMatch.new (dfa.matchPattern cache matSid 0) (matAt - 1))
+
+/-- What the read-only loops found. -/
+inductive FwdRO where
+  /-- The search finished at `fin`, with the match `matOf dfa cache matSid matAt`. -/
+  | done (fin : Nat) (matSid : LazyStateID) (matAt : Nat)
+  /-- `fwdLoop` from `«at»` in `sid` with the match `mat` writes the cache or fails. -/
+  | loop («at» : Nat) (sid : LazyStateID) (mat : Option HalfMatch) (upd : Nat)
+  /-- `fwdAfter` at `«at»` in `sid` (a quit state) fails. -/
+  | after («at» : Nat) (sid : LazyStateID) (mat : Option HalfMatch) (upd : Nat)
+  /-- The prefilter's candidate at `«at»` needs a start state the cache does not have. -/
+  | restart («at» : Nat) (mat : Option HalfMatch) (upd : Nat)
+  deriving Inhabited
+
+/-- `fwdFinish` without a write. A stop resumes `fwdLoop` at `input.end`, which is `fwdFinish`. -/
+@[inline]
+def fwdFinishRO (dfa : DFA) (cache : @& Cache) (input : Input) (sid : LazyStateID)
+    (matSid : LazyStateID) (matAt upd : Nat) : FwdRO :=
+  let sp := input.getSpan
+  let hay := input.haystack
+  if sp.end < hay.size then
+    let nxt := nextStateRO dfa cache sid hay[sp.end]!
+    if nxt.isUnknown || nxt.isQuit then .loop input.end sid (matOf dfa cache matSid matAt) upd
+    else if nxt.isMatch then .done input.end nxt (sp.end + 1)
+    else .done input.end matSid matAt
+  else
+    let nxt := cache.trans[sid.asUsizeUntagged + dfa.classes.eoi.asUsize]!
+    if nxt.isUnknown then .loop input.end sid (matOf dfa cache matSid matAt) upd
+    else if nxt.isMatch then .done input.end nxt (hay.size + 1)
+    else .done input.end matSid matAt
+
+mutual
+/-- `fwdLoop` without a write. -/
+def fwdLoopRO (dfa : DFA) (cache : @& Cache) (input : Input) (pre : Option Util.Prefilter)
+    (earliest universalStart : Bool) («at» : Nat) (sid : LazyStateID) (matSid : LazyStateID)
+    (matAt upd : Nat) : FwdRO :=
+  if hat : «at» < input.end then
+    let hay := input.haystack
+    if sid.isTagged then
+      let nxt := nextStateRO dfa cache sid hay[«at»]!
+      if nxt.isUnknown then .loop «at» sid (matOf dfa cache matSid matAt) upd
+      else fwdAfterRO dfa cache input pre earliest universalStart «at» nxt matSid matAt «at» hat
+    else
+      let scan := scanFwdFast dfa.classes.classes cache.trans hay input.end «at» sid
+      if hstop : !scan.stopped then
+        fwdFinishRO dfa cache input scan.next matSid matAt upd
+      else
+        have hscan := scanFwdFast_stopped dfa.classes.classes cache.trans input.haystack input.end
+          «at» sid (by simpa using hstop)
+        if scan.next.isUnknown then .loop scan.pos scan.prev (matOf dfa cache matSid matAt) upd
+        else fwdAfterRO dfa cache input pre earliest universalStart scan.pos scan.next matSid matAt upd
+          hscan.2
+  else fwdFinishRO dfa cache input sid matSid matAt upd
+termination_by (input.end - «at», 1)
+decreasing_by all_goals (simp only [Prod.lex_def, true_and]; omega)
+
+/-- `fwdAfter` without a write. -/
+def fwdAfterRO (dfa : DFA) (cache : @& Cache) (input : Input) (pre : Option Util.Prefilter)
+    (earliest universalStart : Bool) («at» : Nat) (sid : LazyStateID) (matSid : LazyStateID)
+    (matAt upd : Nat) (hat : «at» < input.end) : FwdRO :=
+  let hay := input.haystack
+  if sid.isTagged then
+    if sid.isStart then
+      match pre with
+      | none => fwdLoopRO dfa cache input pre earliest universalStart («at» + 1) sid matSid matAt upd
+      | some p =>
+        match p.find hay ⟨«at», input.end⟩ with
+        | none => .done input.end matSid matAt
+        | some span =>
+          if span.start > «at» then
+            if !universalStart then
+              let sid := startStateRO dfa cache
+                (Util.Start.Config.fromInputForward (input.setStart span.start))
+              if sid.isUnknown then .restart span.start (matOf dfa cache matSid matAt) upd
+              else fwdLoopRO dfa cache input pre earliest universalStart span.start sid matSid matAt upd
+            else fwdLoopRO dfa cache input pre earliest universalStart span.start sid matSid matAt upd
+          else fwdLoopRO dfa cache input pre earliest universalStart («at» + 1) sid matSid matAt upd
+    else if sid.isMatch then
+      if earliest then .done «at» sid («at» + 1)
+      else fwdLoopRO dfa cache input pre earliest universalStart («at» + 1) sid sid («at» + 1) upd
+    else if sid.isDead then .done «at» matSid matAt
+    else .after «at» sid (matOf dfa cache matSid matAt) upd
+  else fwdLoopRO dfa cache input pre earliest universalStart («at» + 1) sid matSid matAt upd
+termination_by (input.end - «at», 0)
+decreasing_by all_goals (simp only [Prod.lex_def]; omega)
+end
+
+/-- `fwdLoop` from where the read-only loops stopped (`FwdRO.loop`, `.after`, `.restart`), on
+the cache with the search's progress at `upd`. `.done` is not a stop: its answer is returned (its
+match read from the state, not from an argument: a cache held beside the state would make the
+resumed search's first write copy its tables). -/
+def resumeFwd (dfa : DFA) (input : Input) (pre : Option Util.Prefilter)
+    (earliest universalStart : Bool) : FwdRO → LazyM MatchError (Option HalfMatch)
+  | .done fin matSid matAt => do
+    Cache.searchFinish fin
+    return matOf dfa (← get) matSid matAt
+  | .loop «at» sid mat upd => do
+    Cache.searchUpdate upd
+    fwdLoop dfa input pre earliest universalStart «at» sid mat
+  | .after «at» sid mat upd => do
+    Cache.searchUpdate upd
+    if hat : «at» < input.end then fwdAfter dfa input pre earliest universalStart «at» sid mat hat
+    else fwdLoop dfa input pre earliest universalStart «at» sid mat
+  | .restart «at» mat upd => do
+    Cache.searchUpdate upd
+    let sid ← prefilterRestart dfa input «at»
+    fwdLoop dfa input pre earliest universalStart «at» sid mat
+
+/-- Where `findFwdImp` begins, read from the cache without a write. -/
+inductive FwdStart where
+  /-- The start state is not in the cache: `findFwdImp` from the start. -/
+  | fresh
+  /-- The prefilter finds nothing: no match, and no counter is written. -/
+  | nothing
+  /-- The prefilter's first candidate, at `at0`, needs a start state the cache does not have. -/
+  | restart (at0 : Nat)
+  /-- The loops begin at `at0` in `sid`. -/
+  | loop (at0 : Nat) (sid : LazyStateID)
+  deriving Inhabited
+
+/-- `findFwdImp`'s first half (`initFwd`, the prefilter's first candidate, `prefilterRestart`) on a
+cache it only reads. -/
+@[inline]
+def fwdStartRO (dfa : DFA) (cache : @& Cache) (input : Input) (pre : Option Util.Prefilter) : FwdStart :=
+  let sid := startStateRO dfa cache (Util.Start.Config.fromInputForward input)
+  if sid.isUnknown then .fresh else
+  match pre with
+  | none => .loop input.start sid
+  | some p =>
+    match p.find input.haystack ⟨input.start, input.end⟩ with
+    | none => .nothing
+    | some span =>
+      if !dfa.nfa.lookSetPrefixAny.isEmpty then
+        let sid := startStateRO dfa cache (Util.Start.Config.fromInputForward (input.setStart span.start))
+        if sid.isUnknown then .restart span.start else .loop span.start sid
+      else .loop span.start sid
+
+/-- `findFwdImp` by the read-only loops: they search until they finish or stop, and `fwdLoop` goes
+on from a stop. Equal to `findFwdImp` (`findFwdImpFast_eq`). -/
+def findFwdImpFast (dfa : DFA) (input : Input) (pre : Option Util.Prefilter) (earliest : Bool) :
+    LazyM MatchError (Option HalfMatch) := do
+  let cache ← get
+  let universalStart := dfa.nfa.lookSetPrefixAny.isEmpty
+  match fwdStartRO dfa cache input pre with
+  | .fresh => findFwdImp dfa input pre earliest
+  | .nothing => return none
+  | .restart at0 =>
+    let sid ← prefilterRestart dfa input at0
+    Cache.searchStart at0
+    fwdLoop dfa input pre earliest universalStart at0 sid none
+  | .loop at0 sid =>
+    Cache.searchStart at0
+    resumeFwd dfa input pre earliest universalStart
+      (fwdLoopRO dfa cache input pre earliest universalStart at0 sid unknownRO 0 at0)
+
+/-- The counters `k` finished searches write, at once: what is left of a search in progress is
+counted (as `Cache.searchStart` does), then the `n` bytes they searched, and no search is in
+progress. `Cache.searchStart s` and `Cache.searchFinish f` in turn are `addSearched` of `f - s`
+(`addSearched_start_finish`), and two writes are one (`addSearched_add`). -/
+@[inline]
+def addSearched (c : Cache) (n : Nat) : Cache :=
+  let bytes := match c.progress with
+    | some p => c.bytesSearched + p.len
+    | none => c.bytesSearched
+  { c with bytesSearched := bytes + n, progress := none }
 
 /-- The end of `find_rev_imp`. -/
 def revFinish (dfa : DFA) (input : Input) (sid : LazyStateID) (mat : Option HalfMatch) :

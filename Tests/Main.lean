@@ -1,4 +1,5 @@
 import Tests.Harness
+import Tests.HybridFwdRO
 import Tests.Bstr
 import Tests.BstrGrapheme
 import Tests.SyntaxTypes
@@ -120,7 +121,8 @@ def suites : List (String × Tests.TestM Unit) := [
   ("encoding-rs", Tests.EncodingRs.run),
   ("encoding-rs-io", Tests.EncodingRsIo.run),
   ("os", Tests.Os.run),
-  ("aho-corasick", Tests.AhoCorasick.run)
+  ("aho-corasick", Tests.AhoCorasick.run),
+  ("hybrid-fwd-ro", Tests.HybridFwdRO.run)
 ]
 
 /-- A panic in pure code only prints `PANIC` and returns a default value, so a test that
