@@ -213,13 +213,15 @@ def grepTally (hay : ByteArray) (pats : List String) : Tally := Id.run do
           pos := next
   return tl
 
-def report (name : String) (tl : Tally) (floor : Nat) : TestM Unit := do
+/-- `flushFloor` is the number of runs probe 3 must have checked; 0 where it does not run (the corpus
+part: only `grepTally` runs it), and then there is no check of it. -/
+def report (name : String) (tl : Tally) (floor : Nat) (flushFloor : Nat := 0) : TestM Unit := do
   let ks := tl.kinds.toList.toArray.qsort (fun a b => a.1 < b.1)
   IO.println s!"{name}: decided {tl.decided}, stopped {tl.undecided}, kinds {ks.toList}, errors {tl.errors}, clears {tl.clears}, fast differs {tl.fastBad}"
   IO.println s!"{name}: probe 3, finished searches checked {tl.flushChecked}, differ {tl.flushBad}"
   for m in tl.firstBad do IO.println s!"  {m}"
   check s!"{name} fast" (tl.fastBad == 0)
-  check s!"{name} flush" (tl.flushBad == 0)
+  if flushFloor > 0 then check s!"{name} flush" (tl.flushBad == 0 && tl.flushChecked ≥ flushFloor)
   check s!"{name} floor" (tl.decided + tl.undecided ≥ floor && tl.kinds.size ≥ 5)
 
 def run : TestM Unit := do
@@ -232,6 +234,6 @@ def run : TestM Unit := do
   report "grep" (grepTally hay ["", ".", "e", "[A-Z]\\w+", "\\p{Greek}", "\\w+\\s+Error\\s+\\w+", "(?i)sherlock",
     "Sherlock|Holmes|Watson", "\\bP[0-9]+\\b", "^#", "^$", "(?m)^\\s*$", "\\w+$", "[a-z]+_[a-z]+\\(", "\\b\\w{5}\\b",
     "(?i)\\bphase\\b", "x*", "(a|b)*c", "^\\s+-\\s", "é|ü|ß|→|…", "\\bneedle\\b", "\\btest\\b",
-    "(?i)\\bhello\\b", "\\b(?:one|two|path)\\b"]) 20000
+    "(?i)\\bhello\\b", "\\b(?:one|two|path)\\b"]) 20000 25000
 
 end Tests.HybridFwdRO

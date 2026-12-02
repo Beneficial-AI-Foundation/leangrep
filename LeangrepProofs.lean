@@ -42,6 +42,7 @@ import LeangrepProofs.RegexSyntax.Hir
 import LeangrepProofs.RegexSyntax.Hir.Interval
 import LeangrepProofs.RegexSyntax.Hir.Literal
 import LeangrepProofs.RegexSyntax.Utf8
+import LeangrepProofs.Searcher.Core
 import LeangrepProofs.Searcher.Lines
 import LeangrepProofs.Searcher.Sink
 import LeangrepProofs.Totality

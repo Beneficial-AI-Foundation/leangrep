@@ -33089,7 +33089,7 @@ index 0000000..88933e5
 +end Tests.SinkRuns
 ```
 
-### P21.7 `[ ]` The round: `matchByLineFast` batched for a sink that takes runs, proved equal to the loop
+### P21.7 `[x]` The round: `matchByLineFast` batched for a sink that takes runs, proved equal to the loop
 
 **Depends on:** P21.6 `[x]`. **Files:** `Leangrep/Searcher/Core.lean`, `LeangrepProofs/Searcher/Core.lean` (new),
 `LeangrepProofs/Core/Search.lean`, `LeangrepProofs.lean`, `Tests/SearcherRound.lean` (new), `Tests/HybridFwdRO.lean`,

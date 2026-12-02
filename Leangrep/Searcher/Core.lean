@@ -38,6 +38,14 @@ Deliberate differences from Rust:
   `sinkContext`. A function in `CoreM` that is called, not inlined, returns its result and the
   core as a pair in an `Except` in the monad's result: three objects for each call, eight calls
   for each sunk line. Inlined, the compiler removes them. No definition changes.
+- The batched round (PLAN.md Phase 21, step 2, P21.7; PR-25, A-65; Rust has none): where
+  `roundKind` names one (a sink that takes runs, no context, no `--max-count`, no line numbers,
+  no `--passthru`, no binary detection by the core, a line terminator that is not NUL),
+  `matchByLineFast` runs `round` or `roundInvert`, a recursion whose state is its arguments, in
+  place of the loop (`matchByLineFastLoop`: Rust's loop, which every other search still runs).
+  The lines come from `Matcher.scanCandidateLines` and go to the sink as runs
+  (`Sink.matchedRun`). `LeangrepProofs/Searcher/Core.lean` proves the two equal
+  (`Core.matchByLineFast_eq`).
 -/
 namespace Leangrep.Searcher
 
@@ -111,7 +119,7 @@ def isLineByLineFast (self : Core M Cache S) : Bool := Id.run do
 nothing else holds the sink while the method runs: a printer's sink would otherwise copy all of
 its output on every call. -/
 @[inline]
-private def callSink (f : S → Searcher → m (Except SinkError (α × S))) : CoreM M Cache S m α :=
+def callSink (f : S → Searcher → m (Except SinkError (α × S))) : CoreM M Cache S m α :=
   fun c => match c with
   | { searcher, matcher, cache, sink, binary, pos, absoluteByteOffset, binaryByteOffset,
       lineNumber, lastLineCounted, lastLineVisited, afterContextLeft, hasSunk, hasMatched,
@@ -125,7 +133,7 @@ private def callSink (f : S → Searcher → m (Except SinkError (α × S))) : C
 taken apart first, so that nothing else holds the cache while the search runs (see the header).
 A matcher error becomes a `SinkError` message; the state, and the cache, are lost with it. -/
 @[inline]
-private def callMatcher (f : M → Cache → Cache × Except MErr α) : CoreM M Cache S m α :=
+def callMatcher (f : M → Cache → Cache × Except MErr α) : CoreM M Cache S m α :=
   fun c => match c with
   | { searcher, matcher, cache, sink, binary, pos, absoluteByteOffset, binaryByteOffset,
       lineNumber, lastLineCounted, lastLineVisited, afterContextLeft, hasSunk, hasMatched,
@@ -147,7 +155,7 @@ def binaryData (binaryByteOffset : Nat) : CoreM M Cache S m Bool :=
   callSink fun s se => Sink.binaryData s se binaryByteOffset
 
 @[inline]
-private def isMatch (line : ByteArray) : CoreM M Cache S m Bool := do
+def isMatch (line : ByteArray) : CoreM M Cache S m Bool := do
   -- Strip the terminator, as line-by-line searching does: `(?m)^$` must not match after it.
   let slice := Lines.withoutTerminator line (← get).config.lineTerm
   callMatcher fun matcher cache => Matcher.isMatch matcher slice cache
@@ -174,7 +182,7 @@ def finish (byteCount : Nat) (binaryByteOffset : Option Nat) : CoreM M Cache S m
     (·.map ((), ·)) <$> (Sink.finish s se { byteCount, binaryByteOffset } : m _)
 
 @[inline]
-private def countLines (buf : ByteArray) (upto : Nat) : CoreM M Cache S m Unit := modify fun c =>
+def countLines (buf : ByteArray) (upto : Nat) : CoreM M Cache S m Unit := modify fun c =>
   match c.lineNumber with
   | none => c
   | some n =>
@@ -218,11 +226,11 @@ def detectBinary (buf : ByteArray) (range : Match) : CoreM M Cache S m Bool := d
 
 /-- Rust's `self.binary && self.detect_binary(buf, range)?`, short-circuiting. -/
 @[inline]
-private def binaryStop (buf : ByteArray) (range : Match) : CoreM M Cache S m Bool := do
+def binaryStop (buf : ByteArray) (range : Match) : CoreM M Cache S m Bool := do
   if (← get).binary then detectBinary buf range else pure false
 
 @[inline]
-private def sinkBreakContext (startOfLine : Nat) : CoreM M Cache S m Bool := do
+def sinkBreakContext (startOfLine : Nat) : CoreM M Cache S m Bool := do
   let c ← get
   let isGap := c.lastLineVisited < startOfLine
   let anyContext := c.config.beforeContext > 0 || c.config.afterContext > 0
@@ -230,7 +238,7 @@ private def sinkBreakContext (startOfLine : Nat) : CoreM M Cache S m Bool := do
   callSink Sink.contextBreak
 
 @[inline]
-private def sinkMatched (buf : ByteArray) (range : Match) : CoreM M Cache S m Bool := do
+def sinkMatched (buf : ByteArray) (range : Match) : CoreM M Cache S m Bool := do
   if ← binaryStop buf range then return false
   if !(← sinkBreakContext range.start) then return false
   countLines buf range.start
@@ -345,7 +353,7 @@ private def matchByLineSlow (buf : ByteArray) : CoreM M Cache S m Bool := do
     if (← get).config.stopOnNonmatch && !success && (← get).hasMatched then return false
   return true
 
-private def findByLineFast (buf : ByteArray) : CoreM M Cache S m (Option Match) := do
+def findByLineFast (buf : ByteArray) : CoreM M Cache S m (Option Match) := do
   -- Read what the loop needs, and let go of the core: `callMatcher` must find the cache alone.
   -- No sink call or match counting happens in the loop, so none of it changes.
   let c ← get
@@ -370,7 +378,7 @@ private def findByLineFast (buf : ByteArray) : CoreM M Cache S m (Option Match) 
       pos := line.end
   return none
 
-private def matchByLineFastInvert (buf : ByteArray) : CoreM M Cache S m Bool := do
+def matchByLineFastInvert (buf : ByteArray) : CoreM M Cache S m Bool := do
   let pos := (← get).pos
   let invertMatch ← match ← findByLineFast buf with
     | none => do setPos buf.size; pure (Match.new pos buf.size)
@@ -387,7 +395,240 @@ private def matchByLineFastInvert (buf : ByteArray) : CoreM M Cache S m Bool := 
     if (← get).hasExceededMatchLimit then return false
   return true
 
-private def matchByLineFast (buf : ByteArray) : CoreM M Cache S m FastMatchResult := do
+/-! ### The batched round (PLAN.md Phase 21, step 2, P21.7)
+
+For a sink that takes runs (`Sink.mayQuit` answers `false`) and the shape `roundKind` names,
+`matchByLineFastLoop`'s work on a buffer as a recursion whose state is its arguments. The lines
+come from `Matcher.scanCandidateLines`, which keeps its search state from line to line, and lines
+that follow one another go to the sink as one run (`Sink.matchedRun`). The fuels are laid out as
+the two loops': `fuel` is the rounds `matchByLineFastLoop` has left (one for each line handed
+over, or, with `--invert-match`, each run of lines that do not match), `inner` the searches
+`findByLineFast` has left; so the recursion is that loop on any matcher, and
+`LeangrepProofs/Searcher/Core.lean` proves it for a matcher whose `scanCandidateLines` is the
+default body and a sink that keeps the laws of its `mayQuit`. -/
+
+/-- `Lines.locate`'s start of the line that holds `i`. The scan back stops at `ws` when `ws ≤ i`:
+`ws` is the start of a line (0, or just after a terminator), so no line that holds `i` starts
+before it. -/
+@[inline] def lineStartFrom (buf : ByteArray) (lt : UInt8) (ws i : Nat) : Nat :=
+  let lo := if ws ≤ i then ws else 0
+  match Memchr.memrchr lt buf lo i with
+  | some j => j + 1
+  | none => lo
+
+/-- `Lines.locate`'s end of the line that starts at `ls` and holds `i`. -/
+@[inline] def lineEndAt (buf : ByteArray) (lt : UInt8) (ls i : Nat) : Nat :=
+  if i > ls && buf[i - 1]! == lt then i
+  else match Memchr.memchr lt buf i with
+    | some j => j + 1
+    | none => buf.size
+
+/-- What one scan of the round gathers: the run `[start, end)` of `lines` lines that follow one
+another, and `left`, the lines it may still take; then what ended it: a line that does not follow
+the run (`hasNext`, `[nextStart, nextEnd)`), or a match beyond the buffer's end (`atEnd`). -/
+structure RunScan where
+  start : Nat
+  «end» : Nat
+  lines : Nat
+  left : Nat
+  nextStart : Nat := 0
+  nextEnd : Nat := 0
+  hasNext : Bool := false
+  atEnd : Bool := false
+
+/-- The round's `step`: the line of the match that ends at `i` joins the run when it is the run's
+first or follows it, and the scan goes on while the run may take more; any other line ends the
+scan. -/
+@[inline] def runStep (buf : ByteArray) (lt : UInt8) (r : RunScan) (i : Nat) : RunScan × Option Nat :=
+  let ls := lineStartFrom buf lt r.end i
+  if ls == buf.size then ({ r with atEnd := true }, none)
+  else
+    let le := lineEndAt buf lt ls i
+    if r.lines == 0 then
+      ({ r with start := ls, «end» := le, lines := 1, left := r.left - 1 }, if r.left > 1 then some le else none)
+    else if ls == r.end then
+      ({ r with «end» := le, lines := r.lines + 1, left := r.left - 1 }, if r.left > 1 then some le else none)
+    else ({ r with nextStart := ls, nextEnd := le, hasNext := true }, none)
+
+/-- What a round leaves of the core. -/
+structure RoundOut (Cache S : Type) where
+  keep : Bool
+  pos : Nat
+  cache : Cache
+  sink : S
+  count : Nat
+  lastLineVisited : Nat
+  hasSunk : Bool
+  hasMatched : Bool
+
+/-- The lines of `[a, e)`, the last one possibly without its terminator. -/
+@[inline] def linesIn (buf : ByteArray) (lt : UInt8) (a e : Nat) : Nat :=
+  Lines.countRange buf lt a e + (if e > a && buf[e - 1]! != lt then 1 else 0)
+
+/-- The sink's event for the lines `[a, e)` of `buf`, with no line number. -/
+@[inline] def runMatch (searcher : Searcher) (buf : ByteArray) (abs a e : Nat) : SinkMatch :=
+  { lineTerm := searcher.config.lineTerm, absoluteByteOffset := abs + a, lineNumber := none,
+    buffer := buf, bytesRangeInBuffer := ⟨a, e⟩ }
+
+/-- The round without `--invert-match`. One scan from `pos` gathers a run, which goes to the sink
+(an empty one too: it is no event); then what ended the scan is acted on: a line that does not
+follow the run goes to the sink alone, a candidate line is confirmed by `isMatch`, and the next
+scan begins after it. -/
+def round (searcher : Searcher) (matcher : M) (buf : ByteArray) (lt : UInt8) (abs : Nat) :
+    Nat → Nat → Nat → Cache → S → Nat → Nat → Bool → Bool → m (Except SinkError (RoundOut Cache S))
+  | 0, _, _, cache, sink, count, llv, hasSunk, hasMatched =>
+    pure (.ok { keep := true, pos := buf.size, cache, sink, count, lastLineVisited := llv, hasSunk, hasMatched })
+  | _ + 1, 0, _, cache, sink, count, llv, hasSunk, hasMatched =>
+    pure (.ok { keep := true, pos := buf.size, cache, sink, count, lastLineVisited := llv, hasSunk, hasMatched })
+  | fuel + 1, inner + 1, pos, cache, sink, count, llv, hasSunk, hasMatched =>
+    if pos ≥ buf.size then
+      pure (.ok { keep := true, pos := buf.size, cache, sink, count, lastLineVisited := llv, hasSunk, hasMatched })
+    else
+    match Matcher.scanCandidateLines matcher buf pos cache
+        ({ start := pos, «end» := pos, lines := 0, left := fuel + 1 } : RunScan) (runStep buf lt) with
+    | (_, .error e) => pure (.error (toString e))
+    | (cache, .ok (r, cand)) =>
+      Sink.matchedRun sink searcher (runMatch searcher buf abs r.start r.end) >>= fun
+      | .error e => pure (.error e)
+      | .ok (false, e, sink) =>
+        pure (.ok { keep := false, pos := e, cache, sink, count, lastLineVisited := llv, hasSunk, hasMatched })
+      | .ok (true, _, sink) =>
+        -- After the run: the rounds and the searches the two loops have left, and the core's fields.
+        let fuel' := if r.lines == 0 then fuel + 1 else min r.left fuel
+        let inner' := if r.lines == 0 then inner else buf.size
+        let count := count + r.lines
+        let llv := if r.lines == 0 then llv else r.end
+        let hasSunk := hasSunk || r.lines != 0
+        let hasMatched := hasMatched || r.lines != 0
+        if r.atEnd then
+          pure (.ok { keep := true, pos := buf.size, cache, sink, count, lastLineVisited := llv, hasSunk, hasMatched })
+        else if r.hasNext then
+          Sink.matched sink searcher (runMatch searcher buf abs r.nextStart r.nextEnd) >>= fun
+          | .error e => pure (.error e)
+          | .ok (false, sink) =>
+            pure (.ok { keep := false, pos := r.nextEnd, cache, sink, count := count + 1, lastLineVisited := llv,
+                        hasSunk, hasMatched := true })
+          | .ok (true, sink) =>
+            round searcher matcher buf lt abs (fuel' - 1) (buf.size + 1) r.nextEnd cache sink (count + 1)
+              r.nextEnd true true
+        else match cand with
+          | none =>
+            pure (.ok { keep := true, pos := buf.size, cache, sink, count, lastLineVisited := llv, hasSunk, hasMatched })
+          | some i =>
+            let ls := lineStartFrom buf lt r.end i
+            let le := lineEndAt buf lt ls i
+            match Matcher.isMatch matcher (Lines.withoutTerminator (buf.extract ls le) searcher.config.lineTerm)
+                cache with
+            | (_, .error e) => pure (.error (toString e))
+            | (cache, .ok false) =>
+              round searcher matcher buf lt abs fuel' inner' le cache sink count llv hasSunk hasMatched
+            | (cache, .ok true) =>
+              Sink.matched sink searcher (runMatch searcher buf abs ls le) >>= fun
+              | .error e => pure (.error e)
+              | .ok (false, sink) =>
+                pure (.ok { keep := false, pos := le, cache, sink, count := count + 1, lastLineVisited := llv,
+                            hasSunk, hasMatched := true })
+              | .ok (true, sink) =>
+                round searcher matcher buf lt abs (fuel' - 1) (buf.size + 1) le cache sink (count + 1) le true true
+termination_by fuel inner => (fuel, inner)
+decreasing_by
+  all_goals simp_wf
+  all_goals first
+    | (apply Prod.Lex.left; split <;> omega)
+    | (split
+       · apply Prod.Lex.right; omega
+       · apply Prod.Lex.left; omega)
+
+/-- `findByLineFast` as a recursion on its loop's fuel: the first matching line from `pos`, each
+search one scan that stops at its first line (`left := 1`). -/
+def firstLine (searcher : Searcher) (matcher : M) (buf : ByteArray) (lt : UInt8) :
+    Nat → Nat → Cache → Except String (Option (Nat × Nat) × Cache)
+  | 0, _, cache => .ok (none, cache)
+  | inner + 1, pos, cache =>
+    if pos ≥ buf.size then .ok (none, cache) else
+    match Matcher.scanCandidateLines matcher buf pos cache
+        ({ start := pos, «end» := pos, lines := 0, left := 1 } : RunScan) (runStep buf lt) with
+    | (_, .error e) => .error (toString e)
+    | (cache, .ok (r, cand)) =>
+      if r.atEnd then .ok (none, cache)
+      else if r.lines != 0 then .ok (some (r.start, r.end), cache)
+      else match cand with
+        | none => .ok (none, cache)
+        | some i =>
+          let ls := lineStartFrom buf lt pos i
+          let le := lineEndAt buf lt ls i
+          match Matcher.isMatch matcher (Lines.withoutTerminator (buf.extract ls le) searcher.config.lineTerm)
+              cache with
+          | (_, .error e) => .error (toString e)
+          | (cache, .ok true) => .ok (some (ls, le), cache)
+          | (cache, .ok false) => firstLine searcher matcher buf lt inner le cache
+
+/-- The round with `--invert-match`: the next matching line is searched for, and the lines before
+it are one run. -/
+def roundInvert (searcher : Searcher) (matcher : M) (buf : ByteArray) (lt : UInt8) (abs : Nat) :
+    Nat → Nat → Cache → S → Nat → Nat → Bool → Bool → m (Except SinkError (RoundOut Cache S))
+  | 0, _, cache, sink, count, llv, hasSunk, hasMatched =>
+    pure (.ok { keep := true, pos := buf.size, cache, sink, count, lastLineVisited := llv, hasSunk, hasMatched })
+  | fuel + 1, pos, cache, sink, count, llv, hasSunk, hasMatched =>
+    if pos ≥ buf.size then
+      pure (.ok { keep := true, pos := buf.size, cache, sink, count, lastLineVisited := llv, hasSunk, hasMatched })
+    else
+    match firstLine searcher matcher buf lt (buf.size + 1) pos cache with
+    | .error e => pure (.error e)
+    | .ok (found, cache) =>
+      let e := match found with
+        | none => buf.size
+        | some (ls, _) => ls
+      let next := match found with
+        | none => buf.size
+        | some (_, le) => le
+      if e ≤ pos then
+        roundInvert searcher matcher buf lt abs fuel next cache sink count llv hasSunk hasMatched
+      else
+        Sink.matchedRun sink searcher (runMatch searcher buf abs pos e) >>= fun
+        | .error err => pure (.error err)
+        | .ok (false, stopAt, sink) =>
+          pure (.ok { keep := false, pos := stopAt, cache, sink, count, lastLineVisited := llv, hasSunk,
+                      hasMatched := true })
+        | .ok (true, _, sink) =>
+          roundInvert searcher matcher buf lt abs fuel next cache sink (count + linesIn buf lt pos e) e true true
+
+/-- Which round runs on `buf`, if one does (`some invert`): no context, no `--max-count`, no
+`--passthru`, no stop on a line that does not match, no binary detection by the core, no line
+numbers, a search that begins at the start of a line, and a sink that takes runs. Not with NUL as
+the line terminator either: a byte read beyond the buffer is 0, so a line of a match a matcher put
+there would end beyond the buffer, where `Sink.matchedRun` promises nothing. -/
+def roundKind (c : Core M Cache S) (buf : ByteArray) : Option Bool :=
+  let cfg := c.config
+  if cfg.maxContext == 0 && cfg.maxMatches.isNone && !cfg.stopOnNonmatch && !c.binary && !cfg.passthru &&
+      c.lineNumber.isNone && c.afterContextLeft == 0 && cfg.lineTerm.asByte != 0 &&
+      !Sink.mayQuit (m := m) c.sink c.searcher &&
+      (c.pos == 0 || (c.pos ≤ buf.size && buf[c.pos - 1]! == cfg.lineTerm.asByte)) then
+    some cfg.invertMatch
+  else none
+
+/-- Run a round on the core's parts and put what it leaves back. The core is taken apart with no
+`get` before, and the round is called with its arguments, not kept in a closure: either would
+share the matcher's cache, whose tables are then copied at the round's first write. -/
+@[inline] private def runRound
+    (f : Searcher → M → UInt8 → Nat → Nat → Cache → S → Nat → Nat → Bool → Bool →
+      m (Except SinkError (RoundOut Cache S))) : CoreM M Cache S m FastMatchResult :=
+  fun c => ExceptT.mk (match c with
+    | { searcher, matcher, cache, sink, binary, pos, absoluteByteOffset, binaryByteOffset,
+        lineNumber, lastLineCounted, lastLineVisited, afterContextLeft, hasSunk, hasMatched,
+        count } =>
+      f searcher matcher searcher.config.lineTerm.asByte absoluteByteOffset pos cache sink count
+        lastLineVisited hasSunk hasMatched >>= fun
+      | .error e => pure (.error e)
+      | .ok o => pure (.ok (if o.keep then .«continue» else .stop,
+          { searcher, matcher, cache := o.cache, sink := o.sink, binary, pos := o.pos,
+            absoluteByteOffset, binaryByteOffset, lineNumber, lastLineCounted,
+            lastLineVisited := o.lastLineVisited, afterContextLeft, hasSunk := o.hasSunk,
+            hasMatched := o.hasMatched, count := o.count })))
+
+/-- The fast path's loop: one round for each matching line (or, with `--invert-match`, each run of
+lines that do not match). `matchByLineFast` runs it where no batched round applies. -/
+def matchByLineFastLoop (buf : ByteArray) : CoreM M Cache S m FastMatchResult := do
   for _ in [0:buf.size + 1] do
     let c ← get
     if c.pos ≥ buf.size then break
@@ -413,9 +654,24 @@ private def matchByLineFast (buf : ByteArray) : CoreM M Cache S m FastMatchResul
   setPos buf.size
   return .«continue»
 
+/-- The fast line-by-line search of `buf`: a batched round where one applies (`roundKind`), else
+the loop. `roundKind` is read by `modifyGet`, not `get`: a core read by `get` is shared while the
+round runs. -/
+def matchByLineFast (buf : ByteArray) : CoreM M Cache S m FastMatchResult := do
+  match ← modifyGet fun c => (roundKind (m := m) c buf, c) with
+  | some false =>
+    runRound fun searcher matcher lt abs pos cache sink count llv hasSunk hasMatched =>
+      round searcher matcher buf lt abs (buf.size + 1) (buf.size + 1) pos cache sink count llv hasSunk hasMatched
+  | some true =>
+    runRound fun searcher matcher lt abs pos cache sink count llv hasSunk hasMatched =>
+      roundInvert searcher matcher buf lt abs (buf.size + 1) pos cache sink count llv hasSunk hasMatched
+  | none => matchByLineFastLoop buf
+
 /-- Search `buf` from `pos`, line by line; `false` means the search must stop. -/
 def matchByLine (buf : ByteArray) : CoreM M Cache S m Bool := do
-  if (← get).isLineByLineFast then
+  -- `modifyGet`, not `get`: a core read by `get` is shared while the fast path runs, and its
+  -- cache's tables would be copied at the round's first write (PLAN.md Phase 21, step 2).
+  if ← modifyGet fun c => (c.isLineByLineFast, c) then
     match ← matchByLineFast buf with
     | .switchToSlow => matchByLineSlow buf
     | .«continue» => pure true

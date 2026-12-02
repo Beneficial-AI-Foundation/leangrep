@@ -1,9 +1,11 @@
 import Leangrep.Core.Search
+import LeangrepProofs.GrepRegex.ScanLines
+import LeangrepProofs.Searcher.Core
 import LeangrepProofs.Searcher.Sink
 import LeangrepProofs.Printer.Summary
 
 /-!
-# Proofs about `Leangrep/Core/Search.lean` (PLAN.md P18.2b, P21.6)
+# Proofs about `Leangrep/Core/Search.lean` (PLAN.md P18.2b, P21.6, P21.7)
 
 `SearchWorker.search` hands `searchWith` the search to run. It used to hand it a `fun`; it now
 hands it `searchPathOn` or `searchStdinOn`, two definitions that exist so that the compiler makes
@@ -15,7 +17,14 @@ replaced: an equation between `IO` actions, true by unfolding the definition.
 `take` returns nothing: `DrainSink.takesRuns`. `summaryTake_empty` says the summary sink's `take`
 returns nothing while the printer's output is empty.
 
-Main theorems: `searchPathOn_eq`, `searchStdinOn_eq`, `DrainSink.takesRuns`, `summaryTake_empty`.
+The batched round is the loop for the instances the binary runs (PLAN.md Phase 21, step 2, P21.7):
+`matchByLineFast_summary` for `RegexMatcher` and the summary sink in any lawful monad with a clock, and
+`matchByLineFast_drain` for the search worker's sink, `DrainSink` over the summary sink in `IO`, while
+the printer holds no output. Both are `Searcher.Core.matchByLineFast_eq`
+(`LeangrepProofs/Searcher/Core.lean`) with `RegexMatcher.scanCandidateLines_eq` and the sinks' laws.
+
+Main theorems: `searchPathOn_eq`, `searchStdinOn_eq`, `DrainSink.takesRuns`, `summaryTake_empty`,
+`matchByLineFast_summary`, `matchByLineFast_drain`.
 -/
 namespace Leangrep.Core.SearchWorker
 
@@ -129,5 +138,43 @@ theorem summaryTake_empty {M Cache : Type} (s : Printer.SummarySink M Cache)
 /-- info: 'Leangrep.Core.SearchWorker.summaryTake_empty' does not depend on any axioms -/
 #guard_msgs in
 #print axioms summaryTake_empty
+
+/-- The batched round is the loop for the regex matcher and the summary sink: every core, every
+buffer below `USize.size`, in any lawful monad with a clock. -/
+theorem matchByLineFast_summary {m : Type → Type} [Monad m] [LawfulMonad m] [Printer.MonadClock m] (buf : ByteArray)
+    (c : Searcher.Core GrepRegex.RegexMatcher GrepRegex.RegexCache
+      (Printer.SummarySink GrepRegex.RegexMatcher GrepRegex.RegexCache))
+    (hsz : buf.size < USize.size) :
+    Searcher.Core.matchByLineFast (m := m) buf c = Searcher.Core.matchByLineFastLoop buf c :=
+  Searcher.Core.matchByLineFast_eq buf c hsz (fun _ _ _ => GrepRegex.RegexMatcher.scanCandidateLines_eq _ _ _ _ _ _)
+    _ (Printer.SummarySink.takesRuns (fun e => nomatch e) c.searcher c.sink.summary) (fun h => ⟨h, rfl⟩)
+
+/-- info: 'Leangrep.Core.SearchWorker.matchByLineFast_summary' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms matchByLineFast_summary
+
+/-- The summary sink's `take` of `SearchWorker.searchWith`. -/
+def summaryTake (sink : Printer.SummarySink PatternMatcher PatternCache) :
+    ByteArray × Printer.SummarySink PatternMatcher PatternCache :=
+  let (bytes, summary) := sink.summary.takeOutput
+  (bytes, { sink with summary })
+
+/-- And for the sink the search worker runs, the summary sink drained, while the printer holds no
+output (`hempty`: true of the worker when a round begins, since every event ends with a take; a
+hypothesis here). -/
+theorem matchByLineFast_drain (buf : ByteArray)
+    (c : Searcher.Core PatternMatcher PatternCache (DrainSink (Printer.SummarySink PatternMatcher PatternCache)))
+    (hsz : buf.size < USize.size) (htake : c.sink.take = summaryTake)
+    (hempty : c.sink.inner.summary.wtr.wtr.bytes = ByteArray.empty) :
+    Searcher.Core.matchByLineFast (m := IO) buf c = Searcher.Core.matchByLineFastLoop buf c :=
+  Searcher.Core.matchByLineFast_eq buf c hsz (fun _ _ _ => GrepRegex.RegexMatcher.scanCandidateLines_eq _ _ _ _ _ _)
+    _ (DrainSink.takesRuns c.searcher _
+        (Printer.SummarySink.takesRuns (fun e => nomatch e) c.searcher c.sink.inner.summary) summaryTake c.sink.write
+        (fun s hs => summaryTake_empty s (hs.2 ▸ hempty)))
+    (fun h => ⟨⟨h, rfl⟩, htake, rfl⟩)
+
+/-- info: 'Leangrep.Core.SearchWorker.matchByLineFast_drain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms matchByLineFast_drain
 
 end Leangrep.Core.SearchWorker
