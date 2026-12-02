@@ -14,6 +14,9 @@ Deliberate differences from Rust:
 - The writes go straight to the printer's `CounterWriter` (Rust's `RefCell`): none can fail.
 - `binary_data` only logs in Rust; logging is not ported, so it does nothing.
 - `u64` counts are `Nat` (D-021).
+- `matchedRun` and `mayQuit` (PLAN.md Phase 21, step 2, P21.6; not Rust's: `Searcher/Sink.lean`
+  header): counting lines with no statistics, a run of matching lines is one addition, where Rust's
+  sink is called once a line.
 - The matcher's cache (P17.6b, PR-12, A-22; Lean-specific, `Matcher.lean` header): Rust's pool
   serves the printer's searches (`find_iter_at_in_context`, the replacer) as it serves the
   searcher's. Here the sink holds a cache of its own, made by the caller (`sink`, `sinkWithPath`
@@ -198,6 +201,21 @@ def finish (self : SummarySink M Cache) (searcher : Searcher) (finish : SinkFini
 
 instance {m : Type → Type} [Monad m] [MonadClock m] : Searcher.Sink (SummarySink M Cache) m where
   matched s searcher mat := pure (s.matched searcher mat)
+  -- A run of lines (PLAN.md Phase 21, step 2, P21.6): a sink that only counts lines adds the run's
+  -- lines at once, its terminators counted and a last line without one; any other takes the lines
+  -- one by one, as the default does. `LeangrepProofs/Printer/Summary.lean` proves the two equal.
+  matchedRun s searcher mat :=
+    let r := mat.bytesRangeInBuffer
+    if s.stats.isNone && !s.multiLine searcher && !s.summary.config.kind.quitEarly then
+      let lt := mat.lineTerm.asByte
+      let n := Searcher.Lines.countRange mat.buffer lt r.start r.end +
+        (if r.end > r.start && mat.buffer[r.end - 1]! != lt then 1 else 0)
+      pure (.ok (true, r.end, { s with matchCount := s.matchCount + n }))
+    else
+      Searcher.Sink.matchedRunLines (fun s se mat => pure (s.matched se mat)) searcher mat (r.len + 1) r.start
+        mat.lineNumber s
+  -- `matched` answers `false` only without statistics, for the kinds that quit at the first match.
+  mayQuit s _ := s.stats.isNone && s.summary.config.kind.quitEarly
   begin s searcher := do pure (s.begin searcher (← MonadClock.monoNanosNow))
   finish s searcher fin := do pure (s.finish searcher fin (← MonadClock.monoNanosNow))
 

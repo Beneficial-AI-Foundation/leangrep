@@ -1,5 +1,6 @@
 import Leangrep.Searcher.Searcher
 import Leangrep.Searcher.Lines
+import Leangrep.Memchr
 
 /-!
 Port of `ripgrep/crates/searcher/src/sink.rs`: the events a searcher reports and the `Sink`
@@ -25,6 +26,12 @@ Deliberate differences from Rust:
 - `u64` offsets and line numbers are `Nat` (D-021).
 - Not ported: the forwarding impls for `&mut S` and `Box<S>`, and the `sinks` module (`UTF8`,
   `Lossy`, `Bytes`), which rg does not use; searcher tests that use them get a test sink.
+- Two methods Rust's trait has not (PLAN.md Phase 21, step 2, P21.6; A-65, A-67): `matchedRun`,
+  matching lines that follow one another in one call, by default the `matched` calls, one a line
+  (`Sink.matchedRunLines`); and `mayQuit`, whether `matched` may answer `false`, by default `true`.
+  The searcher hands runs only to a sink that answers `false` there, so a sink that keeps both
+  defaults is called as before. A sink that overrides either keeps the laws of
+  `LeangrepProofs/Searcher/Sink.lean` (`Sink.TakesRuns`).
 -/
 namespace Leangrep.Searcher
 
@@ -79,6 +86,27 @@ structure SinkContext where
   absoluteByteOffset : Nat
   lineNumber : Option Nat
 
+/-- The default of `Sink.matchedRun` (PLAN.md Phase 21, step 2): `matched` once for each line of
+`mat`'s range, in order, each line's offset and number its own, until one answers `false`. The
+result is that answer and the end of the last line handed over. -/
+def Sink.matchedRunLines {S : Type} {m : Type → Type} [Monad m]
+    (matched : S → Searcher → SinkMatch → m (Except SinkError (Bool × S))) (searcher : Searcher)
+    (mat : SinkMatch) : Nat → Nat → Option Nat → S → m (Except SinkError (Bool × Nat × S))
+  | 0, pos, _, s => pure (.ok (true, pos, s))
+  | fuel + 1, pos, lineNumber, s => do
+    let range := mat.bytesRangeInBuffer
+    if pos ≥ range.end then return .ok (true, pos, s)
+    let lineEnd := match Memchr.memchr mat.lineTerm.asByte mat.buffer pos range.end with
+      | some i => i + 1
+      | none => range.end
+    let line : SinkMatch := { mat with
+      absoluteByteOffset := mat.absoluteByteOffset + (pos - range.start), lineNumber,
+      bytesRangeInBuffer := ⟨pos, lineEnd⟩ }
+    match ← matched s searcher line with
+    | .error e => return .error e
+    | .ok (false, s) => return .ok (false, lineEnd, s)
+    | .ok (true, s) => Sink.matchedRunLines matched searcher mat fuel lineEnd (lineNumber.map (· + 1)) s
+
 /-- Receives the events of a search (Rust's `Sink` trait). `matched` is required; the other
 methods default to Rust's: continue, do nothing. -/
 class Sink (S : Type) (m : Type → Type) [Monad m] where
@@ -99,5 +127,17 @@ class Sink (S : Type) (m : Type → Type) [Monad m] where
   /-- Called when the search ends without error, including after a sink returned `false`. -/
   finish : S → Searcher → SinkFinish → m (Except SinkError S) :=
     fun s _ _ => pure (.ok s)
+  /-- Matching lines that follow one another (PLAN.md Phase 21, step 2; not Rust's): `mat`'s range
+  holds whole lines, terminators included, and `mat.lineNumber` is the first one's number. By
+  default `matched` once a line, in order, until one answers `false` (`Sink.matchedRunLines`); the
+  result is that answer and the end of the last line handed over. -/
+  matchedRun : S → Searcher → SinkMatch → m (Except SinkError (Bool × Nat × S)) :=
+    fun s searcher mat =>
+      Sink.matchedRunLines matched searcher mat (mat.bytesRangeInBuffer.len + 1)
+        mat.bytesRangeInBuffer.start mat.lineNumber s
+  /-- Whether `matched` may answer `false` (PLAN.md Phase 21, step 2; not Rust's). The searcher hands
+  a sink that answers `false` here runs of more than one line, found before any is handed over; by
+  default `true`, and the searcher hands over each line before it searches for the next. -/
+  mayQuit : S → Searcher → Bool := fun _ _ => true
 
 end Leangrep.Searcher

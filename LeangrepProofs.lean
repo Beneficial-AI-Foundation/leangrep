@@ -22,6 +22,7 @@ import LeangrepProofs.GrepRegex.Strip
 import LeangrepProofs.Ignore.Dir
 import LeangrepProofs.Ignore.Gitignore
 import LeangrepProofs.Memchr
+import LeangrepProofs.Printer.Summary
 import LeangrepProofs.Printer.Util
 import LeangrepProofs.RegexAutomata.Hybrid.Dfa
 import LeangrepProofs.RegexAutomata.Hybrid.Search
@@ -42,6 +43,7 @@ import LeangrepProofs.RegexSyntax.Hir.Interval
 import LeangrepProofs.RegexSyntax.Hir.Literal
 import LeangrepProofs.RegexSyntax.Utf8
 import LeangrepProofs.Searcher.Lines
+import LeangrepProofs.Searcher.Sink
 import LeangrepProofs.Totality
 
 /-!

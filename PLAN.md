@@ -32225,7 +32225,7 @@ index 0000000..f3e7fa2
 +end Tests.ScanLines
 ```
 
-### P21.6 `[ ]` The sink's batch: `matchedRun` and `mayQuit`, and the summary sink's, with the laws of a sink that takes runs
+### P21.6 `[x]` The sink's batch: `matchedRun` and `mayQuit`, and the summary sink's, with the laws of a sink that takes runs
 
 **Depends on:** P21.5 `[x]`. **Files:** `Leangrep/Searcher/Sink.lean`, `Leangrep/Printer/Summary.lean`,
 `Leangrep/Core/Search.lean`, `LeangrepProofs/Searcher/Sink.lean` (new), `LeangrepProofs/Printer/Summary.lean` (new),

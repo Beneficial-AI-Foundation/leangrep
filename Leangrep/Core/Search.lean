@@ -144,6 +144,17 @@ instance {S : Type} [Searcher.Sink S IO] : Searcher.Sink (DrainSink S) IO where
     | { inner, take, write } => step take write (Searcher.Sink.binaryData inner searcher off)
   begin s searcher :=
     match s with | { inner, take, write } => step take write (Searcher.Sink.begin inner searcher)
+  -- A run is one event: one take and one write (PLAN.md Phase 21, step 2, P21.6).
+  matchedRun s searcher mat :=
+    match s with
+    | { inner, take, write } => do
+      match ← Searcher.Sink.matchedRun inner searcher mat with
+      | .error e => return .error e
+      | .ok (more, e, inner) =>
+        let (bytes, inner) := take inner
+        unless bytes.isEmpty do write bytes
+        return .ok (more, e, { inner, take, write })
+  mayQuit s searcher := Searcher.Sink.mayQuit (m := IO) s.inner searcher
   finish s searcher fin :=
     match s with
     | { inner, take, write } => do
