@@ -31080,7 +31080,7 @@ index f014627..3c9117b 100644
  /-- A panic in pure code only prints `PANIC` and returns a default value, so a test that
 ```
 
-### P21.5 `[ ]` The matcher's batch: `scanCandidateLines`, and `RegexMatcher`'s, proved equal to the default
+### P21.5 `[x]` The matcher's batch: `scanCandidateLines`, and `RegexMatcher`'s, proved equal to the default
 
 **Depends on:** P21.4 `[x]`. **Files:** `Leangrep/Matcher.lean`, `Leangrep/GrepRegex/Matcher.lean`,
 `LeangrepProofs/GrepRegex/ScanLines.lean` (new), `LeangrepProofs.lean`, `Tests/ScanLines.lean` (new), `Tests/Main.lean`.

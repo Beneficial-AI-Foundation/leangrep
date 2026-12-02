@@ -18,6 +18,11 @@ Deliberate differences from Rust:
   once per match: copying there was quadratic). Their defaults copy, so a matcher that does
   not override them answers as before; `RegexMatcher` overrides both with a window of its
   regex's `Input`. Only the start moves: both calls search to the end of the buffer.
+- A third, `scanCandidateLines` (PLAN.md Phase 21, step 2, P21.5; PR-25, A-65): the searcher's
+  candidate lines of a buffer, many in one call, each confirmed line handed to a pure `step`.
+  Its default is the `findCandidateLineWindow` calls, one a line (`Matcher.scanLines`), so a
+  matcher that does not override it answers as before; `RegexMatcher` overrides it to keep its
+  search state between lines, and its override is proved equal to the default, the cache included.
 - `Matcher`'s associated types are the class's `outParam`s `Caps`, `Err` and `Cache`. Its fields
   are the required methods (`newCache`, `findAt`, `newCaptures`) and the methods ripgrep's
   matchers override, with Rust's defaults. The other provided methods are functions after the class, so no
@@ -195,6 +200,27 @@ inductive Matcher.LineMatchKind where
   | candidate (pos : Nat)
   deriving BEq, Repr, Inhabited
 
+/-- The loop of `scanCandidateLines`' default body (PLAN.md Phase 21, step 2): `find pos cache` is
+`findCandidateLineWindow` of the haystack from `pos`, `size` the haystack's size. From `pos`, each
+confirmed line goes to `step`, which answers the state and where to go on (`none`: stop); a
+candidate line ends the scan, its offset returned, for the caller to confirm; so do no line, the
+end of the haystack and an error. The cache is the one the last search left. `fuel` bounds the
+lines (`size + 1` suffices when `step` always moves forward). -/
+def Matcher.scanLines {Cache Err σ : Type}
+    (find : Nat → Cache → Cache × Except Err (Option Matcher.LineMatchKind)) (size : Nat)
+    (step : σ → Nat → σ × Option Nat) : Nat → Nat → Cache → σ → Cache × Except Err (σ × Option Nat)
+  | 0, _, cache, s => (cache, .ok (s, none))
+  | fuel + 1, pos, cache, s =>
+    if pos ≥ size then (cache, .ok (s, none)) else
+    match find pos cache with
+    | (cache, .error e) => (cache, .error e)
+    | (cache, .ok none) => (cache, .ok (s, none))
+    | (cache, .ok (some (.candidate i))) => (cache, .ok (s, some i))
+    | (cache, .ok (some (.confirmed i))) =>
+      match step s i with
+      | (s, some next) => Matcher.scanLines find size step fuel next cache s
+      | (s, none) => (cache, .ok (s, none))
+
 open Matcher in
 /-- A regex implementation that the searcher and printer are written against. `Caps` and
 `Err` are Rust's associated types `Captures` and `Error`; `Cache` is what a search needs and
@@ -252,6 +278,17 @@ class Matcher (M : Type) (Caps : outParam Type) (Err : outParam Type) (Cache : o
       (cache, r.map (·.map fun
         | .confirmed i => .confirmed (i + start)
         | .candidate i => .candidate (i + start)))
+  /-- The searcher's candidate lines from `start`, many in one call (PLAN.md Phase 21, step 2; not
+  Rust's): each confirmed line goes to `step` (the end offset of its match), which answers the new
+  state and where the next search begins (`none`: stop); a candidate line, no line, the end of the
+  haystack or an error ends the call. By default the `findCandidateLineWindow` calls the
+  searcher made one a line (`Matcher.scanLines`); a matcher overrides it to keep its search state
+  between lines, and must answer what the default answers, the cache included. -/
+  scanCandidateLines {σ : Type} : M → ByteArray → Nat → Cache → σ → (σ → Nat → σ × Option Nat) →
+      Cache × Except Err (σ × Option Nat) :=
+    fun m haystack start cache s step =>
+      Matcher.scanLines (findCandidateLineWindow m haystack) haystack.size step (haystack.size + 1)
+        start cache s
 
 namespace Matcher
 

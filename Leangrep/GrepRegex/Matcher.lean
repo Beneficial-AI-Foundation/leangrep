@@ -20,6 +20,12 @@ Deliberate differences from Rust:
   the instance calls the `*With` searches (`searchWith`, `searchHalfWith`,
   `searchCapturesWith`) on them: the candidate-line search uses the fast-line regex's cache, the
   confirming searches the main regex's. The cache belongs to the matcher that made it.
+- `scanCandidateLines` (PLAN.md Phase 21, step 2, P21.5; not Rust's: `Matcher.lean` header) is
+  overridden where no fast-line regex confirms the lines: the `Pre` strategy's lines are the
+  prefilter's (`preLines`), and the lazy DFA's are searched on its forward cache, taken out of the
+  `RegexCache` once for the call, by the read-only loops of `Hybrid/Search.lean` (`coreLines`).
+  `LeangrepProofs/GrepRegex/ScanLines.lean` proves the override equal to the default body, the
+  cache included. `window` and `candidateLine` are no longer `private`: the proof names them.
 -/
 namespace Leangrep.GrepRegex
 
@@ -100,7 +106,7 @@ def newLineMatcher (pattern : String) : Except Error RegexMatcher :=
 private def input (haystack : ByteArray) (pos : Nat) : Input := (Input.new haystack).setRange pos
 
 /-- The search of `haystack[start..]` as a haystack of its own, with offsets in `haystack`. -/
-private def window (haystack : ByteArray) (start : Nat) : Input :=
+def window (haystack : ByteArray) (start : Nat) : Input :=
   { (Input.new haystack).setRange start with haystackStart := start }
 
 /-- Run a search of `regex` on the cache's main half, and give the cache back with the
@@ -113,7 +119,7 @@ result. The cache is taken apart first, so the `Meta.Cache` has one owner while 
 
 /-- `findCandidateLine`'s search on `input`: with a `fastLineRegex`, its cache decides and the
 line is only a candidate; without, the main regex's cache confirms. -/
-private def candidateLine (m : RegexMatcher) (input : Input) (cache : RegexCache) :
+def candidateLine (m : RegexMatcher) (input : Input) (cache : RegexCache) :
     Option Matcher.LineMatchKind × RegexCache :=
   match m.fastLineRegex, cache with
   | some re, { regex, fastLine } =>
@@ -124,6 +130,146 @@ private def candidateLine (m : RegexMatcher) (input : Input) (cache : RegexCache
     onRegex cache fun c =>
       let (r, c) := (m.regex.searchHalfWith input).run c
       (r.map (.confirmed ·.offset), c)
+
+/-! ### `scanCandidateLines` (PLAN.md Phase 21, step 2, P21.5) -/
+
+open RegexAutomata (Input) in
+/-- `info.isImpossible (window hay pos)`, for `pos ≤ hay.size`: the window starts at its own
+haystack's start and ends at the haystack's end, so only the lengths are left. -/
+@[inline] def impossibleAt (info : RegexAutomata.Meta.RegexInfo) (size pos : Nat) : Bool :=
+  match info.propsUnion.minimumLen with
+  | none => false
+  | some minlen =>
+    if size - pos < minlen then true
+    else if info.isAlwaysAnchoredStart && info.isAlwaysAnchoredEnd then
+      match info.propsUnion.maximumLen with
+      | none => false
+      | some maxlen => size - pos > maxlen
+    else false
+
+/-- The `Pre` strategy without a fast-line regex: each line's search is the prefilter's, pure.
+The offset is the end of `Pre.search`'s match: the span's end, read through `Match.new` only for a
+span that is not one (no prefilter answers one), so that the answer is the default's for every
+`Choice`. -/
+@[specialize] def preLines {σ : Type} (pre : RegexAutomata.Util.Prefilter.Choice) (info : RegexAutomata.Meta.RegexInfo)
+    (hay : ByteArray) (step : σ → Nat → σ × Option Nat) : Nat → Nat → σ → σ × Option Nat
+  | 0, _, s => (s, none)
+  | fuel + 1, pos, s =>
+    if pos ≥ hay.size || impossibleAt info hay.size pos then (s, none) else
+    match pre.find hay ⟨pos, hay.size⟩ with
+    | none => (s, none)
+    | some sp =>
+      let offset := if sp.start ≤ sp.end then sp.end
+        else (RegexAutomata.Match.new RegexAutomata.PatternID.ZERO sp).end
+      match step s offset with
+      | (s, some next) => preLines pre info hay step fuel next s
+      | (s, none) => (s, none)
+
+open RegexAutomata RegexAutomata.Hybrid RegexAutomata.Hybrid.Search in
+/-- The main regex's lazy DFA without a fast-line regex: the forward cache stays out of the
+`RegexCache` from line to line, each line is searched by the read-only loops, and their counters
+are summed (`acc`, `searched`) and written once (`addSearched`) before the cache goes back or is
+written. A stop resumes the search where it stopped (`resumeFwd`) and an error falls back to the
+PikeVM, as `Core.searchHalf` does. `inputF` is one `Input` for every line, the whole haystack with
+`haystackStart = 0`: the read-only loops read of it only the haystack, its end and the anchored
+mode once they are past the line's start (`fwdLoopRO_input`), so a prefilter's first candidate
+outside `[pos, hay.size]` (no prefilter answers one) sends the line to `findFwdImp` itself. -/
+@[specialize] def coreLines {σ : Type} (core : Meta.Core) (info : Meta.RegexInfo) (dfa : Hybrid.DFA)
+    (pre : Option Util.Prefilter) (univ : Bool) (inputF : Input) (hay : ByteArray)
+    (step : σ → Nat → σ × Option Nat) (capmatches : Util.Captures) (pikevm : Nfa.Thompson.PikeVM.Cache)
+    (reverse : Hybrid.Cache) (nofail : Nat) (fastLine : Option Meta.Cache) :
+    Nat → Nat → Hybrid.Cache → Nat → Bool → σ → RegexCache × (σ × Option Nat)
+  | 0, _, forward, acc, searched, s =>
+    let forward := if searched then addSearched forward acc else forward
+    ({ regex := { capmatches, pikevm, hybrid := some { forward, reverse }, nofail }, fastLine }, (s, none))
+  | fuel + 1, pos, forward, acc, searched, s =>
+    let finish (forward : Hybrid.Cache) (acc : Nat) (searched : Bool) (s : σ) : RegexCache × (σ × Option Nat) :=
+      let forward := if searched then addSearched forward acc else forward
+      ({ regex := { capmatches, pikevm, hybrid := some { forward, reverse }, nofail }, fastLine }, (s, none))
+    if pos ≥ hay.size || impossibleAt info hay.size pos then finish forward acc searched s else
+    let slow (forward : Hybrid.Cache) (acc : Nat) (searched : Bool) (s : σ)
+        (act : LazyM MatchError (Option HalfMatch)) : RegexCache × (σ × Option Nat) :=
+      let forward := if searched then addSearched forward acc else forward
+      let w := RegexMatcher.window hay pos
+      match act.runOn forward with
+      | (.ok none, forward) => finish forward 0 false s
+      | (.ok (some hm), forward) =>
+        match step s hm.offset with
+        | (s, some next) =>
+          coreLines core info dfa pre univ inputF hay step capmatches pikevm reverse nofail fastLine fuel next
+            forward 0 false s
+        | (s, none) => finish forward 0 false s
+      | (.error _, forward) =>
+        let mc : Meta.Cache := { capmatches, pikevm, hybrid := some { forward, reverse }, nofail }
+        let (r, mc) := (core.searchHalfNofail w).run mc
+        match mc with
+        | { capmatches, pikevm, hybrid := some { forward, reverse }, nofail } =>
+          match r with
+          | none =>
+            ({ regex := { capmatches, pikevm, hybrid := some { forward, reverse }, nofail }, fastLine }, (s, none))
+          | some hm =>
+            match step s hm.offset with
+            | (s, some next) =>
+              coreLines core info dfa pre univ inputF hay step capmatches pikevm reverse nofail fastLine fuel
+                next forward 0 false s
+            | (s, none) =>
+              ({ regex := { capmatches, pikevm, hybrid := some { forward, reverse }, nofail }, fastLine }, (s, none))
+        | mc => ({ regex := mc, fastLine }, (s, none)) -- unreachable: `searchHalfNofail` keeps `hybrid`
+    let entry : FwdStart := match pre with
+      | none =>
+        let sid := startStateRO dfa forward { lookBehind := none, anchored := .no }
+        if sid.isUnknown then .fresh else .loop pos sid
+      | some _ => fwdStartRO dfa forward (RegexMatcher.window hay pos) pre
+    match entry with
+    | .nothing => finish forward acc searched s
+    | .fresh => slow forward acc searched s (findFwdImp dfa (RegexMatcher.window hay pos) pre false)
+    | .restart at0 =>
+      let w := RegexMatcher.window hay pos
+      slow forward acc searched s (do
+        let sid ← prefilterRestart dfa w at0
+        Cache.searchStart at0
+        fwdLoop dfa w pre false univ at0 sid none)
+    | .loop at0 sid =>
+      if at0 < pos || at0 > hay.size then
+        slow forward acc searched s (findFwdImp dfa (RegexMatcher.window hay pos) pre false)
+      else
+      match fwdLoopRO dfa forward inputF pre false univ at0 sid unknownRO 0 at0 with
+      | .done fin _ matAt =>
+        let acc := acc + (fin - at0)
+        if matAt = 0 then finish forward acc true s else
+        match step s (matAt - 1) with
+        | (s, some next) =>
+          coreLines core info dfa pre univ inputF hay step capmatches pikevm reverse nofail fastLine fuel next
+            forward acc true s
+        | (s, none) => finish forward acc true s
+      | r =>
+        let w := RegexMatcher.window hay pos
+        slow forward acc searched s (do
+          Cache.searchStart at0
+          resumeFwd dfa w pre false univ r)
+
+/-- `scanCandidateLines` for `RegexMatcher`: the two loops above where they apply, else the
+default body (a fast-line regex, another strategy, a lazy DFA that skips empty matches in UTF-8
+mode, a cache without the lazy DFA's). -/
+@[inline] def scanCandidateLinesImpl {σ : Type} (m : RegexMatcher) (hay : ByteArray) (start : Nat)
+    (cache : RegexCache) (s : σ) (step : σ → Nat → σ × Option Nat) : RegexCache × Except NoError (σ × Option Nat) :=
+  let dflt (cache : RegexCache) := Matcher.scanLines (fun pos cache =>
+      let (r, cache) := m.candidateLine (window hay pos) cache
+      (cache, (.ok r : Except NoError _))) hay.size step (hay.size + 1) start cache s
+  match m.fastLineRegex, m.regex.strat with
+  | none, .pre p => (cache, .ok (preLines p.pre m.regex.info hay step (hay.size + 1) start s))
+  | none, .core c =>
+    match c.hybrid, cache with
+    | some h, { regex := { capmatches, pikevm, hybrid := some { forward, reverse }, nofail }, fastLine } =>
+      let dfa := h.forward
+      if dfa.nfa.hasEmpty && dfa.nfa.isUtf8 then
+        dflt { regex := { capmatches, pikevm, hybrid := some { forward, reverse }, nofail }, fastLine }
+      else
+        let (cache, r) := coreLines c m.regex.info dfa dfa.config.getPrefilter dfa.nfa.lookSetPrefixAny.isEmpty
+          (Input.new hay) hay step capmatches pikevm reverse nofail fastLine (hay.size + 1) start forward 0 false s
+        (cache, .ok r)
+    | _, cache => dflt cache
+  | _, _ => dflt cache
 
 end RegexMatcher
 
@@ -160,5 +306,6 @@ instance : Matcher RegexMatcher RegexCaptures NoError RegexCache where
   findCandidateLineWindow m haystack start cache :=
     let (r, cache) := m.candidateLine (RegexMatcher.window haystack start) cache
     (cache, .ok r)
+  scanCandidateLines := RegexMatcher.scanCandidateLinesImpl
 
 end Leangrep.GrepRegex

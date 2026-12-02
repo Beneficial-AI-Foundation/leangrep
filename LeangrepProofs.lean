@@ -17,6 +17,7 @@ import LeangrepProofs.GrepRegex.Literal
 import LeangrepProofs.GrepRegex.LiteralBytes
 import LeangrepProofs.GrepRegex.Matcher
 import LeangrepProofs.GrepRegex.NonMatching
+import LeangrepProofs.GrepRegex.ScanLines
 import LeangrepProofs.GrepRegex.Strip
 import LeangrepProofs.Ignore.Dir
 import LeangrepProofs.Ignore.Gitignore
