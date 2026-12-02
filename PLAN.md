@@ -26,7 +26,7 @@ Contents: [how to use](#how-to-use-this-file) · [survey](#survey) ·
   17 (session 149) stands after Phase 12. Phase 18 (session 220) stands after them, then Phase 19
   (session 257, A-41), Phase 20 (session 272, A-45), and Phase 21 (session 453, A-59) last: its step 1 is P21.1 to
   P21.3, and its later steps are briefs until each has had its planning session (step 2's: session 457 measured it, session
-  458 printed P21.4 and the two `Api` changes, A-66; session 460 printed P21.5 and P21.6, A-68; P21.7 and P21.9 have no marker until the next one prints P21.7, whose proof is not finished; P21.8 is a brief after the gate). Each of Phase 18's steps
+  458 printed P21.4 and the two `Api` changes, A-66; session 460 printed P21.5 to P21.7 and P21.9, A-68; P21.8 is a brief after the gate). Each of Phase 18's steps
   was planned by the user in a session of its own before it was built (A-29). P18.2
   was planned in session 221 (A-30) as P18.2a to P18.2e, P18.3 in session 222 (A-31) as
   P18.3a to P18.3c, P18.4 in session 223 (A-32) as P18.4a and P18.4b, P18.5 in session 237
@@ -154,7 +154,7 @@ is about what the pool does), `lazy.rs`.
 | 18 | Performance, round two (A-29, PR-20; planned in session 220): each fast path proved equal to the code it replaces. P18.1 adds seven bench cases (dense matches, `-F -f` word lists searched) and records the 54-case baseline. P18.2, the sink and printer path, was planned in session 221 (A-30) as P18.2a to P18.2e: attributes that inline one line's path, the search compiled once for each printer's sink, `trimLineTerminator` without its copy, then the table and the merge. P18.3, the search entry, was planned in session 222 (A-31) as P18.3a to P18.3c: attributes that inline the lazy DFA's entry, the fast path's loop as a recursion proved equal to the `for` loop, then the table, the merge and rule 7. P18.4, two needle items, was planned in session 223 (A-32) as P18.4a and P18.4b: `verify` as a loop over machine words proved equal to its first form, then the table and the merge; the brief's second item, no Rabin-Karp prefilter above 64 needles, was measured and is not planned (Q-34). Session 235 (A-35) added P18.1b (the timing protocol: nine runs, medians, a RAM disk) and P18.4c (P18.4a timed again under it). P18.5, regex compile, was planned in session 237 (A-36) as P18.5a to P18.5c: `ByteSet` as four machine words, each operation proved to be the one it was on the 256-bit number; the UTF-8 sequences of a range in one loop, proved equal to `toArray`; then the table and the merge. P18.6, a port of Aho-Corasick, was planned in session 242 (A-37) as P18.6a to P18.6j: the noncontiguous NFA and the DFA, not used; a specification of a leftmost-first automaton and the search proved from it; five proof tasks that the two automata meet it; shared checked construction; the prefilter of more than 64 needles and the strategy from 3,000 literals switched to it; then the table and the merge. Each step is built on its own branch and merged only if it makes a target case faster | 27 tasks | not estimated |
 | 19 | Totality (A-41; planned in session 257): every `partial def` that can be total is made total, 78 of 83, in 13 tasks of whole files, each one printed patch; the five that read unbounded input stay, and `scripts/partial-allowed.txt`, which lint checks, lists them. P19.14 times the phase | 14 | 14 (done: sessions 258 to 271) |
 | 20 | The regex engine proved correct, tier A (A-45, PR-29; planned in session 272): what decides which lines rg prints, against one specification, the HIR's semantics over bytes (`Hir.Matches`, with a runnable form run by suite `regex-spec`). Seventeen primary theorems, each marked `primary-spec` in its docstring: the spec's runnable form, the HIR's properties and `isImpossible` (A5), `nonMatchingBytes`, the strip and the configured HIR (A3), the prefix and inner literals (A4), the compiler (A1), the PikeVM (A2), the forward lazy DFA (A6), the meta regex's half search and `isMatch`, and the matcher's candidate-line search and `shortestMatchAt`. Two port changes, each waiting for the user (Q-45: `Hir.eqb`; Q-46: the PikeVM's half search). Three opening tasks write the intermediate statements of the compiler, the PikeVM and the lazy DFA. Tier B is NP-7 | 21, and the tasks P20.13, P20.15 and P20.17 write | not estimated |
-| 21 | Performance, round three (A-59, A-60, PR-62; planned in session 453): the costs of a run, a line and a match. Step 1 is done (sessions 454 to 456), both tasks kept: three constants computed before `main` become functions (P21.1, gated on start-up instructions), the line count of `-n` eight bytes a step, proved equal to the byte loop (P21.2), the step's table (P21.3: 0.936 of before on the geometric mean of the 54 cases, 2.97 times rg, no eligible regression); each a printed patch. Steps 2 to 4 (a line without allocation, the match iterator, the printing sinks) and two probes are briefs, each planned in a session of its own; Q-76 answered (A-62): equality. Step 2 measured in session 457 (PR-63: the read-only search proved equal to `findFwdImp`); Q-79 answered B (A-65: the batched round, two `Api` changes); planned in part in session 458 (A-66): P21.4 printed (the read-only search resumed where it stops, proved), P21.5 to P21.9 for its next planning session; P21.4 done (session 459); Q-80 answered A (A-67: `mayQuit`); planned further in session 460 (A-68): P21.5 (the matcher's batch, proved equal to its default) and P21.6 (the sink's batch and the laws of a sink that takes runs, proved for the summary sink) printed; P21.7 (the round) has its port text, its statement and its suite but not its proof, so it and P21.9 (the gate) have no marker yet; in instructions the round is 0.185 of before on `one_every_line` and 0.921 on the geometric mean of the 54 cases | 6, and briefs | 3 (done: sessions 454 to 456), then a planning session a step |
+| 21 | Performance, round three (A-59, A-60, PR-62; planned in session 453): the costs of a run, a line and a match. Step 1 is done (sessions 454 to 456), both tasks kept: three constants computed before `main` become functions (P21.1, gated on start-up instructions), the line count of `-n` eight bytes a step, proved equal to the byte loop (P21.2), the step's table (P21.3: 0.936 of before on the geometric mean of the 54 cases, 2.97 times rg, no eligible regression); each a printed patch. Steps 2 to 4 (a line without allocation, the match iterator, the printing sinks) and two probes are briefs, each planned in a session of its own; Q-76 answered (A-62): equality. Step 2 measured in session 457 (PR-63: the read-only search proved equal to `findFwdImp`); Q-79 answered B (A-65: the batched round, two `Api` changes); planned in part in session 458 (A-66): P21.4 printed (the read-only search resumed where it stops, proved), P21.5 to P21.9 for its next planning session; P21.4 done (session 459); Q-80 answered A (A-67: `mayQuit`); planned in session 460 (A-68): P21.5 (the matcher's batch, proved equal to its default), P21.6 (the sink's batch and the laws of a sink that takes runs, proved for the summary sink), P21.7 (the round, proved equal to the loop) and P21.9 (the step's gate) printed; in instructions the step is 0.185 of before on `one_every_line` and 0.921 on the geometric mean of the 54 cases | 8, and briefs | 3 (done: sessions 454 to 456), then a planning session a step |
 | later | **Needs planning** (A-43, session 256 continued): six things ripgrep has that the port lacks (the one-pass DFA and the bounded backtracker; SIMD searchers; the reverse strategies of `meta`; Aho-Corasick's contiguous NFA and prefilters; threads and memory maps; and, since A-44, a dense DFA in `meta` that is fast), as briefs NP-1 to NP-6 at the end of this file; and, since A-45, tier B of the regex engine's proof (NP-7). No task: each needs a planning session first | - | - |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
@@ -28425,17 +28425,17 @@ PR-62's):
 | Step | PR-62 items | State |
 |---|---|---|
 | 1 | 1 (start-up constants) and 2 (the line count eight bytes a step) | **done: P21.1, P21.2, P21.3** (sessions 454 to 456; both patches kept) |
-| 2 | 3 and 4: an entry into the matcher that allocates nothing, and the searcher's round without the monad's cells | **measured in session 457** (PR-63); Q-79 answered (A-65): B, the batched round; **planned in part in session 458** (A-66, "Step 2: the batched round" below): P21.4 printed, **done in session 459**; Q-80 answered (A-67): A, `mayQuit`; **planned further in session 460** (A-68): P21.5 and P21.6 printed; P21.7's port text, statement and suite settled, its proof not finished: it and P21.9 wait for the step's next planning session; P21.8 a brief after the gate |
+| 2 | 3 and 4: an entry into the matcher that allocates nothing, and the searcher's round without the monad's cells | **measured in session 457** (PR-63); Q-79 answered (A-65): B, the batched round; **planned in part in session 458** (A-66, "Step 2: the batched round" below): P21.4 printed, **done in session 459**; Q-80 answered (A-67): A, `mayQuit`; **planned in session 460** (A-68): P21.5, P21.6, P21.7 and P21.9 printed; P21.8 a brief after the gate |
 | 3 | 5: the match iterator | a brief below |
 | 4 | 6: the printing sinks | a brief below |
 | beside them | 8: a probe of a word-at-a-time scan for small needle sets; 9: system calls per file | briefs below |
 
-**The tasks a session may take from this phase are P21.1 to P21.6**, in that order. A session that finds them `[x]`
-stops and reports that step 2 needs its next planning session. It does not plan a step and does not build from a
-brief. Step 2's first planning session (session 457, A-64) wrote no task; after the user's answer B to Q-79 (A-65: the
-batched round) its second (session 458, A-66) printed P21.4 and the two `Api` changes; its third (session 460, A-68)
-printed P21.5 and P21.6 and left P21.7 and P21.9 without a status marker for a fourth, which begins with the list at
-the end of "Step 2: the batched round"; no session builds from a task without a marker.
+**The tasks a session may take from this phase are P21.1 to P21.7 and P21.9**, in that order. A session that finds
+them `[x]` stops and reports that the next step needs its planning session (P21.8 and steps 3 and 4 are briefs). It
+does not plan a step and does not build from a brief. Step 2's first planning session (session 457, A-64) wrote no
+task; after the user's answer B to Q-79 (A-65: the batched round) its second (session 458, A-66) printed P21.4 and the
+two `Api` changes; its third (session 460, A-68) printed P21.5, P21.6, P21.7 and P21.9; no session builds from a task
+without a marker.
 
 **What was checked in session 453, on a scratch worktree of `9c07e56`** (evidence, not a dependency:
 `/home/semar/.cache/leangrep-baselines/phase21-plan/`):
@@ -29302,17 +29302,14 @@ index 0903a27..1814920 100644
 **Done when:** the table and `startup.txt` are in PROGRESS.md (or the reason there is none); the four commands pass
 with the counts P21.2 recorded.
 
-### Step 2: the batched round (A-65), planned in part (sessions 458 and 460)
+### Step 2: the batched round (A-65), planned (sessions 458 and 460)
 
 Planned by session 458 (A-66) as A-65 asks: its six probes, in order, then P21.4 in exact text and the two `Api`
-changes. **Session 460 (A-68) did the list session 458 left ("What session 460 found" below) and printed P21.5 and
-P21.6 in exact text**: each is one patch with its proof, built and run through the four commands on a scratch
-worktree of `2a71d81` before it was printed, then extracted from this file with the command its task prints and
-checked with `git apply --check`, one after the other, on a fresh tree. **P21.7's port text, its statement and its
-suite are settled and run, but its proof is not finished: P21.7 and P21.9 carry no status marker, so the next-task
-rule picks neither** (CLAUDE.md rule 7: the step is split, and PROGRESS.md "Session 460" logs what is left). Step 2's
-next planning session finishes them: the list at the end of this section. P21.8 is a brief after the gate. Evidence,
-not a dependency: `/home/semar/.cache/leangrep-baselines/phase21-step2-b/` (session 458) and
+changes. **Session 460 (A-68) did the list session 458 left ("What session 460 found" below) and printed P21.5,
+P21.6, P21.7 and P21.9 in exact text**: each of the first three is one patch with its proof, built and run through
+the four commands on a scratch worktree of `2a71d81` before it was printed, then extracted from this file with the
+command its task prints and checked with `git apply --check`, one after the other, on a fresh tree. P21.8 is a brief
+after the gate. Evidence, not a dependency: `/home/semar/.cache/leangrep-baselines/phase21-step2-b/` (session 458) and
 `/home/semar/.cache/leangrep-baselines/phase21-step2-c/` (session 460); a `NOTES.md` indexes each.
 
 **What the probes found** (A-65's list; numbers are instructions, `perf stat -e instructions:u`, the load being 2.5 to
@@ -29412,7 +29409,7 @@ order; numbers are instructions, `perf stat -e instructions:u`; evidence, not a 
     given one; the matcher's error type must be empty, which `RegexMatcher`'s is) and for `DrainSink` over a sink that
     keeps them (if its take returns nothing while `P` holds). That the worker's printer holds no output when a round
     begins is a hypothesis of the composed theorem, not proved (P21.6 says why it is true).
-13. **The instruction table of the whole step** (binary `061a16ad24bb6960`, the tree of P21.7's port text, against
+13. **The instruction table of the whole step** (binary `2986edfbf6879925`, the tree of P21.7's patch, against
     `.lake/p21/P21.4/A`, `506c0a592a5bd06c`; P21.4's own binary has A's counts on every case): `one_every_line` 0.185
     (5,219.9 M to 965.8 M), `ctl_short_lines` 0.211, `one_count_invert_dense` 0.252, `one_count_dense` 0.380,
     `one_words_10k` 0.861, `one_only_matching_dense` 0.882, `one_count_matches_dense` 0.888, `one_words_1k` 0.955,
@@ -29432,10 +29429,15 @@ order; numbers are instructions, `perf stat -e instructions:u`; evidence, not a 
 16. **Session 459's open item** (`hybrid-fwd-ro`'s `corpus flush` check passes on nothing recorded, PROGRESS.md
     "Session 459, continued") is settled in P21.7's patch: the check is made only where a floor is given, and the grep
     corpus, where the path is reached, gives one. The suite prints `5 passed` in place of `6`.
-17. **Not finished: the round's proof.** Finding 11's statement is being proved by an intermediate recursion that
-    takes one line at a time; the line arithmetic and the monad's unfolding lemmas are written, the two inductions are
-    not (P21.7's brief says where it stands). Rule 3 of step 2 lets no port change in without its proof, so P21.7 is
-    not printed, and P21.9, which times it, has its text and no marker.
+17. **The round's proof** (`Core.matchByLineFast_eq`, 1,300 lines; P21.7 says how it goes) needed nothing more of the
+    port after finding 11's repair. Three things it showed. (a) With `--invert-match`, a matcher that answers a line
+    before the search's start makes the loop's `Match.new` take its panic branch (its comment, "callers pass start ≤
+    end", does not hold for an arbitrary matcher). The round and the loop are still equal there, because the panic's
+    value is the empty match and `roundInvert` has that branch (a line at or before the position). (b) Of
+    `roundKind`'s conditions the proof does not use `!cfg.passthru`, and of the position's it uses only that it is 0
+    or follows a terminator; both stay in the port, which is the text that was measured. (c) The proof file holds
+    three copies of port text, tied to it by `rfl` or `congr 1` (P21.7 names them): an edit to `round`,
+    `matchByLineFastInvert` or `runRound` breaks the proof at once.
 
 **Rules of step 2** (Phase 21's rules stand; these add to them):
 1. The tasks commit on the branch of the checkout the session runs in, one commit a task (rule 7). **P21.4 to P21.7
@@ -33087,33 +33089,42 @@ index 0000000..88933e5
 +end Tests.SinkRuns
 ```
 
-### P21.7 The round (no marker: its port text, its statement and its suite are settled and run; its proof is not finished; text by step 2's next planning session)
+### P21.7 `[ ]` The round: `matchByLineFast` batched for a sink that takes runs, proved equal to the loop
 
-`matchByLineFast` runs a batched round where `roundKind` names one, and the loop it has today (renamed
-`matchByLineFastLoop`, its body untouched) everywhere else. Session 460 settled everything but the proof:
+**Depends on:** P21.6 `[x]`. **Files:** `Leangrep/Searcher/Core.lean`, `LeangrepProofs/Searcher/Core.lean` (new),
+`LeangrepProofs/Core/Search.lean`, `LeangrepProofs.lean`, `Tests/SearcherRound.lean` (new), `Tests/HybridFwdRO.lean`,
+`Tests/Main.lean`.
 
-- **The port text** (`Leangrep/Searcher/Core.lean`; saved as `P21.7-port.patch` in session 460's evidence directory,
-  with the suite and the `hybrid-fwd-ro` change; it applies to the tree P21.6 leaves, and on that tree the four
-  commands pass: `lake build` 357 jobs; `lake test` 80 summary lines, 733,096 passed, 0 failed, 25,968 skipped;
-  `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`; binary `061a16ad24bb6960`):
+**Why.** This is the task that makes the step fast: for a search whose sink cannot stop it (`-c` and
+`--count-matches`; `-l` and `-q` only with `--stats`) and that has no context, no `--max-count` and no line numbers,
+the searcher asks the matcher once for a run of matching lines (P21.5)
+and hands the run to the sink as one event (P21.6), in a recursion whose state is its arguments, where the loop makes
+a call into the matcher, a call into the sink and 36 allocations for each line (finding 7). Every other search runs
+the loop as it is. The patch carries the proof that the two are the same function wherever the round runs.
+
+**What the patch does.**
+- `Leangrep/Searcher/Core.lean`: a bullet in the module header, and a section before the loop:
   - `roundKind c buf : Option Bool`: `some invert` when the search has no context, no `--max-count`, no `--passthru`,
     no stop on a line that does not match, no binary detection by the core and no line numbers, begins at the start
     of a line, has a line terminator that is not NUL (finding 11), and the sink's `mayQuit` answers `false`
-    (finding 10).
-  - `round` (and `roundInvert` with `firstLine` for `--invert-match`): a recursion whose state is its arguments. One
-    `Matcher.scanCandidateLines` call from the position gathers a run of matching lines that follow one another
-    (`RunScan`, `runStep`; the lines found by `lineStartFrom` and `lineEndAt`, `memrchr` and `memchr`, not
-    `Lines.locate`); the run goes to the sink as one `Sink.matchedRun`; what ended the scan is then acted on (a line
-    that does not follow the run goes to `Sink.matched`; a candidate line is confirmed by `Matcher.isMatch`). Two
-    fuels, laid out as the two loops': the rounds `matchByLineFastLoop` has left and the searches `findByLineFast` has
-    left, with `RunScan.left` bounding a run by the rounds left, so the recursion is the loop even where the loop's
-    fuel runs out (the suite reaches it: `out of rounds 3`).
-  - The hook (finding 8): `matchByLineFast` reads `roundKind` by `modifyGet` and calls the round through an
-    `@[inline]` `runRound`, which takes the core apart with no `get` before; `matchByLine` reads `isLineByLineFast` by
-    `modifyGet`.
-- **The statement**, compiled against the port text (`scratch/Stmt.lean` there, with the two compositions: for
-  `RegexMatcher` and the summary sink in any lawful monad with a clock, and for the worker's `DrainSink` over it in
-  `IO`, both by P21.5's and P21.6's theorems):
+    (finding 10); else `none`.
+  - `round` (and `roundInvert` with `firstLine` for `--invert-match`). One `Matcher.scanCandidateLines` call from the
+    position gathers a run of matching lines that follow one another (`RunScan`, `runStep`; the lines found by
+    `lineStartFrom` and `lineEndAt`, `memrchr` and `memchr`, not `Lines.locate`); the run goes to the sink as one
+    `Sink.matchedRun`; then what ended the scan is acted on (a line that does not follow the run goes to
+    `Sink.matched`; a candidate line is confirmed by `Matcher.isMatch`). Two fuels, laid out as the two loops': the
+    rounds the loop has left and the searches `findByLineFast` has left, with `RunScan.left` bounding a run by the
+    rounds left, so the recursion is the loop even where the loop's fuel runs out.
+  - `runRound` (`@[inline]`, finding 8): takes the core apart with no `get` before and calls the round with its
+    arguments, so no closure holds the matcher's cache.
+  - The loop is renamed `matchByLineFastLoop`, its body untouched; `matchByLineFast` reads `roundKind` by `modifyGet`
+    and runs `round`, `roundInvert` or the loop; `matchByLine` reads `isLineByLineFast` by `modifyGet`.
+  - Nine definitions lose the keyword `private` and nothing else, because the proof names them: `callSink`,
+    `callMatcher`, `isMatch`, `countLines`, `binaryStop`, `sinkBreakContext`, `sinkMatched`, `findByLineFast`,
+    `matchByLineFastInvert`.
+- `LeangrepProofs/Searcher/Core.lean` (new, 1,300 lines; a subagent of session 460 wrote it, the session
+  checked it: the statement is the one the session wrote and ran first, no `sorry`, compiled from scratch), its import
+  in `LeangrepProofs.lean`:
 
   ```lean
   theorem Core.matchByLineFast_eq {M Caps MErr Cache S : Type} {m : Type → Type} [Monad m] [LawfulMonad m]
@@ -33129,31 +33140,95 @@ index 0000000..88933e5
   ```
 
   Every core, every start position, every matcher whose `scanCandidateLines` is the default body on the round's
-  step, every sink that keeps P21.6's laws while `P` holds.
-- **Run first** (Phase 13 rule 3), suite `searcher-round` (`Tests/SearcherRound.lean`): `Core.matchByLineFast` against
-  `Core.matchByLineFastLoop`, the result and every field of the core, with a matcher that answers from a table (a line
-  before the search's start, the middle of a line, the buffer's end, candidates confirmed and rejected, errors; its
-  cache is the log of its calls) and a sink that keeps the laws and nothing more, on every buffer of at most six bytes
-  over a letter and the terminator and 150 longer ones, every start position, with and without `--invert-match`, NUL
-  as the terminator on one seed in three: `searcher-round: cases 143496, rounds 24972, invert rounds 24972, loop only
-  93552, errors 2185, events 88399, joined 43383, out of rounds 3, differ 0`. The check has teeth: without finding
-  11's repair it fails.
-- **The proof** is begun and not finished. In the evidence directory: `roundproof/Core.lean`, the file for
-  `LeangrepProofs/Searcher/Core.lean` as the session left it, and `roundproof/private.patch`, which deletes the
-  keyword `private` from the nine definitions of `Leangrep/Searcher/Core.lean` the proof names (`callSink`,
-  `callMatcher`, `isMatch`, `countLines`, `binaryStop`, `sinkBreakContext`, `sinkMatched`, `findByLineFast`,
-  `matchByLineFastInvert`) and changes nothing else. It was written by a
-  subagent of session 460). Its route: a recursion that takes one line at a time (`findByLineFast` as `findRec`, then
-  the loop's round); the loop equals it by unrolling the two `for`s; `round` equals it by induction on the fuels, a
-  run of k lines being k rounds of it (`hscan` and `Matcher.scanLines`' recursion for the matcher's side,
-  `Sink.matchedRunLines` and `hsink` for the sink's), with the line arithmetic (`lineStartFrom` and `lineEndAt` are
-  `Lines.locate`'s when the position is the start of a line and the terminator is not NUL). The invariants: the
-  rounds left are at most `buf.size + 1`, `P` of the sink, the position is at or beyond the buffer's end or the start
-  of a line.
+  step, every sink that keeps P21.6's laws while `P` holds; the result and the whole core, in the monad. `hsz` is
+  the bound `memchr`'s specification needs.
+  How it is proved, for whoever must repair it. Where `roundKind` answers `none` the two are the same code.
+  Elsewhere: `locate_spec` (the round's line arithmetic, `lineStartFrom` and `lineEndAt`, is `Lines.locate`'s when
+  the terminator is not NUL); the `CoreM` actions evaluated at a state (`bind_apply` and the lemmas after it), so that
+  the loop becomes a recursion on its fuel: `findByLineFast` is `findRec` (`findByLineFast_apply`), and the loop
+  without `--invert-match` is `stepRec`, one `Sink.matched` call a line (`loop_eq_stepRec`); `scan_eq` (one scan of
+  `round` gathers a `Run` of lines that follow one another, which `Sink.matchedRun` takes as the `Sink.matched` calls:
+  `Run.matchedRun`) and `round_eq_stepRec`, by induction on the two fuels; with `--invert-match`, `firstLine_eq`,
+  `forIn_matches_apply` and `linesIn_step` (the loop over the lines before the next matching line makes
+  `Sink.matchedRunLines`' calls and counts `linesIn` lines), `matchByLineFastInvert_apply` and `loop_eq_roundInvert`.
+  The invariants: the sink's `P`, a position that is the buffer's end or the start of a line (`LineStart`), rounds
+  left that are at most `buf.size + 1`. **Three definitions of the proof file are copies of port text**: `roundAfter`
+  (`round`'s body after the scan) and `invTail` (`matchByLineFastInvert` after its search), each tied to the port by
+  `rfl`, and `finishRound` (what the private `runRound` makes of a round's result), tied to it by `congr 1` in the
+  last theorem. An edit to `round`, `matchByLineFastInvert` or `runRound` breaks the proof at once, and the copy is
+  changed with it. The file sets `linter.unusedSectionVars false` for the one
+  `variable` line its lemmas share. One case holds by the value of a panic: with `--invert-match`, a matcher that
+  answers a line before the search's start makes the loop's `Match.new` take its panic branch, whose value is the
+  empty match, and that is `roundInvert`'s branch for a line at or before the position (finding 17).
+- `LeangrepProofs/Core/Search.lean`: the theorem for the instances the binary runs, by P21.5's and P21.6's theorems:
 
-**Done when** (to be made exact with the patch): the theorem and the two compositions with their axiom guards; the
-suite; the four commands; `one_words_1k` and `ctl_words_100_w` not above 1.01 times the tree before in instructions
-(session 460: 0.955 and 0.990), read with the `P21-instr` script below; not timed.
+  ```lean
+  theorem matchByLineFast_summary {m : Type → Type} [Monad m] [LawfulMonad m] [Printer.MonadClock m] (buf : ByteArray)
+      (c : Searcher.Core GrepRegex.RegexMatcher GrepRegex.RegexCache
+        (Printer.SummarySink GrepRegex.RegexMatcher GrepRegex.RegexCache))
+      (hsz : buf.size < USize.size) :
+      Searcher.Core.matchByLineFast (m := m) buf c = Searcher.Core.matchByLineFastLoop buf c
+  theorem matchByLineFast_drain (buf : ByteArray)
+      (c : Searcher.Core PatternMatcher PatternCache (DrainSink (Printer.SummarySink PatternMatcher PatternCache)))
+      (hsz : buf.size < USize.size) (htake : c.sink.take = summaryTake)
+      (hempty : c.sink.inner.summary.wtr.wtr.bytes = ByteArray.empty) :
+      Searcher.Core.matchByLineFast (m := IO) buf c = Searcher.Core.matchByLineFastLoop buf c
+  ```
+
+  The first is the summary sink alone, in any lawful monad with a clock. The second is the sink the search worker
+  runs, `DrainSink` over the summary sink; `summaryTake` is the take `SearchWorker.searchWith` gives it, written out
+  as a definition there, and `hempty` says the printer holds no output when the round begins, which is true of the
+  worker (every event ends with a take) and is a hypothesis here, not proved (finding 12). The axiom guards of
+  `Core.matchByLineFast_eq`, of `Core.matchByLineFast_eq_io` (the same for `IO`, in the new file) and of these two
+  print `[propext, Classical.choice, Quot.sound]`.
+- `Tests/SearcherRound.lean`, suite `searcher-round` (Phase 13 rule 3, run first), registered in `Tests/Main.lean`:
+  `Core.matchByLineFast` against `Core.matchByLineFastLoop` on the same core, the result and every field of the core
+  compared. The matcher is not a regex: it answers from a table (a line before the search's start, the middle of a
+  line, the buffer's end, candidates confirmed and rejected, errors), and its cache is the log of its calls, so equal
+  cores made the same calls in the same order. The sink records its events, answers `false` to `mayQuit`, and keeps
+  the laws and nothing more (a run that is not a range of the buffer is an error). Every buffer of at most six bytes
+  over a letter and the terminator, and 150 longer ones; every start position, the ones no search has included; with
+  and without `--invert-match`; NUL as the terminator on one seed in three (no round runs there). Two checks: no
+  difference, and floors on the rounds, the invert rounds, the cases that run the loop only, the errors, the events,
+  the events that join a run, and the cases where the loop's fuel runs out. The table has not the two answers on
+  which the loop itself panics (the test driver aborts on a panic; finding 11 has the run with them).
+- `Tests/HybridFwdRO.lean` (finding 16): `report` checks probe 3 only where it is given a floor, and the grep corpus
+  gives one (25,000 runs; 29,034 measured). The suite passes five checks, not six.
+
+**Measured in session 460** (the tree of P21.5's, P21.6's and this patch, on `2a71d81` with the collaborator's rename in
+`RabinKarp.lean`): `searcher-round: cases 143496, rounds 24972, invert rounds 24972, loop only 93552, errors 2185,
+events 88399, joined 43383, out of rounds 3, differ 0`. Without finding 11's repair the suite fails. The binary
+(`2986edfbf6879925`) against the tree P21.6 leaves (`89a6909aaf5e984f`) in instructions, `.lake/p21/instr.sh` (three runs a
+reading; `.lake/p21/P21.4/A` has the "before" counts to within 0.2%):
+
+| case | before | after | after ÷ before |
+|---|---:|---:|---:|
+| `one_every_line` | 5,219,833,446 | 965,793,424 | 0.185 |
+| `one_count_dense` | 938,290,830 | 356,800,789 | 0.380 |
+| `one_count_invert_dense` | 1,919,852,897 | 483,884,791 | 0.252 |
+| `one_words_1k` | 1,614,887,765 | 1,541,732,003 | 0.955 |
+| `ctl_words_100_w` | 1,296,694,404 | 1,284,290,406 | 0.990 |
+| `one_only_matching_count` | 102,979,101 | 107,416,944 | 1.043 |
+
+All 57 cases are in finding 13: every output equal, the geometric mean 0.921 on the 54.
+
+**Steps.** From the repository root, in this order:
+
+```
+mkdir -p .lake/p21/P21.7 && lake build && cp .lake/build/bin/leangrep .lake/p21/P21.7/A
+awk -v id="P21.7" '$0 == "```diff " id {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p21/P21.7.patch
+git apply --check .lake/p21/P21.7.patch
+git apply .lake/p21/P21.7.patch
+lake build && cp .lake/build/bin/leangrep .lake/p21/P21.7/B
+awk '$0 == "```bash P21-instr" {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p21/instr.sh
+chmod +x .lake/p21/instr.sh
+.lake/p21/instr.sh .lake/p21/P21.7/A .lake/p21/P21.7/B > .lake/p21/P21.7/instr.txt
+awk 'NR <= 6 {a[$2] = $3} NR > 6 {printf "%-26s %.3f\n", $2, $3 / a[$2]}' .lake/p21/P21.7/instr.txt
+```
+
+Then the four commands. The last line prints, for each of the six cases, B's instructions over A's. If
+`.lake/p21/instr.sh` says there is no bench corpus, run `scripts/bench.sh -n 1 one_literal` once and repeat the last
+two lines. The script:
 
 ```bash P21-instr
 #!/usr/bin/env bash
@@ -33184,7 +33259,2023 @@ for bin in "$@"; do
 done
 ```
 
-### P21.9 (no marker until P21.7 is printed) The step's gate: the round timed against the binary before P21.4
+**Counts (rule 3).** `lake build`: 358 jobs (357 before: the new `LeangrepProofs.Searcher.Core`). `lake test`:
+80 summary lines (79 before), 733,096 passed (733,095 before: `searcher-round`'s two checks, and
+`hybrid-fwd-ro` one fewer), 0 failed, 25,968 skipped (unchanged). `difftest-selftest: 26 passed, 0 failed`; `difftest:
+2903 passed, 0 failed`; `lint: ok`.
+
+**Gate: none in time** (rule 1 of step 2): P21.9 times the step. The instruction reading of "Steps" is this task's check
+that the round runs and that the shared cache of finding 8 is not back.
+
+**Done when:** the patch is applied as printed; `lake test -- searcher-round` prints `2 passed, 0 failed` and its
+first line ends `differ 0`; `lake test -- hybrid-fwd-ro` prints `5 passed, 0 failed`; `/usr/bin/grep -c
+'matchByLineFast_eq' LeangrepProofs/Searcher/Core.lean` prints at least 3; the last line of "Steps" prints a number
+under 0.25 for `one_every_line` and not above 1.01 for `one_words_1k` and for `ctl_words_100_w`; the four commands
+pass with the counts above; PROGRESS.md has the hashes of `.lake/p21/P21.7/A` and `B` and the six ratios.
+
+The patch:
+
+```diff P21.7
+diff --git a/Leangrep/Searcher/Core.lean b/Leangrep/Searcher/Core.lean
+index 815a3cf..266f966 100644
+--- a/Leangrep/Searcher/Core.lean
++++ b/Leangrep/Searcher/Core.lean
+@@ -38,6 +38,14 @@ Deliberate differences from Rust:
+   `sinkContext`. A function in `CoreM` that is called, not inlined, returns its result and the
+   core as a pair in an `Except` in the monad's result: three objects for each call, eight calls
+   for each sunk line. Inlined, the compiler removes them. No definition changes.
++- The batched round (PLAN.md Phase 21, step 2, P21.7; PR-25, A-65; Rust has none): where
++  `roundKind` names one (a sink that takes runs, no context, no `--max-count`, no line numbers,
++  no `--passthru`, no binary detection by the core, a line terminator that is not NUL),
++  `matchByLineFast` runs `round` or `roundInvert`, a recursion whose state is its arguments, in
++  place of the loop (`matchByLineFastLoop`: Rust's loop, which every other search still runs).
++  The lines come from `Matcher.scanCandidateLines` and go to the sink as runs
++  (`Sink.matchedRun`). `LeangrepProofs/Searcher/Core.lean` proves the two equal
++  (`Core.matchByLineFast_eq`).
+ -/
+ namespace Leangrep.Searcher
+ 
+@@ -111,7 +119,7 @@ def isLineByLineFast (self : Core M Cache S) : Bool := Id.run do
+ nothing else holds the sink while the method runs: a printer's sink would otherwise copy all of
+ its output on every call. -/
+ @[inline]
+-private def callSink (f : S → Searcher → m (Except SinkError (α × S))) : CoreM M Cache S m α :=
++def callSink (f : S → Searcher → m (Except SinkError (α × S))) : CoreM M Cache S m α :=
+   fun c => match c with
+   | { searcher, matcher, cache, sink, binary, pos, absoluteByteOffset, binaryByteOffset,
+       lineNumber, lastLineCounted, lastLineVisited, afterContextLeft, hasSunk, hasMatched,
+@@ -125,7 +133,7 @@ private def callSink (f : S → Searcher → m (Except SinkError (α × S))) : C
+ taken apart first, so that nothing else holds the cache while the search runs (see the header).
+ A matcher error becomes a `SinkError` message; the state, and the cache, are lost with it. -/
+ @[inline]
+-private def callMatcher (f : M → Cache → Cache × Except MErr α) : CoreM M Cache S m α :=
++def callMatcher (f : M → Cache → Cache × Except MErr α) : CoreM M Cache S m α :=
+   fun c => match c with
+   | { searcher, matcher, cache, sink, binary, pos, absoluteByteOffset, binaryByteOffset,
+       lineNumber, lastLineCounted, lastLineVisited, afterContextLeft, hasSunk, hasMatched,
+@@ -147,7 +155,7 @@ def binaryData (binaryByteOffset : Nat) : CoreM M Cache S m Bool :=
+   callSink fun s se => Sink.binaryData s se binaryByteOffset
+ 
+ @[inline]
+-private def isMatch (line : ByteArray) : CoreM M Cache S m Bool := do
++def isMatch (line : ByteArray) : CoreM M Cache S m Bool := do
+   -- Strip the terminator, as line-by-line searching does: `(?m)^$` must not match after it.
+   let slice := Lines.withoutTerminator line (← get).config.lineTerm
+   callMatcher fun matcher cache => Matcher.isMatch matcher slice cache
+@@ -174,7 +182,7 @@ def finish (byteCount : Nat) (binaryByteOffset : Option Nat) : CoreM M Cache S m
+     (·.map ((), ·)) <$> (Sink.finish s se { byteCount, binaryByteOffset } : m _)
+ 
+ @[inline]
+-private def countLines (buf : ByteArray) (upto : Nat) : CoreM M Cache S m Unit := modify fun c =>
++def countLines (buf : ByteArray) (upto : Nat) : CoreM M Cache S m Unit := modify fun c =>
+   match c.lineNumber with
+   | none => c
+   | some n =>
+@@ -218,11 +226,11 @@ def detectBinary (buf : ByteArray) (range : Match) : CoreM M Cache S m Bool := d
+ 
+ /-- Rust's `self.binary && self.detect_binary(buf, range)?`, short-circuiting. -/
+ @[inline]
+-private def binaryStop (buf : ByteArray) (range : Match) : CoreM M Cache S m Bool := do
++def binaryStop (buf : ByteArray) (range : Match) : CoreM M Cache S m Bool := do
+   if (← get).binary then detectBinary buf range else pure false
+ 
+ @[inline]
+-private def sinkBreakContext (startOfLine : Nat) : CoreM M Cache S m Bool := do
++def sinkBreakContext (startOfLine : Nat) : CoreM M Cache S m Bool := do
+   let c ← get
+   let isGap := c.lastLineVisited < startOfLine
+   let anyContext := c.config.beforeContext > 0 || c.config.afterContext > 0
+@@ -230,7 +238,7 @@ private def sinkBreakContext (startOfLine : Nat) : CoreM M Cache S m Bool := do
+   callSink Sink.contextBreak
+ 
+ @[inline]
+-private def sinkMatched (buf : ByteArray) (range : Match) : CoreM M Cache S m Bool := do
++def sinkMatched (buf : ByteArray) (range : Match) : CoreM M Cache S m Bool := do
+   if ← binaryStop buf range then return false
+   if !(← sinkBreakContext range.start) then return false
+   countLines buf range.start
+@@ -345,7 +353,7 @@ private def matchByLineSlow (buf : ByteArray) : CoreM M Cache S m Bool := do
+     if (← get).config.stopOnNonmatch && !success && (← get).hasMatched then return false
+   return true
+ 
+-private def findByLineFast (buf : ByteArray) : CoreM M Cache S m (Option Match) := do
++def findByLineFast (buf : ByteArray) : CoreM M Cache S m (Option Match) := do
+   -- Read what the loop needs, and let go of the core: `callMatcher` must find the cache alone.
+   -- No sink call or match counting happens in the loop, so none of it changes.
+   let c ← get
+@@ -370,7 +378,7 @@ private def findByLineFast (buf : ByteArray) : CoreM M Cache S m (Option Match)
+       pos := line.end
+   return none
+ 
+-private def matchByLineFastInvert (buf : ByteArray) : CoreM M Cache S m Bool := do
++def matchByLineFastInvert (buf : ByteArray) : CoreM M Cache S m Bool := do
+   let pos := (← get).pos
+   let invertMatch ← match ← findByLineFast buf with
+     | none => do setPos buf.size; pure (Match.new pos buf.size)
+@@ -387,7 +395,240 @@ private def matchByLineFastInvert (buf : ByteArray) : CoreM M Cache S m Bool :=
+     if (← get).hasExceededMatchLimit then return false
+   return true
+ 
+-private def matchByLineFast (buf : ByteArray) : CoreM M Cache S m FastMatchResult := do
++/-! ### The batched round (PLAN.md Phase 21, step 2, P21.7)
++
++For a sink that takes runs (`Sink.mayQuit` answers `false`) and the shape `roundKind` names,
++`matchByLineFastLoop`'s work on a buffer as a recursion whose state is its arguments. The lines
++come from `Matcher.scanCandidateLines`, which keeps its search state from line to line, and lines
++that follow one another go to the sink as one run (`Sink.matchedRun`). The fuels are laid out as
++the two loops': `fuel` is the rounds `matchByLineFastLoop` has left (one for each line handed
++over, or, with `--invert-match`, each run of lines that do not match), `inner` the searches
++`findByLineFast` has left; so the recursion is that loop on any matcher, and
++`LeangrepProofs/Searcher/Core.lean` proves it for a matcher whose `scanCandidateLines` is the
++default body and a sink that keeps the laws of its `mayQuit`. -/
++
++/-- `Lines.locate`'s start of the line that holds `i`. The scan back stops at `ws` when `ws ≤ i`:
++`ws` is the start of a line (0, or just after a terminator), so no line that holds `i` starts
++before it. -/
++@[inline] def lineStartFrom (buf : ByteArray) (lt : UInt8) (ws i : Nat) : Nat :=
++  let lo := if ws ≤ i then ws else 0
++  match Memchr.memrchr lt buf lo i with
++  | some j => j + 1
++  | none => lo
++
++/-- `Lines.locate`'s end of the line that starts at `ls` and holds `i`. -/
++@[inline] def lineEndAt (buf : ByteArray) (lt : UInt8) (ls i : Nat) : Nat :=
++  if i > ls && buf[i - 1]! == lt then i
++  else match Memchr.memchr lt buf i with
++    | some j => j + 1
++    | none => buf.size
++
++/-- What one scan of the round gathers: the run `[start, end)` of `lines` lines that follow one
++another, and `left`, the lines it may still take; then what ended it: a line that does not follow
++the run (`hasNext`, `[nextStart, nextEnd)`), or a match beyond the buffer's end (`atEnd`). -/
++structure RunScan where
++  start : Nat
++  «end» : Nat
++  lines : Nat
++  left : Nat
++  nextStart : Nat := 0
++  nextEnd : Nat := 0
++  hasNext : Bool := false
++  atEnd : Bool := false
++
++/-- The round's `step`: the line of the match that ends at `i` joins the run when it is the run's
++first or follows it, and the scan goes on while the run may take more; any other line ends the
++scan. -/
++@[inline] def runStep (buf : ByteArray) (lt : UInt8) (r : RunScan) (i : Nat) : RunScan × Option Nat :=
++  let ls := lineStartFrom buf lt r.end i
++  if ls == buf.size then ({ r with atEnd := true }, none)
++  else
++    let le := lineEndAt buf lt ls i
++    if r.lines == 0 then
++      ({ r with start := ls, «end» := le, lines := 1, left := r.left - 1 }, if r.left > 1 then some le else none)
++    else if ls == r.end then
++      ({ r with «end» := le, lines := r.lines + 1, left := r.left - 1 }, if r.left > 1 then some le else none)
++    else ({ r with nextStart := ls, nextEnd := le, hasNext := true }, none)
++
++/-- What a round leaves of the core. -/
++structure RoundOut (Cache S : Type) where
++  keep : Bool
++  pos : Nat
++  cache : Cache
++  sink : S
++  count : Nat
++  lastLineVisited : Nat
++  hasSunk : Bool
++  hasMatched : Bool
++
++/-- The lines of `[a, e)`, the last one possibly without its terminator. -/
++@[inline] def linesIn (buf : ByteArray) (lt : UInt8) (a e : Nat) : Nat :=
++  Lines.countRange buf lt a e + (if e > a && buf[e - 1]! != lt then 1 else 0)
++
++/-- The sink's event for the lines `[a, e)` of `buf`, with no line number. -/
++@[inline] def runMatch (searcher : Searcher) (buf : ByteArray) (abs a e : Nat) : SinkMatch :=
++  { lineTerm := searcher.config.lineTerm, absoluteByteOffset := abs + a, lineNumber := none,
++    buffer := buf, bytesRangeInBuffer := ⟨a, e⟩ }
++
++/-- The round without `--invert-match`. One scan from `pos` gathers a run, which goes to the sink
++(an empty one too: it is no event); then what ended the scan is acted on: a line that does not
++follow the run goes to the sink alone, a candidate line is confirmed by `isMatch`, and the next
++scan begins after it. -/
++def round (searcher : Searcher) (matcher : M) (buf : ByteArray) (lt : UInt8) (abs : Nat) :
++    Nat → Nat → Nat → Cache → S → Nat → Nat → Bool → Bool → m (Except SinkError (RoundOut Cache S))
++  | 0, _, _, cache, sink, count, llv, hasSunk, hasMatched =>
++    pure (.ok { keep := true, pos := buf.size, cache, sink, count, lastLineVisited := llv, hasSunk, hasMatched })
++  | _ + 1, 0, _, cache, sink, count, llv, hasSunk, hasMatched =>
++    pure (.ok { keep := true, pos := buf.size, cache, sink, count, lastLineVisited := llv, hasSunk, hasMatched })
++  | fuel + 1, inner + 1, pos, cache, sink, count, llv, hasSunk, hasMatched =>
++    if pos ≥ buf.size then
++      pure (.ok { keep := true, pos := buf.size, cache, sink, count, lastLineVisited := llv, hasSunk, hasMatched })
++    else
++    match Matcher.scanCandidateLines matcher buf pos cache
++        ({ start := pos, «end» := pos, lines := 0, left := fuel + 1 } : RunScan) (runStep buf lt) with
++    | (_, .error e) => pure (.error (toString e))
++    | (cache, .ok (r, cand)) =>
++      Sink.matchedRun sink searcher (runMatch searcher buf abs r.start r.end) >>= fun
++      | .error e => pure (.error e)
++      | .ok (false, e, sink) =>
++        pure (.ok { keep := false, pos := e, cache, sink, count, lastLineVisited := llv, hasSunk, hasMatched })
++      | .ok (true, _, sink) =>
++        -- After the run: the rounds and the searches the two loops have left, and the core's fields.
++        let fuel' := if r.lines == 0 then fuel + 1 else min r.left fuel
++        let inner' := if r.lines == 0 then inner else buf.size
++        let count := count + r.lines
++        let llv := if r.lines == 0 then llv else r.end
++        let hasSunk := hasSunk || r.lines != 0
++        let hasMatched := hasMatched || r.lines != 0
++        if r.atEnd then
++          pure (.ok { keep := true, pos := buf.size, cache, sink, count, lastLineVisited := llv, hasSunk, hasMatched })
++        else if r.hasNext then
++          Sink.matched sink searcher (runMatch searcher buf abs r.nextStart r.nextEnd) >>= fun
++          | .error e => pure (.error e)
++          | .ok (false, sink) =>
++            pure (.ok { keep := false, pos := r.nextEnd, cache, sink, count := count + 1, lastLineVisited := llv,
++                        hasSunk, hasMatched := true })
++          | .ok (true, sink) =>
++            round searcher matcher buf lt abs (fuel' - 1) (buf.size + 1) r.nextEnd cache sink (count + 1)
++              r.nextEnd true true
++        else match cand with
++          | none =>
++            pure (.ok { keep := true, pos := buf.size, cache, sink, count, lastLineVisited := llv, hasSunk, hasMatched })
++          | some i =>
++            let ls := lineStartFrom buf lt r.end i
++            let le := lineEndAt buf lt ls i
++            match Matcher.isMatch matcher (Lines.withoutTerminator (buf.extract ls le) searcher.config.lineTerm)
++                cache with
++            | (_, .error e) => pure (.error (toString e))
++            | (cache, .ok false) =>
++              round searcher matcher buf lt abs fuel' inner' le cache sink count llv hasSunk hasMatched
++            | (cache, .ok true) =>
++              Sink.matched sink searcher (runMatch searcher buf abs ls le) >>= fun
++              | .error e => pure (.error e)
++              | .ok (false, sink) =>
++                pure (.ok { keep := false, pos := le, cache, sink, count := count + 1, lastLineVisited := llv,
++                            hasSunk, hasMatched := true })
++              | .ok (true, sink) =>
++                round searcher matcher buf lt abs (fuel' - 1) (buf.size + 1) le cache sink (count + 1) le true true
++termination_by fuel inner => (fuel, inner)
++decreasing_by
++  all_goals simp_wf
++  all_goals first
++    | (apply Prod.Lex.left; split <;> omega)
++    | (split
++       · apply Prod.Lex.right; omega
++       · apply Prod.Lex.left; omega)
++
++/-- `findByLineFast` as a recursion on its loop's fuel: the first matching line from `pos`, each
++search one scan that stops at its first line (`left := 1`). -/
++def firstLine (searcher : Searcher) (matcher : M) (buf : ByteArray) (lt : UInt8) :
++    Nat → Nat → Cache → Except String (Option (Nat × Nat) × Cache)
++  | 0, _, cache => .ok (none, cache)
++  | inner + 1, pos, cache =>
++    if pos ≥ buf.size then .ok (none, cache) else
++    match Matcher.scanCandidateLines matcher buf pos cache
++        ({ start := pos, «end» := pos, lines := 0, left := 1 } : RunScan) (runStep buf lt) with
++    | (_, .error e) => .error (toString e)
++    | (cache, .ok (r, cand)) =>
++      if r.atEnd then .ok (none, cache)
++      else if r.lines != 0 then .ok (some (r.start, r.end), cache)
++      else match cand with
++        | none => .ok (none, cache)
++        | some i =>
++          let ls := lineStartFrom buf lt pos i
++          let le := lineEndAt buf lt ls i
++          match Matcher.isMatch matcher (Lines.withoutTerminator (buf.extract ls le) searcher.config.lineTerm)
++              cache with
++          | (_, .error e) => .error (toString e)
++          | (cache, .ok true) => .ok (some (ls, le), cache)
++          | (cache, .ok false) => firstLine searcher matcher buf lt inner le cache
++
++/-- The round with `--invert-match`: the next matching line is searched for, and the lines before
++it are one run. -/
++def roundInvert (searcher : Searcher) (matcher : M) (buf : ByteArray) (lt : UInt8) (abs : Nat) :
++    Nat → Nat → Cache → S → Nat → Nat → Bool → Bool → m (Except SinkError (RoundOut Cache S))
++  | 0, _, cache, sink, count, llv, hasSunk, hasMatched =>
++    pure (.ok { keep := true, pos := buf.size, cache, sink, count, lastLineVisited := llv, hasSunk, hasMatched })
++  | fuel + 1, pos, cache, sink, count, llv, hasSunk, hasMatched =>
++    if pos ≥ buf.size then
++      pure (.ok { keep := true, pos := buf.size, cache, sink, count, lastLineVisited := llv, hasSunk, hasMatched })
++    else
++    match firstLine searcher matcher buf lt (buf.size + 1) pos cache with
++    | .error e => pure (.error e)
++    | .ok (found, cache) =>
++      let e := match found with
++        | none => buf.size
++        | some (ls, _) => ls
++      let next := match found with
++        | none => buf.size
++        | some (_, le) => le
++      if e ≤ pos then
++        roundInvert searcher matcher buf lt abs fuel next cache sink count llv hasSunk hasMatched
++      else
++        Sink.matchedRun sink searcher (runMatch searcher buf abs pos e) >>= fun
++        | .error err => pure (.error err)
++        | .ok (false, stopAt, sink) =>
++          pure (.ok { keep := false, pos := stopAt, cache, sink, count, lastLineVisited := llv, hasSunk,
++                      hasMatched := true })
++        | .ok (true, _, sink) =>
++          roundInvert searcher matcher buf lt abs fuel next cache sink (count + linesIn buf lt pos e) e true true
++
++/-- Which round runs on `buf`, if one does (`some invert`): no context, no `--max-count`, no
++`--passthru`, no stop on a line that does not match, no binary detection by the core, no line
++numbers, a search that begins at the start of a line, and a sink that takes runs. Not with NUL as
++the line terminator either: a byte read beyond the buffer is 0, so a line of a match a matcher put
++there would end beyond the buffer, where `Sink.matchedRun` promises nothing. -/
++def roundKind (c : Core M Cache S) (buf : ByteArray) : Option Bool :=
++  let cfg := c.config
++  if cfg.maxContext == 0 && cfg.maxMatches.isNone && !cfg.stopOnNonmatch && !c.binary && !cfg.passthru &&
++      c.lineNumber.isNone && c.afterContextLeft == 0 && cfg.lineTerm.asByte != 0 &&
++      !Sink.mayQuit (m := m) c.sink c.searcher &&
++      (c.pos == 0 || (c.pos ≤ buf.size && buf[c.pos - 1]! == cfg.lineTerm.asByte)) then
++    some cfg.invertMatch
++  else none
++
++/-- Run a round on the core's parts and put what it leaves back. The core is taken apart with no
++`get` before, and the round is called with its arguments, not kept in a closure: either would
++share the matcher's cache, whose tables are then copied at the round's first write. -/
++@[inline] private def runRound
++    (f : Searcher → M → UInt8 → Nat → Nat → Cache → S → Nat → Nat → Bool → Bool →
++      m (Except SinkError (RoundOut Cache S))) : CoreM M Cache S m FastMatchResult :=
++  fun c => ExceptT.mk (match c with
++    | { searcher, matcher, cache, sink, binary, pos, absoluteByteOffset, binaryByteOffset,
++        lineNumber, lastLineCounted, lastLineVisited, afterContextLeft, hasSunk, hasMatched,
++        count } =>
++      f searcher matcher searcher.config.lineTerm.asByte absoluteByteOffset pos cache sink count
++        lastLineVisited hasSunk hasMatched >>= fun
++      | .error e => pure (.error e)
++      | .ok o => pure (.ok (if o.keep then .«continue» else .stop,
++          { searcher, matcher, cache := o.cache, sink := o.sink, binary, pos := o.pos,
++            absoluteByteOffset, binaryByteOffset, lineNumber, lastLineCounted,
++            lastLineVisited := o.lastLineVisited, afterContextLeft, hasSunk := o.hasSunk,
++            hasMatched := o.hasMatched, count := o.count })))
++
++/-- The fast path's loop: one round for each matching line (or, with `--invert-match`, each run of
++lines that do not match). `matchByLineFast` runs it where no batched round applies. -/
++def matchByLineFastLoop (buf : ByteArray) : CoreM M Cache S m FastMatchResult := do
+   for _ in [0:buf.size + 1] do
+     let c ← get
+     if c.pos ≥ buf.size then break
+@@ -413,9 +654,24 @@ private def matchByLineFast (buf : ByteArray) : CoreM M Cache S m FastMatchResul
+   setPos buf.size
+   return .«continue»
+ 
++/-- The fast line-by-line search of `buf`: a batched round where one applies (`roundKind`), else
++the loop. `roundKind` is read by `modifyGet`, not `get`: a core read by `get` is shared while the
++round runs. -/
++def matchByLineFast (buf : ByteArray) : CoreM M Cache S m FastMatchResult := do
++  match ← modifyGet fun c => (roundKind (m := m) c buf, c) with
++  | some false =>
++    runRound fun searcher matcher lt abs pos cache sink count llv hasSunk hasMatched =>
++      round searcher matcher buf lt abs (buf.size + 1) (buf.size + 1) pos cache sink count llv hasSunk hasMatched
++  | some true =>
++    runRound fun searcher matcher lt abs pos cache sink count llv hasSunk hasMatched =>
++      roundInvert searcher matcher buf lt abs (buf.size + 1) pos cache sink count llv hasSunk hasMatched
++  | none => matchByLineFastLoop buf
++
+ /-- Search `buf` from `pos`, line by line; `false` means the search must stop. -/
+ def matchByLine (buf : ByteArray) : CoreM M Cache S m Bool := do
+-  if (← get).isLineByLineFast then
++  -- `modifyGet`, not `get`: a core read by `get` is shared while the fast path runs, and its
++  -- cache's tables would be copied at the round's first write (PLAN.md Phase 21, step 2).
++  if ← modifyGet fun c => (c.isLineByLineFast, c) then
+     match ← matchByLineFast buf with
+     | .switchToSlow => matchByLineSlow buf
+     | .«continue» => pure true
+diff --git a/LeangrepProofs.lean b/LeangrepProofs.lean
+index 5c24a8e..06621f1 100644
+--- a/LeangrepProofs.lean
++++ b/LeangrepProofs.lean
+@@ -42,6 +42,7 @@ import LeangrepProofs.RegexSyntax.Hir
+ import LeangrepProofs.RegexSyntax.Hir.Interval
+ import LeangrepProofs.RegexSyntax.Hir.Literal
+ import LeangrepProofs.RegexSyntax.Utf8
++import LeangrepProofs.Searcher.Core
+ import LeangrepProofs.Searcher.Lines
+ import LeangrepProofs.Searcher.Sink
+ import LeangrepProofs.Totality
+diff --git a/LeangrepProofs/Core/Search.lean b/LeangrepProofs/Core/Search.lean
+index 7191d08..d947655 100644
+--- a/LeangrepProofs/Core/Search.lean
++++ b/LeangrepProofs/Core/Search.lean
+@@ -1,9 +1,11 @@
+ import Leangrep.Core.Search
++import LeangrepProofs.GrepRegex.ScanLines
++import LeangrepProofs.Searcher.Core
+ import LeangrepProofs.Searcher.Sink
+ import LeangrepProofs.Printer.Summary
+ 
+ /-!
+-# Proofs about `Leangrep/Core/Search.lean` (PLAN.md P18.2b, P21.6)
++# Proofs about `Leangrep/Core/Search.lean` (PLAN.md P18.2b, P21.6, P21.7)
+ 
+ `SearchWorker.search` hands `searchWith` the search to run. It used to hand it a `fun`; it now
+ hands it `searchPathOn` or `searchStdinOn`, two definitions that exist so that the compiler makes
+@@ -15,7 +17,14 @@ replaced: an equation between `IO` actions, true by unfolding the definition.
+ `take` returns nothing: `DrainSink.takesRuns`. `summaryTake_empty` says the summary sink's `take`
+ returns nothing while the printer's output is empty.
+ 
+-Main theorems: `searchPathOn_eq`, `searchStdinOn_eq`, `DrainSink.takesRuns`, `summaryTake_empty`.
++The batched round is the loop for the instances the binary runs (PLAN.md Phase 21, step 2, P21.7):
++`matchByLineFast_summary` for `RegexMatcher` and the summary sink in any lawful monad with a clock, and
++`matchByLineFast_drain` for the search worker's sink, `DrainSink` over the summary sink in `IO`, while
++the printer holds no output. Both are `Searcher.Core.matchByLineFast_eq`
++(`LeangrepProofs/Searcher/Core.lean`) with `RegexMatcher.scanCandidateLines_eq` and the sinks' laws.
++
++Main theorems: `searchPathOn_eq`, `searchStdinOn_eq`, `DrainSink.takesRuns`, `summaryTake_empty`,
++`matchByLineFast_summary`, `matchByLineFast_drain`.
+ -/
+ namespace Leangrep.Core.SearchWorker
+ 
+@@ -130,4 +139,42 @@ theorem summaryTake_empty {M Cache : Type} (s : Printer.SummarySink M Cache)
+ #guard_msgs in
+ #print axioms summaryTake_empty
+ 
++/-- The batched round is the loop for the regex matcher and the summary sink: every core, every
++buffer below `USize.size`, in any lawful monad with a clock. -/
++theorem matchByLineFast_summary {m : Type → Type} [Monad m] [LawfulMonad m] [Printer.MonadClock m] (buf : ByteArray)
++    (c : Searcher.Core GrepRegex.RegexMatcher GrepRegex.RegexCache
++      (Printer.SummarySink GrepRegex.RegexMatcher GrepRegex.RegexCache))
++    (hsz : buf.size < USize.size) :
++    Searcher.Core.matchByLineFast (m := m) buf c = Searcher.Core.matchByLineFastLoop buf c :=
++  Searcher.Core.matchByLineFast_eq buf c hsz (fun _ _ _ => GrepRegex.RegexMatcher.scanCandidateLines_eq _ _ _ _ _ _)
++    _ (Printer.SummarySink.takesRuns (fun e => nomatch e) c.searcher c.sink.summary) (fun h => ⟨h, rfl⟩)
++
++/-- info: 'Leangrep.Core.SearchWorker.matchByLineFast_summary' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms matchByLineFast_summary
++
++/-- The summary sink's `take` of `SearchWorker.searchWith`. -/
++def summaryTake (sink : Printer.SummarySink PatternMatcher PatternCache) :
++    ByteArray × Printer.SummarySink PatternMatcher PatternCache :=
++  let (bytes, summary) := sink.summary.takeOutput
++  (bytes, { sink with summary })
++
++/-- And for the sink the search worker runs, the summary sink drained, while the printer holds no
++output (`hempty`: true of the worker when a round begins, since every event ends with a take; a
++hypothesis here). -/
++theorem matchByLineFast_drain (buf : ByteArray)
++    (c : Searcher.Core PatternMatcher PatternCache (DrainSink (Printer.SummarySink PatternMatcher PatternCache)))
++    (hsz : buf.size < USize.size) (htake : c.sink.take = summaryTake)
++    (hempty : c.sink.inner.summary.wtr.wtr.bytes = ByteArray.empty) :
++    Searcher.Core.matchByLineFast (m := IO) buf c = Searcher.Core.matchByLineFastLoop buf c :=
++  Searcher.Core.matchByLineFast_eq buf c hsz (fun _ _ _ => GrepRegex.RegexMatcher.scanCandidateLines_eq _ _ _ _ _ _)
++    _ (DrainSink.takesRuns c.searcher _
++        (Printer.SummarySink.takesRuns (fun e => nomatch e) c.searcher c.sink.inner.summary) summaryTake c.sink.write
++        (fun s hs => summaryTake_empty s (hs.2 ▸ hempty)))
++    (fun h => ⟨⟨h, rfl⟩, htake, rfl⟩)
++
++/-- info: 'Leangrep.Core.SearchWorker.matchByLineFast_drain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms matchByLineFast_drain
++
+ end Leangrep.Core.SearchWorker
+diff --git a/LeangrepProofs/Searcher/Core.lean b/LeangrepProofs/Searcher/Core.lean
+new file mode 100644
+index 0000000..9b09f2b
+--- /dev/null
++++ b/LeangrepProofs/Searcher/Core.lean
+@@ -0,0 +1,1300 @@
++import Leangrep.Searcher.Core
++import LeangrepProofs.Searcher.Lines
++import LeangrepProofs.Searcher.Sink
++
++/-!
++# The batched round: `Core.matchByLineFast` is `Core.matchByLineFastLoop`
++
++Proofs about `Leangrep/Searcher/Core.lean` (`searcher/src/searcher/core.rs`; the round is not in Rust:
++PLAN.md Phase 21, step 2).
++
++Main theorems:
++* `Core.matchByLineFast_eq`: on a buffer whose size fits a `USize`, for a matcher whose
++  `scanCandidateLines` is the default body on the round's `step`, and a sink that keeps the laws of
++  its `mayQuit` (`Sink.TakesRuns`, with an invariant that holds of the core's sink when `mayQuit`
++  answers `false`), `matchByLineFast` is the loop `matchByLineFastLoop`, in any lawful monad.
++* `Core.matchByLineFast_eq_io`: the same for `IO`.
++
++How the proof goes. Where `roundKind` answers `none` the two are the same code. Elsewhere the core is
++in the round's shape (no context, no `--max-count`, no line numbers, a terminator that is not NUL, a
++search that begins at the start of a line), and:
++* `locate_spec`: the round's line arithmetic (`lineStartFrom`, `lineEndAt`) is `Lines.locate`.
++* The `CoreM` actions are evaluated at a state (`bind_apply` and the lemmas after it), so that the
++  loop becomes a recursion on its fuel: `findByLineFast` is `findRec` (`findByLineFast_apply`), and
++  the loop without `--invert-match` is `stepRec`, one `Sink.matched` call a line (`loop_eq_stepRec`).
++* `scan_eq`: one scan of `round` gathers a run of lines that follow one another (`Run`); the run
++  goes to the sink as `Sink.matchedRun`, which on a sink that takes runs is the `Sink.matched` calls
++  (`Run.matchedRun`), so the scan and what `round` does after it are `stepRec` from the scan's
++  start. `round_eq_stepRec` follows by induction on the two fuels.
++* With `--invert-match`: `firstLine` is `findRec` (`firstLine_eq`); the loop over the lines before the
++  next matching line makes `Sink.matchedRunLines`'s calls and counts `linesIn` lines
++  (`forIn_matches_apply`, `linesIn_step`); so `matchByLineFastInvert` is `invOut`
++  (`matchByLineFastInvert_apply`) and the loop is `roundInvert` (`loop_eq_roundInvert`).
++
++The invariants the recursions carry: the sink's `P`, a position that is the buffer's end or the start
++of a line (`LineStart`), and rounds left that are at most `buf.size + 1`.
++-/
++
++set_option linter.unusedSectionVars false
++
++namespace Leangrep.Searcher
++open Leangrep.Matcher (Match LineMatchKind)
++
++namespace Core
++
++/-- A byte read beyond the buffer is 0. -/
++theorem getElem!_beyond (buf : ByteArray) (i : Nat) (h : buf.size ≤ i) : buf[i]! = 0 := by
++  rw [getElem!_neg buf i (by omega)]; rfl
++
++/-- A terminator that is not 0 is read inside the buffer. -/
++theorem lt_size_of_getElem! (buf : ByteArray) (lt : UInt8) (i : Nat) (hlt : lt ≠ 0) (h : buf[i]! = lt) :
++    i < buf.size := by
++  apply Classical.byContradiction
++  intro hn
++  exact hlt (by rw [← h, getElem!_beyond buf i (by omega)])
++
++private theorem map_getD (o : Option Nat) (d : Nat) :
++    (Option.map (fun x => x + 1) o).getD d = (match o with | some j => j + 1 | none => d) := by
++  cases o <;> rfl
++
++/-- `p` begins a line of `buf`: its first byte, or the byte after a terminator. -/
++def LineStart (buf : ByteArray) (lt : UInt8) (p : Nat) : Prop := p = 0 ∨ buf[p - 1]! = lt
++
++theorem LineStart.le_size {buf : ByteArray} {lt : UInt8} {p : Nat} (h : LineStart buf lt p) (hlt : lt ≠ 0) :
++    p ≤ buf.size := by
++  rcases h with h | h
++  · omega
++  · have := lt_size_of_getElem! buf lt _ hlt h
++    omega
++
++/-- The start `Lines.locate` answers: at most `i`, inside the buffer, the start of a line, and no
++terminator from it to `i`. -/
++theorem lineStartFrom_zero_spec (buf : ByteArray) (lt : UInt8) (i : Nat) (hsz : buf.size < USize.size) :
++    lineStartFrom buf lt 0 i ≤ i ∧ lineStartFrom buf lt 0 i ≤ buf.size ∧
++      LineStart buf lt (lineStartFrom buf lt 0 i) ∧
++      ∀ j, lineStartFrom buf lt 0 i ≤ j → j < i → j < buf.size → buf[j]! ≠ lt := by
++  unfold lineStartFrom
++  simp only [Nat.zero_le, ite_true]
++  cases hr : Memchr.memrchr lt buf 0 i with
++  | some k =>
++    rw [Memchr.memrchr_eq_some_iff _ _ _ _ _ hsz] at hr
++    obtain ⟨_, h2, h3, h4⟩ := hr
++    dsimp only
++    refine ⟨by omega, by omega, Or.inr (by simpa using h3), ?_⟩
++    intro j hj1 hj2 hj3
++    have := h4 j (by omega) (by omega)
++    simpa using this
++  | none =>
++    rw [Memchr.memrchr_eq_none_iff _ _ _ _ hsz] at hr
++    dsimp only
++    exact ⟨by omega, by omega, Or.inl rfl, fun j _ hj2 hj3 => hr j (by omega) (by omega)⟩
++
++/-- The scan back from the start of a line at or before `i` finds the start `Lines.locate` finds. -/
++theorem lineStartFrom_eq (buf : ByteArray) (lt : UInt8) (ws i : Nat) (hsz : buf.size < USize.size)
++    (hlt : lt ≠ 0) (hws : LineStart buf lt ws) : lineStartFrom buf lt ws i = lineStartFrom buf lt 0 i := by
++  have hwsz := hws.le_size hlt
++  by_cases h : ws ≤ i
++  · obtain ⟨a1, a2, a3, a4⟩ := lineStartFrom_zero_spec buf lt i hsz
++    obtain ⟨a, ha⟩ : ∃ a, lineStartFrom buf lt 0 i = a := ⟨_, rfl⟩
++    rw [ha] at a1 a2 a3 a4 ⊢
++    unfold lineStartFrom
++    simp only [h, ite_true]
++    cases hr : Memchr.memrchr lt buf ws i with
++    | some k =>
++      rw [Memchr.memrchr_eq_some_iff _ _ _ _ _ hsz] at hr
++      obtain ⟨h1, h2, h3, h4⟩ := hr
++      have h3' : buf[k]! = lt := by simpa using h3
++      show k + 1 = a
++      apply Classical.byContradiction
++      intro hne
++      by_cases hlt' : a < k + 1
++      · exact a4 k (by omega) (by omega) (by omega) h3'
++      · rcases a3 with a3 | a3
++        · omega
++        · have := h4 (a - 1) (by omega) (by omega)
++          simp [a3] at this
++    | none =>
++      rw [Memchr.memrchr_eq_none_iff _ _ _ _ hsz] at hr
++      show ws = a
++      apply Classical.byContradiction
++      intro hne
++      by_cases hlt' : a < ws
++      · rcases hws with hws | hws
++        · omega
++        · exact a4 (ws - 1) (by omega) (by omega) (lt_size_of_getElem! buf lt _ hlt hws) hws
++      · rcases a3 with a3 | a3
++        · omega
++        · exact hr (a - 1) (by omega) (by omega) a3
++  · unfold lineStartFrom
++    simp only [h, ite_false, Nat.zero_le, ite_true]
++
++/-- The line `Lines.locate` answers for the offset `i`, with a terminator that is not 0: its start and
++end are the round's, it lies in the buffer, it starts a line, it is a line unless it starts at the
++buffer's end, and its end is the buffer's or starts a line. -/
++theorem locate_spec (buf : ByteArray) (lt : UInt8) (i : Nat) (hsz : buf.size < USize.size) (hlt : lt ≠ 0) :
++    Lines.locate buf lt (Match.zero i) =
++        ⟨lineStartFrom buf lt 0 i, lineEndAt buf lt (lineStartFrom buf lt 0 i) i⟩ ∧
++      lineStartFrom buf lt 0 i ≤ lineEndAt buf lt (lineStartFrom buf lt 0 i) i ∧
++      lineEndAt buf lt (lineStartFrom buf lt 0 i) i ≤ buf.size ∧
++      LineStart buf lt (lineStartFrom buf lt 0 i) ∧
++      (lineStartFrom buf lt 0 i ≠ buf.size →
++        IsLine lt buf buf.size (lineStartFrom buf lt 0 i) (lineEndAt buf lt (lineStartFrom buf lt 0 i) i)) ∧
++      (lineEndAt buf lt (lineStartFrom buf lt 0 i) i = buf.size ∨
++        LineStart buf lt (lineEndAt buf lt (lineStartFrom buf lt 0 i) i)) := by
++  obtain ⟨a1, a2, a3, a4⟩ := lineStartFrom_zero_spec buf lt i hsz
++  have hloc : Lines.locate buf lt (Match.zero i) =
++      Match.new (lineStartFrom buf lt 0 i) (lineEndAt buf lt (lineStartFrom buf lt 0 i) i) := by
++    unfold Lines.locate lineStartFrom lineEndAt
++    simp only [Match.zero, Nat.zero_le, ite_true, map_getD]
++    rfl
++  rw [hloc]
++  generalize lineStartFrom buf lt 0 i = a at a1 a2 a3 a4
++  have hc : ¬ ((decide (i > a) && buf[i - 1]! == lt) = true) := by
++    simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq, not_and]
++    intro h1 h2
++    exact a4 (i - 1) (by omega) (by omega) (lt_size_of_getElem! buf lt _ hlt h2) h2
++  have hmin : min buf.size buf.size = buf.size := Nat.min_self _
++  obtain ⟨e, he, e1, e2, e3, e4, e5⟩ : ∃ e, lineEndAt buf lt a i = e ∧ e ≤ buf.size ∧ (i < buf.size → i < e) ∧
++      (buf.size ≤ i → e = buf.size) ∧ (∀ j, i ≤ j → j + 1 < e → buf[j]! ≠ lt) ∧
++      (buf[e - 1]! = lt ∨ e = buf.size) := by
++    unfold lineEndAt
++    simp only [hc, Bool.false_eq_true, ite_false]
++    cases hr : Memchr.memchr lt buf i with
++    | some k =>
++      rw [Memchr.memchr_eq_some_iff _ _ _ _ _ hsz, hmin] at hr
++      obtain ⟨h1, h2, h3, h4⟩ := hr
++      refine ⟨k + 1, rfl, by omega, by omega, by omega, ?_, Or.inl (by simpa using h3)⟩
++      intro j hj1 hj2
++      have := h4 j hj1 (by omega)
++      simpa using this
++    | none =>
++      rw [Memchr.memchr_eq_none_iff _ _ _ _ hsz, hmin] at hr
++      exact ⟨buf.size, rfl, Nat.le_refl _, fun h => h, fun _ => rfl, fun j hj1 hj2 => hr j hj1 (by omega),
++        Or.inr rfl⟩
++  rw [he]
++  have hae : a ≤ e := by
++    by_cases hi : i < buf.size
++    · have := e2 hi; omega
++    · have := e3 (by omega); omega
++  refine ⟨by simp only [Match.new, hae, ite_true], hae, e1, a3, ?_, ?_⟩
++  · intro hne
++    refine ⟨?_, e1, ?_, e5⟩
++    · by_cases hi : i < buf.size
++      · have := e2 hi; omega
++      · have := e3 (by omega); omega
++    · intro j hj1 hj2
++      by_cases hji : j < i
++      · exact a4 j hj1 hji (by omega)
++      · exact e4 j (by omega) hj2
++  · rcases e5 with e5 | e5
++    · exact Or.inr (Or.inr e5)
++    · exact Or.inl e5
++
++variable {M Caps MErr Cache S : Type} {m : Type → Type} [Monad m] [LawfulMonad m] [Matcher M Caps MErr Cache]
++  [ToString MErr] [Sink S m]
++
++/-- What a bind of `CoreM` does with the result of its first action, in `m`. -/
++def kont {α β : Type} (f : α → CoreM M Cache S m β) :
++    Except SinkError (α × Core M Cache S) → m (Except SinkError (β × Core M Cache S))
++  | .ok (a, c) => f a c
++  | .error e => pure (.error e)
++
++theorem bind_apply {α β : Type} (x : CoreM M Cache S m α) (f : α → CoreM M Cache S m β) (c : Core M Cache S) :
++    (x >>= f) c = bind (m := m) (x c) (kont f) := by
++  show bind (m := m) (x c) (ExceptT.bindCont _) = _
++  congr 1
++  funext r
++  rcases r with e | ⟨a, c'⟩ <;> rfl
++
++theorem get_bind_apply {β : Type} (f : Core M Cache S → CoreM M Cache S m β) (c : Core M Cache S) :
++    (get >>= f) c = f c c := by
++  rw [bind_apply]
++  exact pure_bind (m := m) _ _
++
++theorem pure_bind_apply {α β : Type} (a : α) (f : α → CoreM M Cache S m β) (c : Core M Cache S) :
++    (pure a >>= f) c = f a c := by
++  rw [pure_bind]
++
++theorem modify_bind_apply {β : Type} (g : Core M Cache S → Core M Cache S) (f : PUnit → CoreM M Cache S m β)
++    (c : Core M Cache S) : (modify g >>= f) c = f PUnit.unit (g c) := by
++  rw [bind_apply]
++  exact pure_bind (m := m) _ _
++
++theorem callMatcher_bind_apply {α β : Type} (g : M → Cache → Cache × Except MErr α)
++    (f : α → CoreM M Cache S m β) (c : Core M Cache S) :
++    (callMatcher g >>= f) c =
++      (match g c.matcher c.cache with
++      | (cache, .ok a) => f a { c with cache := cache }
++      | (_, .error e) => pure (.error (toString e)) : m (Except SinkError (β × Core M Cache S))) := by
++  obtain ⟨se, ma, cache, sink, bin, pos, abs, bbo, ln, llc, llv, acl, hs, hm, count⟩ := c
++  rw [bind_apply]
++  simp only [callMatcher]
++  rcases g ma cache with ⟨cache', e | a⟩
++  · exact pure_bind (m := m) _ _
++  · exact pure_bind (m := m) _ _
++
++/-- What `callSink` does with the sink's answer. -/
++def sinkKont {α β : Type} (f : α → CoreM M Cache S m β) (c : Core M Cache S) :
++    Except SinkError (α × S) → m (Except SinkError (β × Core M Cache S))
++  | .ok (a, sink) => f a { c with sink := sink }
++  | .error e => pure (.error e)
++
++theorem callSink_bind_apply {α β : Type} (g : S → Searcher → m (Except SinkError (α × S)))
++    (f : α → CoreM M Cache S m β) (c : Core M Cache S) :
++    (callSink g >>= f) c = bind (m := m) (g c.sink c.searcher) (sinkKont f c) := by
++  obtain ⟨se, ma, cache, sink, bin, pos, abs, bbo, ln, llc, llv, acl, hs, hm, count⟩ := c
++  rw [bind_apply]
++  simp only [callSink]
++  show bind (m := m) (bind (m := m) (g sink se) _) _ = _
++  rw [bind_assoc]
++  congr 1
++  funext r
++  rcases r with e | ⟨a, s⟩
++  · exact pure_bind (m := m) _ _
++  · exact pure_bind (m := m) _ _
++
++theorem pure_apply {α : Type} (a : α) (c : Core M Cache S) :
++    (pure a : CoreM M Cache S m α) c = (pure (.ok (a, c)) : m (Except SinkError (α × Core M Cache S))) := rfl
++
++/-- `findByLineFast`'s loop as a recursion on its fuel: the first matching line from `pos`. -/
++def findRec (searcher : Searcher) (matcher : M) (buf : ByteArray) (lt : UInt8) :
++    Nat → Nat → Cache → Except SinkError (Option Match × Cache)
++  | 0, _, cache => .ok (none, cache)
++  | inner + 1, pos, cache =>
++    if pos ≥ buf.size then .ok (none, cache) else
++    match Matcher.findCandidateLineWindow matcher buf pos cache with
++    | (_, .error e) => .error (toString e)
++    | (cache, .ok none) => .ok (none, cache)
++    | (cache, .ok (some (.confirmed i))) =>
++      if (Lines.locate buf lt (Match.zero i)).start == buf.size then .ok (none, cache)
++      else .ok (some (Lines.locate buf lt (Match.zero i)), cache)
++    | (cache, .ok (some (.candidate i))) =>
++      match Matcher.isMatch matcher
++          (Lines.withoutTerminator
++            (buf.extract (Lines.locate buf lt (Match.zero i)).start (Lines.locate buf lt (Match.zero i)).end)
++            searcher.config.lineTerm) cache with
++      | (_, .error e) => .error (toString e)
++      | (cache, .ok true) => .ok (some (Lines.locate buf lt (Match.zero i)), cache)
++      | (cache, .ok false) => findRec searcher matcher buf lt inner (Lines.locate buf lt (Match.zero i)).end cache
++
++theorem findRec_of_size_le (searcher : Searcher) (matcher : M) (buf : ByteArray) (lt : UInt8) (n pos : Nat)
++    (cache : Cache) (h : pos ≥ buf.size) : findRec searcher matcher buf lt n pos cache = .ok (none, cache) := by
++  cases n <;> simp [findRec, h]
++
++theorem isMatch_bind_apply {β : Type} (line : ByteArray) (f : Bool → CoreM M Cache S m β) (c : Core M Cache S) :
++    (isMatch line >>= f) c =
++      (match Matcher.isMatch c.matcher (Lines.withoutTerminator line c.searcher.config.lineTerm) c.cache with
++      | (cache, .ok a) => f a { c with cache := cache }
++      | (_, .error e) => pure (.error (toString e)) : m (Except SinkError (β × Core M Cache S))) := by
++  simp only [isMatch, bind_assoc, get_bind_apply, callMatcher_bind_apply, config]
++  rcases Matcher.isMatch c.matcher (Lines.withoutTerminator line c.searcher.config.lineTerm) c.cache with
++    ⟨cache', e | a⟩ <;> rfl
++
++/-- What `findByLineFast` answers, from `findRec`'s result. -/
++def findOut (c : Core M Cache S) :
++    Except SinkError (Option Match × Cache) → m (Except SinkError (Option Match × Core M Cache S))
++  | .ok (r, cache) => pure (.ok (r, { c with cache := cache }))
++  | .error e => pure (.error e)
++
++theorem findByLineFast_apply (buf : ByteArray) (c : Core M Cache S) (hmax : c.searcher.config.maxMatches = none) :
++    findByLineFast (m := m) buf c =
++      findOut c (findRec c.searcher c.matcher buf c.searcher.config.lineTerm.asByte (buf.size + 1) c.pos c.cache) := by
++  unfold findByLineFast
++  simp only [Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size, get_bind_apply, hasExceededMatchLimit,
++    config, hmax, Option.any_none, Bool.false_eq_true, ite_false]
++  generalize hl : List.range' 0 ((buf.size + 1 - 0 + 1 - 1) / 1) = l
++  have hlen : buf.size + 1 = l.length := by rw [← hl]; simp
++  rw [hlen]
++  clear hl hlen
++  generalize c.pos = p
++  show ((_ : CoreM M Cache S m (Option Match))
++    (Core.mk c.searcher c.matcher c.cache c.sink c.binary c.pos c.absoluteByteOffset c.binaryByteOffset
++      c.lineNumber c.lastLineCounted c.lastLineVisited c.afterContextLeft c.hasSunk c.hasMatched c.count)) = _
++  generalize c.cache = cache
++  induction l generalizing p cache with
++  | nil =>
++    simp only [List.forIn_nil, pure_bind, List.length_nil, findRec, findOut]
++    rfl
++  | cons x xs ih =>
++    simp only [List.forIn_cons, List.length_cons, bind_assoc]
++    by_cases hp : p ≥ buf.size
++    · simp only [hp, ↓reduceIte, pure_bind, findRec, findOut]
++      rfl
++    · simp only [hp, ↓reduceIte, bind_assoc, callMatcher_bind_apply, findRec]
++      rcases hf : Matcher.findCandidateLineWindow c.matcher buf p cache with ⟨cache', e | _ | i | i⟩
++      · simp only [findOut]
++      · simp only [pure_bind, findOut]
++        rfl
++      · by_cases hs : ((Lines.locate buf c.searcher.config.lineTerm.asByte (Match.zero i)).start == buf.size) = true
++        · simp only [hs, ↓reduceIte, pure_bind, ih, findRec_of_size_le _ _ _ _ _ _ _ (Nat.le_refl _)]
++        · simp only [hs, Bool.false_eq_true, ↓reduceIte, pure_bind, findOut]
++          rfl
++      · simp only [bind_assoc, isMatch_bind_apply]
++        rcases hm : Matcher.isMatch c.matcher
++            (Lines.withoutTerminator
++              (buf.extract (Lines.locate buf c.searcher.config.lineTerm.asByte (Match.zero i)).start
++                (Lines.locate buf c.searcher.config.lineTerm.asByte (Match.zero i)).end)
++              c.searcher.config.lineTerm) cache' with ⟨cache'', e | b⟩
++        · simp only [findOut]
++        · cases b
++          · simp only [Bool.false_eq_true, ↓reduceIte, pure_bind, ih]
++          · simp only [↓reduceIte, pure_bind, findOut]
++            rfl
++
++theorem afterContextByLine_bind_apply {β : Type} (buf : ByteArray) (upto : Nat) (f : Bool → CoreM M Cache S m β)
++    (c : Core M Cache S) (h : c.afterContextLeft = 0) : (afterContextByLine buf upto >>= f) c = f true c := by
++  simp only [afterContextByLine, bind_assoc, get_bind_apply, h, beq_self_eq_true, ↓reduceIte, pure_bind]
++
++theorem beforeContextByLine_bind_apply {β : Type} (buf : ByteArray) (upto : Nat) (f : Bool → CoreM M Cache S m β)
++    (c : Core M Cache S) (h : c.searcher.config.beforeContext = 0) :
++    (beforeContextByLine buf upto >>= f) c = f true c := by
++  simp only [beforeContextByLine, bind_assoc, get_bind_apply, config, h, beq_self_eq_true, ↓reduceIte, pure_bind]
++
++/-- `sinkMatched` in the round's shape, on a sink that goes on: one `Sink.matched` call. -/
++theorem sinkMatched_bind_apply {β : Type} (buf : ByteArray) (range : Match) (f : Bool → CoreM M Cache S m β)
++    {se : Searcher} {ma : M} {cache : Cache} {sink : S} {pos abs : Nat} {bbo : Option Nat}
++    {llc llv acl : Nat} {hs hm : Bool} {count : Nat}
++    (hb : se.config.beforeContext = 0) (ha : se.config.afterContext = 0) (s' : S)
++    (hs' : (Sink.matched sink se (runMatch se buf abs range.start range.end) :
++      m (Except SinkError (Bool × S))) = pure (.ok (true, s'))) :
++    (sinkMatched buf range >>= f) (Core.mk se ma cache sink false pos abs bbo none llc llv acl hs hm count) =
++      f true (Core.mk se ma cache s' false pos abs bbo none llc range.end 0 true hm count) := by
++  have hmat : (⟨se.config.lineTerm, abs + range.start, none, buf, range⟩ : SinkMatch) =
++      runMatch se buf abs range.start range.end := rfl
++  simp only [sinkMatched, binaryStop, sinkBreakContext, countLines, bind_assoc, get_bind_apply, pure_bind,
++    modify_bind_apply, callSink_bind_apply, config, hb, ha, Bool.false_eq_true, ↓reduceIte, hmat, hs',
++    gt_iff_lt, Nat.lt_irrefl, decide_false, Bool.or_false, Bool.not_false, Bool.true_or, sinkKont,
++    Bool.not_true]
++
++
++/-- The loop without `--invert-match`, a line a round, as a recursion on the rounds left. `inner` is
++the searches the first round's `findByLineFast` has left; every later round has `buf.size + 1`. -/
++def stepRec (searcher : Searcher) (matcher : M) (buf : ByteArray) (lt : UInt8) (abs : Nat) :
++    Nat → Nat → Nat → Cache → S → Nat → Nat → Bool → Bool → m (Except SinkError (RoundOut Cache S))
++  | 0, _, _, cache, sink, count, llv, hasSunk, hasMatched =>
++    pure (.ok { keep := true, pos := buf.size, cache, sink, count, lastLineVisited := llv, hasSunk, hasMatched })
++  | fuel + 1, inner, pos, cache, sink, count, llv, hasSunk, hasMatched =>
++    match findRec searcher matcher buf lt inner pos cache with
++    | .error e => pure (.error e)
++    | .ok (none, cache) =>
++      pure (.ok { keep := true, pos := buf.size, cache, sink, count, lastLineVisited := llv, hasSunk, hasMatched })
++    | .ok (some line, cache) =>
++      Sink.matched sink searcher (runMatch searcher buf abs line.start line.end) >>= fun
++      | .error e => pure (.error e)
++      | .ok (false, sink) =>
++        pure (.ok { keep := false, pos := line.end, cache, sink, count := count + 1, lastLineVisited := llv,
++                    hasSunk, hasMatched := true })
++      | .ok (true, sink) =>
++        stepRec searcher matcher buf lt abs fuel (buf.size + 1) line.end cache sink (count + 1) line.end true true
++
++/-- What `runRound` makes of a round's result, for a core in the round's shape. -/
++def finishRound (se : Searcher) (ma : M) (abs : Nat) (bbo : Option Nat) (llc : Nat) :
++    Except SinkError (RoundOut Cache S) → m (Except SinkError (FastMatchResult × Core M Cache S))
++  | .error e => pure (.error e)
++  | .ok o => pure (.ok (if o.keep then .continue else .stop,
++      { searcher := se, matcher := ma, cache := o.cache, sink := o.sink, binary := false, pos := o.pos,
++        absoluteByteOffset := abs, binaryByteOffset := bbo, lineNumber := none, lastLineCounted := llc,
++        lastLineVisited := o.lastLineVisited, afterContextLeft := 0, hasSunk := o.hasSunk,
++        hasMatched := o.hasMatched, count := o.count }))
++
++/-- The loop without `--invert-match`, in the round's shape and on a sink that takes runs, is `stepRec`. -/
++theorem loop_eq_stepRec (buf : ByteArray) (se : Searcher) (ma : M) (abs : Nat) (bbo : Option Nat) (llc : Nat)
++    (P : S → Prop) (hsink : Sink.TakesRuns S m se P)
++    (hb : se.config.beforeContext = 0) (ha : se.config.afterContext = 0) (hmax : se.config.maxMatches = none)
++    (hstop : se.config.stopOnNonmatch = false) (hinv : se.config.invertMatch = false)
++    (n : Nat) (hn : n = buf.size + 1)
++    (pos : Nat) (cache : Cache) (sink : S) (count llv : Nat) (hs hm : Bool) (hP : P sink) :
++    matchByLineFastLoop (m := m) buf (Core.mk se ma cache sink false pos abs bbo none llc llv 0 hs hm count) =
++      bind (m := m)
++        (stepRec se ma buf se.config.lineTerm.asByte abs n (buf.size + 1) pos cache sink count llv hs hm)
++        (finishRound se ma abs bbo llc) := by
++  unfold matchByLineFastLoop
++  simp only [Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size]
++  obtain ⟨l, hl, hlen⟩ : ∃ l, List.range' 0 ((buf.size + 1 - 0 + 1 - 1) / 1) = l ∧ n = l.length :=
++    ⟨_, rfl, by simp [hn]⟩
++  rw [hl, hlen]
++  clear hl hlen hn
++  induction l generalizing pos cache sink count llv hs hm with
++  | nil =>
++    simp only [List.forIn_nil, pure_bind, List.length_nil, stepRec, finishRound,
++      afterContextByLine_bind_apply, Bool.not_true, Bool.false_eq_true, ↓reduceIte, get_bind_apply,
++      hasExceededMatchLimit, config, hmax, Option.any_none, Bool.false_and, setPos, modify_bind_apply, pure_apply]
++  | cons x xs ih =>
++    simp only [config] at ih
++    simp only [List.forIn_cons, List.length_cons, bind_assoc, get_bind_apply]
++    by_cases hp : pos ≥ buf.size
++    · simp only [hp, ↓reduceIte, pure_bind, stepRec, findRec_of_size_le _ _ _ _ _ _ _ hp, finishRound,
++        afterContextByLine_bind_apply, Bool.not_true, Bool.false_eq_true, get_bind_apply,
++        hasExceededMatchLimit, config, hmax, Option.any_none, Bool.false_and, setPos, modify_bind_apply, pure_apply]
++    · simp only [hp, ↓reduceIte, config, hstop, Bool.false_and, Bool.false_eq_true, hinv, bind_assoc]
++      rw [bind_apply, findByLineFast_apply buf _ hmax]
++      simp only [stepRec]
++      rcases hfr : findRec se ma buf se.config.lineTerm.asByte (buf.size + 1) pos cache with e | ⟨_ | line, cache'⟩
++      · simp only [findOut, pure_bind, kont, finishRound]
++      · simp only [findOut, pure_bind, kont, finishRound,
++          afterContextByLine_bind_apply, Bool.not_true, Bool.false_eq_true, ↓reduceIte, get_bind_apply,
++          hasExceededMatchLimit, config, hmax, Option.any_none, Bool.false_and, setPos, modify_bind_apply, pure_apply]
++      · obtain ⟨s', hs', hP'⟩ := hsink.matched sink (runMatch se buf abs line.start line.end) hP
++        simp only [findOut, pure_bind, kont, bind_assoc, modify_bind_apply, incrementCount, setPos,
++          Config.maxContext, hb, ha, Nat.max_self, gt_iff_lt, Nat.lt_irrefl, ↓reduceIte,
++          sinkMatched_bind_apply buf line _ hb ha s' hs', Bool.not_true, Bool.false_eq_true, hs']
++        exact ih _ _ _ _ _ _ _ hP'
++
++theorem round_zero (se : Searcher) (ma : M) (buf : ByteArray) (lt : UInt8) (abs inner pos : Nat) (cache : Cache)
++    (sink : S) (count llv : Nat) (hs hm : Bool) :
++    round (m := m) se ma buf lt abs 0 inner pos cache sink count llv hs hm =
++      pure (.ok { keep := true, pos := buf.size, cache, sink, count, lastLineVisited := llv, hasSunk := hs,
++                  hasMatched := hm }) := by
++  rw [round]
++
++theorem round_succ_zero (se : Searcher) (ma : M) (buf : ByteArray) (lt : UInt8) (abs fuel pos : Nat) (cache : Cache)
++    (sink : S) (count llv : Nat) (hs hm : Bool) :
++    round (m := m) se ma buf lt abs (fuel + 1) 0 pos cache sink count llv hs hm =
++      pure (.ok { keep := true, pos := buf.size, cache, sink, count, lastLineVisited := llv, hasSunk := hs,
++                  hasMatched := hm }) := by
++  rw [round]
++
++/-- What `round` does with the answer of its scan: the run to the sink, then what ended the scan. -/
++def roundAfter (searcher : Searcher) (matcher : M) (buf : ByteArray) (lt : UInt8) (abs : Nat)
++    (fuel inner : Nat) (sink : S) (count llv : Nat) (hasSunk hasMatched : Bool) :
++    Cache × Except MErr (RunScan × Option Nat) → m (Except SinkError (RoundOut Cache S)) := fun sr =>
++    match sr with
++    | (_, .error e) => pure (.error (toString e))
++    | (cache, .ok (r, cand)) =>
++      Sink.matchedRun sink searcher (runMatch searcher buf abs r.start r.end) >>= fun
++      | .error e => pure (.error e)
++      | .ok (false, e, sink) =>
++        pure (.ok { keep := false, pos := e, cache, sink, count, lastLineVisited := llv, hasSunk, hasMatched })
++      | .ok (true, _, sink) =>
++        -- After the run: the rounds and the searches the two loops have left, and the core's fields.
++        let fuel' := if r.lines == 0 then fuel + 1 else min r.left fuel
++        let inner' := if r.lines == 0 then inner else buf.size
++        let count := count + r.lines
++        let llv := if r.lines == 0 then llv else r.end
++        let hasSunk := hasSunk || r.lines != 0
++        let hasMatched := hasMatched || r.lines != 0
++        if r.atEnd then
++          pure (.ok { keep := true, pos := buf.size, cache, sink, count, lastLineVisited := llv, hasSunk, hasMatched })
++        else if r.hasNext then
++          Sink.matched sink searcher (runMatch searcher buf abs r.nextStart r.nextEnd) >>= fun
++          | .error e => pure (.error e)
++          | .ok (false, sink) =>
++            pure (.ok { keep := false, pos := r.nextEnd, cache, sink, count := count + 1, lastLineVisited := llv,
++                        hasSunk, hasMatched := true })
++          | .ok (true, sink) =>
++            round searcher matcher buf lt abs (fuel' - 1) (buf.size + 1) r.nextEnd cache sink (count + 1)
++              r.nextEnd true true
++        else match cand with
++          | none =>
++            pure (.ok { keep := true, pos := buf.size, cache, sink, count, lastLineVisited := llv, hasSunk, hasMatched })
++          | some i =>
++            let ls := lineStartFrom buf lt r.end i
++            let le := lineEndAt buf lt ls i
++            match Matcher.isMatch matcher (Lines.withoutTerminator (buf.extract ls le) searcher.config.lineTerm)
++                cache with
++            | (_, .error e) => pure (.error (toString e))
++            | (cache, .ok false) =>
++              round searcher matcher buf lt abs fuel' inner' le cache sink count llv hasSunk hasMatched
++            | (cache, .ok true) =>
++              Sink.matched sink searcher (runMatch searcher buf abs ls le) >>= fun
++              | .error e => pure (.error e)
++              | .ok (false, sink) =>
++                pure (.ok { keep := false, pos := le, cache, sink, count := count + 1, lastLineVisited := llv,
++                            hasSunk, hasMatched := true })
++              | .ok (true, sink) =>
++                round searcher matcher buf lt abs (fuel' - 1) (buf.size + 1) le cache sink (count + 1) le true true
++
++theorem round_succ_succ (se : Searcher) (ma : M) (buf : ByteArray) (lt : UInt8) (abs fuel inner pos : Nat)
++    (cache : Cache) (sink : S) (count llv : Nat) (hs hm : Bool) :
++    round (m := m) se ma buf lt abs (fuel + 1) (inner + 1) pos cache sink count llv hs hm =
++      if pos ≥ buf.size then
++        pure (.ok { keep := true, pos := buf.size, cache, sink, count, lastLineVisited := llv, hasSunk := hs,
++                    hasMatched := hm })
++      else
++        roundAfter se ma buf lt abs fuel inner sink count llv hs hm
++          (Matcher.scanCandidateLines ma buf pos cache
++            ({ start := pos, «end» := pos, lines := 0, left := fuel + 1 } : RunScan) (runStep buf lt)) := by
++  rw [round]
++  rfl
++
++/-- What `memchr` finds from a line's start, up to any end at or after the line's: the line's terminator, or
++nothing when the line is the buffer's last and has none. -/
++theorem memchr_line (buf : ByteArray) (lt : UInt8) (p le E : Nat) (hsz : buf.size < USize.size)
++    (h : IsLine lt buf buf.size p le) (h1 : le ≤ E) (h2 : E ≤ buf.size) :
++    Memchr.memchr lt buf p E = some (le - 1) ∨ (Memchr.memchr lt buf p E = none ∧ E = le) := by
++  obtain ⟨l1, l2, l3, l4⟩ := h
++  have hmin : min E buf.size = E := Nat.min_eq_left h2
++  by_cases ht : buf[le - 1]! = lt
++  · left
++    rw [Memchr.memchr_eq_some_iff _ _ _ _ _ hsz, hmin]
++    refine ⟨by omega, by omega, by simpa using ht, ?_⟩
++    intro j hj1 hj2
++    have := l3 j hj1 (by omega)
++    simpa using this
++  · right
++    have hle : le = buf.size := by
++      rcases l4 with l4 | l4
++      · exact absurd l4 ht
++      · exact l4
++    refine ⟨?_, by omega⟩
++    rw [Memchr.memchr_eq_none_iff _ _ _ _ hsz, hmin]
++    intro j hj1 hj2
++    by_cases hj : j + 1 < le
++    · exact l3 j hj1 hj
++    · have : j = le - 1 := by omega
++      rw [this]; exact ht
++
++/-- `k` lines that follow one another from `s0` to `p`, each handed to a sink that goes on: `s` before
++the first, `s'` after the last. -/
++inductive Run (m : Type → Type) [Monad m] [Sink S m] (se : Searcher) (buf : ByteArray) (lt : UInt8) (abs : Nat) :
++    Nat → Nat → Nat → S → S → Prop where
++  | nil (p : Nat) (s : S) : Run m se buf lt abs p p 0 s s
++  | snoc {s0 p le k : Nat} {s s' s'' : S} : Run m se buf lt abs s0 p k s s' → IsLine lt buf buf.size p le →
++      (Sink.matched s' se (runMatch se buf abs p le) : m (Except SinkError (Bool × S))) = pure (.ok (true, s'')) →
++      Run m se buf lt abs s0 le (k + 1) s s''
++
++theorem Run.le {se : Searcher} {buf : ByteArray} {lt : UInt8} {abs s0 p k : Nat} {s s' : S}
++    (h : Run m se buf lt abs s0 p k s s') : s0 + k ≤ p := by
++  induction h with
++  | nil => omega
++  | snoc _ hl _ ih => have := hl.1; omega
++
++/-- The default body of `Sink.matchedRun`, over a range that begins with a run, after the run's lines. -/
++theorem Run.lines {se : Searcher} {buf : ByteArray} {abs s0 p k : Nat} {s s' : S} (hsz : buf.size < USize.size)
++    (h : Run m se buf se.config.lineTerm.asByte abs s0 p k s s') (E n : Nat) (h1 : p ≤ E) (h2 : E ≤ buf.size) :
++    Sink.matchedRunLines (m := m) Sink.matched se (runMatch se buf abs s0 E) (n + k) s0 none s =
++      Sink.matchedRunLines Sink.matched se (runMatch se buf abs s0 E) n p none s' := by
++  induction h generalizing n with
++  | nil => rfl
++  | @snoc p le k s s' s'' hrun hl hm ih =>
++    have hle := hrun.le
++    have hpl := hl.1
++    rw [show n + (k + 1) = (n + 1) + k by omega, ih (n + 1) (by omega)]
++    have hpE : ¬ p ≥ E := by omega
++    have h4 : abs + s0 + (p - s0) = abs + p := by omega
++    simp only [runMatch] at hm
++    rcases memchr_line buf _ p le E hsz hl h1 h2 with hc | ⟨hc, hE⟩
++    · have h3 : le - 1 + 1 = le := by omega
++      simp only [Sink.matchedRunLines, runMatch, hc, hpE, ↓reduceIte, h3, h4, hm, pure_bind, Option.map_none]
++    · subst hE
++      simp only [Sink.matchedRunLines, runMatch, hc, hpE, ↓reduceIte, h4, hm, pure_bind, Option.map_none]
++
++/-- A run inside the buffer goes to a sink that takes runs as its lines: the sink after the last. -/
++theorem Run.matchedRun {se : Searcher} {buf : ByteArray} {abs s0 p k : Nat} {s s' : S} {P : S → Prop}
++    (hsz : buf.size < USize.size) (hsink : Sink.TakesRuns S m se P)
++    (h : Run m se buf se.config.lineTerm.asByte abs s0 p k s s') (hP : P s) (hp : p ≤ buf.size) :
++    (Sink.matchedRun s se (runMatch se buf abs s0 p) : m (Except SinkError (Bool × Nat × S))) =
++      pure (.ok (true, p, s')) := by
++  have hle := h.le
++  rw [hsink.matchedRun s (runMatch se buf abs s0 p) hP (show s0 ≤ p by omega) hp hsz]
++  have hlen : (runMatch se buf abs s0 p).bytesRangeInBuffer.len + 1 = (p - s0 - k) + 1 + k := by
++    show p - s0 + 1 = _
++    omega
++  rw [hlen]
++  show Sink.matchedRunLines Sink.matched se (runMatch se buf abs s0 p) (p - s0 - k + 1 + k) s0 none s = _
++  rw [h.lines hsz p _ (Nat.le_refl _) hp]
++  simp only [Sink.matchedRunLines, runMatch, Nat.le_refl, ge_iff_le, ↓reduceIte]
++
++theorem Run.zero {se : Searcher} {buf : ByteArray} {lt : UInt8} {abs s0 p : Nat} {s s' : S}
++    (h : Run m se buf lt abs s0 p 0 s s') : s0 = p ∧ s = s' := by
++  cases h
++  exact ⟨rfl, rfl⟩
++
++theorem stepRec_congr (se : Searcher) (ma : M) (buf : ByteArray) (lt : UInt8) (abs L i1 p1 : Nat) (c1 : Cache)
++    (i2 p2 : Nat) (c2 : Cache) (s : S) (count llv : Nat) (hs hm : Bool)
++    (h : findRec se ma buf lt i1 p1 c1 = findRec se ma buf lt i2 p2 c2) :
++    stepRec (m := m) se ma buf lt abs (L + 1) i1 p1 c1 s count llv hs hm =
++      stepRec se ma buf lt abs (L + 1) i2 p2 c2 s count llv hs hm := by
++  simp only [stepRec, h]
++
++/-- The scan of a round, from the middle of a run, with what `round` does after it, is the loop from there. -/
++theorem scan_eq (buf : ByteArray) (se : Searcher) (ma : M) (lt : UInt8) (abs : Nat) (hsz : buf.size < USize.size)
++    (hse : se.config.lineTerm.asByte = lt) (hlt : lt ≠ 0) (P : S → Prop) (hsink : Sink.TakesRuns S m se P)
++    (fuel inner : Nat) (sink : S) (count llv : Nat) (hs hm : Bool) (hPs : P sink)
++    (hround : ∀ (f i pos : Nat) (cache : Cache) (sink : S) (count llv : Nat) (hs hm : Bool),
++      (f < fuel + 1 ∨ (f = fuel + 1 ∧ i = inner)) → P sink → (buf.size ≤ pos ∨ LineStart buf lt pos) →
++      round (m := m) se ma buf lt abs f i pos cache sink count llv hs hm =
++        stepRec se ma buf lt abs f i pos cache sink count llv hs hm) :
++    ∀ (n p : Nat) (cache : Cache) (s0 k L : Nat) (s' : S),
++      Run m se buf lt abs s0 p k sink s' → P s' → L + k = fuel + 1 → 1 ≤ L → L ≤ n →
++      (buf.size ≤ p ∨ LineStart buf lt p) → p ≤ buf.size →
++      roundAfter (m := m) se ma buf lt abs fuel inner sink count llv hs hm
++        (Matcher.scanLines (Matcher.findCandidateLineWindow ma buf) buf.size (runStep buf lt) n p cache
++          ({ start := s0, «end» := p, lines := k, left := L } : RunScan)) =
++      stepRec se ma buf lt abs L ((if k == 0 then inner else buf.size) + 1) p cache s'
++        (count + k) (if k == 0 then llv else p) (hs || k != 0) (hm || k != 0) := by
++  subst hse
++  intro n
++  induction n with
++  | zero => intro p cache s0 k L s' _ _ _ h1 h2; omega
++  | succ n ih =>
++    intro p cache s0 k L s' hrun hPs' hLk hL1 hLn hok hpsz
++    obtain ⟨L', rfl⟩ : ∃ L', L = L' + 1 := ⟨L - 1, by omega⟩
++    have hrunsink := hrun.matchedRun hsz hsink hPs hpsz
++    have hfuel' : (if (k == 0) = true then fuel + 1 else min (L' + 1) fuel) = L' + 1 := by
++      by_cases hk : k = 0 <;> simp [hk] <;> omega
++    have hnone : ∀ cache', roundAfter (m := m) se ma buf se.config.lineTerm.asByte abs fuel inner sink count llv hs hm
++        (cache', .ok (({ start := s0, «end» := p, lines := k, left := L' + 1 } : RunScan), none)) =
++        pure (.ok {
++          keep := true, pos := buf.size, cache := cache', sink := s', count := count + k,
++          lastLineVisited := if k == 0 then llv else p, hasSunk := hs || k != 0, hasMatched := hm || k != 0 }) := by
++      intro cache'
++      simp only [roundAfter, hrunsink, pure_bind, Bool.false_eq_true, ↓reduceIte]
++    simp only [Matcher.scanLines]
++    by_cases hp : p ≥ buf.size
++    · simp only [hp, ↓reduceIte, hnone, stepRec, findRec]
++    · have hstart : LineStart buf se.config.lineTerm.asByte p := by
++        rcases hok with h | h
++        · exact absurd h (by omega)
++        · exact h
++      simp only [hp, ↓reduceIte]
++      rcases hf : Matcher.findCandidateLineWindow ma buf p cache with ⟨cache', e | _ | i | i⟩
++      · simp only [roundAfter, stepRec, findRec, hp, ↓reduceIte, hf]
++      · simp only [hnone, stepRec, findRec, hp, ↓reduceIte, hf]
++      · obtain ⟨hloc, hae, hesz, hastart, hline, heok⟩ := locate_spec buf se.config.lineTerm.asByte i hsz hlt
++        have hls := lineStartFrom_eq buf se.config.lineTerm.asByte p i hsz hlt hstart
++        generalize lineStartFrom buf se.config.lineTerm.asByte 0 i = a at hloc hae hesz hastart hline heok hls
++        generalize he : lineEndAt buf se.config.lineTerm.asByte a i = e at hloc hae hesz hline heok
++        by_cases hasz : a = buf.size
++        · have hasz' : (a == buf.size) = true := by simpa using hasz
++          simp only [runStep, hls, hasz', ↓reduceIte, roundAfter, hrunsink, pure_bind, stepRec, findRec, hp, hf, hloc]
++        · have hasz' : (a == buf.size) = false := by simpa using hasz
++          obtain ⟨s'', hmat, hP''⟩ := hsink.matched s' (runMatch se buf abs a e) hPs'
++          have hline' := hline hasz
++          have heok' : buf.size ≤ e ∨ LineStart buf se.config.lineTerm.asByte e := by
++            rcases heok with h | h
++            · left; omega
++            · right; exact h
++          have hrhs : stepRec (m := m) se ma buf se.config.lineTerm.asByte abs (L' + 1)
++              ((if k == 0 then inner else buf.size) + 1) p cache s' (count + k) (if k == 0 then llv else p)
++              (hs || k != 0) (hm || k != 0) =
++              stepRec se ma buf se.config.lineTerm.asByte abs L' (buf.size + 1) e cache' s'' (count + k + 1) e true
++                true := by
++            simp only [stepRec, findRec, hp, ↓reduceIte, hf, hloc, hasz', Bool.false_eq_true, hmat, pure_bind]
++          rw [hrhs]
++          by_cases hj : k = 0 ∨ a = p
++          · obtain ⟨s0', hrun', hstep⟩ : ∃ s0', Run m se buf se.config.lineTerm.asByte abs s0' e (k + 1) sink s'' ∧
++                runStep buf se.config.lineTerm.asByte ({ start := s0, «end» := p, lines := k, left := L' + 1 } : RunScan) i =
++                  (({ start := s0', «end» := e, lines := k + 1, left := L' } : RunScan),
++                    if L' + 1 > 1 then some e else none) := by
++              by_cases hk : k = 0
++              · subst hk
++                obtain ⟨rfl, rfl⟩ := hrun.zero
++                exact ⟨a, Run.snoc (Run.nil a _) hline' hmat, by simp [runStep, hls, he, hasz']⟩
++              · have hap : a = p := by
++                  rcases hj with h | h
++                  · exact absurd h hk
++                  · exact h
++                subst hap
++                exact ⟨s0, Run.snoc hrun hline' hmat, by simp [runStep, hls, he, hasz', hk]⟩
++            dsimp only
++            rw [hstep]
++            cases L' with
++            | zero =>
++              have hrs := hrun'.matchedRun hsz hsink hPs hesz
++              simp only [Nat.zero_add, gt_iff_lt, Nat.lt_irrefl, ↓reduceIte, roundAfter, hrs, pure_bind, stepRec,
++                Bool.false_eq_true]
++              simp [Nat.add_assoc]
++            | succ L'' =>
++              have hgt : L'' + 1 + 1 > 1 := by omega
++              simp only [hgt, ↓reduceIte]
++              rw [ih e cache' s0' (k + 1) (L'' + 1) s'' hrun' hP'' (by omega) (by omega) (by omega) heok' hesz]
++              simp [Nat.add_assoc]
++          · have hk : (k == 0) = false := by
++              simp only [beq_eq_false_iff_ne, ne_eq]; exact fun h => hj (Or.inl h)
++            have hap : (a == p) = false := by
++              simp only [beq_eq_false_iff_ne, ne_eq]; exact fun h => hj (Or.inr h)
++            have hmin : min (L' + 1) fuel = L' + 1 := by
++              have : k ≠ 0 := fun h => hj (Or.inl h)
++              omega
++            simp only [runStep, hls, he, hasz', hk, hap, Bool.false_eq_true, ↓reduceIte, roundAfter, hrunsink, pure_bind,
++              hmat, hmin, Nat.add_sub_cancel]
++            exact hround _ _ _ _ _ _ _ _ _ (Or.inl (by omega)) hP'' heok'
++      · obtain ⟨hloc, hae, hesz, hastart, hline, heok⟩ := locate_spec buf se.config.lineTerm.asByte i hsz hlt
++        have hls := lineStartFrom_eq buf se.config.lineTerm.asByte p i hsz hlt hstart
++        generalize lineStartFrom buf se.config.lineTerm.asByte 0 i = a at hloc hae hesz hastart hline heok hls
++        generalize he : lineEndAt buf se.config.lineTerm.asByte a i = e at hloc hae hesz hline heok
++        simp only [roundAfter, hrunsink, pure_bind, hls, he, Bool.false_eq_true, ↓reduceIte, hfuel']
++        rcases hm' : Matcher.isMatch ma (Lines.withoutTerminator (buf.extract a e) se.config.lineTerm) cache' with
++          ⟨cache'', err | b⟩
++        · simp only [stepRec, findRec, hp, ↓reduceIte, hf, hloc, hm']
++        · cases b
++          · have hfr : findRec se ma buf se.config.lineTerm.asByte ((if k == 0 then inner else buf.size) + 1) p cache =
++                findRec se ma buf se.config.lineTerm.asByte (if k == 0 then inner else buf.size) e cache'' := by
++              simp only [findRec, hp, ↓reduceIte, hf, hloc, hm']
++            rw [stepRec_congr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hfr]
++            refine hround _ _ _ _ _ _ _ _ _ ?_ hPs' ?_
++            · by_cases hk : k = 0
++              · right; subst hk; exact ⟨by omega, rfl⟩
++              · left; omega
++            · rcases heok with h | h
++              · left; omega
++              · right; exact h
++          · obtain ⟨s'', hmat, hP''⟩ := hsink.matched s' (runMatch se buf abs a e) hPs'
++            simp only [hmat, pure_bind, stepRec, findRec, hp, ↓reduceIte, hf, hloc, hm', Nat.add_sub_cancel]
++            refine hround _ _ _ _ _ _ _ _ _ (Or.inl (by omega)) hP'' ?_
++            rcases heok with h | h
++            · left; omega
++            · right; exact h
++
++/-- The round without `--invert-match` is the loop: `stepRec`, for a matcher whose scan is the default one. -/
++theorem round_eq_stepRec (buf : ByteArray) (se : Searcher) (ma : M) (abs : Nat) (hsz : buf.size < USize.size)
++    (hlt : se.config.lineTerm.asByte ≠ 0) (P : S → Prop) (hsink : Sink.TakesRuns S m se P)
++    (hscan : ∀ (pos : Nat) (cache : Cache) (r : RunScan),
++      Matcher.scanCandidateLines ma buf pos cache r (runStep buf se.config.lineTerm.asByte) =
++        Matcher.scanLines (Matcher.findCandidateLineWindow ma buf) buf.size
++          (runStep buf se.config.lineTerm.asByte) (buf.size + 1) pos cache r) :
++    ∀ (fuel inner pos : Nat) (cache : Cache) (sink : S) (count llv : Nat) (hs hm : Bool),
++      fuel ≤ buf.size + 1 → P sink → (buf.size ≤ pos ∨ LineStart buf se.config.lineTerm.asByte pos) →
++      round (m := m) se ma buf se.config.lineTerm.asByte abs fuel inner pos cache sink count llv hs hm =
++        stepRec se ma buf se.config.lineTerm.asByte abs fuel inner pos cache sink count llv hs hm := by
++  intro fuel
++  induction fuel using Nat.strongRecOn with
++  | _ fuel ihf =>
++    intro inner
++    induction inner with
++    | zero =>
++      intro pos cache sink count llv hs hm hfu hP hok
++      cases fuel with
++      | zero => simp only [round_zero, stepRec]
++      | succ fuel => simp only [round_succ_zero, stepRec, findRec]
++    | succ inner ihi =>
++      intro pos cache sink count llv hs hm hfu hP hok
++      cases fuel with
++      | zero => simp only [round_zero, stepRec]
++      | succ fuel =>
++        rw [round_succ_succ]
++        by_cases hp : pos ≥ buf.size
++        · simp only [hp, ↓reduceIte, stepRec, findRec]
++        · simp only [hp, ↓reduceIte, hscan]
++          have := scan_eq buf se ma _ abs hsz rfl hlt P hsink fuel inner sink count llv hs hm hP
++            (fun f i pos cache sink count llv hs hm hfi hP' hok' => by
++              rcases hfi with h | ⟨h1, h2⟩
++              · exact ihf f h i pos cache sink count llv hs hm (by omega) hP' hok'
++              · subst h1; subst h2
++                exact ihi pos cache sink count llv hs hm hfu hP' hok')
++            (buf.size + 1) pos cache pos 0 (fuel + 1) sink (Run.nil pos sink) hP (by omega) (by omega) (by omega)
++            hok (by omega)
++          simpa using this
++
++/-- The terminators of `[a, b)` are those of `[a, j)` and those of `[j, b)`. -/
++theorem countRange_split (buf : ByteArray) (t : UInt8) (a j b : Nat) (hsz : buf.size < USize.size) (h1 : a ≤ j)
++    (h2 : j ≤ b) (h3 : b ≤ buf.size) :
++    Lines.countRange buf t a b = Lines.countRange buf t a j + Lines.countRange buf t j b := by
++  rw [countRange_eq _ _ _ _ hsz, countRange_eq _ _ _ _ hsz, countRange_eq _ _ _ _ hsz, Nat.min_eq_left h3,
++    Nat.min_eq_left (show j ≤ buf.size by omega), show b - a = (j - a) + (b - j) by omega, List.range_add]
++  simp only [← List.countP_eq_length_filter, List.countP_append, List.countP_map]
++  congr 2
++  funext d
++  simp only [Function.comp_apply, show a + (j - a + d) = j + d by omega]
++
++theorem countRange_none (buf : ByteArray) (t : UInt8) (a b : Nat) (hsz : buf.size < USize.size) (h3 : b ≤ buf.size)
++    (h : ∀ j, a ≤ j → j < b → buf[j]! ≠ t) : Lines.countRange buf t a b = 0 := by
++  rw [countRange_eq _ _ _ _ hsz, Nat.min_eq_left h3, List.length_eq_zero_iff, List.filter_eq_nil_iff]
++  intro d hd
++  have hd' := List.mem_range.mp hd
++  simpa using h (a + d) (by omega) (by omega)
++
++theorem countRange_one (buf : ByteArray) (t : UInt8) (a : Nat) (hsz : buf.size < USize.size) (h : a < buf.size)
++    (ht : buf[a]! = t) : Lines.countRange buf t a (a + 1) = 1 := by
++  rw [countRange_eq _ _ _ _ hsz, Nat.min_eq_left (show a + 1 ≤ buf.size by omega), show a + 1 - a = 1 by omega]
++  simp [List.range_succ, ht]
++
++/-- The end of the line that starts at `p`, in `[p, e)`: what `LineStep.next` and `Sink.matchedRunLines` take. -/
++def lineEndIn (buf : ByteArray) (lt : UInt8) (p e : Nat) : Nat :=
++  match Memchr.memchr lt buf p e with
++  | some i => i + 1
++  | none => e
++
++/-- A range that is not empty holds its first line, and one line more than the rest. -/
++theorem linesIn_step (buf : ByteArray) (lt : UInt8) (p e : Nat) (hsz : buf.size < USize.size) (hp : p < e)
++    (he : e ≤ buf.size) :
++    p < lineEndIn buf lt p e ∧ lineEndIn buf lt p e ≤ e ∧
++      linesIn buf lt p e = 1 + linesIn buf lt (lineEndIn buf lt p e) e := by
++  have hmin : min e buf.size = e := Nat.min_eq_left he
++  unfold lineEndIn
++  rcases hc : Memchr.memchr lt buf p e with _ | i
++  · rw [Memchr.memchr_eq_none_iff _ _ _ _ hsz, hmin] at hc
++    refine ⟨hp, Nat.le_refl _, ?_⟩
++    have hlast : buf[e - 1]! ≠ lt := hc (e - 1) (by omega) (by omega)
++    simp only [linesIn]
++    rw [countRange_none buf lt p e hsz he hc, countRange_none buf lt e e hsz he (fun j h1 h2 => absurd h2 (by omega))]
++    simp [hp, hlast]
++  · rw [Memchr.memchr_eq_some_iff _ _ _ _ _ hsz, hmin] at hc
++    obtain ⟨h1, h2, h3, h4⟩ := hc
++    replace h3 : buf[i]! = lt := by simpa using h3
++    replace h4 : ∀ j, p ≤ j → j < i → buf[j]! ≠ lt := fun j a b => by simpa using h4 j a b
++    refine ⟨by dsimp only; omega, by dsimp only; omega, ?_⟩
++    simp only [linesIn]
++    rw [countRange_split buf lt p i e hsz h1 (by omega) he, countRange_none buf lt p i hsz (by omega) h4,
++      countRange_split buf lt i (i + 1) e hsz (by omega) (by omega) he, countRange_one buf lt i hsz (by omega) h3]
++    by_cases hie : i + 1 = e
++    · subst hie
++      simp [h3]
++    · have h5 : e > i + 1 := by omega
++      simp only [hp, h5, decide_true, Bool.true_and]
++      omega
++
++theorem linesIn_self (buf : ByteArray) (lt : UInt8) (e : Nat) (hsz : buf.size < USize.size) (he : e ≤ buf.size) :
++    linesIn buf lt e e = 0 := by
++  simp only [linesIn]
++  rw [countRange_none buf lt e e hsz he (fun j h1 h2 => absurd h2 (by omega))]
++  simp
++
++theorem nextMatch_of_lt (buf : ByteArray) (lt : UInt8) (p e : Nat) (hp : p < e) :
++    (LineStep.mk lt p e).nextMatch buf =
++      some (Match.new p (lineEndIn buf lt p e), LineStep.mk lt (lineEndIn buf lt p e) e) := by
++  unfold LineStep.nextMatch LineStep.next lineEndIn
++  rcases Memchr.memchr lt buf p e with _ | i <;> simp [hp]
++
++theorem nextMatch_of_ge (buf : ByteArray) (lt : UInt8) (p e : Nat) (hsz : buf.size < USize.size) (hp : e ≤ p) :
++    (LineStep.mk lt p e).nextMatch buf = none := by
++  have hc : Memchr.memchr lt buf p e = none := by
++    rw [Memchr.memchr_eq_none_iff _ _ _ _ hsz]
++    intro j h1 h2
++    omega
++  unfold LineStep.nextMatch LineStep.next
++  simp [hc, Nat.not_lt.mpr hp]
++
++/-- One step of `Sink.matchedRunLines` on a sink that goes on. -/
++theorem matchedRunLines_step (se : Searcher) (buf : ByteArray) (abs p0 e k p : Nat) (s s1 : S) (h0 : p0 ≤ p)
++    (hp : p < e)
++    (hm : (Sink.matched s se (runMatch se buf abs p (lineEndIn buf se.config.lineTerm.asByte p e)) :
++      m (Except SinkError (Bool × S))) = pure (.ok (true, s1))) :
++    Sink.matchedRunLines (m := m) Sink.matched se (runMatch se buf abs p0 e) (k + 1) p none s =
++      Sink.matchedRunLines Sink.matched se (runMatch se buf abs p0 e) k
++        (lineEndIn buf se.config.lineTerm.asByte p e) none s1 := by
++  have hpE : ¬ p ≥ e := by omega
++  have h4 : abs + p0 + (p - p0) = abs + p := by omega
++  unfold lineEndIn at hm ⊢
++  simp only [runMatch] at hm
++  rcases hc : Memchr.memchr se.config.lineTerm.asByte buf p e with _ | i <;> rw [hc] at hm <;>
++    simp only [Sink.matchedRunLines, runMatch, hc, hpE, ↓reduceIte, h4, hm, pure_bind, Option.map_none]
++
++/-- `firstLine`'s answer, from `findRec`'s. -/
++def lineOut : Except SinkError (Option Match × Cache) → Except String (Option (Nat × Nat) × Cache)
++  | .error e => .error e
++  | .ok (none, cache) => .ok (none, cache)
++  | .ok (some l, cache) => .ok (some (l.start, l.end), cache)
++
++/-- `firstLine` is `findRec`, from the start of a line and for a matcher whose scan is the default one. -/
++theorem firstLine_eq (buf : ByteArray) (se : Searcher) (ma : M) (hsz : buf.size < USize.size)
++    (hlt : se.config.lineTerm.asByte ≠ 0)
++    (hscan : ∀ (pos : Nat) (cache : Cache) (r : RunScan),
++      Matcher.scanCandidateLines ma buf pos cache r (runStep buf se.config.lineTerm.asByte) =
++        Matcher.scanLines (Matcher.findCandidateLineWindow ma buf) buf.size
++          (runStep buf se.config.lineTerm.asByte) (buf.size + 1) pos cache r) :
++    ∀ (n pos : Nat) (cache : Cache), (buf.size ≤ pos ∨ LineStart buf se.config.lineTerm.asByte pos) →
++      firstLine se ma buf se.config.lineTerm.asByte n pos cache =
++        lineOut (findRec se ma buf se.config.lineTerm.asByte n pos cache) := by
++  intro n
++  induction n with
++  | zero => intro pos cache _; simp only [firstLine, findRec, lineOut]
++  | succ n ih =>
++    intro pos cache hok
++    by_cases hp : pos ≥ buf.size
++    · simp only [firstLine, findRec, hp, ↓reduceIte, lineOut]
++    · have hstart : LineStart buf se.config.lineTerm.asByte pos := by
++        rcases hok with h | h
++        · exact absurd h (by omega)
++        · exact h
++      simp only [firstLine, findRec, hp, ↓reduceIte, hscan, Matcher.scanLines]
++      rcases hf : Matcher.findCandidateLineWindow ma buf pos cache with ⟨cache', e | _ | i | i⟩
++      · simp only [lineOut]
++      · simp [lineOut]
++      · obtain ⟨hloc, hae, hesz, hastart, hline, heok⟩ := locate_spec buf se.config.lineTerm.asByte i hsz hlt
++        have hls := lineStartFrom_eq buf se.config.lineTerm.asByte pos i hsz hlt hstart
++        generalize lineStartFrom buf se.config.lineTerm.asByte 0 i = a at hloc hae hesz hastart hline heok hls
++        generalize he : lineEndAt buf se.config.lineTerm.asByte a i = e at hloc hae hesz hline heok
++        by_cases hasz : a = buf.size
++        · simp [runStep, hls, hasz, hloc, lineOut]
++        · simp [runStep, hls, he, hasz, hloc, lineOut]
++      · obtain ⟨hloc, hae, hesz, hastart, hline, heok⟩ := locate_spec buf se.config.lineTerm.asByte i hsz hlt
++        have hls := lineStartFrom_eq buf se.config.lineTerm.asByte pos i hsz hlt hstart
++        generalize lineStartFrom buf se.config.lineTerm.asByte 0 i = a at hloc hae hesz hastart hline heok hls
++        generalize he : lineEndAt buf se.config.lineTerm.asByte a i = e at hloc hae hesz hline heok
++        simp only [hls, he, hloc, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte]
++        rcases hm' : Matcher.isMatch ma (Lines.withoutTerminator (buf.extract a e) se.config.lineTerm) cache' with
++          ⟨cache'', err | b⟩
++        · simp only [lineOut]
++        · cases b
++          · simp only []
++            exact ih e cache'' (by rcases heok with h | h; left; omega; right; exact h)
++          · simp only [lineOut]
++
++/-- On a sink that takes runs, `Sink.matchedRunLines` goes on to the end of its range. -/
++theorem matchedRunLines_pure (buf : ByteArray) (se : Searcher) (abs p0 e : Nat) (hsz : buf.size < USize.size)
++    (he : e ≤ buf.size) (P : S → Prop) (hsink : Sink.TakesRuns S m se P) :
++    ∀ (k p : Nat) (s : S), P s → p0 ≤ p → p ≤ e → e < p + k →
++      ∃ s', P s' ∧ Sink.matchedRunLines (m := m) Sink.matched se (runMatch se buf abs p0 e) k p none s =
++        pure (.ok (true, e, s')) := by
++  intro k
++  induction k with
++  | zero => intro p s _ _ h1 h2; omega
++  | succ k ih =>
++    intro p s hP h0 hpe hk
++    by_cases hpe' : p < e
++    · obtain ⟨h1, h2, _⟩ := linesIn_step buf se.config.lineTerm.asByte p e hsz hpe' he
++      obtain ⟨s1, hm1, hP1⟩ :=
++        hsink.matched s (runMatch se buf abs p (lineEndIn buf se.config.lineTerm.asByte p e)) hP
++      obtain ⟨s', hP', hr⟩ := ih (lineEndIn buf se.config.lineTerm.asByte p e) s1 hP1 (by omega) h2 (by omega)
++      exact ⟨s', hP', by rw [matchedRunLines_step se buf abs p0 e k p s s1 h0 hpe' hm1, hr]⟩
++    · have hpe2 : p = e := by omega
++      subst hpe2
++      exact ⟨s, hP, by simp [Sink.matchedRunLines, runMatch]⟩
++
++/-- A run inside the buffer, on a sink that takes runs: the sink goes on, to the run's end. -/
++theorem matchedRun_pure (buf : ByteArray) (se : Searcher) (abs p e : Nat) (hsz : buf.size < USize.size)
++    (hpe : p ≤ e) (he : e ≤ buf.size) (P : S → Prop) (hsink : Sink.TakesRuns S m se P) (s : S) (hP : P s) :
++    ∃ s', P s' ∧
++      (Sink.matchedRun s se (runMatch se buf abs p e) : m (Except SinkError (Bool × Nat × S))) =
++        pure (.ok (true, e, s')) ∧
++      Sink.matchedRunLines (m := m) Sink.matched se (runMatch se buf abs p e) (e - p + 1) p none s =
++        pure (.ok (true, e, s')) := by
++  obtain ⟨s', hP', hr⟩ :=
++    matchedRunLines_pure buf se abs p e hsz he P hsink (e - p + 1) p s hP (Nat.le_refl _) hpe (by omega)
++  refine ⟨s', hP', ?_, hr⟩
++  rw [hsink.matchedRun s (runMatch se buf abs p e) hP hpe he hsz]
++  exact hr
++
++/-- What follows a run: the sink it leaves, or its error. -/
++def runKont {γ : Type} (k : S → m (Except SinkError (γ × Core M Cache S))) :
++    Except SinkError (Bool × Nat × S) → m (Except SinkError (γ × Core M Cache S))
++  | .ok (_, _, s') => k s'
++  | .error e => pure (.error e)
++
++/-- A loop over the lines of `[p, e)` whose body, in the round's shape, counts the line and hands it to a sink
++that takes runs: the sink's calls are `Sink.matchedRunLines`'s, and the count grows by `linesIn`. -/
++theorem forIn_matches_apply {β γ : Type} (buf : ByteArray) (se : Searcher) (ma : M) (cache : Cache)
++    (pos abs : Nat) (bbo : Option Nat) (llc : Nat) (hm : Bool) (p0 e : Nat)
++    (hsz : buf.size < USize.size) (he : e ≤ buf.size) (P : S → Prop) (hsink : Sink.TakesRuns S m se P)
++    (f : Match → β → CoreM M Cache S m (ForInStep β)) (init : β)
++    (hf : ∀ (p le : Nat) (s s' : S) (count llv : Nat) (hs : Bool) (g : ForInStep β → CoreM M Cache S m γ),
++      p < le →
++      (Sink.matched s se (runMatch se buf abs p le) : m (Except SinkError (Bool × S))) = pure (.ok (true, s')) →
++      (f (Match.new p le) init >>= g) (Core.mk se ma cache s false pos abs bbo none llc llv 0 hs hm count) =
++        g (.yield init) (Core.mk se ma cache s' false pos abs bbo none llc le 0 true hm (count + 1)))
++    (g : β → CoreM M Cache S m γ) (k p : Nat) (s : S) (count llv : Nat) (hs : Bool) (hP : P s) (h0 : p0 ≤ p)
++    (hpe : p ≤ e) (hk : e < p + k) :
++    (forIn (LineStep.matches (LineStep.new se.config.lineTerm.asByte p e) buf) init f >>= g)
++        (Core.mk se ma cache s false pos abs bbo none llc llv 0 hs hm count) =
++      bind (m := m) (Sink.matchedRunLines Sink.matched se (runMatch se buf abs p0 e) k p none s)
++        (runKont fun s' => g init (Core.mk se ma cache s' false pos abs bbo none llc (if p < e then e else llv) 0
++          (hs || decide (p < e)) hm (count + linesIn buf se.config.lineTerm.asByte p e))) := by
++  delta LineStep.instForInMatchesMatchOfMonad
++  simp only [LineStep.matches, LineStep.new, Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size,
++    bind_assoc]
++  obtain ⟨l, hl, hn⟩ : ∃ l, List.range' 0 ((buf.size + 1 - 0 + 1 - 1) / 1) = l ∧ e < p + l.length :=
++    ⟨_, rfl, by simp; omega⟩
++  rw [hl]
++  clear hl
++  induction l generalizing k p s count llv hs with
++  | nil => simp only [List.length_nil] at hn; omega
++  | cons x xs ih =>
++    obtain ⟨k', rfl⟩ : ∃ k', k = k' + 1 := ⟨k - 1, by omega⟩
++    by_cases hpe' : p < e
++    · obtain ⟨h1, h2, h3⟩ := linesIn_step buf se.config.lineTerm.asByte p e hsz hpe' he
++      obtain ⟨s1, hm1, hP1⟩ :=
++        hsink.matched s (runMatch se buf abs p (lineEndIn buf se.config.lineTerm.asByte p e)) hP
++      have e1 : count + 1 + linesIn buf se.config.lineTerm.asByte (lineEndIn buf se.config.lineTerm.asByte p e) e =
++          count + linesIn buf se.config.lineTerm.asByte p e := by omega
++      have e2 : (if lineEndIn buf se.config.lineTerm.asByte p e < e then e
++          else lineEndIn buf se.config.lineTerm.asByte p e) = e := by split <;> omega
++      simp only [List.forIn_cons, nextMatch_of_lt buf _ p e hpe', bind_assoc, hf _ _ _ _ _ _ _ _ h1 hm1, pure_bind]
++      rw [ih k' (lineEndIn buf se.config.lineTerm.asByte p e) s1 (count + 1)
++        (lineEndIn buf se.config.lineTerm.asByte p e) true hP1 (by omega) h2 (by omega)
++        (by simp only [List.length_cons] at hn; omega),
++        matchedRunLines_step se buf abs p0 e k' p s s1 h0 hpe' hm1]
++      simp only [e1, e2, hpe', ↓reduceIte, decide_true, Bool.true_or, Bool.or_true]
++    · have hpe2 : p = e := by omega
++      subst hpe2
++      have hr : Sink.matchedRunLines (m := m) Sink.matched se (runMatch se buf abs p0 p) (k' + 1) p none s =
++          pure (.ok (true, p, s)) := by simp [Sink.matchedRunLines, runMatch]
++      simp only [List.forIn_cons, nextMatch_of_ge buf _ p p hsz (Nat.le_refl _), pure_bind,
++        linesIn_self buf _ p hsz he, hr, runKont]
++      simp
++
++theorem locate_ok (buf : ByteArray) (lt : UInt8) (i : Nat) (hsz : buf.size < USize.size) (hlt : lt ≠ 0) :
++    (Lines.locate buf lt (Match.zero i)).start ≤ (Lines.locate buf lt (Match.zero i)).end ∧
++      (Lines.locate buf lt (Match.zero i)).end ≤ buf.size ∧
++      (buf.size ≤ (Lines.locate buf lt (Match.zero i)).end ∨
++        LineStart buf lt (Lines.locate buf lt (Match.zero i)).end) := by
++  obtain ⟨hloc, hae, hesz, _, _, heok⟩ := locate_spec buf lt i hsz hlt
++  rw [hloc]
++  refine ⟨hae, hesz, ?_⟩
++  rcases heok with h | h
++  · left; exact Nat.le_of_eq h.symm
++  · right; exact h
++
++/-- The line `findRec` finds lies in the buffer, and the search may go on from its end. -/
++theorem findRec_spec (buf : ByteArray) (se : Searcher) (ma : M) (lt : UInt8) (hsz : buf.size < USize.size)
++    (hlt : lt ≠ 0) : ∀ (n pos : Nat) (cache : Cache) (l : Match) (cache' : Cache),
++    findRec se ma buf lt n pos cache = .ok (some l, cache') →
++      l.start ≤ l.end ∧ l.end ≤ buf.size ∧ (buf.size ≤ l.end ∨ LineStart buf lt l.end) := by
++  intro n
++  induction n with
++  | zero => intro pos cache l cache' h; simp [findRec] at h
++  | succ n ih =>
++    intro pos cache l cache' h
++    simp only [findRec] at h
++    split at h
++    · simp at h
++    · split at h
++      · simp at h
++      · simp at h
++      · split at h
++        · simp at h
++        · simp only [Except.ok.injEq, Prod.mk.injEq, Option.some.injEq] at h
++          rw [← h.1]
++          exact locate_ok buf lt _ hsz hlt
++      · split at h
++        · simp at h
++        · simp only [Except.ok.injEq, Prod.mk.injEq, Option.some.injEq] at h
++          rw [← h.1]
++          exact locate_ok buf lt _ hsz hlt
++        · exact ih _ _ _ _ h
++
++theorem isEmpty_new_of_le (p e : Nat) (h : e ≤ p) : (Match.new p e).isEmpty = true := by
++  unfold Match.new
++  split
++  · have hpe : p = e := by omega
++    subst hpe
++    simp [Match.isEmpty, Match.len]
++  · rfl
++
++/-- What `matchByLineFastInvert` does with the lines before `e`, the search going on from `next`. -/
++def invRun {β : Type} (f : Bool → CoreM M Cache S m β) (se : Searcher) (ma : M) (buf : ByteArray) (abs : Nat)
++    (bbo : Option Nat) (llc pos : Nat) (sink : S) (count llv : Nat) (hs hm : Bool) (cache : Cache) (e next : Nat) :
++    m (Except SinkError (β × Core M Cache S)) :=
++  if e ≤ pos then f true (Core.mk se ma cache sink false next abs bbo none llc llv 0 hs hm count)
++  else bind (m := m) (Sink.matchedRunLines Sink.matched se (runMatch se buf abs pos e) (e - pos + 1) pos none sink)
++    (runKont fun s' => f true (Core.mk se ma cache s' false next abs bbo none llc e 0 true true
++      (count + linesIn buf se.config.lineTerm.asByte pos e)))
++
++/-- What `matchByLineFastInvert` does, from `findRec`'s result. -/
++def invOut {β : Type} (f : Bool → CoreM M Cache S m β) (se : Searcher) (ma : M) (buf : ByteArray) (abs : Nat)
++    (bbo : Option Nat) (llc pos : Nat) (sink : S) (count llv : Nat) (hs hm : Bool) :
++    Except SinkError (Option Match × Cache) → m (Except SinkError (β × Core M Cache S))
++  | .error err => pure (.error err)
++  | .ok (none, cache) => invRun f se ma buf abs bbo llc pos sink count llv hs hm cache buf.size buf.size
++  | .ok (some l, cache) => invRun f se ma buf abs bbo llc pos sink count llv hs hm cache l.start l.end
++
++/-- `matchByLineFastInvert` after its search: the lines of `invertMatch` go to the sink. -/
++def invTail (buf : ByteArray) (invertMatch : Match) : CoreM M Cache S m Bool := do
++  if invertMatch.isEmpty then return true
++  modify ({ · with hasMatched := true })
++  if !(← afterContextByLine buf invertMatch.start) then return false
++  if !(← beforeContextByLine buf invertMatch.start) then return false
++  let stepper :=
++    LineStep.new (← get).config.lineTerm.asByte invertMatch.start invertMatch.end
++  for line in stepper.matches buf do
++    incrementCount
++    if !(← sinkMatched buf line) then return false
++    if (← get).hasExceededMatchLimit then return false
++  return true
++
++theorem matchByLineFastInvert_eq (buf : ByteArray) :
++    matchByLineFastInvert (M := M) (Cache := Cache) (S := S) (m := m) buf = (do
++      let pos := (← get).pos
++      let invertMatch ← match ← findByLineFast buf with
++        | none => do setPos buf.size; pure (Match.new pos buf.size)
++        | some line => do setPos line.end; pure (Match.new pos line.start)
++      invTail buf invertMatch) := rfl
++
++theorem invTail_apply {β : Type} (buf : ByteArray) (se : Searcher) (ma : M) (abs : Nat)
++    (bbo : Option Nat) (llc : Nat) (hsz : buf.size < USize.size)
++    (P : S → Prop) (hsink : Sink.TakesRuns S m se P)
++    (hb : se.config.beforeContext = 0) (ha : se.config.afterContext = 0) (hmax : se.config.maxMatches = none)
++    (f : Bool → CoreM M Cache S m β) (pos : Nat) (cache : Cache) (sink : S) (count llv : Nat) (hs hm : Bool)
++    (hP : P sink) (E next : Nat) (hE : E ≤ buf.size) :
++    (invTail buf (Match.new pos E) >>= f) (Core.mk se ma cache sink false next abs bbo none llc llv 0 hs hm count) =
++      invRun f se ma buf abs bbo llc pos sink count llv hs hm cache E next := by
++  unfold invTail invRun
++  by_cases hEp : E ≤ pos
++  · simp only [isEmpty_new_of_le pos E hEp, ↓reduceIte, hEp, pure_bind]
++  · have hnew : Match.new pos E = ⟨pos, E⟩ := by
++      simp only [Match.new, ite_eq_left_iff]; omega
++    have hne : (⟨pos, E⟩ : Match).isEmpty = false := by
++      simp only [Match.isEmpty, Match.len, beq_eq_false_iff_ne, ne_eq]; omega
++    have hpE : pos < E := by omega
++    simp only [hnew, hne, Bool.false_eq_true, hEp, ↓reduceIte, bind_assoc, modify_bind_apply,
++      afterContextByLine_bind_apply, Bool.not_true, beforeContextByLine_bind_apply, hb, get_bind_apply, config]
++    rw [forIn_matches_apply buf se ma cache next abs bbo llc true pos E hsz hE P hsink _ _ ?_ _ (E - pos + 1) pos sink
++      count llv hs hP (Nat.le_refl _) (by omega) (by omega)]
++    · simp only [pure_bind, hpE, ↓reduceIte, decide_true, Bool.or_true]
++    · intro p le s s' count llv hs g hple hmat
++      have hnew' : Match.new p le = ⟨p, le⟩ := by
++        simp only [Match.new, ite_eq_left_iff]; omega
++      simp only [hnew', bind_assoc, incrementCount, modify_bind_apply,
++        sinkMatched_bind_apply buf ⟨p, le⟩ _ hb ha s' hmat, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
++        get_bind_apply, hasExceededMatchLimit, config, hmax, Option.any_none, pure_bind]
++
++/-- `matchByLineFastInvert` in the round's shape, on a sink that takes runs. -/
++theorem matchByLineFastInvert_apply {β : Type} (buf : ByteArray) (se : Searcher) (ma : M) (abs : Nat)
++    (bbo : Option Nat) (llc : Nat) (hsz : buf.size < USize.size) (hlt : se.config.lineTerm.asByte ≠ 0)
++    (P : S → Prop) (hsink : Sink.TakesRuns S m se P)
++    (hb : se.config.beforeContext = 0) (ha : se.config.afterContext = 0) (hmax : se.config.maxMatches = none)
++    (f : Bool → CoreM M Cache S m β) (pos : Nat) (cache : Cache) (sink : S) (count llv : Nat) (hs hm : Bool)
++    (hP : P sink) :
++    (matchByLineFastInvert buf >>= f) (Core.mk se ma cache sink false pos abs bbo none llc llv 0 hs hm count) =
++      invOut f se ma buf abs bbo llc pos sink count llv hs hm
++        (findRec se ma buf se.config.lineTerm.asByte (buf.size + 1) pos cache) := by
++  rw [matchByLineFastInvert_eq]
++  simp only [bind_assoc, get_bind_apply]
++  rw [bind_apply, findByLineFast_apply buf _ hmax]
++  rcases hfr : findRec se ma buf se.config.lineTerm.asByte (buf.size + 1) pos cache with err | ⟨_ | l, cache'⟩
++  · simp only [findOut, pure_bind, kont, invOut]
++  · simp only [findOut, pure_bind, kont, invOut, bind_assoc, setPos, modify_bind_apply]
++    exact invTail_apply buf se ma abs bbo llc hsz P hsink hb ha hmax f pos cache' sink count llv hs hm hP buf.size
++      buf.size (Nat.le_refl _)
++  · have hl := findRec_spec buf se ma _ hsz hlt _ _ _ _ _ hfr
++    simp only [findOut, pure_bind, kont, invOut, bind_assoc, setPos, modify_bind_apply]
++    exact invTail_apply buf se ma abs bbo llc hsz P hsink hb ha hmax f pos cache' sink count llv hs hm hP l.start
++      l.end (by omega)
++
++/-- The loop with `--invert-match`, in the round's shape and on a sink that takes runs, is `roundInvert`, for a
++matcher whose scan is the default one. -/
++theorem loop_eq_roundInvert (buf : ByteArray) (se : Searcher) (ma : M) (abs : Nat) (bbo : Option Nat) (llc : Nat)
++    (hsz : buf.size < USize.size) (hlt : se.config.lineTerm.asByte ≠ 0)
++    (P : S → Prop) (hsink : Sink.TakesRuns S m se P)
++    (hscan : ∀ (pos : Nat) (cache : Cache) (r : RunScan),
++      Matcher.scanCandidateLines ma buf pos cache r (runStep buf se.config.lineTerm.asByte) =
++        Matcher.scanLines (Matcher.findCandidateLineWindow ma buf) buf.size
++          (runStep buf se.config.lineTerm.asByte) (buf.size + 1) pos cache r)
++    (hb : se.config.beforeContext = 0) (ha : se.config.afterContext = 0) (hmax : se.config.maxMatches = none)
++    (hstop : se.config.stopOnNonmatch = false) (hinv : se.config.invertMatch = true)
++    (n : Nat) (hn : n = buf.size + 1)
++    (pos : Nat) (cache : Cache) (sink : S) (count llv : Nat) (hs hm : Bool) (hP : P sink)
++    (hok : buf.size ≤ pos ∨ LineStart buf se.config.lineTerm.asByte pos) :
++    matchByLineFastLoop (m := m) buf (Core.mk se ma cache sink false pos abs bbo none llc llv 0 hs hm count) =
++      bind (m := m)
++        (roundInvert se ma buf se.config.lineTerm.asByte abs n pos cache sink count llv hs hm)
++        (finishRound se ma abs bbo llc) := by
++  unfold matchByLineFastLoop
++  simp only [Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size]
++  obtain ⟨l, hl, hlen⟩ : ∃ l, List.range' 0 ((buf.size + 1 - 0 + 1 - 1) / 1) = l ∧ n = l.length :=
++    ⟨_, rfl, by simp [hn]⟩
++  rw [hl, hlen]
++  clear hl hlen hn
++  induction l generalizing pos cache sink count llv hs hm with
++  | nil =>
++    simp only [List.forIn_nil, pure_bind, List.length_nil, roundInvert, finishRound,
++      afterContextByLine_bind_apply, Bool.not_true, Bool.false_eq_true, ↓reduceIte, get_bind_apply,
++      hasExceededMatchLimit, config, hmax, Option.any_none, Bool.false_and, setPos, modify_bind_apply, pure_apply]
++  | cons x xs ih =>
++    simp only [config] at ih
++    simp only [List.forIn_cons, List.length_cons, bind_assoc, get_bind_apply]
++    by_cases hp : pos ≥ buf.size
++    · simp only [hp, ↓reduceIte, pure_bind, roundInvert, finishRound,
++        afterContextByLine_bind_apply, Bool.not_true, Bool.false_eq_true, get_bind_apply,
++        hasExceededMatchLimit, config, hmax, Option.any_none, Bool.false_and, setPos, modify_bind_apply, pure_apply]
++    · simp only [hp, ↓reduceIte, config, hstop, Bool.false_and, Bool.false_eq_true, hinv, bind_assoc]
++      rw [matchByLineFastInvert_apply buf se ma abs bbo llc hsz hlt P hsink hb ha hmax _ pos cache sink count llv hs
++        hm hP]
++      simp only [roundInvert, hp, ↓reduceIte, firstLine_eq buf se ma hsz hlt hscan (buf.size + 1) pos cache hok]
++      rcases hfr : findRec se ma buf se.config.lineTerm.asByte (buf.size + 1) pos cache with err | ⟨_ | line, cache'⟩
++      · simp only [invOut, lineOut, pure_bind, finishRound]
++      · obtain ⟨s', hP', hrun, hlines⟩ :=
++          matchedRun_pure buf se abs pos buf.size hsz (by omega) (Nat.le_refl _) P hsink sink hP
++        have hnle : ¬ buf.size ≤ pos := by omega
++        simp only [invOut, invRun, lineOut, hnle, ↓reduceIte, hlines, hrun, pure_bind, runKont, Bool.not_true,
++          Bool.false_eq_true]
++        exact ih _ _ _ _ _ _ _ hP' (Or.inl (Nat.le_refl _))
++      · obtain ⟨h1, h2, h3⟩ := findRec_spec buf se ma _ hsz hlt _ _ _ _ _ hfr
++        by_cases hle : line.start ≤ pos
++        · simp only [invOut, invRun, lineOut, hle, ↓reduceIte, pure_bind, Bool.not_true, Bool.false_eq_true]
++          exact ih _ _ _ _ _ _ _ hP h3
++        · obtain ⟨s', hP', hrun, hlines⟩ :=
++            matchedRun_pure buf se abs pos line.start hsz (by omega) (by omega) P hsink sink hP
++          simp only [invOut, invRun, lineOut, hle, ↓reduceIte, hlines, hrun, pure_bind, runKont, Bool.not_true,
++            Bool.false_eq_true]
++          exact ih _ _ _ _ _ _ _ hP' h3
++
++theorem modifyGet_bind_apply {α β : Type} (g : Core M Cache S → α × Core M Cache S)
++    (f : α → CoreM M Cache S m β) (c : Core M Cache S) : (modifyGet g >>= f) c = f (g c).1 (g c).2 := by
++  rw [bind_apply]
++  exact pure_bind (m := m) _ _
++
++private theorem of_ite_eq_some {α : Type} {c : Prop} [Decidable c] {a b : α}
++    (h : (if c then some a else none) = some b) : c ∧ a = b := by
++  by_cases hc : c
++  · simp only [hc, ↓reduceIte] at h
++    exact ⟨hc, Option.some.inj h⟩
++  · simp only [hc, ↓reduceIte] at h
++    cases h
++
++end Core
++
++/-- The batched round is the loop: on a buffer whose size fits a `USize`, for a matcher whose
++`scanCandidateLines` is the default body on the round's `step` and a sink that takes runs (`P` holds of
++the core's sink when its `mayQuit` answers `false`), `matchByLineFast` is `matchByLineFastLoop`. -/
++theorem Core.matchByLineFast_eq {M Caps MErr Cache S : Type} {m : Type → Type} [Monad m] [LawfulMonad m]
++    [Matcher M Caps MErr Cache] [ToString MErr] [Sink S m] (buf : ByteArray) (c : Core M Cache S)
++    (hsz : buf.size < USize.size)
++    (hscan : ∀ (pos : Nat) (cache : Cache) (r : Core.RunScan),
++      Matcher.scanCandidateLines c.matcher buf pos cache r (Core.runStep buf c.searcher.config.lineTerm.asByte) =
++        Matcher.scanLines (Matcher.findCandidateLineWindow c.matcher buf) buf.size
++          (Core.runStep buf c.searcher.config.lineTerm.asByte) (buf.size + 1) pos cache r)
++    (P : S → Prop) (hsink : Sink.TakesRuns S m c.searcher P)
++    (hP : Sink.mayQuit (m := m) c.sink c.searcher = false → P c.sink) :
++    Core.matchByLineFast (m := m) buf c = Core.matchByLineFastLoop buf c := by
++  unfold Core.matchByLineFast
++  rw [Core.modifyGet_bind_apply]
++  dsimp only
++  rcases hk : Core.roundKind (m := m) c buf with _ | b
++  · rfl
++  · obtain ⟨se, ma, cache, sink, binary, pos, abs, bbo, ln, llc, llv, acl, hs, hm, count⟩ := c
++    dsimp only at hscan hsink hP
++    obtain ⟨hc, hinv⟩ := Core.of_ite_eq_some hk
++    simp only [Core.config, Bool.and_eq_true, Bool.not_eq_true', beq_iff_eq, bne_iff_ne, ne_eq,
++      Option.isNone_iff_eq_none, Bool.or_eq_true, decide_eq_true_eq] at hc hinv
++    obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hmc, hmax⟩, hstop⟩, hbin⟩, _⟩, hln⟩, hacl⟩, hlt⟩, hmq⟩, hpos⟩ := hc
++    subst hbin hln hacl
++    have hb : se.config.beforeContext = 0 := by
++      simp only [Config.maxContext] at hmc; omega
++    have ha : se.config.afterContext = 0 := by
++      simp only [Config.maxContext] at hmc; omega
++    have hPs : P sink := hP hmq
++    have hok : buf.size ≤ pos ∨ Core.LineStart buf se.config.lineTerm.asByte pos := by
++      rcases hpos with h | h
++      · exact Or.inr (Or.inl h)
++      · exact Or.inr (Or.inr h.2)
++    cases b
++    · refine Eq.trans (?_ : _ = bind (m := m)
++        (Core.round se ma buf se.config.lineTerm.asByte abs (buf.size + 1) (buf.size + 1) pos cache sink count llv
++          hs hm) (Core.finishRound se ma abs bbo llc)) ?_
++      · show bind (m := m) _ _ = bind (m := m) _ _
++        congr 1
++      · rw [Core.round_eq_stepRec buf se ma abs hsz hlt P hsink hscan _ _ _ _ _ _ _ _ _ (Nat.le_refl _) hPs hok]
++        exact (Core.loop_eq_stepRec buf se ma abs bbo llc P hsink hb ha hmax hstop hinv (buf.size + 1) rfl pos
++          cache sink count llv hs hm hPs).symm
++    · refine Eq.trans (?_ : _ = bind (m := m)
++        (Core.roundInvert se ma buf se.config.lineTerm.asByte abs (buf.size + 1) pos cache sink count llv hs hm)
++        (Core.finishRound se ma abs bbo llc)) ?_
++      · show bind (m := m) _ _ = bind (m := m) _ _
++        congr 1
++      · exact (Core.loop_eq_roundInvert buf se ma abs bbo llc hsz hlt P hsink hscan hb ha hmax hstop hinv
++          (buf.size + 1) rfl pos cache sink count llv hs hm hPs hok).symm
++
++/-- info: 'Leangrep.Searcher.Core.matchByLineFast_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms Core.matchByLineFast_eq
++
++/-- `Core.matchByLineFast_eq` for `IO`, the monad the search worker's sinks run in. -/
++theorem Core.matchByLineFast_eq_io {M Caps MErr Cache S : Type}
++    [Matcher M Caps MErr Cache] [ToString MErr] [Sink S IO] (buf : ByteArray) (c : Core M Cache S)
++    (hsz : buf.size < USize.size)
++    (hscan : ∀ (pos : Nat) (cache : Cache) (r : Core.RunScan),
++      Matcher.scanCandidateLines c.matcher buf pos cache r (Core.runStep buf c.searcher.config.lineTerm.asByte) =
++        Matcher.scanLines (Matcher.findCandidateLineWindow c.matcher buf) buf.size
++          (Core.runStep buf c.searcher.config.lineTerm.asByte) (buf.size + 1) pos cache r)
++    (P : S → Prop) (hsink : Sink.TakesRuns S IO c.searcher P)
++    (hP : Sink.mayQuit (m := IO) c.sink c.searcher = false → P c.sink) :
++    Core.matchByLineFast (m := IO) buf c = Core.matchByLineFastLoop buf c :=
++  Core.matchByLineFast_eq buf c hsz hscan P hsink hP
++
++/-- info: 'Leangrep.Searcher.Core.matchByLineFast_eq_io' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms Core.matchByLineFast_eq_io
++
++end Leangrep.Searcher
+diff --git a/Tests/HybridFwdRO.lean b/Tests/HybridFwdRO.lean
+index d0ed604..6c67a78 100644
+--- a/Tests/HybridFwdRO.lean
++++ b/Tests/HybridFwdRO.lean
+@@ -213,13 +213,15 @@ def grepTally (hay : ByteArray) (pats : List String) : Tally := Id.run do
+           pos := next
+   return tl
+ 
+-def report (name : String) (tl : Tally) (floor : Nat) : TestM Unit := do
++/-- `flushFloor` is the number of runs probe 3 must have checked; 0 where it does not run (the corpus
++part: only `grepTally` runs it), and then there is no check of it. -/
++def report (name : String) (tl : Tally) (floor : Nat) (flushFloor : Nat := 0) : TestM Unit := do
+   let ks := tl.kinds.toList.toArray.qsort (fun a b => a.1 < b.1)
+   IO.println s!"{name}: decided {tl.decided}, stopped {tl.undecided}, kinds {ks.toList}, errors {tl.errors}, clears {tl.clears}, fast differs {tl.fastBad}"
+   IO.println s!"{name}: probe 3, finished searches checked {tl.flushChecked}, differ {tl.flushBad}"
+   for m in tl.firstBad do IO.println s!"  {m}"
+   check s!"{name} fast" (tl.fastBad == 0)
+-  check s!"{name} flush" (tl.flushBad == 0)
++  if flushFloor > 0 then check s!"{name} flush" (tl.flushBad == 0 && tl.flushChecked ≥ flushFloor)
+   check s!"{name} floor" (tl.decided + tl.undecided ≥ floor && tl.kinds.size ≥ 5)
+ 
+ def run : TestM Unit := do
+@@ -232,6 +234,6 @@ def run : TestM Unit := do
+   report "grep" (grepTally hay ["", ".", "e", "[A-Z]\\w+", "\\p{Greek}", "\\w+\\s+Error\\s+\\w+", "(?i)sherlock",
+     "Sherlock|Holmes|Watson", "\\bP[0-9]+\\b", "^#", "^$", "(?m)^\\s*$", "\\w+$", "[a-z]+_[a-z]+\\(", "\\b\\w{5}\\b",
+     "(?i)\\bphase\\b", "x*", "(a|b)*c", "^\\s+-\\s", "é|ü|ß|→|…", "\\bneedle\\b", "\\btest\\b",
+-    "(?i)\\bhello\\b", "\\b(?:one|two|path)\\b"]) 20000
++    "(?i)\\bhello\\b", "\\b(?:one|two|path)\\b"]) 20000 25000
+ 
+ end Tests.HybridFwdRO
+diff --git a/Tests/Main.lean b/Tests/Main.lean
+index b5a9e9d..e032c6f 100644
+--- a/Tests/Main.lean
++++ b/Tests/Main.lean
+@@ -2,6 +2,7 @@ import Tests.Harness
+ import Tests.HybridFwdRO
+ import Tests.ScanLines
+ import Tests.SinkRuns
++import Tests.SearcherRound
+ import Tests.Bstr
+ import Tests.BstrGrapheme
+ import Tests.SyntaxTypes
+@@ -126,7 +127,8 @@ def suites : List (String × Tests.TestM Unit) := [
+   ("aho-corasick", Tests.AhoCorasick.run),
+   ("hybrid-fwd-ro", Tests.HybridFwdRO.run),
+   ("scan-lines", Tests.ScanLines.run),
+-  ("sink-runs", Tests.SinkRuns.run)
++  ("sink-runs", Tests.SinkRuns.run),
++  ("searcher-round", Tests.SearcherRound.run)
+ ]
+ 
+ /-- A panic in pure code only prints `PANIC` and returns a default value, so a test that
+diff --git a/Tests/SearcherRound.lean b/Tests/SearcherRound.lean
+new file mode 100644
+index 0000000..1fefd3a
+--- /dev/null
++++ b/Tests/SearcherRound.lean
+@@ -0,0 +1,181 @@
++import Tests.Harness
++import Leangrep.Searcher.Core
++
++/-!
++PLAN.md P21.7: `Core.matchByLineFast` (the batched round where `Core.roundKind` names one) against
++`Core.matchByLineFastLoop` (the loop it replaces), on the same core: the result and every field of the
++core compared (`LeangrepProofs/Searcher/Core.lean` proves them equal). The matcher is not a regex: it
++answers from a table, so that its answers are any the theorem allows: a line before the search's
++start, in the middle of a line, at or beyond the buffer's end, candidates confirmed and rejected,
++errors; its cache is the log of its calls, so equal cores made the same calls in the same order. The
++sink records its events and takes runs (`mayQuit` answers `false`). Floors keep the suite from passing
++vacuously.
++-/
++namespace Tests.SearcherRound
++open Leangrep Leangrep.Searcher Leangrep.Matcher
++
++def mix (xs : List Nat) : Nat := xs.foldl (fun acc x => (acc * 1000003 + x + 2654435769) % 4294967291) 17
++
++/-- `mode` 0: any answer; 1: nearly every search confirms a line at or just after its start (long
++runs); 2: as 0 with errors. `back`: a line before the search's start may be answered; `beyond`: an
++offset beyond the buffer's end may be. -/
++structure TableMatcher where
++  seed : Nat
++  mode : Nat
++  back : Bool
++  beyond : Bool
++
++def hashBytes (b : ByteArray) : Nat := b.foldl (fun acc x => (acc * 257 + x.toNat + 1) % 4294967291) 7
++
++instance : Matcher TableMatcher Unit String (Array Nat) where
++  newCache _ := #[]
++  findAt _ _ _ cache := (cache.push 3, .ok none)
++  newCaptures _ := .ok ()
++  shortestMatchAt m hay _ cache :=
++    let k := mix [m.seed, hashBytes hay, cache.size]
++    let cache := cache.push (hashBytes hay * 4 + 1)
++    if m.mode == 2 && k % 23 == 0 then (cache, .error s!"isMatch {k}")
++    else (cache, .ok (if k % 3 == 0 then none else some 0))
++  findCandidateLineWindow m hay start cache :=
++    let k := mix [m.seed, start, cache.size]
++    let cache := cache.push (start * 4)
++    let j := k / 64
++    let inside := start + j % (hay.size - start + 1)
++    let any := if !m.back then inside else if m.beyond then j % (hay.size + 4) else j % (hay.size + 1)
++    if m.mode == 1 then
++      if k % 16 == 0 then (cache, .ok (some (.candidate inside)))
++      else if k % 16 == 1 then (cache, .ok (some (.confirmed inside)))
++      else (cache, .ok (some (.confirmed (start + j % 2))))
++    else
++      match k % 16 with
++      | 0 => (cache, .ok none)
++      | 1 => if m.mode == 2 then (cache, .error s!"find {k}") else (cache, .ok (some (.confirmed inside)))
++      | 2 => (cache, .ok (some (.confirmed any)))
++      | 3 => (cache, .ok (some (.candidate any)))
++      | 4 | 5 | 6 | 7 | 8 | 9 | 10 => (cache, .ok (some (.confirmed inside)))
++      | _ => (cache, .ok (some (.candidate inside)))
++
++/-- A sink that records each matching line and takes runs. It keeps the laws of such a sink
++(`Sink.TakesRuns`) and no more: a run that is not a range of the buffer is an error. -/
++structure RecSink where
++  events : Array (Nat × Nat × Nat × Option Nat) := #[]
++
++def RecSink.matched (s : RecSink) (_ : Searcher) (mat : SinkMatch) : Id (Except SinkError (Bool × RecSink)) :=
++  let ev := (mat.absoluteByteOffset, mat.bytesRangeInBuffer.start, mat.bytesRangeInBuffer.end, mat.lineNumber)
++  pure (.ok (true, { events := s.events.push ev }))
++
++instance : Sink RecSink Id where
++  matched := RecSink.matched
++  matchedRun s se mat :=
++    let r := mat.bytesRangeInBuffer
++    if r.start ≤ r.end && r.end ≤ mat.buffer.size then
++      Sink.matchedRunLines RecSink.matched se mat (r.len + 1) r.start mat.lineNumber s
++    else pure (.error s!"matchedRun: {r.start}..{r.end} is not a range of the buffer")
++  mayQuit _ _ := false
++
++abbrev C := Core TableMatcher (Array Nat) RecSink
++
++def coreEq (a b : C) : Bool :=
++  a.cache == b.cache && a.sink.events == b.sink.events && a.binary == b.binary && a.pos == b.pos &&
++  a.absoluteByteOffset == b.absoluteByteOffset && a.binaryByteOffset == b.binaryByteOffset &&
++  a.lineNumber == b.lineNumber && a.lastLineCounted == b.lastLineCounted &&
++  a.lastLineVisited == b.lastLineVisited && a.afterContextLeft == b.afterContextLeft &&
++  a.hasSunk == b.hasSunk && a.hasMatched == b.hasMatched && a.count == b.count && a.searcher == b.searcher
++
++def resEq (a b : Except SinkError (FastMatchResult × C)) : Bool :=
++  match a, b with
++  | .ok (x, c), .ok (y, d) => x == y && coreEq c d
++  | .error x, .error y => x == y
++  | _, _ => false
++
++structure Tally where
++  cases : Nat := 0
++  rounds : Nat := 0
++  inverts : Nat := 0
++  loops : Nat := 0
++  errors : Nat := 0
++  events : Nat := 0
++  /-- Events that follow the one before with no gap: lines of one run. -/
++  joined : Nat := 0
++  /-- Cases whose loop ran out of rounds: more events than the buffer has bytes. -/
++  spent : Nat := 0
++  bad : Nat := 0
++  firstBad : Array String := #[]
++
++def one (buf : ByteArray) (c : C) (tl : Tally) (what : String) : Tally :=
++  let a : Except SinkError (FastMatchResult × C) := (Core.matchByLineFast (m := Id) buf c).run
++  let b : Except SinkError (FastMatchResult × C) := (Core.matchByLineFastLoop (m := Id) buf c).run
++  let tl := { tl with cases := tl.cases + 1 }
++  let tl := match Core.roundKind (m := Id) c buf with
++    | some false => { tl with rounds := tl.rounds + 1 }
++    | some true => { tl with inverts := tl.inverts + 1 }
++    | none => { tl with loops := tl.loops + 1 }
++  -- What the loop did, counted where a round ran.
++  let tl := if (Core.roundKind (m := Id) c buf).isNone then tl else match b with
++    | .error _ => { tl with errors := tl.errors + 1 }
++    | .ok (_, d) => Id.run do
++      let ev := d.sink.events
++      let new := ev.size - c.sink.events.size
++      let mut joined := 0
++      for i in [c.sink.events.size + 1:ev.size] do
++        if ev[i]!.2.1 == ev[i - 1]!.2.2.1 then joined := joined + 1
++      return { tl with events := tl.events + new, joined := tl.joined + joined,
++                       spent := tl.spent + (if new > buf.size then 1 else 0) }
++  if resEq a b then tl else
++    { tl with bad := tl.bad + 1, firstBad := if tl.firstBad.size < 10 then tl.firstBad.push what else tl.firstBad }
++
++/-- Every start the searcher has on `buf` and some it has not: each position, counts and flags set.
++The loop panics on two answers no matcher gives, and the test driver aborts on a panic, so without
++`wild` the table has neither: an offset beyond the buffer's end (`Lines.locate` reads the byte before
++it), and, with `--invert-match`, a line that starts before the search (`Match.new`), which a search
++that begins inside a line also meets. -/
++def onBuffer (buf0 : ByteArray) (seeds : Nat) (tl : Tally) (name : String) (wild : Bool := false) : Tally := Id.run do
++  let mut tl := tl
++  for seed in [0:seeds] do
++    for mode in [0, 1, 2] do
++      for invert in [false, true] do
++        -- One seed in three searches the same lines ended with NUL: no round runs there.
++        let nul := seed % 3 == 0
++        let lineTerm : Matcher.LineTerminator := if nul then .byte 0 else .byte 10
++        let buf := if nul then ByteArray.mk (buf0.data.map fun x => if x == 10 then 0 else x) else buf0
++        let searcher : Searcher := { config := { invertMatch := invert, lineNumber := false, lineTerm } }
++        let m : TableMatcher := { seed := seed * 7 + mode, mode, back := wild || !invert, beyond := wild }
++        for pos in [0:buf.size + 2] do
++          if !wild && invert && 0 < pos && pos < buf.size && buf[pos - 1]! != lineTerm.asByte then continue
++          let dirty := (seed + pos) % 3 == 0
++          let c : C := { Core.new searcher m (if dirty then #[5, 5] else #[]) ({} : RecSink) false with
++            pos, absoluteByteOffset := if dirty then 1000 else 0, count := if dirty then 7 else 0,
++            hasSunk := dirty, hasMatched := (seed + pos) % 2 == 0,
++            lastLineVisited := if dirty then pos else 0 }
++          tl := one buf c tl s!"{name} seed={seed} mode={mode} invert={invert} pos={pos}"
++  return tl
++
++def run : TestM Unit := do
++  let mut tl : Tally := {}
++  -- Every buffer of at most six bytes over a letter and the terminator: empty lines, no last terminator.
++  for len in [0:7] do
++    for code in [0:2 ^ len] do
++      let buf := ByteArray.mk ((Array.range len).map fun i => if (code >>> i) % 2 == 1 then 10 else 97)
++      tl := onBuffer buf 12 tl s!"len={len} code={code}"
++  -- Longer buffers, lines of 0 to 4 bytes.
++  let mut g : Rng := {}
++  for n in [0:150] do
++    let mut bytes : Array UInt8 := #[]
++    let (lines, g1) := g.below 14
++    g := g1
++    for _ in [0:lines + 1] do
++      let (w, g2) := g.below 5
++      g := g2
++      for _ in [0:w] do bytes := bytes.push 98
++      bytes := bytes.push 10
++    let (cut, g3) := g.below 2
++    g := g3
++    let buf := ByteArray.mk (if cut == 1 then bytes.pop else bytes)
++    tl := onBuffer buf 6 tl s!"long {n}"
++  IO.println s!"searcher-round: cases {tl.cases}, rounds {tl.rounds}, invert rounds {tl.inverts}, loop only {tl.loops}, errors {tl.errors}, events {tl.events}, joined {tl.joined}, out of rounds {tl.spent}, differ {tl.bad}"
++  for x in tl.firstBad do IO.println s!"  {x}"
++  check "searcher-round differ" (tl.bad == 0)
++  check "searcher-round floor" (tl.rounds ≥ 20000 && tl.inverts ≥ 20000 && tl.loops ≥ 80000 && tl.errors ≥ 2000 &&
++    tl.events ≥ 80000 && tl.joined ≥ 40000 && tl.spent ≥ 3)
++
++end Tests.SearcherRound
+```
+
+### P21.9 `[ ]` The step's gate: the round timed against the binary before P21.4
 
 **Depends on:** P21.7 `[x]`. **Files:** PLAN.md, PROGRESS.md; DECISIONS.md and the files of P21.4 to P21.7 only if the
 step is undone (step 7).
@@ -33278,19 +35369,6 @@ tree P21.9 kept (`perf` and gdb as PROGRESS.md "Session 460" says); (2) a protot
 instructions on `one_every_line`, `ctl_short_lines` and `one_count_dense`; (3) what each costs in proof: the run record
 and the pair are in P21.5's `coreLines` and P21.7's `runStep`, whose theorems must keep their statements; then the
 text of what pays, or the brief dropped with the numbers.
-
-**What step 2's next planning session does first**, in this order: (1) the proof of `Core.matchByLineFast_eq`, from
-where it stands. The files are in session 460's evidence directory: on the tree P21.6 leaves, `git apply`
-`P21.7-port.patch`, then `roundproof/private.patch`; copy `roundproof/Core.lean` to
-`LeangrepProofs/Searcher/Core.lean` and add `import LeangrepProofs.Searcher.Core` to `LeangrepProofs.lean`, above
-`import LeangrepProofs.Searcher.Lines`. If the statement turns out false once more, the port is repaired where the
-loop's behaviour allows and the statement is not weakened, and the suite is made to see the case first (findings 9
-and 11 are the model); a repair that changes what a search does is a proposal for the user. (2) The two compositions
-of P21.7's brief with their axiom guards, in `LeangrepProofs/Core/Search.lean`. (3) The four commands and the
-`P21-instr` reading on that tree. (4) P21.7's text with its patch, extracted back from this file and checked with
-`git apply --check` on the tree P21.6 leaves; then P21.7 and P21.9 get their markers, and the lines of this file that
-say they have none are corrected ("How to use this file", the table of phases, "The steps" and the paragraph under
-it, this section's first paragraph and finding 17). No time schedule is needed before P21.9: it is the gate.
 
 ### The later steps: briefs, not tasks
 
