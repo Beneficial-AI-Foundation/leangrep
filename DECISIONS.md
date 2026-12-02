@@ -2651,6 +2651,21 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     P21.1's (regressions only), so rule 6 treats both alike: over the cap, the task is done on its other lines and P21.3's table
     is its regression check. No task of step 1 can now wait on the machine's load except P21.3.
   - Statuses: no proposal. Open questions: Q-19, Q-42 and Q-43; numbering continues from Q-79.
+- **A-64 (PLAN.md Phase 21, step 2; PR-62 items 3 and 4; 2026-12-01, the user, session 457).** The user: "This is a
+  planning only session. I want you to check the current benchmarks we have and Step 2 of the PLAN.md. the goal is to
+  optimize this implementation as much as we can, possibly surpassing ripgrep's performance."
+  - **What the session did with it** (its reading, for the user to overrule). This is the planning session Phase 21's
+    step 2 waits for (A-59: each step is planned in a session of its own, with exact text, before it is built), so the
+    line "a session that finds P21.1 to P21.3 `[x]` stops" does not bind it. "Planning only": no port file, test or
+    script changed on `main`; the prototypes and the probe ran in a scratch worktree. The session did the brief's four
+    "First" items (the run-first check of item 3a's statement with the whole cache compared, the proof probe, the
+    prototype of items 3a, 3b and 4 on the real searcher and `SummarySink`, the `-c e` prototype), measured every case
+    in instructions, and wrote PR-63. It wrote no task: the measurements put a design choice to the user (Q-79), and
+    the one piece both answers keep (the read-only search) must change shape first (PR-63, finding 4).
+  - **"Check the current benchmarks"**: the current table is session 456's (P21.3: binary `506c0a59`, 2.97 times rg on
+    the geometric mean of the 54 cases, 2.73 on the first 47). The files `bench.txt` and `bench-ctl.txt` at the root of
+    the checkout (untracked) are from 2026-11-25, binary `43538b2d` (before Phases 19 to 21): stale, not read.
+  - Statuses: PR-63 proposed. Open questions: Q-19, Q-42, Q-43 and Q-79; numbering continues from Q-80.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -3418,6 +3433,22 @@ the answer.` Numbering continues from Q-74.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
+- **Q-79 (PR-63; PLAN.md Phase 21, step 2; PR-25; A-42, A-62).** Step 2's prototype, inside today's `Api`s (the matcher entered
+  once a line, the sink called once a line), takes `one_every_line` from 422 to about 173 ms (rg 31), `ctl_short_lines` from 44
+  to 23 (rg 7) and `one_count_dense` from 81 to 38 (rg 12). What is left is per line: writing the lazy DFA's counters through
+  four nested caches (about 45 ms) and the sink event (about 55 to 60 ms); without both the same prototype runs in 72 ms. Which
+  should step 2 be?
+  - **A. The per-line design**, as the brief has it: the read-only search (handing over mid-search), `findCandidateLineWindow`'s
+    `Pre` branch, the round as a recursion (with the invert loop), each proved equal to the present code; the `Matcher` `Api`
+    unchanged. About 2 to 2.4 times on four cases; the batched round later, as PR-25's own step.
+  - **B. The batched round now** (recommended): the same read-only search and round, but the round holds the matcher's cache
+    across lines and writes the lazy DFA's counters once at its end (still A-62's equality: the cache at each stop is exactly
+    the per-line loop's), through PR-25's `scanCandidateLines` (a new `Matcher` method with a default body: an `Api` change,
+    accepted in principle in A-35); and the summary sink's count mode as a batch (n matched lines, one addition), which is part
+    of step 4 brought forward. Larger: its planning session prints the `Api` change and the fold's theorem, and it is likely two
+    planning sessions, not one.
+  - **C. A, then B** as step 2b: banks A's gain first, and rebuilds the round and the entry when B comes.
+  Nothing else waits on the answer; until it comes, no task of step 2 is written.
 Q-35 was settled for this phase in A-33.
 Q-74, Q-75 and Q-78 were answered as A-59 (their text is this file at commit `92605a1`); Q-76 and Q-77 were rewritten there.
 Q-77 was answered as A-60 (its text is this file at commit `c47cc15`).
@@ -5587,7 +5618,7 @@ The introduction's list of tested hypotheses: "the haystack bound `hay.size < US
 
 **Until Q-73 is answered** P20.20 waits (it prints both). Found by the user's review; the table, the proved bridge and the checks by session 437.
 
-### PR-62 Where the port still loses to rg, by unit cost, and what would close it: a profile of every cost class, three prototypes, eleven candidates (2026-12-01, session 453, status: accepted for planning, A-59: items 1 and 2 planned as PLAN.md P21.1 to P21.3, A-61; items 3 to 6, 8 and 9 are briefs of Phase 21; Q-77 answered, A-60; Q-76 answered, A-62: equality)
+### PR-62 Where the port still loses to rg, by unit cost, and what would close it: a profile of every cost class, three prototypes, eleven candidates (2026-12-01, session 453, status: accepted for planning, A-59: items 1 and 2 planned as PLAN.md P21.1 to P21.3, A-61; items 3 to 6, 8 and 9 are briefs of Phase 21; Q-77 answered, A-60; Q-76 answered, A-62: equality; items 3 and 4 measured and item 3a's equality proved in a probe, PR-63, which corrects this proposal's estimate for them)
 
 Asked by the user: "profile and evaluate the execution of leangrep. The goal is to find ways to optimize the code to at least ripgrep's
 performance, if not better for a single thread at least. If possible, take advantage of the proven theorems". A measurement session, as
@@ -5748,3 +5779,128 @@ every case); items 3 and 4 as one step (neither reaches rg alone; `one_every_lin
 entry, so they are the step's first targets); item 5; item 6; item 8's probe. **Whether "at least rg" holds on every case is not
 known**: it is supported by measurement for the cost of a line on one engine path, by counts for the other cases above 5 times rg, and
 open for the seven cases of item 8, regex compile, `one_unicode_boundary`, the word lists and the tree walk.
+
+### PR-63 Phase 21's step 2 measured: the read-only search checked, a per-line prototype at 2.4 times faster on `one_every_line`, and what holding the work across lines would add (2026-12-01, session 457, status: proposed; Q-79)
+
+Asked by the user (A-64). Step 2's planning session (PR-62 items 3 and 4; PLAN.md Phase 21, "Step 2"). It did the brief's four
+"First" items in a scratch worktree of `e88a67d` (with the collaborator's uncommitted rename in `RabinKarp.lean`, so that the
+scratch base binary hashes `506c0a592a5bd06c`, session 456's B). **No file under `Leangrep/`, `LeangrepProofs/`, `Tests/`,
+`scripts/` or `c/` changed on `main`.** Evidence: `/home/semar/.cache/leangrep-baselines/phase21-step2-plan/` (`NOTES.md` indexes
+it: `ro/` the read-only search and its run-first suite, `bin/` the prototype binaries, `quick*.txt` the timings, `pstat-all.txt`
+every case in instructions, `alloc/`, `diag/`, `proof/` the probe, `p4.patch` the prototype's diff). Times below are fastest of
+five at a 1-minute load of 2.4 to 6.8 (estimates); instruction counts (`perf stat -e instructions:u`, three runs) are the stable
+column.
+
+**1. The read-only search, run first (brief items 1 and 3).** `Search.findFwdImpRO dfa cache input pre earliest` runs
+`findFwdImp`'s search on a cache it only reads. Its loops `fwdLoopRO`, `fwdAfterRO` and `fwdFinishRO` follow `fwdLoop`,
+`fwdAfter` and `fwdFinish` branch by branch, the prefilter branch and `prefilterRestart` included; a match is kept as its state
+and offset, so that a byte read in a match state builds nothing (PR-22 item 2), and made into a `HalfMatch` once at the end.
+Where `findFwdImp` would write the cache (a transition or a start state not computed) or fail (a quit byte), it answers
+`none`. `findFwdImpFast` is the read-only answer when there is one, else `findFwdImp`. A scratch suite compared them with
+`findFwdImp` call by call, **every field of the cache** compared:
+- the regex suite's leftmost-first tests (haystacks up to 40 bytes; prefilter on and off; every start of the span, the window's
+  origin at 0 and at the start, earliest off and on, twice over; caches that clear at every state and caches whose clear fails,
+  one test in three): 554,781 calls decided (396,660 with a match), 283,255 undecided, **0 differences**;
+- grep's own matchers (`\n` line terminator; the main regex and the fast-line regex) searching a window from each line start
+  of a 29,000-line text, 20 patterns (`''`, `.`, `[A-Z]\w+`, `\p{Greek}`, `\bP[0-9]+\b`, `(?i)\bphase\b`, `^$`, `x*`, ...):
+  497,680 decided (339,542 with a match), 4,007 undecided, **0 differences**;
+- `findFwdImpFast` equal to `findFwdImp` on all 1,339,723 calls, answer and cache, error paths included.
+
+So A-62's statement holds on these inputs: where the read-only search answers, `findFwdImp` gives the same answer and leaves
+the cache it was given with only `bytesSearched` and `progress` moved. Not compared cache for cache: the prototype's entry at
+the matcher (`findFwdImpROEnd`, below).
+
+**2. The proof probe (brief item 1).** **Done, beyond the brief's "one step": the whole equality is proved**, by a
+subagent of this session, checked by the session (`proof/SearchRO.lean`, 531 lines, 1.3 s to check once its imports are built;
+no `sorry`; each of its 17 theorems on `[propext, Classical.choice, Quot.sound]`), **with no hypothesis**: no `FwdNfa`, no
+`Cache.Ok`, no `dfa.Wf`, no valid input, no anchored mode. `findFwdImp_ro`: `findFwdImpRO dfa c input pre earliest = some (m, c')
+→ (findFwdImp dfa input pre earliest).runOn c = (.ok m, c')`; `findFwdImpFast_eq`: `findFwdImpFast dfa input pre earliest =
+findFwdImp dfa input pre earliest`. The core is `fwdLoop_roB` and `fwdAfter_roB`, a joint strong induction on `input.end - at`
+over caches `{ c₀ with bytesSearched := b, progress := some ⟨s, p⟩ }` (any `b`, because `searchStart` folds an unfinished
+search into `bytesSearched`; any `p`, because `searchUpdate` moves it), with three lemmas that a read of a known entry writes
+nothing (`step_known`, `nextEoi_known`, `startState_known`). Two things for the task that prints it: `Search.scanFwdFast_stopped`
+is `private` (the file carries a public copy); `goEnd` and `findFwdImpROEnd` are not covered (about 30 lines, as `go_ro`). So
+A-62's "try" succeeded: the specification route is not needed.
+
+**3. The prototype (brief items 2 and 4)**, on the real searcher and `SummarySink`, as four binaries, each the one before
+plus one change:
+
+| binary | change | `one_every_line` | `ctl_short_lines` | `one_count_dense` | `one_count_matches_dense` | `one_only_matching_dense` | `one_count_invert_dense` |
+|---|---|---:|---:|---:|---:|---:|---:|
+| base `506c0a59` | | 421 to 422 | 42 to 44 | 76 to 81 | 347 to 360 | 599 to 630 | 137 to 143 |
+| p1 `a4d88b0c` | item 4: the round as a recursion on the core; item 3b: `findCandidateLineWindow`'s `Pre` branch searched directly (an `@[inline]` instance body) | 297 | 31 | 44 | 304 | 570 | 134 |
+| p2 `e315e85f` | item 3a: the read-only lazy DFA entry in the same body (`findFwdImpROEnd`, restarting the search when undecided) | 223 | 26 | 45 | 313 | 538 | 138 |
+| p3 `e7c24826` | the round's state as arguments, not the core; the window as one literal; `@[inline]` on `SummarySink.matched` | 193 | 22 | 38 | 309 | 547 | 134 |
+| p4 `c6215d07` | a line located without `Lines.locate`'s two `Option`s when the byte before is a terminator | 173 | 23 | 38 | 312 | 552 | 137 |
+| rg | | 30 to 33 | 6 to 7 | 12 | 28 to 30 | 61 to 65 | 16 to 17 |
+
+Every output identical to base's on all 57 cases (`json_invert_*` aside, whose statistics print elapsed time). Allocations a
+line, `-c .` on `short_lines.txt`: base 36.2 (session 453), p2 20.6, p3 17.6. The invert path (`matchByLineFastInvert`) was not
+prototyped: `one_count_invert_dense`, a named target, does not move.
+
+**4. Every case in instructions** (`pstat-all.txt`). Geometric mean of the 54 against base: p1 0.972, p2 0.973, p4 0.958. Gains:
+`one_count_dense` 0.473, `one_every_line` 0.509, `ctl_short_lines` 0.536, `one_needles_dense` 0.830, `one_dense` 0.869,
+`one_count_matches_dense` 0.870, `one_words_10k` 0.875, `one_only_matching_dense` 0.891. **Regressions, all from p2**:
+`one_alternate_casei` 1.082, `one_no_literal` 1.069, `ctl_words_100_w` 1.051, `tree_no_literal` 1.033, `tree_alternates_casei`
+1.027, `one_words_1k` 1.026 (p1 is 0.996 to 1.000 on each). Where the read-only search stops undecided (states still being
+built, or start states not yet computed for a prefilter's restart), p2 throws its scan away and runs `findFwdImp` from the
+start: the brief's "the read-only entry must cost nothing where it does not apply" fails. **So the entry must hand over in the
+middle**: the read-only loop returns where it stopped (position, state, match so far) and `fwdLoop` goes on from there, on the
+cache with the search's progress set. The equality to prove becomes "the read-only prefix, then `fwdLoop` from its stop, is
+`findFwdImp`", of which the probe's lemma (finding 2) is the case with no stop: one more case of the same induction.
+
+**5. Where the rest of a line goes** (`one_every_line`, `perf stat -r 5`, task-clock and instructions; the two middle rows
+are ceilings, not designs):
+
+| binary | task-clock ms | instructions |
+|---|---:|---:|
+| base | 455 | 5,215,552,872 |
+| p4 | 172 to 182 | 2,657,110,170 |
+| p4 without the per-line counter write (the entry reads the lazy DFA's cache by projection and leaves `bytesSearched` as it was: right output, wrong counters) | 127 | 1,985,790,578 |
+| p4 without the sink call (wrong output) | 121 | 1,975,981,598 |
+| p4 without both | 72 | 1,295,758,727 |
+| rg | 31 | 431 million |
+
+The counter write costs about 45 ms because `bytesSearched` sits four structures deep (`RegexCache`, `Meta.Cache`,
+`Hybrid.Regex.Cache`, `Hybrid.Cache`) and the chain is rebuilt for every line; the sink event (the `SinkMatch`,
+`SummarySink.matched`, `DrainSink`'s take and write, their pairs and `Except`s) about 55 to 60 ms. Of the 72 ms left, about
+10 are start-up and the read; the rest is the window `Input`, the read-only loop's two records (`Scan`, `FwdRO`),
+`isImpossible` and `getPrefilter` each line, and the round. Session 453's floor (the read-only loop and one `memchr` a line,
+in process) was 20 ms.
+
+**6. What it means.**
+- **PR-62's estimate for items 3a and 4 (30 to 45 ms for `one_every_line`) was wrong.** It set the floor prototype's
+  in-process time beside a whole run and left out the counters and the sink event. Measured: about 173 ms, 5.5 times rg.
+- **Inside today's `Api`s** (the matcher entered once a line, the sink called once a line) step 2 buys about 2.4 times on
+  `one_every_line` and 2 times on `ctl_short_lines` and `one_count_dense`, 10% on four more cases: rule 4's 8% many times
+  over, and an estimated 2.97 to 2.84 on the geometric mean of the 54 (seven cases moved by the factors above).
+- **The two largest costs left are per line, not per byte**, and they go when the round holds its work across lines. The
+  counters: decided read-only searches compose (each adds its length to `bytesSearched` and leaves `progress` at `none`;
+  `afterSearch` is additive), so k decided searches and one write of the sum at the round's end is the cache k calls of
+  `findFwdImp` leave: still A-62's equality, none of A-60's weakening, and PR-25's obligation (c) ("the cache at the stop")
+  kept exactly. To prove: one lemma, by induction on k. The count: `SummarySink.matched` in count mode without statistics
+  only adds one and answers `!quitEarly`, and `DrainSink` takes nothing; n events are one addition of n (a law of the concrete
+  instance, as Phase 18 rule 1 allows). Ceiling with both: 72 ms; with the per-line plumbing left above also removed, the
+  floor's order (about 30, rg 31).
+- **Holding the matcher's cache across lines needs the matcher to keep a search across candidates**: that is PR-25's
+  `scanCandidateLines` (a `Matcher` method with a default body; accepted in principle, A-35; "the user plans it", A-42), with the
+  read-only search as `RegexMatcher`'s side of it. The count's batch is the summary sink's (PR-62 item 6 is step 4's). Neither
+  is in step 2's brief, which says "the `Matcher` `Api` does not change". Hence Q-79.
+
+**7. What carries over whatever the answer.** The read-only loops (in the resuming shape of finding 4) and their equality with
+`findFwdImp` (finding 2's lemma is its core); `findCandidateLineWindow`'s `Pre` branch searched directly (p1: most of
+`one_count_dense`'s gain), whose equality is a few lines (`Pre.search` is pure; the cache is untouched); the round with its
+state as arguments and its fuel laid out as the two present loops' (a outer fuel for `matchByLineFast`'s `for` and an inner one
+for `findByLineFast`'s), so that its equality with the present loop is P18.3b's control-flow induction with no matcher law;
+the line located without `Option`s (p4); the invert loop done the same way (not prototyped). Not to carry over: an instance
+body that writes the counters each line (p2 to p4's entry: finding 5 prices it at 45 ms).
+
+**8. Not done, and why.** No task written (Q-79; and the read-only loop's shape changes, finding 4). The invert path not
+prototyped. `findFwdImpROEnd` and the matcher-level entry not compared cache for cache. The round's equality not probed
+(finding 7 says why it should be P18.3b's kind). No gate schedule: the load stayed between 2.4 and 6.8 all session; the
+instruction counts stand in for it.
+
+**Recommendation** (Q-79): B. The per-line design is a real gain, but two thirds of what it builds (the counter-writing entry,
+the per-line round and sink call) would be built, proved and replaced by the batched round, and only the batched round reaches
+rg's order on `one_every_line`, `ctl_short_lines` and the two `-c` dense cases. The pieces of finding 7 are the batched
+round's first tasks either way.

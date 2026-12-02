@@ -28414,14 +28414,15 @@ PR-62's):
 | Step | PR-62 items | State |
 |---|---|---|
 | 1 | 1 (start-up constants) and 2 (the line count eight bytes a step) | **done: P21.1, P21.2, P21.3** (sessions 454 to 456; both patches kept) |
-| 2 | 3 and 4: an entry into the matcher that allocates nothing, and the searcher's round without the monad's cells | a brief below; Q-76 answered (A-62): equality |
+| 2 | 3 and 4: an entry into the matcher that allocates nothing, and the searcher's round without the monad's cells | **measured in session 457** (PR-63: the read-only search proved equal to `findFwdImp`; a prototype 2.4 times faster on `one_every_line`); its tasks wait for Q-79 |
 | 3 | 5: the match iterator | a brief below |
 | 4 | 6: the printing sinks | a brief below |
 | beside them | 8: a probe of a word-at-a-time scan for small needle sets; 9: system calls per file | briefs below |
 
 **The tasks a session may take from this phase are P21.1, P21.2 and P21.3**, in that order. A session that finds
 them `[x]` stops and reports that the next step needs its planning session. It does not plan a step and does not build
-from a brief.
+from a brief. Step 2's planning session ran (session 457, A-64) and wrote no task: its design waits for the user's answer
+to Q-79 (DECISIONS.md PR-63), and its tasks are written by a planning session after that answer.
 
 **What was checked in session 453, on a scratch worktree of `9c07e56`** (evidence, not a dependency:
 `/home/semar/.cache/leangrep-baselines/phase21-plan/`):
@@ -29328,6 +29329,26 @@ session does first. The numbers are PR-62's (survey quality) unless a line says 
   (`-c e`). Neither item reaches rg alone: plan them as one step with one merge gate, as Phase 18's steps were.
 - **Its gate's targets**: `one_every_line`, `ctl_short_lines`, `one_count_dense`, `one_count_invert_dense`. Not to
   regress: every case whose pattern has a prefilter (the read-only entry must cost nothing where it does not apply).
+- **Measured in session 457 (A-64; DECISIONS.md PR-63; evidence `/home/semar/.cache/leangrep-baselines/phase21-step2-plan/`,
+  not a dependency).** The four items above were done; no task was written, because the design is now the user's choice
+  (Q-79). What the next planning session starts from:
+  - **The read-only search exists and is proved.** `Search.findFwdImpRO` (loops `fwdLoopRO`, `fwdAfterRO`, `fwdFinishRO`,
+    branch by branch after `fwdLoop`, `fwdAfter`, `fwdFinish`, the prefilter included; the match kept as its state and
+    offset) and `findFwdImpFast`; `findFwdImpFast_eq : findFwdImpFast dfa input pre earliest = findFwdImp dfa input pre
+    earliest`, with no hypothesis (`proof/SearchRO.lean` in the evidence, 531 lines, no `sorry`). Run first with every cache
+    field compared: 1,052,461 decided calls, 0 differences (`ro/`). The text compiled on `e88a67d`; it is evidence, not a
+    patch to apply.
+  - **Its shape must change before it is printed**: the prototype's entry restarts `findFwdImp` from the start when the
+    read-only loop stops undecided, which costs 2.6 to 8.2% more instructions on six cases (`one_alternate_casei`,
+    `one_no_literal`, `ctl_words_100_w`, `tree_no_literal`, `tree_alternates_casei`, `one_words_1k`). The loop is to return
+    where it stopped and `fwdLoop` to go on from there; its equality is the proved one plus the case of a stop.
+  - **The per-line prototype** (round as a recursion with its state as arguments, `Pre` branch, read-only entry, lines
+    located without `Option`s): `one_every_line` 422 to about 173 ms, `ctl_short_lines` 44 to 23, `one_count_dense` 81 to 38
+    (rg 31, 7, 12); `one_count_invert_dense` unmoved (the invert loop was not prototyped). The 30 ms estimate of the
+    "First" item (2) above was wrong (PR-63, finding 6).
+  - **What is left is per line**: the lazy DFA's counters written through four nested caches each line (about 45 ms of
+    `one_every_line`) and the sink event (about 55 to 60 ms). Holding both across lines is PR-25's ground; Q-79 asks
+    whether step 2 takes it on.
 
 #### Step 3: the match iterator (PR-62 item 5)
 
