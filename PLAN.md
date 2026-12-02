@@ -35295,7 +35295,11 @@ instruction counts (finding 13) say what to expect; they are not the gate.
    sha256sum .lake/p21/P21.9/A .lake/p21/P21.9/B
    ```
 
-   B's hash must be the one P21.7's PROGRESS.md entry gives for `.lake/p21/P21.7/B`. If `.lake/p21/P21.4/A` is missing
+   B's hash must be the one P21.7's PROGRESS.md entry gives for `.lake/p21/P21.7/B`. If it is another, find out why
+   before timing (`git status --short`, and `git log --oneline` since P21.7's commit): if a file under `Leangrep/` or
+   `c/` that no patch of this step touches has changed since A was built (the collaborator's uncommitted
+   `Leangrep/AhoCorasick/Packed/RabinKarp.lean` is the likely one), A and B no longer differ by the step alone:
+   record it in PROGRESS.md and leave the task `[ ]`. If `.lake/p21/P21.4/A` is missing
    or its hash is another, use `.lake/p21/P21.5/A` in its place (the tree after P21.4: P21.4 added code nothing calls,
    and its binary has A's instruction counts on all 57 cases, finding 13) and say so in PROGRESS.md. If that is
    missing too, stop: leave the task `[ ]` and record it.
@@ -35349,7 +35353,9 @@ instruction counts (finding 13) say what to expect; they are not the gate.
 
    Then the four commands, with the counts of the tree before P21.4 (`lake build` 353 jobs; `lake test` 76 summary
    lines, 733,081 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0
-   failed`; `lint: ok`), and `sha256sum .lake/build/bin/leangrep` must begin `506c0a592a5bd06c` again. Mark this task
+   failed`; `lint: ok`). `sha256sum .lake/build/bin/leangrep` should begin `506c0a592a5bd06c` again; if it does not
+   while the four commands give those counts, the counts decide, and PROGRESS.md says which file outside the step
+   changed (`git status --short`). Mark this task
    `[~]`; P21.4 to P21.7 keep their `[x]`, and "The steps" table says the step was built, timed and undone. Write the
    tables and the case in PROGRESS.md and a proposal in DECISIONS.md part 3 (A-65's "try": the user decides what
    follows). One commit: the files the four patches touch, PLAN.md, PROGRESS.md, DECISIONS.md, added by name.
