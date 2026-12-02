@@ -154,7 +154,7 @@ is about what the pool does), `lazy.rs`.
 | 18 | Performance, round two (A-29, PR-20; planned in session 220): each fast path proved equal to the code it replaces. P18.1 adds seven bench cases (dense matches, `-F -f` word lists searched) and records the 54-case baseline. P18.2, the sink and printer path, was planned in session 221 (A-30) as P18.2a to P18.2e: attributes that inline one line's path, the search compiled once for each printer's sink, `trimLineTerminator` without its copy, then the table and the merge. P18.3, the search entry, was planned in session 222 (A-31) as P18.3a to P18.3c: attributes that inline the lazy DFA's entry, the fast path's loop as a recursion proved equal to the `for` loop, then the table, the merge and rule 7. P18.4, two needle items, was planned in session 223 (A-32) as P18.4a and P18.4b: `verify` as a loop over machine words proved equal to its first form, then the table and the merge; the brief's second item, no Rabin-Karp prefilter above 64 needles, was measured and is not planned (Q-34). Session 235 (A-35) added P18.1b (the timing protocol: nine runs, medians, a RAM disk) and P18.4c (P18.4a timed again under it). P18.5, regex compile, was planned in session 237 (A-36) as P18.5a to P18.5c: `ByteSet` as four machine words, each operation proved to be the one it was on the 256-bit number; the UTF-8 sequences of a range in one loop, proved equal to `toArray`; then the table and the merge. P18.6, a port of Aho-Corasick, was planned in session 242 (A-37) as P18.6a to P18.6j: the noncontiguous NFA and the DFA, not used; a specification of a leftmost-first automaton and the search proved from it; five proof tasks that the two automata meet it; shared checked construction; the prefilter of more than 64 needles and the strategy from 3,000 literals switched to it; then the table and the merge. Each step is built on its own branch and merged only if it makes a target case faster | 27 tasks | not estimated |
 | 19 | Totality (A-41; planned in session 257): every `partial def` that can be total is made total, 78 of 83, in 13 tasks of whole files, each one printed patch; the five that read unbounded input stay, and `scripts/partial-allowed.txt`, which lint checks, lists them. P19.14 times the phase | 14 | 14 (done: sessions 258 to 271) |
 | 20 | The regex engine proved correct, tier A (A-45, PR-29; planned in session 272): what decides which lines rg prints, against one specification, the HIR's semantics over bytes (`Hir.Matches`, with a runnable form run by suite `regex-spec`). Seventeen primary theorems, each marked `primary-spec` in its docstring: the spec's runnable form, the HIR's properties and `isImpossible` (A5), `nonMatchingBytes`, the strip and the configured HIR (A3), the prefix and inner literals (A4), the compiler (A1), the PikeVM (A2), the forward lazy DFA (A6), the meta regex's half search and `isMatch`, and the matcher's candidate-line search and `shortestMatchAt`. Two port changes, each waiting for the user (Q-45: `Hir.eqb`; Q-46: the PikeVM's half search). Three opening tasks write the intermediate statements of the compiler, the PikeVM and the lazy DFA. Tier B is NP-7 | 21, and the tasks P20.13, P20.15 and P20.17 write | not estimated |
-| 21 | Performance, round three (A-59, A-60, PR-62; planned in session 453): the costs of a run, a line and a match. Step 1 is done (sessions 454 to 456), both tasks kept: three constants computed before `main` become functions (P21.1, gated on start-up instructions), the line count of `-n` eight bytes a step, proved equal to the byte loop (P21.2), the step's table (P21.3: 0.936 of before on the geometric mean of the 54 cases, 2.97 times rg, no eligible regression); each a printed patch. Steps 2 to 4 (a line without allocation, the match iterator, the printing sinks) and two probes are briefs, each planned in a session of its own; Q-76 answered (A-62): equality. Step 2 measured in session 457 (PR-63: the read-only search proved equal to `findFwdImp`); Q-79 answered B (A-65: the batched round, two `Api` changes); planned in part in session 458 (A-66): P21.4 printed (the read-only search resumed where it stops, proved), P21.5 to P21.9 for its next planning session; Q-80 open | 4, and briefs | 3 (done: sessions 454 to 456), then a planning session a step |
+| 21 | Performance, round three (A-59, A-60, PR-62; planned in session 453): the costs of a run, a line and a match. Step 1 is done (sessions 454 to 456), both tasks kept: three constants computed before `main` become functions (P21.1, gated on start-up instructions), the line count of `-n` eight bytes a step, proved equal to the byte loop (P21.2), the step's table (P21.3: 0.936 of before on the geometric mean of the 54 cases, 2.97 times rg, no eligible regression); each a printed patch. Steps 2 to 4 (a line without allocation, the match iterator, the printing sinks) and two probes are briefs, each planned in a session of its own; Q-76 answered (A-62): equality. Step 2 measured in session 457 (PR-63: the read-only search proved equal to `findFwdImp`); Q-79 answered B (A-65: the batched round, two `Api` changes); planned in part in session 458 (A-66): P21.4 printed (the read-only search resumed where it stops, proved), P21.5 to P21.9 for its next planning session; P21.4 done (session 459); Q-80 answered A (A-67: `mayQuit`) | 4, and briefs | 3 (done: sessions 454 to 456), then a planning session a step |
 | later | **Needs planning** (A-43, session 256 continued): six things ripgrep has that the port lacks (the one-pass DFA and the bounded backtracker; SIMD searchers; the reverse strategies of `meta`; Aho-Corasick's contiguous NFA and prefilters; threads and memory maps; and, since A-44, a dense DFA in `meta` that is fast), as briefs NP-1 to NP-6 at the end of this file; and, since A-45, tier B of the regex engine's proof (NP-7). No task: each needs a planning session first | - | - |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
@@ -28417,7 +28417,7 @@ PR-62's):
 | Step | PR-62 items | State |
 |---|---|---|
 | 1 | 1 (start-up constants) and 2 (the line count eight bytes a step) | **done: P21.1, P21.2, P21.3** (sessions 454 to 456; both patches kept) |
-| 2 | 3 and 4: an entry into the matcher that allocates nothing, and the searcher's round without the monad's cells | **measured in session 457** (PR-63); Q-79 answered (A-65): B, the batched round; **planned in part in session 458** (A-66, "Step 2: the batched round" below): P21.4 printed; P21.5 to P21.9 wait for its next planning session and Q-80 |
+| 2 | 3 and 4: an entry into the matcher that allocates nothing, and the searcher's round without the monad's cells | **measured in session 457** (PR-63); Q-79 answered (A-65): B, the batched round; **planned in part in session 458** (A-66, "Step 2: the batched round" below): P21.4 printed, **done in session 459**; Q-80 answered (A-67): A, `mayQuit`; P21.5 to P21.9 wait for its next planning session |
 | 3 | 5: the match iterator | a brief below |
 | 4 | 6: the printing sinks | a brief below |
 | beside them | 8: a probe of a word-at-a-time scan for small needle sets; 9: system calls per file | briefs below |
@@ -29326,7 +29326,7 @@ dependency: `/home/semar/.cache/leangrep-baselines/phase21-step2-b/` (`NOTES.md`
    run would find the matcher's cache further on than the per-line loop leaves it (PR-25 obligation (c), kept
    exactly by A-65). Two sinks can answer `false`: the summary sink's quit-early kinds (`-l`, `-q`) and the standard
    sink when binary data is converted. So the round needs to know first: a second `Sink` method, `mayQuit` (default
-   `true`: hand each line over before the next is searched). That is a third `Api` addition: **Q-80**. The summary
+   `true`: hand each line over before the next is searched). That is a third `Api` addition: **Q-80**, answered A (A-67: the three additions stand as printed below). The summary
    sink counting lines answers `false` and takes a run as one addition (`countRange` over the run); the standard and
    JSON sinks keep both defaults, so they get one line at a time, as now.
 6. **The prototype** (`b6`, binary `92bc5e36`; everything below in one build), against session 457's base, p1 and
@@ -29361,7 +29361,7 @@ dependency: `/home/semar/.cache/leangrep-baselines/phase21-step2-b/` (`NOTES.md`
    regression (Phase 18 rules 3 and 4). If it fails: the step's patches are undone in reverse order (`git apply -R`
    with each task's file, P21.8 first), one commit, and a proposal goes to the user (A-65's "try").
 2. **The `Api` changes are the ones printed below**, applied by P21.5 and P21.6 as their patches carry them; a change to
-   them is a redesign (CLAUDE.md rule 4) and needs the user. `mayQuit` waits for Q-80: without it P21.6 cannot be
+   them is a redesign (CLAUDE.md rule 4) and needs the user. `mayQuit` is decided (Q-80 answered A, A-67): without it P21.6 cannot be
    exact (finding 5).
 3. Every port change ships with its proof (Phase 18 rule 1): P21.5 the fold's equality with its default body; P21.6
    the summary sink's law; P21.7 the round's equality with the present loop, by the instances' laws (a proof that uses
@@ -29371,7 +29371,7 @@ dependency: `/home/semar/.cache/leangrep-baselines/phase21-step2-b/` (`NOTES.md`
 `Leangrep/Searcher/Sink.lean` holds the `Sink` class that `Leangrep/Searcher/Api.lean` is written against). Rust has
 neither: its matcher keeps its own cache and its sink is called once a line. `scanCandidateLines`' default is the
 `findCandidateLineWindow` calls the searcher makes today, one a line; `matchedRun`'s is the `matched` calls, one a line,
-stopping at the first `false`; `mayQuit`'s is `true` (Q-80):
+stopping at the first `false`; `mayQuit`'s is `true` (Q-80, answered A: A-67):
 
 ```diff P21-api
 diff --git a/Leangrep/Matcher.lean b/Leangrep/Matcher.lean
@@ -31013,7 +31013,7 @@ needs no new constructor: the override's cache is the default's, a chain of `fin
 **Done when** (to be made exact): the theorem and its axiom guard; probe 4's check as a suite (`scan-lines`, a floor);
 the four commands; not timed.
 
-### P21.6 The sink's batch: `matchedRun` and `mayQuit`, and the summary sink's (no marker: text by step 2's next planning session; waits for Q-80)
+### P21.6 The sink's batch: `matchedRun` and `mayQuit`, and the summary sink's (no marker: text by step 2's next planning session; Q-80 answered A, A-67)
 
 The `Sink` half of the printed `Api` change; the summary sink's override (counting lines without statistics and not
 quitting early: a run is `countRange` over it, one addition; else the default) and `mayQuit` (`stats.isNone &&
@@ -31051,8 +31051,8 @@ One schedule of the gate script, A = `.lake/p21/P21.4/A`, B = the tree after P21
 18 rule 3), the cases with a prefilter first. The table, `startup.txt` and the geometric means against rg in PROGRESS.md.
 A failure undoes the step (rule 1 of step 2).
 
-**What step 2's next planning session does first**, in this order: (1) the answer to Q-80, or the step without the
-sink's batch if the user says so; (2) the shared cache at `round`'s call (finding 6), found in the generated C and
+**What step 2's next planning session does first**, in this order: (1) nothing to wait for: Q-80 is answered A (A-67: `matchedRun` and
+`mayQuit` as printed above); (2) the shared cache at `round`'s call (finding 6), found in the generated C and
 removed, and the one-line mode; (3) P21.5's proof, then its text; (4) the round's statement in Lean, run first, then
 its proof; (5) the sink's laws; (6) the remaining allocations a line, measured; (7) a time schedule of the prototype
 against P21.4's binary when the load allows (Phase 21 rule 4; this session had none); then the texts of P21.5 to P21.9.
@@ -31125,7 +31125,7 @@ session does first. The numbers are PR-62's (survey quality) unless a line says 
   `scanCandidateLines`, a new `Matcher` method with a default body; and a new `Sink` method with a default body (the n calls of
   `matched`) through which the summary sink's count mode takes n matched lines at once (PR-62 item 6 brought in from step 4).
   Two `Api` changes, allowed by A-65 and printed by the planning session before anything is built (session 458 printed them,
-  and found that the sink's needs a second method: Q-80). **Its planning sessions do first**, in this order: (1) count the read-only search's undecided calls on the six regressing cases (PR-63 finding 4);
+  and found that the sink's needs a second method: Q-80, answered A, A-67). **Its planning sessions do first**, in this order: (1) count the read-only search's undecided calls on the six regressing cases (PR-63 finding 4);
   (2) the read-only loop in its resuming shape and its equality (the proved `findFwdImpFast_eq` plus the case of a stop),
   run first with every cache field compared, `findFwdImpROEnd`'s analogue included; (3) the lemma that k decided searches
   and one counter write leave the cache k calls of `findFwdImp` leave; (4) the fold's statement against `findByLineFast`'s
