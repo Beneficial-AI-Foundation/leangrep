@@ -35396,8 +35396,9 @@ the rest):
     six `simp` calls of P21.7's proof name the helper they unfold; no statement changes, and the three copies of port
     text of finding 17c (`round`, `matchByLineFastInvert`, `runRound`) are not touched. D, C and B: a new equality each,
     not written (PR-64 says which).
-21. **What clears the bar.** A and R: 0.858 to 0.899 of the base on `one_every_line` in six quick timings, so they are
-    P21.10 below. On top of them D is 0.863 to 0.927 in four quick timings (0.936 in instructions) but searches a line
+21. **What clears the bar.** A and R: 0.841 to 0.926 of the base on `one_every_line` in eight quick timings (one, 0.926,
+    above the bar), 0.855 in instructions, and one schedule of the gate script names `one_every_line` an eligible gain
+    (−11.78% on the medians) with no eligible regression; so they are P21.10 below. On top of them D is 0.863 to 0.927 in four quick timings (0.936 in instructions) but searches a line
     twice where the lazy DFA misses its cache, which raises `one_words_1k` (eligible) by 5.8% in instructions; its proof
     is not written. C does not clear the bar on top of D (0.937, 0.930). They are PR-64 and Q-82, not tasks.
 
@@ -35443,14 +35444,18 @@ These are step 2's lines below, run as printed, with A = `.lake/p21/P21.9/B` and
 On all 57 cases (54 and the three controls) in instructions the geometric mean is 0.993 and no case is above 1.000; every
 output is equal (the two `--json` cases differ in every pair of runs: their output holds the elapsed time). Allocations on
 `ctl_short_lines`: 367,727 to 236,680 (three a line in the loop, finding 18). Quick times (hyperfine medians of 15 runs,
-the 1-minute load 1.8 to 5, not a gate): `one_every_line` 0.858 to 0.899 of A in six readings.
+the 1-minute load 1.8 to 5, not a gate): `one_every_line` 0.841 to 0.926 of A in eight readings (one above the bar). One schedule of step 4's
+gate script on the same two binaries, run by the planning session (evidence, not this task's gate; batch start loads
+1.97, 1.73, 1.88, 1.79): `one_every_line` 60.917 to 53.740 ms on the medians (−11.78%), named an eligible target gain; no
+eligible regression in either suite; after ÷ before 1.000 on the geometric mean of the 54 cases, 2.71 times rg;
+`ctl_short_lines` 12.544 to 11.323 ms (−9.73%, informational).
 
 **Steps.** From the repository root, in this order, one line at a time.
 
 1. The patch and the two binaries (A before it, B after):
 
    ```
-   mkdir -p .lake/p21/P21.10 && lake build && cp .lake/build/bin/leangrep .lake/p21/P21.10/A
+   rm -rf .lake/p21/P21.10 .lake/p21/P21.10b && mkdir -p .lake/p21/P21.10 && lake build && cp .lake/build/bin/leangrep .lake/p21/P21.10/A
    awk -v id="P21.10" '$0 == "```diff " id {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p21/P21.10.patch
    git apply --check .lake/p21/P21.10.patch
    git apply .lake/p21/P21.10.patch
@@ -35458,7 +35463,8 @@ the 1-minute load 1.8 to 5, not a gate): `one_every_line` 0.858 to 0.899 of A in
    sha256sum .lake/p21/P21.10/A .lake/p21/P21.10/B
    ```
 
-   A's hash should be P21.9's B (`2986edfbf6879925`); if it is another, PROGRESS.md says why (`git status --short`: the
+   The first line starts from an empty `.lake/p21/P21.10` (an earlier attempt's files would end step 4's wait at
+   once). A's hash should be P21.9's B (`2986edfbf6879925`); if it is another, PROGRESS.md says why (`git status --short`: the
    collaborator's uncommitted `Leangrep/AhoCorasick/Packed/RabinKarp.lean` is in both A and B, which is right).
 2. The instructions. If `.lake/p21/instr.sh` does not exist, extract it with the two lines P21.7's "Steps" gives (its
    block is `P21-instr`). If `.lake/bench/controls/short_lines.txt` does not exist, run `scripts/bench.sh --controls -n 1
@@ -35479,8 +35485,10 @@ the 1-minute load 1.8 to 5, not a gate): `one_every_line` 0.858 to 0.899 of A in
 4. The gate (Phase 21 rule 4, "Time"; Phase 18 rules 3 and 4): if `.lake/p21/gate.sh` does not exist, extract it with the
    lines under "The two scripts (rule 4)". Then `.lake/p21/gate.sh .lake/p21/P21.10` in the background; wait for
    `.lake/p21/P21.10/DONE` or `.lake/p21/P21.10/overcap.log` (wait on the file, not on the process) and run nothing else
-   on the machine meanwhile. Over the cap the task stays `[ ]` (rule 6 does not apply: this gate asks for a gain); try
-   again later in the session or in the next. Read it as P21.9's step 5 says: every `*.exit` is `0`, every `*.err` is
+   on the machine meanwhile. **Over the cap** (`overcap.log`), the task stays `[ ]` (rule 6 does not apply: this gate
+   asks for a gain), and the patch is undone so that the next attempt starts again at step 1:
+   `git apply -R .lake/p21/P21.10.patch`, then `lake build`; PROGRESS.md says "not timed: load" with `overcap.log`'s
+   line, and the commit is PROGRESS.md alone. Otherwise read the schedule as P21.9's step 5 says: every `*.exit` is `0`, every `*.err` is
    empty, both `pooled.hist.txt` and `pooled.ctl.txt` have the line `Checks passed`; then
    - **no eligible regression:** both files say `ELIGIBLE REGRESSIONS: none.`;
    - **a gain on the target:** the line `ELIGIBLE TARGET GAINS` of `.lake/p21/P21.10/pooled.hist.txt` names
@@ -35488,10 +35496,22 @@ the 1-minute load 1.8 to 5, not a gate): `one_every_line` 0.858 to 0.899 of A in
      instructions, under the bar, and `ctl_short_lines` (12.4 ms) is under the 30 ms floor and read in step 2 only.
 
    `one_every_line` named as a regression, or not named as a gain, fails the gate at once (step 6). If the only
-   regressions named are other cases, Phase 18's "One confirmation schedule" applies exactly as P21.9's step 5 prints it,
-   with `P21.10` and `P21.10b` in place of `P21.9` and `P21.9b`: a case is a regression only if named in both
-   `.lake/p21/P21.10b/pooled.<suite>.txt` and `.lake/p21/P21.10b/pooled2.<suite>.txt`, and the gain must be named in the
-   first schedule and in `pooled2.hist.txt`. "No discretionary discards" applies.
+   regressions named are other cases, Phase 18's "One confirmation schedule" applies: exactly one more schedule of the
+   same two binaries, then the two pooled:
+
+   ```
+   mkdir -p .lake/p21/P21.10b && cp .lake/p21/P21.10/A .lake/p21/P21.10/B .lake/p21/P21.10b/
+   .lake/p21/gate.sh .lake/p21/P21.10b
+   python3 -I scripts/mean-table.py .lake/p21/P21.10/1.A.hist.txt,.lake/p21/P21.10/4.A.hist.txt,.lake/p21/P21.10b/1.A.hist.txt,.lake/p21/P21.10b/4.A.hist.txt .lake/p21/P21.10/2.B.hist.txt,.lake/p21/P21.10/3.B.hist.txt,.lake/p21/P21.10b/2.B.hist.txt,.lake/p21/P21.10b/3.B.hist.txt before after > .lake/p21/P21.10b/pooled2.hist.txt
+   python3 -I scripts/mean-table.py .lake/p21/P21.10/1.A.ctl.txt,.lake/p21/P21.10/4.A.ctl.txt,.lake/p21/P21.10b/1.A.ctl.txt,.lake/p21/P21.10b/4.A.ctl.txt .lake/p21/P21.10/2.B.ctl.txt,.lake/p21/P21.10/3.B.ctl.txt,.lake/p21/P21.10b/2.B.ctl.txt,.lake/p21/P21.10b/3.B.ctl.txt before after > .lake/p21/P21.10b/pooled2.ctl.txt
+   ```
+
+   (the second line in the background, waited for as above, and over the cap as above; the last two after its `DONE`).
+   A case is then a regression only if `ELIGIBLE REGRESSIONS` names it in `.lake/p21/P21.10b/pooled.<suite>.txt` **and**
+   in `.lake/p21/P21.10b/pooled2.<suite>.txt`; the gain must be named in the first schedule and in
+   `.lake/p21/P21.10b/pooled2.hist.txt`. No further schedule is run. "No discretionary discards" applies: a schedule is
+   repeated whole only for a mechanical reason (an exit status that is not 0, a row that is not `ok`, `GATE INVALID`, an
+   interrupted run), never for its look.
 5. **Kept** (both readings hold): this task `[x]`. PROGRESS.md: the two hashes, step 2's seven ratios, both pooled tables
    (`mean-table.py`'s whole output), the geometric means against rg, the batch start loads
    (`.lake/p21/P21.10/*.start.load`), and one bullet under "Performance notes" in two sentences. In PLAN.md: this task

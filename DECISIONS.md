@@ -2791,7 +2791,9 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     P21.10** (A and R below together: the step's pair and its `some` gone, the run record updated in place; 0.855 of the
     instructions on `one_every_line`, 0.875 on `ctl_short_lines`, 0.944 on `one_count_dense`), built, proved (the
     statements unchanged) and run through the four commands on the scratch tree, then extracted from PLAN.md and checked
-    with `git apply --check`. Its gate is time, with `one_every_line` the named target. **The rest is a proposal, PR-64,
+    with `git apply --check`. Its gate is time, with `one_every_line` the named target; one schedule of it, run by the planning
+    session on the same binaries, named `one_every_line` an eligible gain (−11.78% on the medians) and no eligible
+    regression. **The rest is a proposal, PR-64,
     with Q-82**: the one removal near the bar on top of P21.10 (D, `FwdRO` packed in a word: 0.863 to 0.927 of its time
     on `one_every_line` in four quick timings) also raises `one_words_1k`, an eligible case, by 5.8% in instructions, and
     its proof was not written. No `Api` changes.
@@ -2799,8 +2801,8 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     1. **A and R are one task.** A alone (the step called at one place in `coreLines`) is 0.933 of the instructions on
        `one_every_line`, but the run record is then rebuilt a line (64 bytes); R alone (`runStep`'s four record updates out
        of line) is 1.023 there and 0.944 on `one_count_dense`. Together: 0.855 and 0.944, 3 allocations a line.
-    2. **P21.10's gain target is `one_every_line` alone** (63.0 ms in P21.9's table; the prototype 0.858 to 0.899 of the
-       base in six quick timings). `one_count_dense` and `one_count_invert_dense` fall 5.6% and 4.0% in instructions,
+    2. **P21.10's gain target is `one_every_line` alone** (63.0 ms in P21.9's table; the prototype 0.841 to 0.926 of the
+       base in eight quick timings, one of them above the bar, and 0.855 in instructions). `one_count_dense` and `one_count_invert_dense` fall 5.6% and 4.0% in instructions,
        under the bar, so they are not named; `ctl_short_lines` is read in instructions only, in the "done when" line.
     3. **B is dropped**: the line end found eight bytes a step in Lean in place of `memchr` is 0.976 of the instructions
        on `one_every_line` but slower in time on both `Pre` cases (1.06 to 1.08). **B-C is not proposed**: the same with
@@ -6089,7 +6091,7 @@ per-line objects (the step's pair and `some` in `preLines`, `Choice.find`'s `Spa
 | A, R, C and D | 0.760 | 0.792 | 0.944 | 0.960 |
 
 In time, against the base, on `one_every_line` (two readings each): A and R 0.865 and 0.880 (and 0.858, 0.870, 0.865,
-0.899 in two later rankings); D 0.923 and 0.959; C 0.932 and 0.968; B 0.981 and 1.038, and 1.063 and 1.074 on
+0.899, 0.926 and 0.841 in three later rankings); D 0.923 and 0.959; C 0.932 and 0.968; B 0.981 and 1.038, and 1.063 and 1.074 on
 `one_count_dense`, 1.075 and 1.065 on `one_count_invert_dense`; B-C 1.019 and 1.044. **On top of A and R**, D is 0.913, 0.863,
 0.899 and 0.927 on `one_every_line` (0.936 in instructions), and 1.063 and 0.954 on `one_words_1k`; C on top of A, R and D is 0.937 and 0.930 (0.950 in instructions). Every
 output equal. On all 57 cases in instructions: A and R raise none (geometric mean 0.993; no case above 1.000, and none but

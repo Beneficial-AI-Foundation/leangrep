@@ -23404,7 +23404,7 @@ the allocation tables, the instruction tables, the quick timings, the planning s
   40,061 (none). Every output equal.
 - **Quick times** (hyperfine 2.0.0, `-N -w 3 -r 15`, the binaries of a case interleaved, medians; two rounds a ranking;
   1-minute load 1.8 to 5: estimates, not a gate). `one_every_line` against the base: A and R 0.865, 0.880, 0.858, 0.870,
-  0.865, 0.899; D 0.923, 0.959; C 0.932, 0.968; B 0.981, 1.038 (and 1.063, 1.074 on `one_count_dense`, 1.075, 1.065 on
+  0.865, 0.899, 0.926, 0.841; D 0.923, 0.959; C 0.932, 0.968; B 0.981, 1.038 (and 1.063, 1.074 on `one_count_dense`, 1.075, 1.065 on
   `one_count_invert_dense`); B-C 1.019, 1.044; all five 0.772, 0.774. On top of A and R: D 0.913, 0.863, 0.899, 0.927 on
   `one_every_line`, 1.063 and 0.954 on `one_words_1k`; C on top of A, R and D 0.937, 0.930.
 - **All 57 cases in instructions** (session 460's `pstat3.sh`; B, A and R, A R D, A R C D): A and R against the base, the
@@ -23423,8 +23423,23 @@ the allocation tables, the instruction tables, the quick timings, the planning s
   `awk` line is byte-identical to the tested diff; `git apply --check` passes on `main`; applied to a `git archive` copy of
   HEAD it gives the three tested files. Step 2's lines were run as printed (A = `.lake/p21/P21.9/B`): 0.855, 0.944, 0.960,
   0.998, 1.000, 1.000, and `ctl_short_lines 93097524 81424194 0.875`, inside the "done when" bounds.
-- **The planning schedule** (P21.10's step 4 as printed, on the same two binaries; evidence, not the task's gate): started 19:42 with `WAITCAP` at its default (45 minutes a batch); at this commit its first batch
-  still waits for a 1-minute load under 2 (2.6 to 3.6, other users' processes). A later commit records it.
+- **The planning schedule** (P21.10's step 4 as printed, `.lake/p21/gate.sh .lake/p21/P21.10`, on the same two binaries;
+  evidence, not the task's gate; moved afterwards to the evidence directory's `tables/schedule/`, so that the task starts
+  from an empty `.lake/p21/P21.10`). `progress.log`: batch 1 A 19:42:49, 2 B 19:46:32, 3 B 19:48:59, 4 A 19:50:56;
+  start loads 1.97, 1.73, 1.88, 1.79; all eight `*.exit` 0, all `*.err` empty; both pooled files `Checks passed`, every row
+  `ok`. `pooled.hist.txt`: `ELIGIBLE REGRESSIONS: none.`, `ELIGIBLE TARGET GAINS: ['one_every_line']` (60.917 to 53.740
+  ms on the medians, −11.78%); `one_count_dense` −5.45%, `one_count_invert_dense` +0.00%, `one_words_1k` +1.01% (within);
+  geometric means after ÷ before 1.000 (54 cases), 1.002 (first 47), after ÷ rg 2.71 (54), 2.60 (47); no case more than
+  8% slower on the mean. `pooled.ctl.txt`: no eligible regression, no target (`ctl_words_100_w` −1.08%; informational:
+  `ctl_short_lines` 12.544 to 11.323 ms, −9.73%, `ctl_long_lines` −3.14%). Read by a rule fixed before it finished (a
+  named gain with no regression is recorded; no target named would have taken P21.10's marker off and gone to the user
+  as a question; no run repeated for its look).
+- **Checks of the printed text after the review.** Step 1 now starts from an empty `.lake/p21/P21.10` and step 4 undoes the
+  patch over the cap (an uncommitted patch would make the next attempt's `git apply --check` fail); the confirmation
+  schedule's four lines are printed in full, and its two `mean-table.py` lines were run as printed on copies of the
+  planning schedule's files (`Checks passed`, 36 samples a binary). The `scripts/bench.sh --controls -n 1
+  ctl_short_lines` fallback of step 2 was checked by reading `bench.sh`'s argument handling (`--controls` taken out
+  before `getopts`), not run: the controls existed.
 - **Not done.** D's proof and its second search (PR-64, Q-82); the `Pre` path's step pair and `some` in `preLines`; no
   time schedule of any prototype but A and R.
 - **Next:** P21.10 (the first `[ ]` task in file order whose dependencies are `[x]`). Q-82 and Q-81 wait for the user;
