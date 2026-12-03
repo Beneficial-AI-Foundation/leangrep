@@ -1,5 +1,6 @@
 import CODE.Leangrep.Searcher.Lines
 import PROOF.LeangrepProofs.Memchr
+import SPEC.LeangrepSpec.Defs.Searcher.Lines
 
 /-!
 # Lines: `LineStep.next`, `Lines.locate` and `Lines.countRange`
@@ -26,10 +27,7 @@ The two line theorems go through `memchr_eq_some_iff`, `memchr_eq_none_iff`, `me
 namespace Leangrep.Searcher
 open Leangrep.Matcher
 
-/-- `[s, e)` is a line of `bytes[.. stop]` for the terminator `t`: not empty, no terminator before
-its last byte, and it ends with a terminator or at `stop`. -/
-def IsLine (t : UInt8) (bytes : ByteArray) (stop s e : Nat) : Prop :=
-  s < e ∧ e ≤ stop ∧ (∀ j, s ≤ j → j + 1 < e → bytes[j]! ≠ t) ∧ (bytes[e - 1]! = t ∨ e = stop)
+-- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/Searcher/Lines.lean`)
 
 theorem LineStep.next_spec (st : LineStep) (bytes : ByteArray) (h : st.end ≤ bytes.size)
     (hsz : bytes.size < USize.size) :

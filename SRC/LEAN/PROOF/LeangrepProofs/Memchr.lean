@@ -1,5 +1,6 @@
 import CODE.Leangrep.Memchr
 import PROOF.LeangrepProofs.Basic
+import SPEC.LeangrepSpec.Defs.Memchr
 
 /-!
 # Proofs about `Leangrep/Memchr.lean` (PLAN.md P13.9)
@@ -30,13 +31,9 @@ induction on the list), `Prefilter.fallback_wf` (by unfolding), and `Finder.new_
 namespace Leangrep.Memchr
 open Leangrep.Proofs
 
-/-- `i` is the first index of `[start, stop)` whose byte satisfies `p`. -/
-def IsFirst (p : UInt8 → Bool) (hay : ByteArray) (start stop i : Nat) : Prop :=
-  start ≤ i ∧ i < stop ∧ p hay[i]! = true ∧ ∀ j, start ≤ j → j < i → p hay[j]! = false
+-- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/Memchr.lean`)
 
-/-- `i` is the last index of `[start, stop)` whose byte satisfies `p`. -/
-def IsLast (p : UInt8 → Bool) (hay : ByteArray) (start stop i : Nat) : Prop :=
-  start ≤ i ∧ i < stop ∧ p hay[i]! = true ∧ ∀ j, i < j → j < stop → p hay[j]! = false
+-- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/Memchr.lean`)
 
 /-- The loop returns the first index in `[i, stop)` whose byte satisfies `p`, or `stop`. -/
 theorem findByteFrom_spec (p : UInt8 → Bool) (hay : ByteArray) (stop : USize) (h : stop.toNat ≤ hay.size) :

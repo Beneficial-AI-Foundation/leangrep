@@ -6,6 +6,7 @@ import PROOF.LeangrepProofs.RegexAutomata.Meta.Strategy
 import PROOF.LeangrepProofs.RegexAutomata.Nfa.Thompson.Compiler
 import PROOF.LeangrepProofs.RegexAutomata.Nfa.Thompson.PikeVM
 import PROOF.LeangrepProofs.RegexAutomata.Util.Prefilter
+import SPEC.LeangrepSpec.Defs.RegexAutomata.Meta.Regex
 
 /-!
 # Proofs about `Leangrep/RegexAutomata/Meta/Regex.lean` and `Meta/Strategy.lean` (PLAN.md P20.19)
@@ -27,11 +28,7 @@ open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
 open Leangrep.RegexAutomata.Util.Look (LookMatcher)
 open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkips)
 
-/-- Memchr's Two-Way search agrees with the naive one on every finder `Finder.new` builds, on every haystack a `USize` can index:
-tested, not proved (PLAN.md Phase 13, `hTW`; PR-60). -/
-def TwoWayAgrees : Prop :=
-  ∀ (needle h : ByteArray) (start stop : Nat), 0 < needle.size → h.size < USize.size →
-    (Memchr.memmem.Finder.new needle).find h start stop = Memchr.memmem.findNaive h needle start stop
+-- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/RegexAutomata/Meta/Regex.lean`)
 /-- `TwoWayAgrees` gives the local `hTW` of `Choice.find_exact` and `Choice.find_start_ge`, for a choice `Choice.new` built (PR-60). -/
 theorem TwoWayAgrees.hTW (htw : TwoWayAgrees) (kind : MatchKind) (needles : Array ByteArray)
     (c : Util.Prefilter.Choice) (hc : Util.Prefilter.Choice.new kind needles = some c) :
@@ -47,21 +44,7 @@ theorem TwoWayAgrees.hTW (htw : TwoWayAgrees) (kind : MatchKind) (needles : Arra
 #guard_msgs in
 #print axioms TwoWayAgrees.hTW
 
-/-- The caches a regex's own searches make and leave. -/
-inductive Regex.CacheOf (re : Regex) : Cache → Prop
-  | create : Regex.CacheOf re re.createCache
-  | searchHalf (input : Input) (hsz : input.haystack.size < USize.size) (c : Cache) (h : Regex.CacheOf re c)
-      (hno : input.anchored = .no) :
-      Regex.CacheOf re ((re.searchHalfWith input).run c).2
-  | isMatch (input : Input) (hsz : input.haystack.size < USize.size) (c : Cache) (h : Regex.CacheOf re c)
-      (hno : input.anchored = .no) :
-      Regex.CacheOf re ((re.isMatchWith input).run c).2
-  | search (input : Input) (hsz : input.haystack.size < USize.size) (c : Cache) (h : Regex.CacheOf re c)
-      (hno : input.anchored = .no) :
-      Regex.CacheOf re ((re.searchWith input).run c).2
-  | searchSlots (input : Input) (hsz : input.haystack.size < USize.size) (slots : Array (Option Nat)) (c : Cache)
-      (h : Regex.CacheOf re c) (hno : input.anchored = .no) :
-      Regex.CacheOf re ((re.searchSlotsWith input slots).run c).2
+-- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/RegexAutomata/Meta/Regex.lean`)
 
 end Leangrep.RegexAutomata.Meta
 

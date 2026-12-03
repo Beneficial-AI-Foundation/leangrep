@@ -3,6 +3,7 @@ import PROOF.LeangrepProofs.GrepRegex.ScanLines
 import PROOF.LeangrepProofs.Searcher.Core
 import PROOF.LeangrepProofs.Searcher.Sink
 import PROOF.LeangrepProofs.Printer.Summary
+import SPEC.LeangrepSpec.Defs.Core.Search
 
 /-!
 # Proofs about `Leangrep/Core/Search.lean` (PLAN.md P18.2b, P21.6, P21.7)
@@ -153,11 +154,7 @@ theorem matchByLineFast_summary {m : Type → Type} [Monad m] [LawfulMonad m] [P
 #guard_msgs in
 #print axioms matchByLineFast_summary
 
-/-- The summary sink's `take` of `SearchWorker.searchWith`. -/
-def summaryTake (sink : Printer.SummarySink PatternMatcher PatternCache) :
-    ByteArray × Printer.SummarySink PatternMatcher PatternCache :=
-  let (bytes, summary) := sink.summary.takeOutput
-  (bytes, { sink with summary })
+-- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/Core/Search.lean`)
 
 /-- And for the sink the search worker runs, the summary sink drained, while the printer holds no
 output (`hempty`: true of the worker when a round begins, since every event ends with a take; a

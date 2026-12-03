@@ -1,5 +1,6 @@
 import PROOF.LeangrepProofs.RegexSyntax.Hir.Literal
 import CODE.Leangrep.GrepRegex.Literal
+import SPEC.LeangrepSpec.Defs.GrepRegex.Literal
 
 /-!
 # Proofs about `Leangrep/GrepRegex/Literal.lean` (PLAN.md P20.12)
@@ -30,10 +31,7 @@ namespace Leangrep.GrepRegex
 open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
 open Leangrep.RegexAutomata.Util.Look (LookMatcher)
 
-/-- Every match of `h` contains one of the literals. -/
-def InnerSound (h : Hir) (lits : Array ByteArray) : Prop :=
-  ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat), Matches lm hay hs h s e →
-    ∃ lit ∈ lits.toList, ∃ k, s ≤ k ∧ k + lit.size ≤ e ∧ BytesAt hay k lit.data.toList
+-- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/GrepRegex/Literal.lean`)
 
 /-! ### Containment -/
 

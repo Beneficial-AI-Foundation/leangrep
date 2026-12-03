@@ -1,4 +1,5 @@
 import CODE.Leangrep.Searcher.Sink
+import SPEC.LeangrepSpec.Defs.Searcher.Sink
 
 /-!
 The laws of a sink that takes runs (PLAN.md Phase 21, step 2, P21.6; A-65, A-67): what the searcher's
@@ -36,19 +37,6 @@ instance Leangrep.Proofs.instLawfulMonadEIO {ε : Type} : LawfulMonad (EIO ε) :
 
 namespace Leangrep.Searcher
 
-/-- A sink that takes runs, for the searcher `se`, as an invariant `P` of the sink's value: while `P`
-holds, `matched` only goes on (it answers `true`, raises nothing and does nothing in the monad) and
-leaves `P`; and `matchedRun` on a range inside the buffer is its default body, the `matched` calls,
-one a line. -/
-structure Sink.TakesRuns (S : Type) (m : Type → Type) [Monad m] [Sink S m] (se : Searcher) (P : S → Prop) :
-    Prop where
-  matched : ∀ (s : S) (mat : SinkMatch), P s →
-    ∃ s', (Sink.matched s se mat : m (Except SinkError (Bool × S))) = pure (.ok (true, s')) ∧ P s'
-  matchedRun : ∀ (s : S) (mat : SinkMatch), P s →
-    mat.bytesRangeInBuffer.start ≤ mat.bytesRangeInBuffer.end → mat.bytesRangeInBuffer.end ≤ mat.buffer.size →
-    mat.buffer.size < USize.size →
-    (Sink.matchedRun s se mat : m (Except SinkError (Bool × Nat × S))) =
-      Sink.matchedRunLines Sink.matched se mat (mat.bytesRangeInBuffer.len + 1) mat.bytesRangeInBuffer.start
-        mat.lineNumber s
+-- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/Searcher/Sink.lean`)
 
 end Leangrep.Searcher

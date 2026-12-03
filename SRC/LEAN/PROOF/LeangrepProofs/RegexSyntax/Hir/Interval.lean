@@ -1,5 +1,6 @@
 import CODE.Leangrep.RegexSyntax.Hir
 import PROOF.LeangrepProofs.Basic
+import SPEC.LeangrepSpec.Defs.RegexSyntax.Hir.Interval
 
 /-!
 # Proofs about `Leangrep/RegexSyntax/Hir/Interval.lean` (PLAN.md P13.16 and the tasks it writes)
@@ -65,28 +66,20 @@ range of each half, and `swap_iff`). No port change.
 -/
 namespace Leangrep.RegexSyntax.Hir
 
-def MemB (rs : Array ClassBytesRange) (x : UInt8) : Prop := ∃ r, r ∈ rs.toList ∧ r.start ≤ x ∧ x ≤ r.end
-def MemU (rs : Array ClassUnicodeRange) (x : Char) : Prop := ∃ r, r ∈ rs.toList ∧ r.start ≤ x ∧ x ≤ r.end
+-- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/RegexSyntax/Hir/Interval.lean`)
+-- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/RegexSyntax/Hir/Interval.lean`)
 
-/-- Every range has its bounds in order. `ClassBytesRange.new` gives this; a structure literal need not. -/
-def ValidB (rs : Array ClassBytesRange) : Prop := ∀ r, r ∈ rs.toList → r.start ≤ r.end
+-- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/RegexSyntax/Hir/Interval.lean`)
 /-- Sorted and disjoint (adjacent ranges allowed). -/
 def SortedB (rs : Array ClassBytesRange) : Prop :=
   ValidB rs ∧ ∀ k, k + 1 < rs.size → rs[k]!.end < rs[k + 1]!.start
-/-- Rust's canonical form: sorted, disjoint, and no two ranges adjacent. -/
-def CanonB (rs : Array ClassBytesRange) : Prop :=
-  ValidB rs ∧ ∀ k, k + 1 < rs.size → rs[k]!.end.toNat + 1 < rs[k + 1]!.start.toNat
+-- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/RegexSyntax/Hir/Interval.lean`)
 
-def ValidU (rs : Array ClassUnicodeRange) : Prop := ∀ r, r ∈ rs.toList → r.start ≤ r.end
+-- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/RegexSyntax/Hir/Interval.lean`)
 def SortedU (rs : Array ClassUnicodeRange) : Prop :=
   ValidU rs ∧ ∀ k, k + 1 < rs.size → rs[k]!.end < rs[k + 1]!.start
-/-- Canonical as Rust means it: not adjacent as `u32`s. `..D7FF` and `E000..` are adjacent scalar
-values but not adjacent `u32`s, so they stay two ranges. -/
-def CanonU (rs : Array ClassUnicodeRange) : Prop :=
-  ValidU rs ∧ ∀ k, k + 1 < rs.size → rs[k]!.end.toNat + 1 < rs[k + 1]!.start.toNat
-/-- A range ending at U+D7FF directly followed by one starting at U+E000. -/
-def GapPair (rs : Array ClassUnicodeRange) : Prop :=
-  ∃ k, k + 1 < rs.size ∧ rs[k]!.end.toNat = 0xD7FF ∧ rs[k + 1]!.start.toNat = 0xE000
+-- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/RegexSyntax/Hir/Interval.lean`)
+-- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/RegexSyntax/Hir/Interval.lean`)
 
 
 /-! ### Equality of ranges: the derived `BEq` is lawful (core gives no instance for a derived one) -/

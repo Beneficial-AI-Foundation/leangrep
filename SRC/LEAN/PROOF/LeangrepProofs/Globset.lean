@@ -2,6 +2,7 @@ import CODE.Leangrep.Globset
 import PROOF.LeangrepProofs.Basic
 import PROOF.LeangrepProofs.Globset.Glob
 import PROOF.LeangrepProofs.AhoCorasick.Packed.RabinKarp
+import SPEC.LeangrepSpec.Defs.Globset
 
 /-!
 # Proofs about `Leangrep/Globset.lean` (PLAN.md P13.50 to P13.56)
@@ -1764,15 +1765,9 @@ theorem basenameSuffix_hits_iff (globs : Array Glob) (rk : RabinKarp)
 
 /-! ### P13.54: what the three regex strategies return -/
 
-/-- The link that stays tested, not proved: the glob's regex, run by the regex engine, decides
-`GlobMatches`. (Run: 0 of 25,271,140; and `Matches` against Rust's answers: 0 of 118,456.) -/
-def RegexAgrees (g : Glob) : Prop :=
-  ∀ re, newRegex g.re = .ok re → ∀ p : ByteArray, re.isMatch (.new p) = true ↔ GlobMatches g p
+-- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/Globset.lean`)
 
-/-- The strategies that run a glob's regex: for these the guarantee rests on `RegexAgrees`. -/
-def UsesRegex : MatchStrategy → Prop
-  | .regex | .requiredExtension _ | .component _ => True
-  | _ => False
+-- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/Globset.lean`)
 
 theorem rel2_mem_left {α β : Type} {R : α → β → Prop} :
     ∀ (l : List α) (r : List β), Rel2 R l r → ∀ a ∈ l, ∃ b ∈ r, R a b

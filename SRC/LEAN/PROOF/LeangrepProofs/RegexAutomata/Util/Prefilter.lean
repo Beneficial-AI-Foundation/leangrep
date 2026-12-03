@@ -4,6 +4,7 @@ import PROOF.LeangrepProofs.Basic
 import PROOF.LeangrepProofs.AhoCorasick.Packed.RabinKarp
 import PROOF.LeangrepProofs.AhoCorasick.Ahocorasick
 import PROOF.LeangrepProofs.RegexSyntax.Hir.Literal
+import SPEC.LeangrepSpec.Defs.RegexAutomata.Util.Prefilter
 
 /-!
 # Proofs about `Leangrep/RegexAutomata/Util/Prefilter.lean` (PLAN.md P13.13 and its tasks)
@@ -62,9 +63,7 @@ returning that constructor says of the needles) and `occursIn_single` (`OccursIn
 
 namespace Leangrep.RegexAutomata.Util
 
-/-- A needle occurs in `hay` at `p`, inside `span`. -/
-def OccursIn (needle hay : ByteArray) (span : Span) (p : Nat) : Prop :=
-  span.start ≤ p ∧ p + needle.size ≤ min span.end hay.size ∧ ∀ j, j < needle.size → hay[p + j]! = needle[j]!
+-- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/RegexAutomata/Util/Prefilter.lean`)
 
 /-- `OccursIn` for a needle of one byte `b`. -/
 theorem occursIn_single (needle hay : ByteArray) (span : Span) (p : Nat) (hn : needle.size = 1) :

@@ -54,8 +54,8 @@ check "PROOF may be imported only by PROOF" '^import PROOF' '^(CODE|SPEC|Tests|t
 check "SPEC may be imported only by SPEC and PROOF" '^import SPEC' '^(CODE|Tests|tools)/'
 
 # The files that hold the two runnable semantics (the specs are stated with them).
-GLOB_SEM=PROOF/LeangrepProofs/Globset/Glob.lean
-HIR_SEM=PROOF/LeangrepProofs/RegexSyntax/Hir.lean
+GLOB_SEM=SPEC/LeangrepSpec/Defs/Globset/Glob.lean
+HIR_SEM=SPEC/LeangrepSpec/Defs/RegexSyntax/Hir.lean
 
 # The runnable glob semantics is one text in two places (PLAN.md P13.17): the proof library
 # proves things about it, suite `glob` runs it, and neither imports the other.

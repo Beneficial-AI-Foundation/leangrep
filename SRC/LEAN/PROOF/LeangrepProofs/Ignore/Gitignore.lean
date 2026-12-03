@@ -1,5 +1,6 @@
 import CODE.Leangrep.Ignore.Gitignore
 import PROOF.LeangrepProofs.Basic
+import SPEC.LeangrepSpec.Defs.Ignore.Gitignore
 
 /-!
 # Proofs about `Leangrep/Ignore/Gitignore.lean` (PLAN.md P13.15)
@@ -54,12 +55,7 @@ theorem Gitignore.matchedStripped_spec (gi : Gitignore) (path : String) (isDir :
 #guard_msgs in
 #print axioms Gitignore.matchedStripped_spec
 
-/-- gitignore's rule selection, with no glob set in it: of the rules that match (`M i`) and are
-allowed on this kind of entry, the last one decides. -/
-def lastRule (rules : Array Gitignore.Glob) (M : Nat → Bool) (isDir : Bool) : Match Gitignore.Glob :=
-  match (List.range rules.size).reverse.find? fun i => M i && (!rules[i]!.isOnlyDir || isDir) with
-  | none => .none
-  | some i => if rules[i]!.isWhitelist then .whitelist rules[i]! else .ignore rules[i]!
+-- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/Ignore/Gitignore.lean`)
 
 /-- **Primary.** `matchedStripped` is `lastRule`, for any glob set that returns the matching
 indices in ascending order: nothing else about the glob set is observed. -/

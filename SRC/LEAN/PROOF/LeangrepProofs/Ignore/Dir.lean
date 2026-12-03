@@ -1,4 +1,5 @@
 import CODE.Leangrep.Ignore.Dir
+import SPEC.LeangrepSpec.Defs.Ignore.Dir
 
 /-!
 # Proofs about `Leangrep/Ignore/Dir.lean` (PLAN.md P13.15)
@@ -11,15 +12,7 @@ is kept. `matched_eq_combine` says `Ignore.matched` is `combine` of the three an
 namespace Leangrep.Ignore
 open Leangrep.Globset
 
-/-- How the three kinds of source combine: an override decides alone; otherwise any "ignore"
-beats any "whitelist", ignore files before file types; of two whitelists the file type's is kept. -/
-def combine (ov ig ty : Match IgnoreMatch) : Match IgnoreMatch :=
-  if !ov.isNone then ov
-  else if ig.isIgnore then ig
-  else if ty.isIgnore then ty
-  else if ty.isWhitelist then ty
-  else if ig.isWhitelist then ig
-  else .none
+-- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/Ignore/Dir.lean`)
 
 theorem Ignore.matched_eq_combine (self : Ignore) (path : String) (isDir : Bool) :
     self.matched path isDir =

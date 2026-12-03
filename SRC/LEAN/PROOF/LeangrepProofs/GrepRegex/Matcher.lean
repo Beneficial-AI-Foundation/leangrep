@@ -4,6 +4,7 @@ import PROOF.LeangrepProofs.GrepRegex.Bytes
 import PROOF.LeangrepProofs.GrepRegex.LiteralBytes
 import PROOF.LeangrepProofs.GrepRegex.NonMatching
 import PROOF.LeangrepProofs.RegexAutomata.Meta.Regex
+import SPEC.LeangrepSpec.Defs.GrepRegex.Matcher
 
 /-!
 # Proofs about `Leangrep/GrepRegex/Matcher.lean` (PLAN.md P20.20)
@@ -24,21 +25,7 @@ namespace Leangrep.GrepRegex
 open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir Leangrep.RegexAutomata
 open Leangrep.RegexAutomata.Util.Look (LookMatcher)
 
-/-- What `buildMany` makes of one HIR (`buildMany_built`): the main regex, the regex of inner
-literals, and the line terminator guarantee. -/
-structure RegexMatcher.Built (m : RegexMatcher) (hir : Hir) : Prop where
-  wf : hir.WF
-  regex : ∃ cfg : RegexAutomata.Config, cfg.utf8Empty = false ∧ cfg.matchKind = .leftmostFirst ∧
-    cfg.lineTerminator = '\n'.toUInt8 ∧ (Meta.Regex.builder.configure cfg).buildManyFromHir #[hir] = .ok m.regex
-  fast : ∀ re, m.fastLineRegex = some re → ∃ (lits : Array ByteArray) (cfg : RegexAutomata.Config),
-    cfg.utf8Empty = false ∧ cfg.matchKind = .leftmostFirst ∧ InnerSound hir lits ∧
-    (∀ lit ∈ lits.toList, ∀ x ∈ lit.data.toList, m.nonMatchingBytes.contains x = false ∧
-      ∀ lt, m.config.lineTerminator = some lt → x ≠ lt.asByte) ∧
-    (Meta.Regex.builder.configure cfg).buildManyFromHir #[Hir.alternation (lits.map Hir.literal)] = .ok re
-  lineTerm : ∀ lt, m.config.lineTerminator = some lt → ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
-    Matches lm hay hs hir s e → ∀ j, s ≤ j → j < e → hay[j]! ≠ lt.asByte
-  nonMatching : ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat), Matches lm hay hs hir s e →
-    ∀ j, s ≤ j → j < e → m.nonMatchingBytes.contains hay[j]! = false
+-- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/GrepRegex/Matcher.lean`)
 /-- `buildMany_built`'s content for one wrapped configured HIR `c'`: the regexes `toRegex` and `oneRegex` made, and the line terminator `c'` supports. -/
 theorem built_aux (c' : ConfiguredHIR) (cfg0 : Config) (hwf : c'.hir.WF)
     (hbytes : ∀ lt, c'.lineTerminator = some lt → HirBytes (· ≠ lt.asByte) c'.hir)
@@ -129,20 +116,7 @@ theorem RegexMatcherBuilder.buildMany_built (htr : TranslatesWF) (b : RegexMatch
 /-- info: 'Leangrep.GrepRegex.RegexMatcherBuilder.buildMany_built' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms RegexMatcherBuilder.buildMany_built
-/-- The caches the matcher's own searches make and leave (`Matcher` methods only). -/
-inductive RegexMatcher.CacheOf (m : RegexMatcher) : RegexCache → Prop
-  | create : RegexMatcher.CacheOf m (Matcher.newCache m)
-  | findAt (hay : ByteArray) (pos : Nat) (hsz : hay.size < USize.size) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
-      RegexMatcher.CacheOf m (Matcher.findAt m hay pos c).1
-  | shortestMatchAt (hay : ByteArray) (pos : Nat) (hsz : hay.size < USize.size) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
-      RegexMatcher.CacheOf m (Matcher.shortestMatchAt m hay pos c).1
-  | capturesAt (hay : ByteArray) (pos : Nat) (hsz : hay.size < USize.size) (caps : RegexCaptures) (c : RegexCache)
-      (h : RegexMatcher.CacheOf m c) : RegexMatcher.CacheOf m (Matcher.capturesAt m hay pos caps c).1
-  | findWindow (hay : ByteArray) (start : Nat) (hsz : hay.size < USize.size) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
-      RegexMatcher.CacheOf m (Matcher.findWindow m hay start c).1
-  | findCandidateLineWindow (hay : ByteArray) (start : Nat) (hsz : hay.size < USize.size) (c : RegexCache)
-        (h : RegexMatcher.CacheOf m c) :
-      RegexMatcher.CacheOf m (Matcher.findCandidateLineWindow m hay start c).1
+-- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/GrepRegex/Matcher.lean`)
 /-- The inputs the matcher builds are valid and unanchored. -/
 theorem inputNew_ok (hay : ByteArray) (pos : Nat) (hsz : hay.size < USize.size) :
     ((Input.new hay).setRange pos).haystack.size < USize.size ∧ ((Input.new hay).setRange pos).anchored = .no := by
@@ -209,9 +183,7 @@ theorem RegexMatcher.CacheOf.bridge (m : RegexMatcher) (c : RegexCache) (h : m.C
 #guard_msgs in
 #print axioms RegexMatcher.CacheOf.bridge
 
-/-- `hir` matches `[s, e)` of `hay` read from `pos` on (the window `hay[pos..]`). -/
-def WindowMatch (hir : Hir) (hay : ByteArray) (pos s e : Nat) : Prop :=
-  pos ≤ s ∧ e ≤ hay.size ∧ Matches ({} : LookMatcher) hay pos hir s e
+-- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/GrepRegex/Matcher.lean`)
 theorem setRange_eq (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) :
     (Input.new hay).setRange pos =
       { haystack := hay, span := ⟨pos, hay.size⟩, anchored := .no, earliest := false, haystackStart := 0 } := by

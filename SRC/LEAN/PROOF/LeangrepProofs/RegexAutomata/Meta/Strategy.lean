@@ -2,6 +2,7 @@ import CODE.Leangrep.RegexAutomata.Meta.Strategy
 import PROOF.LeangrepProofs.Basic
 import PROOF.LeangrepProofs.RegexAutomata.Nfa.Thompson.Nfa
 import PROOF.LeangrepProofs.RegexSyntax.Hir
+import SPEC.LeangrepSpec.Defs.RegexAutomata.Meta.Strategy
 
 /-!
 # Proofs about `Leangrep/RegexAutomata/Meta/Strategy.lean` (PLAN.md P13.14, P13.30, P13.31 and their tasks)
@@ -37,20 +38,7 @@ Main theorems: `Core.search_eq_nofail`, `Core.searchHalf_eq_nofail`, `Core.isMat
 namespace Leangrep.RegexAutomata.Meta
 open Leangrep.RegexAutomata Leangrep.RegexAutomata.Meta
 
-/-- What the wiring theorem is relative to, for a set `Valid` of caches (those `createCache` of this
-regex makes and its searches leave). Not proved today: the oracle suites check `agrees`. -/
-structure Hyp (core : Core) (Valid : Cache → Prop) : Prop where
-  create : Valid core.createCache
-  hybrid_keeps : ∀ (h : Hybrid.Regex) (input : Input) (c : Cache), core.hybrid = some h → Valid c →
-    Valid ((Core.withHybrid (h.trySearch input)).run c).2
-  nofail_keeps : ∀ (input : Input) (c : Cache), Valid c → Valid ((core.searchNofail input).run c).2
-  /-- When the lazy DFA answers, it answers as the PikeVM does. -/
-  agrees : ∀ (h : Hybrid.Regex) (input : Input) (c : Cache) (m : Option Match), core.hybrid = some h →
-    Valid c → ((Core.withHybrid (h.trySearch input)).run c).1 = .ok m →
-    ((core.searchNofail input).run c).1 = m
-  /-- The PikeVM's answer does not depend on which valid cache it runs on (reuse across searches). -/
-  independent : ∀ (input : Input) (c c' : Cache), Valid c → Valid c' →
-    ((core.searchNofail input).run c).1 = ((core.searchNofail input).run c').1
+-- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/RegexAutomata/Meta/Strategy.lean`)
 
 /-- `search` returns the PikeVM's leftmost-first match whatever the lazy DFA does (it answers,
 quits or gives up), and leaves a valid cache. -/
@@ -82,20 +70,7 @@ theorem Core.search_eq_nofail (core : Core) (Valid : Cache → Prop) (hyp : Hyp 
 #guard_msgs in
 #print axioms Core.search_eq_nofail
 
-/-- What `Core.searchHalf_eq_nofail` is relative to: `Hyp`'s facts for the forward lazy DFA alone
-(`Core.searchHalf` runs `h.forward.trySearchFwd` on the forward half of the lazy DFA's cache) and the
-PikeVM's half search. Not proved today: the oracle suites check `agrees`. -/
-structure HypHalf (core : Core) (Valid : Cache → Prop) : Prop where
-  create : Valid core.createCache
-  fwd_keeps : ∀ (h : Hybrid.Regex) (input : Input) (c : Cache), core.hybrid = some h → Valid c →
-    Valid ((Core.withHybrid (Hybrid.Regex.onForward (h.forward.trySearchFwd input))).run c).2
-  nofail_keeps : ∀ (input : Input) (c : Cache), Valid c → Valid ((core.searchHalfNofail input).run c).2
-  /-- When the forward lazy DFA answers, it answers as the PikeVM's half search does. -/
-  agrees : ∀ (h : Hybrid.Regex) (input : Input) (c : Cache) (m : Option HalfMatch), core.hybrid = some h →
-    Valid c → ((Core.withHybrid (Hybrid.Regex.onForward (h.forward.trySearchFwd input))).run c).1 = .ok m →
-    ((core.searchHalfNofail input).run c).1 = m
-  independent : ∀ (input : Input) (c c' : Cache), Valid c → Valid c' →
-    ((core.searchHalfNofail input).run c).1 = ((core.searchHalfNofail input).run c').1
+-- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/RegexAutomata/Meta/Strategy.lean`)
 
 /-- `searchHalf` returns the PikeVM's half match whatever the forward lazy DFA does, and leaves a valid cache. -/
 theorem Core.searchHalf_eq_nofail (core : Core) (Valid : Cache → Prop) (hyp : HypHalf core Valid)
@@ -122,18 +97,7 @@ theorem Core.searchHalf_eq_nofail (core : Core) (Valid : Cache → Prop) (hyp : 
       simp only [bind]
       exact ⟨hyp.independent input c1 c hk hc, hyp.nofail_keeps input c1 hk⟩
 
-/-- What `Core.isMatch_eq_nofail` is relative to: as `HypHalf`, for the Boolean `is_match`. -/
-structure HypIsMatch (core : Core) (Valid : Cache → Prop) : Prop where
-  create : Valid core.createCache
-  fwd_keeps : ∀ (h : Hybrid.Regex) (input : Input) (c : Cache), core.hybrid = some h → Valid c →
-    Valid ((Core.withHybrid (Hybrid.Regex.onForward (h.forward.trySearchFwd input))).run c).2
-  nofail_keeps : ∀ (input : Input) (c : Cache), Valid c → Valid ((core.isMatchNofail input).run c).2
-  /-- When the forward lazy DFA answers, a match exists exactly when the PikeVM's `is_match` says so. -/
-  agrees : ∀ (h : Hybrid.Regex) (input : Input) (c : Cache) (m : Option HalfMatch), core.hybrid = some h →
-    Valid c → ((Core.withHybrid (Hybrid.Regex.onForward (h.forward.trySearchFwd input))).run c).1 = .ok m →
-    ((core.isMatchNofail input).run c).1 = m.isSome
-  independent : ∀ (input : Input) (c c' : Cache), Valid c → Valid c' →
-    ((core.isMatchNofail input).run c).1 = ((core.isMatchNofail input).run c').1
+-- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/RegexAutomata/Meta/Strategy.lean`)
 
 /-- `isMatch` returns the PikeVM's answer whatever the forward lazy DFA does, and leaves a valid cache. -/
 theorem Core.isMatch_eq_nofail (core : Core) (Valid : Cache → Prop) (hyp : HypIsMatch core Valid)
@@ -168,42 +132,9 @@ theorem Core.isMatch_eq_nofail (core : Core) (Valid : Cache → Prop) (hyp : Hyp
 #guard_msgs in
 #print axioms Core.isMatch_eq_nofail
 
-/-- The slot arrays a caller gives `search_slots`: no more slots than the regex has, none of them set
-(`Captures.all` and its kin make them so). With more slots than the regex has, the PikeVM's rows of slots
-overlap (Rust's `setup_search` does the same) and it leaves slot 0 unset; with stale values in them, the plain
-path (`copyMatchToSlots`, as Rust's) keeps the ones outside the match's pattern, which the PikeVM clears. -/
-def Core.GoodSlots (core : Core) (slots : Array (Option Nat)) : Prop :=
-  slots.size ≤ core.groupInfo.slotLen ∧ ∀ (i : Nat) (h : i < slots.size), slots[i] = none
+-- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/RegexAutomata/Meta/Strategy.lean`)
 
-/-- What `Core.searchSlots_eq_nofail` is relative to: `Hyp` (the plain path is `Core.search`) and the facts about
-the capture search. Not proved today: the oracle suites check them. -/
-structure HypSlots (core : Core) (Valid : Cache → Prop) : Prop where
-  base : Hyp core Valid
-  slots_keeps : ∀ (input : Input) (slots : Array (Option Nat)) (c : Cache), Valid c →
-    Valid ((core.searchSlotsNofail input slots).run c).2
-  slots_independent : ∀ (input : Input) (slots : Array (Option Nat)) (c c' : Cache), core.GoodSlots slots →
-    Valid c → Valid c' →
-    ((core.searchSlotsNofail input slots).run c).1 = ((core.searchSlotsNofail input slots).run c').1
-  /-- With room for no explicit group, the PikeVM's answer is the match `search` finds, copied. -/
-  plain : ∀ (input : Input) (slots : Array (Option Nat)) (c : Cache), core.GoodSlots slots → Valid c →
-    ¬ core.isCaptureSearchNeeded slots.size = true →
-    ((core.searchSlotsNofail input slots).run c).1 =
-      match ((core.searchNofail input).run c).1 with
-      | none => (none, slots)
-      | some m => (some m.pattern, copyMatchToSlots m slots)
-  /-- When the lazy DFA finds no match, the PikeVM finds none and leaves the slots as they were. -/
-  no_match : ∀ (h : Hybrid.Regex) (input : Input) (slots : Array (Option Nat)) (c : Cache), core.hybrid = some h →
-    core.GoodSlots slots → Valid c → core.isCaptureSearchNeeded slots.size = true →
-    ((Core.withHybrid (h.trySearch input)).run c).1 = .ok none →
-    ((core.searchSlotsNofail input slots).run c).1 = (none, slots)
-  /-- When the lazy DFA finds `m`, the PikeVM on `m`'s span, anchored to its pattern, gives the answer it gives
-  on the whole input, and that answer names a pattern. -/
-  span : ∀ (h : Hybrid.Regex) (input : Input) (slots : Array (Option Nat)) (c : Cache) (m : Match),
-    core.hybrid = some h → core.GoodSlots slots → Valid c → core.isCaptureSearchNeeded slots.size = true →
-    ((Core.withHybrid (h.trySearch input)).run c).1 = .ok (some m) →
-    ((core.searchSlotsNofail { input with span := ⟨m.start, m.end⟩, anchored := .pattern m.pattern } slots).run c).1 =
-        ((core.searchSlotsNofail input slots).run c).1 ∧
-      ((core.searchSlotsNofail input slots).run c).1.1.isSome = true
+-- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/RegexAutomata/Meta/Strategy.lean`)
 
 /-- `searchSlots` returns the PikeVM's pattern and slots whatever the lazy DFA does (it finds a match, finds none,
 quits or gives up), and leaves a valid cache. -/
@@ -283,19 +214,8 @@ section Phase20
 open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
 open Leangrep.RegexAutomata.Util.Look (LookMatcher)
 
-/-- Pattern `pid` of `hirs` matches `[s, e)` inside the search `input`. -/
-def InputMatch (lm : LookMatcher) (hirs : Array Hir) (input : Input) (pid s e : Nat) : Prop :=
-  ∃ hp : pid < hirs.size, input.start ≤ s ∧ e ≤ input.end ∧
-    (match input.anchored with
-      | .no => True
-      | .yes => s = input.start
-      | .pattern p => s = input.start ∧ pid = p.asUsize) ∧
-    Matches lm input.haystack input.haystackStart hirs[pid] s e
-/-- The answer of a half search, against the HIRs. -/
-def HalfSpec (lm : LookMatcher) (hirs : Array Hir) (input : Input) : Option HalfMatch → Prop
-  | none => ∀ pid s e, ¬ InputMatch lm hirs input pid s e
-  | some hm => ∃ s, InputMatch lm hirs input hm.pattern.asUsize s hm.offset ∧
-      ∀ pid s' e', InputMatch lm hirs input pid s' e' → s ≤ s'
+-- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/RegexAutomata/Meta/Strategy.lean`)
+-- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/RegexAutomata/Meta/Strategy.lean`)
 
 /-! Helpers for `isImpossible_spec`. -/
 
