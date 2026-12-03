@@ -29,8 +29,9 @@ cat "$WORK/build.log"
 lake build leangrep
 if grep -q "declaration uses 'sorry'" "$WORK/build.log"; then echo "sorry in the build" >&2; exit 1; fi
 python3 "$ROOT/SRC/packaging/check_axioms.py" "$ROOT/specs.csv" LeangrepProofs PROOF.LeangrepProofs
-# The Lean test suites run in the Linux build of the same commit. On macOS, eight suites that
-# create files whose names are not UTF-8 cannot run (APFS refuses those names; DECISIONS.md A-40).
+# The Lean test suites are not run here: they take about an hour (CI runs them on Linux), and on
+# macOS eight suites that create files whose names are not UTF-8 cannot run (APFS refuses those
+# names; DECISIONS.md A-40).
 
 # Stage, sign ad hoc (VeriLib adds its own signature to the release), pack.
 STAGE="$WORK/dist/leangrep"; mkdir -p "$STAGE/bin"

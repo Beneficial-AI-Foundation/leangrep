@@ -21,10 +21,10 @@ cat "$work/build.log"
 lake build leangrep
 if grep -q "declaration uses 'sorry'" "$work/build.log"; then echo "sorry in the build" >&2; exit 1; fi
 
-# 2. Checks: the axiom audit of specs.csv and the Lean test suites (`lake test`). The house-rule
-#    lint (SRC/scripts/lint.sh) needs git, so it runs in CI, not here.
+# 2. Checks: the axiom audit of specs.csv. The Lean test suites (`lake test`, 63 suites) are not
+#    run here: they take about an hour on a shared builder, and VeriLib allows two hours per run,
+#    build included. CI runs them, with the house-rule lint (SRC/scripts/lint.sh), on every push.
 python3 "$root/SRC/packaging/check_axioms.py" "$root/specs.csv" LeangrepProofs PROOF.LeangrepProofs
-lake test
 
 # 3. Stage.
 dist="$work/dist/leangrep"

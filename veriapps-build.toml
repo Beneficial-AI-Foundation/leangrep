@@ -2,7 +2,7 @@
 # the app on its own machines, offline and twice per platform (outputs must match), and
 # signs the result. It says WHAT is needed, never where to get it: no URLs.
 #
-# leangrep has no Lake dependencies and no third-party sources: the two C shims in SRC/LEAN/c are
+# leangrep has no Lake dependencies and needs no third-party source: the two C shims in SRC/LEAN/c are
 # part of the repository and are compiled by the lakefile with the system C compiler. Windows is
 # not built: the OS shim (SRC/LEAN/c/leangrep_os.c) is POSIX (dirent, lstat, /proc/self/fd).
 
@@ -24,6 +24,15 @@ steps = [
 src_dir = "SRC/LEAN"
 modules = ["CODE.Leangrep", "SPEC.LeangrepSpec", "PROOF.LeangrepProofs"]
 exe_root = "CODE.Main"
+
+# Not used by the build. VeriLib's Linux engine requires at least one [[source]], so this declares
+# a file it has already pinned (zlib 1.4); the build script never reads /deps.
+[[source]]
+name = "zlib"
+version = "1.4"
+file = "zlib-1.4.tar.gz"
+sha256 = "02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584"
+platforms = ["linux-x86_64"]
 
 [platform.macos-arm64]
 platform = "darwin/arm64"
