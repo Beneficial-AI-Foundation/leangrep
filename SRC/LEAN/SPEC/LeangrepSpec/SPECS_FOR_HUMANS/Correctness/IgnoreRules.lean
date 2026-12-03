@@ -67,9 +67,10 @@ namespace Leangrep.Ignore.Ignore
 open Leangrep.Globset
 
 /--PRIMARY SPEC
-leangrep combines its three sources of ignore rules exactly as ripgrep does: an override decides
-alone; otherwise an ignore from the ignore files beats one from the file types, any ignore beats any
-whitelist, and of two whitelists the file type's wins.
+leangrep decides whether a path is ignored by combining its three sources of ignore rules this way:
+an override (from --glob and the like) decides alone; otherwise an ignore from the ignore files
+wins, then an ignore from the file types (--type), then a whitelist from the file types, then a
+whitelist from the ignore files. A leading ./ is removed from the path first.
 -/
 def _root_.LeangrepSpec.ignore_sources_combine : Prop :=
   ∀ (self : Ignore) (path : String) (isDir : Bool),

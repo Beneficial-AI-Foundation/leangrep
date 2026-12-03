@@ -160,8 +160,10 @@ namespace Leangrep.Printer
 open Leangrep.Matcher (Match)
 
 /--PRIMARY SPEC
-leangrep's removal of the line terminator from a line (including a carriage return before it when
-the terminator is CRLF) does exactly what the straightforward definition says.
+When leangrep removes the line terminator from a line, it returns the terminator and the line
+without it: if the line ends with the terminator, it splits it off (together with the carriage
+return before it, when the terminator is CRLF); otherwise it leaves the line as it is and returns no
+terminator.
 -/
 def _root_.LeangrepSpec.trim_line_terminator_same : Prop :=
   ∀ (searcher : Searcher) (buf : ByteArray) (line : Match),
