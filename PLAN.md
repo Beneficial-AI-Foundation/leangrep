@@ -27,7 +27,7 @@ Contents: [how to use](#how-to-use-this-file) · [survey](#survey) ·
   (session 257, A-41), Phase 20 (session 272, A-45), and Phase 21 (session 453, A-59) last: its step 1 is P21.1 to
   P21.3, and its later steps are briefs until each has had its planning session (step 2's: session 457 measured it, session
   458 printed P21.4 and the two `Api` changes, A-66; session 460 printed P21.5 to P21.7 and P21.9, A-68; P21.8, a brief after the gate, was planned in session 465, A-69:
-  P21.10). Each of Phase 18's steps
+  P21.10; step 3's planning session, session 468, A-72, printed P21.11). Each of Phase 18's steps
   was planned by the user in a session of its own before it was built (A-29). P18.2
   was planned in session 221 (A-30) as P18.2a to P18.2e, P18.3 in session 222 (A-31) as
   P18.3a to P18.3c, P18.4 in session 223 (A-32) as P18.4a and P18.4b, P18.5 in session 237
@@ -155,7 +155,7 @@ is about what the pool does), `lazy.rs`.
 | 18 | Performance, round two (A-29, PR-20; planned in session 220): each fast path proved equal to the code it replaces. P18.1 adds seven bench cases (dense matches, `-F -f` word lists searched) and records the 54-case baseline. P18.2, the sink and printer path, was planned in session 221 (A-30) as P18.2a to P18.2e: attributes that inline one line's path, the search compiled once for each printer's sink, `trimLineTerminator` without its copy, then the table and the merge. P18.3, the search entry, was planned in session 222 (A-31) as P18.3a to P18.3c: attributes that inline the lazy DFA's entry, the fast path's loop as a recursion proved equal to the `for` loop, then the table, the merge and rule 7. P18.4, two needle items, was planned in session 223 (A-32) as P18.4a and P18.4b: `verify` as a loop over machine words proved equal to its first form, then the table and the merge; the brief's second item, no Rabin-Karp prefilter above 64 needles, was measured and is not planned (Q-34). Session 235 (A-35) added P18.1b (the timing protocol: nine runs, medians, a RAM disk) and P18.4c (P18.4a timed again under it). P18.5, regex compile, was planned in session 237 (A-36) as P18.5a to P18.5c: `ByteSet` as four machine words, each operation proved to be the one it was on the 256-bit number; the UTF-8 sequences of a range in one loop, proved equal to `toArray`; then the table and the merge. P18.6, a port of Aho-Corasick, was planned in session 242 (A-37) as P18.6a to P18.6j: the noncontiguous NFA and the DFA, not used; a specification of a leftmost-first automaton and the search proved from it; five proof tasks that the two automata meet it; shared checked construction; the prefilter of more than 64 needles and the strategy from 3,000 literals switched to it; then the table and the merge. Each step is built on its own branch and merged only if it makes a target case faster | 27 tasks | not estimated |
 | 19 | Totality (A-41; planned in session 257): every `partial def` that can be total is made total, 78 of 83, in 13 tasks of whole files, each one printed patch; the five that read unbounded input stay, and `scripts/partial-allowed.txt`, which lint checks, lists them. P19.14 times the phase | 14 | 14 (done: sessions 258 to 271) |
 | 20 | The regex engine proved correct, tier A (A-45, PR-29; planned in session 272): what decides which lines rg prints, against one specification, the HIR's semantics over bytes (`Hir.Matches`, with a runnable form run by suite `regex-spec`). Seventeen primary theorems, each marked `primary-spec` in its docstring: the spec's runnable form, the HIR's properties and `isImpossible` (A5), `nonMatchingBytes`, the strip and the configured HIR (A3), the prefix and inner literals (A4), the compiler (A1), the PikeVM (A2), the forward lazy DFA (A6), the meta regex's half search and `isMatch`, and the matcher's candidate-line search and `shortestMatchAt`. Two port changes, each waiting for the user (Q-45: `Hir.eqb`; Q-46: the PikeVM's half search). Three opening tasks write the intermediate statements of the compiler, the PikeVM and the lazy DFA. Tier B is NP-7 | 21, and the tasks P20.13, P20.15 and P20.17 write | not estimated |
-| 21 | Performance, round three (A-59, A-60, PR-62; planned in session 453): the costs of a run, a line and a match. Step 1 is done (sessions 454 to 456), both tasks kept: three constants computed before `main` become functions (P21.1, gated on start-up instructions), the line count of `-n` eight bytes a step, proved equal to the byte loop (P21.2), the step's table (P21.3: 0.936 of before on the geometric mean of the 54 cases, 2.97 times rg, no eligible regression); each a printed patch. Steps 2 to 4 (a line without allocation, the match iterator, the printing sinks) and two probes are briefs, each planned in a session of its own; Q-76 answered (A-62): equality. Step 2 measured in session 457 (PR-63: the read-only search proved equal to `findFwdImp`); Q-79 answered B (A-65: the batched round, two `Api` changes); planned in part in session 458 (A-66): P21.4 printed (the read-only search resumed where it stops, proved), P21.5 to P21.9 for its next planning session; P21.4 done (session 459); Q-80 answered A (A-67: `mayQuit`); planned in session 460 (A-68): P21.5 (the matcher's batch, proved equal to its default), P21.6 (the sink's batch and the laws of a sink that takes runs, proved for the summary sink), P21.7 (the round, proved equal to the loop) and P21.9 (the step's gate) printed; in instructions the step is 0.185 of before on `one_every_line` and 0.921 on the geometric mean of the 54 cases; P21.5 to P21.7 done (sessions 461 to 463); **step 2 done and kept** (P21.9, session 464: 0.930 of before on the geometric mean of the 54 cases, 2.74 times rg; `one_every_line` 435 to 63 ms; no eligible regression); P21.8 planned in session 465 (A-69): P21.10 printed (the step's pair and its `some` gone, the run record updated in place, gated in time on `one_every_line`), the rest DECISIONS.md PR-64, not planned (Q-82 answered B, A-70) | 9, and briefs | 3 (done: sessions 454 to 456), then a planning session a step |
+| 21 | Performance, round three (A-59, A-60, PR-62; planned in session 453): the costs of a run, a line and a match. Step 1 is done (sessions 454 to 456), both tasks kept: three constants computed before `main` become functions (P21.1, gated on start-up instructions), the line count of `-n` eight bytes a step, proved equal to the byte loop (P21.2), the step's table (P21.3: 0.936 of before on the geometric mean of the 54 cases, 2.97 times rg, no eligible regression); each a printed patch. Steps 2 to 4 (a line without allocation, the match iterator, the printing sinks) and two probes are briefs, each planned in a session of its own; Q-76 answered (A-62): equality. Step 2 measured in session 457 (PR-63: the read-only search proved equal to `findFwdImp`); Q-79 answered B (A-65: the batched round, two `Api` changes); planned in part in session 458 (A-66): P21.4 printed (the read-only search resumed where it stops, proved), P21.5 to P21.9 for its next planning session; P21.4 done (session 459); Q-80 answered A (A-67: `mayQuit`); planned in session 460 (A-68): P21.5 (the matcher's batch, proved equal to its default), P21.6 (the sink's batch and the laws of a sink that takes runs, proved for the summary sink), P21.7 (the round, proved equal to the loop) and P21.9 (the step's gate) printed; in instructions the step is 0.185 of before on `one_every_line` and 0.921 on the geometric mean of the 54 cases; P21.5 to P21.7 done (sessions 461 to 463); **step 2 done and kept** (P21.9, session 464: 0.930 of before on the geometric mean of the 54 cases, 2.74 times rg; `one_every_line` 435 to 63 ms; no eligible regression); P21.8 planned in session 465 (A-69): P21.10 printed (the step's pair and its `some` gone, the run record updated in place, gated in time on `one_every_line`), the rest DECISIONS.md PR-64, not planned (Q-82 answered B, A-70); P21.10 done and kept (session 466); step 3 planned in session 468 (A-72): P21.11 printed (the match iterator as a pure fold, proved equal to the iteration, gated in time on `one_count_matches_dense`), the rest DECISIONS.md PR-65 (Q-83, Q-84: an `Api` change) | 9, and briefs | 3 (done: sessions 454 to 456), then a planning session a step |
 | later | **Needs planning** (A-43, session 256 continued): six things ripgrep has that the port lacks (the one-pass DFA and the bounded backtracker; SIMD searchers; the reverse strategies of `meta`; Aho-Corasick's contiguous NFA and prefilters; threads and memory maps; and, since A-44, a dense DFA in `meta` that is fast), as briefs NP-1 to NP-6 at the end of this file; and, since A-45, tier B of the regex engine's proof (NP-7). No task: each needs a planning session first | - | - |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
@@ -207,7 +207,8 @@ Phase 21 (session 453, A-59) needs the phases before it only for their code: P21
 done or recorded as undone; their patches touch different files). Its briefs are not tasks: steps 2, 3 and 4 need a planning session
 each (Q-76 is answered, A-62: step 2's read-only entry is proved equal to the present search). Step 2's planning session ran
 (session 457, PR-63: the equality is proved); Q-79 was answered B (A-65: the batched round), and its tasks wait for its
-planning sessions.
+planning sessions. Step 3's planning session (session 468, A-72) printed P21.11, which needs P21.10; the rest of step 3
+waits for Q-83 and Q-84.
 
 ---
 
@@ -28431,17 +28432,18 @@ PR-62's):
 |---|---|---|
 | 1 | 1 (start-up constants) and 2 (the line count eight bytes a step) | **done: P21.1, P21.2, P21.3** (sessions 454 to 456; both patches kept) |
 | 2 | 3 and 4: an entry into the matcher that allocates nothing, and the searcher's round without the monad's cells | **measured in session 457** (PR-63); Q-79 answered (A-65): B, the batched round; **planned in part in session 458** (A-66, "Step 2: the batched round" below): P21.4 printed, **done in session 459**; Q-80 answered (A-67): A, `mayQuit`; **planned in session 460** (A-68): P21.5, P21.6, P21.7 and P21.9 printed; P21.8 a brief after the gate; **done and kept: P21.4 to P21.7, P21.9** (sessions 459 to 464; P21.9's gate: 0.930 of before on the geometric mean of the 54 cases, 2.74 times rg, no eligible regression); **P21.8 planned in session 465** (A-69): P21.10 printed, the rest PR-64, not planned (Q-82 answered B, A-70); **P21.10 done and kept** (session 466: `one_every_line` 60.174 to 52.334 ms on the medians, −13.03%; no eligible regression) |
-| 3 | 5: the match iterator | a brief below |
+| 3 | 5: the match iterator | **planned in session 468** (A-72, "What session 468 found" under step 3's brief below): P21.11 printed (the iteration as a pure fold, the copy kept, proved equal; 0.856 of the instructions on `one_count_matches_dense`); the copy's removal and the direct searches are DECISIONS.md PR-65, with Q-83 and Q-84 (each an `Api` change) |
 | 4 | 6: the printing sinks | a brief below |
 | beside them | 8: a probe of a word-at-a-time scan for small needle sets; 9: system calls per file | briefs below |
 
-**The tasks a session may take from this phase are P21.1 to P21.7, P21.9 and P21.10**, in that order. A session that
-finds them `[x]` (P21.10 `[x]` or `[~]`) stops and reports that the next step needs its planning session (steps 3 and 4
-are briefs; what P21.8 left is DECISIONS.md PR-64, not planned: A-70). It
+**The tasks a session may take from this phase are P21.1 to P21.7, P21.9, P21.10 and P21.11**, in that order. A session that
+finds them `[x]` (P21.11 `[x]` or `[~]`) stops and reports that the next step needs its planning session (step 4 is a
+brief; what P21.8 left is DECISIONS.md PR-64, not planned: A-70; what step 3's planning left is PR-65, which waits for
+Q-83 and Q-84). It
 does not plan a step and does not build from a brief. Step 2's first planning session (session 457, A-64) wrote no
 task; after the user's answer B to Q-79 (A-65: the batched round) its second (session 458, A-66) printed P21.4 and the
 two `Api` changes; its third (session 460, A-68) printed P21.5, P21.6, P21.7 and P21.9; P21.8's (session 465, A-69) printed
-P21.10; no session builds from a task without a marker.
+P21.10; step 3's (session 468, A-72) printed P21.11; no session builds from a task without a marker.
 
 **What was checked in session 453, on a scratch worktree of `9c07e56`** (evidence, not a dependency:
 `/home/semar/.cache/leangrep-baselines/phase21-plan/`):
@@ -35704,6 +35706,427 @@ index 9b09f2b..55aa534 100644
          generalize lineStartFrom buf se.config.lineTerm.asByte 0 i = a at hloc hae hesz hastart hline heok hls
 ```
 
+### P21.11 `[ ]` The match iterator as a pure fold, proved equal to the iteration
+
+**Depends on:** P21.10 `[x]`. **Files:** `Leangrep/Printer/Util.lean`, `Leangrep/Printer/Summary.lean`,
+`Leangrep/Printer/Standard.lean`, `Leangrep/Printer/Json.lean`, `LeangrepProofs/Printer/Util.lean`,
+`LeangrepProofs/Printer/Summary.lean`.
+
+**Why.** The summary, standard and JSON sinks find a line's matches with `findIterAtInContext` run in `StateM`, with a
+callback that only counts the match or pushes it: each match goes through `Matcher.tryFindIterAt`'s `for` loop in that
+monad, which builds its closures and pairs on the heap a match. This task gives the three sinks a pure fold that runs
+the same searches on the same cut of the buffer, with the state as an argument. It keeps the cut, the copy of finding
+22, which needs an `Api` change (Q-83). Session 468 measured it at 0.856 of the instructions on
+`one_count_matches_dense` (finding 24).
+
+**What the patch does.**
+- `Leangrep/Printer/Util.lean`: `foldIterGo`, the loop of `Matcher.tryFindIterAt` as a recursion whose state is its
+  arguments (its fuel `size + 2`, the loop's range), and `foldIterAtInContext`, `findIterAtInContext`'s cut of the
+  buffer followed by `foldIterGo`, with `findIterAtInContext`'s guard (a match at or past the range's end ends the
+  iteration). A header line says why (rule 5). `findIterAtInContext` stays: it is Rust's function, and the tests and
+  the proofs use it.
+- `SummarySink.matched`, `StandardSink.recordMatches` and `JSONSink.recordMatches` call `foldIterAtInContext` with
+  the pure step their callback was. Nothing else changes; no type, no `Api`.
+- `LeangrepProofs/Printer/Util.lean`: `foldIterGo_eq` (`Matcher.findIterAt` run in `StateM σ`, its callback the
+  `modifyGet` of a step, is `foldIterGo`: the cache, the state and the result on every exit) and
+  `foldIterAtInContext_eq` (the same for `findIterAtInContext`), each with its axiom guard.
+- `LeangrepProofs/Printer/Summary.lean`: a private lemma, `foldIterAtInContext_snd`, which is `findIterAtInContext_snd`
+  through `foldIterAtInContext_eq`; P21.6's `SummarySink.matched_ok` rewrites with it at its two places. No statement
+  changes.
+
+**Measured in session 468** (the patch on `7e4c9cc` with the collaborator's rename in `RabinKarp.lean`; the base is
+`.lake/p21/P21.10/B`, `cbeb2850e8379b71`; the patch's binary `a4d87454c94b765b`): in instructions, the four cases of
+`.lake/p21/instr3.sh` (printed below) and the six of `.lake/p21/instr.sh`, three runs a reading:
+
+| case | A (before) | B (after) | B ÷ A |
+|---|---:|---:|---:|
+| `one_count_matches_dense` | 3,369,800,220 | 2,883,785,640 | 0.856 |
+| `one_only_matching_dense` | 6,059,749,988 | 5,740,160,199 | 0.947 |
+| `ml_dense_4m` | 1,537,505,869 | 1,441,905,390 | 0.938 |
+| `json_invert_2m` | 1,207,069,179 | 1,133,603,220 | 0.939 |
+| `one_every_line`, `one_count_dense`, `one_count_invert_dense`, `one_words_1k`, `ctl_words_100_w`, `one_only_matching_count` | | | 0.999, 1.005, 1.000, 1.000, 1.000, 1.000 |
+
+On all 57 cases in instructions the geometric mean is 0.991 and no case is above 1.005 (`one_count_dense`); every output
+is equal (the two `--json` cases differ in every pair of runs). One schedule of step 4's gate script on the same two
+binaries, run by the planning session (evidence, not this task's gate; batch start loads 1.95, 1.93, 1.93, 1.82):
+`one_count_matches_dense` 328.043 to 275.037 ms on the medians (−16.16%), named an eligible target gain; named too, not
+targets: `ml_dense_4m` −11.55%, `ml_dense_1m` −9.28%, `one_only_matching_dense` −8.54%, `one_dense_captures` −8.16%,
+`json_invert_2m` −8.03%; no eligible regression in either suite; after ÷ before 0.988 on the geometric mean of the 54
+cases, 2.69 times rg (2.59 on the first 47).
+
+**Steps.** From the repository root, in this order, one line at a time.
+
+1. The patch and the two binaries (A before it, B after):
+
+   ```
+   rm -rf .lake/p21/P21.11 .lake/p21/P21.11b && mkdir -p .lake/p21/P21.11 && lake build && cp .lake/build/bin/leangrep .lake/p21/P21.11/A
+   awk -v id="P21.11" '$0 == "```diff " id {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p21/P21.11.patch
+   git apply --check .lake/p21/P21.11.patch
+   git apply .lake/p21/P21.11.patch
+   lake build && cp .lake/build/bin/leangrep .lake/p21/P21.11/B
+   sha256sum .lake/p21/P21.11/A .lake/p21/P21.11/B
+   ```
+
+   The first line starts from an empty `.lake/p21/P21.11` (an earlier attempt's files would end step 4's wait at
+   once). A's hash should be P21.10's B (`cbeb2850e8379b71`) and B's `a4d87454c94b765b`; if either is another,
+   PROGRESS.md says why (`git status --short`: the collaborator's uncommitted `Leangrep/AhoCorasick/Packed/RabinKarp.lean`
+   is in both A and B, which is right).
+2. The instructions. If `.lake/p21/instr.sh` does not exist, extract it with the two lines P21.7's "Steps" gives (its
+   block is `P21-instr`). Then:
+
+   ```
+   awk '$0 == "```bash P21-instr3" {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p21/instr3.sh
+   chmod +x .lake/p21/instr3.sh
+   .lake/p21/instr3.sh .lake/p21/P21.11/A .lake/p21/P21.11/B > .lake/p21/P21.11/instr3.txt
+   awk 'NR <= 4 {a[$2] = $3} NR > 4 {printf "%-26s %.3f\n", $2, $3 / a[$2]}' .lake/p21/P21.11/instr3.txt
+   .lake/p21/instr.sh .lake/p21/P21.11/A .lake/p21/P21.11/B > .lake/p21/P21.11/instr.txt
+   awk 'NR <= 6 {a[$2] = $3} NR > 6 {printf "%-26s %.3f\n", $2, $3 / a[$2]}' .lake/p21/P21.11/instr.txt
+   ```
+
+   The fourth line prints B's instructions over A's for the four cases of step 3, the last line for the six of step 2.
+   If `.lake/p21/instr3.sh` says there is no bench corpus, run `scripts/bench.sh -n 1 ml_dense_4m json_invert_2m` once
+   and repeat the third and fourth lines. **If a ratio is outside the "done when" bounds, stop before timing**: undo
+   the patch (step 6) and record the readings. The script is the block `P21-instr3` after "Done when".
+3. The four commands of CLAUDE.md "Build and test", with the counts below.
+4. The gate (Phase 21 rule 4, "Time"; Phase 18 rules 3 and 4), as P21.10's step 4 with `P21.11` in place of `P21.10`
+   in every path: `.lake/p21/gate.sh .lake/p21/P21.11` in the background; wait for `.lake/p21/P21.11/DONE` or
+   `.lake/p21/P21.11/overcap.log` (wait on the file, not on the process) and run nothing else on the machine meanwhile.
+   **Over the cap** (`overcap.log`), the task stays `[ ]`, and the patch is undone so that the next attempt starts
+   again at step 1: `git apply -R .lake/p21/P21.11.patch`, then `lake build`; PROGRESS.md says "not timed: load" with
+   `overcap.log`'s line, and the commit is PROGRESS.md alone. Otherwise read the schedule as P21.9's step 5 says:
+   every `*.exit` is `0`, every `*.err` is empty, both `pooled.hist.txt` and `pooled.ctl.txt` have the line `Checks
+   passed`; then
+   - **no eligible regression:** both files say `ELIGIBLE REGRESSIONS: none.`;
+   - **a gain on the target:** the line `ELIGIBLE TARGET GAINS` of `.lake/p21/P21.11/pooled.hist.txt` names
+     `one_count_matches_dense`. No other case is a target: `ml_dense_4m`, `ml_dense_1m`, `one_only_matching_dense`,
+     `one_dense_captures` and `json_invert_2m` were named gains in the planning schedule too, but at 8 to 12% they are
+     near the bar (and 0.94 to 0.98 in instructions); their gains are recorded, not required.
+
+   `one_count_matches_dense` named as a regression, or not named as a gain, fails the gate at once (step 6). If the
+   only regressions named are other cases, Phase 18's "One confirmation schedule" applies: exactly one more schedule
+   of the same two binaries, then the two pooled:
+
+   ```
+   mkdir -p .lake/p21/P21.11b && cp .lake/p21/P21.11/A .lake/p21/P21.11/B .lake/p21/P21.11b/
+   .lake/p21/gate.sh .lake/p21/P21.11b
+   python3 -I scripts/mean-table.py .lake/p21/P21.11/1.A.hist.txt,.lake/p21/P21.11/4.A.hist.txt,.lake/p21/P21.11b/1.A.hist.txt,.lake/p21/P21.11b/4.A.hist.txt .lake/p21/P21.11/2.B.hist.txt,.lake/p21/P21.11/3.B.hist.txt,.lake/p21/P21.11b/2.B.hist.txt,.lake/p21/P21.11b/3.B.hist.txt before after > .lake/p21/P21.11b/pooled2.hist.txt
+   python3 -I scripts/mean-table.py .lake/p21/P21.11/1.A.ctl.txt,.lake/p21/P21.11/4.A.ctl.txt,.lake/p21/P21.11b/1.A.ctl.txt,.lake/p21/P21.11b/4.A.ctl.txt .lake/p21/P21.11/2.B.ctl.txt,.lake/p21/P21.11/3.B.ctl.txt,.lake/p21/P21.11b/2.B.ctl.txt,.lake/p21/P21.11b/3.B.ctl.txt before after > .lake/p21/P21.11b/pooled2.ctl.txt
+   ```
+
+   (the second line in the background, waited for as above, and over the cap as above; the last two after its `DONE`).
+   A case is then a regression only if `ELIGIBLE REGRESSIONS` names it in `.lake/p21/P21.11b/pooled.<suite>.txt` **and**
+   in `.lake/p21/P21.11b/pooled2.<suite>.txt`; the gain must be named in the first schedule and in
+   `.lake/p21/P21.11b/pooled2.hist.txt`. No further schedule is run. "No discretionary discards" applies: a schedule is
+   repeated whole only for a mechanical reason (an exit status that is not 0, a row that is not `ok`, `GATE INVALID`, an
+   interrupted run), never for its look.
+5. **Kept** (both readings hold): this task `[x]`. PROGRESS.md: the two hashes, step 2's ten ratios, both pooled tables
+   (`mean-table.py`'s whole output), the geometric means against rg, the batch start loads
+   (`.lake/p21/P21.11/*.start.load`), and one bullet under "Performance notes" in two sentences. In PLAN.md: this task
+   `[x]`, and row 3 of "The steps" table says P21.11 is done and kept, with `one_count_matches_dense`'s change. One
+   commit (rule 7): the six files of the patch, PLAN.md and PROGRESS.md, added by name.
+6. **Not kept** (a ratio of step 2 out of bounds, a count of step 3 that moved, a confirmed eligible regression, or no
+   gain on the target): `git apply -R .lake/p21/P21.11.patch`, then `lake build` and the four commands with the counts
+   below (they are the same before and after). Mark this task `[~]`; write the readings and the case in PROGRESS.md and
+   a proposal in DECISIONS.md part 3. One commit: PLAN.md, PROGRESS.md and DECISIONS.md, added by name.
+
+**Counts (rule 3).** The patch moves none: `lake build` 358 jobs; `lake test` 80 summary lines, 733,096 passed, 0 failed,
+25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`.
+
+**Gate: time**, step 4: no eligible regression, and `one_count_matches_dense` an eligible gain (Phase 18 rules 3 and 4;
+the gain is required).
+
+**Done when:** the patch is applied as printed; `cat Leangrep/Printer/Summary.lean Leangrep/Printer/Standard.lean
+Leangrep/Printer/Json.lean | /usr/bin/grep -c 'foldIterAtInContext searcher'` prints 3 and
+`/usr/bin/grep -c '^theorem fold' LeangrepProofs/Printer/Util.lean` prints 2; step 2 prints under 0.88 for
+`one_count_matches_dense`, under 0.97 for `one_only_matching_dense`, `ml_dense_4m` and `json_invert_2m`, and not above
+1.01 for the six cases of `.lake/p21/instr.sh`; the four commands pass with the counts above; the gate's two readings
+hold and PROGRESS.md has what step 5 lists, or the task is `[~]` with what step 6 lists.
+
+The script of step 2:
+
+```bash P21-instr3
+#!/usr/bin/env bash
+# .lake/p21/instr3.sh BIN... : for each binary, the user-space instructions (perf stat, three runs,
+# the mean) of the four searches of step 3 (PLAN.md Phase 21, P21.11), run from the repository root.
+# One line a reading:
+#   SHA16  CASE  COUNT instructions:u
+# The corpus is scripts/bench.sh's (.lake/bench); perf's own output goes to a file.
+set -u
+bench=$(pwd)/.lake/bench
+[ -f "$bench/one.txt" ] && [ -f "$bench/gen/ml4.txt" ] && [ -f "$bench/gen/slice2.txt" ] || { echo "no bench corpus: run scripts/bench.sh -n 1 ml_dense_4m json_invert_2m once" >&2; exit 2; }
+p=$(mktemp); trap 'rm -f "$p"' EXIT
+one() { # bin case dir args...
+  local bin=$1 name=$2 dir=$3; shift 3
+  (cd "$dir" && perf stat -x, -r 3 -e instructions:u -o "$p" \
+    env -i HOME="$bench/home" PATH=/usr/bin:/bin "$bin" -j1 --no-mmap "$@" >/dev/null 2>&1 </dev/null)
+  awk -F, -v b="$(sha256sum "$bin" | cut -c1-16)" -v n="$name" \
+    '/instructions/ {printf "%s  %-26s %14d instructions:u\n", b, n, $1}' "$p"
+}
+for bin in "$@"; do
+  bin=$(realpath "$bin")
+  one "$bin" one_count_matches_dense "$bench" --count-matches e one.txt
+  one "$bin" one_only_matching_dense "$bench" -c -o '[A-Z]\w+' one.txt
+  one "$bin" ml_dense_4m "$bench/gen" -U -c 'x\n' ml4.txt
+  one "$bin" json_invert_2m "$bench/gen" --json -v zzzzqqqq slice2.txt
+done
+```
+
+The patch:
+
+```diff P21.11
+diff --git a/Leangrep/Printer/Json.lean b/Leangrep/Printer/Json.lean
+index bf8153c..c855c45 100644
+--- a/Leangrep/Printer/Json.lean
++++ b/Leangrep/Printer/Json.lean
+@@ -115,10 +115,8 @@ def putCache (self : JSONSink M Cache) (cache : Cache) : JSONSink M Cache :=
+ def recordMatches (self : JSONSink M Cache) (searcher : Searcher) (bytes : ByteArray)
+     (range : Match) : Except SinkError (JSONSink M Cache) := do
+   let (cache, self) := self.takeCache
+-  let ((cache, r), ms) := (findIterAtInContext (m := StateM (Array Match)) searcher self.matcher
+-    cache bytes range fun m => do
+-      modify (·.push (Match.new (m.start - range.start) (m.end - range.start)))
+-      pure true).run #[] |>.run
++  let ((cache, r), ms) := foldIterAtInContext searcher self.matcher cache bytes range #[] fun ms m =>
++    (ms.push (Match.new (m.start - range.start) (m.end - range.start)), true)
+   r
+   let self := self.putCache cache
+   -- Don't report empty matches appearing at the end of the bytes. As in Rust, the match's
+diff --git a/Leangrep/Printer/Standard.lean b/Leangrep/Printer/Standard.lean
+index 5c3ddd9..76a9c2f 100644
+--- a/Leangrep/Printer/Standard.lean
++++ b/Leangrep/Printer/Standard.lean
+@@ -598,10 +598,8 @@ def recordMatches (self : StandardSink M Cache) (searcher : Searcher) (bytes : B
+     { self with standard := { self.standard with «matches» := ms } }
+   if !self.needsMatchGranularity then return setMatches self #[]
+   let (cache, self) := self.takeCache
+-  let ((cache, r), ms) := (findIterAtInContext (m := StateM (Array Match)) searcher self.matcher
+-    cache bytes range fun m => do
+-      modify (·.push (Match.new (m.start - range.start) (m.end - range.start)))
+-      pure true).run #[] |>.run
++  let ((cache, r), ms) := foldIterAtInContext searcher self.matcher cache bytes range #[] fun ms m =>
++    (ms.push (Match.new (m.start - range.start) (m.end - range.start)), true)
+   r
+   let self := self.putCache cache
+   -- Don't report empty matches appearing at the end of the bytes.
+diff --git a/Leangrep/Printer/Summary.lean b/Leangrep/Printer/Summary.lean
+index 2453d80..849ae16 100644
+--- a/Leangrep/Printer/Summary.lean
++++ b/Leangrep/Printer/Summary.lean
+@@ -146,8 +146,8 @@ def matched (self : SummarySink M Cache) (searcher : Searcher) (mat : SinkMatch)
+   let isMultiLine := self.multiLine searcher
+   let (sinkMatchCount, self) ← if self.stats.isNone && !isMultiLine then pure (1, self) else do
+     let (cache, self) := self.takeCache
+-    let ((cache, r), count) := (findIterAtInContext (m := StateM Nat) searcher self.matcher cache
+-      mat.buffer mat.bytesRangeInBuffer fun _ => do modify (· + 1); pure true).run 0 |>.run
++    let ((cache, r), count) := foldIterAtInContext searcher self.matcher cache
++      mat.buffer mat.bytesRangeInBuffer 0 fun n _ => (n + 1, true)
+     r
+     -- `find_iter_at_in_context` may find none, though there is at least one.
+     pure (max count 1, self.putCache cache)
+diff --git a/Leangrep/Printer/Util.lean b/Leangrep/Printer/Util.lean
+index efa398a..51b47e9 100644
+--- a/Leangrep/Printer/Util.lean
++++ b/Leangrep/Printer/Util.lean
+@@ -30,6 +30,10 @@ Deliberate differences from Rust:
+   byte of the range in the buffer; Rust's `lineterm.is_suffix(&buf[*line])` reads it through a
+   slice, and the port's first form copied the range to do so. `LeangrepProofs/Printer/Util.lean`
+   proves the two tests equal (`isSuffixRange_eq`).
++- `foldIterAtInContext` and its loop `foldIterGo` (PLAN.md Phase 21, step 3, P21.11; not Rust's): the
++  printing and summary sinks call `findIterAtInContext` with a callback that only updates a state, so they
++  call this pure fold instead, which builds none of `StateM`'s closures a match.
++  `LeangrepProofs/Printer/Util.lean` proves it equal to `findIterAtInContext` run in `StateM`.
+ -/
+ namespace Leangrep.Printer
+ 
+@@ -169,6 +173,48 @@ def findIterAtInContext {M Caps Err Cache : Type} [Matcher M Caps Err Cache] [To
+     if m.start >= range.end then pure false else matched m
+   return (cache, r.mapError toString)
+ 
++/-- The loop of `foldIterAtInContext` (PLAN.md Phase 21, step 3): `Matcher.tryFindIterAt`'s, written as a
++recursion whose state is its arguments, with the callback a pure `step` that answers the new state and
++whether to go on. `fuel` bounds the rounds, as `tryFindIterAt`'s range does (`size + 2`). The state
++comes back on every exit, as `StateM`'s does. -/
++@[specialize] def foldIterGo {M Caps Err Cache σ : Type} [Matcher M Caps Err Cache] (matcher : M)
++    (hay : ByteArray) (step : σ → Match → σ × Bool) :
++    Nat → Nat → Option Nat → Cache → σ → (Cache × Except Err Unit) × σ
++  | 0, _, _, cache, s => ((cache, .ok ()), s)
++  | fuel + 1, lastEnd, lastMatch, cache, s =>
++    if lastEnd > hay.size then ((cache, .ok ()), s) else
++    match Matcher.findAt matcher hay lastEnd cache with
++    | (cache, .error e) => ((cache, .error e), s)
++    | (cache, .ok none) => ((cache, .ok ()), s)
++    | (cache, .ok (some m)) =>
++      if m.start == m.end then
++        if lastMatch == some m.end then foldIterGo matcher hay step fuel (m.end + 1) lastMatch cache s
++        else match step s m with
++          | (s, true) => foldIterGo matcher hay step fuel (m.end + 1) (some m.end) cache s
++          | (s, false) => ((cache, .ok ()), s)
++      else match step s m with
++        | (s, true) => foldIterGo matcher hay step fuel m.end (some m.end) cache s
++        | (s, false) => ((cache, .ok ()), s)
++
++/-- `findIterAtInContext` run in `StateM σ`, for a callback that is a pure `step` (PLAN.md Phase 21,
++step 3; not Rust's): the same cut of `bytes`, the same searches, without the monad's closures.
++`LeangrepProofs/Printer/Util.lean` proves it equal to `findIterAtInContext` in `StateM σ`
++(`foldIterAtInContext_eq`). -/
++@[inline] def foldIterAtInContext {M Caps Err Cache σ : Type} [Matcher M Caps Err Cache] [ToString Err]
++    (searcher : Searcher) (matcher : M) (cache : Cache) (bytes : ByteArray) (range : Match) (s : σ)
++    (step : σ → Match → σ × Bool) : (Cache × Except String Unit) × σ :=
++  let bytes :=
++    if searcher.multiLineWithMatcher matcher then
++      if bytes.size - range.end >= MAX_LOOK_AHEAD then bytes.extract 0 (range.end + MAX_LOOK_AHEAD)
++      else bytes
++    else
++      let (_, m) := trimLineTerminator searcher bytes (Match.new 0 range.end)
++      bytes.extract 0 m.end
++  let ((cache, r), s) := foldIterGo matcher bytes
++    (fun s m => if m.start >= range.end then (s, false) else step s m) (bytes.size + 2) range.start none
++    cache s
++  ((cache, r.mapError toString), s)
++
+ /-- Like `Matcher.replaceWithCapturesAt`, but with an end bound: matches starting at or after
+ `range.end` are not replaced, and `lineTerminator` is appended at the end. `append` writes
+ one replacement and says whether to go on. -/
+diff --git a/LeangrepProofs/Printer/Summary.lean b/LeangrepProofs/Printer/Summary.lean
+index ceff17d..99c4bf3 100644
+--- a/LeangrepProofs/Printer/Summary.lean
++++ b/LeangrepProofs/Printer/Summary.lean
+@@ -2,6 +2,7 @@ import Leangrep.Printer.Summary
+ import LeangrepProofs.Searcher.Sink
+ import LeangrepProofs.Searcher.Lines
+ import LeangrepProofs.Memchr
++import LeangrepProofs.Printer.Util
+ 
+ /-!
+ # Proofs about `Leangrep/Printer/Summary.lean` (PLAN.md Phase 21, step 2, P21.6)
+@@ -62,6 +63,15 @@ private theorem findIterAtInContext_snd {M Caps MErr Cache : Type} [Matcher M Ca
+   rw [except_eq_ok hne a.snd]
+   rfl
+ 
++/-- `foldIterAtInContext` of a matcher that cannot fail reports no error (PLAN.md Phase 21, step 3):
++`findIterAtInContext_snd` through `foldIterAtInContext_eq`. -/
++private theorem foldIterAtInContext_snd {M Caps MErr Cache : Type} [Matcher M Caps MErr Cache]
++    [ToString MErr] (hne : MErr → False) (se : Searcher) (matcher : M) (cache : Cache)
++    (bytes : ByteArray) (range : Matcher.Match) (n : Nat) (step : Nat → Matcher.Match → Nat × Bool) :
++    (foldIterAtInContext se matcher cache bytes range n step).1.2 = .ok () := by
++  rw [foldIterAtInContext_eq]
++  exact findIterAtInContext_snd hne se matcher cache bytes range _ n
++
+ section
+ variable {M Caps MErr Cache : Type} [Matcher M Caps MErr Cache] [ToString MErr]
+ 
+@@ -96,7 +106,7 @@ private theorem SummarySink.matched_ok (hne : MErr → False) (s : SummarySink M
+     | true =>
+       unfold SummarySink.matched
+       simp only [hm]
+-      rw [findIterAtInContext_snd hne]
++      rw [foldIterAtInContext_snd hne]
+       refine Exists.intro ?w ⟨?h, ?_, ?_⟩
+       case h =>
+         refine Eq.trans (b := Except.ok (!summary.config.kind.quitEarly, _)) rfl ?_
+@@ -107,7 +117,7 @@ private theorem SummarySink.matched_ok (hne : MErr → False) (s : SummarySink M
+   | some st =>
+     unfold SummarySink.matched
+     simp only [Option.isNone_some, Bool.false_and]
+-    rw [findIterAtInContext_snd hne]
++    rw [foldIterAtInContext_snd hne]
+     exact ⟨_, rfl, rfl, rfl⟩
+ 
+ /-- A list count over `range (m + 1)` peels its first index. -/
+diff --git a/LeangrepProofs/Printer/Util.lean b/LeangrepProofs/Printer/Util.lean
+index 03ed809..7e9678c 100644
+--- a/LeangrepProofs/Printer/Util.lean
++++ b/LeangrepProofs/Printer/Util.lean
+@@ -56,4 +56,87 @@ theorem trimLineTerminator_eq (searcher : Searcher) (buf : ByteArray) (line : Ma
+ #guard_msgs in
+ #print axioms trimLineTerminator_eq
+ 
++/-! ### `foldIterAtInContext` (PLAN.md Phase 21, step 3) -/
++
++section
++variable {M Caps Err Cache σ : Type} [Matcher M Caps Err Cache]
++
++/-- `foldIterGo` is `Matcher.findIterAt` run in `StateM σ`, its callback the `modifyGet` of `step`: the
++same searches in the same order, the same cache, state and result on every exit. -/
++theorem foldIterGo_eq (matcher : M) (hay : ByteArray) (pos : Nat) (cache : Cache)
++    (step : σ → Match → σ × Bool) (s : σ) :
++    (Matcher.findIterAt (m := StateM σ) matcher hay pos cache
++        (fun mat => modifyGet fun s => ((step s mat).2, (step s mat).1))).run s =
++      foldIterGo matcher hay step (hay.size + 2) pos none cache s := by
++  unfold Matcher.findIterAt Matcher.tryFindIterAt
++  simp only [Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size, Nat.sub_zero,
++    Nat.add_sub_cancel, Nat.div_one]
++  generalize hay.size + 2 = n
++  generalize (none : Option Nat) = lm
++  generalize hk : (0 : Nat) = k
++  clear hk
++  induction n generalizing k pos lm cache s with
++  | zero => simp [List.range', foldIterGo, StateT.run, bind, StateT.bind, pure, StateT.pure]; rfl
++  | succ n ih =>
++    simp only [List.range'_succ, List.forIn_cons]
++    unfold foldIterGo
++    by_cases hle : pos > hay.size
++    · simp [hle, StateT.run, bind, StateT.bind, pure, StateT.pure]; rfl
++    · simp only [hle, ite_false]
++      rcases hf : Matcher.findAt matcher hay pos cache with ⟨c', r⟩
++      rcases r with e | _ | m
++      · simp [StateT.run, bind, StateT.bind, pure, StateT.pure]; rfl
++      · simp [StateT.run, bind, StateT.bind, pure, StateT.pure]; rfl
++      · simp only [hf] at *
++        simp only [StateT.run, bind, StateT.bind, pure, StateT.pure, Functor.map, StateT.map, modifyGet,
++          MonadStateOf.modifyGet, beq_iff_eq] at ih ⊢
++        by_cases he : m.start = m.end
++        · by_cases hl : lm = some m.end
++          · simp only [he, hl, ite_true]
++            exact ih _ _ _ _ _
++          · simp only [he, hl, ite_true, ite_false]
++            rcases hs : step s m with ⟨s', b⟩
++            cases b
++            · simp [hs, StateT.map, StateT.bind, StateT.modifyGet, StateT.pure]; try rfl
++            · simp [hs, StateT.map, StateT.bind, StateT.modifyGet, StateT.pure]; exact ih _ _ _ _ _
++        · simp only [he, ite_false]
++          rcases hs : step s m with ⟨s', b⟩
++          cases b
++          · simp [hs, StateT.map, StateT.bind, StateT.modifyGet, StateT.pure]; try rfl
++          · simp [hs, StateT.map, StateT.bind, StateT.modifyGet, StateT.pure]; exact ih _ _ _ _ _
++
++/-- info: 'Leangrep.Printer.foldIterGo_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms foldIterGo_eq
++
++/-- `foldIterAtInContext` is `findIterAtInContext` run in `StateM σ`, its callback the `modifyGet` of
++`step`. -/
++theorem foldIterAtInContext_eq [ToString Err] (searcher : Searcher) (matcher : M) (cache : Cache)
++    (bytes : ByteArray) (range : Match) (s : σ) (step : σ → Match → σ × Bool) :
++    foldIterAtInContext searcher matcher cache bytes range s step =
++      (findIterAtInContext (m := StateM σ) searcher matcher cache bytes range
++        (fun mat => modifyGet fun s => ((step s mat).2, (step s mat).1))).run s := by
++  unfold foldIterAtInContext findIterAtInContext
++  generalize (if searcher.multiLineWithMatcher matcher then
++      if bytes.size - range.end >= MAX_LOOK_AHEAD then bytes.extract 0 (range.end + MAX_LOOK_AHEAD)
++      else bytes
++    else bytes.extract 0 (trimLineTerminator searcher bytes (Match.new 0 range.end)).2.end) = hay
++  have hcb : (fun m : Match => if m.start ≥ range.end then (pure false : StateM σ Bool)
++      else modifyGet fun s => ((step s m).2, (step s m).1)) =
++      (fun mat => modifyGet fun s =>
++        (((fun s m => if m.start ≥ range.end then (s, false) else step s m) s mat).2,
++         ((fun s m => if m.start ≥ range.end then (s, false) else step s m) s mat).1)) := by
++    funext m
++    by_cases h : m.start ≥ range.end <;> simp [h] <;> rfl
++  rw [hcb]
++  simp only [bind, StateT.bind, StateT.run, pure, StateT.pure] at *
++  rw [← foldIterGo_eq]
++  rfl
++
++/-- info: 'Leangrep.Printer.foldIterAtInContext_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms foldIterAtInContext_eq
++
++end
++
+ end Leangrep.Printer
+```
+
 ### The later steps: briefs, not tasks
 
 Nothing below has a status marker, so the next-task rule never picks it. Each is built only after a planning session
@@ -35781,7 +36204,7 @@ session does first. The numbers are PR-62's (survey quality) unless a line says 
   and JSON sinks do with the default; (6) a prototype of the whole, timed against PR-63's p4 and its ceilings. "Try": a
   probe that fails goes back to the user as a proposal.
 
-#### Step 3: the match iterator (PR-62 item 5)
+#### Step 3: the match iterator (PR-62 item 5; planned in session 468, A-72: P21.11 printed, the rest PR-65)
 
 - **The cost.** 24 allocations a match on the prefilter path (`--count-matches e`: 470 ns a match, rg 31), more on the
   lazy DFA (`-c -o '[A-Z]\w+'`: 1.9 µs, rg 177 ns; `fwdAfter` makes a `some (HalfMatch ..)` for every byte read in a
@@ -35795,6 +36218,50 @@ session does first. The numbers are PR-62's (survey quality) unless a line says 
   iterator as a recursion (the engines untouched) timed on `one_count_matches_dense`. The whole match is needed here,
   so step 2's half search does not serve it. `Util.Iter.collect` is still `partial` (Phase 19): a proof about an
   iteration needs it total or avoided.
+- **What session 468 found** (A-72; the planning of this brief; DECISIONS.md PR-65 has the tables, PROGRESS.md
+  "Session 468" the rest; evidence `/home/semar/.cache/leangrep-baselines/phase21-step3-plan/`, not a dependency).
+  The brief's first item, the allocation sample at depth 6, was started on both cases and stopped unfinished: under
+  the session's load gdb took over 14 minutes without ending. What it was to find came out of a byte count instead:
+
+  22. **The iterator copies the buffer for every matched line.** `findIterAtInContext` (and `Replacer.replaceAll`)
+      cut the buffer at the line's end with `bytes.extract 0 m.end`, which copies it from its start; Rust takes a
+      slice. On `one_count_matches_dense`: 6.34 GB copied in 192,056 calls (33 KB a call, 400 times the file), and
+      `memcpy` 27 to 30% of the samples; 17% on `one_only_matching_dense` and on `one_dense_captures`. An allocation
+      count could not show it: it counts objects, not bytes.
+  23. **A match's cost**, the line search subtracted: 4,019 instructions for a match of `e` (the `Pre` strategy; rg
+      319), 15,748 for a match of `[A-Z]\w+` (the lazy DFA forward, then reverse; rg 1,298).
+  24. **Four prototypes**, in instructions over the base (`cbeb2850e8379b71`), every output equal (PR-65 has all 57 cases):
+
+      | prototype | `one_count_matches_dense` | `one_only_matching_dense` | `ml_dense_4m` | `json_invert_2m` | `Api` |
+      |---|---:|---:|---:|---:|---|
+      | F: the iteration as a pure fold, the copy kept | 0.856 | 0.947 | 0.938 | 0.939 | no |
+      | R: F, and a `Matcher` method that `RegexMatcher` overrides (the prefilter or `searchWith` called directly) | 0.640 | 0.931 | 0.805 | | yes |
+      | W: no copy for a regex with no look-around (the line's end as the span's end) | 0.818 | 0.898 | 1.007 | 0.842 | yes |
+      | R and W | **0.436** | **0.823** | 0.804 | 0.842 | yes |
+
+      In time (quick, not a gate): R and W take `one_count_matches_dense` from 327 to 122 ms (rg 29) and
+      `one_only_matching_dense` from 542 to 405 (rg 65); F from 319 to 285 and 554 to 502. Over the 57 cases F, R and
+      R-and-W raise none above 1.006; W alone raises `one_dense_captures` by 5%, an artefact of its text (it copies
+      once a match there). `one_dense_captures` falls 2 to 3% at most (the PikeVM's captures, NP-1).
+  25. **What each costs in proof.** F: two equalities, written and compiled (`foldIterGo_eq`, `foldIterAtInContext_eq`;
+      P21.6's statements unchanged): it is P21.11 below. R: a `Matcher` method with a default (F on the copy) and
+      `RegexMatcher`'s override proved equal to it, the cache included; on the copy that is unfolding. W for the `Pre`
+      strategy: exact (the prefilter does not touch the cache), through a locality lemma for `Choice.find` (from
+      P13.26's `find_exact`, or by congruence). **W for the lazy DFA is not exact**: at the span's end it reads the byte
+      after, where the copy reads the end of input, and caches another transition; the matches are the same, the cache
+      is not (Q-84). `Util.Iter.collect` (still `partial`) is not on this path: the sinks iterate with
+      `Matcher.tryFindIterAt`'s loop, which is total.
+  26. **What is left after R and W.** On the lazy DFA's path a match still costs 12,413 instructions (rg 1,298); half
+      the samples of the flat profile are allocation and freeing. The allocation sample (gdb, depth 6, every 997th
+      object, on RW and the first 1.5 MB of `one.txt`: 23,851 matches, 2.35 M objects) puts 53% of the objects, about
+      52 a match, in the lazy DFA's search: `fwdAfter` 11.6% (about 11 a match, two for each of a match's 6.1 bytes:
+      PR-22 item 2's `some (HalfMatch ..)`), `trySearch` 7.2%, `findFwdImp` 6.2%, `revAfter` 4.9%, `fwdLoop` 4.7%,
+      `findRevImp` 3.5%; the matcher's wrapper (`metaMatches`) 3.2%. The cache's filling (determinization) is 20% on
+      this prefix, the line search and the sink 10%. That is the engine's cost a match, not the iterator's: a step of
+      its own. On the `Pre` path the summary sink copies
+      each matched line to count its lines (`SinkMatch.lines`) and `trimLineTerminator` allocates a byte array a line.
+
+  **Printed: P21.11** (F). R and W are PR-65, with Q-83 and Q-84: each needs an `Api` change, which the user decides.
 
 #### Step 4: the printing sinks (PR-62 item 6; PR-21 items 3 and 4, accepted, A-42)
 

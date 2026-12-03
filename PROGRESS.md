@@ -23669,3 +23669,69 @@ are in this commit.
   get the intended theorem and three the wrong one by name order (A-71 lists them).
 - **Stubs:** none added. **Next.** Unchanged from session 466; A-71 leaves to the user whether the `HirBytes` facts join
   the unions and whether probe-lean's marker should name its definitions. Open questions: Q-19, Q-42, Q-43, Q-81.
+
+## Session 468: 2026-12-03: Phase 21 step 3 planned (A-72): the iterator's copy found, four prototypes, P21.11 printed, the rest PR-65
+
+Started from `7e4c9cc` (`main`; session 466's last commit). A planning session the user asked for (A-72): "check the current
+benchmarks we have and Step 3 of the PLAN.md", aiming as far as it goes toward rg. Another session (467, A-71) worked in the
+same checkout at the same time on `LeangrepProofs` and its own hunks of the three documents; the numbers were agreed with
+it, and each session committed only its own hunks. The prototypes ran in a scratch worktree of `7e4c9cc` with the
+collaborator's uncommitted rename in `Leangrep/AhoCorasick/Packed/RabinKarp.lean` applied (so its base binary is
+`.lake/p21/P21.10/B`, `cbeb2850e8379b71`). **No file under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `scripts/` or `c/`
+changed on `main`.** Edited: DECISIONS.md (A-72; PR-65; Q-83, Q-84), PLAN.md (under step 3's brief: findings 22 to 26;
+P21.11 with its script and patch; the table of phases, step 3's row, the paragraph of the tasks a session may take, and the
+order note) and this file. Evidence (not a dependency): `/home/semar/.cache/leangrep-baselines/phase21-step3-plan/`.
+
+- **The benchmarks.** The current table is session 466's (P21.10's gate): 2.71 times rg on the geometric mean of the 54
+  cases, 2.60 on the first 47; no case at rg. The untracked `BENCHMARK.md` (2.74, binary `2986edfb`) is one step behind;
+  `bench.txt` and `bench-ctl.txt` are from 2026-11-25. Nothing was re-timed for the table.
+- **The brief's first item** (the allocation sample at depth 6 on `--count-matches e` and `-c -o '[A-Z]\w+'`) was started
+  on the base and on RW and stopped after 14 minutes without ending (gdb, a breakpoint every 9,973rd allocation, load 9 to
+  12). Run again later on RW alone on the first 1.5 MB of `one.txt` (`alloc/om-RW-prefix.d6.txt`, every 997th object, 2.35 M
+  objects for 23,851 matches): 53% in the lazy DFA's search, about 52 objects a match (finding 26). A byte count found what it was meant to: gdb on `lean_byte_array_copy_slice` and `lean_copy_sarray` on
+  `--count-matches e`: 6.34 GB copied in 192,056 calls (33 KB a call), 99.6% of the bytes the run copies, all from
+  `findIterAtInContext`'s `bytes.extract 0 m.end` (finding 22). Flat `perf record`: `memcpy` 27 to 30% of the samples
+  there, 17% on `-c -o '[A-Z]\w+'` and on `one_dense_captures`.
+- **A match's cost** (finding 23; `perf stat -e instructions:u`, three runs): `-c e` against `--count-matches e` and `-c
+  '[A-Z]\w+'` against `-c -o '[A-Z]\w+'`: 4,019 and 15,748 instructions a match (rg 319 and 1,298); task clock 31 and 320
+  ms, 63 and 536 (rg 10 and 28, 31 and 62).
+- **The prototypes** (finding 24; PR-65 item 3 has the table): F (the pure fold, the copy kept) 0.856, 0.947 and 0.938 of
+  the instructions on `one_count_matches_dense`, `one_only_matching_dense` and `ml_dense_4m`; W (no copy for a regex with no
+  look-around) 0.818, 0.898, 1.007; R (a `Matcher` method, the searches called directly) 0.640, 0.931, 0.805; RW 0.436,
+  0.823, 0.804. All 57 cases (`pstat3.sh`): F's geometric mean 0.991, no case above 1.005; R 0.976 and RW 0.966, no case
+  above 1.006. Every output equal but the two `--json` cases.
+- **What each costs in proof** (finding 25): F proved (below); R an `Api` change with an equality by unfolding; W exact for
+  the `Pre` strategy through a locality lemma for `Choice.find`; W for the lazy DFA not exact for the cache (it reads the
+  byte after the span's end). Q-83 and Q-84.
+- **P21.11 printed** (F). Built on the scratch tree with its proofs: `foldIterGo_eq` (by induction on the fuel after the
+  range's `forIn` is rewritten to a list's) and `foldIterAtInContext_eq`, both `[propext, Classical.choice, Quot.sound]`;
+  P21.6's `SummarySink.matched_ok` rewrites with a private `foldIterAtInContext_snd` and keeps its statement. Run first
+  before the proof, natively (`probe/Fold.lean`): 760 comparisons of the fold against `findIterAt` in `StateM`, the cache,
+  state and result, 0 differences. The four commands there: `lake build` 358 jobs; `lake test` 80 summary lines, 733,096 passed, 0 failed, 25,968 skipped;
+  `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok` (`main`'s counts: the patch moves
+  none). The header line, added after them, changes no code: rebuilt, the binary has the same bytes, and `lake build` (358
+  jobs) and `lint` pass again. The binary is `a4d87454c94b765b`. The patch and the script extracted from the edited
+  PLAN.md with the task's own `awk` lines are byte-identical to the tested diff and script; `git apply --check` passes on
+  `main` (whose working tree held the other session's uncommitted `LeangrepProofs` changes, none under `Printer`); applied
+  to a `git archive` copy of HEAD the patch gives the six tested files. Step 2's lines, run on the two binaries before
+  printing: 0.856, 0.947, 0.938, 0.939, and 0.999, 1.005, 1.000, 1.000, 1.000, 1.000, inside the "done when" bounds.
+- **The planning schedule** (P21.11's step 4 as printed, on the two binaries; evidence, not the task's gate), read by a rule
+  fixed before it finished (written 10:27, its first batch waiting on the load): a named gain on `one_count_matches_dense`
+  with no eligible regression is recorded; a schedule that completes without naming it takes P21.11 out (F goes to PR-65
+  as a question); over the cap, P21.11 stays printed, "not timed in planning: load", since its own gate requires the gain
+  and undoes the patch without it; no run repeated for its look. `progress.log`: batch 1 A 10:21:27 (it waited on the load
+  until 10:49:42), 2 B 10:56:40, 3 B 10:59:22, 4 A 11:08:50; start loads 1.95, 1.93, 1.93, 1.82 (the user's video call ran
+  from about 10:50, near 40% of a core, and the other session's runs had ended); all eight `*.exit` 0, all `*.err` empty;
+  both pooled files `Checks passed`, every row `ok`. `pooled.hist.txt`: `ELIGIBLE REGRESSIONS: none.`, `ELIGIBLE TARGET
+  GAINS` names `one_count_matches_dense` (328.043 to 275.037 ms on the medians, −16.16%) and five more (`ml_dense_4m`
+  −11.55%, `ml_dense_1m` −9.28%, `one_only_matching_dense` −8.54%, `one_dense_captures` −8.16%, `json_invert_2m`
+  −8.03%; `json_invert_8m` −7.34%, within); geometric means after ÷ before 0.988 (54 cases), 0.992 (first 47), after ÷ rg
+  2.69 (54), 2.59 (47); no case more than 8% slower on the mean. `pooled.ctl.txt`: no eligible regression, no target
+  (after ÷ before 1.007). P21.11's confirmation lines (`mean-table.py` on four files a binary) were run as printed on
+  copies of these files in `.lake/p21/P21.11` and `P21.11b`, removed afterwards: `Checks passed`, 36 samples a binary.
+- **Not done.** R and W (an `Api` change: Q-83, Q-84); the engine's cost a match on the lazy DFA (PR-65 item 5; counted on a
+  prefix only); the depth-6 sample of the base and of the `Pre` path; a floor for the iterator (what a match could
+  cost in Lean with no wrapper at all, as session 453's floor did for a line); the summary sink's per-line copy in
+  `SinkMatch.lines` and `trimLineTerminator`'s byte array; step 4.
+- **Next:** P21.11 (the first `[ ]` task in file order whose dependencies are `[x]`). Q-83, Q-84 and Q-81 wait for the
+  user; nothing printed waits on them.

@@ -2852,6 +2852,33 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     and `Extractor.extractUntagged` gets `InnerLiterals.oneRegex_spec`. A marker that names its definitions would be a
     probe-lean change.
   - Statuses: open questions unchanged (Q-19, Q-42, Q-43 and Q-81).
+- **A-72 (PR-62 item 5; PLAN.md Phase 21, step 3; 2026-12-03, the user, session 468).** The user: "This is a planning
+  only session. I want you to check the current benchmarks we have and Step 3 of the PLAN.md. the goal is to optimize this
+  implementation as much as we can, possibly surpassing ripgrep's performance."
+  - **What the session did with it** (its reading, for the user to overrule). It took the request as step 3's planning
+    session, on A-64's and A-69's pattern: no file under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `scripts/` or `c/`
+    changed on `main`; the prototypes ran in a scratch worktree of `7e4c9cc` with the collaborator's rename in
+    `RabinKarp.lean` applied (base binary `cbeb2850e8379b71`, P21.10's B). "As much as we can" was read as: every cost of
+    the iterator measured and prototyped, but a task printed only where it needs no `Api` change, is proved, and shows
+    the 8% gain on an eligible case in a planning schedule (Phase 18 rule 4; the bar was not waived). "Surpassing rg" was
+    read as the direction, not a gate: PR-65 says how far each piece takes the cases and what is left.
+  - **The benchmarks.** The current table is session 466's (P21.10, binary `cbeb2850`): 2.71 times rg on the geometric
+    mean of the 54 cases, 2.60 on the first 47, no case at rg. The untracked `BENCHMARK.md` is one step behind (2.74,
+    P21.9's binary); `bench.txt` and `bench-ctl.txt` are from 2026-11-25. None was changed.
+  - **Found** (PLAN.md "What session 468 found", findings 22 to 26; PR-65): the iterator copies the buffer from its
+    start for every matched line (6.34 GB on `one_count_matches_dense`); a match costs 4,019 instructions on the `Pre`
+    path and 15,748 on the lazy DFA's (rg 319 and 1,298). Four prototypes; R and W together take
+    `one_count_matches_dense` to 0.436 of its instructions (327 to 122 ms; rg 29).
+  - **Printed: P21.11** (the iteration as a pure fold, the copy kept, no `Api` change; 0.856 of the instructions on
+    `one_count_matches_dense`), built, proved (`foldIterGo_eq`, `foldIterAtInContext_eq`; P21.6's statements unchanged)
+    and run through the four commands on the scratch tree, then extracted from PLAN.md and checked with `git apply
+    --check`. One schedule of its gate, run by the session on the same two binaries, named `one_count_matches_dense`
+    an eligible gain (328.0 to 275.0 ms on the medians, −16.16%) and no eligible regression; 0.988 of before on the
+    geometric mean of the 54 cases, 2.69 times rg.
+  - **Proposed: PR-65, with Q-83 and Q-84**: the copy's removal and the direct searches need a `Matcher` method (an `Api`
+    change); the removal on the lazy DFA's path is not exact for its cache.
+  - Statuses: PR-65 open, with Q-83 and Q-84. Open questions: Q-19, Q-42, Q-43, Q-81, Q-83 and Q-84; numbering continues
+    from Q-85.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -3628,6 +3655,25 @@ the answer.` Numbering continues from Q-74.
   once P21.9 keeps the step (recommended: its measured gain is the round's now, and the loop's cost on the printing searches
   is step 4's subject). **(B)** Plan it again after P21.9, for the searches that keep the loop; a planning session measures
   first. If P21.9 undoes the step, P18.3b stands as A-42 left it. Nothing waits on the answer: P18.3b is skipped meanwhile.
+- **Q-83 (PR-65; A-72; PLAN.md Phase 21, step 3).** The iterator's copy (PR-65 item 1) and its search wrappers are
+  removed only through the `Matcher` `Api`. May the class `Matcher` gain a method for a line's matches up to an end
+  (`foldMatchesTo`, with `findAtTo`), whose default body is P21.11's fold on the copy, and which `RegexMatcher` overrides:
+  the `Pre` strategy's prefilter on the buffer with the line's end as the span's end (no copy; exact through a
+  locality lemma for `Choice.find`), every other strategy's `searchWith` on the copy with one `Input` a match (exact by
+  unfolding), each override proved equal to the default with the cache (A-62's equality)? **(A)** Yes: a planning
+  session prints the method, its default, the override, the equality and the lemma, then two or three tasks; measured
+  0.436 of the instructions on `one_count_matches_dense` (327 to 122 ms, rg 29), 0.805 on `ml_dense_4m`, 0.931 on
+  `one_only_matching_dense` (recommended). **(B)** No: step 3 ends with P21.11. Nothing waits on the answer: P21.11 needs
+  neither.
+- **Q-84 (PR-65 item 4; A-62; PLAN.md Phase 21, step 3).** Without the copy, the lazy DFA's search reads the byte after the
+  line's end, where the copy reads the end of input: the matches are the same for a regex with no look-around, but the
+  cache gains a transition, so A-62's equality "the cache included" does not hold for it. That piece is
+  `one_only_matching_dense`'s 0.931 to 0.823 of the instructions. **(A)** An end of the haystack in `Input`, the twin of
+  `haystackStart`, so that the search reads the end of input at the line's end without a copy: exact, but `Input` is used
+  in 266 places and Phase 20's statements quantify over it. **(B)** Weaken the obligation for this search to "the same
+  matches", A-60's kind (the cache then differs from the copy's by the transitions after a line's end). **(C)** Not now:
+  the lazy DFA's own cost a match (PR-65 item 5) is larger, and is the next thing to plan (recommended). Nothing waits on
+  the answer.
 Q-35 was settled for this phase in A-33.
 Q-74, Q-75 and Q-78 were answered as A-59 (their text is this file at commit `92605a1`); Q-76 and Q-77 were rewritten there.
 Q-77 was answered as A-60 (its text is this file at commit `c47cc15`).
@@ -6157,3 +6203,102 @@ as A-59 amended it) and shows no gain in time; it is not proposed.
 **Recommendation** (Q-82): B, close step 2 with P21.10. What D gives is on one case, two of its four readings there (0.913,
 0.927) are at the bar or above it, and it needs its second search removed by a design not yet made; steps 3 and 4 hold the larger per-line costs of
 PR-62.
+
+### PR-65 Phase 21's step 3 measured: the iterator copies the buffer for every matched line; a fold proved equal to the iteration; a `Matcher` method for the rest (2026-12-03, session 468, status: proposed, with Q-83 and Q-84)
+
+Asked by the user (A-72), as the end of step 3's planning for whatever does not become a task. Evidence (not a
+dependency): `/home/semar/.cache/leangrep-baselines/phase21-step3-plan/` (`bin/` the binaries, `proto/` the prototypes'
+patches, `prof/` the profiles, `all4.txt`, `q-R.txt` and `f2c.txt` the instruction tables). Base: `7e4c9cc` with the
+collaborator's rename in `RabinKarp.lean`, binary `cbeb2850e8379b71` (P21.10's B). Instructions are `perf stat -e
+instructions:u`, three runs, the mean; times are `perf stat`'s task clock or hyperfine medians at a 1-minute load of 1.7 to
+9 (estimates, not a gate).
+
+**1. The copy** (PLAN.md finding 22). `findIterAtInContext` (`Leangrep/Printer/Util.lean`) cuts the haystack at the line's
+end with `bytes.extract 0 m.end` before it iterates; `Replacer.replaceAll` does the same. `extract` copies, from the
+buffer's start: on `--count-matches e` that is 6.34 GB in 192,056 calls (33 KB a call, 400 times the 15.6 MB file), 99.6%
+of the bytes the run copies (gdb on `lean_byte_array_copy_slice` and `lean_copy_sarray`). `memcpy` is 27 to 30% of the
+samples there, 17% on `-c -o '[A-Z]\w+'` and on `-o -r '$1' '(f)n\b'`. Rust's `&buf[..end]` is free. The cut matters to
+the search: for a regex with look-around, the copy's end is the end of input.
+
+**2. A match's cost** (finding 23), the line search subtracted (`-c PAT` from `--count-matches PAT` or `-c -o PAT`):
+
+| pattern | the search | base | RW (below) | rg |
+|---|---|---:|---:|---:|
+| `e` | `Pre` (`memchr`) | 4,019 | 1,493 | 319 |
+| `[A-Z]\w+` | `Core`: the lazy DFA forward, then reverse | 15,748 | 12,413 | 1,298 |
+
+rg counts on `one.txt`: 746,226 matches of `e` on 192,056 lines; 322,147 of `[A-Z]\w+`.
+
+**3. The prototypes** (finding 24), each on the base:
+- **F**: the iteration as a pure recursion with the state as its arguments (`foldIterGo`, `foldIterAtInContext`), called
+  by the three sinks; the copy kept. No `Api` change. It is P21.11.
+- **R**: F, and a `Matcher` method `foldMatchesTo` (with `findAtTo`) whose default is F's fold on the copy;
+  `RegexMatcher` overrides it: for the `Pre` strategy, the prefilter's `find` called directly in a loop (with the
+  `minimumLen` check of `isImpossible`); for the rest, `searchWith` on the cache's main half with one `Input` a match;
+  the copy kept.
+- **W**: no copy for a regex whose look set is empty: the search runs on the buffer with the line's end as the span's
+  end (`Input.setRange`).
+- **RW**: R and W.
+
+| case | base instructions | F | W | R | RW |
+|---|---:|---:|---:|---:|---:|
+| `one_count_matches_dense` | 3,371,065,251 | 0.856 | 0.818 | 0.640 | **0.436** |
+| `one_only_matching_dense` | 6,059,752,152 | 0.947 | 0.898 | 0.931 | **0.823** |
+| `ml_dense_4m` | 1,537,635,485 | 0.938 | 1.007 | 0.805 | 0.804 |
+| `ml_dense_1m` | 390,233,322 | 0.939 | | 0.807 | 0.807 |
+| `json_invert_2m` | 1,207,850,284 | 0.939 | | | 0.842 |
+| `one_dense_captures` | 764,193,050 | 0.979 | 1.050 | 0.973 | 0.973 |
+
+In time (task clock, ms): `one_count_matches_dense` base 327, F 285 (in the planning schedule of P21.11, 328.0 to 275.0
+on the medians, −16.16%), RW 122 (rg 29); `one_only_matching_dense` 542, F
+502, RW 405 (rg 65); `ml_dense_4m` 105, RW 86 (rg 16). Over all 57 cases F's geometric mean is 0.991 and no case is above
+1.005; R's and RW's 0.976 and 0.966, no case above 1.006 (both measured with the window on the JSON sink's path too, which
+takes `json_invert_*` to 0.84: R's mean without it is somewhat higher). W alone raises `one_dense_captures` 5%: its text copies once a
+match there (an artefact, gone in RW). Every output equal but the two `--json` cases (their elapsed time).
+
+**4. What each costs in proof** (finding 25).
+- **F: proved** (P21.11). `foldIterGo_eq`: `Matcher.findIterAt` run in `StateM σ`, its callback the `modifyGet` of a
+  step, is `foldIterGo` on fuel `size + 2`; `foldIterAtInContext_eq` lifts it through the cut. Standard axioms. Run first
+  natively before the proof: 760 comparisons, 0 differences.
+- **R**: an `Api` change (the class `Matcher` gains a method with a default body), with `RegexMatcher`'s override proved
+  equal to the default, the cache included, as P21.5's `scanCandidateLines` was (A-62's equality). On the copy the proof
+  is unfolding: the same `Input`s, the same searches, `isImpossible` written out for the span. Not written.
+- **W for the `Pre` strategy**: exact, the cache included (the prefilter does not touch the cache). Its proof needs a
+  locality lemma: `Choice.find` on the buffer with the span `[at, end)` equals `Choice.find` on the buffer cut at `end`.
+  P13.26's `find_exact` characterises `find` by `OccursIn`, under `hay.size < USize.size` and the Two-Way hypothesis for
+  `memmem` (PR-17); the lemma follows from it on both haystacks, or by congruence on each searcher. Not written.
+- **W for the `Core` strategy: not exact.** At the span's end the lazy DFA's last step reads `haystack[end]` where the copy
+  reads the end of input, so it computes, and caches, another transition. For a regex with no look-around the matches
+  are the same; the cache is not, so P21.5's and A-62's equality "the cache included" fails. `one_only_matching_dense`'s
+  0.931 (R) to 0.823 (RW) is this piece.
+
+**5. What is left after RW** (finding 26). The lazy DFA's path: 12,413 instructions a match; in the flat profile of
+`-c -o '[A-Z]\w+'` about half the samples are allocation and freeing (`lean_alloc_small_object_core` 18%, `mi_free`
+16%, `lean_dec_ref_cold` 10%). Who allocates (gdb on `lean_alloc_small_object_core`, every 997th call, six frames, on RW
+and the first 1.5 MB of `one.txt`, 23,851 matches; the whole file's run did not finish under the session's load): 2.35 M
+objects, 53% (about 52 a match) in the lazy DFA's search: `fwdAfter` 11.6% (about 11 a match, two for each of a match's 6.1
+bytes: the `some (HalfMatch ..)` of PR-22 item 2), `trySearch` 7.2%, `findFwdImp` 6.2%, `revAfter` 4.9%, `fwdLoop` 4.7%,
+`findRevImp` 3.5%, `fromInputReverse` 2.0%, `eoiFwd` 1.5%, `Match.new` 1.2%; `metaMatches` (the prototype's wrapper)
+3.2%; determinization (the cache's filling, larger on a short prefix) 20%; the line search and the sink 10%; 17% in
+sites below the 45 listed. It is the engine's cost a match, not the iterator's. The `Pre` path: `lean_dec_ref_cold` 17%, and two per-line costs of the summary sink:
+`SinkMatch.lines` copies each matched line to count its lines (about 9.8 MB), and `trimLineTerminator` allocates a
+one-byte array a line. `Lines.countRange` (P21.6) counts without the copy.
+
+**How far each takes the cases** (the session's estimate, nothing binding): `one_count_matches_dense` RW 122 ms against
+rg's 29, of which the line search is 31 (rg's 10: step 2's ground); `one_only_matching_dense` RW 405 against 65, most of
+it item 5's engine cost; `ml_dense_4m` 86 against 16 (multi-line's loop, and `memmem`'s prefilter: NP-2);
+`one_dense_captures` unmoved (the PikeVM's captures: NP-1). Nothing here reaches rg; RW takes the two iterator cases 2.6
+and 1.3 times closer.
+
+**Options.**
+- **Q-83**: (A) the `Matcher` method of R, with W for the `Pre` strategy only (exact): one planning session prints it
+  (the method, its default, the override and its equality, the locality lemma), then two or three tasks; measured
+  0.436 on `one_count_matches_dense` and 0.805 on `ml_dense_4m`, 0.931 on `one_only_matching_dense`. (B) no: P21.11
+  alone.
+- **Q-84**: W for the `Core` strategy (0.931 to 0.823 on `one_only_matching_dense`). (A) an end of the haystack in
+  `Input`, the twin of `haystackStart` (P18.3's): exact, but `Input` is in 266 places and Phase 20's statements quantify
+  over it; (B) weaken the cache obligation for this search to "the same matches" (A-60's kind of weakening; the lazy
+  DFA's cache then differs by transitions after a line's end); (C) not now: the engine's own cost a match (item 5) is
+  larger, and is the next thing to plan.
+
+**Recommendation**: Q-83 A, Q-84 C.
