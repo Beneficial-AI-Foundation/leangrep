@@ -2,6 +2,7 @@ import CODE.Leangrep.Printer.Summary
 import PROOF.LeangrepProofs.Searcher.Sink
 import PROOF.LeangrepProofs.Searcher.Lines
 import PROOF.LeangrepProofs.Memchr
+import PROOF.LeangrepProofs.Printer.Util
 
 /-!
 # Proofs about `Leangrep/Printer/Summary.lean` (PLAN.md Phase 21, step 2, P21.6)
@@ -62,6 +63,15 @@ private theorem findIterAtInContext_snd {M Caps MErr Cache : Type} [Matcher M Ca
   rw [except_eq_ok hne a.snd]
   rfl
 
+/-- `foldIterAtInContext` of a matcher that cannot fail reports no error (PLAN.md Phase 21, step 3):
+`findIterAtInContext_snd` through `foldIterAtInContext_eq`. -/
+private theorem foldIterAtInContext_snd {M Caps MErr Cache : Type} [Matcher M Caps MErr Cache]
+    [ToString MErr] (hne : MErr → False) (se : Searcher) (matcher : M) (cache : Cache)
+    (bytes : ByteArray) (range : Matcher.Match) (n : Nat) (step : Nat → Matcher.Match → Nat × Bool) :
+    (foldIterAtInContext se matcher cache bytes range n step).1.2 = .ok () := by
+  rw [foldIterAtInContext_eq]
+  exact findIterAtInContext_snd hne se matcher cache bytes range _ n
+
 section
 variable {M Caps MErr Cache : Type} [Matcher M Caps MErr Cache] [ToString MErr]
 
@@ -96,7 +106,7 @@ private theorem SummarySink.matched_ok (hne : MErr → False) (s : SummarySink M
     | true =>
       unfold SummarySink.matched
       simp only [hm]
-      rw [findIterAtInContext_snd hne]
+      rw [foldIterAtInContext_snd hne]
       refine Exists.intro ?w ⟨?h, ?_, ?_⟩
       case h =>
         refine Eq.trans (b := Except.ok (!summary.config.kind.quitEarly, _)) rfl ?_
@@ -107,7 +117,7 @@ private theorem SummarySink.matched_ok (hne : MErr → False) (s : SummarySink M
   | some st =>
     unfold SummarySink.matched
     simp only [Option.isNone_some, Bool.false_and]
-    rw [findIterAtInContext_snd hne]
+    rw [foldIterAtInContext_snd hne]
     exact ⟨_, rfl, rfl, rfl⟩
 
 /-- A list count over `range (m + 1)` peels its first index. -/

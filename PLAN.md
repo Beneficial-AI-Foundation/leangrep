@@ -28432,7 +28432,7 @@ PR-62's):
 |---|---|---|
 | 1 | 1 (start-up constants) and 2 (the line count eight bytes a step) | **done: P21.1, P21.2, P21.3** (sessions 454 to 456; both patches kept) |
 | 2 | 3 and 4: an entry into the matcher that allocates nothing, and the searcher's round without the monad's cells | **measured in session 457** (PR-63); Q-79 answered (A-65): B, the batched round; **planned in part in session 458** (A-66, "Step 2: the batched round" below): P21.4 printed, **done in session 459**; Q-80 answered (A-67): A, `mayQuit`; **planned in session 460** (A-68): P21.5, P21.6, P21.7 and P21.9 printed; P21.8 a brief after the gate; **done and kept: P21.4 to P21.7, P21.9** (sessions 459 to 464; P21.9's gate: 0.930 of before on the geometric mean of the 54 cases, 2.74 times rg, no eligible regression); **P21.8 planned in session 465** (A-69): P21.10 printed, the rest PR-64, not planned (Q-82 answered B, A-70); **P21.10 done and kept** (session 466: `one_every_line` 60.174 to 52.334 ms on the medians, −13.03%; no eligible regression) |
-| 3 | 5: the match iterator | **planned in session 468** (A-72, "What session 468 found" under step 3's brief below): P21.11 printed (the iteration as a pure fold, the copy kept, proved equal; 0.856 of the instructions on `one_count_matches_dense`); the copy's removal and the direct searches are DECISIONS.md PR-65; **Q-83 and Q-84 answered A** (A-73): the `Matcher` method, and an end in `Input` with the engine's per-match work, both for step 3's next planning session |
+| 3 | 5: the match iterator | **planned in session 468** (A-72, "What session 468 found" under step 3's brief below): P21.11 printed (the iteration as a pure fold, the copy kept, proved equal; 0.856 of the instructions on `one_count_matches_dense`); the copy's removal and the direct searches are DECISIONS.md PR-65; **Q-83 and Q-84 answered A** (A-73): the `Matcher` method, and an end in `Input` with the engine's per-match work, both for step 3's next planning session; **P21.11 done and kept** (session 469: `one_count_matches_dense` 318.410 to 268.138 ms on the medians, −15.79%; no eligible regression) |
 | 4 | 6: the printing sinks | a brief below |
 | beside them | 8: a probe of a word-at-a-time scan for small needle sets; 9: system calls per file | briefs below |
 
@@ -35706,7 +35706,7 @@ index 9b09f2b..55aa534 100644
          generalize lineStartFrom buf se.config.lineTerm.asByte 0 i = a at hloc hae hesz hastart hline heok hls
 ```
 
-### P21.11 `[ ]` The match iterator as a pure fold, proved equal to the iteration
+### P21.11 `[x]` The match iterator as a pure fold, proved equal to the iteration
 
 **Depends on:** P21.10 `[x]`. **Files:** `Leangrep/Printer/Util.lean`, `Leangrep/Printer/Summary.lean`,
 `Leangrep/Printer/Standard.lean`, `Leangrep/Printer/Json.lean`, `LeangrepProofs/Printer/Util.lean`,

@@ -9,7 +9,8 @@ import Tests.Harness
 Suite `printer-util` (PLAN.md P6.1): `custom_decimal_format` of `util.rs` (its only test),
 and checks on `find_iter_at_in_context`, the trimming functions, `PrinterPath`, `PathPrinter`,
 `CounterWriter` and `Sunk`, which Rust tests only through the printers; and (P11.8a)
-`NiceDuration` and `Stats`, which Rust has no tests for.
+`NiceDuration` and `Stats`, which Rust has no tests for; and (P21.11) the run-first check of
+`foldIterAtInContext` against `findIterAtInContext`.
 -/
 namespace Tests.PrinterUtil
 open Tests
@@ -119,6 +120,47 @@ def isSuffixRangeChecks : TestM Unit := do
   check s!"printer-util/isSuffixRange/covers comparisons: {comps}, at least 800" (comps ≥ 800)
   check s!"printer-util/isSuffixRange/covers a terminator: {yes}, at least 100" (yes ≥ 100)
   check s!"printer-util/isSuffixRange/covers a clamped end: {clamped}, at least 300" (clamped ≥ 300)
+
+/-- `foldIterAtInContext` against `findIterAtInContext` run in `StateM` (PLAN.md P21.11; the run-first
+check of `foldIterAtInContext_eq`, Phase 13 rule 3): for every range of every buffer, each searcher, and a
+step that goes on and one that stops at the second match, the same matches and the same result. The cache
+has no `==`; the theorem covers it. -/
+def foldChecks : TestM Unit := do
+  let mut comps := 0
+  let mut found := 0
+  let mut stopped := 0
+  let mut empty := 0
+  let mut diffs := 0
+  for p in ["e", "a*", "", r"\b", r"[A-Z]\w+", "x|", "(?m)^", "$", "ab|a", r"\w*", "o$|a", "(?s:a.)"] do
+    match RegexMatcher.new p with
+    | .error e => fail "printer-util/foldIterAtInContext" s!"{p} does not build: {e}"
+    | .ok matcher =>
+      for buf in [b "", b "e", b "eee\n", b "hello there", b "a aa\n aaa", b "Foo Bar\nbaz", b "x\nxx\n",
+          b "ab ab\r\na b", b "😀e😀\n"] do
+        for searcher in [singleLine, crlfLine, multiLine] do
+          for start in [0:buf.size + 1] do
+            for stop in [start:buf.size + 1] do
+              for lim in [2, 100] do
+                let step (ms : Array Match) (m : Match) : Array Match × Bool := (ms.push m, ms.size + 1 < lim)
+                let range := Match.new start stop
+                let ((_, r1), s1) := foldIterAtInContext searcher matcher (Matcher.newCache matcher) buf
+                  range #[] step
+                let ((_, r2), s2) := (findIterAtInContext (m := StateM (Array Match)) searcher matcher
+                  (Matcher.newCache matcher) buf range
+                  fun m => modifyGet fun s => ((step s m).2, (step s m).1)).run #[] |>.run
+                comps := comps + 1
+                if !s2.isEmpty then found := found + 1
+                if s2.size == lim then stopped := stopped + 1
+                if s2.any (fun m => m.start == m.end) then empty := empty + 1
+                if s1 != s2 || r1.toOption != r2.toOption then
+                  diffs := diffs + 1
+                  fail "printer-util/foldIterAtInContext" s!"{p} {repr buf.toList} {start} {stop} {lim}"
+  IO.println s!"  [foldIterAtInContext] {comps} comparisons ({found} with a match, {stopped} stopped by the step, {empty} with an empty match)"
+  checkEq "printer-util/foldIterAtInContext/differences" diffs 0
+  check s!"printer-util/foldIterAtInContext/covers comparisons: {comps}, at least 27000" (comps ≥ 27000)
+  check s!"printer-util/foldIterAtInContext/covers a match: {found}, at least 12000" (found ≥ 12000)
+  check s!"printer-util/foldIterAtInContext/covers a stop: {stopped}, at least 3500" (stopped ≥ 3500)
+  check s!"printer-util/foldIterAtInContext/covers an empty match: {empty}, at least 8000" (empty ≥ 8000)
 
 def run : TestM Unit := do
   niceDurationChecks
@@ -243,5 +285,6 @@ def run : TestM Unit := do
     (b "baz\nqux\n", some .after, none, #[b "baz\n", b "qux\n"])
   checkEq "sunk empty" (Sunk.empty.bytes.size, Sunk.empty.«matches».size) (0, 0)
   isSuffixRangeChecks
+  foldChecks
 
 end Tests.PrinterUtil

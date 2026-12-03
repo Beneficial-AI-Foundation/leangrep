@@ -30,6 +30,10 @@ Deliberate differences from Rust:
   byte of the range in the buffer; Rust's `lineterm.is_suffix(&buf[*line])` reads it through a
   slice, and the port's first form copied the range to do so. `LeangrepProofs/Printer/Util.lean`
   proves the two tests equal (`isSuffixRange_eq`).
+- `foldIterAtInContext` and its loop `foldIterGo` (PLAN.md Phase 21, step 3, P21.11; not Rust's): the
+  printing and summary sinks call `findIterAtInContext` with a callback that only updates a state, so they
+  call this pure fold instead, which builds none of `StateM`'s closures a match.
+  `LeangrepProofs/Printer/Util.lean` proves it equal to `findIterAtInContext` run in `StateM`.
 -/
 namespace Leangrep.Printer
 
@@ -168,6 +172,48 @@ def findIterAtInContext {M Caps Err Cache : Type} [Matcher M Caps Err Cache] [To
   let (cache, r) ← Matcher.findIterAt matcher bytes range.start cache fun m =>
     if m.start >= range.end then pure false else matched m
   return (cache, r.mapError toString)
+
+/-- The loop of `foldIterAtInContext` (PLAN.md Phase 21, step 3): `Matcher.tryFindIterAt`'s, written as a
+recursion whose state is its arguments, with the callback a pure `step` that answers the new state and
+whether to go on. `fuel` bounds the rounds, as `tryFindIterAt`'s range does (`size + 2`). The state
+comes back on every exit, as `StateM`'s does. -/
+@[specialize] def foldIterGo {M Caps Err Cache σ : Type} [Matcher M Caps Err Cache] (matcher : M)
+    (hay : ByteArray) (step : σ → Match → σ × Bool) :
+    Nat → Nat → Option Nat → Cache → σ → (Cache × Except Err Unit) × σ
+  | 0, _, _, cache, s => ((cache, .ok ()), s)
+  | fuel + 1, lastEnd, lastMatch, cache, s =>
+    if lastEnd > hay.size then ((cache, .ok ()), s) else
+    match Matcher.findAt matcher hay lastEnd cache with
+    | (cache, .error e) => ((cache, .error e), s)
+    | (cache, .ok none) => ((cache, .ok ()), s)
+    | (cache, .ok (some m)) =>
+      if m.start == m.end then
+        if lastMatch == some m.end then foldIterGo matcher hay step fuel (m.end + 1) lastMatch cache s
+        else match step s m with
+          | (s, true) => foldIterGo matcher hay step fuel (m.end + 1) (some m.end) cache s
+          | (s, false) => ((cache, .ok ()), s)
+      else match step s m with
+        | (s, true) => foldIterGo matcher hay step fuel m.end (some m.end) cache s
+        | (s, false) => ((cache, .ok ()), s)
+
+/-- `findIterAtInContext` run in `StateM σ`, for a callback that is a pure `step` (PLAN.md Phase 21,
+step 3; not Rust's): the same cut of `bytes`, the same searches, without the monad's closures.
+`LeangrepProofs/Printer/Util.lean` proves it equal to `findIterAtInContext` in `StateM σ`
+(`foldIterAtInContext_eq`). -/
+@[inline] def foldIterAtInContext {M Caps Err Cache σ : Type} [Matcher M Caps Err Cache] [ToString Err]
+    (searcher : Searcher) (matcher : M) (cache : Cache) (bytes : ByteArray) (range : Match) (s : σ)
+    (step : σ → Match → σ × Bool) : (Cache × Except String Unit) × σ :=
+  let bytes :=
+    if searcher.multiLineWithMatcher matcher then
+      if bytes.size - range.end >= MAX_LOOK_AHEAD then bytes.extract 0 (range.end + MAX_LOOK_AHEAD)
+      else bytes
+    else
+      let (_, m) := trimLineTerminator searcher bytes (Match.new 0 range.end)
+      bytes.extract 0 m.end
+  let ((cache, r), s) := foldIterGo matcher bytes
+    (fun s m => if m.start >= range.end then (s, false) else step s m) (bytes.size + 2) range.start none
+    cache s
+  ((cache, r.mapError toString), s)
 
 /-- Like `Matcher.replaceWithCapturesAt`, but with an end bound: matches starting at or after
 `range.end` are not replaced, and `lineTerminator` is appended at the end. `append` writes

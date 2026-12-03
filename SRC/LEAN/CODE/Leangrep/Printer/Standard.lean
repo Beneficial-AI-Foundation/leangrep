@@ -598,10 +598,8 @@ def recordMatches (self : StandardSink M Cache) (searcher : Searcher) (bytes : B
     { self with standard := { self.standard with «matches» := ms } }
   if !self.needsMatchGranularity then return setMatches self #[]
   let (cache, self) := self.takeCache
-  let ((cache, r), ms) := (findIterAtInContext (m := StateM (Array Match)) searcher self.matcher
-    cache bytes range fun m => do
-      modify (·.push (Match.new (m.start - range.start) (m.end - range.start)))
-      pure true).run #[] |>.run
+  let ((cache, r), ms) := foldIterAtInContext searcher self.matcher cache bytes range #[] fun ms m =>
+    (ms.push (Match.new (m.start - range.start) (m.end - range.start)), true)
   r
   let self := self.putCache cache
   -- Don't report empty matches appearing at the end of the bytes.
