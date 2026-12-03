@@ -2879,6 +2879,35 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     change); the removal on the lazy DFA's path is not exact for its cache.
   - Statuses: PR-65 open, with Q-83 and Q-84. Open questions: Q-19, Q-42, Q-43, Q-81, Q-83 and Q-84; numbering continues
     from Q-85.
+- **A-73 (Q-83; Q-84; PR-65; PR-21 candidate 3; A-42; PLAN.md Phase 21, step 3; 2026-12-03, the user, session 468, after the
+  planning).** The user asked why Q-84 recommended C rather than A. The session answered that Q-84 had left out A-42, which
+  accepted PR-21's candidate 3 ("the end bound in `Input`") "together with the search-entry work", that its "266 places"
+  was not a checked count, and that A removes the copy for every pattern where W did so only for a regex with no
+  look-around; and it recommended A, built together with the engine's per-match work rather than on its own now. The user:
+  "ok lets go with both recommendations in this case for Q-83 (yes) and Q-84 (A)".
+  - **Decided: Q-83 A.** The class `Matcher` gains a method for a line's matches up to an end (`foldMatchesTo`, with
+    `findAtTo`, as PR-65 item 3's prototype R named them), whose default body is P21.11's fold on the copy; `RegexMatcher`
+    overrides it: the `Pre` strategy on the buffer with the line's end as the span's end (exact, through a locality lemma
+    for `Choice.find`), every other strategy by `searchWith` on the copy, one `Input` a match. Each override is proved
+    equal to the default, the cache included (A-62). An `Api` change, allowed here; the planning session prints it before
+    anything is built.
+  - **Decided: Q-84 A.** An end of the haystack in `Input` (the twin of `haystackStart`), honoured by every engine, so
+    that a search ends at a line's end without a copy and reads the end of input there: exact for every pattern,
+    look-around included, and on every path (the lazy DFA's, the PikeVM's, the replacer's). It confirms A-42's acceptance
+    of PR-21's candidate 3. As recommended, it is planned together with the engine's per-match work (PR-65 item 5;
+    PR-22's candidate 2, accepted in A-42), not before it, so that the search loops both change are proved once.
+  - **The session's reading, for the user to overrule** (PLAN.md has each where it applies): step 3's next planning
+    session plans both, Q-83's method first (its default body is P21.11's fold, so its tasks need P21.11 `[x]`); it
+    decides whether the end of `Input` with the engine's per-match work stays in step 3 or becomes a step of its own, and
+    whether Q-83's locality lemma for `Pre` is still needed once `Input` has an end. PR-21's candidate 3 leaves step 4's
+    brief, which keeps candidate 4.
+  - **Corrections to Q-84 as written** (its text is this file at commit `66d6ef5`): it did not cite A-42; "`Input` is in 266
+    places" is not a checked count: `haystackStart`, the field A would twin, appears 327 times in 26 files, 11 of them
+    proof files, and the proofs under `LeangrepProofs/RegexAutomata` state facts about `haystack.size` 119 times in 8
+    files (the PikeVM's, the lazy DFA's, the read-only search's, determinization's, `meta`'s). And A is not only the lazy
+    DFA's piece: it also removes the copy on `one_dense_captures` (`(f)n\b`), where `memcpy` is about 17% of the samples.
+  - Statuses: Q-83 and Q-84 answered here and off the list. PR-65 "accepted, Q-83 A and Q-84 A (A-73)". Open questions:
+    Q-19, Q-42, Q-43 and Q-81; numbering continues from Q-85.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -3655,25 +3684,6 @@ the answer.` Numbering continues from Q-74.
   once P21.9 keeps the step (recommended: its measured gain is the round's now, and the loop's cost on the printing searches
   is step 4's subject). **(B)** Plan it again after P21.9, for the searches that keep the loop; a planning session measures
   first. If P21.9 undoes the step, P18.3b stands as A-42 left it. Nothing waits on the answer: P18.3b is skipped meanwhile.
-- **Q-83 (PR-65; A-72; PLAN.md Phase 21, step 3).** The iterator's copy (PR-65 item 1) and its search wrappers are
-  removed only through the `Matcher` `Api`. May the class `Matcher` gain a method for a line's matches up to an end
-  (`foldMatchesTo`, with `findAtTo`), whose default body is P21.11's fold on the copy, and which `RegexMatcher` overrides:
-  the `Pre` strategy's prefilter on the buffer with the line's end as the span's end (no copy; exact through a
-  locality lemma for `Choice.find`), every other strategy's `searchWith` on the copy with one `Input` a match (exact by
-  unfolding), each override proved equal to the default with the cache (A-62's equality)? **(A)** Yes: a planning
-  session prints the method, its default, the override, the equality and the lemma, then two or three tasks; measured
-  0.436 of the instructions on `one_count_matches_dense` (327 to 122 ms, rg 29), 0.805 on `ml_dense_4m`, 0.931 on
-  `one_only_matching_dense` (recommended). **(B)** No: step 3 ends with P21.11. Nothing waits on the answer: P21.11 needs
-  neither.
-- **Q-84 (PR-65 item 4; A-62; PLAN.md Phase 21, step 3).** Without the copy, the lazy DFA's search reads the byte after the
-  line's end, where the copy reads the end of input: the matches are the same for a regex with no look-around, but the
-  cache gains a transition, so A-62's equality "the cache included" does not hold for it. That piece is
-  `one_only_matching_dense`'s 0.931 to 0.823 of the instructions. **(A)** An end of the haystack in `Input`, the twin of
-  `haystackStart`, so that the search reads the end of input at the line's end without a copy: exact, but `Input` is used
-  in 266 places and Phase 20's statements quantify over it. **(B)** Weaken the obligation for this search to "the same
-  matches", A-60's kind (the cache then differs from the copy's by the transitions after a line's end). **(C)** Not now:
-  the lazy DFA's own cost a match (PR-65 item 5) is larger, and is the next thing to plan (recommended). Nothing waits on
-  the answer.
 Q-35 was settled for this phase in A-33.
 Q-74, Q-75 and Q-78 were answered as A-59 (their text is this file at commit `92605a1`); Q-76 and Q-77 were rewritten there.
 Q-77 was answered as A-60 (its text is this file at commit `c47cc15`).
@@ -3681,6 +3691,7 @@ Q-76 was answered as A-62 (its text is this file at commit `5ff6807`).
 Q-79 was answered as A-65 (its text is this file at commit `41cd8d5`).
 Q-80 was answered as A-67 (its text is this file at commit `d6030d6`).
 Q-82 was answered as A-70 (its text is this file at commit `65afcdc`).
+Q-83 and Q-84 were answered as A-73 (their text is this file at commit `66d6ef5`; A-73 corrects Q-84's).
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
 Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-45 and Q-46 as A-46 (their text is this file at commit `e780601`); Q-47 to Q-53 as A-47 (their text is this file at commit `c837517`); Q-54 to Q-61 as A-48 (their text is this file at commit `aeb44c4`); Q-62 as A-49 (its text is PR-47's); Q-63 to Q-68 as A-50 (their text is this file at commit `faa7396`); Q-69 as A-51 (its text is PR-54's); Q-70 as A-52 (its text is PR-55's); Q-71 as A-56 (its text is PR-58's); Q-72 and Q-73 as A-58 (their text is PR-60's and PR-61's); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
@@ -6204,7 +6215,7 @@ as A-59 amended it) and shows no gain in time; it is not proposed.
 0.927) are at the bar or above it, and it needs its second search removed by a design not yet made; steps 3 and 4 hold the larger per-line costs of
 PR-62.
 
-### PR-65 Phase 21's step 3 measured: the iterator copies the buffer for every matched line; a fold proved equal to the iteration; a `Matcher` method for the rest (2026-12-03, session 468, status: proposed, with Q-83 and Q-84)
+### PR-65 Phase 21's step 3 measured: the iterator copies the buffer for every matched line; a fold proved equal to the iteration; a `Matcher` method for the rest (2026-12-03, session 468, status: accepted, Q-83 A and Q-84 A, A-73; F planned as PLAN.md P21.11, the rest for step 3's next planning session)
 
 Asked by the user (A-72), as the end of step 3's planning for whatever does not become a task. Evidence (not a
 dependency): `/home/semar/.cache/leangrep-baselines/phase21-step3-plan/` (`bin/` the binaries, `proto/` the prototypes'
@@ -6296,9 +6307,10 @@ and 1.3 times closer.
   0.436 on `one_count_matches_dense` and 0.805 on `ml_dense_4m`, 0.931 on `one_only_matching_dense`. (B) no: P21.11
   alone.
 - **Q-84**: W for the `Core` strategy (0.931 to 0.823 on `one_only_matching_dense`). (A) an end of the haystack in
-  `Input`, the twin of `haystackStart` (P18.3's): exact, but `Input` is in 266 places and Phase 20's statements quantify
-  over it; (B) weaken the cache obligation for this search to "the same matches" (A-60's kind of weakening; the lazy
+  `Input`, the twin of `haystackStart` (P12.8b's): exact, but `haystackStart` is in 26 files (11 of them proofs) and the
+  proofs of the engines state facts about `haystack.size` (corrected by A-73; this said "266 places"); (B) weaken the cache obligation for this search to "the same matches" (A-60's kind of weakening; the lazy
   DFA's cache then differs by transitions after a line's end); (C) not now: the engine's own cost a match (item 5) is
   larger, and is the next thing to plan.
 
-**Recommendation**: Q-83 A, Q-84 C.
+**Recommendation**: Q-83 A, Q-84 C; revised to Q-84 A after the user's question (A-42 had accepted it), built with the
+engine's per-match work. **Answered** (A-73): Q-83 A, Q-84 A, as recommended.

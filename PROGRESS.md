@@ -23762,3 +23762,18 @@ DECISIONS.md (A-72's line on P21.11) and this file (three corrections in the ent
 - **Corrected in the entry above:** the probe compared the state and the result, not the cache (the cache has no `==`;
   only the theorem covers it).
 - **Next:** unchanged: P21.11.
+
+## Session 468, continued: 2026-12-03: Q-83 and Q-84 answered A (A-73)
+
+The user asked why Q-84 recommended C rather than A. Checking, the session found that Q-84 had left out A-42, in which
+the user accepted PR-21's candidate 3 (the end bound in `Input`) "together with the search-entry work"; that its "266
+places" was not a checked count (`haystackStart`, the field A would twin, is in 26 files, 11 of them proofs; the engines'
+proofs mention `haystack.size` 119 times in 8 files); and that A removes the copy for every pattern, look-around included,
+where the prototype W did so only without look-around. It recommended A, built with the engine's per-match work. The
+user: "ok lets go with both recommendations in this case for Q-83 (yes) and Q-84 (A)". Edited: DECISIONS.md (A-73; Q-83
+and Q-84 off the open list; PR-65's status, its corrected count and its recommendation), PLAN.md (the table of phases,
+step 3's row, the paragraph of the tasks a session may take, the order note, step 3's brief: its heading and the decided
+items with what its next planning session does first; step 4's brief: PR-21's candidate 3 moved to step 3) and this file.
+
+- **Next:** P21.11, unchanged. After it, step 3's next planning session (A-73's reading: Q-83's method first, then the end
+  of `Input` with the engine's per-match work). Q-81 is the only open question of Phase 21.
