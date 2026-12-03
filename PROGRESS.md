@@ -23972,3 +23972,67 @@ Phase 18 gate reading, decision on medians (A-35) (A = before, B = after; intege
 - **Next.** By Phase 21's rule, P21.11 was the last task a session may take from this phase: the next step needs its
   planning session (step 3's next planning session, for PR-65 with A-73's answers to Q-83 and Q-84, or step 4's, a
   brief). No open problems from this task.
+
+## Session 470: 2026-12-03: Phase 21 step 3, second part, planned (A-74): P21.12 printed (the `Matcher` method, the `Pre` strategy without the copy), the end of `Input` surveyed (PR-66)
+
+Started from `f27a2c9` (`main`; session 469's last commit). A planning session the user asked for (A-74): "check the
+current benchmarks we have and the second part of Step 3 of the PLAN.md", aiming as far as it goes toward rg. No other
+session worked in the checkout (`ListAgents`: none busy in it). The work ran in a scratch worktree of `f27a2c9` with the
+collaborator's uncommitted rename in `Leangrep/AhoCorasick/Packed/RabinKarp.lean` applied (its binary is P21.11's B,
+`a4d87454c94b765b`, checked). **No file under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `scripts/` or `c/` changed on
+`main`.** Edited: DECISIONS.md (A-74; PR-66; Q-85), PLAN.md (P21.12 with its patch; step 3's brief, "What session 470
+found"; the table of steps, step 3's row; the paragraph of the tasks a session may take) and this file. Evidence (not a
+dependency): `/home/semar/.cache/leangrep-baselines/phase21-step3b/`.
+
+- **The benchmarks.** The current table is session 469's (P21.11's gate): 2.71 times rg on the geometric mean of the 54
+  cases, 2.61 on the first 47; no case at rg. The untracked `BENCHMARK.md` (2.74, P21.9's binary) is two tasks behind;
+  `bench.txt` and `bench-ctl.txt` are from 2026-11-25. Nothing was re-timed for the table.
+- **A-73's (1), Q-83 A: printed as P21.12.** The `Matcher` method `foldMatchesTo` (default: P21.11's loop, now
+  `Matcher.foldLoop`, on `Matcher.cutAt`), `Printer.foldMatchesInContext` for the three sinks, and `RegexMatcher`'s
+  override for the `Pre` strategy (`preMatches`: the prefilter called directly, on the buffer for `memchr`, `memchr2`,
+  `memchr3` and a byte set, on the copy for the rest). The design follows P21.5's (`scanCandidateLines`): the generic
+  printer equality takes the override's equality as a hypothesis (`foldMatchesInContext_eq`), and
+  `RegexMatcher.foldMatchesInContext_eq` discharges it.
+- **The proofs**, all with no hypothesis and `[propext, Classical.choice, Quot.sound]` (`foldIterGo_eq_foldLoop`:
+  `[propext, Quot.sound]`): the locality of the four prefilters (`findByte_cut` by `findByteFrom`'s functional induction,
+  `byteSetFind_cut`, `find_cut`), `findAt_pre`, `preMatches_eq`, `RegexMatcher.foldMatchesTo_eq` (the cache and the state
+  included), and the corollary. P21.6's `SummarySink.matched_ok` keeps its statement (a new private
+  `foldMatchesInContext_snd`).
+- **A trap found on the way**: `isImpossible` of the window (the whole buffer with the span's end at the line's end)
+  differs from that of the copy for an always-anchored end (`input.end < haystack.size`), so the override computes the
+  copy's (`impossibleTo`), and the proof equates the two (`impossibleTo_eq`).
+- **The run-first check** (`foldMatchesChecks`, suite `printer-util`): 85,104 comparisons, 0 differences, every
+  prefilter covered (memchr 10,638, memchr2, memchr3 and byteSet 7,092 each, memmem 10,638, Rabin-Karp 10,638, the other
+  strategy 31,914). **Teeth**: the first version (fifteen patterns) passed with the override broken on purpose (the
+  prefilter's span to the buffer's end): a one-byte match cannot cross a line's end unless the pattern matches the line
+  terminator. With `\n`, `\r`, `e|\r`, `\r|\n|x` and `[\r\na-c]` added, the broken override fails 659 checks; restored,
+  117 pass and the binary is unchanged.
+- **Instructions** (`.lake/p21/instr3.sh` and `instr.sh`, three runs; B over A, A = `a4d87454`, B = `ae34b5cc`):
+  `one_count_matches_dense` 0.555, `one_only_matching_dense` 1.001, `ml_dense_4m` 0.887, `json_invert_2m` 0.964;
+  `one_every_line` 1.000, `one_count_dense` 0.997, `one_count_invert_dense` 0.999, `one_words_1k` 1.000,
+  `ctl_words_100_w` 1.000, `one_only_matching_count` 1.000. Prototype RW (PR-65) was 0.509 of F on the first: the
+  difference is the `Core` strategy left on the default body and the `impossibleTo` test kept per match (not measured
+  apart).
+- **The four commands** on the scratch tree with the final patch: `lake build` 359 jobs (358 + the new proof module); `lake test` 80
+  summary lines, 733,112 passed, 0 failed, 25,968 skipped (`printer-util` 117 passed: the eleven new checks, with
+  `[foldMatchesInContext] 85104 comparisons`); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0
+  failed`; `lint: ok`. The binary is `ae34b5ccce023562`, the one timed (the proof-only edits after the schedule left it
+  unchanged).
+- **The planning schedule**: `.lake/p21/gate.sh` on A (`a4d87454`) and B (`ae34b5cc`), `sched/`, batches at 17:32, 17:36, 17:39 and 17:41, start
+  loads 1.87, 1.57, 1.78, 1.91; all eight `*.exit` 0, all `*.err` empty, both pooled files `Checks passed`, every row `ok`.
+  Read by a rule written at 17:36 during batch 2 (`READING-RULE.md`). `pooled.hist.txt`: `ELIGIBLE REGRESSIONS: none.`;
+  `ELIGIBLE TARGET GAINS: ['ml_dense_4m', 'one_count_matches_dense']`: `one_count_matches_dense` 271.010 to 130.575 ms on
+  the medians (−51.82%; the means 276 to 131, rg 31.3), `ml_dense_4m` −8.29%; within: `json_invert_8m` −3.38%,
+  `json_invert_2m` −3.36%, `one_only_matching` −2.68%, `one_dense_captures` +1.62%, `one_only_matching_dense` −0.00%.
+  `tree_alternates` +9.9% on the mean (+4.15% on the medians; its instructions equal on both, so noise). Geometric means:
+  after ÷ before 0.980 (54 cases), 0.996 (first 47); after ÷ rg 2.62 (54), 2.56 (first 47); after ÷ grep-U 1.85 (36).
+  `pooled.ctl.txt`: no eligible regression, no target, after ÷ before 0.979. By the rule, P21.12 is printed.
+- **A-73's (2): surveyed, not prototyped; a step of its own** (PR-66): eight places in seven port files read the end of
+  input; 247 mentions of `haystackStart` in eleven proof files; the HIR semantics' end is the first design question; an
+  end in `Input` does not make memmem, Rabin-Karp or Aho-Corasick local (`Choice.find` takes the haystack and the span).
+- **Asked: Q-85** (whether `foldMatchesTo_eq` joins A-71's union `RegexMatcher.matcher_spec`; built and checked in the
+  scratch tree, left out of the patch).
+- **Not done.** The prototype of the engine's cost a match with the end in `Input` (PR-66 section 4, the next planning
+  session's first item); `verify-printed.py` (A-71's checker of printed blocks: not in the repository, not run).
+- **Next:** P21.12 (the first `[ ]` task in file order whose dependencies are `[x]`). Q-81 and Q-85 wait for the user;
+  nothing printed waits on them.

@@ -2908,6 +2908,32 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     DFA's piece: it also removes the copy on `one_dense_captures` (`(f)n\b`), where `memcpy` is about 17% of the samples.
   - Statuses: Q-83 and Q-84 answered here and off the list. PR-65 "accepted, Q-83 A and Q-84 A (A-73)". Open questions:
     Q-19, Q-42, Q-43 and Q-81; numbering continues from Q-85.
+- **A-74 (A-73; PR-65; PR-66; PLAN.md Phase 21, step 3; 2026-12-03, the user, session 470).** The user: "This is a planning
+  only session. I want you to check the current benchmarks we have and the second part of Step 3 of the PLAN.md. the goal
+  is to optimize this implementation as much as we can, possibly surpassing ripgrep's performance."
+  - **What the session did with it** (its reading, for the user to overrule). It took "the second part of step 3" as
+    A-73's two decisions and step 3's next planning session, items (a) to (c) of its brief, on A-72's pattern: no file
+    under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `scripts/` or `c/` changed on `main`; the work ran in a scratch
+    worktree of `f27a2c9` with the collaborator's rename in `RabinKarp.lean` applied (base binary `a4d87454c94b765b`,
+    P21.11's B). "Surpassing rg" was read as the direction, not a gate.
+  - **The benchmarks.** The current table is session 469's (P21.11's gate, binary `a4d87454`): 2.71 times rg on the
+    geometric mean of the 54 cases, 2.61 on the first 47, no case at rg. The untracked `BENCHMARK.md` (2.74, P21.9's
+    binary) is two tasks behind; `bench.txt` and `bench-ctl.txt` are from 2026-11-25. None was changed or re-timed.
+  - **Printed: P21.12** (A-73's (1), Q-83 A): the `Matcher` method `foldMatchesTo`, its default body P21.11's fold on
+    the copy, and `RegexMatcher`'s override for the `Pre` strategy, proved equal to the default with no hypothesis, the
+    cache included (`RegexMatcher.foldMatchesTo_eq`), and put together with the printer's equality
+    (`RegexMatcher.foldMatchesInContext_eq`). 0.555 of P21.11's instructions on `one_count_matches_dense`.
+  - **Narrower than A-73 says, on purpose** (each with its number): (i) the `Core` strategy keeps the default body, where
+    A-73 has "every other strategy by `searchWith` on the copy, one `Input` a match": prototype R's version of it was
+    worth about 2% of P21.11's instructions on `one_only_matching_dense` (0.931 against F's 0.947 over the base), and the
+    copy and the engine's cost there are A-73's (2); (ii) the window (no copy) covers four of the seven prefilters
+    (`memchr`, `memchr2`, `memchr3`, a byte set), whose locality is proved without a hypothesis; memmem, Rabin-Karp and
+    Aho-Corasick are called directly on the copy (exact, no locality needed): `ml_dense_4m` (memmem, `x\n`) 0.887 of
+    P21.11 against prototype R's 0.858. Their locality is PR-66's.
+  - **A-73's (2), the end of `Input` with the engine's per-match work: its own step** (A-73 left the call to this
+    session). Surveyed, not prototyped: PR-66.
+  - **Proposed: Q-85** (whether `foldMatchesTo_eq` joins A-71's union `RegexMatcher.matcher_spec`).
+  - Statuses: PR-66 open. Open questions: Q-19, Q-42, Q-43, Q-81 and Q-85; numbering continues from Q-86.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -3684,6 +3710,13 @@ the answer.` Numbering continues from Q-74.
   once P21.9 keeps the step (recommended: its measured gain is the round's now, and the loop's cost on the printing searches
   is step 4's subject). **(B)** Plan it again after P21.9, for the searches that keep the loop; a planning session measures
   first. If P21.9 undoes the step, P18.3b stands as A-42 left it. Nothing waits on the answer: P18.3b is skipped meanwhile.
+- **Q-85 (P21.12; A-71; session 470).** A-71's union `RegexMatcher.matcher_spec` (in `LeangrepProofs/GrepRegex/ScanLines.lean`)
+  holds `scanCandidateLines_eq`, the equality of `RegexMatcher`'s first override with its default body. P21.12 adds a
+  second override and proves it equal to its default (`RegexMatcher.foldMatchesTo_eq`). Should the union gain it as a fourth
+  part? (A) yes: one more conjunct and its proof term, built and checked in session 470 (the theorem only gains a part, so
+  nothing is weakened), done by a task after P21.12; (B) no: A-71 named the union's parts, and an equality to a default
+  body is not a primary spec by A-71's own rule; P21.11's equalities joined none. Recommendation: A, for symmetry with
+  `scanCandidateLines_eq`, which A-71 put in the union for the same reason. Nothing printed waits on the answer.
 Q-35 was settled for this phase in A-33.
 Q-74, Q-75 and Q-78 were answered as A-59 (their text is this file at commit `92605a1`); Q-76 and Q-77 were rewritten there.
 Q-77 was answered as A-60 (its text is this file at commit `c47cc15`).
@@ -6314,3 +6347,56 @@ and 1.3 times closer.
 
 **Recommendation**: Q-83 A, Q-84 C; revised to Q-84 A after the user's question (A-42 had accepted it), built with the
 engine's per-match work. **Answered** (A-73): Q-83 A, Q-84 A, as recommended.
+
+### PR-66 Phase 21's step 3, second part: the end of `Input` and the engine's cost a match, surveyed; a step of its own (2026-12-03, session 470, status: proposed, for a planning session of its own; A-74)
+
+Asked by the user (A-74). A-73 decided (2): an end of the haystack in `Input`, the twin of `haystackStart`, planned with
+the engine's per-match work (PR-65 item 5; PR-22 candidate 2, A-42), and left to this session whether it stays in step 3.
+Evidence (not a dependency): `/home/semar/.cache/leangrep-baselines/phase21-step3b/`.
+
+**1. What an end in `Input` touches in the port** (read in `f27a2c9`; `haystack.size` read as the end of input):
+- the lazy DFA's end of input: `Hybrid/Search.lean` `eoiFwd` (`sp.end < hay.size`, then the byte after the span or
+  `nextEoiState`) and the read-only loop's copy of it (P21.4, `if sp.end < hay.size`);
+- the dense DFA's: `Dfa/Search.lean` `eoiFwd` (two reads);
+- the reverse search's start: `Util/Start.lean` `fromInputReverse` (`input.haystack[input.end]?`, the byte after the
+  span as the look-behind);
+- the PikeVM: `Nfa/Thompson/PikeVM.lean` (the byte at `pos`, and every look through `LookMatcher.matches`, which takes
+  `haystackStart` and would take the end too);
+- look-around: `Util/Look.lean`, nine reads (`isEnd`, `isEndLF`, `isEndCRLF`, the four word-boundary tests and their
+  half forms);
+- `Meta/Strategy.lean` `isImpossible` (`input.end < input.haystack.size` for an always-anchored end);
+- `Util/Search.lean` `setSpan`'s check and `setRange`'s default end;
+- the prefilters take the haystack and the span (`Choice.find`): an end in `Input` does **not** make memmem, Rabin-Karp
+  or Aho-Corasick read only below it. Their locality (a congruence over each one's loop, as P21.12's `findByte_cut` is
+  for `memchr`) is part of (2)'s proof cost either way.
+
+**2. What it touches in the proofs.** `haystackStart` appears 247 times in eleven proof files (`Util/Determinize.lean` 82,
+`Hybrid/Dfa.lean` 70, `Nfa/Thompson/PikeVM.lean` 51, `GrepRegex/Matcher.lean` 12, `Meta/Regex.lean` 9,
+`Hybrid/Search.lean` 8, `Meta/Strategy.lean` 5, `Hybrid/SearchRO.lean` 5, `Nfa/Thompson/Nfa.lean` 4,
+`RegexSyntax/Hir.lean` 2, `GrepRegex/ScanLines.lean` 1), `haystack.size` 121 times in nine (119 of them in the eight
+under `LeangrepProofs/RegexAutomata`, A-73's count). The HIR's semantics,
+`Matches lm hay start hir s e`, takes the window's start; an end needs either an end in `Matches` (every primary spec of
+the engines restated) or, likely cheaper, one locality lemma of the semantics (`Matches` on the buffer with an end is
+`Matches` on the cut) and each engine proved equal to itself on the cut. Which of the two is the planning session's first
+design question.
+
+**3. The engine's cost a match** (PR-65 item 5, on the first 1.5 MB, not re-measured): about 52 objects a match on the
+lazy DFA's path, 53% of the objects: `fwdAfter`'s `some (HalfMatch ..)` for every byte read in a match state (PR-22 item
+2), `trySearch`, `findFwdImp`, `revAfter`, `fwdLoop`, `findRevImp`, `fromInputReverse`, `eoiFwd`, `Match.new`. The search
+loops these touch are the ones an end in `Input` changes (`eoiFwd`, `fromInputReverse`), which is A-73's reason to plan
+them together.
+
+**4. Not done here: the prototype** A-73 asked for (the per-match allocations with the end in `Input`, timed on
+`one_only_matching_dense` and `one_dense_captures`). The session spent itself on P21.12 and its proofs. It is the next
+planning session's first item.
+
+**5. Where it leaves the cases** (estimates, nothing binding): after P21.12, `one_count_matches_dense` is about 0.55 of
+P21.11's instructions (P21.11's schedule: 268 ms, rg 30), of which the line search is about 31 ms (rg 10, step 2's
+ground); `one_only_matching_dense` (502 ms, rg 66), `one_dense_captures` (94, rg 11) and `ml_dense_4m` are this
+proposal's: the lazy DFA's and the PikeVM's cost a match, and the copy for look-around and memmem.
+
+**Recommendation.** A step of its own after step 3 ("step 3b", or step 5), planned by a session of its own, whose first
+items are, in order: (a) the prototype of section 4 on the lazy DFA alone (the `HalfMatch` option of `fwdAfter`, the
+end in `Input` read by `eoiFwd` and `fromInputReverse`), timed on `one_only_matching_dense`; (b) the semantics question of
+section 2, as a run-first statement on the patterns of `Tests/RegexSpec.lean`; (c) the three prefilters' locality.
+Nothing here needs the user's answer before that session; the step's `Api` (the field of `Input`) is A-73's.

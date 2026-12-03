@@ -28432,18 +28432,18 @@ PR-62's):
 |---|---|---|
 | 1 | 1 (start-up constants) and 2 (the line count eight bytes a step) | **done: P21.1, P21.2, P21.3** (sessions 454 to 456; both patches kept) |
 | 2 | 3 and 4: an entry into the matcher that allocates nothing, and the searcher's round without the monad's cells | **measured in session 457** (PR-63); Q-79 answered (A-65): B, the batched round; **planned in part in session 458** (A-66, "Step 2: the batched round" below): P21.4 printed, **done in session 459**; Q-80 answered (A-67): A, `mayQuit`; **planned in session 460** (A-68): P21.5, P21.6, P21.7 and P21.9 printed; P21.8 a brief after the gate; **done and kept: P21.4 to P21.7, P21.9** (sessions 459 to 464; P21.9's gate: 0.930 of before on the geometric mean of the 54 cases, 2.74 times rg, no eligible regression); **P21.8 planned in session 465** (A-69): P21.10 printed, the rest PR-64, not planned (Q-82 answered B, A-70); **P21.10 done and kept** (session 466: `one_every_line` 60.174 to 52.334 ms on the medians, −13.03%; no eligible regression) |
-| 3 | 5: the match iterator | **planned in session 468** (A-72, "What session 468 found" under step 3's brief below): P21.11 printed (the iteration as a pure fold, the copy kept, proved equal; 0.856 of the instructions on `one_count_matches_dense`); the copy's removal and the direct searches are DECISIONS.md PR-65; **Q-83 and Q-84 answered A** (A-73): the `Matcher` method, and an end in `Input` with the engine's per-match work, both for step 3's next planning session; **P21.11 done and kept** (session 469: `one_count_matches_dense` 318.410 to 268.138 ms on the medians, −15.79%; no eligible regression) |
+| 3 | 5: the match iterator | **planned in session 468** (A-72, "What session 468 found" under step 3's brief below): P21.11 printed (the iteration as a pure fold, the copy kept, proved equal; 0.856 of the instructions on `one_count_matches_dense`); the copy's removal and the direct searches are DECISIONS.md PR-65; **Q-83 and Q-84 answered A** (A-73): the `Matcher` method, and an end in `Input` with the engine's per-match work, both for step 3's next planning session; **P21.11 done and kept** (session 469: `one_count_matches_dense` 318.410 to 268.138 ms on the medians, −15.79%; no eligible regression); **second part planned in session 470** (A-74): P21.12 printed (Q-83's method, the `Pre` strategy without the copy; 0.555 of P21.11's instructions on `one_count_matches_dense`); A-73's (2), the end of `Input` with the engine's cost a match, a step of its own: PR-66, for its own planning session |
 | 4 | 6: the printing sinks | a brief below |
 | beside them | 8: a probe of a word-at-a-time scan for small needle sets; 9: system calls per file | briefs below |
 
-**The tasks a session may take from this phase are P21.1 to P21.7, P21.9, P21.10 and P21.11**, in that order. A session that
-finds them `[x]` (P21.11 `[x]` or `[~]`) stops and reports that the next step needs its planning session (step 4 is a
-brief; what P21.8 left is DECISIONS.md PR-64, not planned: A-70; what step 3's planning left is PR-65, accepted (A-73), for
-step 3's next planning session). It
+**The tasks a session may take from this phase are P21.1 to P21.7, P21.9, P21.10, P21.11 and P21.12**, in that order. A session that
+finds them `[x]` (P21.12 `[x]` or `[~]`) stops and reports that the next step needs its planning session (step 4 is a
+brief; what P21.8 left is DECISIONS.md PR-64, not planned: A-70; what step 3's planning left is PR-65, accepted (A-73), planned in
+session 470 as P21.12; A-73's (2) is PR-66, a step of its own). It
 does not plan a step and does not build from a brief. Step 2's first planning session (session 457, A-64) wrote no
 task; after the user's answer B to Q-79 (A-65: the batched round) its second (session 458, A-66) printed P21.4 and the
 two `Api` changes; its third (session 460, A-68) printed P21.5, P21.6, P21.7 and P21.9; P21.8's (session 465, A-69) printed
-P21.10; step 3's (session 468, A-72) printed P21.11; no session builds from a task without a marker.
+P21.10; step 3's (session 468, A-72) printed P21.11, and its second (session 470, A-74) P21.12; no session builds from a task without a marker.
 
 **What was checked in session 453, on a scratch worktree of `9c07e56`** (evidence, not a dependency:
 `/home/semar/.cache/leangrep-baselines/phase21-plan/`):
@@ -36203,6 +36203,979 @@ index e100610..626a883 100644
  end Tests.PrinterUtil
 ```
 
+### P21.12 `[ ]` The `Matcher` method for a line's matches, and the `Pre` strategy's searches without the copy
+
+**Depends on:** P21.11 `[x]`. **Files:** `Leangrep/Matcher.lean`, `Leangrep/GrepRegex/Matcher.lean`,
+`Leangrep/Printer/Util.lean`, `Leangrep/Printer/Summary.lean`, `Leangrep/Printer/Standard.lean`,
+`Leangrep/Printer/Json.lean`, `LeangrepProofs.lean`, `LeangrepProofs/GrepRegex/FoldMatches.lean` (new),
+`LeangrepProofs/Printer/Util.lean`, `LeangrepProofs/Printer/Summary.lean`, `Tests/PrinterUtil.lean`.
+
+**Why.** After P21.11 the three sinks find a line's matches with `foldIterAtInContext`, which still cuts the buffer at
+the line's end with `bytes.extract 0 end`, a copy from the buffer's start for every matched line (finding 22), and
+still searches through `findAt`'s wrappers, one `Input` and one `StateM` run a match. A-73 decided Q-83 A: a
+`Matcher` method for a line's matches up to an end, whose default body is P21.11's fold on the copy, overridden by
+`RegexMatcher` (the `Api` change is printed below). This task is that method, with the override for the `Pre`
+strategy: the prefilter is called directly, and for the four prefilters that read only the span they are given it
+searches the buffer itself, without the copy. Session 470 measured it at 0.555 of P21.11's instructions on
+`one_count_matches_dense`.
+
+**What the patch does.**
+- `Leangrep/Matcher.lean` (grep-matcher's contract; the `Api` change): `Matcher.foldLoop`, P21.11's loop
+  (`foldIterGo`) written over a search function and a size, so that the class can name it; `Matcher.cutAt`, the
+  haystack cut at an end (the haystack itself at or past its end); and the class method `foldMatchesTo` (a line's
+  matches from `pos` in `haystack[..stop]`, each handed to a pure `step`), whose default body is `Matcher.foldLoop` of
+  `findAt` on `Matcher.cutAt haystack stop`. The module header says why (CLAUDE.md rule 5).
+- `Leangrep/GrepRegex/Matcher.lean`: the override `foldMatchesToImpl`. For the `Pre` strategy, `preMatches`: the
+  default body's loop with `findAt` written out for that strategy (`impossibleTo`, `isImpossible` of the cut, then the
+  prefilter's `find`), on the buffer when the prefilter is `preLocal` (`memchr`, `memchr2`, `memchr3`, a byte set) and
+  on the default body's copy otherwise; every other strategy keeps the default body. `input` is no longer `private`
+  (the proof names it). A `ponytail:` line says which prefilters keep the copy and what takes it away.
+- `Leangrep/Printer/Util.lean`: `contextEnd` (where `findIterAtInContext` cuts the buffer) and `foldMatchesInContext`
+  (P21.11's `foldIterAtInContext` through `Matcher.foldMatchesTo`). `SummarySink.matched`, `StandardSink.recordMatches`
+  and `JSONSink.recordMatches` call `foldMatchesInContext` in place of `foldIterAtInContext`, with the same arguments.
+  `foldIterAtInContext` stays (the test and the proofs use it).
+- `LeangrepProofs/Printer/Util.lean`: `extract_zero_of_size_le`, `foldIterGo_eq_foldLoop` and
+  `foldMatchesInContext_eq` (`foldMatchesInContext` is `foldIterAtInContext` for a matcher whose `foldMatchesTo` is
+  the default body), each with its axiom guard.
+- `LeangrepProofs/GrepRegex/FoldMatches.lean` (new, imported by `LeangrepProofs.lean`): the locality of the four
+  prefilters (`findByte_cut`, `byteSetFind_cut`, `find_cut`: no hypothesis), `findAt_pre` (the default body's search for
+  the `Pre` strategy, the cache untouched), `preMatches_eq` (an induction on the fuel), `RegexMatcher.foldMatchesTo_eq`
+  (the override is the default body, the cache and the state included, for every matcher, buffer, end, cache and
+  `step`) and `RegexMatcher.foldMatchesInContext_eq` (the sinks' iteration on a `RegexMatcher` is P21.11's fold), with
+  their axiom guards: `[propext, Classical.choice, Quot.sound]`.
+- `LeangrepProofs/Printer/Summary.lean`: `foldMatchesInContext_snd` (a matcher that cannot fail reports no error,
+  whatever its `foldMatchesTo`); P21.6's `SummarySink.matched_ok` rewrites with it at its two places. No statement
+  changes.
+- `Tests/PrinterUtil.lean`: `foldMatchesChecks`, the run-first check (Phase 13 rule 3), in the suite `printer-util`:
+  `foldMatchesInContext` against `foldIterAtInContext` on every range of eleven buffers, twenty-four patterns (each
+  prefilter of the `Pre` strategy, `\n` and `\r` among them, and the other strategy), the suite's three searchers and a
+  step that goes on or stops at the second match; the matches and the result compared (the cache has no `==`: the
+  theorem covers it). 85,104 comparisons, 0 differences; eleven checks (the differences, four floors on what the
+  comparisons cover and six on the prefilters covered). Run on an override broken on purpose (the prefilter's span
+  to the buffer's end, not the line's), it fails 659 checks.
+
+**Not in this task** (A-74): the `Core` strategy keeps the default body (prototype R's direct `searchWith` there took
+`one_only_matching_dense` to about 0.98 of P21.11's instructions, 0.931 against F's 0.947 over the base; this patch
+leaves it at 1.001); memmem, Rabin-Karp and Aho-Corasick keep the copy (their locality is a proof over
+their loops, PR-66); and `RegexMatcher.matcher_spec` (the A-71 union that holds `scanCandidateLines_eq`) is not
+extended with `foldMatchesTo_eq` (Q-85).
+
+**Measured in session 470** (the patch on `f27a2c9` with the collaborator's rename in `RabinKarp.lean`; the base is
+`.lake/p21/P21.11/B`, `a4d87454c94b765b`; the patch's binary `ae34b5ccce023562`): in instructions, the four cases of
+`.lake/p21/instr3.sh` and the six of `.lake/p21/instr.sh`, three runs a reading:
+
+| case | A (before) | B (after) | B ÷ A |
+|---|---:|---:|---:|
+| `one_count_matches_dense` | 2,883,779,323 | 1,600,869,763 | 0.555 |
+| `one_only_matching_dense` | 5,740,152,814 | 5,748,732,396 | 1.001 |
+| `ml_dense_4m` | 1,441,899,368 | 1,278,884,058 | 0.887 |
+| `json_invert_2m` | 1,133,596,119 | 1,092,440,601 | 0.964 |
+| `one_every_line`, `one_count_dense`, `one_count_invert_dense`, `one_words_1k`, `ctl_words_100_w`, `one_only_matching_count` | | | 1.000, 0.997, 0.999, 1.000, 1.000, 1.000 |
+
+One schedule of step 4's gate script on the same two binaries, run by the planning session (evidence, not this task's
+gate; batch start loads 1.87, 1.57, 1.78, 1.91; read by a rule written before it finished): `one_count_matches_dense`
+271.010 to 130.575 ms on the medians (−51.82%) and `ml_dense_4m` 95.254 to 87.356 (−8.29%), named eligible target gains;
+no eligible regression in either suite; after ÷ before 0.980 on the geometric mean of the 54 cases, 2.62 times rg (2.56 on
+the first 47); controls 0.979. `tree_alternates` was 9.9% slower on the mean (+4.15% on the medians, within): its
+instructions are the same on both binaries (298,335,140 and 298,337,221, five runs).
+
+**Steps.** From the repository root, in this order, one line at a time.
+
+1. The patch and the two binaries (A before it, B after):
+
+   ```
+   rm -rf .lake/p21/P21.12 .lake/p21/P21.12b && mkdir -p .lake/p21/P21.12 && lake build && cp .lake/build/bin/leangrep .lake/p21/P21.12/A
+   awk -v id="P21.12" '$0 == "```diff " id {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p21/P21.12.patch
+   git apply --check .lake/p21/P21.12.patch
+   git apply .lake/p21/P21.12.patch
+   lake build && cp .lake/build/bin/leangrep .lake/p21/P21.12/B
+   sha256sum .lake/p21/P21.12/A .lake/p21/P21.12/B
+   ```
+
+   A's hash should be P21.11's B (`a4d87454c94b765b`) and B's `ae34b5ccce023562`; if either is another, PROGRESS.md
+   says why (`git status --short`: the collaborator's uncommitted `Leangrep/AhoCorasick/Packed/RabinKarp.lean` is in
+   both A and B, which is right).
+2. The instructions (both scripts exist since P21.11; if not, extract them with the lines P21.7's and P21.11's "Steps"
+   give):
+
+   ```
+   .lake/p21/instr3.sh .lake/p21/P21.12/A .lake/p21/P21.12/B > .lake/p21/P21.12/instr3.txt
+   awk 'NR <= 4 {a[$2] = $3} NR > 4 {printf "%-26s %.3f\n", $2, $3 / a[$2]}' .lake/p21/P21.12/instr3.txt
+   .lake/p21/instr.sh .lake/p21/P21.12/A .lake/p21/P21.12/B > .lake/p21/P21.12/instr.txt
+   awk 'NR <= 6 {a[$2] = $3} NR > 6 {printf "%-26s %.3f\n", $2, $3 / a[$2]}' .lake/p21/P21.12/instr.txt
+   ```
+
+   **If a ratio is outside the "done when" bounds, stop before timing**: undo the patch (step 6) and record the
+   readings.
+3. The four commands of CLAUDE.md "Build and test", with the counts below.
+4. The gate (Phase 21 rule 4, "Time"; Phase 18 rules 3 and 4), as P21.11's step 4 with `P21.12` in place of `P21.11`
+   in every path, the confirmation lines included: `.lake/p21/gate.sh .lake/p21/P21.12` in the background; wait for
+   `.lake/p21/P21.12/DONE` or `.lake/p21/P21.12/overcap.log` (wait on the file, not on the process) and run nothing
+   else on the machine meanwhile. Over the cap, the task stays `[ ]` and the patch is undone (`git apply -R
+   .lake/p21/P21.12.patch`, then `lake build`); PROGRESS.md says "not timed: load". Otherwise every `*.exit` is `0`,
+   every `*.err` empty, both pooled files say `Checks passed`, and
+   - **no eligible regression:** both files say `ELIGIBLE REGRESSIONS: none.`;
+   - **a gain on the target:** `ELIGIBLE TARGET GAINS` of `.lake/p21/P21.12/pooled.hist.txt` names
+     `one_count_matches_dense`. No other case is a target; `ml_dense_4m`'s, `ml_dense_1m`'s and `json_invert_*`'s gains
+     are recorded, not required.
+5. **Kept** (both readings hold): this task `[x]`. PROGRESS.md: the two hashes, step 2's ten ratios, both pooled tables
+   (`mean-table.py`'s whole output), the geometric means against rg, the batch start loads, and one bullet under
+   "Performance notes". In PLAN.md: this task `[x]`, and row 3 of "The steps" table says P21.12 is done and kept, with
+   `one_count_matches_dense`'s change. One commit (rule 7): the eleven files of the patch, PLAN.md and PROGRESS.md,
+   added by name (`LeangrepProofs/GrepRegex/FoldMatches.lean` is new: `git add` it by name).
+6. **Not kept** (a ratio of step 2 out of bounds, a count of step 3 that moved, a confirmed eligible regression, or no
+   gain on the target): `git apply -R .lake/p21/P21.12.patch` (it removes the new file), then `lake build` and the four
+   commands with P21.11's counts. Mark this task `[~]`; write the readings in PROGRESS.md and a proposal in DECISIONS.md
+   part 3. One commit: PLAN.md, PROGRESS.md and DECISIONS.md, added by name.
+
+**Counts (rule 3).** The patch moves two: `lake build` 358 to 359 jobs (the new proof module), and `lake test`'s passed
+count by the eleven checks of `foldMatchesChecks`: `lake build` 359 jobs; `lake test` 80 summary lines, 733,112 passed,
+0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`.
+
+**Gate: time**, step 4: no eligible regression, and `one_count_matches_dense` an eligible gain (Phase 18 rules 3 and 4;
+the gain is required).
+
+**Done when:** the patch is applied as printed; `cat Leangrep/Printer/Summary.lean Leangrep/Printer/Standard.lean
+Leangrep/Printer/Json.lean | /usr/bin/grep -c 'foldMatchesInContext searcher'` prints 3 and `/usr/bin/grep -c
+'^theorem' LeangrepProofs/GrepRegex/FoldMatches.lean` prints 11; `lake test -- printer-util` prints
+`[foldMatchesInContext] 85104 comparisons` and `0 failed`; step 2 prints under 0.60 for `one_count_matches_dense`,
+under 0.92 for `ml_dense_4m`, under 0.99 for `json_invert_2m`, and not above 1.01 for `one_only_matching_dense` and the
+six cases of `.lake/p21/instr.sh`; the four commands pass with the counts above; the gate's two readings hold and
+PROGRESS.md has what step 5 lists, or the task is `[~]` with what step 6 lists.
+
+**The `Api` change** (A-73, Q-83 A; `Leangrep/Matcher.lean` is grep-matcher's contract). Rust has no such method: its
+iterator searches a slice, which costs nothing. The default body is P21.11's fold on the copy, so a matcher that does
+not override it answers as before. The patch below carries it; this block is the same hunks, for reading, and is not
+applied on its own:
+
+```diff P21-api3
+diff --git a/Leangrep/Matcher.lean b/Leangrep/Matcher.lean
+index cae89b6..95421a4 100644
+--- a/Leangrep/Matcher.lean
++++ b/Leangrep/Matcher.lean
+@@ -23,6 +23,11 @@ Deliberate differences from Rust:
+   Its default is the `findCandidateLineWindow` calls, one a line (`Matcher.scanLines`), so a
+   matcher that does not override it answers as before; `RegexMatcher` overrides it to keep its
+   search state between lines, and its override is proved equal to the default, the cache included.
++- A fourth, `foldMatchesTo` (PLAN.md Phase 21, step 3, P21.12; PR-65, A-73): a line's matches up to
++  an end, folded by a pure `step`, for the sinks' iteration (`Printer.foldMatchesInContext`). Its
++  default is the iteration on the copy `haystack[..stop]` (`Matcher.foldLoop`, P21.11's loop);
++  `RegexMatcher` overrides it to search the `Pre` strategy's literal without the copy, and its
++  override is proved equal to the default, the cache included.
+ - `Matcher`'s associated types are the class's `outParam`s `Caps`, `Err` and `Cache`. Its fields
+   are the required methods (`newCache`, `findAt`, `newCaptures`) and the methods ripgrep's
+   matchers override, with Rust's defaults. The other provided methods are functions after the class, so no
+@@ -221,6 +226,33 @@ def Matcher.scanLines {Cache Err σ : Type}
+       | (s, some next) => Matcher.scanLines find size step fuel next cache s
+       | (s, none) => (cache, .ok (s, none))
+ 
++/-- The loop of `foldMatchesTo`'s default body (PLAN.md Phase 21, step 3, P21.12): `tryFindIterAt`'s
++loop as a recursion whose state is its arguments, over a haystack of `size` bytes searched by `find`
++(`findAt` of the haystack, from the given position). `step` answers the new state and whether to go
++on; the state comes back on every exit. `fuel` bounds the rounds (`size + 2`, the loop's range). -/
++@[specialize] def Matcher.foldLoop {Cache Err σ : Type}
++    (find : Nat → Cache → Cache × Except Err (Option Matcher.Match)) (size : Nat)
++    (step : σ → Matcher.Match → σ × Bool) : Nat → Nat → Option Nat → Cache → σ → (Cache × Except Err Unit) × σ
++  | 0, _, _, cache, s => ((cache, .ok ()), s)
++  | fuel + 1, lastEnd, lastMatch, cache, s =>
++    if lastEnd > size then ((cache, .ok ()), s) else
++    match find lastEnd cache with
++    | (cache, .error e) => ((cache, .error e), s)
++    | (cache, .ok none) => ((cache, .ok ()), s)
++    | (cache, .ok (some m)) =>
++      if m.start == m.end then
++        if lastMatch == some m.end then Matcher.foldLoop find size step fuel (m.end + 1) lastMatch cache s
++        else match step s m with
++          | (s, true) => Matcher.foldLoop find size step fuel (m.end + 1) (some m.end) cache s
++          | (s, false) => ((cache, .ok ()), s)
++      else match step s m with
++        | (s, true) => Matcher.foldLoop find size step fuel m.end (some m.end) cache s
++        | (s, false) => ((cache, .ok ()), s)
++
++/-- `haystack[..stop]`: the haystack itself when `stop` is at or past its end, else a copy. -/
++@[inline] def Matcher.cutAt (haystack : ByteArray) (stop : Nat) : ByteArray :=
++  if stop < haystack.size then haystack.extract 0 stop else haystack
++
+ open Matcher in
+ /-- A regex implementation that the searcher and printer are written against. `Caps` and
+ `Err` are Rust's associated types `Captures` and `Error`; `Cache` is what a search needs and
+@@ -289,6 +321,16 @@ class Matcher (M : Type) (Caps : outParam Type) (Err : outParam Type) (Cache : o
+     fun m haystack start cache s step =>
+       Matcher.scanLines (findCandidateLineWindow m haystack) haystack.size step (haystack.size + 1)
+         start cache s
++  /-- The matches of `haystack[..stop]` from `pos`, as `tryFindIterAt` finds them, each handed to a
++  pure `step` that answers the new state and whether to go on (PLAN.md Phase 21, step 3; not
++  Rust's). By default `Matcher.foldLoop` of `findAt` on the copy `haystack[..stop]`; a matcher
++  overrides it to search without the copy, and must answer what the default answers, the cache
++  and the state included. -/
++  foldMatchesTo {σ : Type} : M → ByteArray → Nat → Nat → Cache → σ → (σ → Match → σ × Bool) →
++      (Cache × Except Err Unit) × σ :=
++    fun m haystack pos stop cache s step =>
++      let hay := Matcher.cutAt haystack stop
++      Matcher.foldLoop (findAt m hay) hay.size step (hay.size + 2) pos none cache s
+ 
+ namespace Matcher
+ 
+```
+
+The patch:
+
+```diff P21.12
+diff --git a/Leangrep/GrepRegex/Matcher.lean b/Leangrep/GrepRegex/Matcher.lean
+index 8f5ad3e..a084380 100644
+--- a/Leangrep/GrepRegex/Matcher.lean
++++ b/Leangrep/GrepRegex/Matcher.lean
+@@ -25,7 +25,12 @@ Deliberate differences from Rust:
+   prefilter's (`preLines`), and the lazy DFA's are searched on its forward cache, taken out of the
+   `RegexCache` once for the call, by the read-only loops of `Hybrid/Search.lean` (`coreLines`).
+   `LeangrepProofs/GrepRegex/ScanLines.lean` proves the override equal to the default body, the
+-  cache included. `window` and `candidateLine` are no longer `private`: the proof names them.
++  cache included. `window`, `candidateLine` and `input` are no longer `private`: the proofs name them.
++- `foldMatchesTo` (PLAN.md Phase 21, step 3, P21.12; not Rust's: `Matcher.lean` header) is overridden
++  for the `Pre` strategy: the prefilter is called directly, one call a match (`preMatches`), and when it
++  reads only the span it is given (`memchr`, `memchr2`, `memchr3`, a byte set: `preLocal`) it searches
++  the buffer up to the end, without the default's copy. `LeangrepProofs/GrepRegex/FoldMatches.lean` proves the override
++  equal to the default body, the cache included.
+ -/
+ namespace Leangrep.GrepRegex
+ 
+@@ -103,7 +108,7 @@ def new (pattern : String) : Except Error RegexMatcher := RegexMatcherBuilder.ne
+ def newLineMatcher (pattern : String) : Except Error RegexMatcher :=
+   (RegexMatcherBuilder.new.lineTerminator (some '\n'.toUInt8)).build pattern
+ 
+-private def input (haystack : ByteArray) (pos : Nat) : Input := (Input.new haystack).setRange pos
++def input (haystack : ByteArray) (pos : Nat) : Input := (Input.new haystack).setRange pos
+ 
+ /-- The search of `haystack[start..]` as a haystack of its own, with offsets in `haystack`. -/
+ def window (haystack : ByteArray) (start : Nat) : Input :=
+@@ -268,6 +273,70 @@ mode, a cache without the lazy DFA's). -/
+     | _, cache => dflt cache
+   | _, _ => dflt cache
+ 
++/-! ### `foldMatchesTo` (PLAN.md Phase 21, step 3, P21.12) -/
++
++/-- The prefilters that read only the span they are given, so that a search of the buffer up to an
++end answers what a search of the copy cut there answers. -/
++def preLocal : RegexAutomata.Util.Prefilter.Choice → Bool
++  | .memchr _ | .memchr2 _ _ | .memchr3 _ _ _ | .byteSet _ => true
++  | _ => false
++
++-- ponytail: memmem, Rabin-Karp and Aho-Corasick keep the copy (their locality is a proof over their loops); an end
++-- in `Input` (A-73, Q-84 A) or a congruence lemma for each takes the copy away for them too.
++
++/-- `isImpossible` of the search of `haystack[..stop]` from `pos`, unanchored. -/
++@[inline] def impossibleTo (info : RegexAutomata.Meta.RegexInfo) (pos stop : Nat) : Bool :=
++  if pos > 0 && info.isAlwaysAnchoredStart then true else
++  match info.propsUnion.minimumLen with
++  | none => false
++  | some minlen =>
++    if stop - pos < minlen then true
++    else if info.isAlwaysAnchoredStart && info.isAlwaysAnchoredEnd then
++      match info.propsUnion.maximumLen with
++      | none => false
++      | some maxlen => stop - pos > maxlen
++    else false
++
++/-- The `Pre` strategy's matches in `hay[..stop]` from `lastEnd`: `Matcher.foldLoop`'s loop with the
++prefilter's search, on the buffer itself. -/
++@[specialize] def preMatches {σ : Type} (pre : RegexAutomata.Util.Prefilter.Choice)
++    (info : RegexAutomata.Meta.RegexInfo) (hay : ByteArray) (stop : Nat) (step : σ → Match → σ × Bool) :
++    Nat → Nat → Option Nat → σ → σ
++  | 0, _, _, s => s
++  | fuel + 1, lastEnd, lastMatch, s =>
++    if lastEnd > stop || impossibleTo info lastEnd stop then s else
++    match pre.find hay ⟨lastEnd, stop⟩ with
++    | none => s
++    | some sp =>
++      let x := RegexAutomata.Match.new PatternID.ZERO sp
++      let m := Match.new x.start x.end
++      if m.start == m.end then
++        if lastMatch == some m.end then preMatches pre info hay stop step fuel (m.end + 1) lastMatch s
++        else match step s m with
++          | (s, true) => preMatches pre info hay stop step fuel (m.end + 1) (some m.end) s
++          | (s, false) => s
++      else match step s m with
++        | (s, true) => preMatches pre info hay stop step fuel m.end (some m.end) s
++        | (s, false) => s
++
++/-- `foldMatchesTo` for `RegexMatcher`: for the `Pre` strategy, `preMatches`, on the buffer when its
++prefilter is `preLocal` and on the default body's copy otherwise; for the others, the default body. -/
++@[inline] def foldMatchesToImpl {σ : Type} (m : RegexMatcher) (haystack : ByteArray) (pos stop : Nat)
++    (cache : RegexCache) (s : σ) (step : σ → Match → σ × Bool) : (RegexCache × Except NoError Unit) × σ :=
++  let dflt (_ : Unit) :=
++    let hay := Matcher.cutAt haystack stop
++    Matcher.foldLoop (fun pos cache =>
++      let (r, cache) := RegexMatcher.onRegex cache fun c =>
++        (m.regex.searchWith (RegexMatcher.input hay pos)).run c
++      (cache, (.ok (r.map fun x => Match.new x.start x.end) : Except NoError _))) hay.size step (hay.size + 2)
++      pos none cache s
++  match m.regex.strat with
++  | .pre p =>
++    let stop := min stop haystack.size
++    let hay := if preLocal p.pre then haystack else Matcher.cutAt haystack stop
++    ((cache, .ok ()), preMatches p.pre m.regex.info hay stop step (stop + 2) pos none s)
++  | _ => dflt ()
++
+ end RegexMatcher
+ 
+ instance : Matcher.Captures RegexCaptures where
+@@ -304,5 +373,6 @@ instance : Matcher RegexMatcher RegexCaptures NoError RegexCache where
+     let (r, cache) := m.candidateLine (RegexMatcher.window haystack start) cache
+     (cache, .ok r)
+   scanCandidateLines := RegexMatcher.scanCandidateLinesImpl
++  foldMatchesTo := RegexMatcher.foldMatchesToImpl
+ 
+ end Leangrep.GrepRegex
+diff --git a/Leangrep/Matcher.lean b/Leangrep/Matcher.lean
+index cae89b6..95421a4 100644
+--- a/Leangrep/Matcher.lean
++++ b/Leangrep/Matcher.lean
+@@ -23,6 +23,11 @@ Deliberate differences from Rust:
+   Its default is the `findCandidateLineWindow` calls, one a line (`Matcher.scanLines`), so a
+   matcher that does not override it answers as before; `RegexMatcher` overrides it to keep its
+   search state between lines, and its override is proved equal to the default, the cache included.
++- A fourth, `foldMatchesTo` (PLAN.md Phase 21, step 3, P21.12; PR-65, A-73): a line's matches up to
++  an end, folded by a pure `step`, for the sinks' iteration (`Printer.foldMatchesInContext`). Its
++  default is the iteration on the copy `haystack[..stop]` (`Matcher.foldLoop`, P21.11's loop);
++  `RegexMatcher` overrides it to search the `Pre` strategy's literal without the copy, and its
++  override is proved equal to the default, the cache included.
+ - `Matcher`'s associated types are the class's `outParam`s `Caps`, `Err` and `Cache`. Its fields
+   are the required methods (`newCache`, `findAt`, `newCaptures`) and the methods ripgrep's
+   matchers override, with Rust's defaults. The other provided methods are functions after the class, so no
+@@ -221,6 +226,33 @@ def Matcher.scanLines {Cache Err σ : Type}
+       | (s, some next) => Matcher.scanLines find size step fuel next cache s
+       | (s, none) => (cache, .ok (s, none))
+ 
++/-- The loop of `foldMatchesTo`'s default body (PLAN.md Phase 21, step 3, P21.12): `tryFindIterAt`'s
++loop as a recursion whose state is its arguments, over a haystack of `size` bytes searched by `find`
++(`findAt` of the haystack, from the given position). `step` answers the new state and whether to go
++on; the state comes back on every exit. `fuel` bounds the rounds (`size + 2`, the loop's range). -/
++@[specialize] def Matcher.foldLoop {Cache Err σ : Type}
++    (find : Nat → Cache → Cache × Except Err (Option Matcher.Match)) (size : Nat)
++    (step : σ → Matcher.Match → σ × Bool) : Nat → Nat → Option Nat → Cache → σ → (Cache × Except Err Unit) × σ
++  | 0, _, _, cache, s => ((cache, .ok ()), s)
++  | fuel + 1, lastEnd, lastMatch, cache, s =>
++    if lastEnd > size then ((cache, .ok ()), s) else
++    match find lastEnd cache with
++    | (cache, .error e) => ((cache, .error e), s)
++    | (cache, .ok none) => ((cache, .ok ()), s)
++    | (cache, .ok (some m)) =>
++      if m.start == m.end then
++        if lastMatch == some m.end then Matcher.foldLoop find size step fuel (m.end + 1) lastMatch cache s
++        else match step s m with
++          | (s, true) => Matcher.foldLoop find size step fuel (m.end + 1) (some m.end) cache s
++          | (s, false) => ((cache, .ok ()), s)
++      else match step s m with
++        | (s, true) => Matcher.foldLoop find size step fuel m.end (some m.end) cache s
++        | (s, false) => ((cache, .ok ()), s)
++
++/-- `haystack[..stop]`: the haystack itself when `stop` is at or past its end, else a copy. -/
++@[inline] def Matcher.cutAt (haystack : ByteArray) (stop : Nat) : ByteArray :=
++  if stop < haystack.size then haystack.extract 0 stop else haystack
++
+ open Matcher in
+ /-- A regex implementation that the searcher and printer are written against. `Caps` and
+ `Err` are Rust's associated types `Captures` and `Error`; `Cache` is what a search needs and
+@@ -289,6 +321,16 @@ class Matcher (M : Type) (Caps : outParam Type) (Err : outParam Type) (Cache : o
+     fun m haystack start cache s step =>
+       Matcher.scanLines (findCandidateLineWindow m haystack) haystack.size step (haystack.size + 1)
+         start cache s
++  /-- The matches of `haystack[..stop]` from `pos`, as `tryFindIterAt` finds them, each handed to a
++  pure `step` that answers the new state and whether to go on (PLAN.md Phase 21, step 3; not
++  Rust's). By default `Matcher.foldLoop` of `findAt` on the copy `haystack[..stop]`; a matcher
++  overrides it to search without the copy, and must answer what the default answers, the cache
++  and the state included. -/
++  foldMatchesTo {σ : Type} : M → ByteArray → Nat → Nat → Cache → σ → (σ → Match → σ × Bool) →
++      (Cache × Except Err Unit) × σ :=
++    fun m haystack pos stop cache s step =>
++      let hay := Matcher.cutAt haystack stop
++      Matcher.foldLoop (findAt m hay) hay.size step (hay.size + 2) pos none cache s
+ 
+ namespace Matcher
+ 
+diff --git a/Leangrep/Printer/Json.lean b/Leangrep/Printer/Json.lean
+index c855c45..5929f3f 100644
+--- a/Leangrep/Printer/Json.lean
++++ b/Leangrep/Printer/Json.lean
+@@ -115,7 +115,7 @@ def putCache (self : JSONSink M Cache) (cache : Cache) : JSONSink M Cache :=
+ def recordMatches (self : JSONSink M Cache) (searcher : Searcher) (bytes : ByteArray)
+     (range : Match) : Except SinkError (JSONSink M Cache) := do
+   let (cache, self) := self.takeCache
+-  let ((cache, r), ms) := foldIterAtInContext searcher self.matcher cache bytes range #[] fun ms m =>
++  let ((cache, r), ms) := foldMatchesInContext searcher self.matcher cache bytes range #[] fun ms m =>
+     (ms.push (Match.new (m.start - range.start) (m.end - range.start)), true)
+   r
+   let self := self.putCache cache
+diff --git a/Leangrep/Printer/Standard.lean b/Leangrep/Printer/Standard.lean
+index 76a9c2f..7a2a9b1 100644
+--- a/Leangrep/Printer/Standard.lean
++++ b/Leangrep/Printer/Standard.lean
+@@ -598,7 +598,7 @@ def recordMatches (self : StandardSink M Cache) (searcher : Searcher) (bytes : B
+     { self with standard := { self.standard with «matches» := ms } }
+   if !self.needsMatchGranularity then return setMatches self #[]
+   let (cache, self) := self.takeCache
+-  let ((cache, r), ms) := foldIterAtInContext searcher self.matcher cache bytes range #[] fun ms m =>
++  let ((cache, r), ms) := foldMatchesInContext searcher self.matcher cache bytes range #[] fun ms m =>
+     (ms.push (Match.new (m.start - range.start) (m.end - range.start)), true)
+   r
+   let self := self.putCache cache
+diff --git a/Leangrep/Printer/Summary.lean b/Leangrep/Printer/Summary.lean
+index 849ae16..6c0f9b8 100644
+--- a/Leangrep/Printer/Summary.lean
++++ b/Leangrep/Printer/Summary.lean
+@@ -146,7 +146,7 @@ def matched (self : SummarySink M Cache) (searcher : Searcher) (mat : SinkMatch)
+   let isMultiLine := self.multiLine searcher
+   let (sinkMatchCount, self) ← if self.stats.isNone && !isMultiLine then pure (1, self) else do
+     let (cache, self) := self.takeCache
+-    let ((cache, r), count) := foldIterAtInContext searcher self.matcher cache
++    let ((cache, r), count) := foldMatchesInContext searcher self.matcher cache
+       mat.buffer mat.bytesRangeInBuffer 0 fun n _ => (n + 1, true)
+     r
+     -- `find_iter_at_in_context` may find none, though there is at least one.
+diff --git a/Leangrep/Printer/Util.lean b/Leangrep/Printer/Util.lean
+index 51b47e9..85ea938 100644
+--- a/Leangrep/Printer/Util.lean
++++ b/Leangrep/Printer/Util.lean
+@@ -34,6 +34,10 @@ Deliberate differences from Rust:
+   printing and summary sinks call `findIterAtInContext` with a callback that only updates a state, so they
+   call this pure fold instead, which builds none of `StateM`'s closures a match.
+   `LeangrepProofs/Printer/Util.lean` proves it equal to `findIterAtInContext` run in `StateM`.
++- `foldMatchesInContext` (PLAN.md Phase 21, step 3, P21.12; not Rust's): `foldIterAtInContext` through
++  the matcher's `foldMatchesTo`, which a matcher may answer without the copy of the buffer; the sinks
++  call it. `LeangrepProofs/Printer/Util.lean` proves it equal to `foldIterAtInContext` for a matcher
++  whose `foldMatchesTo` is the default body (`foldMatchesInContext_eq`).
+ -/
+ namespace Leangrep.Printer
+ 
+@@ -215,6 +219,25 @@ step 3; not Rust's): the same cut of `bytes`, the same searches, without the mon
+     cache s
+   ((cache, r.mapError toString), s)
+ 
++/-- Where `findIterAtInContext` cuts `bytes` for `range`: the line's end without its terminator for a
++single-line search, `MAX_LOOK_AHEAD` bytes past the range (or the buffer's end) for a multi-line one. -/
++@[inline] def contextEnd {M Caps Err Cache : Type} [Matcher M Caps Err Cache] (searcher : Searcher)
++    (matcher : M) (bytes : ByteArray) (range : Match) : Nat :=
++  if searcher.multiLineWithMatcher matcher then
++    if bytes.size - range.end >= MAX_LOOK_AHEAD then range.end + MAX_LOOK_AHEAD
++    else bytes.size
++  else (trimLineTerminator searcher bytes (Match.new 0 range.end)).2.end
++
++/-- `foldIterAtInContext` through `Matcher.foldMatchesTo` (PLAN.md Phase 21, step 3, P21.12; not Rust's):
++the matches of `bytes` cut at `contextEnd`, which the matcher may find without copying it. -/
++@[inline] def foldMatchesInContext {M Caps Err Cache σ : Type} [Matcher M Caps Err Cache] [ToString Err]
++    (searcher : Searcher) (matcher : M) (cache : Cache) (bytes : ByteArray) (range : Match) (s : σ)
++    (step : σ → Match → σ × Bool) : (Cache × Except String Unit) × σ :=
++  let ((cache, r), s) := Matcher.foldMatchesTo matcher bytes range.start
++    (contextEnd searcher matcher bytes range) cache s
++    (fun s m => if m.start >= range.end then (s, false) else step s m)
++  ((cache, r.mapError toString), s)
++
+ /-- Like `Matcher.replaceWithCapturesAt`, but with an end bound: matches starting at or after
+ `range.end` are not replaced, and `lineTerminator` is appended at the end. `append` writes
+ one replacement and says whether to go on. -/
+diff --git a/LeangrepProofs.lean b/LeangrepProofs.lean
+index 06621f1..5f943bc 100644
+--- a/LeangrepProofs.lean
++++ b/LeangrepProofs.lean
+@@ -18,6 +18,7 @@ import LeangrepProofs.GrepRegex.LiteralBytes
+ import LeangrepProofs.GrepRegex.Matcher
+ import LeangrepProofs.GrepRegex.NonMatching
+ import LeangrepProofs.GrepRegex.ScanLines
++import LeangrepProofs.GrepRegex.FoldMatches
+ import LeangrepProofs.GrepRegex.Strip
+ import LeangrepProofs.Ignore.Dir
+ import LeangrepProofs.Ignore.Gitignore
+diff --git a/LeangrepProofs/GrepRegex/FoldMatches.lean b/LeangrepProofs/GrepRegex/FoldMatches.lean
+new file mode 100644
+index 0000000..600201c
+--- /dev/null
++++ b/LeangrepProofs/GrepRegex/FoldMatches.lean
+@@ -0,0 +1,265 @@
++import Leangrep.GrepRegex.Matcher
++import LeangrepProofs.GrepRegex.Matcher
++import LeangrepProofs.RegexAutomata.Meta.Regex
++import LeangrepProofs.Printer.Util
++
++/-!
++# Proofs about `foldMatchesTo` of `Leangrep/GrepRegex/Matcher.lean` (PLAN.md P21.12)
++
++`RegexMatcher`'s override of `Matcher.foldMatchesTo` (`foldMatchesToImpl`: `preMatches` on the buffer for a
++`Pre` strategy whose prefilter is `preLocal`) answers what the default body answers (`Matcher.foldLoop` of
++`findAt` on the copy `Matcher.cutAt haystack stop`), the cache and the state included:
++`RegexMatcher.foldMatchesTo_eq`, for every matcher, buffer, end, cache and `step`.
++
++The default body's search of the copy is the prefilter's (`find_pre_cut`); the prefilters `preLocal` names read
++only the span they are given, so the copy and the buffer give the same answer (`find_cut`, from `findByte_cut`
++and `byteSetFind_cut`); `preMatches_eq` is an induction on the fuel. `RegexMatcher.foldMatchesInContext_eq` puts it
++together with `Printer.foldMatchesInContext_eq`: the sinks' iteration on a `RegexMatcher` is P21.11's fold.
++-/
++
++namespace Leangrep.GrepRegex
++open Leangrep.RegexAutomata
++
++/-! ## The prefilters that read only their span -/
++
++private theorem getElem!_extract (a : ByteArray) (e i : Nat) (hi : i < e) (he : e ≤ a.size) :
++    (a.extract 0 e)[i]! = a[i]! := by
++  have h1 : i < (a.extract 0 e).size := by rw [ByteArray.size_extract]; omega
++  rw [getElem!_pos (a.extract 0 e) i h1, getElem!_pos a i (by omega), ByteArray.getElem_extract h1]
++  simp
++
++private theorem uget_cut (a : ByteArray) (e : Nat) (i : USize) (h1 : i.toNat < (a.extract 0 e).size)
++    (h2 : i.toNat < a.size) : (a.extract 0 e).uget i h1 = a.uget i h2 := by
++  show (a.extract 0 e)[i.toNat] = a[i.toNat]
++  rw [ByteArray.getElem_extract]
++  simp
++
++private theorem findByteFrom_cut (p : UInt8 → Bool) (a : ByteArray) (e : Nat)
++    (stop : USize) (h1 : stop.toNat ≤ (a.extract 0 e).size) (h2 : stop.toNat ≤ a.size) :
++    ∀ i : USize, Memchr.findByteFrom p (a.extract 0 e) i stop h1 = Memchr.findByteFrom p a i stop h2 := by
++  intro i
++  induction i using Memchr.findByteFrom.induct p (a.extract 0 e) stop h1 with
++  | case1 i hi hp =>
++    conv => lhs; rw [Memchr.findByteFrom]
++    conv => rhs; rw [Memchr.findByteFrom]
++    have hi' := (USize.lt_iff_toNat_lt).mp hi
++    rw [uget_cut a e i _ (by omega)] at hp
++    simp only [hi, dite_true, uget_cut a e i _ (by omega : i.toNat < a.size), hp, ite_true]
++  | case2 i hi hp ih =>
++    conv => lhs; rw [Memchr.findByteFrom]
++    conv => rhs; rw [Memchr.findByteFrom]
++    have hi' := (USize.lt_iff_toNat_lt).mp hi
++    rw [uget_cut a e i _ (by omega)] at hp
++    simp only [hi, dite_true, uget_cut a e i _ (by omega : i.toNat < a.size), hp, Bool.false_eq_true, ite_false]
++    exact ih
++  | case3 i hi =>
++    conv => lhs; rw [Memchr.findByteFrom]
++    conv => rhs; rw [Memchr.findByteFrom]
++    simp [hi]
++
++/-- `findByte` of `a[..e]` over `[start, e)` is `findByte` of `a` over the same range. -/
++theorem findByte_cut (p : UInt8 → Bool) (a : ByteArray) (start e : Nat) (he : e ≤ a.size) :
++    Memchr.findByte p (a.extract 0 e) start e = Memchr.findByte p a start e := by
++  have hs : (a.extract 0 e).size = e := by rw [ByteArray.size_extract]; omega
++  have hle : e.toUSize.toNat ≤ e := by simp only [Nat.toUSize_eq, USize.toNat_ofNat']; exact Nat.mod_le _ _
++  unfold Memchr.findByte Memchr.clamp
++  simp only [hs, Nat.min_self, Nat.min_eq_left he]
++  rw [dite_eq_left (hs ▸ hle), dite_eq_left (Nat.le_trans hle he)]
++  rw [findByteFrom_cut p a e]
++
++/-- `byteSetFind` of `a[..e]` over `[start, stop)`, `stop ≤ e`, is `byteSetFind` of `a`. -/
++theorem byteSetFind_cut (set a : ByteArray) (e : Nat) (he : e ≤ a.size) :
++    ∀ (n start stop : Nat), stop - start = n → stop ≤ e →
++      Util.Prefilter.Choice.byteSetFind set (a.extract 0 e) start stop =
++        Util.Prefilter.Choice.byteSetFind set a start stop := by
++  intro n
++  induction n with
++  | zero =>
++    intro start stop hn hs
++    conv => lhs; rw [Util.Prefilter.Choice.byteSetFind]
++    conv => rhs; rw [Util.Prefilter.Choice.byteSetFind]
++    simp [show ¬ start < stop by omega]
++  | succ n ih =>
++    intro start stop hn hs
++    conv => lhs; rw [Util.Prefilter.Choice.byteSetFind]
++    conv => rhs; rw [Util.Prefilter.Choice.byteSetFind]
++    have hlt : start < stop := by omega
++    simp only [hlt, ite_true, getElem!_extract a e start (by omega) he]
++    rw [ih (start + 1) stop (by omega) hs]
++
++/-- A `preLocal` prefilter's search of the copy `a[..e]` is its search of `a`, for a span ending at `e`. -/
++theorem find_cut (c : Util.Prefilter.Choice) (hc : RegexMatcher.preLocal c = true) (a : ByteArray) (start e : Nat)
++    (he : e ≤ a.size) : c.find (Matcher.cutAt a e) ⟨start, e⟩ = c.find a ⟨start, e⟩ := by
++  unfold Matcher.cutAt
++  by_cases hlt : e < a.size
++  · simp only [hlt, ite_true]
++    have hs : (a.extract 0 e).size = e := by rw [ByteArray.size_extract]; omega
++    cases c with
++    | memchr b => simp only [Util.Prefilter.Choice.find, Memchr.memchr, findByte_cut _ a start e he]
++    | memchr2 b1 b2 => simp only [Util.Prefilter.Choice.find, Memchr.memchr2, findByte_cut _ a start e he]
++    | memchr3 b1 b2 b3 => simp only [Util.Prefilter.Choice.find, Memchr.memchr3, findByte_cut _ a start e he]
++    | byteSet set =>
++      simp only [Util.Prefilter.Choice.find, hs, Nat.min_self, Nat.min_eq_left he]
++      rw [byteSetFind_cut set a e he (e - start) start e rfl (Nat.le_refl _)]
++    | _ => simp [RegexMatcher.preLocal] at hc
++  · simp only [hlt, ite_false]
++
++/-- info: 'Leangrep.GrepRegex.find_cut' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms find_cut
++
++/-! ## The default body's search on the copy -/
++
++theorem size_cutAt (a : ByteArray) (e : Nat) : (Matcher.cutAt a e).size = min e a.size := by
++  unfold Matcher.cutAt
++  split
++  · rw [ByteArray.size_extract]; omega
++  · omega
++
++theorem cutAt_min (a : ByteArray) (e : Nat) : Matcher.cutAt a e = Matcher.cutAt a (min e a.size) := by
++  unfold Matcher.cutAt
++  by_cases h : e < a.size
++  · simp [h, Nat.min_eq_left (Nat.le_of_lt h)]
++  · simp [h, Nat.min_eq_right (Nat.le_of_not_lt h)]
++
++/-- `isImpossible` of the search of `hay` from `pos` is `impossibleTo` up to `hay`'s end. -/
++theorem impossibleTo_eq (info : Meta.RegexInfo) (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) :
++    info.isImpossible (RegexMatcher.input hay pos) = RegexMatcher.impossibleTo info pos hay.size := by
++  unfold RegexMatcher.input
++  rw [setRange_eq hay pos hpos]
++  unfold Meta.RegexInfo.isImpossible RegexMatcher.impossibleTo
++  simp only [Id.run, pure, Input.start, Input.end, Input.getSpan, Span.len, Meta.RegexInfo.isAnchoredStart,
++    Input.getAnchored, Anchored.isAnchored, Nat.lt_irrefl, gt_iff_lt, decide_false, Bool.false_and,
++    Bool.false_eq_true, ↓reduceIte, Bool.false_or]
++  by_cases h0 : (0 < pos && info.isAlwaysAnchoredStart) = true
++  · simp only [h0, ↓reduceIte]
++  · simp only [h0, Bool.false_eq_true, ↓reduceIte]
++    cases info.propsUnion.minimumLen with
++    | none => rfl
++    | some minlen =>
++      dsimp only
++      by_cases h1 : hay.size - pos < minlen
++      · simp only [h1, ↓reduceIte]
++      · simp only [h1, ↓reduceIte]
++        by_cases h2 : (info.isAlwaysAnchoredStart && info.isAlwaysAnchoredEnd) = true
++        · simp only [h2, ↓reduceIte]
++          cases info.propsUnion.maximumLen with
++          | none => rfl
++          | some maxlen =>
++            dsimp only
++            by_cases h3 : maxlen < hay.size - pos
++            · simp [h3]
++            · simp [h3]
++        · simp only [h2, Bool.false_eq_true, ↓reduceIte]
++
++/-- `findAt` on the cache's main half. -/
++theorem findAt_eq (m : RegexMatcher) (hay : ByteArray) (pos : Nat) (regex : Meta.Cache) (fastLine : Option Meta.Cache) :
++    Matcher.findAt m hay pos ⟨regex, fastLine⟩ =
++      (⟨((m.regex.searchWith (RegexMatcher.input hay pos)).run regex).2, fastLine⟩,
++        .ok (((m.regex.searchWith (RegexMatcher.input hay pos)).run regex).1.map fun x =>
++          Matcher.Match.new x.start x.end)) := rfl
++
++/-- The default body's search of `hay` from `pos`, for the `Pre` strategy: the prefilter's, the cache untouched. -/
++theorem findAt_pre (m : RegexMatcher) (p : Meta.Pre) (hst : m.regex.strat = .pre p) (hay : ByteArray) (pos : Nat)
++    (hpos : pos ≤ hay.size) (cache : RegexCache) :
++    Matcher.findAt m hay pos cache =
++      (cache, .ok (if RegexMatcher.impossibleTo m.regex.info pos hay.size then none else
++        (p.pre.find hay ⟨pos, hay.size⟩).map fun sp =>
++          let x := Match.new PatternID.ZERO sp
++          Matcher.Match.new x.start x.end)) := by
++  obtain ⟨regex, fastLine⟩ := cache
++  rw [findAt_eq, Meta.Regex.searchWith_run, impossibleTo_eq _ _ _ hpos]
++  by_cases hi : RegexMatcher.impossibleTo m.regex.info pos hay.size = true
++  · simp only [hi, ↓reduceIte]
++    rfl
++  · simp only [hi, Bool.false_eq_true, ↓reduceIte, hst]
++    unfold RegexMatcher.input
++    rw [setRange_eq hay pos hpos]
++    simp only [Meta.Strategy.search, Meta.Pre.search, Input.isDone, Input.getAnchored, Anchored.isAnchored,
++      Input.getSpan]
++    have hd : ¬ pos > hay.size := by omega
++    simp only [gt_iff_lt, hd, decide_false, Bool.false_eq_true, ↓reduceIte]
++    cases p.pre.find hay ⟨pos, hay.size⟩ <;> rfl
++
++/-! ## The override is the default body -/
++
++/-- `preMatches` on `hay2` is the default body's loop on the copy, the cache untouched, when the prefilter's
++search of `hay2` is its search of the copy for every span ending at `stop`. -/
++theorem preMatches_eq (m : RegexMatcher) (p : Meta.Pre) (hst : m.regex.strat = .pre p)
++    (haystack hay2 : ByteArray) (stop : Nat) (hs : stop ≤ haystack.size)
++    (hfind : ∀ start, p.pre.find (Matcher.cutAt haystack stop) ⟨start, stop⟩ = p.pre.find hay2 ⟨start, stop⟩)
++    {σ : Type} (step : σ → Matcher.Match → σ × Bool) :
++    ∀ (fuel lastEnd : Nat) (lastMatch : Option Nat) (cache : RegexCache) (s : σ),
++      Matcher.foldLoop (Matcher.findAt m (Matcher.cutAt haystack stop)) stop step fuel lastEnd lastMatch cache s =
++        ((cache, .ok ()), RegexMatcher.preMatches p.pre m.regex.info hay2 stop step fuel lastEnd lastMatch s) := by
++  have hsz : (Matcher.cutAt haystack stop).size = stop := by rw [size_cutAt]; omega
++  intro fuel
++  induction fuel with
++  | zero => intros; rfl
++  | succ n ih =>
++    intro lastEnd lastMatch cache s
++    unfold Matcher.foldLoop RegexMatcher.preMatches
++    by_cases hgt : lastEnd > stop
++    · simp only [hgt, ↓reduceIte, decide_true, Bool.true_or]
++    · simp only [hgt, ↓reduceIte, decide_false, Bool.false_or]
++      rw [findAt_pre m p hst _ lastEnd (by omega) cache, hsz]
++      by_cases hi : RegexMatcher.impossibleTo m.regex.info lastEnd stop = true
++      · simp only [hi, ↓reduceIte]
++      · simp only [hi, Bool.false_eq_true, ↓reduceIte]
++        rw [hfind lastEnd]
++        cases p.pre.find hay2 ⟨lastEnd, stop⟩ with
++        | none => rfl
++        | some sp =>
++          dsimp only [Option.map_some]
++          by_cases he : ((Matcher.Match.new (Match.new PatternID.ZERO sp).start (Match.new PatternID.ZERO sp).end).start ==
++              (Matcher.Match.new (Match.new PatternID.ZERO sp).start (Match.new PatternID.ZERO sp).end).end) = true
++          · simp only [he, ↓reduceIte]
++            split
++            · exact ih _ _ _ _
++            · rcases step s _ with ⟨s', _ | _⟩
++              · rfl
++              · exact ih _ _ _ _
++          · simp only [he, Bool.false_eq_true, ↓reduceIte]
++            rcases step s _ with ⟨s', _ | _⟩
++            · rfl
++            · exact ih _ _ _ _
++
++/-- `RegexMatcher`'s `foldMatchesTo` answers what the default body answers, the cache and the state included. -/
++theorem RegexMatcher.foldMatchesTo_eq (m : RegexMatcher) (haystack : ByteArray) (pos stop : Nat) (cache : RegexCache)
++    {σ : Type} (s : σ) (step : σ → Matcher.Match → σ × Bool) :
++    Matcher.foldMatchesTo m haystack pos stop cache s step =
++      Matcher.foldLoop (Matcher.findAt m (Matcher.cutAt haystack stop)) (Matcher.cutAt haystack stop).size step
++        ((Matcher.cutAt haystack stop).size + 2) pos none cache s := by
++  show RegexMatcher.foldMatchesToImpl m haystack pos stop cache s step = _
++  unfold RegexMatcher.foldMatchesToImpl
++  cases hst : m.regex.strat with
++  | core c => rfl
++  | pre p =>
++    dsimp only
++    have hle := Nat.min_le_right stop haystack.size
++    rw [cutAt_min haystack stop, size_cutAt, Nat.min_eq_left hle]
++    refine (preMatches_eq m p hst haystack _ (min stop haystack.size) hle ?_ step _ pos none cache s).symm
++    intro start
++    by_cases hl : RegexMatcher.preLocal p.pre = true
++    · simp only [hl, ↓reduceIte]
++      exact find_cut p.pre hl haystack start _ hle
++    · simp only [hl, Bool.false_eq_true, ↓reduceIte]
++
++/-- info: 'Leangrep.GrepRegex.RegexMatcher.foldMatchesTo_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms RegexMatcher.foldMatchesTo_eq
++
++/-- The sinks' iteration on a `RegexMatcher` (`foldMatchesInContext`, through the override) is P21.11's fold
++(`foldIterAtInContext`, on the copy): `Printer.foldMatchesInContext_eq` with `RegexMatcher.foldMatchesTo_eq`. -/
++theorem RegexMatcher.foldMatchesInContext_eq (searcher : Searcher) (m : RegexMatcher) (cache : RegexCache)
++    (bytes : ByteArray) (range : Matcher.Match) {σ : Type} (s : σ) (step : σ → Matcher.Match → σ × Bool) :
++    Printer.foldMatchesInContext searcher m cache bytes range s step =
++      Printer.foldIterAtInContext searcher m cache bytes range s step :=
++  Printer.foldMatchesInContext_eq searcher m cache bytes range s step
++    (fun pos stop cache s step => RegexMatcher.foldMatchesTo_eq m bytes pos stop cache s step)
++
++/-- info: 'Leangrep.GrepRegex.RegexMatcher.foldMatchesInContext_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms RegexMatcher.foldMatchesInContext_eq
++
++end Leangrep.GrepRegex
+diff --git a/LeangrepProofs/Printer/Summary.lean b/LeangrepProofs/Printer/Summary.lean
+index 99c4bf3..0ecdc02 100644
+--- a/LeangrepProofs/Printer/Summary.lean
++++ b/LeangrepProofs/Printer/Summary.lean
+@@ -72,6 +72,18 @@ private theorem foldIterAtInContext_snd {M Caps MErr Cache : Type} [Matcher M Ca
+   rw [foldIterAtInContext_eq]
+   exact findIterAtInContext_snd hne se matcher cache bytes range _ n
+ 
++/-- `foldMatchesInContext` of a matcher that cannot fail reports no error (PLAN.md Phase 21, step 3,
++P21.12), whatever its `foldMatchesTo`. -/
++private theorem foldMatchesInContext_snd {M Caps MErr Cache : Type} [Matcher M Caps MErr Cache]
++    [ToString MErr] (hne : MErr → False) (se : Searcher) (matcher : M) (cache : Cache)
++    (bytes : ByteArray) (range : Matcher.Match) (n : Nat) (step : Nat → Matcher.Match → Nat × Bool) :
++    (foldMatchesInContext se matcher cache bytes range n step).1.2 = .ok () := by
++  unfold foldMatchesInContext
++  split
++  rename_i x c r s' _
++  rw [except_eq_ok hne r]
++  rfl
++
+ section
+ variable {M Caps MErr Cache : Type} [Matcher M Caps MErr Cache] [ToString MErr]
+ 
+@@ -106,7 +118,7 @@ private theorem SummarySink.matched_ok (hne : MErr → False) (s : SummarySink M
+     | true =>
+       unfold SummarySink.matched
+       simp only [hm]
+-      rw [foldIterAtInContext_snd hne]
++      rw [foldMatchesInContext_snd hne]
+       refine Exists.intro ?w ⟨?h, ?_, ?_⟩
+       case h =>
+         refine Eq.trans (b := Except.ok (!summary.config.kind.quitEarly, _)) rfl ?_
+@@ -117,7 +129,7 @@ private theorem SummarySink.matched_ok (hne : MErr → False) (s : SummarySink M
+   | some st =>
+     unfold SummarySink.matched
+     simp only [Option.isNone_some, Bool.false_and]
+-    rw [foldIterAtInContext_snd hne]
++    rw [foldMatchesInContext_snd hne]
+     exact ⟨_, rfl, rfl, rfl⟩
+ 
+ /-- A list count over `range (m + 1)` peels its first index. -/
+diff --git a/LeangrepProofs/Printer/Util.lean b/LeangrepProofs/Printer/Util.lean
+index 7e9678c..5bb5bc6 100644
+--- a/LeangrepProofs/Printer/Util.lean
++++ b/LeangrepProofs/Printer/Util.lean
+@@ -137,6 +137,83 @@ theorem foldIterAtInContext_eq [ToString Err] (searcher : Searcher) (matcher : M
+ #guard_msgs in
+ #print axioms foldIterAtInContext_eq
+ 
++/-! ### `foldMatchesInContext` (PLAN.md Phase 21, step 3, P21.12) -/
++
++/-- A cut at or past the end is the array itself. -/
++theorem extract_zero_of_size_le (a : ByteArray) (e : Nat) (h : a.size ≤ e) : a.extract 0 e = a := by
++  apply ByteArray.ext
++  rw [ByteArray.data_extract]
++  exact Array.extract_eq_self_of_le h
++
++/-- `foldIterGo` is `Matcher.foldLoop` of `findAt` on the same haystack. -/
++theorem foldIterGo_eq_foldLoop (matcher : M) (hay : ByteArray) (step : σ → Match → σ × Bool) :
++    ∀ (fuel lastEnd : Nat) (lastMatch : Option Nat) (cache : Cache) (s : σ),
++      foldIterGo matcher hay step fuel lastEnd lastMatch cache s =
++        Matcher.foldLoop (Matcher.findAt matcher hay) hay.size step fuel lastEnd lastMatch cache s := by
++  intro fuel
++  induction fuel with
++  | zero => intros; rfl
++  | succ n ih =>
++    intro lastEnd lastMatch cache s
++    unfold foldIterGo Matcher.foldLoop
++    by_cases h : lastEnd > hay.size
++    · simp only [h, ite_true]
++    · simp only [h, ite_false]
++      rcases Matcher.findAt matcher hay lastEnd cache with ⟨c, e | _ | m⟩
++      · rfl
++      · rfl
++      · dsimp only
++        by_cases he : (m.start == m.end) = true
++        · by_cases hl : (lastMatch == some m.end) = true
++          · simp only [he, hl, ite_true, ih]
++          · simp only [he, hl, ite_true]
++            rcases step s m with ⟨s', _ | _⟩
++            · rfl
++            · exact ih _ _ _ _
++        · simp only [he]
++          rcases step s m with ⟨s', _ | _⟩
++          · rfl
++          · exact ih _ _ _ _
++
++/-- info: 'Leangrep.Printer.foldIterGo_eq_foldLoop' depends on axioms: [propext, Quot.sound] -/
++#guard_msgs in
++#print axioms foldIterGo_eq_foldLoop
++
++/-- `foldMatchesInContext` is `foldIterAtInContext` for a matcher whose `foldMatchesTo` is the default
++body on `bytes` (`RegexMatcher`'s is: `LeangrepProofs/GrepRegex/FoldMatches.lean`). -/
++theorem foldMatchesInContext_eq [ToString Err] (searcher : Searcher) (matcher : M) (cache : Cache)
++    (bytes : ByteArray) (range : Match) (s : σ) (step : σ → Match → σ × Bool)
++    (hdef : ∀ (pos stop : Nat) (cache : Cache) (s : σ) (step : σ → Match → σ × Bool),
++      Matcher.foldMatchesTo matcher bytes pos stop cache s step =
++        Matcher.foldLoop (Matcher.findAt matcher (Matcher.cutAt bytes stop)) (Matcher.cutAt bytes stop).size
++          step ((Matcher.cutAt bytes stop).size + 2) pos none cache s) :
++    foldMatchesInContext searcher matcher cache bytes range s step =
++      foldIterAtInContext searcher matcher cache bytes range s step := by
++  unfold foldMatchesInContext foldIterAtInContext
++  rw [hdef]
++  have hcut : Matcher.cutAt bytes (contextEnd searcher matcher bytes range) =
++      (if searcher.multiLineWithMatcher matcher then
++        if bytes.size - range.end >= MAX_LOOK_AHEAD then bytes.extract 0 (range.end + MAX_LOOK_AHEAD)
++        else bytes
++      else bytes.extract 0 (trimLineTerminator searcher bytes (Match.new 0 range.end)).2.end) := by
++    unfold contextEnd Matcher.cutAt
++    split
++    · split
++      · split
++        · rfl
++        · exact (extract_zero_of_size_le _ _ (by omega)).symm
++      · simp
++    · split
++      · rfl
++      · exact (extract_zero_of_size_le _ _ (by omega)).symm
++  rw [hcut]
++  dsimp only
++  rw [foldIterGo_eq_foldLoop]
++
++/-- info: 'Leangrep.Printer.foldMatchesInContext_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms foldMatchesInContext_eq
++
+ end
+ 
+ end Leangrep.Printer
+diff --git a/Tests/PrinterUtil.lean b/Tests/PrinterUtil.lean
+index 626a883..ba5b164 100644
+--- a/Tests/PrinterUtil.lean
++++ b/Tests/PrinterUtil.lean
+@@ -10,7 +10,8 @@ Suite `printer-util` (PLAN.md P6.1): `custom_decimal_format` of `util.rs` (its o
+ and checks on `find_iter_at_in_context`, the trimming functions, `PrinterPath`, `PathPrinter`,
+ `CounterWriter` and `Sunk`, which Rust tests only through the printers; and (P11.8a)
+ `NiceDuration` and `Stats`, which Rust has no tests for; and (P21.11) the run-first check of
+-`foldIterAtInContext` against `findIterAtInContext`.
++`foldIterAtInContext` against `findIterAtInContext`; and (P21.12) the run-first check of
++`foldMatchesInContext` against `foldIterAtInContext`.
+ -/
+ namespace Tests.PrinterUtil
+ open Tests
+@@ -162,6 +163,67 @@ def foldChecks : TestM Unit := do
+   check s!"printer-util/foldIterAtInContext/covers a stop: {stopped}, at least 3500" (stopped ≥ 3500)
+   check s!"printer-util/foldIterAtInContext/covers an empty match: {empty}, at least 8000" (empty ≥ 8000)
+ 
++/-- The prefilter `RegexMatcher`'s `Pre` strategy uses, by name; `core` for the other strategy. -/
++def preKind (m : RegexMatcher) : String :=
++  match m.regex.strat with
++  | .pre p =>
++    match p.pre with
++    | .memchr _ => "memchr" | .memchr2 .. => "memchr2" | .memchr3 .. => "memchr3" | .memmem _ => "memmem"
++    | .byteSet _ => "byteSet" | .rabinKarp .. => "rabinKarp" | .ahoCorasick .. => "ahoCorasick"
++  | .core _ => "core"
++
++/-- `foldMatchesInContext` against `foldIterAtInContext` (PLAN.md P21.12; the run-first check of
++`RegexMatcher.foldMatchesTo_eq` through `foldMatchesInContext_eq`, Phase 13 rule 3): for every range of every
++buffer, each searcher, and a step that goes on and one that stops at the second match, the same matches and
++the same result, for patterns of every prefilter of the `Pre` strategy and of the other strategy. The cache
++has no `==`; the theorem covers it. -/
++def foldMatchesChecks : TestM Unit := do
++  let mut comps := 0
++  let mut found := 0
++  let mut stopped := 0
++  let mut cut := 0
++  let mut diffs := 0
++  let mut kinds : Array (String × Nat) := #[]
++  for p in ["e", "e|x", "e|x|a", "a|b|e|x", "\n", "\r", "e|\r", "\r|\n|x", "[\r\na-c]", "ab", "aa", "ab|ba|e", "a\nx|ee", "foo|bar|baz|hello|there|xyz",
++      "a*", "", r"\b", r"[A-Z]\w+", "(?m)^", "$", "e$", "^e", "(?s:a.)", "x\n"] do
++    match RegexMatcher.new p with
++    | .error e => fail "printer-util/foldMatchesInContext" s!"{p} does not build: {e}"
++    | .ok matcher =>
++      let kind := preKind matcher
++      let mut n := 0
++      for buf in [b "", b "e", b "eee\n", b "hello there", b "a aa\n aaa", b "Foo Bar\nbaz", b "x\nxx\n",
++          b "ab ab\r\na b", b "😀e😀\n", b "abba\nee\nfoo bar\n", b "xe\nex\n\nae"] do
++        for searcher in [singleLine, crlfLine, multiLine] do
++          for start in [0:buf.size + 1] do
++            for stop in [start:buf.size + 1] do
++              for lim in [2, 100] do
++                let step (ms : Array Match) (m : Match) : Array Match × Bool := (ms.push m, ms.size + 1 < lim)
++                let range := Match.new start stop
++                let ((_, r1), s1) := foldMatchesInContext searcher matcher (Matcher.newCache matcher) buf
++                  range #[] step
++                let ((_, r2), s2) := foldIterAtInContext searcher matcher (Matcher.newCache matcher) buf
++                  range #[] step
++                comps := comps + 1
++                n := n + 1
++                if !s2.isEmpty then found := found + 1
++                if s2.size == lim then stopped := stopped + 1
++                if contextEnd searcher matcher buf range < buf.size then cut := cut + 1
++                if s1 != s2 || r1.toOption != r2.toOption then
++                  diffs := diffs + 1
++                  fail "printer-util/foldMatchesInContext" s!"{p} {repr buf.toList} {start} {stop} {lim}"
++      kinds := match kinds.findIdx? (·.1 == kind) with
++        | some i => kinds.modify i fun (k, c) => (k, c + n)
++        | none => kinds.push (kind, n)
++  IO.println s!"  [foldMatchesInContext] {comps} comparisons ({found} with a match, {stopped} stopped by the step, {cut} cut before the buffer's end); by prefilter: {kinds}"
++  checkEq "printer-util/foldMatchesInContext/differences" diffs 0
++  check s!"printer-util/foldMatchesInContext/covers comparisons: {comps}, at least 50000" (comps ≥ 50000)
++  check s!"printer-util/foldMatchesInContext/covers a match: {found}, at least 15000" (found ≥ 15000)
++  check s!"printer-util/foldMatchesInContext/covers a stop: {stopped}, at least 4000" (stopped ≥ 4000)
++  check s!"printer-util/foldMatchesInContext/covers a cut: {cut}, at least 20000" (cut ≥ 20000)
++  for k in ["memchr", "memchr2", "memchr3", "memmem", "byteSet", "core"] do
++    let c := (kinds.find? (·.1 == k)).map (·.2) |>.getD 0
++    check s!"printer-util/foldMatchesInContext/covers {k}: {c}, at least 1000" (c ≥ 1000)
++
+ def run : TestM Unit := do
+   niceDurationChecks
+   statsChecks
+@@ -286,5 +348,6 @@ def run : TestM Unit := do
+   checkEq "sunk empty" (Sunk.empty.bytes.size, Sunk.empty.«matches».size) (0, 0)
+   isSuffixRangeChecks
+   foldChecks
++  foldMatchesChecks
+ 
+ end Tests.PrinterUtil
+```
+
 ### The later steps: briefs, not tasks
 
 Nothing below has a status marker, so the next-task rule never picks it. Each is built only after a planning session
@@ -36280,7 +37253,7 @@ session does first. The numbers are PR-62's (survey quality) unless a line says 
   and JSON sinks do with the default; (6) a prototype of the whole, timed against PR-63's p4 and its ceilings. "Try": a
   probe that fails goes back to the user as a proposal.
 
-#### Step 3: the match iterator (PR-62 item 5; planned in session 468, A-72: P21.11 printed, the rest PR-65; Q-83 and Q-84 answered A, A-73)
+#### Step 3: the match iterator (PR-62 item 5; planned in session 468, A-72: P21.11 printed, the rest PR-65; Q-83 and Q-84 answered A, A-73; second part planned in session 470, A-74: P21.12 printed, A-73's (2) PR-66)
 
 - **The cost.** 24 allocations a match on the prefilter path (`--count-matches e`: 470 ns a match, rg 31), more on the
   lazy DFA (`-c -o '[A-Z]\w+'`: 1.9 µs, rg 177 ns; `fwdAfter` makes a `some (HalfMatch ..)` for every byte read in a
@@ -36350,6 +37323,29 @@ session does first. The numbers are PR-62's (survey quality) unless a line says 
   them proofs), and a prototype of the engine's per-match allocations (about 52 objects a match, finding 26) with the
   end in `Input`, timed on `one_only_matching_dense` and `one_dense_captures`. Whether (2) stays in step 3 or becomes a
   step of its own is that session's call.
+
+- **What session 470 found** (A-74; the planning of A-73's two decisions; DECISIONS.md PR-66 has the survey, PROGRESS.md
+  "Session 470" the rest; evidence `/home/semar/.cache/leangrep-baselines/phase21-step3b/`, not a dependency).
+
+  27. **(a) and (b) done as one task, P21.12.** The method `foldMatchesTo`, its default body (P21.11's loop as
+      `Matcher.foldLoop`, on `Matcher.cutAt`), and `RegexMatcher`'s override for the `Pre` strategy are proved equal with
+      no hypothesis, the cache included. The locality lemma of (b) is needed only for the prefilters that search the
+      buffer in place, and it holds with no hypothesis for four of them (`memchr`, `memchr2`, `memchr3`, a byte set:
+      `find_cut`); memmem, Rabin-Karp and Aho-Corasick are called directly on the copy. An end in `Input` would not spare
+      the lemma: `Pre.search` hands the prefilter the haystack and the span.
+  28. **Narrower than A-73's text** (A-74): the `Core` strategy keeps the default body (prototype R's direct search there
+      was worth about 2% of P21.11's instructions on `one_only_matching_dense`); `RegexMatcher.matcher_spec` is not
+      extended (Q-85).
+  29. **In instructions over P21.11** (A `a4d87454`, B `ae34b5cc`): `one_count_matches_dense` 0.555, `ml_dense_4m`
+      0.887, `json_invert_2m` 0.964, `one_only_matching_dense` 1.001; step 2's six cases 0.997 to 1.000.
+  30. **(c): surveyed, not prototyped** (PR-66): the end of `Input` touches eight places in seven port files (the lazy
+      and dense DFAs' `eoiFwd`, the reverse start's `fromInputReverse`, the PikeVM, nine look-around reads, `isImpossible`,
+      `setSpan`) and the proofs that name `haystackStart` 247 times in eleven files; whether the HIR semantics gains an
+      end or each engine is proved equal to itself on the cut is the first design question. **A step of its own**, after
+      step 3, planned by a session of its own whose first item is the prototype of the engine's cost a match with the end
+      in `Input` (PR-66's recommendation).
+
+  **Printed: P21.12.** A-73's (2) is PR-66.
 
 #### Step 4: the printing sinks (PR-62 item 6; PR-21 item 4, accepted, A-42; item 3, the end in `Input`, is step 3's: A-73)
 
