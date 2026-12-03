@@ -29,7 +29,7 @@ def run : TestM Unit := do
   let .ok dfa := r | return
   let file ← IO.FS.readBinFile "testdata/dfa/grapheme_break_fwd.littleendian.dfa"
   check "embedded bytes are the file" <|
-    unhex (include_str "../Leangrep/Bstr/Unicode/Fsm/grapheme_break_fwd.littleendian.hex")
+    unhex (include_str "../CODE/Leangrep/Bstr/Unicode/Fsm/grapheme_break_fwd.littleendian.hex")
       == file
   let starts := dfa.st.iter.filter (·.2.1 == .yes) |>.map (·.1)
   check s!"anchored start states all equal ({starts.size})"

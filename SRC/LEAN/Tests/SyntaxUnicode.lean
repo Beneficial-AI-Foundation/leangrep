@@ -51,7 +51,7 @@ def decodedSize (module name : String) : Option Nat :=
   | _, _ => (rangeModules.lookup module).bind fun m => (byName m.get name).map (·.size)
 
 def manifest : TestM Unit := do
-  let text ← IO.FS.readFile "Leangrep/RegexSyntax/UnicodeTables/manifest.txt"
+  let text ← IO.FS.readFile "CODE/Leangrep/RegexSyntax/UnicodeTables/manifest.txt"
   let entries := (text.splitOn "\n").filterMap fun l =>
     match l.splitOn " " with
     | [m, n, k] => k.toNat?.map (m, n, ·)
