@@ -46,6 +46,14 @@ import PROOF.LeangrepProofs.Searcher.Core
 import PROOF.LeangrepProofs.Searcher.Lines
 import PROOF.LeangrepProofs.Searcher.Sink
 import PROOF.LeangrepProofs.Totality
+import PROOF.LeangrepProofs.Specs.ByteSearch
+import PROOF.LeangrepProofs.Specs.Globs
+import PROOF.LeangrepProofs.Specs.IgnoreRules
+import PROOF.LeangrepProofs.Specs.LineMatching
+import PROOF.LeangrepProofs.Specs.Lines
+import PROOF.LeangrepProofs.Specs.LiteralShortcuts
+import PROOF.LeangrepProofs.Specs.RegexEngine
+import PROOF.LeangrepProofs.Specs.RegexMeaning
 
 /-!
 # LeangrepProofs
