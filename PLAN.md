@@ -35710,7 +35710,7 @@ index 9b09f2b..55aa534 100644
 
 **Depends on:** P21.10 `[x]`. **Files:** `Leangrep/Printer/Util.lean`, `Leangrep/Printer/Summary.lean`,
 `Leangrep/Printer/Standard.lean`, `Leangrep/Printer/Json.lean`, `LeangrepProofs/Printer/Util.lean`,
-`LeangrepProofs/Printer/Summary.lean`.
+`LeangrepProofs/Printer/Summary.lean`, `Tests/PrinterUtil.lean`.
 
 **Why.** The summary, standard and JSON sinks find a line's matches with `findIterAtInContext` run in `StateM`, with a
 callback that only counts the match or pushes it: each match goes through `Matcher.tryFindIterAt`'s `for` loop in that
@@ -35733,6 +35733,12 @@ the same searches on the same cut of the buffer, with the state as an argument. 
 - `LeangrepProofs/Printer/Summary.lean`: a private lemma, `foldIterAtInContext_snd`, which is `findIterAtInContext_snd`
   through `foldIterAtInContext_eq`; P21.6's `SummarySink.matched_ok` rewrites with it at its two places. No statement
   changes.
+- `Tests/PrinterUtil.lean`: `foldChecks`, the run-first check (Phase 13 rule 3), in the suite `printer-util`:
+  `foldIterAtInContext` against `findIterAtInContext` run in `StateM`, on every range of nine buffers, twelve patterns
+  (empty matches among them), the three searchers of the suite and a step that goes on or stops at the second match;
+  the matches and the result compared (the cache has no `==`: the theorem covers it). 27,576 comparisons, 0
+  differences; five checks (the differences, and four floors on what the comparisons cover). Run on a fold broken on
+  purpose (an empty match's next start `m.end + 2`), it fails.
 
 **Measured in session 468** (the patch on `7e4c9cc` with the collaborator's rename in `RabinKarp.lean`; the base is
 `.lake/p21/P21.10/B`, `cbeb2850e8379b71`; the patch's binary `a4d87454c94b765b`): in instructions, the four cases of
@@ -35823,21 +35829,22 @@ cases, 2.69 times rg (2.59 on the first 47).
    (`mean-table.py`'s whole output), the geometric means against rg, the batch start loads
    (`.lake/p21/P21.11/*.start.load`), and one bullet under "Performance notes" in two sentences. In PLAN.md: this task
    `[x]`, and row 3 of "The steps" table says P21.11 is done and kept, with `one_count_matches_dense`'s change. One
-   commit (rule 7): the six files of the patch, PLAN.md and PROGRESS.md, added by name.
+   commit (rule 7): the seven files of the patch, PLAN.md and PROGRESS.md, added by name.
 6. **Not kept** (a ratio of step 2 out of bounds, a count of step 3 that moved, a confirmed eligible regression, or no
    gain on the target): `git apply -R .lake/p21/P21.11.patch`, then `lake build` and the four commands with the counts
-   below (they are the same before and after). Mark this task `[~]`; write the readings and the case in PROGRESS.md and
+   below, but for `lake test`'s, which is back to 733,096 passed. Mark this task `[~]`; write the readings and the case in PROGRESS.md and
    a proposal in DECISIONS.md part 3. One commit: PLAN.md, PROGRESS.md and DECISIONS.md, added by name.
 
-**Counts (rule 3).** The patch moves none: `lake build` 358 jobs; `lake test` 80 summary lines, 733,096 passed, 0 failed,
-25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`.
+**Counts (rule 3).** The patch moves one, `lake test`'s passed count, by the five checks of `foldChecks`: `lake build` 358
+jobs; `lake test` 80 summary lines, 733,101 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`.
 
 **Gate: time**, step 4: no eligible regression, and `one_count_matches_dense` an eligible gain (Phase 18 rules 3 and 4;
 the gain is required).
 
 **Done when:** the patch is applied as printed; `cat Leangrep/Printer/Summary.lean Leangrep/Printer/Standard.lean
 Leangrep/Printer/Json.lean | /usr/bin/grep -c 'foldIterAtInContext searcher'` prints 3 and
-`/usr/bin/grep -c '^theorem fold' LeangrepProofs/Printer/Util.lean` prints 2; step 2 prints under 0.88 for
+`/usr/bin/grep -c '^theorem fold' LeangrepProofs/Printer/Util.lean` prints 2; `lake test -- printer-util` prints
+`[foldIterAtInContext] 27576 comparisons` and `0 failed`; step 2 prints under 0.88 for
 `one_count_matches_dense`, under 0.97 for `one_only_matching_dense`, `ml_dense_4m` and `json_invert_2m`, and not above
 1.01 for the six cases of `.lake/p21/instr.sh`; the four commands pass with the counts above; the gate's two readings
 hold and PROGRESS.md has what step 5 lists, or the task is `[~]` with what step 6 lists.
@@ -36125,6 +36132,75 @@ index 03ed809..7e9678c 100644
 +end
 +
  end Leangrep.Printer
+diff --git a/Tests/PrinterUtil.lean b/Tests/PrinterUtil.lean
+index e100610..626a883 100644
+--- a/Tests/PrinterUtil.lean
++++ b/Tests/PrinterUtil.lean
+@@ -9,7 +9,8 @@ import Tests.Harness
+ Suite `printer-util` (PLAN.md P6.1): `custom_decimal_format` of `util.rs` (its only test),
+ and checks on `find_iter_at_in_context`, the trimming functions, `PrinterPath`, `PathPrinter`,
+ `CounterWriter` and `Sunk`, which Rust tests only through the printers; and (P11.8a)
+-`NiceDuration` and `Stats`, which Rust has no tests for.
++`NiceDuration` and `Stats`, which Rust has no tests for; and (P21.11) the run-first check of
++`foldIterAtInContext` against `findIterAtInContext`.
+ -/
+ namespace Tests.PrinterUtil
+ open Tests
+@@ -120,6 +121,47 @@ def isSuffixRangeChecks : TestM Unit := do
+   check s!"printer-util/isSuffixRange/covers a terminator: {yes}, at least 100" (yes ≥ 100)
+   check s!"printer-util/isSuffixRange/covers a clamped end: {clamped}, at least 300" (clamped ≥ 300)
+ 
++/-- `foldIterAtInContext` against `findIterAtInContext` run in `StateM` (PLAN.md P21.11; the run-first
++check of `foldIterAtInContext_eq`, Phase 13 rule 3): for every range of every buffer, each searcher, and a
++step that goes on and one that stops at the second match, the same matches and the same result. The cache
++has no `==`; the theorem covers it. -/
++def foldChecks : TestM Unit := do
++  let mut comps := 0
++  let mut found := 0
++  let mut stopped := 0
++  let mut empty := 0
++  let mut diffs := 0
++  for p in ["e", "a*", "", r"\b", r"[A-Z]\w+", "x|", "(?m)^", "$", "ab|a", r"\w*", "o$|a", "(?s:a.)"] do
++    match RegexMatcher.new p with
++    | .error e => fail "printer-util/foldIterAtInContext" s!"{p} does not build: {e}"
++    | .ok matcher =>
++      for buf in [b "", b "e", b "eee\n", b "hello there", b "a aa\n aaa", b "Foo Bar\nbaz", b "x\nxx\n",
++          b "ab ab\r\na b", b "😀e😀\n"] do
++        for searcher in [singleLine, crlfLine, multiLine] do
++          for start in [0:buf.size + 1] do
++            for stop in [start:buf.size + 1] do
++              for lim in [2, 100] do
++                let step (ms : Array Match) (m : Match) : Array Match × Bool := (ms.push m, ms.size + 1 < lim)
++                let range := Match.new start stop
++                let ((_, r1), s1) := foldIterAtInContext searcher matcher (Matcher.newCache matcher) buf
++                  range #[] step
++                let ((_, r2), s2) := (findIterAtInContext (m := StateM (Array Match)) searcher matcher
++                  (Matcher.newCache matcher) buf range
++                  fun m => modifyGet fun s => ((step s m).2, (step s m).1)).run #[] |>.run
++                comps := comps + 1
++                if !s2.isEmpty then found := found + 1
++                if s2.size == lim then stopped := stopped + 1
++                if s2.any (fun m => m.start == m.end) then empty := empty + 1
++                if s1 != s2 || r1.toOption != r2.toOption then
++                  diffs := diffs + 1
++                  fail "printer-util/foldIterAtInContext" s!"{p} {repr buf.toList} {start} {stop} {lim}"
++  IO.println s!"  [foldIterAtInContext] {comps} comparisons ({found} with a match, {stopped} stopped by the step, {empty} with an empty match)"
++  checkEq "printer-util/foldIterAtInContext/differences" diffs 0
++  check s!"printer-util/foldIterAtInContext/covers comparisons: {comps}, at least 27000" (comps ≥ 27000)
++  check s!"printer-util/foldIterAtInContext/covers a match: {found}, at least 12000" (found ≥ 12000)
++  check s!"printer-util/foldIterAtInContext/covers a stop: {stopped}, at least 3500" (stopped ≥ 3500)
++  check s!"printer-util/foldIterAtInContext/covers an empty match: {empty}, at least 8000" (empty ≥ 8000)
++
+ def run : TestM Unit := do
+   niceDurationChecks
+   statsChecks
+@@ -243,5 +285,6 @@ def run : TestM Unit := do
+     (b "baz\nqux\n", some .after, none, #[b "baz\n", b "qux\n"])
+   checkEq "sunk empty" (Sunk.empty.bytes.size, Sunk.empty.«matches».size) (0, 0)
+   isSuffixRangeChecks
++  foldChecks
+ 
+ end Tests.PrinterUtil
 ```
 
 ### The later steps: briefs, not tasks

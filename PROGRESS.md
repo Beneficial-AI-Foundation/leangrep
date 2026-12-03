@@ -23679,8 +23679,8 @@ it, and each session committed only its own hunks. The prototypes ran in a scrat
 collaborator's uncommitted rename in `Leangrep/AhoCorasick/Packed/RabinKarp.lean` applied (so its base binary is
 `.lake/p21/P21.10/B`, `cbeb2850e8379b71`). **No file under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `scripts/` or `c/`
 changed on `main`.** Edited: DECISIONS.md (A-72; PR-65; Q-83, Q-84), PLAN.md (under step 3's brief: findings 22 to 26;
-P21.11 with its script and patch; the table of phases, step 3's row, the paragraph of the tasks a session may take, and the
-order note) and this file. Evidence (not a dependency): `/home/semar/.cache/leangrep-baselines/phase21-step3-plan/`.
+P21.11 with its script and patch; the table of phases, step 3's row, the paragraph of the tasks a session may take, the
+order note, the next-task note and the brief's heading) and this file. Evidence (not a dependency): `/home/semar/.cache/leangrep-baselines/phase21-step3-plan/`.
 
 - **The benchmarks.** The current table is session 466's (P21.10's gate): 2.71 times rg on the geometric mean of the 54
   cases, 2.60 on the first 47; no case at rg. The untracked `BENCHMARK.md` (2.74, binary `2986edfb`) is one step behind;
@@ -23706,8 +23706,8 @@ order note) and this file. Evidence (not a dependency): `/home/semar/.cache/lean
 - **P21.11 printed** (F). Built on the scratch tree with its proofs: `foldIterGo_eq` (by induction on the fuel after the
   range's `forIn` is rewritten to a list's) and `foldIterAtInContext_eq`, both `[propext, Classical.choice, Quot.sound]`;
   P21.6's `SummarySink.matched_ok` rewrites with a private `foldIterAtInContext_snd` and keeps its statement. Run first
-  before the proof, natively (`probe/Fold.lean`): 760 comparisons of the fold against `findIterAt` in `StateM`, the cache,
-  state and result, 0 differences. The four commands there: `lake build` 358 jobs; `lake test` 80 summary lines, 733,096 passed, 0 failed, 25,968 skipped;
+  before the proof, natively (`probe/Fold.lean`): 760 comparisons of the fold against `findIterAt` in `StateM`, the state
+  and the result (the cache has no `==`), 0 differences. The four commands there: `lake build` 358 jobs; `lake test` 80 summary lines, 733,096 passed, 0 failed, 25,968 skipped;
   `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok` (`main`'s counts: the patch moves
   none). The header line, added after them, changes no code: rebuilt, the binary has the same bytes, and `lake build` (358
   jobs) and `lint` pass again. The binary is `a4d87454c94b765b`. The patch and the script extracted from the edited
@@ -23720,7 +23720,7 @@ order note) and this file. Evidence (not a dependency): `/home/semar/.cache/lean
   with no eligible regression is recorded; a schedule that completes without naming it takes P21.11 out (F goes to PR-65
   as a question); over the cap, P21.11 stays printed, "not timed in planning: load", since its own gate requires the gain
   and undoes the patch without it; no run repeated for its look. `progress.log`: batch 1 A 10:21:27 (it waited on the load
-  until 10:49:42), 2 B 10:56:40, 3 B 10:59:22, 4 A 11:08:50; start loads 1.95, 1.93, 1.93, 1.82 (the user's video call ran
+  until 10:49:42), 2 B 10:56:40, 3 B 10:59:22, 4 A 11:08:50; start loads 1.95, 1.93, 1.93, 1.82 (an interactive application ran
   from about 10:50, near 40% of a core, and the other session's runs had ended); all eight `*.exit` 0, all `*.err` empty;
   both pooled files `Checks passed`, every row `ok`. `pooled.hist.txt`: `ELIGIBLE REGRESSIONS: none.`, `ELIGIBLE TARGET
   GAINS` names `one_count_matches_dense` (328.043 to 275.037 ms on the medians, −16.16%) and five more (`ml_dense_4m`
@@ -23735,3 +23735,30 @@ order note) and this file. Evidence (not a dependency): `/home/semar/.cache/lean
   `SinkMatch.lines` and `trimLineTerminator`'s byte array; step 4.
 - **Next:** P21.11 (the first `[ ]` task in file order whose dependencies are `[x]`). Q-83, Q-84 and Q-81 wait for the
   user; nothing printed waits on them.
+
+## Session 468, continued: 2026-12-03: P21.11 gains its run-first check; checks after a review
+
+A review of the first commit (`9ef1e97`) found that P21.11 added two definitions proved equal to the code they stand for
+without the run-first suite every such task of Phase 21 carried (Phase 13 rule 3: P21.2, P21.4, P21.5, P21.7). Edited:
+PLAN.md (P21.11: its files, what the patch does, its counts, step 5's and step 6's lines, "done when", and the patch),
+DECISIONS.md (A-72's line on P21.11) and this file (three corrections in the entry above, and this entry).
+
+- **The check.** `foldChecks` in `Tests/PrinterUtil.lean` (suite `printer-util`): `foldIterAtInContext` against
+  `findIterAtInContext` run in `StateM`, on every range of nine buffers, twelve patterns, the suite's three searchers and
+  two steps (one stops at the second match); 27,576 comparisons, 12,902 with a match, 3,851 stopped by the step, 8,668
+  with an empty match, 0 differences. Its floors are set under those counts. With the fold broken on purpose (an empty
+  match's next start `m.end + 2` in `foldIterGo`) the suite fails (the first failure: `a*` on `a aa\n aaa`, range 0 to 3);
+  restored, the port file is the patch's again, byte for byte.
+- **Rebuilt on the commit P21.11 starts from.** A second scratch worktree of `9ef1e97` (session 467's commit beneath it),
+  with the collaborator's rename and the new patch: `lake build` 358 jobs; `lake test` 80 summary lines, 733,101 passed, 0 failed,
+  25,968 skipped (`printer-util` 106 passed: the five new checks); `difftest-selftest: 26 passed, 0 failed`; `difftest:
+  2903 passed, 0 failed`; `lint: ok`. Session 467 changed only doc comments in the proof files
+  the patch imports (`LeangrepProofs/Searcher/Lines.lean`, `LeangrepProofs/Memchr.lean`), and its counts are session
+  466's. The patch extracted from PLAN.md with the task's `awk` line is byte-identical to the tested diff; `git apply
+  --check` passes on `main`. The binary is still `a4d87454c94b765b` (the test is not in it).
+- **Checked by reading, not run:** step 2's fallback, `scripts/bench.sh -n 1 ml_dense_4m json_invert_2m`: any `bench.sh`
+  run makes the whole corpus (`ensure_corpus`, `make_gen`), `gen/ml4.txt` and `gen/slice2.txt` among it. The corpus
+  existed.
+- **Corrected in the entry above:** the probe compared the state and the result, not the cache (the cache has no `==`;
+  only the theorem covers it).
+- **Next:** unchanged: P21.11.

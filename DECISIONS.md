@@ -2870,8 +2870,8 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     path and 15,748 on the lazy DFA's (rg 319 and 1,298). Four prototypes; R and W together take
     `one_count_matches_dense` to 0.436 of its instructions (327 to 122 ms; rg 29).
   - **Printed: P21.11** (the iteration as a pure fold, the copy kept, no `Api` change; 0.856 of the instructions on
-    `one_count_matches_dense`), built, proved (`foldIterGo_eq`, `foldIterAtInContext_eq`; P21.6's statements unchanged)
-    and run through the four commands on the scratch tree, then extracted from PLAN.md and checked with `git apply
+    `one_count_matches_dense`), built, proved (`foldIterGo_eq`, `foldIterAtInContext_eq`; P21.6's statements unchanged; its
+    run-first check a suite of `Tests/PrinterUtil.lean`) and run through the four commands on the scratch tree, then extracted from PLAN.md and checked with `git apply
     --check`. One schedule of its gate, run by the session on the same two binaries, named `one_count_matches_dense`
     an eligible gain (328.0 to 275.0 ms on the medians, −16.16%) and no eligible regression; 0.988 of before on the
     geometric mean of the 54 cases, 2.69 times rg.
