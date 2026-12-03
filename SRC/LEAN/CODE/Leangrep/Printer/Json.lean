@@ -115,7 +115,7 @@ def putCache (self : JSONSink M Cache) (cache : Cache) : JSONSink M Cache :=
 def recordMatches (self : JSONSink M Cache) (searcher : Searcher) (bytes : ByteArray)
     (range : Match) : Except SinkError (JSONSink M Cache) := do
   let (cache, self) := self.takeCache
-  let ((cache, r), ms) := foldIterAtInContext searcher self.matcher cache bytes range #[] fun ms m =>
+  let ((cache, r), ms) := foldMatchesInContext searcher self.matcher cache bytes range #[] fun ms m =>
     (ms.push (Match.new (m.start - range.start) (m.end - range.start)), true)
   r
   let self := self.putCache cache

@@ -598,7 +598,7 @@ def recordMatches (self : StandardSink M Cache) (searcher : Searcher) (bytes : B
     { self with standard := { self.standard with «matches» := ms } }
   if !self.needsMatchGranularity then return setMatches self #[]
   let (cache, self) := self.takeCache
-  let ((cache, r), ms) := foldIterAtInContext searcher self.matcher cache bytes range #[] fun ms m =>
+  let ((cache, r), ms) := foldMatchesInContext searcher self.matcher cache bytes range #[] fun ms m =>
     (ms.push (Match.new (m.start - range.start) (m.end - range.start)), true)
   r
   let self := self.putCache cache

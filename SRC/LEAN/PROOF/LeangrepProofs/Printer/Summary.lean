@@ -72,6 +72,18 @@ private theorem foldIterAtInContext_snd {M Caps MErr Cache : Type} [Matcher M Ca
   rw [foldIterAtInContext_eq]
   exact findIterAtInContext_snd hne se matcher cache bytes range _ n
 
+/-- `foldMatchesInContext` of a matcher that cannot fail reports no error (PLAN.md Phase 21, step 3,
+P21.12), whatever its `foldMatchesTo`. -/
+private theorem foldMatchesInContext_snd {M Caps MErr Cache : Type} [Matcher M Caps MErr Cache]
+    [ToString MErr] (hne : MErr → False) (se : Searcher) (matcher : M) (cache : Cache)
+    (bytes : ByteArray) (range : Matcher.Match) (n : Nat) (step : Nat → Matcher.Match → Nat × Bool) :
+    (foldMatchesInContext se matcher cache bytes range n step).1.2 = .ok () := by
+  unfold foldMatchesInContext
+  split
+  rename_i x c r s' _
+  rw [except_eq_ok hne r]
+  rfl
+
 section
 variable {M Caps MErr Cache : Type} [Matcher M Caps MErr Cache] [ToString MErr]
 
@@ -106,7 +118,7 @@ private theorem SummarySink.matched_ok (hne : MErr → False) (s : SummarySink M
     | true =>
       unfold SummarySink.matched
       simp only [hm]
-      rw [foldIterAtInContext_snd hne]
+      rw [foldMatchesInContext_snd hne]
       refine Exists.intro ?w ⟨?h, ?_, ?_⟩
       case h =>
         refine Eq.trans (b := Except.ok (!summary.config.kind.quitEarly, _)) rfl ?_
@@ -117,7 +129,7 @@ private theorem SummarySink.matched_ok (hne : MErr → False) (s : SummarySink M
   | some st =>
     unfold SummarySink.matched
     simp only [Option.isNone_some, Bool.false_and]
-    rw [foldIterAtInContext_snd hne]
+    rw [foldMatchesInContext_snd hne]
     exact ⟨_, rfl, rfl, rfl⟩
 
 /-- A list count over `range (m + 1)` peels its first index. -/

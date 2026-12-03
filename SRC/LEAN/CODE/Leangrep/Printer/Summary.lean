@@ -146,7 +146,7 @@ def matched (self : SummarySink M Cache) (searcher : Searcher) (mat : SinkMatch)
   let isMultiLine := self.multiLine searcher
   let (sinkMatchCount, self) ← if self.stats.isNone && !isMultiLine then pure (1, self) else do
     let (cache, self) := self.takeCache
-    let ((cache, r), count) := foldIterAtInContext searcher self.matcher cache
+    let ((cache, r), count) := foldMatchesInContext searcher self.matcher cache
       mat.buffer mat.bytesRangeInBuffer 0 fun n _ => (n + 1, true)
     r
     -- `find_iter_at_in_context` may find none, though there is at least one.

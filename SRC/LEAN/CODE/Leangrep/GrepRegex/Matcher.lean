@@ -25,7 +25,12 @@ Deliberate differences from Rust:
   prefilter's (`preLines`), and the lazy DFA's are searched on its forward cache, taken out of the
   `RegexCache` once for the call, by the read-only loops of `Hybrid/Search.lean` (`coreLines`).
   `LeangrepProofs/GrepRegex/ScanLines.lean` proves the override equal to the default body, the
-  cache included. `window` and `candidateLine` are no longer `private`: the proof names them.
+  cache included. `window`, `candidateLine` and `input` are no longer `private`: the proofs name them.
+- `foldMatchesTo` (PLAN.md Phase 21, step 3, P21.12; not Rust's: `Matcher.lean` header) is overridden
+  for the `Pre` strategy: the prefilter is called directly, one call a match (`preMatches`), and when it
+  reads only the span it is given (`memchr`, `memchr2`, `memchr3`, a byte set: `preLocal`) it searches
+  the buffer up to the end, without the default's copy. `LeangrepProofs/GrepRegex/FoldMatches.lean` proves the override
+  equal to the default body, the cache included.
 -/
 namespace Leangrep.GrepRegex
 
@@ -103,7 +108,7 @@ def new (pattern : String) : Except Error RegexMatcher := RegexMatcherBuilder.ne
 def newLineMatcher (pattern : String) : Except Error RegexMatcher :=
   (RegexMatcherBuilder.new.lineTerminator (some '\n'.toUInt8)).build pattern
 
-private def input (haystack : ByteArray) (pos : Nat) : Input := (Input.new haystack).setRange pos
+def input (haystack : ByteArray) (pos : Nat) : Input := (Input.new haystack).setRange pos
 
 /-- The search of `haystack[start..]` as a haystack of its own, with offsets in `haystack`. -/
 def window (haystack : ByteArray) (start : Nat) : Input :=
@@ -268,6 +273,70 @@ mode, a cache without the lazy DFA's). -/
     | _, cache => dflt cache
   | _, _ => dflt cache
 
+/-! ### `foldMatchesTo` (PLAN.md Phase 21, step 3, P21.12) -/
+
+/-- The prefilters that read only the span they are given, so that a search of the buffer up to an
+end answers what a search of the copy cut there answers. -/
+def preLocal : RegexAutomata.Util.Prefilter.Choice → Bool
+  | .memchr _ | .memchr2 _ _ | .memchr3 _ _ _ | .byteSet _ => true
+  | _ => false
+
+-- ponytail: memmem, Rabin-Karp and Aho-Corasick keep the copy (their locality is a proof over their loops); an end
+-- in `Input` (A-73, Q-84 A) or a congruence lemma for each takes the copy away for them too.
+
+/-- `isImpossible` of the search of `haystack[..stop]` from `pos`, unanchored. -/
+@[inline] def impossibleTo (info : RegexAutomata.Meta.RegexInfo) (pos stop : Nat) : Bool :=
+  if pos > 0 && info.isAlwaysAnchoredStart then true else
+  match info.propsUnion.minimumLen with
+  | none => false
+  | some minlen =>
+    if stop - pos < minlen then true
+    else if info.isAlwaysAnchoredStart && info.isAlwaysAnchoredEnd then
+      match info.propsUnion.maximumLen with
+      | none => false
+      | some maxlen => stop - pos > maxlen
+    else false
+
+/-- The `Pre` strategy's matches in `hay[..stop]` from `lastEnd`: `Matcher.foldLoop`'s loop with the
+prefilter's search, on the buffer itself. -/
+@[specialize] def preMatches {σ : Type} (pre : RegexAutomata.Util.Prefilter.Choice)
+    (info : RegexAutomata.Meta.RegexInfo) (hay : ByteArray) (stop : Nat) (step : σ → Match → σ × Bool) :
+    Nat → Nat → Option Nat → σ → σ
+  | 0, _, _, s => s
+  | fuel + 1, lastEnd, lastMatch, s =>
+    if lastEnd > stop || impossibleTo info lastEnd stop then s else
+    match pre.find hay ⟨lastEnd, stop⟩ with
+    | none => s
+    | some sp =>
+      let x := RegexAutomata.Match.new PatternID.ZERO sp
+      let m := Match.new x.start x.end
+      if m.start == m.end then
+        if lastMatch == some m.end then preMatches pre info hay stop step fuel (m.end + 1) lastMatch s
+        else match step s m with
+          | (s, true) => preMatches pre info hay stop step fuel (m.end + 1) (some m.end) s
+          | (s, false) => s
+      else match step s m with
+        | (s, true) => preMatches pre info hay stop step fuel m.end (some m.end) s
+        | (s, false) => s
+
+/-- `foldMatchesTo` for `RegexMatcher`: for the `Pre` strategy, `preMatches`, on the buffer when its
+prefilter is `preLocal` and on the default body's copy otherwise; for the others, the default body. -/
+@[inline] def foldMatchesToImpl {σ : Type} (m : RegexMatcher) (haystack : ByteArray) (pos stop : Nat)
+    (cache : RegexCache) (s : σ) (step : σ → Match → σ × Bool) : (RegexCache × Except NoError Unit) × σ :=
+  let dflt (_ : Unit) :=
+    let hay := Matcher.cutAt haystack stop
+    Matcher.foldLoop (fun pos cache =>
+      let (r, cache) := RegexMatcher.onRegex cache fun c =>
+        (m.regex.searchWith (RegexMatcher.input hay pos)).run c
+      (cache, (.ok (r.map fun x => Match.new x.start x.end) : Except NoError _))) hay.size step (hay.size + 2)
+      pos none cache s
+  match m.regex.strat with
+  | .pre p =>
+    let stop := min stop haystack.size
+    let hay := if preLocal p.pre then haystack else Matcher.cutAt haystack stop
+    ((cache, .ok ()), preMatches p.pre m.regex.info hay stop step (stop + 2) pos none s)
+  | _ => dflt ()
+
 end RegexMatcher
 
 instance : Matcher.Captures RegexCaptures where
@@ -304,5 +373,6 @@ instance : Matcher RegexMatcher RegexCaptures NoError RegexCache where
     let (r, cache) := m.candidateLine (RegexMatcher.window haystack start) cache
     (cache, .ok r)
   scanCandidateLines := RegexMatcher.scanCandidateLinesImpl
+  foldMatchesTo := RegexMatcher.foldMatchesToImpl
 
 end Leangrep.GrepRegex

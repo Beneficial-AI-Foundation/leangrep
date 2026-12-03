@@ -10,7 +10,8 @@ Suite `printer-util` (PLAN.md P6.1): `custom_decimal_format` of `util.rs` (its o
 and checks on `find_iter_at_in_context`, the trimming functions, `PrinterPath`, `PathPrinter`,
 `CounterWriter` and `Sunk`, which Rust tests only through the printers; and (P11.8a)
 `NiceDuration` and `Stats`, which Rust has no tests for; and (P21.11) the run-first check of
-`foldIterAtInContext` against `findIterAtInContext`.
+`foldIterAtInContext` against `findIterAtInContext`; and (P21.12) the run-first check of
+`foldMatchesInContext` against `foldIterAtInContext`.
 -/
 namespace Tests.PrinterUtil
 open Tests
@@ -162,6 +163,67 @@ def foldChecks : TestM Unit := do
   check s!"printer-util/foldIterAtInContext/covers a stop: {stopped}, at least 3500" (stopped ≥ 3500)
   check s!"printer-util/foldIterAtInContext/covers an empty match: {empty}, at least 8000" (empty ≥ 8000)
 
+/-- The prefilter `RegexMatcher`'s `Pre` strategy uses, by name; `core` for the other strategy. -/
+def preKind (m : RegexMatcher) : String :=
+  match m.regex.strat with
+  | .pre p =>
+    match p.pre with
+    | .memchr _ => "memchr" | .memchr2 .. => "memchr2" | .memchr3 .. => "memchr3" | .memmem _ => "memmem"
+    | .byteSet _ => "byteSet" | .rabinKarp .. => "rabinKarp" | .ahoCorasick .. => "ahoCorasick"
+  | .core _ => "core"
+
+/-- `foldMatchesInContext` against `foldIterAtInContext` (PLAN.md P21.12; the run-first check of
+`RegexMatcher.foldMatchesTo_eq` through `foldMatchesInContext_eq`, Phase 13 rule 3): for every range of every
+buffer, each searcher, and a step that goes on and one that stops at the second match, the same matches and
+the same result, for patterns of every prefilter of the `Pre` strategy and of the other strategy. The cache
+has no `==`; the theorem covers it. -/
+def foldMatchesChecks : TestM Unit := do
+  let mut comps := 0
+  let mut found := 0
+  let mut stopped := 0
+  let mut cut := 0
+  let mut diffs := 0
+  let mut kinds : Array (String × Nat) := #[]
+  for p in ["e", "e|x", "e|x|a", "a|b|e|x", "\n", "\r", "e|\r", "\r|\n|x", "[\r\na-c]", "ab", "aa", "ab|ba|e", "a\nx|ee", "foo|bar|baz|hello|there|xyz",
+      "a*", "", r"\b", r"[A-Z]\w+", "(?m)^", "$", "e$", "^e", "(?s:a.)", "x\n"] do
+    match RegexMatcher.new p with
+    | .error e => fail "printer-util/foldMatchesInContext" s!"{p} does not build: {e}"
+    | .ok matcher =>
+      let kind := preKind matcher
+      let mut n := 0
+      for buf in [b "", b "e", b "eee\n", b "hello there", b "a aa\n aaa", b "Foo Bar\nbaz", b "x\nxx\n",
+          b "ab ab\r\na b", b "😀e😀\n", b "abba\nee\nfoo bar\n", b "xe\nex\n\nae"] do
+        for searcher in [singleLine, crlfLine, multiLine] do
+          for start in [0:buf.size + 1] do
+            for stop in [start:buf.size + 1] do
+              for lim in [2, 100] do
+                let step (ms : Array Match) (m : Match) : Array Match × Bool := (ms.push m, ms.size + 1 < lim)
+                let range := Match.new start stop
+                let ((_, r1), s1) := foldMatchesInContext searcher matcher (Matcher.newCache matcher) buf
+                  range #[] step
+                let ((_, r2), s2) := foldIterAtInContext searcher matcher (Matcher.newCache matcher) buf
+                  range #[] step
+                comps := comps + 1
+                n := n + 1
+                if !s2.isEmpty then found := found + 1
+                if s2.size == lim then stopped := stopped + 1
+                if contextEnd searcher matcher buf range < buf.size then cut := cut + 1
+                if s1 != s2 || r1.toOption != r2.toOption then
+                  diffs := diffs + 1
+                  fail "printer-util/foldMatchesInContext" s!"{p} {repr buf.toList} {start} {stop} {lim}"
+      kinds := match kinds.findIdx? (·.1 == kind) with
+        | some i => kinds.modify i fun (k, c) => (k, c + n)
+        | none => kinds.push (kind, n)
+  IO.println s!"  [foldMatchesInContext] {comps} comparisons ({found} with a match, {stopped} stopped by the step, {cut} cut before the buffer's end); by prefilter: {kinds}"
+  checkEq "printer-util/foldMatchesInContext/differences" diffs 0
+  check s!"printer-util/foldMatchesInContext/covers comparisons: {comps}, at least 50000" (comps ≥ 50000)
+  check s!"printer-util/foldMatchesInContext/covers a match: {found}, at least 15000" (found ≥ 15000)
+  check s!"printer-util/foldMatchesInContext/covers a stop: {stopped}, at least 4000" (stopped ≥ 4000)
+  check s!"printer-util/foldMatchesInContext/covers a cut: {cut}, at least 20000" (cut ≥ 20000)
+  for k in ["memchr", "memchr2", "memchr3", "memmem", "byteSet", "core"] do
+    let c := (kinds.find? (·.1 == k)).map (·.2) |>.getD 0
+    check s!"printer-util/foldMatchesInContext/covers {k}: {c}, at least 1000" (c ≥ 1000)
+
 def run : TestM Unit := do
   niceDurationChecks
   statsChecks
@@ -286,5 +348,6 @@ def run : TestM Unit := do
   checkEq "sunk empty" (Sunk.empty.bytes.size, Sunk.empty.«matches».size) (0, 0)
   isSuffixRangeChecks
   foldChecks
+  foldMatchesChecks
 
 end Tests.PrinterUtil

@@ -137,6 +137,83 @@ theorem foldIterAtInContext_eq [ToString Err] (searcher : Searcher) (matcher : M
 #guard_msgs in
 #print axioms foldIterAtInContext_eq
 
+/-! ### `foldMatchesInContext` (PLAN.md Phase 21, step 3, P21.12) -/
+
+/-- A cut at or past the end is the array itself. -/
+theorem extract_zero_of_size_le (a : ByteArray) (e : Nat) (h : a.size ≤ e) : a.extract 0 e = a := by
+  apply ByteArray.ext
+  rw [ByteArray.data_extract]
+  exact Array.extract_eq_self_of_le h
+
+/-- `foldIterGo` is `Matcher.foldLoop` of `findAt` on the same haystack. -/
+theorem foldIterGo_eq_foldLoop (matcher : M) (hay : ByteArray) (step : σ → Match → σ × Bool) :
+    ∀ (fuel lastEnd : Nat) (lastMatch : Option Nat) (cache : Cache) (s : σ),
+      foldIterGo matcher hay step fuel lastEnd lastMatch cache s =
+        Matcher.foldLoop (Matcher.findAt matcher hay) hay.size step fuel lastEnd lastMatch cache s := by
+  intro fuel
+  induction fuel with
+  | zero => intros; rfl
+  | succ n ih =>
+    intro lastEnd lastMatch cache s
+    unfold foldIterGo Matcher.foldLoop
+    by_cases h : lastEnd > hay.size
+    · simp only [h, ite_true]
+    · simp only [h, ite_false]
+      rcases Matcher.findAt matcher hay lastEnd cache with ⟨c, e | _ | m⟩
+      · rfl
+      · rfl
+      · dsimp only
+        by_cases he : (m.start == m.end) = true
+        · by_cases hl : (lastMatch == some m.end) = true
+          · simp only [he, hl, ite_true, ih]
+          · simp only [he, hl, ite_true]
+            rcases step s m with ⟨s', _ | _⟩
+            · rfl
+            · exact ih _ _ _ _
+        · simp only [he]
+          rcases step s m with ⟨s', _ | _⟩
+          · rfl
+          · exact ih _ _ _ _
+
+/-- info: 'Leangrep.Printer.foldIterGo_eq_foldLoop' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms foldIterGo_eq_foldLoop
+
+/-- `foldMatchesInContext` is `foldIterAtInContext` for a matcher whose `foldMatchesTo` is the default
+body on `bytes` (`RegexMatcher`'s is: `LeangrepProofs/GrepRegex/FoldMatches.lean`). -/
+theorem foldMatchesInContext_eq [ToString Err] (searcher : Searcher) (matcher : M) (cache : Cache)
+    (bytes : ByteArray) (range : Match) (s : σ) (step : σ → Match → σ × Bool)
+    (hdef : ∀ (pos stop : Nat) (cache : Cache) (s : σ) (step : σ → Match → σ × Bool),
+      Matcher.foldMatchesTo matcher bytes pos stop cache s step =
+        Matcher.foldLoop (Matcher.findAt matcher (Matcher.cutAt bytes stop)) (Matcher.cutAt bytes stop).size
+          step ((Matcher.cutAt bytes stop).size + 2) pos none cache s) :
+    foldMatchesInContext searcher matcher cache bytes range s step =
+      foldIterAtInContext searcher matcher cache bytes range s step := by
+  unfold foldMatchesInContext foldIterAtInContext
+  rw [hdef]
+  have hcut : Matcher.cutAt bytes (contextEnd searcher matcher bytes range) =
+      (if searcher.multiLineWithMatcher matcher then
+        if bytes.size - range.end >= MAX_LOOK_AHEAD then bytes.extract 0 (range.end + MAX_LOOK_AHEAD)
+        else bytes
+      else bytes.extract 0 (trimLineTerminator searcher bytes (Match.new 0 range.end)).2.end) := by
+    unfold contextEnd Matcher.cutAt
+    split
+    · split
+      · split
+        · rfl
+        · exact (extract_zero_of_size_le _ _ (by omega)).symm
+      · simp
+    · split
+      · rfl
+      · exact (extract_zero_of_size_le _ _ (by omega)).symm
+  rw [hcut]
+  dsimp only
+  rw [foldIterGo_eq_foldLoop]
+
+/-- info: 'Leangrep.Printer.foldMatchesInContext_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms foldMatchesInContext_eq
+
 end
 
 end Leangrep.Printer

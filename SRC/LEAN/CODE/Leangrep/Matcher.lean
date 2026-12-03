@@ -23,6 +23,11 @@ Deliberate differences from Rust:
   Its default is the `findCandidateLineWindow` calls, one a line (`Matcher.scanLines`), so a
   matcher that does not override it answers as before; `RegexMatcher` overrides it to keep its
   search state between lines, and its override is proved equal to the default, the cache included.
+- A fourth, `foldMatchesTo` (PLAN.md Phase 21, step 3, P21.12; PR-65, A-73): a line's matches up to
+  an end, folded by a pure `step`, for the sinks' iteration (`Printer.foldMatchesInContext`). Its
+  default is the iteration on the copy `haystack[..stop]` (`Matcher.foldLoop`, P21.11's loop);
+  `RegexMatcher` overrides it to search the `Pre` strategy's literal without the copy, and its
+  override is proved equal to the default, the cache included.
 - `Matcher`'s associated types are the class's `outParam`s `Caps`, `Err` and `Cache`. Its fields
   are the required methods (`newCache`, `findAt`, `newCaptures`) and the methods ripgrep's
   matchers override, with Rust's defaults. The other provided methods are functions after the class, so no
@@ -221,6 +226,33 @@ def Matcher.scanLines {Cache Err σ : Type}
       | (s, some next) => Matcher.scanLines find size step fuel next cache s
       | (s, none) => (cache, .ok (s, none))
 
+/-- The loop of `foldMatchesTo`'s default body (PLAN.md Phase 21, step 3, P21.12): `tryFindIterAt`'s
+loop as a recursion whose state is its arguments, over a haystack of `size` bytes searched by `find`
+(`findAt` of the haystack, from the given position). `step` answers the new state and whether to go
+on; the state comes back on every exit. `fuel` bounds the rounds (`size + 2`, the loop's range). -/
+@[specialize] def Matcher.foldLoop {Cache Err σ : Type}
+    (find : Nat → Cache → Cache × Except Err (Option Matcher.Match)) (size : Nat)
+    (step : σ → Matcher.Match → σ × Bool) : Nat → Nat → Option Nat → Cache → σ → (Cache × Except Err Unit) × σ
+  | 0, _, _, cache, s => ((cache, .ok ()), s)
+  | fuel + 1, lastEnd, lastMatch, cache, s =>
+    if lastEnd > size then ((cache, .ok ()), s) else
+    match find lastEnd cache with
+    | (cache, .error e) => ((cache, .error e), s)
+    | (cache, .ok none) => ((cache, .ok ()), s)
+    | (cache, .ok (some m)) =>
+      if m.start == m.end then
+        if lastMatch == some m.end then Matcher.foldLoop find size step fuel (m.end + 1) lastMatch cache s
+        else match step s m with
+          | (s, true) => Matcher.foldLoop find size step fuel (m.end + 1) (some m.end) cache s
+          | (s, false) => ((cache, .ok ()), s)
+      else match step s m with
+        | (s, true) => Matcher.foldLoop find size step fuel m.end (some m.end) cache s
+        | (s, false) => ((cache, .ok ()), s)
+
+/-- `haystack[..stop]`: the haystack itself when `stop` is at or past its end, else a copy. -/
+@[inline] def Matcher.cutAt (haystack : ByteArray) (stop : Nat) : ByteArray :=
+  if stop < haystack.size then haystack.extract 0 stop else haystack
+
 open Matcher in
 /-- A regex implementation that the searcher and printer are written against. `Caps` and
 `Err` are Rust's associated types `Captures` and `Error`; `Cache` is what a search needs and
@@ -289,6 +321,16 @@ class Matcher (M : Type) (Caps : outParam Type) (Err : outParam Type) (Cache : o
     fun m haystack start cache s step =>
       Matcher.scanLines (findCandidateLineWindow m haystack) haystack.size step (haystack.size + 1)
         start cache s
+  /-- The matches of `haystack[..stop]` from `pos`, as `tryFindIterAt` finds them, each handed to a
+  pure `step` that answers the new state and whether to go on (PLAN.md Phase 21, step 3; not
+  Rust's). By default `Matcher.foldLoop` of `findAt` on the copy `haystack[..stop]`; a matcher
+  overrides it to search without the copy, and must answer what the default answers, the cache
+  and the state included. -/
+  foldMatchesTo {σ : Type} : M → ByteArray → Nat → Nat → Cache → σ → (σ → Match → σ × Bool) →
+      (Cache × Except Err Unit) × σ :=
+    fun m haystack pos stop cache s step =>
+      let hay := Matcher.cutAt haystack stop
+      Matcher.foldLoop (findAt m hay) hay.size step (hay.size + 2) pos none cache s
 
 namespace Matcher
 

@@ -34,6 +34,10 @@ Deliberate differences from Rust:
   printing and summary sinks call `findIterAtInContext` with a callback that only updates a state, so they
   call this pure fold instead, which builds none of `StateM`'s closures a match.
   `LeangrepProofs/Printer/Util.lean` proves it equal to `findIterAtInContext` run in `StateM`.
+- `foldMatchesInContext` (PLAN.md Phase 21, step 3, P21.12; not Rust's): `foldIterAtInContext` through
+  the matcher's `foldMatchesTo`, which a matcher may answer without the copy of the buffer; the sinks
+  call it. `LeangrepProofs/Printer/Util.lean` proves it equal to `foldIterAtInContext` for a matcher
+  whose `foldMatchesTo` is the default body (`foldMatchesInContext_eq`).
 -/
 namespace Leangrep.Printer
 
@@ -213,6 +217,25 @@ step 3; not Rust's): the same cut of `bytes`, the same searches, without the mon
   let ((cache, r), s) := foldIterGo matcher bytes
     (fun s m => if m.start >= range.end then (s, false) else step s m) (bytes.size + 2) range.start none
     cache s
+  ((cache, r.mapError toString), s)
+
+/-- Where `findIterAtInContext` cuts `bytes` for `range`: the line's end without its terminator for a
+single-line search, `MAX_LOOK_AHEAD` bytes past the range (or the buffer's end) for a multi-line one. -/
+@[inline] def contextEnd {M Caps Err Cache : Type} [Matcher M Caps Err Cache] (searcher : Searcher)
+    (matcher : M) (bytes : ByteArray) (range : Match) : Nat :=
+  if searcher.multiLineWithMatcher matcher then
+    if bytes.size - range.end >= MAX_LOOK_AHEAD then range.end + MAX_LOOK_AHEAD
+    else bytes.size
+  else (trimLineTerminator searcher bytes (Match.new 0 range.end)).2.end
+
+/-- `foldIterAtInContext` through `Matcher.foldMatchesTo` (PLAN.md Phase 21, step 3, P21.12; not Rust's):
+the matches of `bytes` cut at `contextEnd`, which the matcher may find without copying it. -/
+@[inline] def foldMatchesInContext {M Caps Err Cache σ : Type} [Matcher M Caps Err Cache] [ToString Err]
+    (searcher : Searcher) (matcher : M) (cache : Cache) (bytes : ByteArray) (range : Match) (s : σ)
+    (step : σ → Match → σ × Bool) : (Cache × Except String Unit) × σ :=
+  let ((cache, r), s) := Matcher.foldMatchesTo matcher bytes range.start
+    (contextEnd searcher matcher bytes range) cache s
+    (fun s m => if m.start >= range.end then (s, false) else step s m)
   ((cache, r.mapError toString), s)
 
 /-- Like `Matcher.replaceWithCapturesAt`, but with an end bound: matches starting at or after
