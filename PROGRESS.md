@@ -24010,9 +24010,9 @@ dependency): `/home/semar/.cache/leangrep-baselines/phase21-step3b/`.
 - **Instructions** (`.lake/p21/instr3.sh` and `instr.sh`, three runs; B over A, A = `a4d87454`, B = `ae34b5cc`):
   `one_count_matches_dense` 0.555, `one_only_matching_dense` 1.001, `ml_dense_4m` 0.887, `json_invert_2m` 0.964;
   `one_every_line` 1.000, `one_count_dense` 0.997, `one_count_invert_dense` 0.999, `one_words_1k` 1.000,
-  `ctl_words_100_w` 1.000, `one_only_matching_count` 1.000. Prototype RW (PR-65) was 0.509 of F on the first: the
-  difference is the `Core` strategy left on the default body and the `impossibleTo` test kept per match (not measured
-  apart).
+  `ctl_words_100_w` 1.000, `one_only_matching_count` 1.000. Prototype RW (PR-65) was 0.509 of F on the first; the
+  difference was not investigated (`e` is a `Pre` pattern: the texts differ in `impossibleTo`, `isImpossible`'s full test
+  kept per match, and the `Meta` `Match.new` kept per match).
 - **The four commands** on the scratch tree with the final patch: `lake build` 359 jobs (358 + the new proof module); `lake test` 80
   summary lines, 733,112 passed, 0 failed, 25,968 skipped (`printer-util` 117 passed: the eleven new checks, with
   `[foldMatchesInContext] 85104 comparisons`); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0
@@ -24027,8 +24027,10 @@ dependency): `/home/semar/.cache/leangrep-baselines/phase21-step3b/`.
   `tree_alternates` +9.9% on the mean (+4.15% on the medians; its instructions equal on both, so noise). Geometric means:
   after ÷ before 0.980 (54 cases), 0.996 (first 47); after ÷ rg 2.62 (54), 2.56 (first 47); after ÷ grep-U 1.85 (36).
   `pooled.ctl.txt`: no eligible regression, no target, after ÷ before 0.979. By the rule, P21.12 is printed.
-- **A-73's (2): surveyed, not prototyped; a step of its own** (PR-66): eight places in seven port files read the end of
-  input; 247 mentions of `haystackStart` in eleven proof files; the HIR semantics' end is the first design question; an
+  `one_dense_captures` (+4.9% on the mean, +1.62% on the medians): instructions 748,080,752 and 748,449,281 (1.0005, five
+  runs), so noise too.
+- **A-73's (2): surveyed, not prototyped; a step of its own** (PR-66): at least eight places in seven port files read
+  the end of input (a grep for `haystack.size`, and the reverse start found by reading); 247 mentions of `haystackStart` in eleven proof files; the HIR semantics' end is the first design question; an
   end in `Input` does not make memmem, Rabin-Karp or Aho-Corasick local (`Choice.find` takes the haystack and the span).
 - **Asked: Q-85** (whether `foldMatchesTo_eq` joins A-71's union `RegexMatcher.matcher_spec`; built and checked in the
   scratch tree, left out of the patch).

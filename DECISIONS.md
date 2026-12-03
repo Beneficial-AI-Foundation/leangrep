@@ -6354,7 +6354,8 @@ Asked by the user (A-74). A-73 decided (2): an end of the haystack in `Input`, t
 the engine's per-match work (PR-65 item 5; PR-22 candidate 2, A-42), and left to this session whether it stays in step 3.
 Evidence (not a dependency): `/home/semar/.cache/leangrep-baselines/phase21-step3b/`.
 
-**1. What an end in `Input` touches in the port** (read in `f27a2c9`; `haystack.size` read as the end of input):
+**1. What an end in `Input` touches in the port** (read in `f27a2c9`; `haystack.size` read as the end of input; found by
+a grep for `haystack.size` in `Leangrep/RegexAutomata` and by reading, so a lower bound, not a checked count):
 - the lazy DFA's end of input: `Hybrid/Search.lean` `eoiFwd` (`sp.end < hay.size`, then the byte after the span or
   `nextEoiState`) and the read-only loop's copy of it (P21.4, `if sp.end < hay.size`);
 - the dense DFA's: `Dfa/Search.lean` `eoiFwd` (two reads);
