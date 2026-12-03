@@ -11806,7 +11806,10 @@ the safe rollback procedure above if the gate fails.
   (regex-automata) and `hir/mod.rs` (regex-syntax).
 
 ### P18.3b `[ ]` The fast path's loop as a recursion: `matchByLineFastGo`, proved equal to `matchByLineFast` (the rewrite; since A-42 it waits for the step of PR-25)
-- **Depends on the user's answer to DECISIONS.md Q-81 (session 460): skip this task.** The user let it ride with the
+- **Q-81 answered B (A-75, session 472): skip this task until a planning session prints it again.** The user chose to
+  plan it again for the searches that keep the loop (context, `-m`, `--passthru`, the configurations that need match
+  positions): a planning session measures the loop's cost there first; the text below is stale and is not a task to take.
+- **Before A-75: depends on the user's answer to DECISIONS.md Q-81 (session 460): skip this task.** The user let it ride with the
   step of PR-25 and does not want it built alone (A-42, session 256, continued; its predicted gains, 6.8% and 8.0%, are
   at rule 4's bar). That step is Phase 21's step 2 (A-65), and its planning session (session 460, A-68) says where this
   rewrite goes: **nowhere before P21.9, and after it only if the user says so.** Its two targets, `one_every_line` and
@@ -28434,7 +28437,7 @@ PR-62's):
 | 1 | 1 (start-up constants) and 2 (the line count eight bytes a step) | **done: P21.1, P21.2, P21.3** (sessions 454 to 456; both patches kept) |
 | 2 | 3 and 4: an entry into the matcher that allocates nothing, and the searcher's round without the monad's cells | **measured in session 457** (PR-63); Q-79 answered (A-65): B, the batched round; **planned in part in session 458** (A-66, "Step 2: the batched round" below): P21.4 printed, **done in session 459**; Q-80 answered (A-67): A, `mayQuit`; **planned in session 460** (A-68): P21.5, P21.6, P21.7 and P21.9 printed; P21.8 a brief after the gate; **done and kept: P21.4 to P21.7, P21.9** (sessions 459 to 464; P21.9's gate: 0.930 of before on the geometric mean of the 54 cases, 2.74 times rg, no eligible regression); **P21.8 planned in session 465** (A-69): P21.10 printed, the rest PR-64, not planned (Q-82 answered B, A-70); **P21.10 done and kept** (session 466: `one_every_line` 60.174 to 52.334 ms on the medians, −13.03%; no eligible regression) |
 | 3 | 5: the match iterator | **planned in session 468** (A-72, "What session 468 found" under step 3's brief below): P21.11 printed (the iteration as a pure fold, the copy kept, proved equal; 0.856 of the instructions on `one_count_matches_dense`); the copy's removal and the direct searches are DECISIONS.md PR-65; **Q-83 and Q-84 answered A** (A-73): the `Matcher` method, and an end in `Input` with the engine's per-match work, both for step 3's next planning session; **P21.11 done and kept** (session 469: `one_count_matches_dense` 318.410 to 268.138 ms on the medians, −15.79%; no eligible regression); **second part planned in session 470** (A-74): P21.12 printed (Q-83's method, the `Pre` strategy without the copy; 0.555 of P21.11's instructions on `one_count_matches_dense`); **P21.12 done and kept** (session 471: `one_count_matches_dense` 269.304 to 129.778 ms on the medians, −51.81%; no eligible regression); A-73's (2), the end of `Input` with the engine's cost a match, a step of its own: PR-66, for its own planning session |
-| 4 | 6: the printing sinks | a brief below |
+| 4 | 6: the printing sinks | a brief below; **its planning started in session 472** (A-75: batched printing, the standard sink's `matchedRun` and the round with line numbers; JSON a later task of the step) |
 | beside them | 8: a probe of a word-at-a-time scan for small needle sets; 9: system calls per file | briefs below |
 
 **The tasks a session may take from this phase are P21.1 to P21.7, P21.9, P21.10, P21.11 and P21.12**, in that order. A session that

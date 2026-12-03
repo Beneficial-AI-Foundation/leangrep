@@ -2934,6 +2934,37 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     session). Surveyed, not prototyped: PR-66.
   - **Proposed: Q-85** (whether `foldMatchesTo_eq` joins A-71's union `RegexMatcher.matcher_spec`).
   - Statuses: PR-66 open. Open questions: Q-19, Q-42, Q-43, Q-81 and Q-85; numbering continues from Q-86.
+- **A-75 (PR-62 item 6; PR-21 candidates 2 and 4; A-42; PR-66; Q-81; Q-85; PLAN.md Phase 21, step 4; 2026-12-03, the user,
+  session 472).** The user: "This is a planning only session. I want you to check the current benchmarks we have and the
+  second part of Step 4 of the PLAN.md. the goal is to optimize this implementation as much as we can, possibly surpassing
+  ripgrep's performance." Step 4 had only a brief, so the session asked what to plan; the user answered five questions:
+  - **Scope: "Both, step 4 first".** Step 4 (the printing sinks) is planned first; PR-66 (step 3's second part, the end of
+    `Input` and the engine's cost a match) after it, as far as the session reaches (its item (a), the prototype, first).
+  - **Design: "Batched printing".** Step 4's main item is not PR-21 candidate 4 alone (a direct path for one printed line)
+    but step 2's batched round for the standard printer: `StandardSink` overrides `matchedRun` and `mayQuit`, and the
+    round (`roundKind`) takes searches with line numbers, a run's first line number counted by the round. A run of n
+    printed lines is one sink event. Measured before the question (binary `ae34b5cc`, `one.txt`, 797,435 lines, `-a`):
+    `-v zzzzqqqq` 3.96 G instructions:u against rg's 0.37 G (about 4,970 a printed line against 470), `-n -v` 5.06 G
+    against 0.77 G; the flat profile of `-v`: allocation and freeing about 45%, `StandardSink.matched` 13%, the invert
+    loop 9%, the stdout `IO.Ref` copy (PR-21 candidate 1) about 5%. `StandardSink` keeps the class's defaults today
+    (`mayQuit` true, no `matchedRun`), so the round never runs for it, and `roundKind` refuses line numbers.
+  - **JSON: "Standard first, JSON later task".** The JSON sink's `matchedRun` (with a profile of its encoder) is a later
+    task of the same step, after the standard sink's; JSON `-v` is 15.3 G instructions against rg's 7.3 G.
+  - **A drain once a run: "Accept for runs".** `DrainSink` takes and writes once a run event, not once a line. This amends
+    A-42's "no" to PR-21 candidate 2 for that case only: the output of a successful run is the same bytes; on a terminal the
+    lines of one run appear together; on a failed write (a full disk) the bytes written before the error may differ from
+    rg's. Draining across events or across searches stays rejected (A-42). The difftest cases of `/dev/full` and of a
+    broken pipe must still pass. (Read by the session, for the user to overrule: a matcher error part way through a run
+    loses the run's lines that the per-line path would have written, the other half of candidate 2's objection, and the
+    question did not put it; so the standard sink answers `mayQuit` false only for a configuration whose run needs no
+    matcher call: no match granularity, no replacement. A wider round is a new question.)
+  - **Q-81: "B: re-plan for the loop's searches".** P18.3b is not closed: a later planning session measures the loop's
+    cost on the searches that keep it (context, `-m`, `--passthru`, the configurations that need match positions) and
+    prints P18.3b again if it clears rule 4's bar. Its printed text stays stale until then and is not a task to take.
+  - **Q-85: "A: add it".** `RegexMatcher.foldMatchesTo_eq` joins A-71's union `RegexMatcher.matcher_spec` as a fourth part,
+    by a task; step 4's standard-sink override, if it brings a theorem of the same kind, joins the same way.
+  - Statuses: Q-81 and Q-85 answered here and off the list. PR-21 "candidate 2 accepted for a run event only (A-75)". PR-66
+    open. Open questions: Q-19, Q-42 and Q-43; numbering continues from Q-86.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -3701,22 +3732,6 @@ the answer.` Numbering continues from Q-74.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
-- **Q-81 (A-42; A-68; PLAN.md P18.3b; Phase 21, step 2).** P18.3b (the fast path's loop written as a recursion) was to ride
-  with the step of PR-25 (A-42). That step is Phase 21's step 2, and it takes P18.3b's two targets: `one_every_line` and
-  `one_count_dense` are searches P21.7's round runs in place of the loop (0.185 and 0.380 of the instructions before, where
-  P18.3b measured 6.8% and 8.0% in time). What P18.3b could still give is on the searches that keep the loop (line numbers,
-  context, the printing sinks); nobody has measured it there. Its printed text is also stale: it rewrites a loop P21.7
-  renames, creates a proof file P21.7 creates, and declares two instances P21.6 declares. **(A)** Close P18.3b as overtaken
-  once P21.9 keeps the step (recommended: its measured gain is the round's now, and the loop's cost on the printing searches
-  is step 4's subject). **(B)** Plan it again after P21.9, for the searches that keep the loop; a planning session measures
-  first. If P21.9 undoes the step, P18.3b stands as A-42 left it. Nothing waits on the answer: P18.3b is skipped meanwhile.
-- **Q-85 (P21.12; A-71; session 470).** A-71's union `RegexMatcher.matcher_spec` (in `LeangrepProofs/GrepRegex/ScanLines.lean`)
-  holds `scanCandidateLines_eq`, the equality of `RegexMatcher`'s first override with its default body. P21.12 adds a
-  second override and proves it equal to its default (`RegexMatcher.foldMatchesTo_eq`). Should the union gain it as a fourth
-  part? (A) yes: one more conjunct and its proof term, built and checked in session 470 (the theorem only gains a part, so
-  nothing is weakened), done by a task after P21.12; (B) no: A-71 named the union's parts, and an equality to a default
-  body is not a primary spec by A-71's own rule; P21.11's equalities joined none. Recommendation: A, for symmetry with
-  `scanCandidateLines_eq`, which A-71 put in the union for the same reason. Nothing printed waits on the answer.
 Q-35 was settled for this phase in A-33.
 Q-74, Q-75 and Q-78 were answered as A-59 (their text is this file at commit `92605a1`); Q-76 and Q-77 were rewritten there.
 Q-77 was answered as A-60 (its text is this file at commit `c47cc15`).
@@ -3725,6 +3740,7 @@ Q-79 was answered as A-65 (its text is this file at commit `41cd8d5`).
 Q-80 was answered as A-67 (its text is this file at commit `d6030d6`).
 Q-82 was answered as A-70 (its text is this file at commit `65afcdc`).
 Q-83 and Q-84 were answered as A-73 (their text is this file at commit `66d6ef5`; A-73 corrects Q-84's).
+Q-81 and Q-85 were answered as A-75 (their text is this file at commit `ad7b8ff`).
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
 Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-45 and Q-46 as A-46 (their text is this file at commit `e780601`); Q-47 to Q-53 as A-47 (their text is this file at commit `c837517`); Q-54 to Q-61 as A-48 (their text is this file at commit `aeb44c4`); Q-62 as A-49 (its text is PR-47's); Q-63 to Q-68 as A-50 (their text is this file at commit `faa7396`); Q-69 as A-51 (its text is PR-54's); Q-70 as A-52 (its text is PR-55's); Q-71 as A-56 (its text is PR-58's); Q-72 and Q-73 as A-58 (their text is PR-60's and PR-61's); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
@@ -4284,7 +4300,7 @@ times rg on the geometric mean; the 47 earlier cases 3.61.
 Aho-Corasick port (D-013); the gain rule; new bench cases. **What still needs it**: variant B of candidate 1 if Phase 18's rule 7 says so
 (an `Api` change), and anything a step's plan finds that touches an `Api.lean`, the FFI policy or SCOPE.md.
 
-### PR-21 The sink and printer path after P18.2: four candidates that are not planned (2026-11-25, session 221, status: answered, A-42: candidate 4 accepted, a prototype first; candidate 3 accepted, with the step of PR-25; candidates 1 and 2 rejected; none planned)
+### PR-21 The sink and printer path after P18.2: four candidates that are not planned (2026-11-25, session 221, status: answered, A-42: candidate 4 accepted, a prototype first; candidate 3 accepted, with the step of PR-25; candidates 1 and 2 rejected; none planned; A-75: candidate 2 accepted for a run event only, and candidate 4 taken into step 4's batched printing)
 
 Found while planning P18.2 (A-30) and measured in that session's scratch worktree (PROGRESS.md session 221; binaries and outputs in
 `/home/semar/.cache/leangrep-baselines/phase18-p18.2/`). None is in PLAN.md. Each needs something only the user can give, or a prototype that was
