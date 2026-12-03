@@ -4220,6 +4220,8 @@ theorem cfFold (l : List ClassBytesRange) (hl : ∀ r, r ∈ l → r.start ≤ r
         · exact Or.inl (Or.inr h)
         · exact Or.inr ⟨q, hq, h⟩
 
+/-- primary-spec (regex-syntax): a byte class after simple case folding has exactly its members and the bytes whose
+other case is a member; the Unicode class is not covered. -/
 theorem memB_caseFoldSimple (a : IntervalSet ClassBytesRange) (ha : ValidB a.ranges) (hf : FoldedOk a) (x : UInt8) :
     MemB (a.caseFoldSimple ClassBytesRange.caseFoldSimple).ranges x ↔
       MemB a.ranges x ∨ ∃ y, swapCase x = some y ∧ MemB a.ranges y := by
@@ -4246,5 +4248,114 @@ theorem memB_caseFoldSimple (a : IntervalSet ClassBytesRange) (ha : ValidB a.ran
 /-- info: 'Leangrep.RegexSyntax.Hir.memB_caseFoldSimple' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms memB_caseFoldSimple
+
+/-- primary-spec (regex-syntax): `IntervalSet.new` of valid ranges keeps their members and is canonical, for bytes and
+for Unicode: the union of `memB_new`, `canonB_new`, `memU_new` and `canonU_new`. -/
+theorem IntervalSet.new_spec :
+    (∀ (rs : Array ClassBytesRange), ValidB rs → ∀ (x : UInt8), MemB (IntervalSet.new rs).ranges x ↔ MemB rs x) ∧
+    (∀ (rs : Array ClassBytesRange), ValidB rs → CanonB (IntervalSet.new rs).ranges) ∧
+    (∀ (rs : Array ClassUnicodeRange), ValidU rs → ∀ (x : Char), MemU (IntervalSet.new rs).ranges x ↔ MemU rs x) ∧
+    (∀ (rs : Array ClassUnicodeRange), ValidU rs → CanonU (IntervalSet.new rs).ranges) :=
+  ⟨memB_new, canonB_new, memU_new, canonU_new⟩
+
+/-- info: 'Leangrep.RegexSyntax.Hir.IntervalSet.new_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms IntervalSet.new_spec
+
+/-- primary-spec (regex-syntax): `push` adds exactly the range's members to a canonical set and keeps it canonical, for
+bytes and for Unicode: the union of `memB_push`, `canonB_push`, `memU_push` and `canonU_push`. -/
+theorem IntervalSet.push_spec :
+    (∀ (a : IntervalSet ClassBytesRange), CanonB a.ranges → ∀ (r : ClassBytesRange), r.start ≤ r.end →
+      ∀ (x : UInt8), MemB (a.push r).ranges x ↔ MemB a.ranges x ∨ (r.start ≤ x ∧ x ≤ r.end)) ∧
+    (∀ (a : IntervalSet ClassBytesRange), CanonB a.ranges → ∀ (r : ClassBytesRange), r.start ≤ r.end →
+      CanonB (a.push r).ranges) ∧
+    (∀ (a : IntervalSet ClassUnicodeRange), CanonU a.ranges → ∀ (r : ClassUnicodeRange), r.start ≤ r.end →
+      ∀ (x : Char), MemU (a.push r).ranges x ↔ MemU a.ranges x ∨ (r.start ≤ x ∧ x ≤ r.end)) ∧
+    (∀ (a : IntervalSet ClassUnicodeRange), CanonU a.ranges → ∀ (r : ClassUnicodeRange), r.start ≤ r.end →
+      CanonU (a.push r).ranges) :=
+  ⟨memB_push, canonB_push, memU_push, canonU_push⟩
+
+/-- info: 'Leangrep.RegexSyntax.Hir.IntervalSet.push_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms IntervalSet.push_spec
+
+/-- primary-spec (regex-syntax): `canonicalize` of valid ranges keeps their members and is canonical, for bytes and for
+Unicode: the union of `memB_canonicalize`, `canonB_canonicalize`, `memU_canonicalize` and `canonU_canonicalize`. -/
+theorem IntervalSet.canonicalize_spec :
+    (∀ (rs : Array ClassBytesRange), ValidB rs → ∀ (x : UInt8), MemB (IntervalSet.canonicalize rs) x ↔ MemB rs x) ∧
+    (∀ (rs : Array ClassBytesRange), ValidB rs → CanonB (IntervalSet.canonicalize rs)) ∧
+    (∀ (rs : Array ClassUnicodeRange), ValidU rs → ∀ (x : Char), MemU (IntervalSet.canonicalize rs) x ↔ MemU rs x) ∧
+    (∀ (rs : Array ClassUnicodeRange), ValidU rs → CanonU (IntervalSet.canonicalize rs)) :=
+  ⟨memB_canonicalize, canonB_canonicalize, memU_canonicalize, canonU_canonicalize⟩
+
+/-- info: 'Leangrep.RegexSyntax.Hir.IntervalSet.canonicalize_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms IntervalSet.canonicalize_spec
+
+/-- primary-spec (regex-syntax): `union` has the members of either set (valid inputs) and is canonical (canonical
+inputs), for bytes and for Unicode: the union of `memB_union`, `canonB_union`, `memU_union` and `canonU_union`. -/
+theorem IntervalSet.union_spec :
+    (∀ (a b : IntervalSet ClassBytesRange), ValidB a.ranges → ValidB b.ranges → ∀ (x : UInt8),
+      MemB (a.union b).ranges x ↔ MemB a.ranges x ∨ MemB b.ranges x) ∧
+    (∀ (a b : IntervalSet ClassBytesRange), CanonB a.ranges → CanonB b.ranges → CanonB (a.union b).ranges) ∧
+    (∀ (a b : IntervalSet ClassUnicodeRange), ValidU a.ranges → ValidU b.ranges → ∀ (x : Char),
+      MemU (a.union b).ranges x ↔ MemU a.ranges x ∨ MemU b.ranges x) ∧
+    (∀ (a b : IntervalSet ClassUnicodeRange), CanonU a.ranges → CanonU b.ranges → CanonU (a.union b).ranges) :=
+  ⟨memB_union, canonB_union, memU_union, canonU_union⟩
+
+/-- info: 'Leangrep.RegexSyntax.Hir.IntervalSet.union_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms IntervalSet.union_spec
+
+/-- primary-spec (regex-syntax): `intersect` has the members of both sets (sorted inputs) and is canonical (canonical
+inputs), for bytes and for Unicode: the union of `memB_intersect`, `canonB_intersect`, `memU_intersect` and
+`canonU_intersect`. -/
+theorem IntervalSet.intersect_spec :
+    (∀ (a b : IntervalSet ClassBytesRange), SortedB a.ranges → SortedB b.ranges → ∀ (x : UInt8),
+      MemB (a.intersect b).ranges x ↔ MemB a.ranges x ∧ MemB b.ranges x) ∧
+    (∀ (a b : IntervalSet ClassBytesRange), CanonB a.ranges → CanonB b.ranges → CanonB (a.intersect b).ranges) ∧
+    (∀ (a b : IntervalSet ClassUnicodeRange), SortedU a.ranges → SortedU b.ranges → ∀ (x : Char),
+      MemU (a.intersect b).ranges x ↔ MemU a.ranges x ∧ MemU b.ranges x) ∧
+    (∀ (a b : IntervalSet ClassUnicodeRange), CanonU a.ranges → CanonU b.ranges → CanonU (a.intersect b).ranges) :=
+  ⟨memB_intersect, canonB_intersect, memU_intersect, canonU_intersect⟩
+
+/-- info: 'Leangrep.RegexSyntax.Hir.IntervalSet.intersect_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms IntervalSet.intersect_spec
+
+/-- primary-spec (regex-syntax): `difference` has the members of the first set that are not in the second (sorted
+inputs) and is canonical (canonical inputs), for bytes and for Unicode: the union of `memB_difference`,
+`canonB_difference`, `memU_difference` and `canonU_difference`. -/
+theorem IntervalSet.difference_spec :
+    (∀ (a b : IntervalSet ClassBytesRange), SortedB a.ranges → SortedB b.ranges → ∀ (x : UInt8),
+      MemB (a.difference b).ranges x ↔ MemB a.ranges x ∧ ¬ MemB b.ranges x) ∧
+    (∀ (a b : IntervalSet ClassBytesRange), CanonB a.ranges → CanonB b.ranges → CanonB (a.difference b).ranges) ∧
+    (∀ (a b : IntervalSet ClassUnicodeRange), SortedU a.ranges → SortedU b.ranges → ∀ (x : Char),
+      MemU (a.difference b).ranges x ↔ MemU a.ranges x ∧ ¬ MemU b.ranges x) ∧
+    (∀ (a b : IntervalSet ClassUnicodeRange), CanonU a.ranges → CanonU b.ranges → CanonU (a.difference b).ranges) :=
+  ⟨memB_difference, canonB_difference, memU_difference, canonU_difference⟩
+
+/-- info: 'Leangrep.RegexSyntax.Hir.IntervalSet.difference_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms IntervalSet.difference_spec
+
+/-- primary-spec (regex-syntax): `negate` of a canonical set has exactly the non-members (for Unicode also U+D7FF and
+U+E000 when the set has a gap pair), is canonical for bytes, sorted for Unicode, and canonical for Unicode when there is
+no gap pair: the union of `memB_negate`, `canonB_negate`, `memU_negate`, `sortedU_negate` and
+`canonU_negate_of_no_gapPair`. -/
+theorem IntervalSet.negate_spec :
+    (∀ (a : IntervalSet ClassBytesRange), CanonB a.ranges → ∀ (x : UInt8),
+      MemB a.negate.ranges x ↔ ¬ MemB a.ranges x) ∧
+    (∀ (a : IntervalSet ClassBytesRange), CanonB a.ranges → CanonB a.negate.ranges) ∧
+    (∀ (a : IntervalSet ClassUnicodeRange), CanonU a.ranges → ∀ (x : Char),
+      MemU a.negate.ranges x ↔
+        ¬ MemU a.ranges x ∨ (GapPair a.ranges ∧ (x.toNat = 0xD7FF ∨ x.toNat = 0xE000))) ∧
+    (∀ (a : IntervalSet ClassUnicodeRange), CanonU a.ranges → SortedU a.negate.ranges) ∧
+    (∀ (a : IntervalSet ClassUnicodeRange), CanonU a.ranges → ¬ GapPair a.ranges → CanonU a.negate.ranges) :=
+  ⟨memB_negate, canonB_negate, memU_negate, sortedU_negate, canonU_negate_of_no_gapPair⟩
+
+/-- info: 'Leangrep.RegexSyntax.Hir.IntervalSet.negate_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms IntervalSet.negate_spec
 
 end Leangrep.RegexSyntax.Hir

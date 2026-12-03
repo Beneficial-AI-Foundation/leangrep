@@ -23641,3 +23641,31 @@ Phase 18 gate reading, decision on medians (A-35) (A = before, B = after; intege
   tasks done stops and reports this). P18.3b waits for Q-81. No other task has a marker that the next-task rule can pick:
   the next session is a planning session the user asks for, or the answer to Q-81. Open questions: Q-19, Q-42, Q-43,
   Q-81.
+
+## Session 467: 2026-12-03: A-71: one primary spec a definition: fifteen union theorems, 71 `primary-spec` markers
+
+Started from `7e4c9cc` (`main`). Not a PLAN.md task: the user asked which theorems prove a definition correct, ruled
+that a definition has one primary spec (a union theorem when two are needed), and asked for the unions and the markers
+(DECISIONS.md A-71). Edited: 25 proof modules (doc comments, fifteen union theorems and sixteen axiom guards),
+PLAN.md (a note on Phase 20 rule 2), DECISIONS.md (A-71) and this file. PORT_MAP.md is not changed: no port module
+changed. Another session (planning Phase 21 step 3) worked in the same checkout; only this session's files and hunks
+are in this commit.
+
+- **The unions.** `Regex.searchHalfWith_isMatchWith_spec`, `prefixes_spec`, `Literal.Extractor.extract_spec`,
+  `toArray_accepts_ordered`, `IntervalSet.{new,push,canonicalize,union,intersect,difference,negate}_spec`,
+  `ConfiguredHIR.new_spec`, `RegexMatcher.matcher_spec`, `Core.locate_zeroWidth_spec`, `MatchStrategy.new_spec`. Each is
+  the conjunction of the theorems it names, proved by the anonymous constructor, first in a scratch file that imports
+  `LeangrepProofs` (no warnings; `#print axioms` gave `propext`, `Classical.choice`, `Quot.sound` for each, and the
+  guards carry what it printed). `eqb_matches_all`, newly marked, got the axiom guard it lacked.
+- **The markers.** `/usr/bin/grep -rn '^/-- primary-spec (' LeangrepProofs | wc -l` prints 71: ten of Phase 20's
+  seventeen unchanged, four unions in place of the other seven (whose doc comments now say "Part of `<union>` (A-71)"),
+  eleven more unions and 46 existing theorems. The edits were scripted, each theorem found by file and name;
+  `git diff` removes no line that is not a doc comment.
+- **The four commands** (on the final tree): `lake build` 358 jobs, no warning on a changed line; `lake test` 80 summary
+  lines, 733,096 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0
+  failed`; `lint: ok`. The counts are session 466's.
+- **probe-lean** (0.25.0, `probe-lean extract -o FILE .`): none of the seven parts is in a tie warning any more; 35
+  tie warnings, all definitions that two marked theorems name in their statements; of 26 definitions checked by hand, 23
+  get the intended theorem and three the wrong one by name order (A-71 lists them).
+- **Stubs:** none added. **Next.** Unchanged from session 466; A-71 leaves to the user whether the `HirBytes` facts join
+  the unions and whether probe-lean's marker should name its definitions. Open questions: Q-19, Q-42, Q-43, Q-81.

@@ -1295,6 +1295,8 @@ theorem kindEqb_capture {c1 c2 : Capture} :
   obtain ⟨i2, n2, s2⟩ := c2
   simp [HirKind.eqb, and_assoc]
 
+/-- primary-spec (regex-syntax): expressions, kinds and lists that `Hir.eqb`, `HirKind.eqb` and `eqbList` call equal
+match the same spans. -/
 theorem eqb_matches_all (lm : LookMatcher) (hay : ByteArray) (hs : Nat) :
     (∀ a b : Hir, eqb a b = true → ∀ s e, Matches lm hay hs a s e ↔ Matches lm hay hs b s e) ∧
     (∀ k1 k2 : HirKind, HirKind.eqb k1 k2 = true → ∀ p1 p2 s e,
@@ -1389,6 +1391,10 @@ theorem eqb_matches_all (lm : LookMatcher) (hay : ByteArray) (hs : Nat) :
       | exact (h1 _ _ _ _ rfl rfl).elim
       | (rw [eqbList.eq_def] at h; simp at h)
 
+/-- info: 'Leangrep.RegexSyntax.Hir.eqb_matches_all' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms eqb_matches_all
+
 theorem eqb_matches (a b : Hir) (h : Hir.eqb a b = true) (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat) :
     Matches lm hay hs a s e ↔ Matches lm hay hs b s e := by exact (eqb_matches_all lm hay hs).1 a b h s e
 
@@ -1406,6 +1412,7 @@ def Class.Canon : Class → Prop
 
 
 
+/-- primary-spec (regex-syntax): `Hir.empty` is well formed and matches exactly the empty spans. -/
 theorem empty_spec :
     Hir.empty.WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
       Matches lm hay hs Hir.empty s e ↔ e = s := by
@@ -1416,6 +1423,8 @@ theorem empty_spec :
 #guard_msgs in
 #print axioms empty_spec
 
+/-- primary-spec (regex-syntax): `Hir.look` is well formed and matches exactly the empty spans where its assertion
+holds. -/
 theorem look_spec (l : Look) :
     (Hir.look l).WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
       Matches lm hay hs (Hir.look l) s e ↔ e = s ∧ lm.matches l hay s hs = true := by
@@ -1528,6 +1537,8 @@ theorem literal_aux (bytes : ByteArray) :
 
 
 
+/-- primary-spec (regex-syntax): `Hir.class` of a canonical class is well formed and matches exactly what the class node
+matches. -/
 theorem class_spec (cls : Class) (hc : cls.Canon) :
     (Hir.class cls).WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
       Matches lm hay hs (Hir.class cls) s e ↔ Matches lm hay hs ⟨.class cls, Properties.class cls⟩ s e := by
@@ -1700,6 +1711,8 @@ theorem repetition_core (rep : Repetition) (hwf : rep.sub.WF) (hm : ∀ m, rep.m
 
 
 
+/-- primary-spec (regex-syntax): `Hir.repetition` is well formed and matches exactly what the repetition node
+matches. -/
 theorem repetition_spec (rep : Repetition) (hwf : rep.sub.WF) (hm : ∀ m, rep.max = some m → rep.min ≤ m) :
     (Hir.repetition rep).WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
       Matches lm hay hs (Hir.repetition rep) s e ↔
@@ -1753,6 +1766,7 @@ theorem repetition_spec (rep : Repetition) (hwf : rep.sub.WF) (hm : ∀ m, rep.m
 #guard_msgs in
 #print axioms repetition_spec
 
+/-- primary-spec (regex-syntax): `Hir.capture` is well formed and matches exactly what its sub-expression matches. -/
 theorem capture_spec (cap : Capture) (hwf : cap.sub.WF) :
     (Hir.capture cap).WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
       Matches lm hay hs (Hir.capture cap) s e ↔ Matches lm hay hs cap.sub s e := by
@@ -1763,6 +1777,7 @@ theorem capture_spec (cap : Capture) (hwf : cap.sub.WF) :
 #guard_msgs in
 #print axioms capture_spec
 
+/-- primary-spec (regex-syntax): `Hir.literal` is well formed and matches exactly its bytes. -/
 theorem literal_spec (bytes : ByteArray) :
     (Hir.literal bytes).WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
       Matches lm hay hs (Hir.literal bytes) s e ↔ BytesAt hay s bytes.data.toList ∧ e = s + bytes.size := by
@@ -2100,6 +2115,7 @@ theorem cFinish_spec {L : List Hir} {r : Array Hir × Option ByteArray} (hI : CI
     refine ⟨(cTail_spec _ hw).1, fun lm hay hs s e => ?_⟩
     exact ((cTail_spec _ hw).2 lm hay hs s e).trans (h2 lm hay hs s e)
 
+/-- primary-spec (regex-syntax): `Hir.concat` is well formed and matches exactly the sequences of its parts' matches. -/
 theorem concat_spec (subs : Array Hir) (hwf : ∀ x ∈ subs.toList, x.WF) :
     (Hir.concat subs).WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
       Matches lm hay hs (Hir.concat subs) s e ↔ MatchesSeq lm hay hs subs.toList s e := by
@@ -3669,6 +3685,8 @@ theorem alternationGo_spec : ∀ (fuel : Nat) (subs : Array Hir), (∀ x ∈ sub
     refine (aRest_spec (f + 1) _ hw (fun r hr => lift_spec f ih _ hw r hr)).imp id
       (fun h lm hay hs s e => (h lm hay hs s e).trans (by simpa using he lm hay hs s e))
 
+/-- primary-spec (regex-syntax): `Hir.alternation` is well formed and matches exactly what one of its alternates
+matches. -/
 theorem alternation_spec (subs : Array Hir) (hwf : ∀ x ∈ subs.toList, x.WF) :
     (Hir.alternation subs).WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
       Matches lm hay hs (Hir.alternation subs) s e ↔ ∃ x ∈ subs.toList, Matches lm hay hs x s e := by

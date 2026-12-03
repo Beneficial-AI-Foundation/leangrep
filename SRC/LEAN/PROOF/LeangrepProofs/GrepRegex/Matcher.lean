@@ -316,7 +316,8 @@ theorem candidate_core (hir : Hir) (lits : Array ByteArray) (hsound : InnerSound
 #guard_msgs in
 #print axioms candidate_core
 
-/-- primary-spec (closing): the candidate-line search finds the first line with a match, or a candidate no matching line precedes. -/
+/-- The candidate-line search finds the first line with a match, or a candidate no matching line precedes. Part of
+`RegexMatcher.matcher_spec` (A-71). -/
 theorem RegexMatcher.findCandidateLineWindow_spec (m : RegexMatcher) (hir : Hir) (hb : m.Built hir)
     (htw : Meta.TwoWayAgrees) (b : UInt8)
     (hlb : (∃ lt, m.config.lineTerminator = some lt ∧ lt.asByte = b) ∨ m.nonMatchingBytes.contains b = true)
@@ -411,7 +412,8 @@ theorem RegexMatcher.findCandidateLineWindow_spec (m : RegexMatcher) (hir : Hir)
 #guard_msgs in
 #print axioms RegexMatcher.findCandidateLineWindow_spec
 
-/-- primary-spec (closing): `shortestMatchAt`, which `isMatch` and `shortestMatch` call on a line, meets the HIR's specification. -/
+/-- `shortestMatchAt`, which `isMatch` and `shortestMatch` call on a line, meets the HIR's specification. Part of
+`RegexMatcher.matcher_spec` (A-71). -/
 theorem RegexMatcher.shortestMatchAt_spec (m : RegexMatcher) (hir : Hir) (hb : m.Built hir)
     (htw : Meta.TwoWayAgrees) (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) (hsz : hay.size < USize.size)
     (c : RegexCache) (hc : m.CacheOf c) :

@@ -1494,6 +1494,8 @@ theorem iterMatchPatternIds_foldl_add (ids : List StateID) (H : StateBuilderNFA)
     rw [e0, e1, e2, e3, hag.2 o (Or.inr (by omega)), hag.2 (o + 1) (Or.inr (by omega)),
       hag.2 (o + 2) (Or.inr (by omega)), hag.2 (o + 3) (Or.inr (by omega))]
 
+/-- primary-spec (regex-automata): `addNfaStates` gives a well-formed state whose NFA states are the set's non-capture
+states and whose flags and match IDs are the builder's. -/
 theorem addNfaStates_spec (nfa : NFA) (set : SparseSet) (b : StateBuilderNFA)
     (hsz : nfa.states.size ≤ StateID.LIMIT) (hset : set.Wf nfa.states.size)
     (hb : b.Closed) (hprev : b.prevNfaStateId = StateID.ZERO) (hneed : b.lookNeed = LookSet.empty) :
@@ -2706,7 +2708,9 @@ theorem closure_concl (nfa : NFA) (lookHave : LookSet) (set ns : SparseSet) (sid
     · exact h1
     · exact absurd h1 (by simp)
 
-/-- The DFA's epsilon closure adds exactly the states `EpsReachL` reaches from `sid` that were not in the set, and
+/-- primary-spec (regex-automata): the lazy DFA's epsilon closure adds exactly the states reachable from `sid` that were
+not in the set, closed under epsilon steps.
+The DFA's epsilon closure adds exactly the states `EpsReachL` reaches from `sid` that were not in the set, and
 the new members are closed under `EpsStepL`. After lean-regex's `UpperInv` and `LowerInvStep`
 (`correctness/RegexCorrectness/VM/EpsilonClosure/Lemmas.lean`), as `PikeVM.epsilonClosure_spec` is. -/
 theorem epsilonClosure_spec (nfa : NFA) (lookHave : LookSet) (stack : Stack) (set : SparseSet) (sid : StateID)

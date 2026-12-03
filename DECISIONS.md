@@ -2815,6 +2815,43 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     are not planned either. Step 2 ends with P21.10; PR-64 stays as the record of what a line still allocates after it.
   - Statuses: Q-82 answered here and off the list. PR-64 "closed, option B (A-70): not planned, kept as the record".
     Open questions: Q-19, Q-42, Q-43 and Q-81; numbering continues from Q-83.
+- **A-71 (PLAN.md Phase 20 rule 2; A-54; 2026-12-03, the user, session 467).** The user ruled that a primary spec is
+  the theorem that proves a definition correct, one a definition: when two theorems are needed, a new theorem that is
+  their union is the definition's primary spec. They asked for the unions to be written and the primary specs marked.
+  - **The rule applied.** A definition's primary spec states that its output is right against an independent
+    description. Equalities to older code (`_eq`), invariants used inside other proofs, and corollaries (`_none_spec`
+    after `_some_iff`) are not primary specs, and neither is a theorem that only uses the definition to state
+    something about another one. A union holds what the repo's own specs already bundle (the output's well-formedness,
+    as `stripFromMatchAscii_spec` and `compile_spec` do), not the syntactic `HirBytes` facts or the NFA shape facts
+    (`compile_size`, ...). A one-directional statement counts where the definition over-approximates on purpose
+    (`isImpossible`, `nonMatchingBytes`, prefilters, literal extraction).
+  - **Decided: 71 markers** (`/usr/bin/grep -rn '^/-- primary-spec (' LeangrepProofs | wc -l`). Ten of the seventeen
+    keep theirs (`matchEndsB_iff`, `props_sound`, `RegexInfo.isImpossible_spec`, `Compiler.compile_spec`,
+    `PikeVM.search_spec`, `DFA.trySearchFwd_spec`, `nonMatchingBytes_spec`, `stripFromMatchAscii_spec`,
+    `RegexMatcherBuilder.buildMany_built`, `Extractor.extractUntagged_sound`). The other seven become parts of four
+    unions that carry the marker, with their Phase 20 block: `Regex.searchHalfWith_isMatchWith_spec` (closing),
+    `prefixes_spec` (A4), `ConfiguredHIR.new_spec` (A3, with `ConfiguredHIR.new_wf`) and `RegexMatcher.matcher_spec`
+    (closing, with `RegexMatcher.scanCandidateLines_eq`). Eleven more unions: `Literal.Extractor.extract_spec`,
+    `toArray_accepts_ordered`, `IntervalSet.new_spec`, `push_spec`, `canonicalize_spec`, `union_spec`,
+    `intersect_spec`, `difference_spec` and `negate_spec`, `Core.locate_zeroWidth_spec` and `MatchStrategy.new_spec`.
+    46 existing theorems are newly marked, with the crate as the block (`memchr`, `aho-corasick`, `regex-syntax`,
+    `regex-automata`, `grep-regex`, `grep-searcher`, `globset`, `ignore`). Each marker's sentence says only what is
+    proved, and names what is not covered where the theorem is partial.
+  - **What changes in the code.** Proof modules only: the fifteen unions (each proved by the anonymous constructor of
+    its parts) and their axiom guards, a guard for `eqb_matches_all`, which had none, and doc comments. A doc comment
+    of its own keeps its text after the marker line. The seven parts keep their statements and proofs; their doc
+    comments now say "Part of `<union>` (A-71)". No theorem is deleted or weakened; the port does not change.
+  - **Consequences.** Phase 20 rule 2's count is now 71 (the rule carries a note). The printed blocks of the closed
+    tasks that hold the seven parts' doc comments (P20.9, P20.11, P20.19, P20.20, P20.20a) no longer match the module
+    text on those doc lines, so `verify-printed.py` reports them; their "done when" lines are left as they were. The
+    theorems are added outside a Phase 13 task, at the user's request.
+  - **Left to the user.** Whether the `HirBytes` facts join the unions. probe-lean (0.25.0) attaches a marked theorem
+    to every definition its statement names, so it still reports 35 definitions that two marked theorems name (20 of
+    them have no correctness theorem of their own), and its name-order tie-break gives three definitions the wrong
+    theorem: `RabinKarp.new` gets `prefixIds_spec`, `GlobSet.matchesCandidate` gets `Gitignore.matchedStripped_lastRule`
+    and `Extractor.extractUntagged` gets `InnerLiterals.oneRegex_spec`. A marker that names its definitions would be a
+    probe-lean change.
+  - Statuses: open questions unchanged (Q-19, Q-42, Q-43 and Q-81).
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 

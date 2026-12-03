@@ -57,7 +57,9 @@ theorem Gitignore.matchedStripped_spec (gi : Gitignore) (path : String) (isDir :
 
 -- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/Ignore/Gitignore.lean`)
 
-/-- **Primary.** `matchedStripped` is `lastRule`, for any glob set that returns the matching
+/-- primary-spec (ignore): one file's rules decide by the last matching rule that applies to this kind of entry, for any
+glob set that returns the matching indices in ascending order.
+**Primary.** `matchedStripped` is `lastRule`, for any glob set that returns the matching
 indices in ascending order: nothing else about the glob set is observed. -/
 theorem Gitignore.matchedStripped_lastRule (gi : Gitignore) (path : String) (isDir : Bool) (M : Nat → Bool)
     (hne : gi.isEmpty = false)

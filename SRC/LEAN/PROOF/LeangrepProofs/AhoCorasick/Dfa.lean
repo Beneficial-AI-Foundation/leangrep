@@ -556,7 +556,9 @@ theorem dfa_sem {nnfa : NFA} {pats : Array ByteArray} (wf : FailWF nnfa pats)
     have hm0 : nnfa.isMatch s0 = false := by rw [← dfa_isMatch nnfa s0]; exact hm
     exact hsem.notMatch s0 buf lo hi hl hm0
 
-/-- P18.6g: the DFA of the needles has `Sem`. -/
+/-- primary-spec (aho-corasick): the DFA built from the noncontiguous NFA has `Sem`, so its search is the leftmost-first
+match (`tryFindFwd_spec`).
+P18.6g: the DFA of the needles has `Sem`. -/
 theorem DFA.fromNoncontiguous_sem (pats : Array ByteArray) (hpos : 0 < pats.size)
     (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) :
     Sem (DFA.fromNoncontiguous (NFA.new pats)) pats (DFA.Lab (NFA.new pats)) := by

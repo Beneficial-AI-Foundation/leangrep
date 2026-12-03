@@ -147,7 +147,7 @@ theorem mapError_ok {ε ε' α : Type} (r : Except ε α) (f : ε → ε') (a : 
   | error err => cases h
   | ok v => cases h; rfl
 
-/-- primary-spec (A3): with a line terminator, no match of the configured HIR contains it. -/
+/-- With a line terminator, no match of the configured HIR contains it. Part of `ConfiguredHIR.new_spec` (A-71). -/
 theorem ConfiguredHIR.new_lineTerminator (htr : TranslatesWF) (config : Config) (patterns : Array String)
     (chir : ConfiguredHIR) (hok : ConfiguredHIR.new config patterns = .ok chir) (lt : Matcher.LineTerminator)
     (hlt : chir.lineTerminator = some lt) (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat)

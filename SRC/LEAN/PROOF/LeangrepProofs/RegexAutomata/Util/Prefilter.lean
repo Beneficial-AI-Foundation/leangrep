@@ -1371,6 +1371,8 @@ theorem Choice.prefix_ahoCorasick_eq_rabinKarp (ac : AhoCorasick.AhoCorasick) (r
 #guard_msgs in
 #print axioms Choice.prefix_ahoCorasick_eq_rabinKarp
 
+/-- primary-spec (regex-automata): a prefilter that `Choice.new` builds returns exactly the leftmost occurrence of a
+needle (the first needle there), assuming memmem's two-way finder agrees with the naive search. -/
 theorem Choice.find_exact (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
     (hc : Prefilter.Choice.new kind needles = some c) (hay : ByteArray) (span sp : Span)
     (hsz : hay.size < USize.size)
@@ -1453,7 +1455,7 @@ theorem foldl_union_covers (f : Hir → Literal.Seq) (M : Hir → Nat → List U
       · exact Or.inl (Or.inr h)
       · exact Or.inr ⟨x, hx, h⟩
 
-/-- primary-spec (A4): every match of every pattern starts with one of the prefix literals. -/
+/-- Every match of every pattern starts with one of the prefix literals. Part of `prefixes_spec` (A-71). -/
 theorem prefixes_sound (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (lits : Array Hir.Literal.Literal)
     (hl : (prefixes .leftmostFirst hirs).literals = some lits) (pid : Nat) (hp : pid < hirs.size)
     (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat) (hm : Matches lm hay hs hirs[pid] s e) :
@@ -1497,7 +1499,8 @@ theorem foldl_union_exactIs (f : Hir → Literal.Seq) (P : Hir → List UInt8 �
     · exact Or.inr ⟨y, List.mem_cons_self .., h⟩
     · exact Or.inr ⟨x, List.mem_cons_of_mem _ hx, h⟩
 
-/-- primary-spec (A4): when the prefixes are exact (one pattern, no look-around), each occurrence of one is a match. -/
+/-- When the prefixes are exact (one pattern, no look-around), each occurrence of one is a match. Part of
+`prefixes_spec` (A-71). -/
 theorem prefixes_exact (h : Hir) (hwf : h.WF) (lits : Array Hir.Literal.Literal)
     (hl : (prefixes .leftmostFirst #[h]).literals = some lits) (hx : (prefixes .leftmostFirst #[h]).isExact = true)
     (hlook : h.props.lookSet.isEmpty = true) (lit : Hir.Literal.Literal) (hlit : lit ∈ lits.toList)
@@ -1527,5 +1530,24 @@ theorem prefixes_exact (h : Hir) (hwf : h.WF) (lits : Array Hir.Literal.Literal)
 /-- info: 'Leangrep.RegexAutomata.Util.Prefilter.prefixes_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms prefixes_exact
+
+/-- primary-spec (A4): every match of every pattern starts with one of the prefix literals, and when the prefixes are
+exact (one pattern, no look-around) each occurrence of one is a match: the union of `prefixes_sound` and
+`prefixes_exact`. -/
+theorem prefixes_spec :
+    (∀ (hirs : Array Hir), (∀ h ∈ hirs.toList, h.WF) → ∀ (lits : Array Hir.Literal.Literal),
+        (prefixes .leftmostFirst hirs).literals = some lits → ∀ (pid : Nat) (hp : pid < hirs.size)
+        (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat), Matches lm hay hs hirs[pid] s e →
+      ∃ lit ∈ lits.toList, s + lit.bytes.size ≤ e ∧ BytesAt hay s lit.bytes.data.toList) ∧
+    (∀ (h : Hir), h.WF → ∀ (lits : Array Hir.Literal.Literal),
+        (prefixes .leftmostFirst #[h]).literals = some lits → (prefixes .leftmostFirst #[h]).isExact = true →
+        h.props.lookSet.isEmpty = true → ∀ (lit : Hir.Literal.Literal), lit ∈ lits.toList →
+        ∀ (lm : LookMatcher) (hay : ByteArray) (hs s : Nat), BytesAt hay s lit.bytes.data.toList →
+      Matches lm hay hs h s (s + lit.bytes.size)) :=
+  ⟨prefixes_sound, prefixes_exact⟩
+
+/-- info: 'Leangrep.RegexAutomata.Util.Prefilter.prefixes_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms prefixes_spec
 
 end Leangrep.RegexAutomata.Util.Prefilter

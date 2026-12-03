@@ -777,7 +777,9 @@ theorem matchAt_eq_some_iff (rk : RabinKarp) (pats : Array ByteArray)
 #guard_msgs in
 #print axioms matchAt_eq_some_iff
 
-/-- End to end, with no invariant in the hypotheses: what a caller of `new` gets. -/
+/-- primary-spec (aho-corasick): a searcher that `RabinKarp.new` builds returns exactly the leftmost-first match in the
+range.
+End to end, with no invariant in the hypotheses: what a caller of `new` gets. -/
 theorem findAt_spec (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.new pats = some rk)
     (hay : ByteArray) (pos stop : Nat) (m : Match) :
     rk.findAt hay pos stop = some m ↔ IsLeftmostFirst pats hay pos (min stop hay.size) m :=
@@ -796,6 +798,8 @@ theorem findAt_none_spec (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKar
 #guard_msgs in
 #print axioms findAt_none_spec
 
+/-- primary-spec (aho-corasick): `RabinKarp.matchAt` returns exactly the leftmost-first match that starts at the
+position. -/
 theorem matchAt_spec (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.new pats = some rk)
     (hay : ByteArray) (pos stop : Nat) (m : Match) :
     rk.matchAt hay pos stop = some m ↔
@@ -904,6 +908,8 @@ theorem idsWhere_spec (rk : RabinKarp) (pats : Array ByteArray) (key : ByteArray
       rw [hk] at hmem
       exact ⟨(hash, x), ⟨hmem, rfl, (hok x hx).mpr hP⟩, rfl⟩
 
+/-- primary-spec (aho-corasick): `RabinKarp.prefixIds` lists exactly the patterns the haystack starts with, in ascending
+order. -/
 theorem prefixIds_spec (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.new pats = some rk)
     (hay : ByteArray) :
     rk.prefixIds hay =

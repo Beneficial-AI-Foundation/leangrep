@@ -88,6 +88,22 @@ theorem ConfiguredHIR.new_wf (htr : TranslatesWF) (config : Config) (patterns : 
 #guard_msgs in
 #print axioms ConfiguredHIR.new_wf
 
+/-- primary-spec (A3): the configured HIR is well formed and keeps the configuration, and with a line terminator no
+match of it contains the terminator: the union of `ConfiguredHIR.new_wf` and `ConfiguredHIR.new_lineTerminator`; that
+the HIR means the patterns is assumed (`TranslatesWF`). -/
+theorem ConfiguredHIR.new_spec (htr : TranslatesWF) (config : Config) (patterns : Array String)
+    (chir : ConfiguredHIR) (hok : ConfiguredHIR.new config patterns = .ok chir) :
+    chir.hir.WF ∧ chir.config = config ∧
+      ∀ (lt : Matcher.LineTerminator), chir.lineTerminator = some lt → ∀ (lm : LookMatcher) (hay : ByteArray)
+        (hs s e : Nat), Matches lm hay hs chir.hir s e → ∀ (j : Nat), s ≤ j → j < e →
+        hay[j]! ≠ lt.asByte :=
+  ⟨(ConfiguredHIR.new_wf htr config patterns chir hok).1, (ConfiguredHIR.new_wf htr config patterns chir hok).2,
+    ConfiguredHIR.new_lineTerminator htr config patterns chir hok⟩
+
+/-- info: 'Leangrep.GrepRegex.ConfiguredHIR.new_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms ConfiguredHIR.new_spec
+
 /-- The wrapped HIR (`intoWholeLine`, `intoWord`) is well formed. -/
 theorem ConfiguredHIR.wrapped_wf (chir : ConfiguredHIR) (hwf : chir.hir.WF) (a b : Look) :
     (Hir.concat #[Hir.look a, chir.hir, Hir.look b]).WF := by
@@ -103,7 +119,9 @@ theorem ConfiguredHIR.wrapped_wf (chir : ConfiguredHIR) (hwf : chir.hir.WF) (a b
 #guard_msgs in
 #print axioms ConfiguredHIR.wrapped_wf
 
-/-- `toRegex` is `buildManyFromHir #[hir]` under the matcher's meta configuration. -/
+/-- primary-spec (grep-regex): `toRegex` builds the meta regex of the HIR with leftmost-first matching, `utf8Empty` off
+and `\n` as the line terminator.
+`toRegex` is `buildManyFromHir #[hir]` under the matcher's meta configuration. -/
 theorem ConfiguredHIR.toRegex_spec (chir : ConfiguredHIR) (re : Meta.Regex) (hok : chir.toRegex = .ok re) :
     ∃ cfg : RegexAutomata.Config, cfg.utf8Empty = false ∧ cfg.matchKind = .leftmostFirst ∧
       cfg.lineTerminator = '\n'.toUInt8 ∧ (Meta.Regex.builder.configure cfg).buildManyFromHir #[chir.hir] = .ok re := by
@@ -127,7 +145,9 @@ theorem new_literals (chir : ConfiguredHIR) (re0 : Meta.Regex) (lits : Array Hir
       · simp [InnerLiterals.none, Literal.Seq.infinite] at h
       · exact h
 
-/-- `oneRegex` builds the alternation of the extracted literals; the extractor ran on the HIR (A4's `InnerSound`). -/
+/-- primary-spec (grep-regex): the inner-literal regex is built from an alternation of literals that occur inside every
+match of the HIR.
+`oneRegex` builds the alternation of the extracted literals; the extractor ran on the HIR (A4's `InnerSound`). -/
 theorem InnerLiterals.oneRegex_spec (chir : ConfiguredHIR) (re0 re : Meta.Regex) (hwf : chir.hir.WF)
     (hok : (InnerLiterals.new chir re0).oneRegex = .ok (some re)) :
     ∃ (lits : Array Hir.Literal.Literal) (cfg : RegexAutomata.Config),

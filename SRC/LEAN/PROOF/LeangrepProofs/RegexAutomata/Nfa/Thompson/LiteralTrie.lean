@@ -977,7 +977,9 @@ end addloop
 
 end LiteralTrie
 
-/-- `LiteralTrie.add` (a forward trie): the trie stays well formed and holds the old strings and the new
+/-- primary-spec (regex-automata): `LiteralTrie.add` keeps a forward trie well formed and makes it hold exactly the old
+strings and the new one.
+`LiteralTrie.add` (a forward trie): the trie stays well formed and holds the old strings and the new
 one. -/
 theorem LiteralTrie.add_spec {t t' : LiteralTrie} (bytes : ByteArray) (hwf : t.WF) (hrev : t.rev = false)
     (h : t.add bytes = .ok t') :
@@ -2252,7 +2254,9 @@ theorem compile_sub_pre (hwf : t.WF) (s0 : Builder) :
 
 end LiteralTrie
 
-/-- `LiteralTrie.compile`, as a fragment: the depth-first traversal with its explicit stack builds a
+/-- primary-spec (regex-automata): `LiteralTrie.compile` of a well-formed forward trie builds a fragment that reads
+exactly the trie's strings.
+`LiteralTrie.compile`, as a fragment: the depth-first traversal with its explicit stack builds a
 union over the chunks of each state, so the strings read are the trie's. -/
 theorem LiteralTrie.compile_hir (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (t : LiteralTrie)
     (hwf : t.WF) (hrev : t.rev = false) {s s' : Builder} {r : ThompsonRef}

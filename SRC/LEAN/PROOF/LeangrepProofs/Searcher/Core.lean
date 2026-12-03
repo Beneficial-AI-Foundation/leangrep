@@ -190,6 +190,29 @@ theorem locate_spec (buf : ByteArray) (lt : UInt8) (i : Nat) (hsz : buf.size < U
     · exact Or.inr (Or.inr e5)
     · exact Or.inl e5
 
+/-- primary-spec (grep-searcher): `Lines.locate` on the zero-width range at an offset returns the line that holds the
+offset: the union of `Core.locate_spec` and `locate_zero_spec`; wider ranges are not covered. -/
+theorem locate_zeroWidth_spec (buf : ByteArray) (lt : UInt8) (i : Nat) (hsz : buf.size < USize.size) :
+    (lt ≠ 0 →
+      Lines.locate buf lt (Match.zero i) =
+          ⟨lineStartFrom buf lt 0 i, lineEndAt buf lt (lineStartFrom buf lt 0 i) i⟩ ∧
+        lineStartFrom buf lt 0 i ≤ lineEndAt buf lt (lineStartFrom buf lt 0 i) i ∧
+        lineEndAt buf lt (lineStartFrom buf lt 0 i) i ≤ buf.size ∧
+        LineStart buf lt (lineStartFrom buf lt 0 i) ∧
+        (lineStartFrom buf lt 0 i ≠ buf.size →
+          IsLine lt buf buf.size (lineStartFrom buf lt 0 i) (lineEndAt buf lt (lineStartFrom buf lt 0 i) i)) ∧
+        (lineEndAt buf lt (lineStartFrom buf lt 0 i) i = buf.size ∨
+          LineStart buf lt (lineEndAt buf lt (lineStartFrom buf lt 0 i) i))) ∧
+    (i < buf.size →
+      let l := Lines.locate buf lt (Match.zero i)
+      l.start ≤ i ∧ i < l.end ∧ IsLine lt buf buf.size l.start l.end ∧
+        (l.start = 0 ∨ buf[l.start - 1]! = lt)) :=
+  ⟨locate_spec buf lt i hsz, fun hi => locate_zero_spec buf lt i hi hsz⟩
+
+/-- info: 'Leangrep.Searcher.Core.locate_zeroWidth_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms locate_zeroWidth_spec
+
 variable {M Caps MErr Cache S : Type} {m : Type → Type} [Monad m] [LawfulMonad m] [Matcher M Caps MErr Cache]
   [ToString MErr] [Sink S m]
 

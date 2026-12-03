@@ -18,7 +18,9 @@ Proofs about `Leangrep/AhoCorasick/Ahocorasick.lean` (PLAN.md P18.6g). In plain 
 namespace Leangrep.AhoCorasick
 open Packed Nfa.Noncontiguous
 
-/-- The search of either automaton is the leftmost-first match. -/
+/-- primary-spec (aho-corasick): the search of either Aho-Corasick automaton returns exactly the leftmost-first match of
+the non-empty patterns.
+The search of either automaton is the leftmost-first match. -/
 theorem AhoCorasick.find_spec (kind : AhoCorasickKind) (pats : Array ByteArray) (hpos : 0 < pats.size)
     (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) (hay : ByteArray) (start stop : Nat) (m : Match) :
     (AhoCorasick.new kind pats).find hay start stop = some m ↔

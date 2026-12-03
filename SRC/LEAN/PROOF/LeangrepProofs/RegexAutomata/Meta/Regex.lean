@@ -1439,7 +1439,10 @@ theorem Core.spec_of {core : Core} {lm : LookMatcher} {hirs : Array Hir} {PInv :
       Core.CInv.search hp input c hc hsz hno, fun slots => Core.CInv.searchSlots hp input slots c hc hsz hno,
       (Core.CInv.searchHalf hp input c hc hsz hno).2, (Core.CInv.isMatch hp input c hc hsz hno).2⟩⟩
 
-/-- `Core`'s searches, from its pieces: the forward lazy DFA when it answers (`DFA.trySearchFwd_spec`), the PikeVM
+/-- primary-spec (regex-automata): `Core`'s half search and `isMatch` meet the HIR's specification on every cache its
+searches leave (the lazy DFA when it answers, the PikeVM otherwise); for `search` and `searchSlots` it proves only that
+the cache stays valid.
+`Core`'s searches, from its pieces: the forward lazy DFA when it answers (`DFA.trySearchFwd_spec`), the PikeVM
 otherwise (`PikeVM.search_spec`), on the caches that keep both their invariants. -/
 theorem Core.spec (htw : TwoWayAgrees) (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF)
     (hutf8 : cfg.utf8Empty = false) (hkind : cfg.matchKind = .leftmostFirst) (core : Core)
@@ -1655,7 +1658,8 @@ theorem Regex.CacheOf.inv (re : Regex) (Inv : Cache → Prop) (hcreate : Inv re.
 #print axioms Regex.CacheOf.inv
 
 
-/-- primary-spec (closing): the meta regex's half search finds the end of a match that starts where the leftmost matches start, or says there is none. -/
+/-- The meta regex's half search finds the end of a match that starts where the leftmost matches start, or says there is
+none. Part of `Regex.searchHalfWith_isMatchWith_spec` (A-71). -/
 theorem Regex.searchHalfWith_spec (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (re : Regex)
     (hok : (Regex.builder.configure cfg).buildManyFromHir hirs = .ok re)
     (hutf8 : cfg.utf8Empty = false) (hkind : cfg.matchKind = .leftmostFirst) (htw : TwoWayAgrees)
@@ -1673,7 +1677,7 @@ theorem Regex.searchHalfWith_spec (cfg : Config) (hirs : Array Hir) (hwf : ∀ h
 #guard_msgs in
 #print axioms Regex.searchHalfWith_spec
 
-/-- primary-spec (closing): the meta regex's `isMatch` says whether a match exists. -/
+/-- The meta regex's `isMatch` says whether a match exists. Part of `Regex.searchHalfWith_isMatchWith_spec` (A-71). -/
 theorem Regex.isMatchWith_spec (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (re : Regex)
     (hok : (Regex.builder.configure cfg).buildManyFromHir hirs = .ok re)
     (hutf8 : cfg.utf8Empty = false) (hkind : cfg.matchKind = .leftmostFirst) (htw : TwoWayAgrees)
@@ -1689,6 +1693,27 @@ theorem Regex.isMatchWith_spec (cfg : Config) (hirs : Array Hir) (hwf : ∀ h �
 /-- info: 'Leangrep.RegexAutomata.Meta.Regex.isMatchWith_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Regex.isMatchWith_spec
+
+/-- primary-spec (closing): the meta regex's half search finds the end of a match that starts where the leftmost matches
+start, or says there is none, and its `isMatch` says whether a match exists: the union of `Regex.searchHalfWith_spec`
+and `Regex.isMatchWith_spec`. -/
+theorem Regex.searchHalfWith_isMatchWith_spec (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF)
+    (re : Regex) (hok : (Regex.builder.configure cfg).buildManyFromHir hirs = .ok re)
+    (hutf8 : cfg.utf8Empty = false) (hkind : cfg.matchKind = .leftmostFirst) (htw : TwoWayAgrees)
+    (input : Input) (hin : input.Valid) (hno : input.anchored = .no) (c : Cache) (hc : re.CacheOf c) :
+    (input.earliest = false →
+      HalfSpec (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input
+        ((re.searchHalfWith input).run c).1) ∧
+    (((re.isMatchWith input).run c).1 = true ↔
+      ∃ pid s e, InputMatch (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e) :=
+  ⟨fun hearly => Regex.searchHalfWith_spec cfg hirs hwf re hok hutf8 hkind htw input hin hno hearly c hc,
+    Regex.isMatchWith_spec cfg hirs hwf re hok hutf8 hkind htw input hin hno c hc⟩
+
+/-- info: 'Leangrep.RegexAutomata.Meta.Regex.searchHalfWith_isMatchWith_spec' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms Regex.searchHalfWith_isMatchWith_spec
 
 
 end

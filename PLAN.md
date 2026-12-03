@@ -21333,6 +21333,10 @@ Read this introduction and the rules before any task of the phase.
    comment line `-- PRIMARY_SPEC (` of sessions 272 to 421). Paste the doc comment as the task prints it. No
    other line in `LeangrepProofs` starts with `/-- primary-spec`. P20.21 counts them:
    `grep -rn '^/-- primary-spec (' LeangrepProofs | wc -l` prints `17`.
+   **Amended by A-71 (2026-12-03, the user, after the phase closed):** a primary spec is now the one theorem that
+   proves a definition correct, so the count is `71` (DECISIONS.md A-71 lists them). Seven of the seventeen are
+   parts of four new union theorems that carry the marker in their place; the other ten keep theirs. The printed
+   blocks and "done when" lines of the closed tasks are left as they were.
 3. **Citing lean-regex.**
    - A module that follows a lean-regex file for structure names it in its header doc comment, in this
      form:
