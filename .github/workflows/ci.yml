@@ -21,7 +21,7 @@ jobs:
 
       # elan + the toolchain pinned in lean-toolchain, with the .lake cache.
       # Builds the port, the proof library (checking its proofs) and the `leangrep`
-      # binary. The lakefile compiles the two C shims (c/leangrep_os.c,
+      # binary. The lakefile (SRC/LEAN) compiles the two C shims (c/leangrep_os.c,
       # c/leangrep_memchr.c) with the system `cc`.
       - name: Build the library, the proofs and the leangrep binary
         uses: leanprover/lean-action@v1
@@ -30,13 +30,15 @@ jobs:
           build: true
           build-args: "leangrep"
           use-github-cache: true
+          lake-package-directory: SRC/LEAN
 
       # The Lean test suites (unit tests and the regex TOML suite).
       - name: Test
+        working-directory: SRC/LEAN
         run: lake test
 
       # Mechanical CLAUDE.md house rules: no `sorry`, the pure-core fence, and the
       # proof library's ban on admit/native_decide/bv_decide/partial/opaque/unsafe.
       # Must print `lint: ok`.
       - name: Lint
-        run: scripts/lint.sh
+        run: SRC/scripts/lint.sh

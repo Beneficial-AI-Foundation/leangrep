@@ -33,6 +33,7 @@ jobs:
           build: true
           build-args: "leangrep"
           use-github-cache: true
+          lake-package-directory: SRC/LEAN
 
       - name: Package
         shell: bash
@@ -40,7 +41,7 @@ jobs:
           ver="${GITHUB_REF_NAME:-dev}"
           name="leangrep-${ver}-${{ matrix.target }}"
           mkdir -p "dist/${name}"
-          cp .lake/build/bin/leangrep "dist/${name}/"
+          cp SRC/LEAN/.lake/build/bin/leangrep "dist/${name}/"
           cp README.md LICENSE "dist/${name}/" 2>/dev/null || true
           tar -C dist -czf "${name}.tar.gz" "${name}"
           shasum -a 256 "${name}.tar.gz" > "${name}.tar.gz.sha256"
