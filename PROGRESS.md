@@ -24856,7 +24856,7 @@ Started from `5cdd69b` (`main`; session 474's last commit). The patch applied as
 Edited: `LeangrepProofs/GrepRegex/ScanLines.lean` (the patch), PLAN.md (P21.15's marker; row 4 of Phase 21's table of
 steps) and this file. PORT_MAP.md is not changed (Phase 21 rule 7). The collaborator's uncommitted rename in
 `Leangrep/AhoCorasick/Packed/RabinKarp.lean` (`hj` to `_hj`) was in the tree before and after and is not part of this
-commit. Evidence: `.lake/p21/P21.15/` (the patch, the logs).
+commit. Evidence: `.lake/p21/P21.15.patch` and the logs in `.lake/p21/P21.15/`.
 
 - **Did.** `RegexMatcher.matcher_spec` gains a fourth conjunct, `RegexMatcher.foldMatchesTo_eq` (P21.12's override
   equals its default body over `findAt`); the file imports `LeangrepProofs.GrepRegex.FoldMatches`; the docstring names
