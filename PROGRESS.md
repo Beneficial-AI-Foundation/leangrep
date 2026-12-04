@@ -24872,3 +24872,45 @@ commit. Evidence: `.lake/p21/P21.15.patch` and the logs in `.lake/p21/P21.15/`.
 **Next.** No printed task of Phase 21 is left (P21.1 to P21.15 `[x]`). The next step needs its planning session: step
 4's rest is briefs (the JSON sink, the equality where writes join, P18.3b again); PR-64 (not planned, A-70) and PR-66
 (A-73's (2), a step of its own) wait for theirs. No open problems from this task.
+
+## Session 476: 2026-12-04: where the port stands against rg and GNU grep, and a profile of the next wins (measurement only)
+
+Asked by the user: run the benchmarks against rg and grep, profile, report where the biggest win is; change no code except
+scripts broken by the VeriApps layout move. Started from `7219b23`. **No file under `CODE/`, `PROOF/`, `SPEC/`, `Tests/` or
+`c/` changed**; nothing planned. The collaborator's uncommitted rename in `Leangrep/AhoCorasick/Packed/RabinKarp.lean` (`hj` to
+`_hj`) was in the tree throughout and is not part of this commit. Evidence: `/home/semar/.cache/leangrep-baselines/session476-profile/`.
+
+- **Script fixed.** `scripts/bench.sh`'s "+changes" check still named `Leangrep Main.lean c lakefile.lean` under `SRC/`, which
+  no longer exist after the layout move, so a dirty tree never showed; it now names `LEAN/CODE LEAN/c LEAN/lakefile.lean`.
+  The rest of `bench.sh` and `mean-table.py` work as they are.
+- **Bench** (`scripts/bench.sh -g -n 5`, binary `17e566b21f90b817`, survey quality: one schedule, load about 1.3): every case
+  `ok`. Means: **2.41 times rg** (54 cases), **1.63 times grep-U** (36), as session 474's gate left it. Faster than rg on
+  `one_invert`, `out_invert_8m`; under 2x on 18 cases; worst `one_dense_captures` 8.6x, `one_only_matching_dense` 7.7x,
+  `ml_dense_4m` and `one_needles_dense` 5.1x. Start-up is 4.3 M instructions (`--version`; rg 1.0 M; PR-62 had 19.4 M).
+- **Profile** (`perf record` flat, instruction counts, gdb copy tallies on prefixes of `one.txt`). The levers, by geometric
+  mean (estimates from measured shares, `est.py`):
+  1. **The Rabin-Karp skip scan** (`findSkipFrom`, `hashRange`, `checkBucket`): 27% to 95% of eight cases
+     (`one_needles_long` 95, `one_alternate_casei` 74, `one_alternate` 65, `one_literal_casei` 58, `tree_alternates_casei`
+     52, `tree_alternates` 35, `one_needles_dense` 28, `tree_literal_casei` 27). Four times faster (PR-62's SWAR prototype
+     measured that and more for the candidate scan) gives about 2.22x rg.
+  2. **Compiling a Unicode class**: about 15 M instructions a copy of `\w` (rg about 1 to 2 M); a single `\w` is at rg's cost,
+     `\w{12}` 223 M (rg 39 M), the `nolit` pattern 421 M (rg 53 M). Half the profile is allocation and reference counts in the
+     Thompson compiler (`Builder.patch`, `Utf8SuffixMap`, `cUnicodeClassReverseWithSuffix`, `cRange`). At rg's cost: about
+     2.27x rg (`start_unicode*`, `one_no_literal`, `tree_no_literal` each lose about 28 ms).
+  3. **A copy of the buffer up to each matched line**: `findIterAtInContext` and `foldIterAtInContext`
+     (`Printer/Util.lean`, `bytes.extract 0 m.end`), reached by the summary, standard (`recordMatches`, `replaceAll`) and
+     JSON (`recordMatches`) sinks: 504 MB copied for 1.5 MB of input on `-c -o '[A-Z]\w+'` (33 KB a matched line), 78% of
+     the bytes copied by `--json -v`. 37% of `json_invert_8m`, 18% of `one_only_matching_dense`, 17% of
+     `one_dense_captures`; about 515 ms in all, but only 2.37x rg on the mean (three cases). PR-66's end in `Input` removes it.
+  4. **Counting lines** (`Lines.countRange`): 6% to 15% of every `-n` case profiled; four times faster gives about 2.39x
+     (profiled cases only).
+  5. Small: `Cli.StandardStream.write` appends to `blockBuf`, an `IO.Ref` made by `initialize`; the stored array is never
+     exclusive there, so every write copies the pending buffer (`lean_copy_sarray_nonlinear`; scratch program `mt/`: the
+     same loop 0.14 s against 0.02 s on a local ref). It matters for JSON (one write a line), not for the standard sink.
+  Known and not re-measured: the per-match allocations (PR-66 item 3; 39% to 49% allocation and reference counts in
+  `one_only_matching_dense`, `one_count_matches_dense`, `ml_dense_4m`), the PikeVM on `one_unicode_boundary` (53%, NP-1),
+  the lazy DFA where rg uses Aho-Corasick on `one_words_*` (NP-4), the tree walk's extra system calls (9,448 against 5,841).
+- Stubs: none. Performance notes: none added (a note needs its `ponytail:` comment in the code, and this session changes
+  no code); the findings are here for the next planning session.
+
+**Next.** Unchanged: Phase 21's next step needs its planning session. This entry's levers 1 and 2 are not in any plan yet.
