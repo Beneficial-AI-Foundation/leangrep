@@ -24970,3 +24970,28 @@ under `CODE/`, `PROOF/`, `SPEC/`, `Tests/` or `c/` changed.** Evidence: `/home/s
   "First" and DECISIONS.md section 1's SIMD line say so; the item 8 brief says what its planning session does first (a C Teddy
   probed on PR-67's five needle sets). PR-67's pure-Lean variant is not planned. The scratch worktree is removed (its
   patch is `session476-rk/probe.patch`). **Next:** item 8's planning session, the Teddy probe first.
+
+## Session 477: 2026-12-04: PR-62 item 8, the Teddy probe (A-77): PR-68, Q-87 (no task printed)
+
+Asked by the user: item 8's planning session, the Teddy probe first (A-77). Started from `b020f95`. **No file under `CODE/`,
+`PROOF/`, `SPEC/`, `Tests/` or `c/` changed.** The collaborator's uncommitted rename in
+`Leangrep/AhoCorasick/Packed/RabinKarp.lean` (`hj` to `_hj`) was in the tree throughout and is not part of this commit.
+Evidence: `/home/semar/.cache/leangrep-baselines/session477-teddy/`.
+
+- **The criterion** was written before timing (`criterion.txt`, PR-67's, with slim 256-bit beside 128-bit and fat Teddy
+  only if the scan still dominated).
+- **A C slim Teddy** (Rust's `Slim<V, BYTES>`, `Teddy<8>`, `SlimMaskBuilder`; SSSE3 and AVX2 by `target` attributes; a
+  scalar scan below Teddy's minimum span), checked against brute force before timing: 13,593,777 random checks and every
+  match on `one.txt` for PR-67's five needle sets, 0 mismatches.
+- **Wired into a scratch build** (`probe.patch`; switch `TEDDY`, so one binary is A, B and C); with the switch off it is
+  today's binary to 0.1% in instructions. `difftest` with B and with C: 2903 passed, 0 failed (and the selftest's 26).
+- **Measured** (PR-68's tables; time survey quality, load 3.7 to 4.9). B ÷ A on the medians: `one_needles_long` 0.278,
+  `one_alternate_casei` 0.676, `tree_alternates_casei` 0.813, `one_needles_dense` 0.847, `tree_literal_casei` 0.864,
+  `tree_alternates` 0.867; B ÷ rg 1.27 to 4.02. The middle bar is met, rg's order is not; what is left is the per-file cost
+  of the tree cases (`tree_literal` 2.5 times rg, unchanged), the per-match cost of `one_needles_dense`, `-n`'s line count
+  and start-up under `-i`. By the brief, no task is printed and the result goes to the user: Q-87.
+- **The four commands** were not run: no file they build or test changed since session 476's run (`lake build` 405 jobs,
+  `lake test` 733,114 passed, 0 failed, 25,968 skipped, `difftest` 2903 passed, `lint: ok`).
+- Stubs: none. Performance notes: none (no code changed). The scratch worktree is removed; its patch is `probe.patch`.
+
+**Next.** Q-87. Phase 21's other steps are unchanged.

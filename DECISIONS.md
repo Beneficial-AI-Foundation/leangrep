@@ -3768,6 +3768,12 @@ the answer.` Numbering continues from Q-74.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
+- **Q-87 (PR-68; A-77; PLAN.md Phase 21, "Beside the steps", item 8).** The C Teddy probed in session 477 meets the middle bar
+  (`one_needles_long` 70.2 to 19.5 ms on the medians, `one_alternate_casei` 46.0 to 31.1; every eligible case 13.6% to 72.2%
+  faster) but not rg's order: only `one_needles_long` comes within 1.5 times rg; the tree cases stay at 2.4 to 2.8 times rg
+  because of their per-file cost, `one_needles_dense` at 4.0 because of its per-match cost. Plan the Teddy step as probed (A),
+  plan it and then what keeps the rest from rg (B: item 9, start-up under `-i`, the per-match cost), or neither now (C)?
+  Item 8's step waits on the answer; nothing else does.
 Q-35 was settled for this phase in A-33.
 Q-74, Q-75 and Q-78 were answered as A-59 (their text is this file at commit `92605a1`); Q-76 and Q-77 were rewritten there.
 Q-77 was answered as A-60 (its text is this file at commit `c47cc15`).
@@ -6529,3 +6535,110 @@ either tests one offset (many candidates) or pays per candidate for the second.
   elsewhere to reach rg on these cases (rg itself); its cost is a C port of Teddy (`aho-corasick-1.1.4/src/packed/teddy/`)
   and a differential suite for it. Not probed.
 - **(C) Neither now**: item 8 stays a brief with this proposal as its record.
+
+### PR-68 PR-62 item 8, the Teddy probe (A-77): a C Teddy wired in place of the skip scan; the middle bar met, rg's order not (2026-12-04, session 477, status: proposed, Q-87)
+
+Asked by the user (A-77: "B: allow SIMD (Teddy in C)", a probe first). **No file under `CODE/`, `PROOF/`, `SPEC/`, `Tests/` or
+`c/` changed**; the probe ran in a detached scratch worktree (`leangrep-s477teddy`, removed). Evidence (not a dependency):
+`/home/semar/.cache/leangrep-baselines/session477-teddy/` (`teddy.c`, `glue.c`, `harness.c`, `Needles.lean`, `needles.txt`,
+`probe.patch`, `criterion.txt`, `instr.sh`, `instr2.txt`, `instr-real.txt`, `run.sh`, `bench.{A,B,C}.{1,2}.txt`, `load.txt`,
+`medians.py`, `medians.txt`, `difftest.{B,C}.txt`).
+
+**The criterion, fixed before timing** (`criterion.txt`, as PR-67's): eligible is a median of A (today) of at least 30 ms;
+"rg's order" is every eligible case within 1.5 times rg; the middle outcome is at least 25% faster than A on two eligible
+cases. Anything short of rg's order goes to the user. Slim 256-bit timed beside slim 128-bit; fat Teddy only if the scan
+still dominated the 34-needle set after slim (it did not: below).
+
+**1. The C Teddy** (`teddy.c`, about 300 lines): Rust's `Slim<V, BYTES>` for `BYTES` 1 to 4 (`mask_len = min(4, shortest
+needle)`), `Teddy<8>` (`Teddy::new`'s bucket assignment by the low nybbles of the first `mask_len` bytes, `7 - id % 8` for a
+new key; `verify64`, `verify_bucket`) and `SlimMaskBuilder`, for 128-bit (SSSE3) and 256-bit (AVX2) vectors, each behind
+`__attribute__((target))`; a scalar scan below Teddy's minimum span (`16 + mask_len - 1`, or 32 for 256-bit), where Rust
+falls back to Rabin-Karp (`api.rs:537`). Its answer is `findAt`'s: the least position, then the least ID (needles that match
+at one position share their first `mask_len` bytes, hence a bucket, in ID order; Rust's comment in `Teddy::new` says this
+is needed for correctness). The searcher is a flat blob built once (`teddy_build`). Verification compares inline: through
+libc's `memcmp` it was a third of `one_alternate_casei`'s instructions.
+- **Checked against brute force** (`harness.c`, before any timing): 13,593,777 random checks (alphabets with case pairs, 1 to
+  64 needles, needles that are prefixes of others up to 63 IDs apart, every span length 0 to 40, `stop` inside the haystack),
+  each width (scalar, 128, 256), 0 mismatches; and every match of a find-iteration over `one.txt` for the five needle sets of
+  PR-67 (dumped again by `Needles.lean`), 0 mismatches.
+
+**2. Wired into leangrep** (`probe.patch` on `b020f95`): `Skip` gains `teddy : ByteArray` (the blob, empty when the switch
+`TEDDY` is unset or 0; `TEDDY=1` 128-bit, `2` 256-bit), built in `Skip.new` by an `@[extern]`; `Choice.find` calls
+`teddyFind` (an `@[extern]` whose Lean body is `findAt`) when the blob is not empty, else `findAtSkip` as today;
+`c/leangrep_teddy.c` with a `lakefile.lean` target like `leangrep_memchr`'s. One binary (`2417716d4fe19361` after the inline
+compare) is A, B and C. With the switch off it is today's binary to 0.1% (instructions of `17e566b21f90b817`, the binary of
+`main`: `instr-real.txt`). `scripts/difftest.sh` on B and on C: `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903
+passed, 0 failed`.
+
+**3. Instructions** (`instr.sh`: `perf stat`, user space, five runs, M; every output agrees with rg's):
+
+| Case | rg | A (today) | B (128) | C (256) | B ÷ A |
+|---|---:|---:|---:|---:|---:|
+| `one_literal_casei` | 25.1 | 183.4 | 103.1 | 74.9 | 0.562 |
+| `tree_literal_casei` | 51.2 | 322.8 | 242.2 | 213.8 | 0.750 |
+| `one_alternate` | 26.6 | 196.1 | 102.9 | 74.7 | 0.525 |
+| `tree_alternates` | 48.7 | 298.2 | 204.7 | 176.4 | 0.686 |
+| `one_alternate_casei` | 64.8 | 511.6 | 333.3 | 313.1 | 0.652 |
+| `tree_alternates_casei` | 87.2 | 616.9 | 437.1 | 416.9 | 0.709 |
+| `one_needles_dense` | 58.7 | 590.2 | 467.5 | 451.1 | 0.792 |
+| `one_needles_long` | 97.3 | 969.3 | 125.1 | 97.9 | 0.129 |
+| control `tree_literal` | 37.3 | 161.3 | 161.3 | 161.3 | 1 |
+| control `one_miss` | 11.5 | 22.4 | 22.4 | 22.4 | 1 |
+
+**4. Time** (`scripts/bench.sh -n 9` through `A.sh`, `B.sh`, `C.sh`, schedule A, B, C, A, B, C: 18 samples a binary a case,
+rg 54; medians, ms; survey quality: the 1-minute load was 3.7 to 4.9, from other work on the machine):
+
+| Case | rg | A | B | C | B ÷ A | C ÷ A | A ÷ rg | B ÷ rg | C ÷ rg | eligible |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| `tree_literal_casei` | 18.1 | 54.0 | 46.7 | 45.9 | 0.864 | 0.850 | 2.99 | 2.58 | 2.54 | yes |
+| `tree_alternates` | 17.9 | 50.2 | 43.5 | 42.9 | 0.867 | 0.854 | 2.81 | 2.44 | 2.40 | yes |
+| `tree_alternates_casei` | 21.8 | 74.7 | 60.8 | 60.4 | 0.813 | 0.808 | 3.43 | 2.79 | 2.77 | yes |
+| `one_alternate_casei` | 12.0 | 46.0 | 31.1 | 31.1 | 0.676 | 0.676 | 3.83 | 2.59 | 2.59 | yes |
+| `one_needles_dense` | 12.6 | 59.6 | 50.5 | 51.1 | 0.847 | 0.857 | 4.74 | 4.02 | 4.07 | yes |
+| `one_needles_long` | 15.4 | 70.2 | 19.5 | 19.8 | 0.278 | 0.282 | 4.56 | 1.27 | 1.28 | yes |
+| `one_literal_casei` | 8.5 | 22.2 | 17.5 | 16.2 | 0.787 | 0.729 | 2.62 | 2.06 | 1.91 | no |
+| `one_alternate` | 8.5 | 22.7 | 16.0 | 14.5 | 0.707 | 0.642 | 2.66 | 1.88 | 1.71 | no |
+| control `tree_literal` | 16.8 | 42.4 | 42.1 | 40.3 | 0.992 | 0.949 | 2.52 | 2.50 | 2.39 | (control) |
+| control `one_miss` | 7.1 | 11.6 | 11.6 | 11.5 | 1.000 | 0.986 | 1.64 | 1.64 | 1.62 | (control) |
+
+**Reading.** **The middle outcome is met** (`one_needles_long` 0.278, `one_alternate_casei` 0.676); **rg's order is not**:
+only `one_needles_long` is within 1.5 times rg (1.27); the other five eligible cases stay 2.4 to 4.0 times rg. Every
+eligible case gains more than PR-67's best pure-Lean variant did (13.6% to 72.2%, against 1.2% to 17.2%), and all six clear
+Phase 18's 8% bar. The 256-bit searcher adds little in time (the non-eligible `one_*` cases 6% to 9% over B; none on the
+eligible ones). What keeps the rest from rg is no longer the scan:
+- **The tree cases carry the per-file cost**: `tree_literal`, with no skip scan, is 42.4 ms against rg's 16.8 (161 M
+  instructions against 37 M) and does not move; no searcher can bring `tree_*` within 1.5 times rg alone (PR-62 item 9).
+- **`one_needles_dense`**: Teddy is 8% of B's profile; the rest is the work of each of its 54,470 matched lines in Lean
+  (allocation and reference counts, the round, `candidateLine`).
+- **`one_alternate_casei`**: Teddy is 62% of B's profile (179 K candidates for 25,681 matches of a three-byte prefix:
+  `byt`, `spa`, ... under `-i` in Rust source), and `-n`'s line count 13% (`Lines.countRange`). rg runs fat Teddy here;
+  slim and fat put these needles into the same five buckets (one a key of low nybbles), so fat is not expected to differ.
+- **Start-up under `-i`** (`one_literal_casei`: B 103 M, of which the scan is about 34 M; the case-folding table's decode is
+  the "Start-up under `-i`" brief).
+- PR-67's `memchr` half (one-byte sets) is not needed: Teddy covers every set of 2 to 64 needles PR-67 found it for.
+
+**What a step would be** (for the planning session, if planned; not printed here):
+- **Module** `Leangrep/AhoCorasick/Packed/Teddy.lean` (pure core): a `Teddy` structure holding the `RabinKarp`, the blob
+  built **in Lean** from the needles (masks and buckets, a few dozen lines; the probe built it in C) and a proof that the
+  blob is the builder's, so that the C `find` can only see a consistent blob; `Teddy.find : Teddy → ByteArray → Nat → Nat
+  → Option Match` as `@[extern "leangrep_teddy_find"]` with the Lean body `t.rk.findAt hay pos stop`. `Choice.find`'s
+  `.rabinKarp rk (some s)` branch calls it; one proof in `LeangrepProofs/RegexAutomata/Util/Prefilter.lean` (the line that
+  rewrites by `findAtSkip_eq`) is repaired, no theorem's statement changes. `findAtSkip` and its proof stay (the Lean body
+  could be either it or `findAt`; equal by `findAtSkip_eq`).
+- **C** `c/leangrep_teddy.c`: the probe's `teddy.c` without the builder, dispatched once by `__builtin_cpu_supports`
+  ("avx2", "ssse3"), with the scalar scan as the fallback and the only path where `__x86_64__` is not defined (VeriLib
+  also builds macOS and Windows releases, `veriapps-build.toml`). A `lakefile.lean` target and `extern_lib` like
+  `leangrep_memchr`'s.
+- **Lint**: the `@[extern]` fence gains `Leangrep/AhoCorasick/Packed/Teddy.lean`; CLAUDE.md's C paragraph names the third
+  C file.
+- **Tests**: a suite `teddy` comparing the compiled `Teddy.find` with `findAt` (the Lean body run directly) as suite
+  `memchr` does, on random needle sets and haystacks (the harness's generator, ported) and on the corpus; difftest as today.
+- **Not changed**: `isFast` stays false for the packed searcher (rg's Teddy is fast for needles of three bytes or more;
+  changing it changes which literals grep-regex extracts: D-013, a question of its own).
+
+**Options** (Q-87):
+- **(A) Plan the Teddy step as probed** (slim 128 and 256, runtime dispatch, the design above): expected the B column, 13.6%
+  to 72.2% on the six eligible cases and 21% to 36% on the two below 30 ms; no case but `one_needles_long` reaches rg's order.
+- **(B) (A), and plan next what keeps the rest from rg**: PR-62 item 9 (system calls per file, for the tree cases), the
+  "Start-up under `-i`" brief, and the per-match cost of `one_needles_dense` (PR-66 item 3); each needs its own probe first.
+- **(C) Neither now**: item 8 stays a brief with PR-67 and this proposal as its record.
