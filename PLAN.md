@@ -40449,6 +40449,9 @@ session does first. The numbers are PR-62's (survey quality) unless a line says 
   **First**: a scratch probe that runs the whole search (candidates verified) on those seven patterns. If it reaches
   rg's order, a step is planned from it, and P21.2's lane lemmas (`LeangrepProofs/Searcher/Lines.lean`, `Lanes`) are
   its proof's start. If it does not, the question of SIMD goes to the user then (A-59: not asked before).
+  **Probed in session 476 (A-76; DECISIONS.md PR-67):** it does not reach rg's order. The best variant (one-byte sets
+  scanned by `Memchr.memchr`, a second offset tested before `candidate`) is 5% to 19% faster on six cases and leaves every
+  case 2.0 to 4.7 times rg. No task is printed; the question is Q-86.
 - **System calls per file** (PR-62 item 9; A-59 allows a `read(2)` in `c/leangrep_os.c` for it). 9,300 calls where rg
   makes 5,700 on the tree search: 2,516 `stat`, 939 `fstat`, 778 `fcntl`. **First**: which call each comes from
   (`strace -k` or a breakpoint), and a prototype timed on `tree_literal`; an estimate of 2 to 3 ms a tree case.

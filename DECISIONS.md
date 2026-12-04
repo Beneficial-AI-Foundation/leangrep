@@ -3768,6 +3768,10 @@ Q-81 and Q-85 were answered as A-75 (their text is this file at commit `ad7b8ff`
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
 Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-45 and Q-46 as A-46 (their text is this file at commit `e780601`); Q-47 to Q-53 as A-47 (their text is this file at commit `c837517`); Q-54 to Q-61 as A-48 (their text is this file at commit `aeb44c4`); Q-62 as A-49 (its text is PR-47's); Q-63 to Q-68 as A-50 (their text is this file at commit `faa7396`); Q-69 as A-51 (its text is PR-54's); Q-70 as A-52 (its text is PR-55's); Q-71 as A-56 (its text is PR-58's); Q-72 and Q-73 as A-58 (their text is PR-60's and PR-61's); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
 their text is this file at commit `7f4ce99`, and PR-21, PR-22, PR-23, PR-26 and PR-27 hold the measurements behind five of them.)
+- **Q-86 (PR-67; PR-62 item 8; Phase 18 rule 9; A-59).** The probe of PR-62 item 8 does not reach rg's order in pure
+  Lean: the best variant (one-byte sets by `memchr`, a second offset) is 5% to 19% faster on six cases (four eligible ones
+  by more than 8%) and leaves every case 2.0 to 4.7 times rg. (A) plan that pure-Lean step anyway; (B) allow SIMD (a Teddy in C behind a Lean body, as A-26 allows
+  `memchr`) and plan that; (C) neither for now. Nothing else waits on the answer.
 
 ### Proposals
 
@@ -6440,3 +6444,79 @@ items are, in order: (a) the prototype of section 4 on the lazy DFA alone (the `
 end in `Input` read by `eoiFwd` and `fromInputReverse`), timed on `one_only_matching_dense`; (b) the semantics question of
 section 2, as a run-first statement on the patterns of `Tests/RegexSpec.lean`; (c) the three prefilters' locality.
 Nothing here needs the user's answer before that session; the step's `Api` (the field of `Input`) is A-73's.
+
+### PR-67 PR-62 item 8 probed: the skip scan by words, by `memchr` and with a second offset; none reaches rg's order (2026-12-04, session 476, status: proposed, Q-86)
+
+Asked by the user (A-76: "Item 8 only"). The brief (PLAN.md Phase 21, "Beside the steps") asked first for a probe of the
+whole search, candidates verified, on the cases that run the Rabin-Karp skip scan, and said: if it reaches rg's order a step
+is planned from it; if not, the question of SIMD goes to the user. **No file under `CODE/`, `PROOF/` or `Tests/` changed.**
+Evidence (not a dependency): `/home/semar/.cache/leangrep-baselines/session476-rk/` (`Dump.lean`, `Probe.lean`,
+`probe.patch`, `instr.txt`, `bench.{A,B}.{1,2}.txt`, `instr.sh`, `run.sh`).
+
+**The criterion, fixed before measuring.** "rg's order": every eligible case (median at least 30 ms) within 1.5 times rg. A
+middle outcome: at least 25% faster than now on two eligible cases, short of that. Either of the two misses goes to the user.
+
+**1. The needle sets** (`Dump.lean`: each case's matcher built as the CLI builds it, `one.txt`, 15,593,146 bytes). Eight
+cases, five sets:
+
+| Set (cases) | Needles | `hashLen` | Bytes at `k` | Candidates at `k` | With the best second offset |
+|---|---:|---:|---:|---:|---:|
+| `-i Utf8Sequences` (`one_literal_casei`, `tree_literal_casei`) | 8 | 4 | 1 (`8`) | 74,749 (0.5%) | 2,257 |
+| the four alternates (`one_alternate`, `tree_alternates`) | 4 | 9 | 4 | 159,681 (1.0%) | 3,822 |
+| the same under `-i` (`one_alternate_casei`, `tree_alternates_casei`) | 34 | 3 | 9 | 1,225,070 (7.9%) | 224,404 |
+| `-i -e fn -e fo -e fi` (`one_needles_dense`) | 12 | 2 | 2 | 216,704 (1.4%) | 54,470 |
+| 60 `e`s, 60 spaces (`one_needles_long`) | 2 | 60 | 2 | 4,062,077 (26%) | 1,083,951 |
+
+**2. In process** (`Probe.lean`, every match, best of seven): only the one-byte set gains much: `findAtSkip` 6.9 ms, the
+scan by libc `memchr` 2.1, with a second offset 1.6. Eight bytes a step (any of two to four bytes, the test of PR-62's
+prototype 2) gains 1.5 ms on the four alternates (7.5 to 6.0) and nothing on the rest; with nine bytes or dense candidates
+it is slower. The cost that is left is per candidate (the call, the second test, the verification), not per byte.
+
+**3. The whole search** (`probe.patch` on `ae7d935`: `Skip` gains `one`, the set's byte when it has one, scanned by
+`Memchr.memchr`, and `two`, a second offset chosen by `offsetCost` without the haystack, tested before `candidate`; the
+proofs not updated; switches by environment, so one binary is A, both off, and B, both on). Every count agrees with rg's.
+Instructions (`perf stat`, user space, five runs; M):
+
+| Case | rg | A (now) | `memchr` only | second offset only | B (both) |
+|---|---:|---:|---:|---:|---:|
+| `one_literal_casei` | 25.1 | 169.8 | 88.9 | 156.3 | 75.5 |
+| `tree_literal_casei` | 51.2 | 309.0 | 227.9 | 295.6 | 214.4 |
+| `one_alternate` | 26.5 | 184.7 | 184.7 | 164.5 | 164.5 |
+| `tree_alternates` | 48.7 | 286.8 | 286.8 | 266.5 | 266.5 |
+| `one_alternate_casei` | 64.8 | 526.2 | 526.2 | 360.6 | 360.6 |
+| `tree_alternates_casei` | 87.2 | 631.7 | 631.7 | 464.6 | 464.6 |
+| `one_needles_dense` | 58.7 | 580.7 | 580.7 | 561.6 | 561.6 |
+| `one_needles_long` | 97.3 | 1059.0 | 1059.0 | 835.9 | 835.9 |
+
+Time (`scripts/bench.sh -n 9` through a wrapper for A and for B, schedule A, B, A, B, 18 samples a binary a case; medians, ms;
+survey quality: the 1-minute load was 3 to 6, from other work on the machine):
+
+| Case | rg | A | B | B ÷ A | A ÷ rg | B ÷ rg |
+|---|---:|---:|---:|---:|---:|---:|
+| `tree_literal_casei` | 18.0 | 50.2 | 45.3 | 0.903 | 2.79 | 2.52 |
+| `tree_alternates` | 17.2 | 47.4 | 46.8 | 0.988 | 2.76 | 2.72 |
+| `tree_alternates_casei` | 21.3 | 76.9 | 66.6 | 0.866 | 3.61 | 3.13 |
+| `one_literal_casei` | 8.4 | 21.1 | 17.1 | 0.808 | 2.51 | 2.03 |
+| `one_alternate` | 8.3 | 20.7 | 20.2 | 0.976 | 2.50 | 2.44 |
+| `one_alternate_casei` | 12.0 | 46.3 | 38.3 | 0.828 | 3.85 | 3.19 |
+| `one_needles_dense` | 12.3 | 60.2 | 57.2 | 0.951 | 4.90 | 4.66 |
+| `one_needles_long` | 15.6 | 73.0 | 61.9 | 0.849 | 4.66 | 3.96 |
+
+**Reading.** Neither bar is met: B leaves every case 2.0 to 4.7 times rg, and its best eligible gains are 17.2%
+(`one_alternate_casei`) and 15.1% (`one_needles_long`). Four eligible cases clear Phase 18's 8% bar (`tree_literal_casei`,
+`tree_alternates_casei`, `one_alternate_casei`, `one_needles_long`). What is left is not the scan: the tree cases carry the
+per-file cost (`tree_literal`, with no skip scan, is 166 M instructions against rg's 38 M: PR-62 item 9), and on `one.txt` B
+leaves 53 M instructions above the floor of a run that only reads (`one_miss`, 22.6 M) where rg spends 13 M above its own.
+rg's Teddy tests a fingerprint of three bytes for 16 or 32 positions at once, so its candidates are few; a scalar scan
+either tests one offset (many candidates) or pays per candidate for the second.
+
+**Options** (Q-86):
+- **(A) The pure-Lean step, as probed.** Two changes to `RabinKarp.lean`, each proved so that `findAtSkip_eq` keeps its
+  statement: the one-byte set scanned by `Memchr.memchr` (equal to `scanSet` when the set has one byte; `memchr`'s Lean
+  body is its specification, A-26) and the second offset (a needle at `pos` has its own byte at `k2`, as the existing proof
+  argues for `k`). Expected: the B column, 5% to 19% on six cases (four eligible ones by more than 8%); no case reaches rg.
+- **(B) SIMD for the needle sets** (Phase 18 rule 9 amended): a Teddy in C behind an `@[extern]` with a Lean body, as
+  `Memchr.memchr` is (A-26), proved by the same route (the Lean body is the specification). The only option measured
+  elsewhere to reach rg on these cases (rg itself); its cost is a C port of Teddy (`aho-corasick-1.1.4/src/packed/teddy/`)
+  and a differential suite for it. Not probed.
+- **(C) Neither now**: item 8 stays a brief with this proposal as its record.

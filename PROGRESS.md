@@ -24945,3 +24945,24 @@ A review of the entry above found it overstated. Corrected here (amend is blocke
 - **The four commands** (the tree with this session's `bench.sh` line and the collaborator's rename): `lake build` 405
   jobs; `lake test` 80 summary lines, 733,114 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`;
   `difftest: 2903 passed, 0 failed`; `lint: ok`. The counts of session 475.
+
+## Session 476, continued: 2026-12-04: PR-62 item 8's planning session: the probe, PR-67, Q-86 (no task printed)
+
+The user asked to plan PR-62 and to list the other proposals of the report as not planned; asked which of PR-62's items,
+the user answered "Item 8 only" (A-76). Done: A-76; PLAN.md "Not planned (A-76)" lists PR-21, PR-26, PR-65's remainder and
+PR-66 (commit `ae7d935`); the probe the brief asks for, recorded as DECISIONS.md PR-67, with Q-86 for the user. **No file
+under `CODE/`, `PROOF/`, `SPEC/`, `Tests/` or `c/` changed.** Evidence: `/home/semar/.cache/leangrep-baselines/session476-rk/`.
+
+- **Found on the way.** `.lake/build` of this checkout was copied from a checkout that no longer exists
+  (`leangrep-pr3b`; `leangrep.rsp` named its objects). A relink from this tree's objects gives the same binary
+  (`17e566b21f90b817`), so session 476's benchmark stands.
+- **The probe** (PR-67): the five needle sets of the eight skip-scan cases dumped from the real matchers; scan variants
+  ranked in process; the best (one-byte sets by `memchr`, a second offset) built as a patched binary in a scratch worktree
+  and timed through `scripts/bench.sh` against the same binary with both switched off. Every count agrees with rg's. B ÷ A on
+  the medians: `one_literal_casei` 0.808, `one_alternate_casei` 0.828, `one_needles_long` 0.849, `tree_alternates_casei`
+  0.866, `tree_literal_casei` 0.903, `one_needles_dense` 0.951, `one_alternate` 0.976, `tree_alternates` 0.988; B ÷ rg 2.0
+  to 4.7. Neither the criterion "rg's order" nor the middle bar fixed before measuring is met, so by the brief no task is
+  printed and the SIMD question goes to the user (Q-86). Survey quality: the load was 3 to 6 from other work.
+- Stubs: none. Performance notes: none. The scratch worktree is kept until Q-86 is answered (`git worktree list`).
+
+**Next.** Q-86. Phase 21's other steps are unchanged.
