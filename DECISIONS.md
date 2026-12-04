@@ -36,6 +36,9 @@ Decisions that bind every session. Three parts:
     in `Leangrep/Memchr.lean`, on the FFI policy's terms (the Lean body stays the definition,
     differential tests) and on the user's condition that no theorem of `LeangrepProofs` breaks.
     SIMD stays out of scope everywhere else.
+  - **Amended 2026-12-04 (A-77, Q-86).** SIMD is also allowed for Teddy (the packed searcher of
+    `aho-corasick`), on the same terms: C behind `@[extern]` with a Lean body that stays the
+    definition, differential tests, and no theorem of `LeangrepProofs` broken.
 - **Correctness before performance.** A slow but correct engine is fine.
 
 ## 2. Made during planning (2026-11-17)
@@ -2988,6 +2991,16 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   probe of the whole search, candidates verified. Items 9 (system calls per file) and the two start-up briefs stay
   briefs. The other proposals session 476's report named (PR-21, PR-26, PR-65's remainder, PR-66) are listed in PLAN.md
   under "Beside the steps" as **not planned**: no marker, no task; each keeps its status here.
+- **A-77 (Q-86; PR-67; PR-62 item 8; NP-2; Phase 18 rule 9; the FFI policy as amended by A-26; 2026-12-04, the user,
+  session 476).** Asked Q-86 after the probe of PR-62 item 8 (PR-67: the best pure-Lean variant leaves the eight skip-scan
+  cases 2.0 to 4.7 times rg), the user answered **"B: allow SIMD (Teddy in C)"**. Phase 18 rule 9 and section 1's "SIMD stays
+  out of scope everywhere else" are amended for one more searcher: **Teddy** (`aho-corasick-1.1.4/src/packed/teddy/`), as C
+  behind `@[extern]` with a Lean body, on A-26's terms: the Lean body is the definition and what the proofs are about, the C
+  is checked against it by differential tests, and no theorem of `LeangrepProofs` breaks. Nothing else is allowed by it (no
+  other SIMD, no other C). Where the module lives, the C file, the lint fence's new exception and the build are its planning
+  session's to print. That session probes first: a C Teddy on PR-67's five needle sets, timed as PR-67's B was, against
+  rg. The pure-Lean variant of PR-67 (option A) is not planned; its `memchr` half may ride with the Teddy step if the probe
+  shows it helps where Teddy does not apply (one-byte sets). PR-67 answered; Q-86 off the list.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -3768,10 +3781,6 @@ Q-81 and Q-85 were answered as A-75 (their text is this file at commit `ad7b8ff`
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
 Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-45 and Q-46 as A-46 (their text is this file at commit `e780601`); Q-47 to Q-53 as A-47 (their text is this file at commit `c837517`); Q-54 to Q-61 as A-48 (their text is this file at commit `aeb44c4`); Q-62 as A-49 (its text is PR-47's); Q-63 to Q-68 as A-50 (their text is this file at commit `faa7396`); Q-69 as A-51 (its text is PR-54's); Q-70 as A-52 (its text is PR-55's); Q-71 as A-56 (its text is PR-58's); Q-72 and Q-73 as A-58 (their text is PR-60's and PR-61's); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
 their text is this file at commit `7f4ce99`, and PR-21, PR-22, PR-23, PR-26 and PR-27 hold the measurements behind five of them.)
-- **Q-86 (PR-67; PR-62 item 8; Phase 18 rule 9; A-59).** The probe of PR-62 item 8 does not reach rg's order in pure
-  Lean: the best variant (one-byte sets by `memchr`, a second offset) is 5% to 19% faster on six cases (four eligible ones
-  by more than 8%) and leaves every case 2.0 to 4.7 times rg. (A) plan that pure-Lean step anyway; (B) allow SIMD (a Teddy in C behind a Lean body, as A-26 allows
-  `memchr`) and plan that; (C) neither for now. Nothing else waits on the answer.
 
 ### Proposals
 
@@ -6445,7 +6454,7 @@ end in `Input` read by `eoiFwd` and `fromInputReverse`), timed on `one_only_matc
 section 2, as a run-first statement on the patterns of `Tests/RegexSpec.lean`; (c) the three prefilters' locality.
 Nothing here needs the user's answer before that session; the step's `Api` (the field of `Input`) is A-73's.
 
-### PR-67 PR-62 item 8 probed: the skip scan by words, by `memchr` and with a second offset; none reaches rg's order (2026-12-04, session 476, status: proposed, Q-86)
+### PR-67 PR-62 item 8 probed: the skip scan by words, by `memchr` and with a second offset; none reaches rg's order (2026-12-04, session 476, status: answered, Q-86 B, A-77: Teddy in C, a probe first)
 
 Asked by the user (A-76: "Item 8 only"). The brief (PLAN.md Phase 21, "Beside the steps") asked first for a probe of the
 whole search, candidates verified, on the cases that run the Rabin-Karp skip scan, and said: if it reaches rg's order a step

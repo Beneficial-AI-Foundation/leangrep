@@ -24966,3 +24966,7 @@ under `CODE/`, `PROOF/`, `SPEC/`, `Tests/` or `c/` changed.** Evidence: `/home/s
 - Stubs: none. Performance notes: none. The scratch worktree is kept until Q-86 is answered (`git worktree list`).
 
 **Next.** Q-86. Phase 21's other steps are unchanged.
+- **Q-86 answered** (same session): "B: allow SIMD (Teddy in C)", recorded as A-77. Phase 18 rule 9, Phase 21 rule 1, NP-2's
+  "First" and DECISIONS.md section 1's SIMD line say so; the item 8 brief says what its planning session does first (a C Teddy
+  probed on PR-67's five needle sets). PR-67's pure-Lean variant is not planned. The scratch worktree is removed (its
+  patch is `session476-rk/probe.patch`). **Next:** item 8's planning session, the Teddy probe first.

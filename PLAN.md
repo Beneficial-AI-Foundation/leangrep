@@ -10490,7 +10490,7 @@ Out of this round by the user's word: a semantics for the NFA with the PikeVM pr
    fresh profile (`scripts/bench.sh -P N CASE`) and one line saying why: the input to the next
    round.
 9. **No new C and no SIMD.** The FFI policy stands as amended by A-26 (the `memchr` family
-   only). A step whose plan wants more asks the user first (an open question in DECISIONS.md).
+   only) and by A-77 (Teddy, for Phase 21's item 8). A step whose plan wants more asks the user first (an open question in DECISIONS.md).
 
 #### Paired timing and safe task rollback
 
@@ -28465,8 +28465,8 @@ P21.10; step 3's (session 468, A-72) printed P21.11, and its second (session 470
 
 1. **Phase 18's rules 1 to 4 and 9 stand** ("Rules for every step of this phase" under Phase 18): no fast path without
    a proof; Phase 13's rules for every theorem and port change; the exact binaries measured; a gain required. Rule 9
-   ("no new C and no SIMD") stands as A-59 amended it: a `read(2)` in the shim may be planned with PR-62's item 9, and
-   nothing else.
+   ("no new C and no SIMD") stands as A-59 amended it: a `read(2)` in the shim may be planned with PR-62's item 9, and,
+   since A-77, a Teddy in C (with its Lean body) with PR-62's item 8; nothing else.
 2. **The change is the task's patch, applied as printed**, as Phase 19's rule 1 says: extract it with the command the
    task prints, check it with `git apply --check`, apply it, and edit nothing else but PLAN.md's marker and
    PROGRESS.md. **If `git apply --check` fails, stop**: write which file and hunk failed, leave the task `[ ]`, end
@@ -40452,6 +40452,11 @@ session does first. The numbers are PR-62's (survey quality) unless a line says 
   **Probed in session 476 (A-76; DECISIONS.md PR-67):** it does not reach rg's order. The best variant (one-byte sets
   scanned by `Memchr.memchr`, a second offset tested before `candidate`) is 5% to 19% faster on six cases and leaves every
   case 2.0 to 4.7 times rg. No task is printed; the question is Q-86.
+  **Q-86 answered B (A-77): Teddy in C** behind `@[extern]` with a Lean body, on A-26's terms (Phase 18 rule 9 amended for it
+  alone). **First**, in its planning session: a C Teddy (slim, 128-bit, as `aho-corasick`'s `generic.rs` builds it for up to
+  64 needles) on PR-67's five needle sets, timed against rg as PR-67's B was, every count checked; then where the module
+  lives, its Lean body (the specification: the packed Rabin-Karp's leftmost-first answer, `findAt`), the lint fence's
+  exception, the build, and the differential suite.
 - **System calls per file** (PR-62 item 9; A-59 allows a `read(2)` in `c/leangrep_os.c` for it). 9,300 calls where rg
   makes 5,700 on the tree search: 2,516 `stat`, 939 `fstat`, 778 `fcntl`. **First**: which call each comes from
   (`strace -k` or a breakpoint), and a prototype timed on `tree_literal`; an estimate of 2 to 3 ms a tree case.
@@ -40527,7 +40532,8 @@ PR-25 (accepted in principle, A-35; the user plans it, A-42).
 - **Cases it could move**: needle sets and alternations of 2 to 64 literals, at 3 to 4.7 times rg in session 255
   (`one_needles_dense` 4.6, `one_needles_long` 4.7, `one_alternate_casei` 4.1, `tree_alternates_casei` 3.7).
 - **First**: the user's decision on Phase 18 rule 9 ("No new C and no SIMD"; the FFI policy as amended by A-26). Nothing here can be
-  planned while that rule stands. PR-23 item 2 has a measurement for Teddy and a proposal that needs no SIMD (a second byte in the scan).
+  planned while that rule stands. **Teddy answered (A-77): allowed in C**, planned under Phase 21's item 8 brief; the rest of this
+  entry still waits. PR-23 item 2 has a measurement for Teddy and a proposal that needs no SIMD (a second byte in the scan).
 
 ### NP-3 `needs planning` `meta`'s reverse strategies: `ReverseSuffix`, `ReverseInner`, `ReverseAnchored`
 - **rg**: `src/meta/strategy.rs:163-177` tries them after `Core` is built; they need `src/meta/reverse_inner.rs` (141 code lines),
