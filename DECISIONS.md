@@ -2937,7 +2937,7 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
 - **A-75 (PR-62 item 6; PR-21 candidates 2 and 4; A-42; PR-66; Q-81; Q-85; PLAN.md Phase 21, step 4; 2026-12-03, the user,
   session 472).** The user: "This is a planning only session. I want you to check the current benchmarks we have and the
   second part of Step 4 of the PLAN.md. the goal is to optimize this implementation as much as we can, possibly surpassing
-  ripgrep's performance." Step 4 had only a brief, so the session asked what to plan; the user answered five questions:
+  ripgrep's performance." Step 4 had only a brief, so the session asked what to plan; the user answered seven questions:
   - **Scope: "Both, step 4 first".** Step 4 (the printing sinks) is planned first; PR-66 (step 3's second part, the end of
     `Input` and the engine's cost a match) after it, as far as the session reaches (its item (a), the prototype, first).
   - **Design: "Batched printing".** Step 4's main item is not PR-21 candidate 4 alone (a direct path for one printed line)
@@ -2963,6 +2963,21 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     prints P18.3b again if it clears rule 4's bar. Its printed text stays stale until then and is not a task to take.
   - **Q-85: "A: add it".** `RegexMatcher.foldMatchesTo_eq` joins A-71's union `RegexMatcher.matcher_spec` as a fourth part,
     by a task; step 4's standard-sink override, if it brings a theorem of the same kind, joins the same way.
+  - **The session's plan: "Print P21.13 + P21.14".** The two tasks of the standard sink written with their proofs and
+    run-first checks, the four commands run on both, and printed into PLAN.md; PR-66 not reached this session (it stays
+    proposed). Printed: **P21.13** (the round takes line numbers; `StandardSink.plainRun`, and `mayQuit` is
+    `!plainRun`; `Core.matchByLineFast_eq` proved for every core, line numbers included, its statement unchanged;
+    `StandardSink.takesRuns`; `matchByLineFast_standard`), **P21.14** (`matchedRun` writes a plain run at once, proved
+    equal to the default: `StandardSink.matchedRun_eq`) and **P21.15** (Q-85's task). `StandardSink.matchedRun_eq` is a
+    theorem about the sink, not the matcher, so it does not join `RegexMatcher.matcher_spec`; it is part of
+    `StandardSink.takesRuns`. Instructions over P21.12's binary: `one_invert` 0.652 after P21.13 and 0.135 after P21.14
+    (0.70 G against rg's 0.77 G).
+  - **The `IO` equality: "Add a later task for IO".** In `IO` the standard sink sits under `DrainSink`, whose
+    `matchedRun` writes once a run where the loop writes once a line (the answer "Accept for runs" above), so
+    `matchByLineFast_drain` has no twin for the standard sink: the round and the loop write the same bytes in other
+    pieces. Proved now: the run law (`StandardSink.matchedRun_eq`) and the round's equality in every lawful monad
+    (`matchByLineFast_standard`); checked: `Tests/SinkRuns.lean` compares the drained write with the per-line writes
+    joined. A later task (a brief under PLAN.md step 4) states and proves the equality where writes join.
   - Statuses: Q-81 and Q-85 answered here and off the list. PR-21 "candidate 2 accepted for a run event only (A-75)". PR-66
     open. Open questions: Q-19, Q-42 and Q-43; numbering continues from Q-86.
 

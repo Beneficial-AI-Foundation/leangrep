@@ -24228,3 +24228,58 @@ Phase 18 gate reading, decision on medians (A-35) (A = before, B = after; intege
 - **Next.** By Phase 21's rule, P21.12 was the last task a session may take from this phase: the next step needs its
   planning session (PR-66, the end in `Input` with the engine's per-match work, or step 4's, a brief). Q-81 and Q-85
   still wait for the user. No open problems from this task.
+
+## Session 472: 2026-12-03: Phase 21 step 4 planned (A-75): P21.13 and P21.14 printed (batched printing for the standard sink), P21.15 printed (Q-85 A)
+
+Started from `ad7b8ff` (`main`; session 471's last commit). A planning session the user asked for (A-75): "check the
+current benchmarks we have and the second part of Step 4 of the PLAN.md", aiming as far as it goes toward rg. Asked
+seven questions, one at a time (A-75 has the answers; Q-81 and Q-85 answered there; commit `ca05d6e` recorded the first
+five). The work ran in scratch worktrees of `ca05d6e` with the collaborator's uncommitted rename in
+`Leangrep/AhoCorasick/Packed/RabinKarp.lean` applied as a commit (`450c358`); the rename stays out of every commit here.
+**No file under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `scripts/` or `c/` changed on `main`.** Edited: DECISIONS.md
+(A-75; PR-21's status; the open questions), PLAN.md (P21.13, P21.14 and P21.15 with their patches and `bash
+P21-instr4`; step 4's brief, "What session 472 found" and three briefs; the table of steps, step 4's row; the paragraph
+of the tasks a session may take; P18.3b's note) and this file. Evidence (not a dependency):
+`/home/semar/.cache/leangrep-baselines/phase21-step4-plan/` (the patches, the prototype binaries `base`, `p1`, `p2`,
+`p3`, `t13`, `t14`, the scripts).
+
+- **The benchmarks.** The current table is session 471's (P21.12's gate): 2.60 times rg on the geometric mean of the
+  54 cases, 2.54 on the first 47. The printing cases were the furthest from rg: on P21.12's binary `-v zzzzqqqq` on
+  `one.txt` (797,435 printed lines) runs 3.96 G instructions against rg's 0.38 G, `-n -v` 5.06 G against 0.77 G; the
+  flat profile: allocation and freeing about 45%, `StandardSink.matched` 13%, the invert loop 9%. The cause: the standard
+  sink kept the class's `mayQuit` (`true`), so step 2's round never ran for it, and `roundKind` refused line numbers.
+- **Three prototypes** (instructions over P21.12's binary, `.lake/p21/instr4.sh`, three runs): p1, the round with line
+  numbers and a sink that takes runs: `one_invert` 0.652, `out_invert_8m` 0.653, `one_dense` 0.910; p2, p1 and the run
+  written at once: 0.135, 0.132, 0.854 (`one_invert` 0.70 G against rg's 0.77 G); p3, p2 and the round's single lines
+  through `matchedRun`: `one_dense` 0.84, the rest the same, not taken. CPU time (seven runs, load about 2.3; not a
+  gate): `one_invert` 448 to 55 ms (rg 63), `out_invert_8m` 322 to 39 (rg 45). `one_dense`'s cost is the search and
+  `Lines.countRange`, not printing. p1 became P21.13, p2's printing P21.14.
+- **The output** of P21.14's binary on 17 printing searches (with and without `-n`, `--heading`, `--no-filename`, `-0`,
+  `--null-data`, `--crlf`, a tree of files) is rg's byte for byte; difftest passes on both trees.
+- **Traps found by the run-first checks and the proofs** (finding 34): a numbered run that starts before the last line
+  counted (`runByLine`: 8,327 differences without it); `writeRun` split at the searcher's terminator against the
+  default's event terminator (a counterexample from the proof: the terminator test in `matchedRun`, and
+  `Matcher.LineTerminator` derives `DecidableEq`); an empty run must not write the search's prelude (found against rg
+  with `--heading` on a tree).
+- **The proofs**, no `sorry`, each guarded at `[propext, Classical.choice, Quot.sound]`: P21.13 extends
+  `Core.matchByLineFast_eq` to every core, line numbers included, **with its statement unchanged**, and adds
+  `StandardSink.takesRuns` (invariant `plainRun`) and `matchByLineFast_standard` (any lawful monad with a clock);
+  P21.14 adds `pushDec_eq` and `StandardSink.matchedRun_eq` (the run law, no new hypothesis), and `takesRuns` keeps its
+  statement. Not proved: the round equal to the loop in `IO` for the standard sink (`DrainSink` writes once a run, the
+  loop once a line; the user chose a later task: a brief under step 4).
+- **Run-first checks with teeth.** `searcher-round`: 143,496 cases, 42,882 numbered rounds, 0 differences; broken on
+  purpose (`n + k` for `n + (k - 1)`) 18,236 differences, without `runByLine` 8,327. `sink-runs standard`: 139,968
+  cases, 46,656 plain, 30,240 drained, 32,832 with another terminator, 0 differences; broken on purpose: no empty-run
+  guard 8,064, no terminator for a last line without one 2,736, line numbers not advanced 20,160, no terminator test
+  12,384.
+- **The four commands.** P21.13's tree (`560f228`, binary `2ce6af2f256782d4`): `lake build` 360 jobs; `lake test` 80
+  summary lines, 733,112 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903
+  passed, 0 failed`; `lint: ok`. P21.14's tree (`f8c8823`, binary `fb3ae47b9a303e0a`): 360 jobs; 80 summary lines,
+  733,114 passed, 0 failed, 25,968 skipped; 26 and 2903 passed, 0 failed; `lint: ok`. P21.15 on P21.14's tree: `lake
+  build LeangrepProofs.GrepRegex.ScanLines` passes (118 jobs, the guard unchanged).
+- **Printed and checked.** The three patches and the instruction script were extracted from PLAN.md with the tasks'
+  own `awk` lines, byte-equal to the scratch commits' diffs, and applied in order to a fresh worktree of `450c358`,
+  giving the scratch trees' files.
+- **Not done.** PR-66 (not reached; it stays proposed). No planning timing schedule yet (the instruction readings and
+  the CPU times stand; the tasks' gates time them).
+- **Next:** P21.13 (the first `[ ]` task in file order whose dependencies are `[x]`), then P21.14, then P21.15.
