@@ -3001,6 +3001,13 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   session's to print. That session probes first: a C Teddy on PR-67's five needle sets, timed as PR-67's B was, against
   rg. The pure-Lean variant of PR-67 (option A) is not planned; its `memchr` half may ride with the Teddy step if the probe
   shows it helps where Teddy does not apply (one-byte sets). PR-67 answered; Q-86 off the list.
+- **A-78 (Q-87; PR-68; PR-62 item 8; A-77; 2026-12-04, the user, session 477).** Asked Q-87 after the C Teddy probe (PR-68:
+  the middle bar met, rg's order not; with rg's choice of searcher every eligible case 15.6% to 72.0% faster, only
+  `one_needles_long` within 1.5 times rg), the user answered **"A: plan Teddy step"**: the next planning session writes the
+  Teddy step in exact text, as PR-68's "What a step would be" sketches it (slim 128-bit and 256-bit and fat, rg's choice at
+  run time; `Leangrep/AhoCorasick/Packed/Teddy.lean` with an `@[extern]` whose Lean body is `findAt`; `c/leangrep_teddy.c`;
+  the lint fence's exception; a differential suite; a proof repaired, no theorem's statement changed). Option B's further
+  probes (item 9, start-up under `-i`, the per-match cost) are not planned by this answer. PR-68 accepted; Q-87 off the list.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -3768,13 +3775,6 @@ the answer.` Numbering continues from Q-74.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
-- **Q-87 (PR-68; A-77; PLAN.md Phase 21, "Beside the steps", item 8).** The C Teddy probed in session 477 meets the middle bar
-  (with rg's choice of searcher, fat for 34 needles: `one_needles_long` 67.4 to 18.9 ms on the medians, `one_alternate_casei`
-  44.3 to 21.8; every eligible case 15.6% to 72.0% faster) but not rg's order: only `one_needles_long` comes within 1.5 times
-  rg; the tree cases stay at 2.3 to 2.5 times rg because of their per-file cost, `one_alternate_casei` at 1.86, and
-  `one_needles_dense` at 4.0 because of its per-match cost. Plan the Teddy step as probed (A),
-  plan it and then what keeps the rest from rg (B: item 9, start-up under `-i`, the per-match cost), or neither now (C)?
-  Item 8's step waits on the answer; nothing else does.
 Q-35 was settled for this phase in A-33.
 Q-74, Q-75 and Q-78 were answered as A-59 (their text is this file at commit `92605a1`); Q-76 and Q-77 were rewritten there.
 Q-77 was answered as A-60 (its text is this file at commit `c47cc15`).
@@ -3784,6 +3784,7 @@ Q-80 was answered as A-67 (its text is this file at commit `d6030d6`).
 Q-82 was answered as A-70 (its text is this file at commit `65afcdc`).
 Q-83 and Q-84 were answered as A-73 (their text is this file at commit `66d6ef5`; A-73 corrects Q-84's).
 Q-81 and Q-85 were answered as A-75 (their text is this file at commit `ad7b8ff`).
+Q-87 was answered as A-78 (its text is this file at commit `7d75c08`).
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
 Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-45 and Q-46 as A-46 (their text is this file at commit `e780601`); Q-47 to Q-53 as A-47 (their text is this file at commit `c837517`); Q-54 to Q-61 as A-48 (their text is this file at commit `aeb44c4`); Q-62 as A-49 (its text is PR-47's); Q-63 to Q-68 as A-50 (their text is this file at commit `faa7396`); Q-69 as A-51 (its text is PR-54's); Q-70 as A-52 (its text is PR-55's); Q-71 as A-56 (its text is PR-58's); Q-72 and Q-73 as A-58 (their text is PR-60's and PR-61's); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
@@ -6537,7 +6538,7 @@ either tests one offset (many candidates) or pays per candidate for the second.
   and a differential suite for it. Not probed.
 - **(C) Neither now**: item 8 stays a brief with this proposal as its record.
 
-### PR-68 PR-62 item 8, the Teddy probe (A-77): a C Teddy wired in place of the skip scan; the middle bar met, rg's order not (2026-12-04, session 477, status: proposed, Q-87)
+### PR-68 PR-62 item 8, the Teddy probe (A-77): a C Teddy wired in place of the skip scan; the middle bar met, rg's order not (2026-12-04, session 477, status: accepted, Q-87 A, A-78: the Teddy step, for its planning session)
 
 Asked by the user (A-77: "B: allow SIMD (Teddy in C)", a probe first). **No file under `CODE/`, `PROOF/`, `SPEC/`, `Tests/` or
 `c/` changed**; the probe ran in a detached scratch worktree (`leangrep-s477teddy`, removed). Evidence (not a dependency):

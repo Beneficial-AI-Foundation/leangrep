@@ -25000,3 +25000,5 @@ Evidence: `/home/semar/.cache/leangrep-baselines/session477-teddy/`.
 - Stubs: none. Performance notes: none (no code changed). The scratch worktree is removed; its patch is `probe.patch`.
 
 **Next.** Q-87. Phase 21's other steps are unchanged.
+- **Q-87 answered** (same session): "A: plan Teddy step", recorded as A-78. PR-68 accepted; the item 8 brief and the Phase 21
+  table say so. **Next:** the Teddy step's planning session (PR-68's design and D column).
