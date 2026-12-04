@@ -6705,7 +6705,11 @@ no theorem of `LeangrepProofs` broken), and none changes a theorem, an `Api.lean
 Also: below Teddy's minimum span, for `maskLen` 1 with more than 16 needles (where `builder.rs` declines Teddy), without
 SSSE3 and off x86-64, the C scans with the slim masks (a scalar Teddy: each position's first `maskLen` bytes through the
 masks, then the buckets that pass), not by brute force as the probe did; Rust falls back to Rabin-Karp there. The macOS
-arm64 release (`veriapps-build.toml`) compiles only that path (checked with `clang --target=aarch64-linux-gnu`).
+arm64 release (`veriapps-build.toml`) compiles only that path (checked with `clang --target=aarch64-linux-gnu`),
+so there it replaces the Lean skip scan everywhere; **its speed is not measured** (every timing here is x86-64 with AVX2,
+and the gate cannot see it; suite `teddy` checks its answers through `findWith 0`). `veriapps-build.toml` builds
+linux/amd64 and macOS arm64 only, not Windows (its header: the OS shim is POSIX), though the brief and PR-68
+named Windows too.
 And the gate script of Phase 19 (`P19-gate`, reused by Phase 21 as `.lake/p21/gate.sh`) still named `scripts/bench.sh`
 and `scripts/mean-table.py` from the repository root after the layout move; its three lines now name `SRC/scripts/`
 (PLAN.md "The gate script" under Phase 19), and P21.16 extracts it again.

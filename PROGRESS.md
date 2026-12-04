@@ -25057,6 +25057,30 @@ the patch applies with and without it (`git apply --check` on both). Evidence: `
 - **Checked as printed**: the patch extracted from PLAN.md by the task's `awk` line is byte-identical to the scratch
   tree's `git diff`; applied to a fresh worktree of `9059bf0` it gives the same thirteen files; step 1's extraction lines
   run as printed (the gate script's `SRC/scripts/` count is 3, both scripts pass `bash -n`).
+
+## Session 478, continued: 2026-12-04: P21.16 checked end to end as printed (after review)
+
+A review of the entry above found the dry run partial: only step 1's extraction lines had run as printed, step 3's
+`lake test … | tail -3` could not show the counts (the last lines are a suite's, not a total), and the gate script had
+only been read in part. Fixed in this commit:
+
+- **Step 3** now saves the test output and prints the total with an `awk` line (`81 summary lines, 733121 passed, 0
+  failed, 25968 skipped` on the patched tree, the sum the "Counts" paragraph gives). The task's lakefile sentence names
+  `-DNDEBUG`. PR-69 says the scalar scan's speed is unmeasured (the macOS arm64 release runs only it) and that
+  `veriapps-build.toml` builds no Windows release (the OS shim is POSIX), though the brief and PR-68 named it.
+- **Steps 1 to 3 run end to end, every line as printed**, in a fresh worktree of this commit's parent with the
+  collaborator's uncommitted rename applied (so as `main` stands): `lake build` 405 jobs before the patch and 412 after;
+  A `17e566b21f90b817`, B `e1b1128446e3c130`, the printed hashes (the rename changes neither); step 2's table equal to
+  the printed one within 0.1 M, `DIFF` count 0, every ratio inside its bound; step 3: 81 summary lines, 733,121 passed, 0
+  failed, 25,968 skipped (`teddy: 7 passed, 0 failed, 0 skipped`, the random line as printed), `difftest-selftest: 26
+  passed, 0 failed`, `difftest: 2903 passed, 0 failed`, `lint: ok`; `git diff --stat -- SRC/LEAN/PROOF SRC/LEAN/SPEC`
+  empty.
+- **The gate**: the whole script read (no other root-relative path); its `mean-table.py` line, as printed, on this
+  session's four timing files prints `Checks passed`, `ELIGIBLE REGRESSIONS: none.` and `ELIGIBLE TARGET GAINS` naming
+  `tree_literal_casei`, `tree_alternates`, `tree_alternates_casei`, `one_alternate_casei`, `one_needles_dense` and
+  `one_needles_long` (geometric mean after ÷ before 0.694 over the eleven cases). **`gate.sh` itself was not run** (its
+  full suites take hours at this load); step 4 is the building session's.
+- Evidence added to `/home/semar/.cache/leangrep-baselines/session478-teddy/` (`e2e/`); the worktree is removed.
 - Stubs: none. Performance notes: none new (the step is measured in P21.16's record). The scratch worktrees are
   removed; the patch, the scripts and the readings are in the evidence directory.
 

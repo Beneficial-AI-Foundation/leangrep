@@ -40266,7 +40266,7 @@ eligible cases; A-78 asked for the step. PR-69 records where this design departs
   without SSSE3, and on every other architecture: the vector code is under `#if defined(__x86_64__)`, so the macOS arm64
   release compiles only the scalar scan. No libc call (verification compares inline).
 - `lakefile.lean`: a target `leangrep_teddy.o` and an `extern_lib leangrep_teddy`, as `leangrep_memchr`'s (system `cc`,
-  `-fPIC -O2 -g0`, no `-m` flag), and the header names the third C file. `veriapps-build.toml`: its comment names three
+  `-fPIC -O2 -g0`, no `-m` flag) plus `-DNDEBUG`, which turns off `lean.h`'s assertions in the C's inner loop, and the header names the third C file. `veriapps-build.toml`: its comment names three
   C files.
 - `SRC/scripts/lint.sh`: the `@[extern]` fence also allows `CODE/Leangrep/AhoCorasick/Packed/Teddy.lean`.
 - `CLAUDE.md`: the C paragraph of "Facts to know", the `c/` line of "Layout", the aho-corasick row of the crate table,
@@ -40404,7 +40404,8 @@ run ctl_one_miss one -c zzzzqqqq
 
    ```
    (cd SRC/LEAN && lake build 2>&1 | tail -1)
-   (cd SRC/LEAN && lake test 2>&1 | tail -3)
+   (cd SRC/LEAN && lake test 2>&1) > .lake/p21/P21.16/test.txt; tail -1 .lake/p21/P21.16/test.txt
+   awk '/^[^ ].*: [0-9]+ passed, [0-9]+ failed, [0-9]+ skipped *$/ {n++; s = substr($0, match($0, /[0-9]+ passed, [0-9]+ failed, [0-9]+ skipped *$/)); split(s, a, /[^0-9]+/); p += a[1]; f += a[2]; k += a[3]} END {print n " summary lines, " p " passed, " f " failed, " k " skipped"}' .lake/p21/P21.16/test.txt
    SRC/scripts/difftest.sh 2>&1 | tail -2
    SRC/scripts/lint.sh
    ```
@@ -40428,7 +40429,7 @@ run ctl_one_miss one -c zzzzqqqq
    build)` and the four commands with the counts of the tree before. Mark this task `[~]`; write the readings in
    PROGRESS.md and a proposal in DECISIONS.md part 3. One commit: PLAN.md, PROGRESS.md and DECISIONS.md, added by name.
 
-**Counts (rule 3).** Before the patch (session 477's record, `9059bf0`): `lake build` 405 jobs; `lake test` 80 summary lines, 733,114 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. After it (session 478, the scratch worktree): `lake build` **412** jobs (`Build completed successfully (412 jobs).`); `lake test` **81** summary lines, **733,121** passed (the seven of suite `teddy`), 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. Any other count is a failure of step 3.
+**Counts (rule 3).** Before the patch (session 477's record, `9059bf0`): `lake build` 405 jobs; `lake test` 80 summary lines, 733,114 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. After it (session 478, the scratch worktree): `lake build` **412** jobs (`Build completed successfully (412 jobs).`); `lake test` **81** summary lines, **733,121** passed (the seven of suite `teddy`), 0 failed, 25,968 skipped (step 3's `awk` line prints `81 summary lines, 733121 passed, 0 failed, 25968 skipped`); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. Any other count is a failure of step 3.
 
 **Gate: time**, step 4: no eligible regression, and `one_needles_long` and `one_alternate_casei` eligible gains (Phase 18
 rules 3 and 4; the gains are required).
