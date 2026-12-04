@@ -28438,7 +28438,7 @@ PR-62's):
 | 2 | 3 and 4: an entry into the matcher that allocates nothing, and the searcher's round without the monad's cells | **measured in session 457** (PR-63); Q-79 answered (A-65): B, the batched round; **planned in part in session 458** (A-66, "Step 2: the batched round" below): P21.4 printed, **done in session 459**; Q-80 answered (A-67): A, `mayQuit`; **planned in session 460** (A-68): P21.5, P21.6, P21.7 and P21.9 printed; P21.8 a brief after the gate; **done and kept: P21.4 to P21.7, P21.9** (sessions 459 to 464; P21.9's gate: 0.930 of before on the geometric mean of the 54 cases, 2.74 times rg, no eligible regression); **P21.8 planned in session 465** (A-69): P21.10 printed, the rest PR-64, not planned (Q-82 answered B, A-70); **P21.10 done and kept** (session 466: `one_every_line` 60.174 to 52.334 ms on the medians, −13.03%; no eligible regression) |
 | 3 | 5: the match iterator | **planned in session 468** (A-72, "What session 468 found" under step 3's brief below): P21.11 printed (the iteration as a pure fold, the copy kept, proved equal; 0.856 of the instructions on `one_count_matches_dense`); the copy's removal and the direct searches are DECISIONS.md PR-65; **Q-83 and Q-84 answered A** (A-73): the `Matcher` method, and an end in `Input` with the engine's per-match work, both for step 3's next planning session; **P21.11 done and kept** (session 469: `one_count_matches_dense` 318.410 to 268.138 ms on the medians, −15.79%; no eligible regression); **second part planned in session 470** (A-74): P21.12 printed (Q-83's method, the `Pre` strategy without the copy; 0.555 of P21.11's instructions on `one_count_matches_dense`); **P21.12 done and kept** (session 471: `one_count_matches_dense` 269.304 to 129.778 ms on the medians, −51.81%; no eligible regression); A-73's (2), the end of `Input` with the engine's cost a match, a step of its own: PR-66, for its own planning session |
 | 4 | 6: the printing sinks | **planned in session 472** (A-75, "What session 472 found" under step 4's brief below): batched printing; P21.13 printed (the round with line numbers, and the standard sink takes runs; 0.652 of P21.12's instructions on `one_invert`), **done and kept in session 473** (`one_invert` 447.3 to 281.1 ms on the medians, −37.15%) and P21.14 (the standard sink writes a run at once; 0.135 of P21.12's on `one_invert`, 0.70 G against rg's 0.77 G), **done and kept in session 474** (`one_invert` 272.3 to 61.7 ms on the medians, −77.36%, under rg's 69.1); P21.15 printed (Q-85 A: the union gains `foldMatchesTo_eq`), **done in session 475**; the JSON sink, the equality where writes join and P18.3b again (Q-81 B) are briefs below |
-| beside them | 8: a probe of a word-at-a-time scan for small needle sets; 9: system calls per file | briefs below |
+| beside them | 8: a probe of a word-at-a-time scan for small needle sets; 9: system calls per file | briefs below; item 8 in its planning session (session 476, A-76) |
 
 **The tasks a session may take from this phase are P21.1 to P21.7, P21.9, P21.10, P21.11, P21.12, P21.13, P21.14 and
 P21.15**, in that order (P21.14 waits for P21.13 `[x]`; P21.13 `[~]` leaves P21.14 to a planning session and P21.15
@@ -40463,6 +40463,26 @@ session does first. The numbers are PR-62's (survey quality) unless a line says 
   against a Lean program that prints one line.
 - **Regex compile, the one-pass DFA and backtracker, the contiguous NFA**: PR-26, NP-1 and NP-4 stand as they are.
 - **The dense DFA in `meta`** (NP-6): measure again only after step 2 (PR-62 item 10).
+
+#### Not planned (A-76)
+
+Proposals of DECISIONS.md part 3 that session 476's report named, listed here at the user's word (A-76) so that the plan
+shows them. **Not planned**: no marker, no task; a session never builds from them. Each needs a planning session of its
+own (A-59) and keeps its status in DECISIONS.md.
+
+- **PR-21** (the sink and printer path after P18.2). What is not built: candidate 1, the stdout block buffer
+  (`Leangrep/Cli/Wtr.lean`, `blockBuf`, an `IO.Ref` made by `initialize`, so `blockBuf.modify (· ++ buf)` copies the
+  pending block on every write; it matters for the JSON sink, which writes once a line); candidate 3, which waits for
+  PR-25's step. Candidates 2 and 4 went into step 4 (A-75).
+- **PR-26** (regex compile after P18.5; none planned). Session 476: compiling a Unicode class costs about 15 M instructions
+  a copy of `\w` (`\w{5}\s+...` 421 M, rg 53 M; `\b\w{12}\b` 223 M, rg 39 M); at rg's cost `start_unicode*`,
+  `one_no_literal` and `tree_no_literal` would each lose about 28 ms (a ceiling, not a measurement).
+- **PR-65's remainder** (step 3; F is P21.11, the `Matcher` method and the `Pre` strategy are P21.12). What is left is the
+  copy of the buffer up to each matched line in `Printer/Util.lean` (`findIterAtInContext`, `foldIterAtInContext`:
+  `bytes.extract 0 m.end`, about 33 KB a matched line, session 476), which needs PR-66's end in `Input`.
+- **PR-66** (the end of `Input` and the engine's cost a match; proposed, a step of its own, A-74). Session 476: the copy
+  above is 37% of `json_invert_8m`, 18% of `one_only_matching_dense` and 17% of `one_dense_captures`; its items (a) to (c)
+  are its planning session's first work.
 
 ## Needs planning (a later tier, A-43): briefs, not tasks
 

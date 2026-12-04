@@ -2980,6 +2980,14 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     joined. A later task (a brief under PLAN.md step 4) states and proves the equality where writes join.
   - Statuses: Q-81 and Q-85 answered here and off the list. PR-21 "candidate 2 accepted for a run event only (A-75)". PR-66
     open. Open questions: Q-19, Q-42 and Q-43; numbering continues from Q-86.
+- **A-76 (PR-62 item 8; PR-21; PR-26; PR-65; PR-66; PLAN.md Phase 21, "Beside the steps"; 2026-12-04, the user,
+  session 476).** After session 476's benchmark and profile (PROGRESS.md "Session 476"), the user: "ok so lets plan out the
+  PR-62 now. Make sure to add all mentioned PRs to the plan file as "not planned" as well (except for PR-62, which we're
+  going to run a planning session now on." Asked which of PR-62's unplanned items (items 1 to 6 are Phase 21's steps 1 to
+  4), the user answered **"Item 8 only"**: the word-at-a-time scan for small needle sets, whose brief asks first for a
+  probe of the whole search, candidates verified. Items 9 (system calls per file) and the two start-up briefs stay
+  briefs. The other proposals session 476's report named (PR-21, PR-26, PR-65's remainder, PR-66) are listed in PLAN.md
+  under "Beside the steps" as **not planned**: no marker, no task; each keeps its status here.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
