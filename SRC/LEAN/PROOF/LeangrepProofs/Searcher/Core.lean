@@ -657,7 +657,7 @@ theorem scan_eq (buf : ByteArray) (se : Searcher) (ma : M) (lt : UInt8) (abs : N
         generalize he : lineEndAt buf se.config.lineTerm.asByte a i = e at hloc hae hesz hline heok
         by_cases hasz : a = buf.size
         · have hasz' : (a == buf.size) = true := by simpa using hasz
-          simp only [runStep, hls, hasz', ↓reduceIte, roundAfter, hrunsink, pure_bind, stepRec, findRec, hp, hf, hloc]
+          simp only [runStep, RunScan.setAtEnd, hls, hasz', ↓reduceIte, roundAfter, hrunsink, pure_bind, stepRec, findRec, hp, hf, hloc]
         · have hasz' : (a == buf.size) = false := by simpa using hasz
           obtain ⟨s'', hmat, hP''⟩ := hsink.matched s' (runMatch se buf abs a e) hPs'
           have hline' := hline hasz
@@ -680,13 +680,13 @@ theorem scan_eq (buf : ByteArray) (se : Searcher) (ma : M) (lt : UInt8) (abs : N
               by_cases hk : k = 0
               · subst hk
                 obtain ⟨rfl, rfl⟩ := hrun.zero
-                exact ⟨a, Run.snoc (Run.nil a _) hline' hmat, by simp [runStep, hls, he, hasz']⟩
+                exact ⟨a, Run.snoc (Run.nil a _) hline' hmat, by simp [runStep, RunScan.first, hls, he, hasz']⟩
               · have hap : a = p := by
                   rcases hj with h | h
                   · exact absurd h hk
                   · exact h
                 subst hap
-                exact ⟨s0, Run.snoc hrun hline' hmat, by simp [runStep, hls, he, hasz', hk]⟩
+                exact ⟨s0, Run.snoc hrun hline' hmat, by simp [runStep, RunScan.extend, hls, he, hasz', hk]⟩
             dsimp only
             rw [hstep]
             cases L' with
@@ -707,7 +707,7 @@ theorem scan_eq (buf : ByteArray) (se : Searcher) (ma : M) (lt : UInt8) (abs : N
             have hmin : min (L' + 1) fuel = L' + 1 := by
               have : k ≠ 0 := fun h => hj (Or.inl h)
               omega
-            simp only [runStep, hls, he, hasz', hk, hap, Bool.false_eq_true, ↓reduceIte, roundAfter, hrunsink, pure_bind,
+            simp only [runStep, RunScan.setNext, hls, he, hasz', hk, hap, Bool.false_eq_true, ↓reduceIte, roundAfter, hrunsink, pure_bind,
               hmat, hmin, Nat.add_sub_cancel]
             exact hround _ _ _ _ _ _ _ _ _ (Or.inl (by omega)) hP'' heok'
       · obtain ⟨hloc, hae, hesz, hastart, hline, heok⟩ := locate_spec buf se.config.lineTerm.asByte i hsz hlt
@@ -907,8 +907,8 @@ theorem firstLine_eq (buf : ByteArray) (se : Searcher) (ma : M) (hsz : buf.size 
         generalize lineStartFrom buf se.config.lineTerm.asByte 0 i = a at hloc hae hesz hastart hline heok hls
         generalize he : lineEndAt buf se.config.lineTerm.asByte a i = e at hloc hae hesz hline heok
         by_cases hasz : a = buf.size
-        · simp [runStep, hls, hasz, hloc, lineOut]
-        · simp [runStep, hls, he, hasz, hloc, lineOut]
+        · simp [runStep, RunScan.setAtEnd, hls, hasz, hloc, lineOut]
+        · simp [runStep, RunScan.first, hls, he, hasz, hloc, lineOut]
       · obtain ⟨hloc, hae, hesz, hastart, hline, heok⟩ := locate_spec buf se.config.lineTerm.asByte i hsz hlt
         have hls := lineStartFrom_eq buf se.config.lineTerm.asByte pos i hsz hlt hstart
         generalize lineStartFrom buf se.config.lineTerm.asByte 0 i = a at hloc hae hesz hastart hline heok hls

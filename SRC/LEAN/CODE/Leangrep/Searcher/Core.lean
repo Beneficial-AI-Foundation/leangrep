@@ -436,19 +436,36 @@ structure RunScan where
   hasNext : Bool := false
   atEnd : Bool := false
 
+/-- The scan ends at the buffer's end. This and the next three are `runStep`'s record updates, out of
+line (`@[noinline]`, P21.10): inlined into `RegexMatcher.coreLines` or `preLines`, an update is taken
+apart into a join point's parameters and the record is built again a line; out of line, it is
+updated in place. -/
+@[noinline] def RunScan.setAtEnd (r : RunScan) : RunScan := { r with atEnd := true }
+/-- The line `[ls, le)` is the run's first. -/
+@[noinline] def RunScan.first (r : RunScan) (ls le : Nat) : RunScan :=
+  { r with start := ls, «end» := le, lines := 1, left := r.left - 1 }
+/-- The line that ends at `le` follows the run. -/
+@[noinline] def RunScan.extend (r : RunScan) (le : Nat) : RunScan :=
+  { r with «end» := le, lines := r.lines + 1, left := r.left - 1 }
+/-- The line `[ls, le)` does not follow the run: the scan ends. -/
+@[noinline] def RunScan.setNext (r : RunScan) (ls le : Nat) : RunScan :=
+  { r with nextStart := ls, nextEnd := le, hasNext := true }
+
 /-- The round's `step`: the line of the match that ends at `i` joins the run when it is the run's
 first or follows it, and the scan goes on while the run may take more; any other line ends the
 scan. -/
 @[inline] def runStep (buf : ByteArray) (lt : UInt8) (r : RunScan) (i : Nat) : RunScan × Option Nat :=
   let ls := lineStartFrom buf lt r.end i
-  if ls == buf.size then ({ r with atEnd := true }, none)
+  if ls == buf.size then (r.setAtEnd, none)
   else
     let le := lineEndAt buf lt ls i
     if r.lines == 0 then
-      ({ r with start := ls, «end» := le, lines := 1, left := r.left - 1 }, if r.left > 1 then some le else none)
+      let more := r.left > 1
+      (r.first ls le, if more then some le else none)
     else if ls == r.end then
-      ({ r with «end» := le, lines := r.lines + 1, left := r.left - 1 }, if r.left > 1 then some le else none)
-    else ({ r with nextStart := ls, nextEnd := le, hasNext := true }, none)
+      let more := r.left > 1
+      (r.extend le, if more then some le else none)
+    else (r.setNext ls le, none)
 
 /-- What a round leaves of the core. -/
 structure RoundOut (Cache S : Type) where
