@@ -24914,3 +24914,34 @@ scripts broken by the VeriApps layout move. Started from `7219b23`. **No file un
   no code); the findings are here for the next planning session.
 
 **Next.** Unchanged: Phase 21's next step needs its planning session. This entry's levers 1 and 2 are not in any plan yet.
+
+## Session 476, continued: 2026-12-04: the entry's levers checked against the record and re-estimated
+
+A review of the entry above found it overstated. Corrected here (amend is blocked); evidence added to the same directory
+(`rk-split.txt`, `alloc-share.txt`, `copy.omd2.txt`).
+
+- **What is new and what is not.** None of the levers is new. The Rabin-Karp scan is PR-62 item 8 (a Phase 21 brief: a
+  probe first, since verification and long needles were never measured). Compile is PR-26 items 1 to 3 (item 4 there:
+  Rust compiles each copy of `\w` too, and a shared compilation was closed). The prefix copy is PR-65 and PR-66 (PR-66's
+  end in `Input`). Allocation is PR-62 items 3 to 6 and PR-66 item 3. The `blockBuf` copy is PR-21 item 1. The line count
+  is already eight bytes a step (P21.2): its 6% to 15% is what is left after P21.2, not a lever. The entry's "not in any
+  plan yet" holds only in the sense that none of these has a printed task.
+- **The estimates, corrected** (same means, `est.py`'s method; each is a what-if on measured shares, not a measurement):
+  Rabin-Karp 4x on the candidate scan alone (`findSkipFrom`; `hashRange`, `checkBucket` and `verify` kept) 2.30x rg, on
+  scan and verify both 2.22x (the entry gave 2.22 for the scan; in `one_alternate_casei` verification is 34 of its 74
+  points, in `one_needles_long` 53 of 95). Compile at rg's cost 2.27x: a ceiling, not an expected result. Half of the
+  allocation and reference-count share removed in the 21 profiled cases 2.29x (overlaps the compile row: `start_unicode` is
+  50% allocation). The prefix copy removed (both `json_invert_*`, `one_only_matching_dense`, `one_dense_captures`) 2.35x,
+  562 ms in all.
+- **Compile figures.** The same on a one-line file as on `empty.txt` (`\wAh` 33.6 M, `\b\w{12}\b` 222.8 M, the `nolit`
+  pattern 420.6 M; rg 58.2, 39.1, 53.1), so the compilation is measured. Withdrawn: "rg about 1 to 2 M a copy". What is
+  measured is that rg's count does not grow with the copies of `\w` and the port's grows by about 15 M a copy.
+- **The copy, counted again.** The two `SummarySink.matched` rows are one `extract` (`foldIterAtInContext`) reached from
+  two specialisations of the round; at depth 2 they are one row, 2,103 calls for the 2,103 matched lines of a 200 KB
+  prefix: one copy of about 33 KB a matched line. The totals counted the `copy_sarray` / `copy_sarray_nonlinear` pairs
+  twice: `JSONSink.recordMatches` is about 86% of the bytes `--json -v` copies, not 78%.
+- **Checks.** `scripts/bench.sh --controls -n 1` and `scripts/bench.sh -n 1 -P 3 one_dense` run (exit 0, every row `ok`);
+  the generator scripts and `rss-growth.sh` already name the new layout.
+- **The four commands** (the tree with this session's `bench.sh` line and the collaborator's rename): `lake build` 405
+  jobs; `lake test` 80 summary lines, 733,114 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`;
+  `difftest: 2903 passed, 0 failed`; `lint: ok`. The counts of session 475.
