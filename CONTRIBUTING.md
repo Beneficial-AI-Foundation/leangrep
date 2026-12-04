@@ -10,7 +10,7 @@ change. It follows the shared contribution standard used across the
 ## Prerequisites
 
 Install [`elan`](https://github.com/leanprover/elan), the Lean toolchain manager.
-It reads `lean-toolchain` and fetches the exact Lean/Lake version this project
+It reads `SRC/LEAN/lean-toolchain` and fetches the exact Lean/Lake version this project
 uses, so you don't install Lean by hand:
 
 ```sh
@@ -18,7 +18,7 @@ curl https://elan.lean-lang.org/elan-init.sh -sSf | sh
 ```
 
 You also need a C compiler: the lakefile builds two small shims
-(`c/leangrep_os.c`, the OS interface, and `c/leangrep_memchr.c`) with the system
+(`SRC/LEAN/c/leangrep_os.c`, the OS interface, and `SRC/LEAN/c/leangrep_memchr.c`) with the system
 `cc`.
 
 > **Linux only.** leangrep behaves like `rg -j1 --no-mmap` on Linux
@@ -29,18 +29,18 @@ You also need a C compiler: the lakefile builds two small shims
 ## Building
 
 ```sh
-scripts/fetch-reference.sh   # fetch the Rust sources into ./reference (not committed; for difftest)
-lake build                   # the port, the proof library and the leangrep binary
+SRC/scripts/fetch-reference.sh   # fetch the Rust sources into SRC/reference (not committed; for difftest)
+cd SRC/LEAN && lake build    # the port, the specs, the proof library and the leangrep binary
 ```
 
-The binary lands at `.lake/build/bin/leangrep`.
+The binary lands at `SRC/LEAN/.lake/build/bin/leangrep`.
 
 ## Testing
 
 ```sh
-lake test                    # every Lean test suite (unit tests and the regex TOML suite)
-scripts/lint.sh              # mechanical house-rule checks; must print `lint: ok`
-scripts/difftest.sh          # compare output against real rg 15.2.0 (needs rg installed)
+cd SRC/LEAN && lake test     # every Lean test suite (unit tests and the regex TOML suite)
+SRC/scripts/lint.sh          # mechanical house-rule checks; must print `lint: ok`
+SRC/scripts/difftest.sh      # compare output against real rg 15.2.0 (needs rg installed)
 ```
 
 `lake test -- NAME` runs suites whose name starts with `NAME`. CI runs `lake build`,

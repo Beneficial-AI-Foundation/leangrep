@@ -31,7 +31,7 @@ no memory of earlier ones: everything it needs is in these files.
    `-- ponytail: <its limit>, <the upgrade path>`.
 7. **If a task is bigger than one session,** split it in PLAN.md (P2.4 becomes P2.4a, P2.4b,
    each with its own "done when"), finish a coherent piece, and log the rest.
-8. **Keep `./reference` read-only.** Never edit, build inside, or commit it.
+8. **Keep `SRC/reference` read-only.** Never edit, build inside, or commit it.
 9. **End** by updating `PORT_MAP.md` (status column) and `PROGRESS.md` (a new entry), then
    commit. Do not push.
 
@@ -48,7 +48,9 @@ Also:
 
 ## Facts to know
 
-- **Toolchain:** Lean `v4.35.0` (`lean-toolchain`). No Lake dependencies: Mathlib, CsLib and
+- **Toolchain:** Lean `v4.35.0-rc3` (`SRC/LEAN/lean-toolchain`; it was `v4.35.0` until the VeriApps move:
+  VeriLib builds releases only with the toolchains its builders pin, and `v4.35.0-rc3` is the one
+  pinned for Linux, macOS and Windows alike). No Lake dependencies: Mathlib, CsLib and
   Batteries were evaluated and rejected for the port (D-020). Changing either needs a proposal.
   The build file is `lakefile.lean` (not TOML: it builds C).
 - **A C compiler is a build dependency.** `c/leangrep_os.c`, the C side of `Leangrep/Os/IO.lean`
@@ -56,8 +58,8 @@ Also:
   headers (the toolchain's own clang has none, D-028). The only other C in the port is
   `c/leangrep_memchr.c`, libc's `memchr` and `memrchr` behind `Memchr.memchr` and
   `Memchr.memrchr` (P13.12, A-26), built the same way. The pure core has no C of its own.
-- **Reference:** `./reference` is gitignored. If it is missing, run
-  `scripts/fetch-reference.sh`. Versions are in DECISIONS.md D-001 and D-002.
+- **Reference:** `SRC/reference` is gitignored. If it is missing, run
+  `SRC/scripts/fetch-reference.sh`. Versions are in DECISIONS.md D-001 and D-002.
 - **Oracle:** differential tests compare with real `rg` 15.2.0 and refuse any other version.
 - **The port behaves like `rg -j1 --no-mmap`** (D-009), on Linux only (D-014).
 - **Git:** commit directly to `main`. Do not push and do not create branches; the user will
@@ -72,14 +74,15 @@ Also:
 
 ## Build and test
 
-Run from the repository root.
+Run `lake` from `SRC/LEAN` (the Lake project) and the scripts from the repository root, as
+`SRC/scripts/<name>`.
 
 | Command | Does |
 |---|---|
 | `lake build` | Builds the library, the C shim and `leangrep`, and checks the proofs (`LeangrepProofs`). The test driver is built by `lake test`. |
 | `lake test` | Runs every Lean test suite. `lake test -- NAME` runs suites whose name starts with NAME. |
-| `scripts/difftest.sh [-v] [FILE...]` | Runs rg and `leangrep` on the same cases and compares. Default: `scripts/difftest-selftest.sh`, then all of `testdata/diff/*.sh`. |
-| `scripts/lint.sh` | Checks rules 3 and the pure-core fence. Must print `lint: ok`. |
+| `SRC/scripts/difftest.sh [-v] [FILE...]` | Runs rg and `leangrep` on the same cases and compares. Default: `SRC/scripts/difftest-selftest.sh`, then all of `SRC/LEAN/testdata/diff/*.sh`. |
+| `SRC/scripts/lint.sh` | Checks rules 3, the pure-core fence and the CODE/SPEC/PROOF import fence. Must print `lint: ok`. |
 | `scripts/bench.sh [--controls] [-n RUNS] [-t SECS] [-g] [-p \| -P N] [CASE...]` | Times rg and `leangrep` on a fixed corpus (`BENCH_DIR`, on the disk), checking every run's output, which is written under `BENCH_RUNS` (a RAM disk, default `/dev/shm/leangrep-bench-UID`; exit 2 if not tmpfs); `--controls` runs the three supplementary rows, `-g` times GNU grep, `-p` profiles, `-P N` sums N profiled runs (TESTING.md section 6). Not a test; Phase 12 records its numbers. |
 | `python3 -I scripts/mean-table.py BASE.txt NEW.txt [BASE_LABEL NEW_LABEL]` | Prints the table of means of two `scripts/bench.sh -g -n N` outputs, with geometric means over all cases and over the first 47 (TESTING.md section 6; PLAN.md Phase 18 rule 6). Not a test. |
 | `python3 -I scripts/gen-regex-testdata.py` | Regenerates `testdata/regex/` from `reference/`. Only when the reference changes. |
@@ -89,32 +92,39 @@ Run from the repository root.
 | `python3 -I scripts/gen-bstr-fsm.py` | Writes bstr's grapheme DFA as hex text into `Leangrep/Bstr/Unicode/Fsm/` and stamps its hash into `GraphemeBreakFwd.lean`. Only when the reference changes. |
 | `scripts/fetch-reference.sh` | Recreates `./reference`. |
 
-The binary is `.lake/build/bin/leangrep`.
+The binary is `SRC/LEAN/.lake/build/bin/leangrep`. In the table above and in PLAN.md, PROGRESS.md
+and DECISIONS.md, `scripts/…` means `SRC/scripts/…`, `testdata/…` and `c/…` mean `SRC/LEAN/testdata/…`
+and `SRC/LEAN/c/…`, `Leangrep/…` means `SRC/LEAN/CODE/Leangrep/…`, `LeangrepProofs/…` means
+`SRC/LEAN/PROOF/LeangrepProofs/…`, and `tools/oracle` means `SRC/TOOLS/oracle` (the layout moved
+to the VeriApps standard; the older entries keep the old paths).
 
 ## Layout
 
 ```
-lakefile.lean            the build: the library, the executables, the C shim
-Leangrep.lean            library root: import every finished module here
-LeangrepProofs.lean      root of the proof library (PLAN.md Phase 13); nothing imports it
-LeangrepProofs/          proofs about the port, one module per port module they are about
-Leangrep/<Crate>/...     the port, one tree per Rust crate (table below)
-Main.lean                the executable's entry point
-c/                       C code: leangrep_os.c, the shim behind Leangrep/Os/IO.lean (A-18), and
+SRC/LEAN/                the Lake project: lakefile.lean, lean-toolchain, lake-manifest.json
+SRC/LEAN/CODE/           the port: CODE/Leangrep.lean (library root: import every finished module
+                         here), CODE/Leangrep/<Crate>/... (one tree per Rust crate, table below),
+                         CODE/Main.lean (the executable's entry point)
+SRC/LEAN/SPEC/           the named guarantees: SPEC/LeangrepSpec/SPECS_FOR_HUMANS/<Category>/ (PRIMARY),
+                         SPEC/LeangrepSpec/SECONDARY_SPECS/, SPEC/LeangrepSpec/Defs/ (the definitions
+                         the statements need), dependencies.json and DEPENDENCIES.md (the spec graph)
+SRC/LEAN/PROOF/          the proof library: PROOF/LeangrepProofs.lean (root, PLAN.md Phase 13; only
+                         PROOF imports it), PROOF/LeangrepProofs/... (one module per port module),
+                         PROOF/LeangrepProofs/Specs/ (one proof per spec, same name)
+SRC/LEAN/c/              C code: leangrep_os.c, the shim behind Leangrep/Os/IO.lean (A-18), and
                          leangrep_memchr.c, libc's memchr and memrchr for Leangrep/Memchr.lean (A-26)
-Tests/                   Lean test code; Tests/Main.lean lists the suites
-testdata/regex/          regex test data as JSON (generated, committed)
-testdata/golden/         golden data from the reference crates (generated, committed)
-testdata/fixtures/       directory trees for differential tests
-testdata/diff/           differential test case files
-testdata/dfa/            serialised DFAs copied from bstr (binary, never edited)
-testdata/rgtest-data/    data files from ripgrep's tests/data/ used by the case files
-tools/oracle/            Rust helper that produces golden data (TESTING.md section 3)
-scripts/                 fetch-reference, difftest-selftest, gen-regex-testdata, gen-unicode-tables, gen-golden, syntax-corpus,
-                         unicode-class-corpus, glob-corpus, sparse-dfa-corpus, dfa-search-corpus,
-                         grapheme-corpus, utf16-corpus, gen-dfa-testdata, gen-bstr-fsm, difftest, lint,
-                         bench, mean-table
-reference/               Rust sources, read-only, not committed
+SRC/LEAN/Tests/          Lean test code; Tests/Main.lean lists the suites
+SRC/LEAN/testdata/       regex/ (generated, committed), golden/, fixtures/, diff/ (differential test
+                         case files), dfa/ (serialised DFAs from bstr, binary), rgtest-data/,
+                         dfa-corpus.txt
+SRC/LEAN/tools/dfaprobe/ P12.12's experiment (not built by default)
+SRC/TOOLS/oracle/        Rust helper that produces golden data (TESTING.md section 3)
+SRC/TOOLS/SpecGraph.lean the spec dependency graph (AGENTS.md)
+SRC/packaging/           the release recipe's scripts (veriapps-build.toml at the root)
+SRC/scripts/             fetch-reference, difftest(-selftest), lint, bench, gen-*, *-corpus, ...
+SRC/reference/           Rust sources, read-only, not committed
+specs.csv                the PRIMARY specs in plain words (VeriLib's "What's verified")
+veriapps-build.toml      how VeriLib builds the release (offline, pinned sources only)
 ```
 
 | Rust crate | Lean module tree | Pure core? |
@@ -138,6 +148,29 @@ reference/               Rust sources, read-only, not committed
 | lexopt | `Leangrep.Lexopt` | yes |
 | grep-cli | `Leangrep.Cli`, `Leangrep.Cli.*` | no |
 | ripgrep core | `Leangrep.Core.*` | no |
+
+## VeriApps conventions
+
+leangrep is published on VeriApps (https://veriapps.org): VeriLib checks every proof, builds the
+downloads from `veriapps-build.toml` and issues the certificate whose "What's verified" section is
+`specs.csv`. Every change keeps these rules:
+
+- Layout: SRC/LEAN is the Lake project with CODE (implementation), SPEC (statements) and PROOF
+  (proofs). CODE imports neither SPEC nor PROOF; SPEC imports CODE only.
+- Every guarantee is `def <name> : Prop` in SPEC with a `/--PRIMARY SPEC` or `/--SECONDARY SPEC`
+  English description, and exactly one `theorem <name> : LeangrepSpec.<name>` in PROOF
+  (`PROOF/LeangrepProofs/Specs/`, namespace `LeangrepProofs`).
+- PRIMARY = a root of the spec dependency graph (no other spec's proof uses it; isolated specs too):
+  SRC/LEAN/SPEC/LeangrepSpec/SPECS_FOR_HUMANS/<Security|Privacy|Stability|Correctness>/<Group>.lean.
+  SECONDARY = used by another spec's proof: SRC/LEAN/SPEC/LeangrepSpec/SECONDARY_SPECS/<Group>.lean.
+  Regenerate the graph (SRC/TOOLS/SpecGraph.lean) after changing proofs, and reclassify.
+- Each category folder has a README saying what is proved and what is not (open obligations).
+- specs.csv at the repository root lists every PRIMARY spec (Folder, Topic, plain-language
+  description, Lean name), ordered Security, Privacy, Stability, Correctness. The docstrings and
+  specs.csv say the same thing. Regenerate it whenever specs change.
+- Never weaken a statement to make it provable; never describe a guarantee as proved without a
+  checked proof; no sorry/admit; only the axioms propext, Classical.choice, Quot.sound.
+- veriapps-build.toml builds offline from pinned [[source]] files only; no URLs, no downloads.
 
 ## Code conventions
 

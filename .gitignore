@@ -1,3 +1,4 @@
 /.lake
-/reference
-/tools/oracle/target
+/SRC/LEAN/.lake
+/SRC/reference
+/SRC/TOOLS/oracle/target

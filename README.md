@@ -18,7 +18,7 @@ done as far as planned (session 148); the next phase is the lazy DFA rg searches
 Phase 17, planned in session 149). PROGRESS.md has the state after each session.
 
 The goal is a Lean 4 executable whose output matches `rg` for the features in scope, written
-in Lean (the one C file is `c/leangrep_os.c`, the OS shim of DECISIONS.md A-18), with the regex, glob and gitignore core kept free of IO so it can be
+in Lean (the one C file is `SRC/LEAN/c/leangrep_os.c`, the OS shim of DECISIONS.md A-18), with the regex, glob and gitignore core kept free of IO so it can be
 verified later.
 
 - `PLAN.md`: survey of the Rust code, phases, tasks.
@@ -30,14 +30,24 @@ verified later.
 - `CLAUDE.md`: working rules for each session.
 
 ```
-scripts/fetch-reference.sh   # fetch the Rust sources into ./reference (not committed)
-lake build
-lake test
-scripts/difftest.sh          # compare with real rg 15.2.0
-scripts/bench.sh             # time both on a fixed corpus (not a test)
+SRC/scripts/fetch-reference.sh   # fetch the Rust sources into SRC/reference (not committed)
+cd SRC/LEAN && lake build        # the port (CODE), the specs (SPEC), the proofs (PROOF), the binary
+cd SRC/LEAN && lake test         # the Lean test suites
+SRC/scripts/difftest.sh          # compare with real rg 15.2.0
+SRC/scripts/bench.sh             # time both on a fixed corpus (not a test)
 ```
 
+## Layout and what is proved
+
+The repository follows the VeriApps layout: `SRC/LEAN` is the Lake project, with the port in
+`CODE/`, the named guarantees in `SPEC/` and their proofs in `PROOF/` (CLAUDE.md "Layout" and
+"VeriApps conventions"). `specs.csv` lists, in plain words, the guarantees users see (the PRIMARY
+specs); `SRC/LEAN/SPEC/DEPENDENCIES.md` shows how the specs depend on each other, and each folder
+`SRC/LEAN/SPEC/LeangrepSpec/SPECS_FOR_HUMANS/<Category>/README.md` says what is proved there and
+what is not. `veriapps-build.toml` is how VeriLib builds the release binaries (Linux x86_64 and
+macOS on Apple silicon), offline and reproducibly.
+
 ripgrep and the regex crates are by Andrew Gallant and contributors, licensed MIT or
-Unlicense (ripgrep) and MIT or Apache-2.0 (regex). `testdata/regex/` is converted from the
-regex crate's test data. `testdata/dfa/` holds serialised DFAs copied from bstr (by Andrew
+Unlicense (ripgrep) and MIT or Apache-2.0 (regex). `SRC/LEAN/testdata/regex/` is converted from the
+regex crate's test data. `SRC/LEAN/testdata/dfa/` holds serialised DFAs copied from bstr (by Andrew
 Gallant, MIT or Apache-2.0).

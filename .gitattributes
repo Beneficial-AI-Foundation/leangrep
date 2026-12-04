@@ -1,2 +1,2 @@
 # Fixtures are compared byte for byte: never normalise their line endings.
-testdata/fixtures/** -text
+SRC/LEAN/testdata/fixtures/** -text

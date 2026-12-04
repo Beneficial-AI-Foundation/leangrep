@@ -1,0 +1,9 @@
+# Every `partial def` the port may have: `<file> <name>`, one a line, sorted (`LC_ALL=C sort`).
+# `scripts/lint.sh` fails on a `partial def` that is not listed here and on a line here that names
+# none (PLAN.md Phase 19, DECISIONS.md A-41). A Phase 19 task deletes the lines of the definitions it
+# makes total; at the end of the phase only five remain. Adding a line needs a proposal.
+CODE/Leangrep/Cli/Pattern.lean patternsFromRead
+CODE/Leangrep/Core/Main.lean next
+CODE/Leangrep/Ignore/IO/Walk.lean next
+CODE/Leangrep/RegexAutomata/Util/Iter.lean collect
+CODE/Leangrep/Walkdir.lean next
