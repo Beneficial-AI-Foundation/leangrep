@@ -7,7 +7,7 @@
 
 hay() { # a fresh directory holding HAY as `hay`
   scratch
-  cp "$root/testdata/rgtest-data/sherlock-nul.txt" "$dir/hay"
+  cp "$root/LEAN/testdata/rgtest-data/sherlock-nul.txt" "$dir/hay"
 }
 
 # rgtest!(after_match1_implicit)
