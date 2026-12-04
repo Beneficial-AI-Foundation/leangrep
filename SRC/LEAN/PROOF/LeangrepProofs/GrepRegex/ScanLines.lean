@@ -2,6 +2,7 @@ import CODE.Leangrep.GrepRegex.Matcher
 import PROOF.LeangrepProofs.GrepRegex.Matcher
 import PROOF.LeangrepProofs.RegexAutomata.Hybrid.SearchRO
 import PROOF.LeangrepProofs.RegexAutomata.Meta.Regex
+import PROOF.LeangrepProofs.GrepRegex.FoldMatches
 
 /-!
 # Proofs about `scanCandidateLines` of `Leangrep/GrepRegex/Matcher.lean` (PLAN.md P21.5)
@@ -571,10 +572,10 @@ theorem RegexMatcher.scanCandidateLines_eq (m : RegexMatcher) (hay : ByteArray) 
 
 open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir Leangrep.RegexAutomata.Util.Look in
 /-- primary-spec (closing): of the matcher's methods, `shortestMatchAt` meets the HIR's specification, the
-candidate-line search finds the first line with a match or a candidate no matching line precedes, and
-`scanCandidateLines` is the default body over that search: the union of `shortestMatchAt_spec`,
-`findCandidateLineWindow_spec` and `scanCandidateLines_eq`; `findAt`, `findWindow`, `capturesAt` and `findCandidateLine`
-are not covered. -/
+candidate-line search finds the first line with a match or a candidate no matching line precedes,
+`scanCandidateLines` is the default body over that search, and `foldMatchesTo` is the default body over `findAt`: the
+union of `shortestMatchAt_spec`, `findCandidateLineWindow_spec`, `scanCandidateLines_eq` and `foldMatchesTo_eq`;
+`findAt`, `findWindow`, `capturesAt` and `findCandidateLine` are not covered. -/
 theorem RegexMatcher.matcher_spec (m : RegexMatcher) (hir : Hir) (hb : m.Built hir) (htw : Meta.TwoWayAgrees) :
     (∀ (hay : ByteArray) (pos : Nat), pos ≤ hay.size → hay.size < USize.size →
         ∀ (c : RegexCache), m.CacheOf c →
@@ -595,9 +596,14 @@ theorem RegexMatcher.matcher_spec (m : RegexMatcher) (hir : Hir) (hb : m.Built h
       | .error _ => False) ∧
     (∀ (hay : ByteArray) (start : Nat) (cache : RegexCache) {σ : Type} (s : σ) (step : σ → Nat → σ × Option Nat),
       Matcher.scanCandidateLines m hay start cache s step =
-        Matcher.scanLines (Matcher.findCandidateLineWindow m hay) hay.size step (hay.size + 1) start cache s) :=
+        Matcher.scanLines (Matcher.findCandidateLineWindow m hay) hay.size step (hay.size + 1) start cache s) ∧
+    (∀ (hay : ByteArray) (pos stop : Nat) (cache : RegexCache) {σ : Type} (s : σ) (step : σ → Matcher.Match → σ × Bool),
+      Matcher.foldMatchesTo m hay pos stop cache s step =
+        Matcher.foldLoop (Matcher.findAt m (Matcher.cutAt hay stop)) (Matcher.cutAt hay stop).size step
+          ((Matcher.cutAt hay stop).size + 2) pos none cache s) :=
   ⟨RegexMatcher.shortestMatchAt_spec m hir hb htw, RegexMatcher.findCandidateLineWindow_spec m hir hb htw,
-    fun hay start cache _ s step => RegexMatcher.scanCandidateLines_eq m hay start cache s step⟩
+    fun hay start cache _ s step => RegexMatcher.scanCandidateLines_eq m hay start cache s step,
+    fun hay pos stop cache _ s step => RegexMatcher.foldMatchesTo_eq m hay pos stop cache s step⟩
 
 /-- info: 'Leangrep.GrepRegex.RegexMatcher.matcher_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
