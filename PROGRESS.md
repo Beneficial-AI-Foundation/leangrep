@@ -24233,7 +24233,7 @@ Phase 18 gate reading, decision on medians (A-35) (A = before, B = after; intege
 
 Started from `ad7b8ff` (`main`; session 471's last commit). A planning session the user asked for (A-75): "check the
 current benchmarks we have and the second part of Step 4 of the PLAN.md", aiming as far as it goes toward rg. Asked
-seven questions, one at a time (A-75 has the answers; Q-81 and Q-85 answered there; commit `ca05d6e` recorded the first
+eight questions, one at a time (A-75 has the answers; Q-81 and Q-85 answered there; commit `ca05d6e` recorded the first
 five). The work ran in scratch worktrees of `ca05d6e` with the collaborator's uncommitted rename in
 `Leangrep/AhoCorasick/Packed/RabinKarp.lean` applied as a commit (`450c358`); the rename stays out of every commit here.
 **No file under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `scripts/` or `c/` changed on `main`.** Edited: DECISIONS.md

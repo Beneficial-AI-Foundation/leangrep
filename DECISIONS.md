@@ -2937,7 +2937,7 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
 - **A-75 (PR-62 item 6; PR-21 candidates 2 and 4; A-42; PR-66; Q-81; Q-85; PLAN.md Phase 21, step 4; 2026-12-03, the user,
   session 472).** The user: "This is a planning only session. I want you to check the current benchmarks we have and the
   second part of Step 4 of the PLAN.md. the goal is to optimize this implementation as much as we can, possibly surpassing
-  ripgrep's performance." Step 4 had only a brief, so the session asked what to plan; the user answered seven questions:
+  ripgrep's performance." Step 4 had only a brief, so the session asked what to plan; the user answered eight questions:
   - **Scope: "Both, step 4 first".** Step 4 (the printing sinks) is planned first; PR-66 (step 3's second part, the end of
     `Input` and the engine's cost a match) after it, as far as the session reaches (its item (a), the prototype, first).
   - **Design: "Batched printing".** Step 4's main item is not PR-21 candidate 4 alone (a direct path for one printed line)

@@ -39432,8 +39432,9 @@ without `-n`, `--heading`, `--no-filename`, `-0`, `--null-data`, `--crlf`, a tre
    (`git apply -R .lake/p21/P21.14.patch`, then `lake build`); PROGRESS.md says "not timed: load". Otherwise every
    `*.exit` is `0`, every `*.err` empty, both pooled files say `Checks passed`, and
    - **no eligible regression:** both files say `ELIGIBLE REGRESSIONS: none.`;
-   - **a gain on the targets:** `ELIGIBLE TARGET GAINS` of `.lake/p21/P21.14/pooled.hist.txt` names `one_invert`,
-     `out_invert_2m` and `out_invert_8m`. Other gains are recorded, not required.
+   - **a gain on the targets:** `ELIGIBLE TARGET GAINS` of `.lake/p21/P21.14/pooled.hist.txt` names `one_invert` and
+     `out_invert_8m`. Other gains are recorded, not required (`out_invert_2m` is below the gate's 30 ms floor on A:
+     about 250 M instructions, so it is not eligible).
 5. **Kept** (both readings hold): this task `[x]`. PROGRESS.md: the two hashes, step 2's twelve ratios, both pooled
    tables (`mean-table.py`'s whole output), the geometric means against rg (and whether `one_invert` and
    `out_invert_8m` are now under rg's median), the batch start loads, and one bullet under "Performance notes". In
@@ -39448,7 +39449,7 @@ without `-n`, `--heading`, `--no-filename`, `-0`, `--null-data`, `--crlf`, a tre
 the floors): `lake build` 360 jobs (no new module); `lake test` 80 summary lines, 733,114 passed, 0 failed, 25,968
 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`.
 
-**Gate: time**, step 4: no eligible regression, and `one_invert`, `out_invert_2m` and `out_invert_8m` eligible gains
+**Gate: time**, step 4: no eligible regression, and `one_invert` and `out_invert_8m` eligible gains
 (Phase 18 rules 3 and 4; the gains are required).
 
 **Done when:** the patch is applied as printed; `/usr/bin/grep -c '^theorem' LeangrepProofs/Printer/Standard.lean`
@@ -40145,7 +40146,7 @@ is weakened (Phase 13 rule 1). The binary does not change.
 
 **What the patch does.** `LeangrepProofs/GrepRegex/ScanLines.lean` imports `LeangrepProofs.GrepRegex.FoldMatches`; the
 union's docstring names the fourth part (the `primary-spec` marker stays) and its statement and proof term gain it.
-Written in session 470 and checked again in session 472 on the tree P21.13 leaves (`lake build
+Written in session 470 and checked again in session 472 on the tree P21.14 leaves (P21.13 and P21.14 applied) (`lake build
 LeangrepProofs.GrepRegex.ScanLines`: 118 jobs, no error).
 
 **Steps.** From the repository root, in this order, one line at a time.
