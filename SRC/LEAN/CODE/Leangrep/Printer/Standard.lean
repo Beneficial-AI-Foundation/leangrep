@@ -44,8 +44,10 @@ Deliberate differences from Rust:
   copied on its first write (P12.3). `none` is only ever seen between the two calls; `takeCache`
   would make a new cache from the matcher then. The searcher's cache is another value (the
   `Sink` class has no way to pass one along).
-- `mayQuit` (PLAN.md Phase 21, step 4, P21.13; A-75; not Rust's: `Searcher/Sink.lean`): `false`
-  for a `plainRun` sink, which only goes on, so the searcher hands it runs of lines.
+- `mayQuit` and `matchedRun` (PLAN.md Phase 21, step 4, P21.13 and P21.14; A-75; not Rust's:
+  `Searcher/Sink.lean`): `mayQuit` is `false` for a `plainRun` sink, which only goes on, so the
+  searcher hands it runs of lines; such a run is written at once (`writeRun`, `runLines`), the
+  same bytes and state as `matched` on each line.
 - `@[inline]` (P18.2c) on the functions that print a plain line: `StandardImpl`'s getters,
   `write`, `writeLineTerm`, `writeSpec`, `writePath`, `writeLine`, `writeSearchPrelude`, every
   `PreludeWriter` function, `writePrelude`, `sinkFast`, `sink`, `fromMatch`, and
@@ -692,6 +694,68 @@ def plainRun (self : StandardSink M Cache) (searcher : Searcher) : Bool :=
   !self.standard.config.byteOffset && !WriteColor.supportsColor self.standard.wtr &&
   !searcher.multiLineWithMatcher self.matcher
 
+/-- `n` in decimal, appended to `out` (`DecimalFormatter.new n`'s bytes, without the string). -/
+def pushDec (out : ByteArray) (n : Nat) : ByteArray :=
+  if n < 10 then out.push (48 + n.toUInt8) else (pushDec out (n / 10)).push (48 + (n % 10).toUInt8)
+termination_by n
+decreasing_by omega
+
+/-- The lines of `buf[pos, e)` appended to `out` as a plain sink prints each: `pre` (the path and
+its separator, or nothing), the line number `ln` and `sep` if there is one, the line, and the
+terminator `term` if the line has none; with how many lines, added to `k`. -/
+def runLines (buf : ByteArray) (lt : UInt8) (term pre sep : ByteArray) (e : Nat) :
+    Nat → Nat → Option Nat → Nat → ByteArray → Nat × ByteArray
+  | 0, _, _, k, out => (k, out)
+  | fuel + 1, pos, ln, k, out =>
+    if pos ≥ e then (k, out) else
+    let le := match Memchr.memchr lt buf pos e with
+      | some i => i + 1
+      | none => e
+    let out := out ++ pre
+    let out := match ln with
+      | some n => pushDec out n ++ sep
+      | none => out
+    let out := buf.copySlice pos out out.size (le - pos)
+    let out := if buf[le - 1]! == lt then out else out ++ term
+    runLines buf lt term pre sep e fuel le (ln.map (· + 1)) (k + 1) out
+
+/-- The run `mat` printed as `matched` prints each of its lines, for a `plainRun` sink (PLAN.md
+Phase 21, step 4, P21.14): the search's prelude if nothing is written yet, then each line with its
+prelude, appended to the printer's output in place. With no path before a line and no line numbers
+the run is copied at once. -/
+def writeRun (self : StandardSink M Cache) (searcher : Searcher) (mat : SinkMatch) :
+    Except SinkError (StandardSink M Cache) := do
+  let self ← if self.standard.wtr.count == 0 then
+      self.withWriter fun s => (StandardImpl.new searcher s).writeSearchPrelude
+    else pure self
+  let cfg := self.standard.config
+  let lt := searcher.lineTerminator
+  let pre := match self.path with
+    | some p => if cfg.heading then ByteArray.empty else
+        p.asBytes ++ (match cfg.pathTerminator with
+          | some t => ByteArray.empty.push t
+          | none => cfg.separatorFieldMatch)
+    | none => ByteArray.empty
+  -- The writer is taken out of the sink, so that its bytes are not shared while they grow.
+  let wtr := self.standard.wtr
+  let self := { self with standard := { self.standard with wtr := default } }
+  let bytes0 := wtr.wtr.bytes
+  let size0 := bytes0.size
+  let wtr := { wtr with wtr := { wtr.wtr with bytes := .empty } }
+  let r := mat.bytesRangeInBuffer
+  let (k, bytes) := if pre.isEmpty && mat.lineNumber.isNone then
+      let lb := lt.asByte
+      let open_ := r.end > r.start && mat.buffer[r.end - 1]! != lb
+      let k := Searcher.Lines.countRange mat.buffer lb r.start r.end + (if open_ then 1 else 0)
+      let out := mat.buffer.copySlice r.start bytes0 size0 (r.end - r.start)
+      (k, if open_ then out ++ lt.asBytes else out)
+    else
+      runLines mat.buffer lt.asByte lt.asBytes pre cfg.separatorFieldMatch r.end (r.len + 1) r.start
+        mat.lineNumber 0 bytes0
+  let wtr := { wtr with wtr := { wtr.wtr with bytes }, count := wtr.count + (bytes.size - size0) }
+  return { self with standard := { self.standard with wtr, «matches» := #[] },
+                     matchCount := self.matchCount + k, replacer := self.replacer.clear }
+
 instance {m : Type → Type} [Monad m] [MonadClock m] : Searcher.Sink (StandardSink M Cache) m where
   matched s searcher mat := pure (s.matched searcher mat)
   context s searcher ctx := pure (s.context searcher ctx)
@@ -699,6 +763,20 @@ instance {m : Type → Type} [Monad m] [MonadClock m] : Searcher.Sink (StandardS
   binaryData s searcher off := pure (s.binaryData searcher off)
   begin s searcher := do pure (s.begin searcher (← MonadClock.monoNanosNow))
   finish s searcher fin := do pure (s.finish searcher fin (← MonadClock.monoNanosNow))
+  -- A run of a plain sink is written at once (PLAN.md Phase 21, step 4, P21.14); any other run is
+  -- the lines one by one, as the default does. `LeangrepProofs/Printer/Standard.lean` proves the two
+  -- equal.
+  matchedRun s searcher mat :=
+    -- `writeRun` splits the run at the searcher's terminator, the default at the event's: the two are
+    -- the same for every event the searcher makes, and the default runs otherwise.
+    if s.plainRun searcher && decide (mat.lineTerm = searcher.lineTerminator) then
+      -- An empty run is no event: the default leaves the sink as it is.
+      if mat.bytesRangeInBuffer.end ≤ mat.bytesRangeInBuffer.start then
+        pure (.ok (true, mat.bytesRangeInBuffer.start, s))
+      else pure ((fun s => (true, mat.bytesRangeInBuffer.end, s)) <$> s.writeRun searcher mat)
+    else
+      Searcher.Sink.matchedRunLines (fun s se mat => pure (s.matched se mat)) searcher mat
+        (mat.bytesRangeInBuffer.len + 1) mat.bytesRangeInBuffer.start mat.lineNumber s
   -- A plain sink only goes on, so the searcher may hand it runs (PLAN.md Phase 21, step 4, P21.13).
   mayQuit s searcher := !s.plainRun searcher
 

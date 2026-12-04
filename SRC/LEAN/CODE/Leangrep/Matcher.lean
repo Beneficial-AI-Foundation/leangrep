@@ -91,7 +91,7 @@ inductive Matcher.LineTerminator where
   | byte (b : UInt8)
   /-- `\r\n`; consumers may also treat a lone `\n` as a terminator. -/
   | crlf
-  deriving BEq, Hashable, Repr
+  deriving BEq, DecidableEq, Hashable, Repr
 
 /-- Rust's `Default`: `\n`. -/
 instance : Inhabited Matcher.LineTerminator := ⟨.byte '\n'.toUInt8⟩
