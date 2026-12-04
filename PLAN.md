@@ -40457,10 +40457,10 @@ session does first. The numbers are PR-62's (survey quality) unless a line says 
   64 needles) on PR-67's five needle sets, timed against rg as PR-67's B was, every count checked; then where the module
   lives, its Lean body (the specification: the packed Rabin-Karp's leftmost-first answer, `findAt`), the lint fence's
   exception, the build, and the differential suite.
-  **Probed in session 477 (DECISIONS.md PR-68):** a C slim Teddy (128-bit and 256-bit) in place of the skip scan, checked
-  against brute force and by `difftest` (2903 passed), meets the middle bar (`one_needles_long` 0.278 of today on the
-  medians, `one_alternate_casei` 0.676; every eligible case 13.6% to 72.2% faster) but not rg's order (only
-  `one_needles_long` within 1.5 times rg). No task is printed; the question is Q-87. PR-68 sketches the step's design.
+  **Probed in session 477 (DECISIONS.md PR-68):** a C Teddy (slim 128-bit and 256-bit, and fat) in place of the skip scan,
+  checked against brute force and by `difftest` (2903 passed), meets the middle bar (with rg's choice of searcher:
+  `one_needles_long` 0.280 of today on the medians, `one_alternate_casei` 0.491; every eligible case 15.6% to 72.0% faster)
+  but not rg's order (only `one_needles_long` within 1.5 times rg). No task is printed; the question is Q-87. PR-68 sketches the step's design.
 - **System calls per file** (PR-62 item 9; A-59 allows a `read(2)` in `c/leangrep_os.c` for it). 9,300 calls where rg
   makes 5,700 on the tree search: 2,516 `stat`, 939 `fstat`, 778 `fcntl`. **First**: which call each comes from
   (`strace -k` or a breakpoint), and a prototype timed on `tree_literal`; an estimate of 2 to 3 ms a tree case.

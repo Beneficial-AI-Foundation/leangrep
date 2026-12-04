@@ -24980,16 +24980,21 @@ Evidence: `/home/semar/.cache/leangrep-baselines/session477-teddy/`.
 
 - **The criterion** was written before timing (`criterion.txt`, PR-67's, with slim 256-bit beside 128-bit and fat Teddy
   only if the scan still dominated).
-- **A C slim Teddy** (Rust's `Slim<V, BYTES>`, `Teddy<8>`, `SlimMaskBuilder`; SSSE3 and AVX2 by `target` attributes; a
-  scalar scan below Teddy's minimum span), checked against brute force before timing: 13,593,777 random checks and every
-  match on `one.txt` for PR-67's five needle sets, 0 mismatches.
-- **Wired into a scratch build** (`probe.patch`; switch `TEDDY`, so one binary is A, B and C); with the switch off it is
-  today's binary to 0.1% in instructions. `difftest` with B and with C: 2903 passed, 0 failed (and the selftest's 26).
-- **Measured** (PR-68's tables; time survey quality, load 3.7 to 4.9). B ÷ A on the medians: `one_needles_long` 0.278,
-  `one_alternate_casei` 0.676, `tree_alternates_casei` 0.813, `one_needles_dense` 0.847, `tree_literal_casei` 0.864,
-  `tree_alternates` 0.867; B ÷ rg 1.27 to 4.02. The middle bar is met, rg's order is not; what is left is the per-file cost
-  of the tree cases (`tree_literal` 2.5 times rg, unchanged), the per-match cost of `one_needles_dense`, `-n`'s line count
-  and start-up under `-i`. By the brief, no task is printed and the result goes to the user: Q-87.
+- **A C Teddy** (Rust's `Slim<V, BYTES>`, `Teddy<8>`, `SlimMaskBuilder`, and after the first timing `Fat<V, BYTES>`,
+  `Teddy<16>`, `FatMaskBuilder`; SSSE3 and AVX2 by `target` attributes; a scalar scan below Teddy's minimum span), checked
+  against brute force before timing: 22,656,295 random checks over five widths and every match on `one.txt` for PR-67's five
+  needle sets, 0 mismatches.
+- **Wired into a scratch build** (`probe.patch`; switch `TEDDY`, so one binary is A, B, C and D); with the switch off it is
+  today's binary to 0.1% in instructions. `difftest` with B, C and D: 2903 passed, 0 failed (and the selftest's 26).
+- **Measured** (PR-68's tables; time survey quality, load 2.5 to 4.9). Slim 128-bit, B ÷ A on the medians:
+  `one_needles_long` 0.278, `one_alternate_casei` 0.676, `tree_alternates_casei` 0.813, `one_needles_dense` 0.847,
+  `tree_literal_casei` 0.864, `tree_alternates` 0.867. Slim put all 34 needles of the `-i` alternates into one bucket, so the
+  criterion's trigger for fat fired; with rg's choice (D: fat above 32 needles, else slim 256-bit) `one_alternate_casei` is
+  0.491 and `tree_alternates_casei` 0.681; D ÷ rg 1.24 to 3.97. The middle bar is met, rg's order is not; what is left is the
+  per-file cost of the tree cases (`tree_literal` 2.5 times rg, unchanged), the per-match cost of `one_needles_dense`, `-n`'s
+  line count and start-up under `-i`. By the brief, no task is printed and the result goes to the user: Q-87.
+- **Corrected after review** (same session, before Q-87 was asked): the first commit said slim and fat share buckets for the
+  34 needles (it counted keys, not buckets), gave the gains' floor as 13.6% (it is 13.3%) and named a stale binary hash.
 - **The four commands** were not run: no file they build or test changed since session 476's run (`lake build` 405 jobs,
   `lake test` 733,114 passed, 0 failed, 25,968 skipped, `difftest` 2903 passed, `lint: ok`).
 - Stubs: none. Performance notes: none (no code changed). The scratch worktree is removed; its patch is `probe.patch`.
