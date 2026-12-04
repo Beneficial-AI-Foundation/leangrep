@@ -6538,7 +6538,7 @@ either tests one offset (many candidates) or pays per candidate for the second.
   and a differential suite for it. Not probed.
 - **(C) Neither now**: item 8 stays a brief with this proposal as its record.
 
-### PR-68 PR-62 item 8, the Teddy probe (A-77): a C Teddy wired in place of the skip scan; the middle bar met, rg's order not (2026-12-04, session 477, status: accepted, Q-87 A, A-78: the Teddy step, for its planning session)
+### PR-68 PR-62 item 8, the Teddy probe (A-77): a C Teddy wired in place of the skip scan; the middle bar met, rg's order not (2026-12-04, session 477, status: accepted, Q-87 A, A-78: the Teddy step, for its planning session; planned in session 478 as PLAN.md P21.16, PR-69)
 
 Asked by the user (A-77: "B: allow SIMD (Teddy in C)", a probe first). **No file under `CODE/`, `PROOF/`, `SPEC/`, `Tests/` or
 `c/` changed**; the probe ran in a detached scratch worktree (`leangrep-s477teddy`, removed). Evidence (not a dependency):
@@ -6671,3 +6671,41 @@ is what moves the `-i` alternates. What keeps the rest from rg is no longer the 
 - **(B) (A), and plan next what keeps the rest from rg**: PR-62 item 9 (system calls per file, for the tree cases), the
   "Start-up under `-i`" brief, and the per-match cost of `one_needles_dense` (PR-66 item 3); each needs its own probe first.
 - **(C) Neither now**: item 8 stays a brief with PR-67 and this proposal as its record.
+
+### PR-69 The Teddy step as planned (P21.16): where it departs from PR-68's sketch (2026-12-04, session 478, status: planned, A-78; PLAN.md P21.16)
+
+Session 478 wrote the step PR-68's "What a step would be" sketched (A-78) and built it in a scratch worktree. Five
+points depart from the sketch; none changes what A-77 allows (C behind `@[extern]` with a Lean body, differential tests,
+no theorem of `LeangrepProofs` broken), and none changes a theorem, an `Api.lean`, a decision or a scope tier.
+
+1. **Two Lean modules, not one.** `Skip` must hold the searcher: the theorem `Choice.new_eq_rabinKarp` (and the private
+   `rabinKarpNew_eq` under it) fixes the choice as `.rabinKarp rk skip` with `skip = Skip.new rk` (`skip : Option Skip`), so
+   neither a new `Choice` constructor (every proof that cases on `Choice` would gain an arm) nor a new type for `skip`
+   (its statement would change) is free. `Skip` is in `Packed/RabinKarp.lean`, and `Teddy.find`'s body needs
+   `findAtSkip` from the same file: one module would be an import cycle. So `Packed/Teddy/Builder.lean` (Rust's
+   `teddy/builder.rs` and the building half of `generic.rs`; imported by `RabinKarp.lean`) holds the blob, its builder
+   and the structure `Teddy`, and `Packed/Teddy.lean` (imported by `Util/Prefilter.lean`) holds the `@[extern]`. Lint's
+   fence names only `Packed/Teddy.lean`.
+2. **The structure ties the blob to its needles, not to the `RabinKarp`.** `Teddy` is `{patterns, blob, h : blob =
+   Teddy.build patterns}`, and the C reads the needles from `t.patterns`, so every blob the C sees is the builder's for
+   the needles it reads (no out-of-range ID whatever the caller passes). `Skip.new rk` sets `teddy := .new rk.patterns`.
+3. **The Lean body is `findAtSkip`, not `findAt`.** `Teddy.find t rk s hay pos stop := rk.findAtSkip s hay pos stop`,
+   so `Choice.find`'s new branch (`Teddy.find s.teddy rk s ...`) unfolds to the old one: no proof changes (`git diff` of
+   `PROOF/` empty, as P13.12 kept it). The C answers `findAt`; the two are equal for every table `Skip.new` builds
+   (`findAtSkip_eq`), and `Choice.new` holds no other (`Choice.new_eq_rabinKarp`). A body of `findAt` would need two
+   proof repairs (`Choice.find_rabinKarp_eq_some_iff`, the `findAtSkip_le` step of `Hybrid/Dfa.lean`) for the same
+   binary.
+4. **The builder avoids `Classical.choice`.** Keyed by `List UInt8` (the first form), `Teddy::new`'s bucket map made
+   `Teddy.build` depend on `Classical.choice`; through `Skip`'s type that reached `set_of_occurs`, whose axiom guard
+   (`[propext, Quot.sound]`) failed. Keyed by a `Nat` (the low nybbles as base-16 digits), `Teddy.build` depends on
+   `[propext, Quot.sound]` and every guard holds unchanged.
+5. **A second entry, `Teddy.findWith w`**, with the same Lean body and the searcher forced (the scalar scan, slim 128,
+   slim 256, fat), so suite `teddy` tests each searcher on any machine that has it; nothing else calls it.
+
+Also: below Teddy's minimum span, for `maskLen` 1 with more than 16 needles (where `builder.rs` declines Teddy), without
+SSSE3 and off x86-64, the C scans with the slim masks (a scalar Teddy: each position's first `maskLen` bytes through the
+masks, then the buckets that pass), not by brute force as the probe did; Rust falls back to Rabin-Karp there. The macOS
+arm64 release (`veriapps-build.toml`) compiles only that path (checked with `clang --target=aarch64-linux-gnu`).
+And the gate script of Phase 19 (`P19-gate`, reused by Phase 21 as `.lake/p21/gate.sh`) still named `scripts/bench.sh`
+and `scripts/mean-table.py` from the repository root after the layout move; its three lines now name `SRC/scripts/`
+(PLAN.md "The gate script" under Phase 19), and P21.16 extracts it again.

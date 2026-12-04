@@ -25002,3 +25002,62 @@ Evidence: `/home/semar/.cache/leangrep-baselines/session477-teddy/`.
 **Next.** Q-87. Phase 21's other steps are unchanged.
 - **Q-87 answered** (same session): "A: plan Teddy step", recorded as A-78. PR-68 accepted; the item 8 brief and the Phase 21
   table say so. **Next:** the Teddy step's planning session (PR-68's design and D column).
+
+## Session 478: 2026-12-04: PR-62 item 8, the Teddy step planned (A-78): P21.16, PR-69
+
+Asked by the user: the Teddy step's planning session (A-77, A-78, PR-68). Started from `9059bf0`. **No file under
+`CODE/`, `PROOF/`, `SPEC/`, `Tests/` or `c/` changed in this commit**: the step is printed as P21.16, a patch in PLAN.md,
+built and measured in a scratch worktree. The collaborator's uncommitted rename in
+`Leangrep/AhoCorasick/Packed/RabinKarp.lean` (`hj` to `_hj`) was in the tree throughout and is not part of this commit;
+the patch applies with and without it (`git apply --check` on both). Evidence: `/home/semar/.cache/leangrep-baselines/session478-teddy/`.
+
+- **The design** (PLAN.md P21.16, "What the patch does"; PR-69 lists where it departs from PR-68's sketch): the blob
+  (704 bytes, its layout fixed byte by byte in the header of `Packed/Teddy/Builder.lean`) built in Lean; the structure
+  `Teddy` = `{patterns, blob, h : blob = Teddy.build patterns}`, a new field of `RabinKarp.Skip`; `Teddy.find` an
+  `@[extern]` in `Packed/Teddy.lean` whose Lean body is `findAtSkip`, so `Choice.find`'s branch unfolds to the old one and
+  **no proof changes** (`git diff` of `PROOF/` and `SPEC/` empty; every axiom guard unchanged). `c/leangrep_teddy.c`: slim
+  128-bit (SSSE3), slim 256-bit and fat (AVX2), rg's choice made once by `__builtin_cpu_supports`, a scalar scan over the
+  slim masks for the rest and off x86-64 (syntax-checked for aarch64 with the toolchain clang). Lint's fence, the lakefile
+  target, CLAUDE.md, PORT_MAP.md and `veriapps-build.toml` follow A-26's pattern.
+- **Suite `teddy`** (7 checks): the compiled `Teddy.find` and `Teddy.findWith` 0 to 3 against `findAtSkip` run directly;
+  session 477's generator ported (3,000 needle sets, 3,877,175 comparisons, 0 mismatches) and the five needle sets of
+  PR-67 and PR-68 planted in `testdata/regex/` (440,391 bytes; 1,677, 437, 3,566, 2,001 and 508 matches). **Teeth**: bucket
+  IDs verified in reverse, 266,716 mismatches; slim 256-bit without its last chunk, 438; fat reading 8 positions a lane,
+  42,344 and four corpus sets; the file as printed, 0.
+- **The four commands** (patched scratch tree, proofs first): `lake build` 412 jobs (405 before); `lake test` 81 summary
+  lines, 733,121 passed, 0 failed, 25,968 skipped (733,114 before: the seven of `teddy`); `difftest-selftest: 26 passed,
+  0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok` (after two doc comments stopped writing the attribute literally;
+  both binaries byte-identical before and after that change).
+- **Two C costs found while measuring** (both in the printed C): the verification was not inlined (a call and a
+  division a candidate) and `lean.h`'s assertions were live (the target now passes `-DNDEBUG`); `one_needles_long` 140.6
+  to 108.7 M instructions.
+- **Instructions** (B `e1b1128446e3c130` ÷ A `17e566b21f90b817`, perf `instructions:u`, five runs): 0.112
+  `one_needles_long`, 0.311 `one_alternate_casei`, 0.382 `one_alternate`, 0.405 `one_literal_casei`, 0.424
+  `tree_alternates_casei`, 0.592 `tree_alternates`, 0.660 `tree_literal_casei`, 0.768 `one_needles_dense`; the controls
+  1.000; no output differs from rg's.
+- **Time** (`SRC/scripts/bench.sh -n 9`, schedule A, B, B, A, each batch started at a 1-minute load under 2 (1.78, 1.80, 1.73, 1.91; the 5-minute load about 7.4, so survey quality, not the gate); the medians of the 18 runs of each binary, milliseconds; every output `ok`, that is rg's):
+
+  | case | rg | A | B | B/A | B/rg |
+  |---|---:|---:|---:|---:|---:|
+  | tree_literal_casei | 17.1 | 51.9 | 43.7 | 0.842 | 2.55 |
+  | tree_alternates | 17.0 | 49.3 | 39.6 | 0.803 | 2.34 |
+  | tree_alternates_casei | 20.1 | 71.6 | 47.9 | 0.668 | 2.38 |
+  | one_literal_casei | 7.8 | 22.9 | 14.5 | 0.634 | 1.87 |
+  | one_alternate | 7.9 | 23.0 | 13.4 | 0.582 | 1.70 |
+  | one_alternate_casei | 11.4 | 45.2 | 20.7 | 0.457 | 1.82 |
+  | one_needles_dense | 11.8 | 59.6 | 47.9 | 0.803 | 4.06 |
+  | one_needles_long | 14.7 | 66.9 | 18.3 | 0.274 | 1.24 |
+  | tree_literal (control) | 16.0 | 38.9 | 39.9 | 1.025 | 2.50 |
+  | one_miss (control) | 6.4 | 10.5 | 10.5 | 1.002 | 1.65 |
+
+  The six eligible cases of PR-68 (A at least 30 ms) gain 15.8% to 72.6%, as PR-68's D column said (15.6% to 72.0%); the controls move by noise only (their instructions are equal). Only `one_needles_long` comes near rg (1.24 times).
+- **The gate script** (`P19-gate`, Phase 21's `.lake/p21/gate.sh`) still named `scripts/bench.sh` and
+  `scripts/mean-table.py` from the root after the layout move: its three lines now name `SRC/scripts/`, and P21.16's step
+  1 extracts it again.
+- **Checked as printed**: the patch extracted from PLAN.md by the task's `awk` line is byte-identical to the scratch
+  tree's `git diff`; applied to a fresh worktree of `9059bf0` it gives the same thirteen files; step 1's extraction lines
+  run as printed (the gate script's `SRC/scripts/` count is 3, both scripts pass `bash -n`).
+- Stubs: none. Performance notes: none new (the step is measured in P21.16's record). The scratch worktrees are
+  removed; the patch, the scripts and the readings are in the evidence directory.
+
+**Next.** P21.16 (a building session, by its steps). Phase 21's other tasks are unchanged.

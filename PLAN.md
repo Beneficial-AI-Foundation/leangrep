@@ -17961,14 +17961,14 @@ for label in A B B A; do
     f="$out/$i.$label.$suite"
     { date -Is; uptime; sha256sum "$bin"; } > "$f.uptime"
     if [ "$suite" = hist ]; then
-      LEANGREP="$bin" scripts/bench.sh -g -n 9 -t 300 > "$f.txt" 2> "$f.err"; echo $? > "$f.exit"
+      LEANGREP="$bin" SRC/scripts/bench.sh -g -n 9 -t 300 > "$f.txt" 2> "$f.err"; echo $? > "$f.exit"
     else
-      LEANGREP="$bin" scripts/bench.sh --controls -g -n 9 -t 300 > "$f.txt" 2> "$f.err"; echo $? > "$f.exit"
+      LEANGREP="$bin" SRC/scripts/bench.sh --controls -g -n 9 -t 300 > "$f.txt" 2> "$f.err"; echo $? > "$f.exit"
     fi
   done
 done
 for s in hist ctl; do
-  python3 -I scripts/mean-table.py "$out/1.A.$s.txt,$out/4.A.$s.txt" "$out/2.B.$s.txt,$out/3.B.$s.txt" \
+  python3 -I SRC/scripts/mean-table.py "$out/1.A.$s.txt,$out/4.A.$s.txt" "$out/2.B.$s.txt,$out/3.B.$s.txt" \
     before after > "$out/pooled.$s.txt"
 done
 echo done > "$out/DONE"
@@ -28438,16 +28438,18 @@ PR-62's):
 | 2 | 3 and 4: an entry into the matcher that allocates nothing, and the searcher's round without the monad's cells | **measured in session 457** (PR-63); Q-79 answered (A-65): B, the batched round; **planned in part in session 458** (A-66, "Step 2: the batched round" below): P21.4 printed, **done in session 459**; Q-80 answered (A-67): A, `mayQuit`; **planned in session 460** (A-68): P21.5, P21.6, P21.7 and P21.9 printed; P21.8 a brief after the gate; **done and kept: P21.4 to P21.7, P21.9** (sessions 459 to 464; P21.9's gate: 0.930 of before on the geometric mean of the 54 cases, 2.74 times rg, no eligible regression); **P21.8 planned in session 465** (A-69): P21.10 printed, the rest PR-64, not planned (Q-82 answered B, A-70); **P21.10 done and kept** (session 466: `one_every_line` 60.174 to 52.334 ms on the medians, −13.03%; no eligible regression) |
 | 3 | 5: the match iterator | **planned in session 468** (A-72, "What session 468 found" under step 3's brief below): P21.11 printed (the iteration as a pure fold, the copy kept, proved equal; 0.856 of the instructions on `one_count_matches_dense`); the copy's removal and the direct searches are DECISIONS.md PR-65; **Q-83 and Q-84 answered A** (A-73): the `Matcher` method, and an end in `Input` with the engine's per-match work, both for step 3's next planning session; **P21.11 done and kept** (session 469: `one_count_matches_dense` 318.410 to 268.138 ms on the medians, −15.79%; no eligible regression); **second part planned in session 470** (A-74): P21.12 printed (Q-83's method, the `Pre` strategy without the copy; 0.555 of P21.11's instructions on `one_count_matches_dense`); **P21.12 done and kept** (session 471: `one_count_matches_dense` 269.304 to 129.778 ms on the medians, −51.81%; no eligible regression); A-73's (2), the end of `Input` with the engine's cost a match, a step of its own: PR-66, for its own planning session |
 | 4 | 6: the printing sinks | **planned in session 472** (A-75, "What session 472 found" under step 4's brief below): batched printing; P21.13 printed (the round with line numbers, and the standard sink takes runs; 0.652 of P21.12's instructions on `one_invert`), **done and kept in session 473** (`one_invert` 447.3 to 281.1 ms on the medians, −37.15%) and P21.14 (the standard sink writes a run at once; 0.135 of P21.12's on `one_invert`, 0.70 G against rg's 0.77 G), **done and kept in session 474** (`one_invert` 272.3 to 61.7 ms on the medians, −77.36%, under rg's 69.1); P21.15 printed (Q-85 A: the union gains `foldMatchesTo_eq`), **done in session 475**; the JSON sink, the equality where writes join and P18.3b again (Q-81 B) are briefs below |
-| beside them | 8: a probe of a word-at-a-time scan for small needle sets; 9: system calls per file | briefs below; item 8 in its planning session (session 476, A-76); A-77: Teddy in C, probed in session 477 (PR-68); Q-87 answered A (A-78): the Teddy step, for its planning session |
+| beside them | 8: a probe of a word-at-a-time scan for small needle sets; 9: system calls per file | briefs below; item 8 in its planning session (session 476, A-76); A-77: Teddy in C, probed in session 477 (PR-68); Q-87 answered A (A-78): the Teddy step, for its planning session; **planned in session 478** (PR-69): P21.16 printed (Teddy in C behind `Teddy.find`, whose Lean body is the skip scan; 0.11 to 0.77 of the instructions on the eight cases) |
 
-**The tasks a session may take from this phase are P21.1 to P21.7, P21.9, P21.10, P21.11, P21.12, P21.13, P21.14 and
-P21.15**, in that order (P21.14 waits for P21.13 `[x]`; P21.13 `[~]` leaves P21.14 to a planning session and P21.15
-still free). A session that finds them done (P21.13 and P21.14 `[x]` or `[~]`, P21.15 `[x]`) stops and reports that the next step needs its planning session (step 4's rest is briefs: the JSON sink, the equality where writes join, P18.3b again; what P21.8 left is DECISIONS.md PR-64, not planned: A-70; what step 3's planning left is PR-65, accepted (A-73), planned in
+**The tasks a session may take from this phase are P21.1 to P21.7, P21.9, P21.10, P21.11, P21.12, P21.13, P21.14,
+P21.15 and P21.16**, in that order (P21.14 waits for P21.13 `[x]`; P21.13 `[~]` leaves P21.14 to a planning session and P21.15
+still free; P21.16 shares no file with them). A session that finds them done (P21.13 and P21.14 `[x]` or `[~]`, P21.15 `[x]`,
+P21.16 `[x]` or `[~]`) stops and reports that the next step needs its planning session (step 4's rest is briefs: the JSON sink, the equality where writes join, P18.3b again; what P21.8 left is DECISIONS.md PR-64, not planned: A-70; what step 3's planning left is PR-65, accepted (A-73), planned in
 session 470 as P21.12; A-73's (2) is PR-66, a step of its own). It
 does not plan a step and does not build from a brief. Step 2's first planning session (session 457, A-64) wrote no
 task; after the user's answer B to Q-79 (A-65: the batched round) its second (session 458, A-66) printed P21.4 and the
 two `Api` changes; its third (session 460, A-68) printed P21.5, P21.6, P21.7 and P21.9; P21.8's (session 465, A-69) printed
-P21.10; step 3's (session 468, A-72) printed P21.11, and its second (session 470, A-74) P21.12; step 4's (session 472, A-75) printed P21.13, P21.14 and P21.15; no session builds from a task without a marker.
+P21.10; step 3's (session 468, A-72) printed P21.11, and its second (session 470, A-74) P21.12; step 4's (session 472, A-75) printed P21.13, P21.14 and P21.15; item 8's (session 478, A-78) printed P21.16; no session
+builds from a task without a marker.
 
 **What was checked in session 453, on a scratch worktree of `9c07e56`** (evidence, not a dependency:
 `/home/semar/.cache/leangrep-baselines/phase21-plan/`):
@@ -28513,7 +28515,9 @@ awk '$0 == "```bash P21-startup" {f=1; next} f && $0 == "```" {f=0} f' PLAN.md >
 chmod +x .lake/p21/gate.sh .lake/p21/startup.sh
 ```
 
-The first is Phase 19's gate script, unchanged (its block is under "Phase 19", "The gate script"): `.lake/p21/gate.sh
+The first is Phase 19's gate script (its block is under "Phase 19", "The gate script"; since session 478 it names
+`SRC/scripts/bench.sh` and `SRC/scripts/mean-table.py`, the paths after the layout move, so a copy extracted before
+must be extracted again, as P21.16's step 1 does): `.lake/p21/gate.sh
 OUTDIR` runs one schedule of `OUTDIR/A` and `OUTDIR/B` and writes `OUTDIR/pooled.hist.txt`, `OUTDIR/pooled.ctl.txt`
 and `OUTDIR/DONE`, or `OUTDIR/overcap.log`. The second:
 
@@ -40216,6 +40220,1297 @@ index ad7f401..814dcb3 100644
  #guard_msgs in
 ```
 
+### P21.16 `[ ]` Teddy in C behind `Teddy.find`, whose Lean body is the skip scan (PR-62 item 8, A-77, A-78)
+
+**Depends on:** nothing of this phase (P21.15 `[x]`; no file of steps 1 to 4 is touched). **Files:** `CLAUDE.md`,
+`PORT_MAP.md`, `veriapps-build.toml`, `SRC/scripts/lint.sh`, `SRC/LEAN/lakefile.lean`, `SRC/LEAN/c/leangrep_teddy.c` (new),
+`SRC/LEAN/CODE/Leangrep/AhoCorasick/Packed/Teddy/Builder.lean` (new), `SRC/LEAN/CODE/Leangrep/AhoCorasick/Packed/Teddy.lean`
+(new), `SRC/LEAN/CODE/Leangrep/AhoCorasick/Packed/RabinKarp.lean`, `SRC/LEAN/CODE/Leangrep/RegexAutomata/Util/Prefilter.lean`,
+`SRC/LEAN/Tests/Teddy.lean` (new), `SRC/LEAN/Tests/Main.lean`, `SRC/LEAN/testdata/teddy/needles.txt` (new). **No file under
+`SRC/LEAN/PROOF/` or `SRC/LEAN/SPEC/` changes.**
+
+**This task runs in the new layout** (the VeriApps move): `lake` runs in `SRC/LEAN`, the scripts are `SRC/scripts/…`,
+the binary is `SRC/LEAN/.lake/build/bin/leangrep`. Every command below is written from the repository root, one line
+at a time, with its directory on the line.
+
+**Why.** The eight skip-scan cases of PR-62 item 8 are 2.6 to 4.7 times rg on the packed Rabin-Karp's skip scan
+(`findAtSkip`), where rg runs Teddy. A-77 allows Teddy in C, behind `@[extern]` with a Lean body, on A-26's terms (the
+Lean body is the definition and what the proofs see; the C is checked against it by differential tests; no theorem of
+`LeangrepProofs` breaks). The probe (PR-68) measured rg's choice of searcher at 0.28 to 0.84 of today's time on the six
+eligible cases; A-78 asked for the step. PR-69 records where this design departs from PR-68's sketch, and why.
+
+**What the patch does.**
+- `Leangrep/AhoCorasick/Packed/Teddy/Builder.lean` (new, pure core, imports nothing): Rust's `Teddy::new` bucket
+  assignment (the low nybbles of the first `maskLen = min 4 minLen` bytes as the key; a new key gets `nb - 1 - id % nb`)
+  for 8 and 16 buckets, `SlimMaskBuilder::add` and `FatMaskBuilder::add`, written into one 704-byte `ByteArray`, the
+  *blob*, whose layout the module header fixes byte by byte (`Teddy.build`; empty for no needle, an empty one, or more
+  than 64). The structure `Teddy` is `{patterns, blob, h : blob = Teddy.build patterns}`: the blob the C reads is always
+  the builder's for the needles it reads. `Teddy.build` depends on `[propext, Quot.sound]` only (PR-69 point 4).
+- `Leangrep/AhoCorasick/Packed/RabinKarp.lean`: imports the builder; `Skip` gains a field `teddy : Teddy`; `Skip.new rk`
+  sets it to `.new rk.patterns`; a line in the module header. Nothing else (the hunks stay clear of `findSkipFrom`, so
+  the patch applies with or without the collaborator's `hj` to `_hj` rename).
+- `Leangrep/AhoCorasick/Packed/Teddy.lean` (new, pure core): `@[extern "leangrep_teddy_find"] def Teddy.find (_t : @&
+  Teddy) (rk : @& RabinKarp) (s : @& RabinKarp.Skip) (hay : @& ByteArray) (pos stop : @& Nat) : Option Match :=
+  rk.findAtSkip s hay pos stop`, and `Teddy.findWith (_w : UInt8) …` with the same body (`leangrep_teddy_find_with`: the
+  searcher forced, for suite `teddy`). **The body is `findAtSkip`**, so `Choice.find` is, by definition, what it was: no
+  proof changes. The C answers `findAt`, equal to `findAtSkip` for every table `Skip.new` builds (`findAtSkip_eq`), the
+  only tables `Choice.new` holds (`Choice.new_eq_rabinKarp`).
+- `Leangrep/RegexAutomata/Util/Prefilter.lean`: imports `Packed.Teddy`; `Choice.find`'s `.rabinKarp rk (some s)` branch
+  calls `AhoCorasick.Packed.Teddy.find s.teddy rk s haystack span.start stop` where it called `rk.findAtSkip s haystack
+  span.start stop`; the module header and the `ponytail` comment say so. `isFast` is unchanged (false: D-013).
+- `c/leangrep_teddy.c` (new): the probe's `teddy.c` (session 477) without its builder, reading the blob by offset and the
+  needles from the Lean array: slim 128-bit (SSSE3), slim 256-bit (AVX2) and fat (AVX2, 16 buckets), each behind
+  `__attribute__((target(…)))`, and `builder.rs`'s choice, made once by `__builtin_cpu_supports`: fat above 32 needles,
+  else slim 256-bit with AVX2 (slim 128-bit below its 32-byte minimum span), else slim 128-bit with SSSE3. A scalar scan
+  over the slim masks below Teddy's minimum span, for `maskLen` 1 with more than 16 needles (where Rust declines Teddy),
+  without SSSE3, and on every other architecture: the vector code is under `#if defined(__x86_64__)`, so the macOS arm64
+  release compiles only the scalar scan. No libc call (verification compares inline).
+- `lakefile.lean`: a target `leangrep_teddy.o` and an `extern_lib leangrep_teddy`, as `leangrep_memchr`'s (system `cc`,
+  `-fPIC -O2 -g0`, no `-m` flag), and the header names the third C file. `veriapps-build.toml`: its comment names three
+  C files.
+- `SRC/scripts/lint.sh`: the `@[extern]` fence also allows `CODE/Leangrep/AhoCorasick/Packed/Teddy.lean`.
+- `CLAUDE.md`: the C paragraph of "Facts to know", the `c/` line of "Layout", the aho-corasick row of the crate table,
+  and "Forbidden in the pure core" name the third C file and its module.
+- `PORT_MAP.md`: a row for `aho-corasick-1.1.4/src/packed/teddy/` (done, P21.16), and the crate row no longer lists
+  Teddy as skipped.
+- `Tests/Teddy.lean` (new) and `Tests/Main.lean`: suite `teddy`, which compares the compiled `Teddy.find` and
+  `Teddy.findWith` (each of the four searchers) with `findAtSkip` run directly: session 477's harness generator, ported
+  (alphabets with case pairs, 1 to 64 needles, needles that are prefixes or extensions of earlier ones up to 63 IDs
+  apart, haystacks of 0 to 299 bytes with needles planted, six random ranges, every span length 0 to 40, and ranges past
+  the haystack), 3,000 rounds; and the corpus: the five needle sets of PR-67 and PR-68 (`testdata/teddy/needles.txt`)
+  planted every 1,009 bytes into the files of `testdata/regex/`, every match of a find-iteration. Seven checks.
+- The existing suites reach the C too: `automata-prefilter`'s contract checks (`find_exact` on `.rabinKarp` choices) and
+  every search the matcher tests run through `Choice.find`.
+
+**Not in this task.** `isFast` (true in Rust for Teddy with every needle of three bytes or more; changing it changes which
+literals grep-regex extracts: D-013, a question of its own). aarch64's NEON Teddy. PR-67's `memchr` half for one-byte
+sets. What PR-68 found keeps the rest from rg: the per-file cost of the tree cases (PR-62 item 9), the per-match cost of
+`one_needles_dense`, start-up under `-i` (briefs under "Beside the steps").
+
+**Measured in session 478** (the patch on `9059bf0`, in a scratch worktree; A is `main`'s binary, `17e566b21f90b817`,
+B the patch's, `e1b1128446e3c130`):
+- Instructions (`teddy-instr.sh`, millions of `instructions:u`, the mean of five runs; no output differs from rg's):
+
+  | case | rg | A | B | B/A |
+  |---|---:|---:|---:|---:|
+  | one_literal_casei | 25.4 | 183.7 | 74.4 | 0.405 |
+  | tree_literal_casei | 51.5 | 323.0 | 213.3 | 0.660 |
+  | one_alternate | 26.8 | 196.4 | 75.1 | 0.382 |
+  | tree_alternates | 48.9 | 298.5 | 176.8 | 0.592 |
+  | one_alternate_casei | 65.1 | 511.7 | 159.1 | 0.311 |
+  | tree_alternates_casei | 87.5 | 617.0 | 261.8 | 0.424 |
+  | one_needles_dense | 59.0 | 590.0 | 452.9 | 0.768 |
+  | one_needles_long | 97.6 | 969.5 | 108.7 | 0.112 |
+  | ctl_tree_literal | 37.6 | 161.6 | 161.6 | 1.000 |
+  | ctl_one_miss | 11.8 | 22.6 | 22.6 | 1.000 |
+
+- Time (`SRC/scripts/bench.sh -n 9`, schedule A, B, B, A, each batch started at a 1-minute load under 2 (1.78, 1.80, 1.73, 1.91; the 5-minute load about 7.4, so survey quality, not the gate); the medians of the 18 runs of each binary, milliseconds; every output `ok`, that is rg's):
+
+  | case | rg | A | B | B/A | B/rg |
+  |---|---:|---:|---:|---:|---:|
+  | tree_literal_casei | 17.1 | 51.9 | 43.7 | 0.842 | 2.55 |
+  | tree_alternates | 17.0 | 49.3 | 39.6 | 0.803 | 2.34 |
+  | tree_alternates_casei | 20.1 | 71.6 | 47.9 | 0.668 | 2.38 |
+  | one_literal_casei | 7.8 | 22.9 | 14.5 | 0.634 | 1.87 |
+  | one_alternate | 7.9 | 23.0 | 13.4 | 0.582 | 1.70 |
+  | one_alternate_casei | 11.4 | 45.2 | 20.7 | 0.457 | 1.82 |
+  | one_needles_dense | 11.8 | 59.6 | 47.9 | 0.803 | 4.06 |
+  | one_needles_long | 14.7 | 66.9 | 18.3 | 0.274 | 1.24 |
+  | tree_literal (control) | 16.0 | 38.9 | 39.9 | 1.025 | 2.50 |
+  | one_miss (control) | 6.4 | 10.5 | 10.5 | 1.002 | 1.65 |
+
+  The six eligible cases of PR-68 (A at least 30 ms) gain 15.8% to 72.6%, as PR-68's D column said (15.6% to 72.0%); the controls move by noise only (their instructions are equal). Only `one_needles_long` comes near rg (1.24 times).
+
+**Teeth** (session 478, each a break of `c/leangrep_teddy.c` on purpose, suite `teddy` run): bucket IDs verified in
+reverse order: 266,716 mismatches; slim 256-bit without its last chunk: 438; fat reading 8 positions a lane: 42,344 and
+four corpus sets. The file as printed: 0.
+
+The instruction script (extracted in step 1):
+
+```bash P21-teddy-instr
+#!/usr/bin/env bash
+# .lake/p21/teddy-instr.sh A B : the user-space instructions (perf stat, five runs, the mean; millions) of rg 15.2.0,
+# A and B on the eight skip-scan cases of DECISIONS.md PR-68 and its two controls, as scripts/bench.sh runs them
+# (the corpus in SRC/LEAN/.lake/bench, made by scripts/bench.sh). Each output is compared with rg's, sorted; a
+# differing one is marked (DIFF). One line a case: CASE RG A B B/A. perf's own output goes to a file.
+set -u
+root=$(git rev-parse --show-toplevel) || exit 1
+bench=$root/SRC/LEAN/.lake/bench
+[ -f "$bench/one.txt" ] && [ -d "$bench/tree" ] || { echo "no bench corpus: run SRC/scripts/bench.sh -n 1 one_miss once" >&2; exit 2; }
+A=$(realpath "$1") B=$(realpath "$2")
+p=$(mktemp); trap 'rm -f "$p"' EXIT
+alt='Utf8Sequences|LookMatcher|ByteClasses|SparseSet'
+e60=$(printf 'e%.0s' {1..60}); s60=$(printf ' %.0s' {1..60})
+run() { # NAME one|tree ARGS...
+  local name=$1 where=$2; shift 2
+  local dir=$bench/tree paths=() line ref="" a="" out m
+  [ "$where" = one ] && dir=$bench paths=(one.txt)
+  line=$name
+  for bin in /usr/bin/rg "$A" "$B"; do
+    out=$(cd "$dir" && env -i HOME="$bench/home" PATH=/usr/bin:/bin "$bin" -j1 --no-mmap "$@" "${paths[@]}" </dev/null \
+      | sort | sha256sum | cut -c1-12)
+    [ -z "$ref" ] && ref=$out
+    (cd "$dir" && perf stat -x, -r 5 -e instructions:u -o "$p" env -i HOME="$bench/home" PATH=/usr/bin:/bin \
+      "$bin" -j1 --no-mmap "$@" "${paths[@]}" </dev/null >/dev/null 2>&1)
+    m=$(awk -F, '/instructions/ {printf "%.1f", $1 / 1e6}' "$p")
+    line="$line $m"
+    [ "$bin" = "$A" ] && a=$m
+    [ "$out" = "$ref" ] || line="$line(DIFF)"
+  done
+  echo "$line $(awk -v a="$a" -v b="$m" 'BEGIN {printf "%.3f", b / a}')"
+}
+echo "case rg A B B/A  [M instructions:u; A $(sha256sum "$A" | cut -c1-16), B $(sha256sum "$B" | cut -c1-16)]"
+run one_literal_casei one -i Utf8Sequences
+run tree_literal_casei tree -n -i Utf8Sequences
+run one_alternate one -n "$alt"
+run tree_alternates tree -n "$alt"
+run one_alternate_casei one -n -i "$alt"
+run tree_alternates_casei tree -n -i "$alt"
+run one_needles_dense one -c -i -e fn -e fo -e fi
+run one_needles_long one -c -e "$e60" -e "$s60"
+run ctl_tree_literal tree -n Utf8Sequences
+run ctl_one_miss one -c zzzzqqqq
+```
+
+**Steps.** From the repository root, in this order, one line at a time.
+
+1. The gate script after the layout move, the instruction script, the patch and the two binaries (A before, B after):
+
+   ```
+   mkdir -p .lake/p21 && awk '$0 == "```bash P19-gate" {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p21/gate.sh && chmod +x .lake/p21/gate.sh
+   awk '$0 == "```bash P21-teddy-instr" {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p21/teddy-instr.sh && chmod +x .lake/p21/teddy-instr.sh
+   /usr/bin/grep -c 'SRC/scripts/' .lake/p21/gate.sh
+   rm -rf .lake/p21/P21.16 && mkdir -p .lake/p21/P21.16 && (cd SRC/LEAN && lake build) && cp SRC/LEAN/.lake/build/bin/leangrep .lake/p21/P21.16/A
+   awk -v id="P21.16" '$0 == "```diff " id {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p21/P21.16.patch
+   git apply --check .lake/p21/P21.16.patch
+   git apply .lake/p21/P21.16.patch
+   (cd SRC/LEAN && lake build) && cp SRC/LEAN/.lake/build/bin/leangrep .lake/p21/P21.16/B
+   sha256sum .lake/p21/P21.16/A .lake/p21/P21.16/B
+   ```
+
+   The third line prints 3 (the gate script's two `bench.sh` lines and its `mean-table.py` line name `SRC/scripts/`). A's hash
+   should be `17e566b21f90b817` and B's `e1b1128446e3c130`; if either is another, PROGRESS.md says why (the collaborator's
+   uncommitted rename in `RabinKarp.lean` changes neither).
+2. The instructions, and every output against rg's:
+
+   ```
+   .lake/p21/teddy-instr.sh .lake/p21/P21.16/A .lake/p21/P21.16/B > .lake/p21/P21.16/instr.txt; cat .lake/p21/P21.16/instr.txt
+   /usr/bin/grep -c DIFF .lake/p21/P21.16/instr.txt
+   ```
+
+   **If a `B/A` ratio is outside the "done when" bounds or the count of `DIFF` is not 0, stop before timing**: undo the
+   patch (step 6) and record the readings.
+3. The four commands of CLAUDE.md "Build and test", with the counts below:
+
+   ```
+   (cd SRC/LEAN && lake build 2>&1 | tail -1)
+   (cd SRC/LEAN && lake test 2>&1 | tail -3)
+   SRC/scripts/difftest.sh 2>&1 | tail -2
+   SRC/scripts/lint.sh
+   ```
+
+4. The gate: `.lake/p21/gate.sh .lake/p21/P21.16` in the background; wait for `.lake/p21/P21.16/DONE` or
+   `.lake/p21/P21.16/overcap.log` (wait on the file, not on the process) and run nothing else on the machine meanwhile.
+   Over the cap, the task stays `[ ]` and the patch is undone (`git apply -R .lake/p21/P21.16.patch`, then `(cd SRC/LEAN
+   && lake build)`); PROGRESS.md says "not timed: load". Otherwise every `*.exit` is `0`, every `*.err` empty, both
+   pooled files say `Checks passed`, and
+   - **no eligible regression:** both files say `ELIGIBLE REGRESSIONS: none.`;
+   - **a gain on the targets:** `ELIGIBLE TARGET GAINS` of `.lake/p21/P21.16/pooled.hist.txt` names `one_needles_long`
+     and `one_alternate_casei`. The other eligible cases of PR-68 (`tree_literal_casei`, `tree_alternates`,
+     `tree_alternates_casei`, `one_needles_dense`) are recorded, not required.
+5. **Kept** (both readings hold): this task `[x]`. PROGRESS.md: the two hashes, step 2's table, both pooled tables
+   (`mean-table.py`'s whole output), the geometric means against rg, the batch start loads, and one bullet under
+   "Performance notes". In PLAN.md: this task `[x]`, the "beside them" row of "The steps" table says P21.16 is done and
+   kept, with `one_needles_long`'s and `one_alternate_casei`'s changes. One commit (rule 7): the thirteen files of the
+   patch, PLAN.md and PROGRESS.md, added by name.
+6. **Not kept** (a ratio of step 2 out of bounds or a `DIFF`, a count of step 3 that moved otherwise, a confirmed
+   eligible regression, or no gain on a target): `git apply -R .lake/p21/P21.16.patch`, then `(cd SRC/LEAN && lake
+   build)` and the four commands with the counts of the tree before. Mark this task `[~]`; write the readings in
+   PROGRESS.md and a proposal in DECISIONS.md part 3. One commit: PLAN.md, PROGRESS.md and DECISIONS.md, added by name.
+
+**Counts (rule 3).** Before the patch (session 477's record, `9059bf0`): `lake build` 405 jobs; `lake test` 80 summary lines, 733,114 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. After it (session 478, the scratch worktree): `lake build` **412** jobs (`Build completed successfully (412 jobs).`); `lake test` **81** summary lines, **733,121** passed (the seven of suite `teddy`), 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. Any other count is a failure of step 3.
+
+**Gate: time**, step 4: no eligible regression, and `one_needles_long` and `one_alternate_casei` eligible gains (Phase 18
+rules 3 and 4; the gains are required).
+
+**Done when:** the patch is applied as printed; `git diff --stat -- SRC/LEAN/PROOF SRC/LEAN/SPEC` prints nothing;
+`lake build` passes (every axiom guard unchanged); `(cd SRC/LEAN && lake test -- teddy)` prints `teddy: 7 passed, 0
+failed, 0 skipped` and a line `teddy random: 3000 needle sets, 3877175 comparisons, 0 mismatches`; step 2 prints no
+`DIFF` and `B/A` under 0.13 for `one_needles_long`, 0.34 for `one_alternate_casei`, 0.43 for `one_literal_casei`, 0.41 for `one_alternate`, 0.45 for `tree_alternates_casei`, 0.62 for `tree_alternates`, 0.69 for `tree_literal_casei` and 0.80 for `one_needles_dense`, and between 0.99 and 1.01 for `ctl_tree_literal` and `ctl_one_miss`; the four commands pass with the counts above; the gate's two readings hold and PROGRESS.md
+has what step 5 lists, or the task is `[~]` with what step 6 lists.
+
+```diff P21.16
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 8e1bbef..476b3ee 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -57,7 +57,9 @@ Also:
+   (listing, opening and `stat` by bytes: A-18, D-030), is built with the system `cc` and libc
+   headers (the toolchain's own clang has none, D-028). The only other C in the port is
+   `c/leangrep_memchr.c`, libc's `memchr` and `memrchr` behind `Memchr.memchr` and
+-  `Memchr.memrchr` (P13.12, A-26), built the same way. The pure core has no C of its own.
++  `Memchr.memrchr` (P13.12, A-26), and `c/leangrep_teddy.c`, Teddy (SSSE3 and AVX2 on x86-64, a
++  scalar scan elsewhere) behind `Teddy.find` (P21.16, A-77), built the same way. The pure core has
++  no other C.
+ - **Reference:** `SRC/reference` is gitignored. If it is missing, run
+   `SRC/scripts/fetch-reference.sh`. Versions are in DECISIONS.md D-001 and D-002.
+ - **Oracle:** differential tests compare with real `rg` 15.2.0 and refuse any other version.
+@@ -111,8 +113,9 @@ SRC/LEAN/SPEC/           the named guarantees: SPEC/LeangrepSpec/SPECS_FOR_HUMAN
+ SRC/LEAN/PROOF/          the proof library: PROOF/LeangrepProofs.lean (root, PLAN.md Phase 13; only
+                          PROOF imports it), PROOF/LeangrepProofs/... (one module per port module),
+                          PROOF/LeangrepProofs/Specs/ (one proof per spec, same name)
+-SRC/LEAN/c/              C code: leangrep_os.c, the shim behind Leangrep/Os/IO.lean (A-18), and
+-                         leangrep_memchr.c, libc's memchr and memrchr for Leangrep/Memchr.lean (A-26)
++SRC/LEAN/c/              C code: leangrep_os.c, the shim behind Leangrep/Os/IO.lean (A-18),
++                         leangrep_memchr.c, libc's memchr and memrchr for Leangrep/Memchr.lean (A-26),
++                         and leangrep_teddy.c, Teddy for Leangrep/AhoCorasick/Packed/Teddy.lean (A-77)
+ SRC/LEAN/Tests/          Lean test code; Tests/Main.lean lists the suites
+ SRC/LEAN/testdata/       regex/ (generated, committed), golden/, fixtures/, diff/ (differential test
+                          case files), dfa/ (serialised DFAs from bstr, binary), rgtest-data/,
+@@ -131,7 +134,7 @@ veriapps-build.toml      how VeriLib builds the release (offline, pinned sources
+ |---|---|---|
+ | memchr | `Leangrep.Memchr` (the one module for hot primitives) | yes |
+ | bstr | `Leangrep.Bstr.*` | yes |
+-| aho-corasick (the packed Rabin-Karp, PR-9; the noncontiguous NFA and the DFA, P18.6) | `Leangrep.AhoCorasick.Packed.RabinKarp`, `Leangrep.AhoCorasick.*` | yes |
++| aho-corasick (the packed Rabin-Karp, PR-9; the noncontiguous NFA and the DFA, P18.6; Teddy, P21.16) | `Leangrep.AhoCorasick.Packed.RabinKarp`, `Leangrep.AhoCorasick.Packed.Teddy`, `Leangrep.AhoCorasick.*` | yes |
+ | regex-syntax | `Leangrep.RegexSyntax.*` | yes |
+ | regex-automata | `Leangrep.RegexAutomata.*` | yes |
+ | grep-matcher | `Leangrep.Matcher`, `Leangrep.Matcher.*` | yes |
+@@ -183,8 +186,9 @@ downloads from `veriapps-build.toml` and issues the certificate whose "What's ve
+   `Leangrep/Walkdir*`, in a file named `IO.lean`, or under an `IO/` directory. Pure-core code
+   that needs to read or write is generic over a monad, or works on byte buffers.
+ - **Forbidden in the pure core:** `opaque`, `@[extern]` (allowed only in
+-  `Leangrep/Memchr.lean`, with a Lean body, whose C is `c/leangrep_memchr.c`: A-26, and in
+-  `Leangrep/Os/IO.lean`, whose C is `c/leangrep_os.c`: A-18), `@[implemented_by]`, `unsafe`.
++  `Leangrep/Memchr.lean`, with a Lean body, whose C is `c/leangrep_memchr.c`: A-26, in
++  `Leangrep/AhoCorasick/Packed/Teddy.lean`, with a Lean body, whose C is `c/leangrep_teddy.c`: A-77,
++  and in `Leangrep/Os/IO.lean`, whose C is `c/leangrep_os.c`: A-18), `@[implemented_by]`, `unsafe`.
+ - **Allowed:** `partial def` only for a definition `scripts/partial-allowed.txt` lists (PLAN.md
+   Phase 19, A-41; `scripts/lint.sh` checks it). Every other definition is total (structural,
+   `termination_by`, or `partial_fixpoint`), and a definition made total stays total. Theorems about the port are written only in `LeangrepProofs`, by Phase 13 tasks,
+diff --git a/PORT_MAP.md b/PORT_MAP.md
+index 8235935..bbd6dcd 100644
+--- a/PORT_MAP.md
++++ b/PORT_MAP.md
+@@ -374,8 +374,9 @@ Rust paths are relative to `reference/`.
+ | Rust | Code lines | Lean | Task | Status | Notes |
+ |---|---|---|---|---|---|
+ | `regex-1.13.0/src/` | 3,357 | - | - | skipped | Public `Regex` API; ripgrep calls regex-automata directly. `testdata/` is used (TESTING.md). |
+-| `aho-corasick-1.1.4/src/` | 11,449 | - | P18.6, P18.6a, P18.6h | partly done (used for more than 64 needles by `Choice.new`: P18.6h; `from_alternation_literals` not yet: P18.6i) | Only used by fast paths (D-013). Except `packed/rabinkarp.rs` (next row). A-29 (session 220): the automata rg's regex engine uses are ported as the last step of PLAN.md Phase 18. Ported by P18.6a (session 244), in the rows below: `util/special.rs`, `nfa/noncontiguous.rs` (with `util/remapper.rs`), `dfa.rs`, `automaton.rs`, `ahocorasick.rs`, each cut to leftmost-first and what regex-automata asks of the crate. The rest of the crate stays skipped: the contiguous NFA, Teddy, the crate's prefilters, the stream and overlapping searches. |
++| `aho-corasick-1.1.4/src/` | 11,449 | - | P18.6, P18.6a, P18.6h | partly done (used for more than 64 needles by `Choice.new`: P18.6h; `from_alternation_literals` not yet: P18.6i) | Only used by fast paths (D-013). Except `packed/rabinkarp.rs` (next row). A-29 (session 220): the automata rg's regex engine uses are ported as the last step of PLAN.md Phase 18. Ported by P18.6a (session 244), in the rows below: `util/special.rs`, `nfa/noncontiguous.rs` (with `util/remapper.rs`), `dfa.rs`, `automaton.rs`, `ahocorasick.rs`, each cut to leftmost-first and what regex-automata asks of the crate. The rest of the crate stays skipped: the contiguous NFA, the crate's prefilters, the stream and overlapping searches; Teddy is the row after next (P21.16). |
+ | `aho-corasick-1.1.4/src/packed/rabinkarp.rs` | 168 | `Leangrep/AhoCorasick/Packed/RabinKarp.lean` | P12.11, P18.4a, P18.4c | done | With the `Patterns` it reads (needles by ID, minimum length). `RabinKarp.new`, `findAt`, `matchAt`, `verify`, `checkBucket`; `newSuffix`, `prefixIds`, `suffixIds` (all matches anchored at either end: globset's prefix and suffix strategies, P12.10b). A `Choice` of `Util/Prefilter.lean` (PR-9, session 145). Not ported: `memory_usage`, the packed searcher's 128-pattern limit. `findFrom` is total (`termination_by stop - pos`, P13.4, session 163); `findAt` and `matchAt` are proved to return the leftmost-first occurrence, and `prefixIds` and `suffixIds` every needle at one end (`LeangrepProofs`; `idsWhere` is public for the proofs, P13.5, session 164). The skip scan (`Skip`, `Skip.new`, `scanSet`, `checkGroup`, `candidate`, `findSkipFrom`, `findAtSkip`) is not Rust's (Rust uses Teddy, SIMD; A-24) and is tested against `findAt` (P13.6, session 165), proved equal to it by `findAtSkip_eq` (`SkipWF`, `Skip.new_wf`, `set_of_occurs`, `LeangrepProofs`, P13.7, session 166) and used by `Choice.find` since P13.8 (session 167; the rolling scan stays for more than 64 needles). `verify` compares in a loop over machine words (`verifyGo`), proved equal to its first form (`verify_eq`: P18.4a; merged by P18.4c, session 238). |
++| `aho-corasick-1.1.4/src/packed/teddy/` (`builder.rs`, `generic.rs`) | 2,174 | `Leangrep/AhoCorasick/Packed/Teddy/Builder.lean`, `Leangrep/AhoCorasick/Packed/Teddy.lean`, `c/leangrep_teddy.c` | P21.16 | done | A-77, A-78. Lean builds the blob (`Teddy::new`'s buckets, `SlimMaskBuilder`, `FatMaskBuilder`, for slim and fat at once; `Teddy` ties it to its needles by a proof); `Skip` holds it (`Skip.new`). C searches (`Slim<V, BYTES>` 128-bit and 256-bit, `Fat<V, BYTES>`, `verify64`, `verify_bucket`; `builder.rs`'s choice by the CPU, once; a scalar scan below Teddy's minimum span and off x86-64) behind `@[extern]` `Teddy.find`, whose Lean body is `findAtSkip`: `Choice.find` is unchanged by definition, and suite `teddy` compares the C with the body. Not ported: aarch64's NEON Teddy, `memory_usage`, the builder's `only_fat`/`only_256bit` options (suite `teddy` forces each searcher through `Teddy.findWith`). |
+ | `aho-corasick-1.1.4/src/util/special.rs` | - | `Leangrep/AhoCorasick/Util/Special.lean` | P18.6a | done | Special state IDs. A state ID is a `Nat` (Rust: `StateID`, a `u32` below `i32::MAX`), so no build fails with `state_id_overflow`. |
+ | `aho-corasick-1.1.4/src/nfa/noncontiguous.rs` and `util/remapper.rs` | - | `Leangrep/AhoCorasick/Nfa/Noncontiguous.lean` | P18.6a | done | Leftmost-first only (`MatchKind::LeftmostFirst`, the kind regex-automata asks for): `Standard` and `LeftmostLongest`, the overlapping and stream searches, `ascii_case_insensitive` and the crate's own prefilters are not ported. A state holds its transitions and its matches as arrays (`State.sparse`, sorted by byte, and `State.matches`), where Rust threads two linked lists through `NFA::sparse` and `NFA::matches`. |
+ | `aho-corasick-1.1.4/src/dfa.rs` | - | `Leangrep/AhoCorasick/Dfa.lean` | P18.6a | done | Leftmost-first only, no prefilter, IDs are `Nat` (as `Nfa/Noncontiguous.lean`). `start_kind` is `StartKind::Unanchored` only: `finish_build_one_start` with `Anchored::No`. |
+diff --git a/SRC/LEAN/CODE/Leangrep/AhoCorasick/Packed/RabinKarp.lean b/SRC/LEAN/CODE/Leangrep/AhoCorasick/Packed/RabinKarp.lean
+index 797f586..0d62ed6 100644
+--- a/SRC/LEAN/CODE/Leangrep/AhoCorasick/Packed/RabinKarp.lean
++++ b/SRC/LEAN/CODE/Leangrep/AhoCorasick/Packed/RabinKarp.lean
+@@ -1,4 +1,5 @@
+ import CODE.Leangrep.RegexSyntax.Rank
++import CODE.Leangrep.AhoCorasick.Packed.Teddy.Builder
+ 
+ /-!
+ Port of `aho-corasick-1.1.4/src/packed/rabinkarp.rs` with the parts of `packed/pattern.rs` it
+@@ -23,7 +24,9 @@ Deliberate differences from Rust:
+   many needles with Teddy, which is SIMD and out of scope here; the skip scan tests one byte offset
+   of each window against a 256-entry table in a tight loop and verifies only the positions that
+   pass. A-24 accepts the deviation. Nothing calls them until P13.8; P13.7 proves `findAtSkip` equals
+-  `findAt`.
++  `findAt`. Since P21.16 (A-78) a `Skip` also holds the Teddy searcher of its needles
++  (`Teddy/Builder.lean`), and the prefilter searches with `Teddy.find` (`Packed/Teddy.lean`, C), whose
++  Lean body is `findAtSkip`.
+ - Not ported: `memory_usage`, and the packed searcher's 128-pattern limit (it belongs to
+   Teddy's builder, not to this module).
+ - `verify` compares through `verifyGo` (P18.4a): a loop over machine-word indices whose reads are
+@@ -168,6 +171,8 @@ structure Skip where
+   groups : Array (Array Nat)
+   /-- Verify a candidate by its window hash (short windows) and not needle by needle. -/
+   byHash : Bool
++  /-- The Teddy searcher of the same needles (P21.16): what the C of `Teddy.find` reads. -/
++  teddy : Teddy
+ 
+ def offsetSet (patterns : Array ByteArray) (k : Nat) : ByteArray :=
+   patterns.foldl (fun set p => set.set! p[k]!.toNat 1) (ByteArray.mk (.replicate 256 0))
+@@ -190,7 +195,8 @@ def Skip.new (rk : RabinKarp) : Option Skip :=
+     (fun best k => if offsetCost rk.patterns k < offsetCost rk.patterns best then k else best) 0
+   let set := offsetSet rk.patterns k
+   if hs : set.size = 256 then
+-    some { k, set, hs, groups := offsetGroups rk.patterns k, byHash := rk.hashLen ≤ 8 }
++    some { k, set, hs, groups := offsetGroups rk.patterns k, byHash := rk.hashLen ≤ 8,
++           teddy := .new rk.patterns }
+   else none
+ 
+ /-- The first `j` in `[i, lim)` whose byte is in `set`, or `lim`. -/
+diff --git a/SRC/LEAN/CODE/Leangrep/AhoCorasick/Packed/Teddy.lean b/SRC/LEAN/CODE/Leangrep/AhoCorasick/Packed/Teddy.lean
+new file mode 100644
+index 0000000..0c01e6f
+--- /dev/null
++++ b/SRC/LEAN/CODE/Leangrep/AhoCorasick/Packed/Teddy.lean
+@@ -0,0 +1,40 @@
++import CODE.Leangrep.AhoCorasick.Packed.RabinKarp
++
++/-!
++Port of the searching half of `aho-corasick-1.1.4/src/packed/teddy/` (`generic.rs`: `Slim<V, BYTES>`,
++`Fat<V, BYTES>`, `Teddy::verify64`, `verify_bucket`; `builder.rs`: the choice of searcher), as C behind
++`@[extern]` (`c/leangrep_teddy.c`). PLAN.md P21.16, DECISIONS.md A-77 and A-78. The blob the C reads is
++built in Lean (`Teddy/Builder.lean`).
++
++`Teddy.find` is the searcher; `Teddy.findWith` forces one of the four, for suite `teddy`. As for
++`Memchr.memchr` (P13.12, A-26), the Lean body of each is the definition, the one the kernel and every
++proof see; compiled callers run the C, and suite `teddy` compares the two. The body is `findAtSkip`, so `Choice.find` is, by definition, what it was before
++P21.16, and no proof of `LeangrepProofs` changes. The C answers `findAt` (the leftmost-first needle):
++the two are equal for every table `Skip.new` builds (`findAtSkip_eq`, P13.7), and the prefilter holds
++no other (`Choice.new_eq_rabinKarp`).
++
++Deliberate differences from Rust:
++- The C answers `findAt`'s question for any range, where Rust's Teddy needs a span of at least its
++  minimum length (`16 + maskLen - 1` bytes, 32 for slim 256-bit) and falls back to Rabin-Karp
++  (`api.rs`): below the minimum, and where Teddy is not used (no SSSE3, not x86-64, or `maskLen` 1
++  with more than 16 needles, as `builder.rs` decides), the C runs a scalar scan with the slim masks.
++- The C reads the needles from `t.patterns` and the masks and buckets from `t.blob`; the other two
++  arguments only give the body.
++-/
++namespace Leangrep.AhoCorasick.Packed
++
++/-- The leftmost-first needle of `hay[pos : stop]` (`stop` clamped to the haystack): `rk.findAtSkip s`,
++run as C over `t`, the Teddy searcher of `s` (`s.teddy`). -/
++@[extern "leangrep_teddy_find"]
++def Teddy.find (_t : @& Teddy) (rk : @& RabinKarp) (s : @& RabinKarp.Skip) (hay : @& ByteArray)
++    (pos stop : @& Nat) : Option Match :=
++  rk.findAtSkip s hay pos stop
++
++/-- `find` with the searcher forced (`w`: 0 the scalar scan, 1 slim 128-bit, 2 slim 256-bit, 3 fat; any
++other `w` the choice of `find`), for suite `teddy`. A searcher the CPU lacks runs the best it has. -/
++@[extern "leangrep_teddy_find_with"]
++def Teddy.findWith (_w : UInt8) (_t : @& Teddy) (rk : @& RabinKarp) (s : @& RabinKarp.Skip)
++    (hay : @& ByteArray) (pos stop : @& Nat) : Option Match :=
++  rk.findAtSkip s hay pos stop
++
++end Leangrep.AhoCorasick.Packed
+diff --git a/SRC/LEAN/CODE/Leangrep/AhoCorasick/Packed/Teddy/Builder.lean b/SRC/LEAN/CODE/Leangrep/AhoCorasick/Packed/Teddy/Builder.lean
+new file mode 100644
+index 0000000..78adbc9
+--- /dev/null
++++ b/SRC/LEAN/CODE/Leangrep/AhoCorasick/Packed/Teddy/Builder.lean
+@@ -0,0 +1,128 @@
++/-!
++Port of the building half of `aho-corasick-1.1.4/src/packed/teddy/`: `Teddy::new`'s bucket
++assignment (`generic.rs`), `SlimMaskBuilder::add` and `FatMaskBuilder::add` (`generic.rs`), and the
++pattern limit of `Builder::build_imp` (`builder.rs`). PLAN.md P21.16, DECISIONS.md A-77 and A-78.
++
++The searcher is `Teddy.find` (`Packed/Teddy.lean`), C behind an `extern` attribute (`c/leangrep_teddy.c`).
++This module builds, in Lean, everything that C reads besides the needles: one `ByteArray`, the
++*blob*, laid out byte by byte below, so that the C relies on no struct layout. `Teddy` holds the
++needles and their blob with a proof that the blob is `build` of the needles: the C never sees a blob
++that does not belong to its needles.
++
++Deliberate differences from Rust:
++- Rust builds one searcher, slim or fat, 128-bit or 256-bit, chosen by the CPU (`builder.rs`). The
++  choice needs the CPU, so it is made in C, once (`leangrep_teddy.c`); the blob holds the masks and
++  buckets of both slim (8 buckets) and fat (16 buckets) Teddy, for every choice.
++- Rust stores the masks of `BYTES = min 4 (shortest needle)` bytes; the blob always has four rows,
++  the rows from `maskLen` on zero.
++- `Teddy::new` asserts at least one needle and none empty; `build` returns the empty blob there and
++  for more than 64 needles (Rust's `heuristic_pattern_limits`), and the C then scans without Teddy.
++  `RabinKarp.new` refuses the first two and `Skip.new` the third, so no searcher reaches it.
++
++The blob, 704 bytes (offsets in bytes; every multi-byte number little-endian):
++
++| Offset | Size | Holds |
++|---|---|---|
++| 0 | 1 | `maskLen`: `min 4 minLen` |
++| 1 | 1 | the number of needles, 1 to 64 |
++| 2 | 6 | zero |
++| 8 | 8 | `minLen`: the shortest needle's length |
++| 16 | 9 | slim: bucket `b`'s IDs are `slimIds[bstart[b] .. bstart[b+1])` |
++| 25 | 7 | zero |
++| 32 | 17 | fat: the same for 16 buckets |
++| 49 | 15 | zero |
++| 64 | 64 | slim IDs, bucket by bucket, in ID order within a bucket |
++| 128 | 64 | fat IDs, the same |
++| 192 | 128 | slim low-nybble masks: row `i` (32 bytes) for the needles' byte `i` |
++| 320 | 128 | slim high-nybble masks |
++| 448 | 128 | fat low-nybble masks |
++| 576 | 128 | fat high-nybble masks |
++-/
++namespace Leangrep.AhoCorasick.Packed
++
++namespace Teddy
++
++/-- The blob's size. -/
++def blobSize : Nat := 704
++
++/-- `Teddy::new`'s bucket of each needle, for `nb` buckets (8 slim, 16 fat): needles whose first
++`maskLen` bytes have the same low nybbles share a bucket (so every needle that matches at one position
++is in one bucket); a new key gets bucket `nb - 1 - id % nb`. -/
++def buckets (pats : Array ByteArray) (maskLen nb : Nat) : Array Nat := Id.run do
++  -- the low nybbles of the first `maskLen` bytes, as one number (Rust: `Pattern::low_nybbles`)
++  let key (p : ByteArray) : Nat := (List.range maskLen).foldl (fun k i => 16 * k + (p[i]! &&& 0xF).toNat) 0
++  let mut seen : List (Nat × Nat) := []
++  let mut out : Array Nat := #[]
++  for id in [0:pats.size] do
++    let k := key pats[id]!
++    match seen.lookup k with
++    | some b => out := out.push b
++    | none =>
++      let b := nb - 1 - id % nb
++      out := out.push b
++      seen := (k, b) :: seen
++  return out
++
++/-- Write the bucket lists of `bucketOf` (`nb` buckets) at `starts` (`nb + 1` bytes) and `ids`. -/
++def putBuckets (blob : ByteArray) (bucketOf : Array Nat) (nb starts ids : Nat) : ByteArray := Id.run do
++  let mut blob := blob
++  let mut q := 0
++  for b in [0:nb] do
++    blob := blob.set! (starts + b) q.toUInt8
++    for id in [0:bucketOf.size] do
++      if bucketOf[id]! == b then
++        blob := blob.set! (ids + q) id.toUInt8
++        q := q + 1
++  blob.set! (starts + nb) q.toUInt8
++
++/-- `blob[i] |= bit`. -/
++@[inline] def orAt (blob : ByteArray) (i : Nat) (bit : UInt8) : ByteArray :=
++  blob.set! i (blob[i]! ||| bit)
++
++/-- The blob for the needles `pats` (the table in the module header), or empty when Teddy does not
++apply: no needle, an empty needle, or more than 64. -/
++def build (pats : Array ByteArray) : ByteArray := Id.run do
++  if pats.size == 0 || pats.size > 64 || pats.any (·.isEmpty) then return .empty
++  let minLen := pats.foldl (fun m p => min m p.size) pats[0]!.size
++  let maskLen := min 4 minLen
++  let slim := buckets pats maskLen 8
++  let fat := buckets pats maskLen 16
++  let mut blob := ByteArray.mk (.replicate blobSize 0)
++  blob := blob.set! 0 maskLen.toUInt8
++  blob := blob.set! 1 pats.size.toUInt8
++  for i in [0:8] do
++    blob := blob.set! (8 + i) (minLen >>> (8 * i)).toUInt8
++  blob := putBuckets blob slim 8 16 64
++  blob := putBuckets blob fat 16 32 128
++  for id in [0:pats.size] do
++    for i in [0:maskLen] do
++      let byte := pats[id]![i]!
++      let lo := (byte &&& 0xF).toNat
++      let hi := (byte >>> 4).toNat
++      -- `SlimMaskBuilder::add`: the bucket's bit, in both 16-byte halves
++      let bit : UInt8 := 1 <<< slim[id]!.toUInt8
++      blob := orAt blob (192 + 32 * i + lo) bit
++      blob := orAt blob (192 + 32 * i + lo + 16) bit
++      blob := orAt blob (320 + 32 * i + hi) bit
++      blob := orAt blob (320 + 32 * i + hi + 16) bit
++      -- `FatMaskBuilder::add`: buckets 0 to 7 in the low half, 8 to 15 in the high half
++      let b := fat[id]!
++      let off := if b < 8 then 0 else 16
++      let fbit : UInt8 := 1 <<< (b % 8).toUInt8
++      blob := orAt blob (448 + 32 * i + lo + off) fbit
++      blob := orAt blob (576 + 32 * i + hi + off) fbit
++  return blob
++
++end Teddy
++
++/-- A Teddy searcher: the needles, in ID order, and their blob. `h` ties the blob to the needles, so
++the C of `Teddy.find` only ever reads a blob that `build` made from the needles it is given. -/
++structure Teddy where
++  patterns : Array ByteArray
++  blob : ByteArray
++  h : blob = Teddy.build patterns
++
++/-- The searcher for `patterns`. -/
++def Teddy.new (patterns : Array ByteArray) : Teddy := ⟨patterns, Teddy.build patterns, rfl⟩
++
++end Leangrep.AhoCorasick.Packed
+diff --git a/SRC/LEAN/CODE/Leangrep/RegexAutomata/Util/Prefilter.lean b/SRC/LEAN/CODE/Leangrep/RegexAutomata/Util/Prefilter.lean
+index 7013d6f..5188be1 100644
+--- a/SRC/LEAN/CODE/Leangrep/RegexAutomata/Util/Prefilter.lean
++++ b/SRC/LEAN/CODE/Leangrep/RegexAutomata/Util/Prefilter.lean
+@@ -1,7 +1,7 @@
+ import CODE.Leangrep.RegexSyntax.Hir.Literal
+ import CODE.Leangrep.RegexAutomata.Util.Search
+ import CODE.Leangrep.Memchr
+-import CODE.Leangrep.AhoCorasick.Packed.RabinKarp
++import CODE.Leangrep.AhoCorasick.Packed.Teddy
+ import CODE.Leangrep.AhoCorasick.Ahocorasick
+ 
+ /-!
+@@ -29,7 +29,9 @@ Deliberate differences from Rust:
+   the skip scan (`RabinKarp.findAtSkip`, A-24: a byte-set skip, then the packed search's
+   verification; proved equal to `findAt` by `findAtSkip_eq`, P13.7) when `Skip.new` builds its
+   table, and for more than 64 needles Aho-Corasick finds (`find_ahoCorasick_eq_rabinKarp`: the same spans as
+-  the rolling scan `findAt`, which it replaced and which remains above the byte budget).
++  the rolling scan `findAt`, which it replaced and which remains above the byte budget). Since P21.16
++  (A-78) the skip scan is the Lean body of `Teddy.find`, whose compiled code is Teddy in C
++  (`AhoCorasick/Packed/Teddy.lean`): `find` is the same function, and the binary runs Teddy.
+ - `prefix` of the single-byte prefilters also checks that the span is not empty. Rust reads
+   `haystack.get(span.start)` and ignores `span.end`; `meta::Regex` never asks with a span
+   shorter than the needle (`RegexInfo.isImpossible`), so only direct calls can tell.
+@@ -118,9 +120,9 @@ def rabinKarpNew (needles : Array ByteArray) : Option Choice :=
+     | some table => .rabinKarp rk (some table)
+     | none => fromRabinKarp rk
+ 
+--- ponytail: no Teddy: a skip scan over a byte set (P13.8) for at most 64 needles, and above that Aho-Corasick (the DFA up to 500
++-- ponytail: Teddy (C, P21.16) for at most 64 needles, and above that Aho-Corasick (the DFA up to 500
+ -- needles within the entry budget, else the noncontiguous NFA; rg builds the contiguous NFA above 500, not ported),
+--- with the rolling hash on the shortest needle's length above the byte budget; a Teddy port if measurements rank such sets.
++-- with the rolling hash on the shortest needle's length above the byte budget.
+ 
+ /-- `Choice::new`: the first prefilter that applies, in Rust's order; `none` for no needles
+ or an empty needle. The match kind is unused, as in every prefilter Rust tries here. -/
+@@ -151,7 +153,7 @@ def find (self : Choice) (haystack : ByteArray) (span : Span) : Option Span :=
+   | .rabinKarp rk skip =>
+     let stop := min span.end haystack.size
+     let m : Option AhoCorasick.Packed.Match := match skip with
+-      | some s => rk.findAtSkip s haystack span.start stop
++      | some s => AhoCorasick.Packed.Teddy.find s.teddy rk s haystack span.start stop
+       | none => rk.findAt haystack span.start stop
+     m.map fun m => ⟨m.start, m.stop⟩
+   | .ahoCorasick ac _ =>
+diff --git a/SRC/LEAN/Tests/Main.lean b/SRC/LEAN/Tests/Main.lean
+index e032c6f..cd57423 100644
+--- a/SRC/LEAN/Tests/Main.lean
++++ b/SRC/LEAN/Tests/Main.lean
+@@ -62,6 +62,7 @@ import Tests.EncodingRs
+ import Tests.EncodingRsIo
+ import Tests.Os
+ import Tests.AhoCorasick
++import Tests.Teddy
+ 
+ /-- Every test suite, by name. Add new suites here.
+ `lake test` runs all; `lake test -- regex` runs those whose name starts with "regex". -/
+@@ -125,6 +126,7 @@ def suites : List (String × Tests.TestM Unit) := [
+   ("encoding-rs-io", Tests.EncodingRsIo.run),
+   ("os", Tests.Os.run),
+   ("aho-corasick", Tests.AhoCorasick.run),
++  ("teddy", Tests.Teddy.run),
+   ("hybrid-fwd-ro", Tests.HybridFwdRO.run),
+   ("scan-lines", Tests.ScanLines.run),
+   ("sink-runs", Tests.SinkRuns.run),
+diff --git a/SRC/LEAN/Tests/Teddy.lean b/SRC/LEAN/Tests/Teddy.lean
+new file mode 100644
+index 0000000..26d94e3
+--- /dev/null
++++ b/SRC/LEAN/Tests/Teddy.lean
+@@ -0,0 +1,172 @@
++import CODE.Leangrep.AhoCorasick.Packed.Teddy
++import Tests.Harness
++
++/-!
++Suite `teddy` (PLAN.md P21.16, DECISIONS.md A-77 and A-78): `Teddy.find` and `Teddy.findWith` are
++`extern` (`c/leangrep_teddy.c`), so a call from compiled code runs the C, while `findAtSkip`, their
++Lean body, called directly runs Lean. The two are compared, for each searcher (`findWith` 0 to 3: the
++scalar scan, slim 128-bit, slim 256-bit, fat; and `find`, the choice), as suite `memchr` compares
++`memchr` with its body:
++- on the generator of session 477's harness (DECISIONS.md PR-68), ported: alphabets with case pairs
++  (bytes with the same low nybble), 1 to 64 needles, needles that are prefixes or extensions of earlier
++  ones up to 63 IDs apart, haystacks of 0 to 299 bytes with needles planted, six random ranges and every
++  span length 0 to 40 from a random start, and ranges past the haystack;
++- on a corpus: the five needle sets of `testdata/teddy/needles.txt`, each planted every 1,009 bytes
++  into the files of `testdata/regex/` (in name order), every match of a find-iteration.
++A searcher the CPU lacks runs the best it has, so on a machine without AVX2 the fat and 256-bit
++widths repeat others.
++-/
++namespace Tests.Teddy
++open Leangrep.AhoCorasick.Packed
++
++/-- Each searcher against the body on `[pos, stop)`: the comparisons made and the first mismatch. -/
++def compare (rk : RabinKarp) (s : RabinKarp.Skip) (hay : ByteArray) (pos stop : Nat) :
++    Nat × Option String :=
++  let want := rk.findAtSkip s hay pos stop
++  let got := ([0, 1, 2, 3] : List UInt8).map (fun w => (w.toNat, Teddy.findWith w s.teddy rk s hay pos stop))
++    ++ [(4, Teddy.find s.teddy rk s hay pos stop)]
++  let bad := got.find? fun (_, m) => m != want
++  (got.length, bad.map fun (w, m) =>
++    s!"searcher {w} [{pos}, {stop}) of {hay.size} bytes: got {repr m}, want {repr want}")
++
++abbrev Gen := StateM Rng
++
++def rn (n : Nat) : Gen Nat := modifyGet fun g => g.below n
++
++def byte : Gen UInt8 := do return (← rn 256).toUInt8
++
++/-- One round of the harness's generator: the needles, then eight haystacks with their ranges. -/
++def genRound : Gen (Array ByteArray × Array (ByteArray × Array (Nat × Nat))) := do
++  let na := 2 + (← rn 5)
++  let mut alpha : Array UInt8 := #[]
++  for _ in [0:na] do
++    let x ← if (← rn 4) == 0 then byte else
++      (do pure (#[0x61, 0x41, 0x62, 0x42, 0x63, 0x43, 0x01, 0xF1] : Array UInt8)[← rn 8]!)
++    alpha := alpha.push x
++  let pick : Gen UInt8 := do return alpha[← rn na]!
++  let n := 1 + (← if (← rn 4) == 0 then rn 64 else rn 12)
++  let maxlen := 1 + (← if (← rn 3) == 0 then rn 16 else rn 5)
++  let mut bufs : Array ByteArray := #[]
++  let mut pats : Array ByteArray := #[]
++  for i in [0:n] do
++    let len := 1 + (← rn maxlen)
++    let again ← rn 4
++    if i > 0 && again == 0 then
++      -- a prefix or an extension of an earlier needle
++      let j ← rn i
++      let len := 1 + (← rn 16)
++      bufs := bufs.push bufs[j]!
++      pats := pats.push (bufs[j]!.extract 0 len)
++    else
++      let mut b := ByteArray.empty
++      for _ in [0:16] do
++        b := b.push (← pick)
++      bufs := bufs.push b
++      pats := pats.push (b.extract 0 len)
++  let mut hays := #[]
++  for h in [0:8] do
++    let hl ← rn (if h < 4 then 50 else 300)
++    let mut hay := ByteArray.empty
++    for _ in [0:hl] do
++      let x ← if (← rn 10) == 0 then byte else pick
++      hay := hay.push x
++    for _ in [0:(← rn 4)] do
++      if hl > 0 then
++        let p := pats[← rn n]!
++        let at0 ← rn hl
++        for q in [0:p.size] do
++          if at0 + q < hl then hay := hay.set! (at0 + q) p[q]!
++    let mut ranges : Array (Nat × Nat) := #[]
++    for _ in [0:6] do
++      let start ← rn (hl + 1)
++      let stop := start + (← rn (hl - start + 1))
++      ranges := ranges.push (start, stop)
++    let st ← rn (hl + 1)
++    for len in [0:41] do
++      if st + len ≤ hl then ranges := ranges.push (st, st + len)
++    -- past the haystack: a stop beyond its size or not a scalar, a start past the stop or not a scalar
++    ranges := ranges ++ #[(st, hl + 7), (st, 2 ^ 70), (hl + 1, hl), (2 ^ 70, 2 ^ 70)]
++    hays := hays.push (hay, ranges)
++  return (pats, hays)
++
++/-- The random half: `rounds` rounds of `genRound`. -/
++def randomRun (rounds : Nat) : TestM Unit := do
++  let mut g : Rng := { state := 0x7EDD75EED }
++  let mut n := 0
++  let mut sets := 0
++  let mut bad : List String := []
++  for _ in [0:rounds] do
++    let ((pats, hays), g1) := genRound.run g
++    g := g1
++    match RabinKarp.new pats with
++    | none => bad := s!"RabinKarp.new refused {pats.map (·.data)}" :: bad
++    | some rk =>
++      match RabinKarp.Skip.new rk with
++      | none => bad := s!"Skip.new refused {pats.map (·.data)}" :: bad
++      | some s =>
++        sets := sets + 1
++        for (hay, ranges) in hays do
++          for (pos, stop) in ranges do
++            let (k, e) := compare rk s hay pos stop
++            n := n + k
++            if let some e := e then bad := s!"{e}; needles {pats.map (·.data)}; hay {hay.data}" :: bad
++  check "teddy random: C = Lean body" (bad.isEmpty && n ≥ 2000000)
++    s!"{n} comparisons, {sets} needle sets, mismatches: {bad.reverse.take 3}"
++  IO.println s!"teddy random: {sets} needle sets, {n} comparisons, {bad.length} mismatches"
++
++def unhex (s : String) : ByteArray :=
++  let d (c : Char) : Nat := if c.isDigit then c.toNat - '0'.toNat else c.toLower.toNat - 'a'.toNat + 10
++  let cs := s.toList.toArray
++  (List.range (cs.size / 2)).foldl (fun b i => b.push (d cs[2 * i]! * 16 + d cs[2 * i + 1]!).toUInt8) .empty
++
++/-- The corpus half: each set of `testdata/teddy/needles.txt` planted into `testdata/regex/`. -/
++def corpusRun : TestM Unit := do
++  let entries ← System.FilePath.readDir "testdata/regex"
++  let names := (entries.map (·.fileName)).qsort (· < ·)
++  let mut base := ByteArray.empty
++  for name in names do
++    base := base ++ (← IO.FS.readBinFile s!"testdata/regex/{name}")
++  let lines := (← IO.FS.readFile "testdata/teddy/needles.txt").splitOn "\n"
++  let mut sets := 0
++  for line in lines do
++    if line.startsWith "#" || line.isEmpty then continue
++    let words := (line.splitOn " ").filter (!·.isEmpty)
++    let name := words.head!
++    let pats := (words.drop 1).toArray.map unhex
++    let some rk := RabinKarp.new pats | do fail s!"teddy corpus {name}" "RabinKarp.new refused"; continue
++    let some s := RabinKarp.Skip.new rk | do fail s!"teddy corpus {name}" "Skip.new refused"; continue
++    sets := sets + 1
++    let mut hay := base
++    let mut k := 0
++    let mut at0 := 0
++    while at0 < hay.size do
++      let p := pats[k % pats.size]!
++      for q in [0:p.size] do
++        if at0 + q < hay.size then hay := hay.set! (at0 + q) p[q]!
++      k := k + 1
++      at0 := at0 + 1009
++    let mut pos := 0
++    let mut found := 0
++    let mut n := 0
++    let mut bad : Option String := none
++    for _ in [0:hay.size + 1] do
++      let (c, e) := compare rk s hay pos hay.size
++      n := n + c
++      if e.isSome then
++        bad := e
++        break
++      match rk.findAtSkip s hay pos hay.size with
++      | none => break
++      | some m =>
++        found := found + 1
++        pos := m.start + 1
++    check s!"teddy corpus {name}: C = Lean body" (bad.isNone && found ≥ k)
++      s!"{found} matches (planted {k}), {n} comparisons, mismatch: {bad}"
++    IO.println s!"teddy corpus {name}: {pats.size} needles, {hay.size} bytes, {found} matches, {n} comparisons"
++  check "teddy corpus: five needle sets" (sets == 5) s!"{sets}"
++
++def run : TestM Unit := do
++  randomRun 3000
++  corpusRun
++
++end Tests.Teddy
+diff --git a/SRC/LEAN/c/leangrep_teddy.c b/SRC/LEAN/c/leangrep_teddy.c
+new file mode 100644
+index 0000000..d870109
+--- /dev/null
++++ b/SRC/LEAN/c/leangrep_teddy.c
+@@ -0,0 +1,455 @@
++/*
++ * c/leangrep_teddy.c: the C side of `Teddy.find` (Leangrep/AhoCorasick/Packed/Teddy.lean, PLAN.md P21.16,
++ * DECISIONS.md A-77 and A-78): aho-corasick-1.1.4's Teddy (`packed/teddy/generic.rs`: `Slim<V, BYTES>`,
++ * `Fat<V, BYTES>`, `Teddy<N>::verify64`, `verify_bucket`; `builder.rs`: the choice of searcher).
++ *
++ * The answer is `RabinKarp.findAt`'s: the least position `p` in `[pos, stop)` at which some needle is a
++ * prefix of `hay[p:stop]`, and there the least such ID. Teddy's masks find candidate positions, in order;
++ * a candidate's bucket is verified needle by needle in ID order. Needles whose first `mask_len` bytes have
++ * the same low nybbles share a bucket (`Teddy::new`, in `Teddy/Builder.lean`), so every needle that matches
++ * at one position is in one bucket, and the first verified is the least ID.
++ *
++ * The masks and buckets are the blob that `Teddy.build` (Lean) made from the needles: its layout is the
++ * table in `Teddy/Builder.lean`, read here by offset (no struct). The needles are read from the Lean array.
++ * The Lean body of `Teddy.find` stays the definition (the kernel and every proof see only it); only
++ * compiled callers reach this file, and suite `teddy` compares the two.
++ *
++ * The searcher, chosen as `builder.rs` chooses on x86-64, once (the CPU is asked on the first call):
++ * fat Teddy (AVX2, 16 buckets) above 32 needles; else slim 256-bit with AVX2 (slim 128-bit below its
++ * minimum span); else slim 128-bit with SSSE3. No Teddy (the scalar scan below, over the slim masks) for
++ * `mask_len` 1 with more than 16 needles, without SSSE3, below Teddy's minimum span (Rust falls back to
++ * Rabin-Karp there, `api.rs`), and on every other architecture (the vector code is under `__x86_64__`).
++ *
++ * Conventions, as in c/leangrep_memchr.c: every argument is borrowed (`@&`), nothing is freed here. A `Nat`
++ * that is not a scalar is at least 2^63: as `stop` it clamps to the haystack's size, as `pos` it is past
++ * `stop` (no match). `Option Match` is `lean_box(0)` for `none`, a constructor of tag 1 with one field for
++ * `some`; `Match` is a constructor of tag 0 with three `Nat` fields (`id`, `start`, `stop`), each below 2^63.
++ */
++#include <lean/lean.h>
++
++#include <stddef.h>
++#include <stdint.h>
++#include <string.h>
++
++#if defined(__x86_64__)
++#include <immintrin.h>
++#endif
++
++/* The blob (Teddy/Builder.lean). */
++#define BLOB_SIZE 704
++#define OFF_MASK_LEN 0
++#define OFF_NPAT 1
++#define OFF_MIN_LEN 8
++#define OFF_BSTART 16
++#define OFF_FBSTART 32
++#define OFF_IDS 64
++#define OFF_FIDS 128
++#define OFF_LO 192
++#define OFF_HI 320
++#define OFF_FLO 448
++#define OFF_FHI 576
++
++/* A searcher, on the stack: the blob and the needles. */
++struct teddy {
++    const uint8_t *blob;
++    b_lean_obj_arg pats;
++    size_t npat, mask_len, min_len;
++};
++
++/* Is needle `id` a prefix of [p, end)? An inline compare: libc's memcmp through the PLT cost a third of a
++ * dense case (session 477). */
++__attribute__((always_inline)) static inline int is_prefix(const struct teddy *t, size_t id, const uint8_t *p, const uint8_t *end) {
++    b_lean_obj_arg pat = lean_array_get_core(t->pats, id);
++    size_t len = lean_sarray_size(pat);
++    if ((size_t)(end - p) < len) return 0;
++    const uint8_t *q = lean_sarray_cptr(pat);
++    size_t i = 0;
++    for (; i + 8 <= len; i += 8) {
++        uint64_t a, b;
++        memcpy(&a, p + i, 8);
++        memcpy(&b, q + i, 8);
++        if (a != b) return 0;
++    }
++    for (; i < len; i++)
++        if (p[i] != q[i]) return 0;
++    return 1;
++}
++
++/* `verify_bucket`: the first needle of slim bucket `b` (fat if `fat`) that is a prefix of [p, end). */
++__attribute__((always_inline)) static inline int verify_bucket(const struct teddy *t, int fat, unsigned b, const uint8_t *p, const uint8_t *end,
++                                size_t *id_out) {
++    const uint8_t *starts = t->blob + (fat ? OFF_FBSTART : OFF_BSTART);
++    const uint8_t *ids = t->blob + (fat ? OFF_FIDS : OFF_IDS);
++    for (unsigned i = starts[b]; i < starts[b + 1]; i++)
++        if (is_prefix(t, ids[i], p, end)) {
++            *id_out = ids[i];
++            return 1;
++        }
++    return 0;
++}
++
++/* The scalar scan: each position's first `mask_len` bytes through the slim masks, then the buckets that
++ * pass. Below Teddy's minimum span, and wherever Teddy is not used. */
++static int scalar_find(const struct teddy *t, const uint8_t *start, const uint8_t *end, size_t *id_out,
++                       const uint8_t **at) {
++    const uint8_t *lo = t->blob + OFF_LO, *hi = t->blob + OFF_HI;
++    for (const uint8_t *p = start; (size_t)(end - p) >= t->min_len; p++) {
++        unsigned m = 0xFF;
++        for (size_t i = 0; i < t->mask_len && m; i++) m &= lo[32 * i + (p[i] & 0xF)] & hi[32 * i + (p[i] >> 4)];
++        while (m) {
++            unsigned b = (unsigned)__builtin_ctz(m);
++            m &= m - 1;
++            if (verify_bucket(t, 0, b, p, end, id_out)) {
++                *at = p;
++                return 1;
++            }
++        }
++    }
++    return 0;
++}
++
++/* No blob (no needle, an empty one, or more than 64: `Teddy.build` is empty; no searcher of the port
++ * reaches this): every position, every needle in ID order. */
++static int brute_find(b_lean_obj_arg pats, const uint8_t *start, const uint8_t *end, size_t *id_out,
++                      const uint8_t **at) {
++    struct teddy t = {NULL, pats, lean_array_size(pats), 0, 0};
++    for (const uint8_t *p = start;; p++) {
++        for (size_t id = 0; id < t.npat; id++)
++            if (is_prefix(&t, id, p, end)) {
++                *id_out = id;
++                *at = p;
++                return 1;
++            }
++        if (p == end) return 0;
++    }
++}
++
++#if defined(__x86_64__)
++
++/* `Teddy<8>::verify64` (`bits` 8, slim) or `Teddy<16>::verify64` (16, fat) on the positions from `cur`. Always
++ * inlined, so that `bits` is a constant (a shift, not a division). */
++__attribute__((always_inline)) static inline int verify64(const struct teddy *t, unsigned bits, const uint8_t *cur, const uint8_t *end,
++                           uint64_t c, size_t *id_out, const uint8_t **at) {
++    while (c) {
++        unsigned bit = (unsigned)__builtin_ctzll(c);
++        c &= c - 1;
++        const uint8_t *p = cur + bit / bits;
++        if (verify_bucket(t, bits == 16, bit % bits, p, end, id_out)) {
++            *at = p;
++            return 1;
++        }
++    }
++    return 0;
++}
++
++/* ---- slim, 128-bit (SSSE3) ---- */
++
++#define T128 __attribute__((target("ssse3"), always_inline)) static inline
++
++T128 __m128i members128(__m128i chunk, __m128i lo, __m128i hi) {
++    __m128i m = _mm_set1_epi8(0xF);
++    __m128i hlo = _mm_and_si128(chunk, m);
++    __m128i hhi = _mm_and_si128(_mm_srli_epi16(chunk, 4), m);
++    return _mm_and_si128(_mm_shuffle_epi8(lo, hlo), _mm_shuffle_epi8(hi, hhi));
++}
++
++/* `Slim<__m128i, BYTES>::find`; BYTES is a constant after inlining. (SSSE3 has no `_mm_extract_epi64` or
++ * `_mm_testz_si128`: SSE4.1.) */
++T128 int find128(const struct teddy *t, const uint8_t *start, const uint8_t *end, const int BYTES, size_t *id_out,
++                 const uint8_t **at) {
++    const uint8_t *lo = t->blob + OFF_LO, *hi = t->blob + OFF_HI;
++    __m128i lo0 = _mm_loadu_si128((const __m128i *)lo), hi0 = _mm_loadu_si128((const __m128i *)hi);
++    __m128i lo1 = _mm_loadu_si128((const __m128i *)(lo + 32)), hi1 = _mm_loadu_si128((const __m128i *)(hi + 32));
++    __m128i lo2 = _mm_loadu_si128((const __m128i *)(lo + 64)), hi2 = _mm_loadu_si128((const __m128i *)(hi + 64));
++    __m128i lo3 = _mm_loadu_si128((const __m128i *)(lo + 96)), hi3 = _mm_loadu_si128((const __m128i *)(hi + 96));
++    const __m128i ones = _mm_set1_epi8((char)0xFF);
++    __m128i p0 = ones, p1 = ones, p2 = ones;
++    const uint8_t *cur = start + (BYTES - 1);
++    for (int last = 0;; last = 1) {
++        while (cur <= end - 16 || last) {
++            __m128i chunk = _mm_loadu_si128((const __m128i *)cur), res;
++            __m128i r0 = members128(chunk, lo0, hi0);
++            if (BYTES == 1) {
++                res = r0;
++            } else {
++                __m128i r1 = members128(chunk, lo1, hi1);
++                if (BYTES == 2) {
++                    res = _mm_and_si128(_mm_alignr_epi8(r0, p0, 15), r1);
++                    p0 = r0;
++                } else {
++                    __m128i r2 = members128(chunk, lo2, hi2);
++                    if (BYTES == 3) {
++                        res = _mm_and_si128(_mm_and_si128(_mm_alignr_epi8(r0, p0, 14), _mm_alignr_epi8(r1, p1, 15)),
++                                            r2);
++                        p0 = r0;
++                        p1 = r1;
++                    } else {
++                        __m128i r3 = members128(chunk, lo3, hi3);
++                        res = _mm_and_si128(_mm_and_si128(_mm_alignr_epi8(r0, p0, 13), _mm_alignr_epi8(r1, p1, 14)),
++                                            _mm_and_si128(_mm_alignr_epi8(r2, p2, 15), r3));
++                        p0 = r0;
++                        p1 = r1;
++                        p2 = r2;
++                    }
++                }
++            }
++            if (_mm_movemask_epi8(_mm_cmpeq_epi8(res, _mm_setzero_si128())) != 0xFFFF) {
++                const uint8_t *c = cur - (BYTES - 1);
++                uint64_t c0 = (uint64_t)_mm_cvtsi128_si64(res);
++                uint64_t c1 = (uint64_t)_mm_cvtsi128_si64(_mm_unpackhi_epi64(res, res));
++                if (c0 && verify64(t, 8, c, end, c0, id_out, at)) return 1;
++                if (c1 && verify64(t, 8, c + 8, end, c1, id_out, at)) return 1;
++            }
++            if (last) return 0;
++            cur += 16;
++        }
++        if (cur >= end) return 0;
++        /* the last chunk ends at `end`; it overlaps the previous one, whose candidates failed */
++        cur = end - 16;
++        p0 = p1 = p2 = ones;
++    }
++}
++
++__attribute__((target("ssse3"))) static int find128_any(const struct teddy *t, const uint8_t *s, const uint8_t *e,
++                                                        size_t *id, const uint8_t **at) {
++    switch (t->mask_len) {
++    case 1: return find128(t, s, e, 1, id, at);
++    case 2: return find128(t, s, e, 2, id, at);
++    case 3: return find128(t, s, e, 3, id, at);
++    default: return find128(t, s, e, 4, id, at);
++    }
++}
++
++/* ---- slim, 256-bit (AVX2): the 16-byte masks in both halves ---- */
++
++#define T256 __attribute__((target("avx2"), always_inline)) static inline
++
++T256 __m256i members256(__m256i chunk, __m256i lo, __m256i hi) {
++    __m256i m = _mm256_set1_epi8(0xF);
++    __m256i hlo = _mm256_and_si256(chunk, m);
++    __m256i hhi = _mm256_and_si256(_mm256_srli_epi16(chunk, 4), m);
++    return _mm256_and_si256(_mm256_shuffle_epi8(lo, hlo), _mm256_shuffle_epi8(hi, hhi));
++}
++
++/* vector.rs `shift_in_{one,two,three}_bytes` for `__m256i`: [prev[32-N..32], self[0..32-N]]. */
++#define SHIFT256(self, prev, N) _mm256_alignr_epi8((self), _mm256_permute2x128_si256((prev), (self), 0x21), 16 - (N))
++
++T256 int find256(const struct teddy *t, const uint8_t *start, const uint8_t *end, const int BYTES, size_t *id_out,
++                 const uint8_t **at) {
++    const uint8_t *lo = t->blob + OFF_LO, *hi = t->blob + OFF_HI;
++    __m256i lo0 = _mm256_loadu_si256((const __m256i *)lo), hi0 = _mm256_loadu_si256((const __m256i *)hi);
++    __m256i lo1 = _mm256_loadu_si256((const __m256i *)(lo + 32)), hi1 = _mm256_loadu_si256((const __m256i *)(hi + 32));
++    __m256i lo2 = _mm256_loadu_si256((const __m256i *)(lo + 64)), hi2 = _mm256_loadu_si256((const __m256i *)(hi + 64));
++    __m256i lo3 = _mm256_loadu_si256((const __m256i *)(lo + 96)), hi3 = _mm256_loadu_si256((const __m256i *)(hi + 96));
++    const __m256i ones = _mm256_set1_epi8((char)0xFF);
++    __m256i p0 = ones, p1 = ones, p2 = ones;
++    const uint8_t *cur = start + (BYTES - 1);
++    for (int last = 0;; last = 1) {
++        while (cur <= end - 32 || last) {
++            __m256i chunk = _mm256_loadu_si256((const __m256i *)cur), res;
++            __m256i r0 = members256(chunk, lo0, hi0);
++            if (BYTES == 1) {
++                res = r0;
++            } else {
++                __m256i r1 = members256(chunk, lo1, hi1);
++                if (BYTES == 2) {
++                    res = _mm256_and_si256(SHIFT256(r0, p0, 1), r1);
++                    p0 = r0;
++                } else {
++                    __m256i r2 = members256(chunk, lo2, hi2);
++                    if (BYTES == 3) {
++                        res = _mm256_and_si256(_mm256_and_si256(SHIFT256(r0, p0, 2), SHIFT256(r1, p1, 1)), r2);
++                        p0 = r0;
++                        p1 = r1;
++                    } else {
++                        __m256i r3 = members256(chunk, lo3, hi3);
++                        res = _mm256_and_si256(_mm256_and_si256(SHIFT256(r0, p0, 3), SHIFT256(r1, p1, 2)),
++                                               _mm256_and_si256(SHIFT256(r2, p2, 1), r3));
++                        p0 = r0;
++                        p1 = r1;
++                        p2 = r2;
++                    }
++                }
++            }
++            if (!_mm256_testz_si256(res, res)) {
++                const uint8_t *c = cur - (BYTES - 1);
++                uint64_t l[4];
++                _mm256_storeu_si256((__m256i *)l, res);
++                for (int i = 0; i < 4; i++)
++                    if (l[i] && verify64(t, 8, c + 8 * i, end, l[i], id_out, at)) return 1;
++            }
++            if (last) return 0;
++            cur += 32;
++        }
++        if (cur >= end) return 0;
++        cur = end - 32;
++        p0 = p1 = p2 = ones;
++    }
++}
++
++__attribute__((target("avx2"))) static int find256_any(const struct teddy *t, const uint8_t *s, const uint8_t *e,
++                                                       size_t *id, const uint8_t **at) {
++    switch (t->mask_len) {
++    case 1: return find256(t, s, e, 1, id, at);
++    case 2: return find256(t, s, e, 2, id, at);
++    case 3: return find256(t, s, e, 3, id, at);
++    default: return find256(t, s, e, 4, id, at);
++    }
++}
++
++/* ---- fat (AVX2): 16 bytes a step, broadcast to both halves; the low half buckets 0-7, the high 8-15 ---- */
++
++T256 int findfat(const struct teddy *t, const uint8_t *start, const uint8_t *end, const int BYTES, size_t *id_out,
++                 const uint8_t **at) {
++    const uint8_t *lo = t->blob + OFF_FLO, *hi = t->blob + OFF_FHI;
++    __m256i lo0 = _mm256_loadu_si256((const __m256i *)lo), hi0 = _mm256_loadu_si256((const __m256i *)hi);
++    __m256i lo1 = _mm256_loadu_si256((const __m256i *)(lo + 32)), hi1 = _mm256_loadu_si256((const __m256i *)(hi + 32));
++    __m256i lo2 = _mm256_loadu_si256((const __m256i *)(lo + 64)), hi2 = _mm256_loadu_si256((const __m256i *)(hi + 64));
++    __m256i lo3 = _mm256_loadu_si256((const __m256i *)(lo + 96)), hi3 = _mm256_loadu_si256((const __m256i *)(hi + 96));
++    const __m256i ones = _mm256_set1_epi8((char)0xFF);
++    __m256i p0 = ones, p1 = ones, p2 = ones;
++    const uint8_t *cur = start + (BYTES - 1);
++    for (int last = 0;; last = 1) {
++        while (cur <= end - 16 || last) {
++            __m256i chunk = _mm256_broadcastsi128_si256(_mm_loadu_si128((const __m128i *)cur)), res;
++            __m256i r0 = members256(chunk, lo0, hi0);
++            if (BYTES == 1) {
++                res = r0;
++            } else {
++                __m256i r1 = members256(chunk, lo1, hi1);
++                if (BYTES == 2) {
++                    res = _mm256_and_si256(_mm256_alignr_epi8(r0, p0, 15), r1);
++                    p0 = r0;
++                } else {
++                    __m256i r2 = members256(chunk, lo2, hi2);
++                    if (BYTES == 3) {
++                        res = _mm256_and_si256(
++                            _mm256_and_si256(_mm256_alignr_epi8(r0, p0, 14), _mm256_alignr_epi8(r1, p1, 15)), r2);
++                        p0 = r0;
++                        p1 = r1;
++                    } else {
++                        __m256i r3 = members256(chunk, lo3, hi3);
++                        res = _mm256_and_si256(
++                            _mm256_and_si256(_mm256_alignr_epi8(r0, p0, 13), _mm256_alignr_epi8(r1, p1, 14)),
++                            _mm256_and_si256(_mm256_alignr_epi8(r2, p2, 15), r3));
++                        p0 = r0;
++                        p1 = r1;
++                        p2 = r2;
++                    }
++                }
++            }
++            if (!_mm256_testz_si256(res, res)) {
++                /* `Teddy<16>::verify`: interleave the halves, so that each position has 16 bits (buckets 0-15) */
++                __m256i sw = _mm256_permute4x64_epi64(res, 0x4E);
++                __m256i v1 = _mm256_unpacklo_epi8(res, sw), v2 = _mm256_unpackhi_epi8(res, sw);
++                uint64_t l[4] = {(uint64_t)_mm256_extract_epi64(v1, 0), (uint64_t)_mm256_extract_epi64(v1, 1),
++                                 (uint64_t)_mm256_extract_epi64(v2, 0), (uint64_t)_mm256_extract_epi64(v2, 1)};
++                const uint8_t *c = cur - (BYTES - 1);
++                for (int i = 0; i < 4; i++)
++                    if (l[i] && verify64(t, 16, c + 4 * i, end, l[i], id_out, at)) return 1;
++            }
++            if (last) return 0;
++            cur += 16;
++        }
++        if (cur >= end) return 0;
++        cur = end - 16;
++        p0 = p1 = p2 = ones;
++    }
++}
++
++__attribute__((target("avx2"))) static int findfat_any(const struct teddy *t, const uint8_t *s, const uint8_t *e,
++                                                       size_t *id, const uint8_t **at) {
++    switch (t->mask_len) {
++    case 1: return findfat(t, s, e, 1, id, at);
++    case 2: return findfat(t, s, e, 2, id, at);
++    case 3: return findfat(t, s, e, 3, id, at);
++    default: return findfat(t, s, e, 4, id, at);
++    }
++}
++
++/* 2: AVX2, 1: SSSE3 only, 0: neither. Asked once; a race between threads writes the same value. */
++static int cpu_level(void) {
++    static int level = -1;
++    if (level < 0) {
++        __builtin_cpu_init();
++        level = __builtin_cpu_supports("avx2") ? 2 : __builtin_cpu_supports("ssse3") ? 1 : 0;
++    }
++    return level;
++}
++
++#endif /* __x86_64__ */
++
++/* The search of [start, end) (`end - start >= t->min_len`) by searcher `w`: 0 the scalar scan, 1 slim
++ * 128-bit, 2 slim 256-bit (slim 128-bit below its minimum span), 3 fat; -1 `builder.rs`'s choice. A searcher
++ * the CPU lacks, and a span below the searcher's minimum, run the scalar scan. */
++static int teddy_find(const struct teddy *t, int w, const uint8_t *start, const uint8_t *end, size_t *id,
++                      const uint8_t **at) {
++#if defined(__x86_64__)
++    size_t len = (size_t)(end - start);
++    int level = cpu_level();
++    if (w < 0) w = (t->mask_len == 1 && t->npat > 16) ? 0 : level == 2 ? (t->npat > 32 ? 3 : 2) : level;
++    if ((w >= 2 && level < 2) || (w == 1 && level < 1)) w = level;
++    if (w == 3) {
++        if (len >= 16 + t->mask_len - 1) return findfat_any(t, start, end, id, at);
++    } else if (w == 2 && len >= 32 + t->mask_len - 1) {
++        return find256_any(t, start, end, id, at);
++    } else if ((w == 1 || w == 2) && len >= 16 + t->mask_len - 1) {
++        return find128_any(t, start, end, id, at);
++    }
++#else
++    (void)w;
++#endif
++    return scalar_find(t, start, end, id, at);
++}
++
++/* Both entries. `t` is the structure `{patterns, blob}` (its proof field is erased): fields 0 and 1. */
++static lean_obj_res find_entry(int w, b_lean_obj_arg t_o, b_lean_obj_arg hay, b_lean_obj_arg pos_o,
++                               b_lean_obj_arg stop_o) {
++    size_t size = lean_sarray_size(hay);
++    size_t stop = lean_is_scalar(stop_o) ? lean_unbox(stop_o) : size;
++    if (stop > size) stop = size;
++    if (!lean_is_scalar(pos_o)) return lean_box(0);
++    size_t pos = lean_unbox(pos_o);
++    if (pos > stop) return lean_box(0);
++    b_lean_obj_arg pats = lean_ctor_get(t_o, 0);
++    b_lean_obj_arg blob_o = lean_ctor_get(t_o, 1);
++    const uint8_t *base = lean_sarray_cptr(hay);
++    size_t id;
++    const uint8_t *at;
++    int found;
++    if (lean_sarray_size(blob_o) != BLOB_SIZE) {
++        found = brute_find(pats, base + pos, base + stop, &id, &at);
++    } else {
++        const uint8_t *blob = lean_sarray_cptr(blob_o);
++        size_t min_len = 0;
++        for (int i = 7; i >= 0; i--) min_len = (min_len << 8) | blob[OFF_MIN_LEN + i];
++        struct teddy t = {blob, pats, blob[OFF_NPAT], blob[OFF_MASK_LEN], min_len};
++        found = stop - pos >= min_len && teddy_find(&t, w, base + pos, base + stop, &id, &at);
++    }
++    if (!found) return lean_box(0);
++    size_t start = (size_t)(at - base);
++    lean_object *m = lean_alloc_ctor(0, 3, 0);
++    lean_ctor_set(m, 0, lean_box(id));
++    lean_ctor_set(m, 1, lean_box(start));
++    lean_ctor_set(m, 2, lean_box(start + lean_sarray_size(lean_array_get_core(pats, id))));
++    lean_object *r = lean_alloc_ctor(1, 1, 0);
++    lean_ctor_set(r, 0, m);
++    return r;
++}
++
++/* `Teddy.find (t : @& Teddy) (rk : @& RabinKarp) (s : @& Skip) (hay : @& ByteArray) (pos stop : @& Nat) :
++ * Option Match`: `builder.rs`'s choice. `rk` and `s` give the Lean body only. */
++lean_obj_res leangrep_teddy_find(b_lean_obj_arg t, b_lean_obj_arg rk, b_lean_obj_arg s, b_lean_obj_arg hay,
++                                 b_lean_obj_arg pos, b_lean_obj_arg stop) {
++    (void)rk;
++    (void)s;
++    return find_entry(-1, t, hay, pos, stop);
++}
++
++/* `Teddy.findWith (w : UInt8) ...`, for suite `teddy`: searcher `w` (0 to 3), any other `w` the choice. */
++lean_obj_res leangrep_teddy_find_with(uint8_t w, b_lean_obj_arg t, b_lean_obj_arg rk, b_lean_obj_arg s,
++                                      b_lean_obj_arg hay, b_lean_obj_arg pos, b_lean_obj_arg stop) {
++    (void)rk;
++    (void)s;
++    return find_entry(w <= 3 ? (int)w : -1, t, hay, pos, stop);
++}
+diff --git a/SRC/LEAN/lakefile.lean b/SRC/LEAN/lakefile.lean
+index 9da717b..3f4e9e8 100644
+--- a/SRC/LEAN/lakefile.lean
++++ b/SRC/LEAN/lakefile.lean
+@@ -4,9 +4,10 @@ open System Lake DSL
+ 
+ /-!
+ The build of `SRC/LEAN`, the Lake project of the repository, as `lakefile.toml` had it (P11.15b turned it into this file because the TOML format
+-cannot build C, D-028), plus the two C files of the port: `c/leangrep_os.c`, the C side of
+-`Leangrep/Os/IO.lean` (DECISIONS.md A-18), and `c/leangrep_memchr.c`, the C side of
+-`Memchr.memchr` and `Memchr.memrchr` (P13.12, A-26). They are built with the system C compiler
++cannot build C, D-028), plus the three C files of the port: `c/leangrep_os.c`, the C side of
++`Leangrep/Os/IO.lean` (DECISIONS.md A-18), `c/leangrep_memchr.c`, the C side of
++`Memchr.memchr` and `Memchr.memrchr` (P13.12, A-26), and `c/leangrep_teddy.c`, the C side of
++`Teddy.find` (P21.16, A-77). They are built with the system C compiler
+ (`cc`, with libc headers: the toolchain's own clang has none, D-028) and linked into every
+ executable by the `extern_lib`s, without debug information and with the build folder mapped to
+ `/build`, so that the release binary does not depend on where it was built.
+@@ -68,5 +69,19 @@ extern_lib leangrep_memchr pkg := do
+   let o ← leangrep_memchr.o.fetch
+   buildStaticLib (pkg.staticLibDir / nameToStaticLib "leangrep_memchr") #[o]
+ 
++-- `c/leangrep_teddy.c`: Teddy behind `Teddy.find` (P21.16, DECISIONS.md A-77). Built like the files
++-- above, plus `-DNDEBUG` (as Lean builds its own C: `lean.h`'s accessors assert their object's kind,
++-- once a candidate here); its vector code is x86-64 only, under `#if` and `target` attributes, so no
++-- `-m` flag.
++target leangrep_teddy.o pkg : FilePath := do
++  let oFile := pkg.buildDir / "c" / "leangrep_teddy.o"
++  let srcJob ← inputTextFile <| pkg.dir / "c" / "leangrep_teddy.c"
++  let weakArgs := #["-I", (← getLeanIncludeDir).toString, s!"-ffile-prefix-map={pkg.dir}=/build"]
++  buildO oFile srcJob weakArgs #["-fPIC", "-O2", "-g0", "-DNDEBUG"] "cc"
++
++extern_lib leangrep_teddy pkg := do
++  let o ← leangrep_teddy.o.fetch
++  buildStaticLib (pkg.staticLibDir / nameToStaticLib "leangrep_teddy") #[o]
++
+ -- P12.12's experiment: not built by default, not part of the port.
+ lean_exe dfa_probe where root := `DfaProbe; srcDir := "tools/dfaprobe"
+diff --git a/SRC/LEAN/testdata/teddy/needles.txt b/SRC/LEAN/testdata/teddy/needles.txt
+new file mode 100644
+index 0000000..062da07
+--- /dev/null
++++ b/SRC/LEAN/testdata/teddy/needles.txt
+@@ -0,0 +1,7 @@
++# PLAN.md P21.16, suite teddy: the five needle sets of DECISIONS.md PR-67 and PR-68, as the real matchers of the
++# eight skip-scan benchmark cases built them (session 477's Needles.lean). One set a line: NAME then each needle in hex.
++literal_casei 55544638 55546638 55744638 55746638 75544638 75546638 75744638 75746638
++alternate 5574663853657175656e636573 4c6f6f6b4d617463686572 42797465436c6173736573 537061727365536574
++alternate_casei 555446 555466 557446 557466 755446 755466 757446 757466 4c4f4f 4c4f6f 4c6f4f 4c6f6f 6c4f4f 6c4f6f 6c6f4f 6c6f6f 425954 425974 427954 427974 625954 625974 627954 627974 535041 535061 537041 537061 735041 735061 737041 737061 c5bf50 c5bf70
++needles_dense 4649 464e 464f 4669 466e 466f 6649 664e 664f 6669 666e 666f
++needles_long 656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565656565 202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020
+diff --git a/SRC/scripts/lint.sh b/SRC/scripts/lint.sh
+index 8c10a45..27ed1af 100755
+--- a/SRC/scripts/lint.sh
++++ b/SRC/scripts/lint.sh
+@@ -32,8 +32,8 @@ check "panic!/unreachable! needs a trailing '-- unreachable: <why>' comment (no
+ # declarations, so it may use both `@[extern]` and `opaque` (DECISIONS.md A-18, P11.15b).
+ check "'opaque' is not allowed (no opaque FFI)" '^\s*(private |protected )?opaque\b' '^CODE/Leangrep(/|\.lean)' \
+   '^CODE/Leangrep/Os/IO\.lean:'
+-check "@[extern] is only allowed in Leangrep/Memchr and Leangrep/Os/IO" '@\[[^]]*\bextern\b' . \
+-  '^CODE/Leangrep/(Memchr(/|\.lean)|Os/IO\.lean:)'
++check "@[extern] is only allowed in Leangrep/Memchr, Leangrep/Os/IO and Leangrep/AhoCorasick/Packed/Teddy" \
++  '@\[[^]]*\bextern\b' . '^CODE/Leangrep/(Memchr(/|\.lean)|Os/IO\.lean:|AhoCorasick/Packed/Teddy\.lean:)'
+ if [ "$pure_filter" != '^()$' ]; then
+   check "IO in a pure-core module (move it to an IO.lean / IO/ module, Leangrep/Core or Leangrep/Cli)" \
+     '\bIO\b' "$pure_filter" ':[0-9]+:\s*(--|/-)'
+diff --git a/veriapps-build.toml b/veriapps-build.toml
+index dd6acea..79c72e0 100644
+--- a/veriapps-build.toml
++++ b/veriapps-build.toml
+@@ -2,8 +2,9 @@
+ # the app on its own machines, offline and twice per platform (outputs must match), and
+ # signs the result. It says WHAT is needed, never where to get it: no URLs.
+ #
+-# leangrep has no Lake dependencies and needs no third-party source: the two C shims in SRC/LEAN/c are
+-# part of the repository and are compiled by the lakefile with the system C compiler. Windows is
++# leangrep has no Lake dependencies and needs no third-party source: the three C files in SRC/LEAN/c are
++# part of the repository and are compiled by the lakefile with the system C compiler (leangrep_teddy.c's
++# vector code is x86-64 only, under #if: the macOS arm64 build compiles its scalar scan). Windows is
+ # not built: the OS shim (SRC/LEAN/c/leangrep_os.c) is POSIX (dirent, lstat, /proc/self/fd).
+ 
+ [app]
+```
+
 ### The later steps: briefs, not tasks
 
 Nothing below has a status marker, so the next-task rule never picks it. Each is built only after a planning session
@@ -40464,6 +41759,9 @@ session does first. The numbers are PR-62's (survey quality) unless a line says 
   **Q-87 answered A (A-78): plan the Teddy step.** Its planning session writes the tasks in exact text from PR-68's "What a
   step would be" (rg's choice of slim 128, slim 256 or fat at run time; the module, its Lean body `findAt`, the C file, the
   lakefile target, the lint exception, the differential suite), with PR-68's D column as the expected gain.
+  **Planned in session 478 (PR-69): P21.16** (above, after P21.15). Built and measured in a scratch worktree: the body
+  is `findAtSkip`, not `findAt`, so no proof changes; two Lean modules, the builder imported by `RabinKarp.lean`; every
+  output of the eight cases is rg's. PR-69 lists where the design departs from PR-68's sketch.
 - **System calls per file** (PR-62 item 9; A-59 allows a `read(2)` in `c/leangrep_os.c` for it). 9,300 calls where rg
   makes 5,700 on the tree search: 2,516 `stat`, 939 `fstat`, 778 `fcntl`. **First**: which call each comes from
   (`strace -k` or a breakpoint), and a prototype timed on `tree_literal`; an estimate of 2 to 3 ms a tree case.
@@ -40539,7 +41837,7 @@ PR-25 (accepted in principle, A-35; the user plans it, A-42).
 - **Cases it could move**: needle sets and alternations of 2 to 64 literals, at 3 to 4.7 times rg in session 255
   (`one_needles_dense` 4.6, `one_needles_long` 4.7, `one_alternate_casei` 4.1, `tree_alternates_casei` 3.7).
 - **First**: the user's decision on Phase 18 rule 9 ("No new C and no SIMD"; the FFI policy as amended by A-26). Nothing here can be
-  planned while that rule stands. **Teddy answered (A-77): allowed in C**, planned under Phase 21's item 8 brief; the rest of this
+  planned while that rule stands. **Teddy answered (A-77): allowed in C**, planned under Phase 21's item 8 brief and printed as P21.16 (session 478); the rest of this
   entry still waits. PR-23 item 2 has a measurement for Teddy and a proposal that needs no SIMD (a second byte in the scan).
 
 ### NP-3 `needs planning` `meta`'s reverse strategies: `ReverseSuffix`, `ReverseInner`, `ReverseAnchored`
