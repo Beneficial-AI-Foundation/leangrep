@@ -3,10 +3,11 @@ import PROOF.LeangrepProofs.GrepRegex.ScanLines
 import PROOF.LeangrepProofs.Searcher.Core
 import PROOF.LeangrepProofs.Searcher.Sink
 import PROOF.LeangrepProofs.Printer.Summary
+import PROOF.LeangrepProofs.Printer.Standard
 import SPEC.LeangrepSpec.Defs.Core.Search
 
 /-!
-# Proofs about `Leangrep/Core/Search.lean` (PLAN.md P18.2b, P21.6, P21.7)
+# Proofs about `Leangrep/Core/Search.lean` (PLAN.md P18.2b, P21.6, P21.7, P21.13)
 
 `SearchWorker.search` hands `searchWith` the search to run. It used to hand it a `fun`; it now
 hands it `searchPathOn` or `searchStdinOn`, two definitions that exist so that the compiler makes
@@ -23,9 +24,12 @@ The batched round is the loop for the instances the binary runs (PLAN.md Phase 2
 `matchByLineFast_drain` for the search worker's sink, `DrainSink` over the summary sink in `IO`, while
 the printer holds no output. Both are `Searcher.Core.matchByLineFast_eq`
 (`LeangrepProofs/Searcher/Core.lean`) with `RegexMatcher.scanCandidateLines_eq` and the sinks' laws.
+`matchByLineFast_standard` is the same for the standard sink (PLAN.md Phase 21, step 4, P21.13). It has no
+`_drain` twin: in `IO`, `DrainSink` takes and writes once a run where the loop writes once a line, the same
+bytes in other pieces (DECISIONS.md A-75).
 
 Main theorems: `searchPathOn_eq`, `searchStdinOn_eq`, `DrainSink.takesRuns`, `summaryTake_empty`,
-`matchByLineFast_summary`, `matchByLineFast_drain`.
+`matchByLineFast_summary`, `matchByLineFast_drain`, `matchByLineFast_standard`.
 -/
 namespace Leangrep.Core.SearchWorker
 
@@ -173,5 +177,22 @@ theorem matchByLineFast_drain (buf : ByteArray)
 /-- info: 'Leangrep.Core.SearchWorker.matchByLineFast_drain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms matchByLineFast_drain
+
+/-- The batched round is the loop for the regex matcher and the standard sink: every core, every
+buffer below `USize.size`, in any lawful monad with a clock (PLAN.md Phase 21, step 4, P21.13). -/
+theorem matchByLineFast_standard {m : Type → Type} [Monad m] [LawfulMonad m] [Printer.MonadClock m]
+    (buf : ByteArray)
+    (c : Searcher.Core GrepRegex.RegexMatcher GrepRegex.RegexCache
+      (Printer.StandardSink GrepRegex.RegexMatcher GrepRegex.RegexCache))
+    (hsz : buf.size < USize.size) :
+    Searcher.Core.matchByLineFast (m := m) buf c = Searcher.Core.matchByLineFastLoop buf c :=
+  Searcher.Core.matchByLineFast_eq buf c hsz (fun _ _ _ => GrepRegex.RegexMatcher.scanCandidateLines_eq _ _ _ _ _ _)
+    _ (Printer.StandardSink.takesRuns c.searcher) (fun h => by
+      change (!c.sink.plainRun c.searcher) = false at h
+      simpa using h)
+
+/-- info: 'Leangrep.Core.SearchWorker.matchByLineFast_standard' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms matchByLineFast_standard
 
 end Leangrep.Core.SearchWorker

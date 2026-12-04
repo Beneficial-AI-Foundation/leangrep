@@ -24,6 +24,7 @@ import PROOF.LeangrepProofs.Ignore.Dir
 import PROOF.LeangrepProofs.Ignore.Gitignore
 import PROOF.LeangrepProofs.Memchr
 import PROOF.LeangrepProofs.Printer.Summary
+import PROOF.LeangrepProofs.Printer.Standard
 import PROOF.LeangrepProofs.Printer.Util
 import PROOF.LeangrepProofs.RegexAutomata.Hybrid.Dfa
 import PROOF.LeangrepProofs.RegexAutomata.Hybrid.Search

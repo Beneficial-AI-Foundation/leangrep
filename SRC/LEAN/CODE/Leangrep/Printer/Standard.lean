@@ -44,6 +44,8 @@ Deliberate differences from Rust:
   copied on its first write (P12.3). `none` is only ever seen between the two calls; `takeCache`
   would make a new cache from the matcher then. The searcher's cache is another value (the
   `Sink` class has no way to pass one along).
+- `mayQuit` (PLAN.md Phase 21, step 4, P21.13; A-75; not Rust's: `Searcher/Sink.lean`): `false`
+  for a `plainRun` sink, which only goes on, so the searcher hands it runs of lines.
 - `@[inline]` (P18.2c) on the functions that print a plain line: `StandardImpl`'s getters,
   `write`, `writeLineTerm`, `writeSpec`, `writePath`, `writeLine`, `writeSearchPrelude`, every
   `PreludeWriter` function, `writePrelude`, `sinkFast`, `sink`, `fromMatch`, and
@@ -679,6 +681,17 @@ def finish (self : StandardSink M Cache) (searcher : Searcher) (finish : SinkFin
     let st := (st.addBytesSearched finish.byteCount).addBytesPrinted self.standard.wtr.count
     return { self with stats := some st }
 
+/-- Whether `matched` prints a line with no matcher call and only goes on (PLAN.md Phase 21, step
+4, P21.13, A-75): no match positions needed (no colour, `--column`, `-o`, statistics), no
+replacement, no trimming, no `--max-columns`, no byte offset, not multi-line, and no binary data
+found under `convert` (where `matched` answers `false`). Only such a sink takes runs (`mayQuit`). -/
+def plainRun (self : StandardSink M Cache) (searcher : Searcher) : Bool :=
+  !self.needsMatchGranularity && self.standard.config.replacement.isNone && self.stats.isNone &&
+  !(searcher.binaryDetection.convertByte.isSome && self.binaryByteOffset.isSome) &&
+  !self.standard.config.trimAscii && self.standard.config.maxColumns.isNone &&
+  !self.standard.config.byteOffset && !WriteColor.supportsColor self.standard.wtr &&
+  !searcher.multiLineWithMatcher self.matcher
+
 instance {m : Type → Type} [Monad m] [MonadClock m] : Searcher.Sink (StandardSink M Cache) m where
   matched s searcher mat := pure (s.matched searcher mat)
   context s searcher ctx := pure (s.context searcher ctx)
@@ -686,6 +699,8 @@ instance {m : Type → Type} [Monad m] [MonadClock m] : Searcher.Sink (StandardS
   binaryData s searcher off := pure (s.binaryData searcher off)
   begin s searcher := do pure (s.begin searcher (← MonadClock.monoNanosNow))
   finish s searcher fin := do pure (s.finish searcher fin (← MonadClock.monoNanosNow))
+  -- A plain sink only goes on, so the searcher may hand it runs (PLAN.md Phase 21, step 4, P21.13).
+  mayQuit s searcher := !s.plainRun searcher
 
 end StandardSink
 
