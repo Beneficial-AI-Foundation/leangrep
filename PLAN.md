@@ -28446,7 +28446,7 @@ P21.15, P21.16, P21.17 and P21.18**, in that order (P21.14 waits for P21.13 `[x]
 still free; P21.16 shares no file with them; P21.18 waits for P21.17 `[x]`, since its patch is written over P21.17's, and
 P21.17 `[~]` leaves P21.18 to a planning session). A session that finds them done (P21.13 and P21.14 `[x]` or `[~]`, P21.15 `[x]`,
 P21.16 `[x]` or `[~]`, P21.17 and P21.18 `[x]` or `[~]`) stops and reports that the next step needs its planning session (step 4's rest is briefs: the JSON sink, the equality where writes join, P18.3b again; what P21.8 left is DECISIONS.md PR-64, not planned: A-70; what step 3's planning left is PR-65, accepted (A-73), planned in
-session 470 as P21.12; A-73's (2) is PR-66, planned in part in session 480 as step 5's P21.17 and P21.18; step 5's rest, the end of `Input`, is a brief that waits for Q-88). It
+session 470 as P21.12; A-73's (2) is PR-66, planned in part in session 480 as step 5's P21.17 and P21.18; step 5's rest, the end of `Input`, is a brief whose planning waits for P21.17 and P21.18; Q-88 is answered A, A-80). It
 does not plan a step and does not build from a brief. Step 2's first planning session (session 457, A-64) wrote no
 task; after the user's answer B to Q-79 (A-65: the batched round) its second (session 458, A-66) printed P21.4 and the
 two `Api` changes; its third (session 460, A-68) printed P21.5, P21.6, P21.7 and P21.9; P21.8's (session 465, A-69) printed
@@ -43365,7 +43365,7 @@ session does first. The numbers are PR-62's (survey quality) unless a line says 
   - **P18.3b again** (Q-81 answered B, A-75): the loop's cost on the searches that keep it (context, `-m`, `--passthru`,
     match positions), measured, then P18.3b printed again if it clears rule 4's bar.
 
-#### Step 5: the copy of a matched line and the engine's cost a match (PR-65's remainder; A-73's (2), PR-66; planned in session 480, A-79: P21.17 and P21.18 printed, the end of `Input` below, Q-88)
+#### Step 5: the copy of a matched line and the engine's cost a match (PR-65's remainder; A-73's (2), PR-66; planned in session 480, A-79: P21.17 and P21.18 printed, the end of `Input` below, Q-88 answered A: A-80)
 
 - **What session 480 found** (A-79; DECISIONS.md PR-70 has the tables, PROGRESS.md "Session 480" the rest; evidence
   `/home/semar/.cache/leangrep-baselines/session480-pr66/`, not a dependency).
@@ -43385,10 +43385,10 @@ session does first. The numbers are PR-62's (survey quality) unless a line says 
   33. **What the specifications then say is Q-88** (PR-70 item 3): every theorem quantifying over an `Input` also speaks
       of inputs with an end, for which a definition reading `input.haystack` is false.
 
-- **Not printed: the end of `Input`** (the `Api` change A-73 decided: a field of `Util.Search.Input`). After Q-88's
-  answer, its planning session prints, in this order: (1) the field and the reads of point 32, each engine's congruence
+- **Not printed: the end of `Input`** (the `Api` change A-73 decided: a field of `Util.Search.Input`). Q-88 is answered A (A-80, the
+  user, 2026-12-05); its planning session prints, in this order: (1) the field and the reads of point 32, each engine's congruence
   lemma (the search on `i` is the search on `i.cut`, result and cache: `SearchCut` in `stmt/Stmt.lean` of the evidence
-  compiles against the prototype), and the specifications as Q-88 says (option A: the four definitions of
+  compiles against the prototype), and the specifications as A-80 says (Q-88's option A: the four definitions of
   `SPEC/LeangrepSpec/Defs/` read `input.logical`, no PRIMARY statement's text changes); the proofs that read
   `haystack.size` (126 lines in 12 files), `eoiFwd` (49 in 3), `isImpossible` (27 in 7), the look matcher (31 in 7) and
   `sparseMatchesAt` (19 in 1) are its sites, more than one session; (2) P21.18's `coreMatches` on the buffer with the end

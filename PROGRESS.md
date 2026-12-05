@@ -25534,3 +25534,13 @@ The timing, last as the session's brief asked, and two checks a review of the en
 - P21.17's header now says `find_cut` is restated (a strengthening); "In time" points here.
 
 **Next.** P21.17, then P21.18 (building sessions, by their steps).
+
+## Session 480, continued (2): 2026-12-05: Q-88 answered A (A-80); the build of P21.17 and P21.18 handed to a coordinator
+
+- The user answered Q-88: "lets do A". Recorded as **A-80** in DECISIONS.md; Q-88 off the open questions (Q-19, Q-42,
+  Q-43 remain); PR-70's header and PLAN.md's step 5 brief and task sentence say so. Nothing under `SRC/` changed.
+- The user asked for a prompt that builds P21.17 and then P21.18 through Orca workers (Claude Sonnet 5.5, high effort,
+  auto permission mode), one session after the other: `/home/semar/.cache/leangrep-baselines/p21.17-18-run/PROMPT.md`
+  (not a dependency). The builds are sessions 481 (P21.17) and 482 (P21.18).
+
+**Next.** P21.17, then P21.18 (by their steps); then the planning session for the end of `Input`, on A-80.

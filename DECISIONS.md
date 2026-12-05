@@ -3020,6 +3020,15 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   route and its question (Q-88). PR-70 has the measurements and where the plan departs from PR-66.
   - Statuses: PR-66 "planned in part (A-79, PR-70)". PR-70 "planned". New open question: Q-88. Open questions: Q-19, Q-42,
     Q-43 and Q-88; numbering continues from Q-89.
+- **A-80 (Q-88; PR-70 item 3; PR-66; A-79; PLAN.md Phase 21, step 5; 2026-12-05, the user, session 480).** Asked Q-88
+  (how the specifications follow an end in `Input`), the user answered **"lets do A"**: the specifications' definitions read
+  the cut. In `SPEC/LeangrepSpec/Defs/` the four definitions that read `input.haystack` (the NFA's `AcceptsFrom` in its
+  search specification, `Matches` in the strategy's, `PrefilterSkips`, and `Input.Valid`, whose `end_le` becomes
+  `input.end ≤ input.haystackEnd` with `input.haystackEnd ≤ input.haystack.size`) read `input.logical :=
+  input.haystack.extract 0 input.haystackEnd`; no PRIMARY statement's text changes; each spec is proved from the same spec
+  on the cut and one congruence lemma per engine; `specs.csv` and the category READMEs say "the haystack up to its end".
+  Options B and C are not taken. The end of `Input` stays a brief (PLAN.md "Step 5"): its planning session prints it on
+  this answer, after P21.17 and P21.18 are built. Q-88 off the list; open questions: Q-19, Q-42 and Q-43.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -3787,27 +3796,10 @@ the answer.` Numbering continues from Q-74.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
-- **Q-88 (PR-66; PR-70 item 3; A-73's (2); PLAN.md Phase 21, step 5).** An end in `Input` (`haystackEnd`, the twin of
-  `haystackStart`, default the haystack's size) makes every theorem that quantifies over an `Input` speak of inputs with an
-  end. For those the engines answer what they answer on the cut `haystack[..haystackEnd]` (session 480's run-first check:
-  74,176 spans, 0 differences, the cache included), so a specification that reads `input.haystack` is false for them as
-  written. Three ways: (A, the session's recommendation) **the specifications' definitions read the cut**: in
-  `SPEC/LeangrepSpec/Defs/` the four definitions that read `input.haystack` (the NFA's `AcceptsFrom` in its search
-  specification, `Matches` in the strategy's, `PrefilterSkips`, and `Input.Valid`, whose `end_le` becomes `input.end ≤
-  input.haystackEnd` with `input.haystackEnd ≤ input.haystack.size`) read `input.logical := input.haystack.extract 0
-  input.haystackEnd`; no PRIMARY statement's text changes, each definition is today's when the end is the size (a lemma,
-  compiled in session 480), and each spec is proved for every input from the same spec on the cut and one congruence lemma
-  per engine (the search on the buffer with an end is the search on the cut, result and cache); `specs.csv` and the
-  category READMEs say "the haystack up to its end". (B) **an end in the HIR semantics** (`Matches lm hay start end hir s
-  e`): the same proofs, and every statement that names `Matches` restated. (C) **a hypothesis** `input.haystackEnd =
-  input.haystack.size` added to each statement about an engine's answer: the cheapest, the guarantee unchanged for every
-  input the port could make before, but each such PRIMARY statement's text changes (CLAUDE.md: a statement is never
-  weakened; this one is not weaker on today's inputs, and says nothing of the new ones, which the matcher's override
-  covers by its equality with the default, A-62). Waits on the answer: the planning of step 5's end of `Input` (PLAN.md
-  "Step 5" brief), not P21.17 or P21.18.
 Q-35 was settled for this phase in A-33.
 Q-74, Q-75 and Q-78 were answered as A-59 (their text is this file at commit `92605a1`); Q-76 and Q-77 were rewritten there.
 Q-77 was answered as A-60 (its text is this file at commit `c47cc15`).
+Q-88 was answered as A-80 (its text is this file at commit `c510e2d`).
 Q-76 was answered as A-62 (its text is this file at commit `5ff6807`).
 Q-79 was answered as A-65 (its text is this file at commit `41cd8d5`).
 Q-80 was answered as A-67 (its text is this file at commit `d6030d6`).
@@ -6745,7 +6737,7 @@ and `scripts/mean-table.py` from the repository root after the layout move; its 
 (PLAN.md "The gate script" under Phase 19), and P21.16 extracts it again.
 
 
-### PR-70 PR-66 planned: the prefilters on the buffer and the lazy DFA's cost a match on the copy printed; the end of `Input` measured and checked, its semantics a question (2026-12-05, session 480, status: planned, A-79; PLAN.md P21.17 and P21.18, step 5's brief; Q-88)
+### PR-70 PR-66 planned: the prefilters on the buffer and the lazy DFA's cost a match on the copy printed; the end of `Input` measured and checked, its semantics a question (2026-12-05, session 480, status: planned, A-79; PLAN.md P21.17 and P21.18, step 5's brief; Q-88, answered A: A-80)
 
 Asked by the user (A-79). Evidence (not a dependency): `/home/semar/.cache/leangrep-baselines/session480-pr66/` (`bin/` the
 binaries, `proto/` the prototypes' patches, `instr*.txt` and `all57.txt` the instruction tables, `runfirst/` the
