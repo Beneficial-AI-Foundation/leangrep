@@ -25506,3 +25506,31 @@ P21.18 after P21.16, row 5 of Phase 21's "The steps", the task sentence, "Step 5
 
 **Next.** P21.17, then P21.18 (building sessions, by their steps). Step 5's end of `Input` waits for Q-88 and a planning
 session of its own.
+
+## Session 480, continued: 2026-12-05: P21.17's schedule as printed, its counts alone, P21.18's time estimate
+
+The timing, last as the session's brief asked, and two checks a review of the entry above asked for.
+
+- **One schedule A, B, B, A of the gate script on P21.17 as printed** (the gate script and the binaries extracted and
+  built in the fresh worktree of the end-to-end check: A `e1b1128446e3c130`, B `aa70ec7333cccd99`; batch start loads
+  1.88, 1.72, 1.65, 1.94; every `*.exit` 0, every `*.err` empty, both pooled files `Checks passed`): `ELIGIBLE
+  REGRESSIONS: none.` in both; `ELIGIBLE TARGET GAINS: ['one_invert', 'json_invert_2m', 'json_invert_8m']` (the
+  controls' file: none). On the medians: **`json_invert_8m` 1089.807 to 784.451 ms (−28.02%)**, `json_invert_2m` 125.725
+  to 91.711 ms (−27.05%); `one_invert` 64.821 to 58.818 ms (−9.26%: its instructions do not move, P21.17's step 2, so
+  noise on a case P21.17 does not touch). Geometric means after ÷ before 0.976 (54 cases), 0.973 (the first 47); after ÷
+  rg 2.19x (54), 2.08x (47); `compile_words_10k` +9.7% on the mean, +3.45% on the median (under the bar). A planning
+  session's reading, not the gate: P21.17's building session runs its own. The whole output:
+  `gate-P21.17/` in the evidence directory.
+- **P21.17's step 3 alone, as printed** (the same worktree, P21.18 undone with `git apply -R`): `lake build` 412 jobs, B `aa70ec7333cccd99` again; `lake test` 81 summary lines,
+  733,125 passed, 0 failed, 25,968 skipped (`printer-util: 121 passed, 0 failed, 0 skipped`, the printed comparison line);
+  `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`; `SPEC/` unchanged. So the
+  counts printed for P21.17 alone, and for P21.18's "before", are seen on P21.17 alone, not only on both together.
+- **P21.18's time, as printed** (`perf stat -r 10 -e task-clock` of `one_only_matching_dense`, P21.17's B against
+  P21.18's B, A, B, B, A, the 1-minute load 1.40 to 1.51: an estimate): 479.0, 423.0, 424.0, 479.0 ms: **−11.6%**, the
+  same in both pairs (the prototype's estimate was −11.9%); over the 8% bar with a margin, not a gate.
+- The five scratch worktrees (`leangrep-s480`, `-s480b`, `-s480c`, `-s480d`, `-s480e`) are removed (`--force`: each held
+  the collaborator's rename and patches); the others (`p18.4c`, `s472`, `s472a`, the orca worktree) are not this
+  session's and stay.
+- P21.17's header now says `find_cut` is restated (a strengthening); "In time" points here.
+
+**Next.** P21.17, then P21.18 (building sessions, by their steps).

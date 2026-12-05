@@ -41518,7 +41518,8 @@ index dd6acea..79c72e0 100644
 
 **Depends on:** P21.16 `[x]`. **Files:** `SRC/LEAN/CODE/Leangrep/GrepRegex/Matcher.lean`,
 `SRC/LEAN/PROOF/LeangrepProofs/GrepRegex/FoldMatches.lean`, `SRC/LEAN/Tests/PrinterUtil.lean`. **No file under
-`SRC/LEAN/SPEC/` changes, no `Api` changes, no theorem's statement changes.**
+`SRC/LEAN/SPEC/` changes and no `Api` changes. One theorem is restated: `find_cut`, with the new `preLocal` as its
+hypothesis, a strengthening (every choice the old `preLocal` accepted is still accepted); no other statement changes.**
 
 **Every command below is written from the repository root, one line at a time, with its directory on the line** (the
 layout of P21.16: `lake` runs in `SRC/LEAN`, the scripts are `SRC/scripts/…`, the binary is
@@ -41584,8 +41585,9 @@ millions of `instructions:u`, the mean of five runs; no output differs from rg's
 | ctl_one_literal | 11.8 | 22.7 | 22.7 | 1.000 |
 | ctl_tree_literal | 37.6 | 161.6 | 161.6 | 1.000 |
 
-In time: session 480 ran one schedule A, B, B, A of the gate script on this patch as printed; PROGRESS.md "Session
-480" has its reading (a planning session's, not the gate).
+In time (session 480, one schedule A, B, B, A of the gate script on this patch as printed, batch start loads 1.65 to
+1.94; a planning session's reading, not the gate; PROGRESS.md "Session 480, continued"): `json_invert_8m` 1089.8 to
+784.5 ms on the medians (−28.0%), `json_invert_2m` 125.7 to 91.7 ms (−27.1%); no eligible regression.
 
 **Teeth** (session 480, each a break of `preMatches` on purpose, the search's `stop` and the loop's bound set to
 `min (stop + 1) haystack.size` for one prefilter kind, suite `printer-util` run): memmem 319 failed checks (318
@@ -42533,8 +42535,8 @@ millions of `instructions:u`, the mean of five runs; no output differs from rg's
 | ctl_one_literal | 11.8 | 22.7 | 22.7 | 1.000 |
 | ctl_tree_literal | 37.6 | 161.6 | 161.6 | 1.000 |
 
-In time, the prototype of the same two pieces (session 480, A, B, B, A pairs of `perf stat -r 10` at a load of 1.3 to 4:
-an estimate): `one_only_matching_dense` about 481 to 424 ms (−11.9%).
+In time (session 480, `perf stat -r 10 -e task-clock`, A, B, B, A at a 1-minute load of 1.40 to 1.51: an estimate, not
+the gate): `one_only_matching_dense` 479.0 to 423.5 ms (−11.6%).
 
 **Steps.** From the repository root, in this order, one line at a time.
 
