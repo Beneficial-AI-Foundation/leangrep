@@ -1,6 +1,6 @@
 import CODE.Leangrep.RegexAutomata.Meta.Regex
 import PROOF.LeangrepProofs.GrepRegex.NonMatching
-import PROOF.LeangrepProofs.RegexAutomata.Hybrid.Search
+import PROOF.LeangrepProofs.RegexAutomata.Hybrid.SearchRO
 import PROOF.LeangrepProofs.RegexAutomata.Meta.Literal
 import PROOF.LeangrepProofs.RegexAutomata.Meta.Strategy
 import PROOF.LeangrepProofs.RegexAutomata.Nfa.Thompson.Compiler

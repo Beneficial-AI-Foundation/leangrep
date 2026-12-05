@@ -49,6 +49,9 @@ Deliberate differences from Rust:
   `findFwdImp` (`LeangrepProofs/RegexAutomata/Hybrid/SearchRO.lean`, `findFwdImpFast_eq`). A caller that
   searches many windows of one haystack writes the counters of the finished searches once
   (`addSearched`). Nothing in Rust corresponds: there the cache is written in place.
+- `findFwd` (`find_fwd`) runs `findFwdImpFast`, not `findFwdImp` (PLAN.md P21.18): the match is kept as
+  a state and an offset, with no `some (HalfMatch ..)` built for each byte read in a match state. The
+  two are equal (`findFwdImpFast_eq`); `findFwd` is defined after `findFwdImpFast`, which it calls.
 - `fwdAfter`, `revLoop` and `revAfter` take a proof of the position's bound (`«at» < input.end`,
   `input.start ≤ «at»`), and `scanRev` stops at `pos ≤ lo` (Rust: `at == start`), so that the
   loops end by a measure (PLAN.md P19.12); `findRevImp` tests `start < end` where Rust tests
@@ -309,15 +312,6 @@ def findFwdImp (dfa : DFA) (input : Input) (pre : Option Util.Prefilter) (earlie
   Cache.searchStart «at»
   fwdLoop dfa input pre earliest universalStart «at» sid none
 
-/-- `find_fwd`: the end of the leftmost match (or the earliest one seen), if any. An anchored
-search has no prefilter. -/
-@[inline]
-def findFwd (dfa : DFA) (input : Input) : LazyM MatchError (Option HalfMatch) :=
-  if input.isDone then pure none
-  else
-    let pre := if input.getAnchored.isAnchored then none else dfa.config.getPrefilter
-    findFwdImp dfa input pre input.getEarliest
-
 /-! ### The forward search on a cache it only reads (PLAN.md Phase 21, step 2)
 
 `fwdLoopRO`, `fwdAfterRO` and `fwdFinishRO` run `fwdLoop`, `fwdAfter` and `fwdFinish` on a cache
@@ -514,6 +508,15 @@ def findFwdImpFast (dfa : DFA) (input : Input) (pre : Option Util.Prefilter) (ea
     Cache.searchStart at0
     resumeFwd dfa input pre earliest universalStart
       (fwdLoopRO dfa cache input pre earliest universalStart at0 sid unknownRO 0 at0)
+
+/-- `find_fwd`: the end of the leftmost match (or the earliest one seen), if any. An anchored
+search has no prefilter. -/
+@[inline]
+def findFwd (dfa : DFA) (input : Input) : LazyM MatchError (Option HalfMatch) :=
+  if input.isDone then pure none
+  else
+    let pre := if input.getAnchored.isAnchored then none else dfa.config.getPrefilter
+    findFwdImpFast dfa input pre input.getEarliest
 
 /-- The counters `k` finished searches write, at once: what is left of a search in progress is
 counted (as `Cache.searchStart` does), then the `n` bytes they searched, and no search is in

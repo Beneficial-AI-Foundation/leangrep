@@ -162,7 +162,7 @@ theorem trySearchFwd_window (dfa : Hybrid.DFA) (hu : (dfa.nfa.hasEmpty && dfa.nf
   rw [key, window_eq hay pos hpos]
   unfold findFwd
   have hd : ¬ pos > hay.size := by omega
-  simp [Input.isDone, Input.getAnchored, Anchored.isAnchored, Input.getEarliest, hd]
+  simp [findFwdImpFast_eq, Input.isDone, Input.getAnchored, Anchored.isAnchored, Input.getEarliest, hd]
 
 /-- The lazy DFA's search of one line: `findFwdImp` on the forward cache, and the PikeVM on an error. -/
 theorem find_core (m : RegexMatcher) (hfl : m.fastLineRegex = none) (c : Meta.Core) (hst : m.regex.strat = .core c)

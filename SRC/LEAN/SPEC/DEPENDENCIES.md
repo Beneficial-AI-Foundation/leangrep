@@ -33,9 +33,9 @@ proof uses it, SECONDARY otherwise.
 | `ignore_sources_combine` | PRIMARY | — | — |
 | `impossible_search_check_sound` | SECONDARY | `regex_properties_sound` | `regex_half_search_correct`, `regex_is_match_correct` |
 | `inner_literals_sound` | SECONDARY | — | `matcher_built_from_patterns` |
-| `lazy_dfa_fast_find_same` | SECONDARY | — | `fast_line_search_same_drain`, `fast_line_search_same_summary` |
+| `lazy_dfa_fast_find_same` | SECONDARY | — | `fast_line_search_same_drain`, `fast_line_search_same_summary`, `lazy_dfa_forward_search_correct` |
 | `lazy_dfa_fast_scan_same` | SECONDARY | — | `lazy_dfa_forward_search_correct` |
-| `lazy_dfa_forward_search_correct` | SECONDARY | `lazy_dfa_fast_scan_same`, `memchr2_finds_first`, `memchr3_finds_first`, `memchr_finds_first`, `regex_properties_sound`, `utf8_ranges_exact`, `utf8_ranges_shape` | `regex_half_search_correct`, `regex_is_match_correct` |
+| `lazy_dfa_forward_search_correct` | SECONDARY | `lazy_dfa_fast_find_same`, `lazy_dfa_fast_scan_same`, `memchr2_finds_first`, `memchr3_finds_first`, `memchr_finds_first`, `regex_properties_sound`, `utf8_ranges_exact`, `utf8_ranges_shape` | `regex_half_search_correct`, `regex_is_match_correct` |
 | `line_match_check_correct` | PRIMARY | `regex_half_search_correct` | — |
 | `line_stepper_correct` | PRIMARY | `memchr_finds_first`, `memchr_none_when_absent` | — |
 | `literal_alternation_extracted` | SECONDARY | — | `literal_alternation_search_correct`, `regex_half_search_correct`, `regex_is_match_correct` |

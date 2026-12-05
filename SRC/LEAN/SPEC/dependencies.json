@@ -28,7 +28,7 @@
   "LeangrepSpec.inner_literals_sound": {"proof": "LeangrepProofs.inner_literals_sound", "class": "SECONDARY", "uses": []},
   "LeangrepSpec.lazy_dfa_fast_find_same": {"proof": "LeangrepProofs.lazy_dfa_fast_find_same", "class": "SECONDARY", "uses": []},
   "LeangrepSpec.lazy_dfa_fast_scan_same": {"proof": "LeangrepProofs.lazy_dfa_fast_scan_same", "class": "SECONDARY", "uses": []},
-  "LeangrepSpec.lazy_dfa_forward_search_correct": {"proof": "LeangrepProofs.lazy_dfa_forward_search_correct", "class": "SECONDARY", "uses": ["LeangrepSpec.lazy_dfa_fast_scan_same", "LeangrepSpec.memchr2_finds_first", "LeangrepSpec.memchr3_finds_first", "LeangrepSpec.memchr_finds_first", "LeangrepSpec.regex_properties_sound", "LeangrepSpec.utf8_ranges_exact", "LeangrepSpec.utf8_ranges_shape"]},
+  "LeangrepSpec.lazy_dfa_forward_search_correct": {"proof": "LeangrepProofs.lazy_dfa_forward_search_correct", "class": "SECONDARY", "uses": ["LeangrepSpec.lazy_dfa_fast_find_same", "LeangrepSpec.lazy_dfa_fast_scan_same", "LeangrepSpec.memchr2_finds_first", "LeangrepSpec.memchr3_finds_first", "LeangrepSpec.memchr_finds_first", "LeangrepSpec.regex_properties_sound", "LeangrepSpec.utf8_ranges_exact", "LeangrepSpec.utf8_ranges_shape"]},
   "LeangrepSpec.line_match_check_correct": {"proof": "LeangrepProofs.line_match_check_correct", "class": "PRIMARY", "uses": ["LeangrepSpec.regex_half_search_correct"]},
   "LeangrepSpec.line_stepper_correct": {"proof": "LeangrepProofs.line_stepper_correct", "class": "PRIMARY", "uses": ["LeangrepSpec.memchr_finds_first", "LeangrepSpec.memchr_none_when_absent"]},
   "LeangrepSpec.literal_alternation_extracted": {"proof": "LeangrepProofs.literal_alternation_extracted", "class": "SECONDARY", "uses": []},

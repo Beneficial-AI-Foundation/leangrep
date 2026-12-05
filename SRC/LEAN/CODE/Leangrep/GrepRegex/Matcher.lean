@@ -32,6 +32,9 @@ Deliberate differences from Rust:
   holds (`find_cut` in `LeangrepProofs/GrepRegex/FoldMatches.lean`), and the copy stays when it does not (two
   malformed choices that would read past the end). That file proves the override equal to the default body,
   the cache included.
+  For the `Core` strategy with a lazy DFA, its cache is taken out of the `Meta.Cache` once for the line,
+  the lazy DFA searched directly for each match and the PikeVM on a quit or a give-up (`coreMatches`, on the
+  default's copy; PLAN.md P21.18).
 -/
 namespace Leangrep.GrepRegex
 
@@ -329,9 +332,50 @@ prefilter's search, on the buffer itself. -/
         | (s, true) => preMatches pre info hay stop step fuel m.end (some m.end) s
         | (s, false) => s
 
+/-- The `Core` strategy's search of `hay` from `pos` (the default body's `searchWith` of `input hay pos`), on a
+`Meta.Cache` split in two: `rest` (its `hybrid` unread) and the lazy DFA's cache `hc`, which the search writes in
+place. The lazy DFA first, after `isImpossible` (as `Meta.Regex.searchWith`); on a quit or a give-up the PikeVM on
+the same input (as `Meta.Core.search`). -/
+@[inline] def coreFind (c : RegexAutomata.Meta.Core) (h : RegexAutomata.Hybrid.Regex)
+    (info : RegexAutomata.Meta.RegexInfo) (hay : ByteArray) (pos : Nat) (rest : RegexAutomata.Meta.Cache)
+    (hc : RegexAutomata.Hybrid.Regex.Cache) :
+    Option RegexAutomata.Match × RegexAutomata.Meta.Cache × RegexAutomata.Hybrid.Regex.Cache :=
+  let input : Input := { haystack := hay, span := ⟨pos, hay.size⟩, anchored := .no, earliest := false }
+  if info.isImpossible input then (none, rest, hc) else
+  match RegexAutomata.Hybrid.Regex.M.runOn (h.trySearch input) hc with
+  | (.ok r, hc) => (r, rest, hc)
+  | (.error _, hc) =>
+    let (r, rest) := (c.searchNofail input).run rest
+    (r, rest, hc)
+
+/-- The `Core` strategy's matches in `hay` from `lastEnd`, when it has a lazy DFA: `Matcher.foldLoop`'s loop with
+`coreFind`'s search, the lazy DFA's cache `hc` held apart from the rest of the `Meta.Cache` for the whole line
+instead of taken out and put back for each match. It answers what the default body answers, the cache and the
+state included (`LeangrepProofs/GrepRegex/FoldMatches.lean`, `coreMatches_eq`). -/
+@[specialize] def coreMatches {σ : Type} (c : RegexAutomata.Meta.Core) (h : RegexAutomata.Hybrid.Regex)
+    (info : RegexAutomata.Meta.RegexInfo) (hay : ByteArray) (step : σ → Match → σ × Bool) :
+    Nat → Nat → Option Nat → RegexAutomata.Meta.Cache → RegexAutomata.Hybrid.Regex.Cache → σ →
+      RegexAutomata.Meta.Cache × RegexAutomata.Hybrid.Regex.Cache × σ
+  | 0, _, _, rest, hc, s => (rest, hc, s)
+  | fuel + 1, lastEnd, lastMatch, rest, hc, s =>
+    if lastEnd > hay.size then (rest, hc, s) else
+    match coreFind c h info hay lastEnd rest hc with
+    | (none, rest, hc) => (rest, hc, s)
+    | (some x, rest, hc) =>
+      let m := Match.new x.start x.end
+      if m.start == m.end then
+        if lastMatch == some m.end then coreMatches c h info hay step fuel (m.end + 1) lastMatch rest hc s
+        else match step s m with
+          | (s, true) => coreMatches c h info hay step fuel (m.end + 1) (some m.end) rest hc s
+          | (s, false) => (rest, hc, s)
+      else match step s m with
+        | (s, true) => coreMatches c h info hay step fuel m.end (some m.end) rest hc s
+        | (s, false) => (rest, hc, s)
+
 /-- `foldMatchesTo` for `RegexMatcher`: for the `Pre` strategy, `preMatches` on the buffer when the prefilter is
-`preLocal` (it reads only the span it is given: `find_cut`), and on the default body's copy otherwise;
-for the others, the default body. -/
+`preLocal` (it reads only the span it is given: `find_cut`), and on the default body's copy otherwise; for the
+`Core` strategy with a lazy DFA (and a cache that has its half), `coreMatches` on the default body's copy; for
+the others, the default body. -/
 @[inline] def foldMatchesToImpl {σ : Type} (m : RegexMatcher) (haystack : ByteArray) (pos stop : Nat)
     (cache : RegexCache) (s : σ) (step : σ → Match → σ × Bool) : (RegexCache × Except NoError Unit) × σ :=
   let dflt (_ : Unit) :=
@@ -346,7 +390,14 @@ for the others, the default body. -/
     let stop := min stop haystack.size
     let hay := if preLocal p.pre haystack then haystack else Matcher.cutAt haystack stop
     ((cache, .ok ()), preMatches p.pre m.regex.info hay stop step (stop + 2) pos none s)
-  | _ => dflt ()
+  | .core c =>
+    match c.hybrid, cache with
+    | some h, { regex := { capmatches, pikevm, hybrid := some hc, nofail }, fastLine } =>
+      let hay := Matcher.cutAt haystack stop
+      let (rest, hc, s) := coreMatches c h m.regex.info hay step (hay.size + 2) pos none
+        { capmatches, pikevm, nofail } hc s
+      (({ regex := { rest with hybrid := some hc }, fastLine }, .ok ()), s)
+    | _, _ => dflt ()
 
 end RegexMatcher
 

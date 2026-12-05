@@ -21,6 +21,11 @@ skip table whose offset is not below the hash length (or a haystack of `USize.si
 false for them, `find_cut` assumes it true, and the override keeps the copy for them. `Skip.new` builds no such table
 (`Skip.new_wf`); that `Finder.new` builds no such finder is checked by suite `printer-util`, not proved. `preMatches_eq` is an induction on the fuel. `RegexMatcher.foldMatchesInContext_eq` puts it together with
 `Printer.foldMatchesInContext_eq`: the sinks' iteration on a `RegexMatcher` is P21.11's fold.
+
+For the `Core` strategy with a lazy DFA the override is `coreMatches` (PLAN.md P21.18): the default body's search on a
+cache split in two (the lazy DFA's cache apart) is `coreFind`'s (`findAt_core`: `searchWith` is `isImpossible`, then
+`Core.search`, from `Core.search_run_some`, and the PikeVM leaves `hybrid` alone, the private `searchNofail_hybrid`),
+and `coreMatches_eq` is the same induction on the fuel as `preMatches_eq`.
 -/
 
 namespace Leangrep.GrepRegex
@@ -756,6 +761,92 @@ theorem preMatches_eq (m : RegexMatcher) (p : Meta.Pre) (hst : m.regex.strat = .
             · rfl
             · exact ih _ _ _ _
 
+/-! ## The `Core` strategy with a lazy DFA -/
+
+/-- The PikeVM's search leaves the cache's `hybrid` as it is: run on a cache with another `hybrid`, it answers
+the same and leaves the same cache with that `hybrid`. -/
+private theorem searchNofail_hybrid (core : Meta.Core) (input : Input) (c : Meta.Cache)
+    (x : Option Hybrid.Regex.Cache) :
+    (core.searchNofail input).run { c with hybrid := x } =
+      (((core.searchNofail input).run c).1, { ((core.searchNofail input).run c).2 with hybrid := x }) := by
+  simp only [Meta.Core.searchNofail, StateT.run, modifyGet, MonadStateOf.modifyGet, StateT.modifyGet, modify, bind,
+    StateT.bind, pure]
+  generalize core.pikevm.searchSlots input c.capmatches.slots c.pikevm = p
+  obtain ⟨⟨pid, sl⟩, pc⟩ := p
+  rfl
+
+/-- The default body's search of `hay` from `pos`, for the `Core` strategy with a lazy DFA, on a cache whose main
+half has the lazy DFA's cache `hc`: `coreFind`'s, on the cache split in two. -/
+theorem findAt_core (m : RegexMatcher) (c : Meta.Core) (hst : m.regex.strat = .core c) (h : Hybrid.Regex)
+    (hh : c.hybrid = some h) (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) (rest : Meta.Cache)
+    (hc : Hybrid.Regex.Cache) (fastLine : Option Meta.Cache) :
+    Matcher.findAt m hay pos ⟨{ rest with hybrid := some hc }, fastLine⟩ =
+      match RegexMatcher.coreFind c h m.regex.info hay pos rest hc with
+      | (r, rest, hc) =>
+        (⟨{ rest with hybrid := some hc }, fastLine⟩, .ok (r.map fun x => Matcher.Match.new x.start x.end)) := by
+  rw [findAt_eq, Meta.Regex.searchWith_run]
+  unfold RegexMatcher.coreFind RegexMatcher.input
+  rw [setRange_eq hay pos hpos]
+  by_cases hi : m.regex.info.isImpossible
+      { haystack := hay, span := ⟨pos, hay.size⟩, anchored := .no, earliest := false, haystackStart := 0 } = true
+  · simp only [hi, ↓reduceIte]
+  · simp only [hi, Bool.false_eq_true, ↓reduceIte, hst, Meta.Strategy.search]
+    rw [Meta.Core.search_run_some c h hh _ _ hc rfl]
+    generalize Hybrid.Regex.M.runOn (h.trySearch _) hc = p
+    obtain ⟨r, hc'⟩ := p
+    cases r with
+    | ok r => rfl
+    | error e =>
+      dsimp only
+      rw [searchNofail_hybrid]
+      rfl
+
+/-- info: 'Leangrep.GrepRegex.findAt_core' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms findAt_core
+
+/-- `coreMatches` is the default body's loop on `hay`, on the cache split in two, for the `Core` strategy with a
+lazy DFA. -/
+theorem coreMatches_eq (m : RegexMatcher) (c : Meta.Core) (hst : m.regex.strat = .core c) (h : Hybrid.Regex)
+    (hh : c.hybrid = some h) (hay : ByteArray) (fastLine : Option Meta.Cache)
+    {σ : Type} (step : σ → Matcher.Match → σ × Bool) :
+    ∀ (fuel lastEnd : Nat) (lastMatch : Option Nat) (rest : Meta.Cache) (hc : Hybrid.Regex.Cache) (s : σ),
+      Matcher.foldLoop (Matcher.findAt m hay) hay.size step fuel lastEnd lastMatch
+          ⟨{ rest with hybrid := some hc }, fastLine⟩ s =
+        match RegexMatcher.coreMatches c h m.regex.info hay step fuel lastEnd lastMatch rest hc s with
+        | (rest, hc, s) => ((⟨{ rest with hybrid := some hc }, fastLine⟩, .ok ()), s) := by
+  intro fuel
+  induction fuel with
+  | zero => intros; rfl
+  | succ n ih =>
+    intro lastEnd lastMatch rest hc s
+    unfold Matcher.foldLoop RegexMatcher.coreMatches
+    by_cases hgt : lastEnd > hay.size
+    · simp only [hgt, ↓reduceIte]
+    · simp only [hgt, ↓reduceIte]
+      rw [findAt_core m c hst h hh hay lastEnd (by omega) rest hc fastLine]
+      generalize RegexMatcher.coreFind c h m.regex.info hay lastEnd rest hc = p
+      obtain ⟨r, rest', hc'⟩ := p
+      cases r with
+      | none => rfl
+      | some x =>
+        dsimp only [Option.map_some]
+        by_cases he : ((Matcher.Match.new x.start x.end).start == (Matcher.Match.new x.start x.end).end) = true
+        · simp only [he, ↓reduceIte]
+          split
+          · exact ih _ _ _ _ _
+          · rcases step s _ with ⟨s', _ | _⟩
+            · rfl
+            · exact ih _ _ _ _ _
+        · simp only [he, Bool.false_eq_true, ↓reduceIte]
+          rcases step s _ with ⟨s', _ | _⟩
+          · rfl
+          · exact ih _ _ _ _ _
+
+/-- info: 'Leangrep.GrepRegex.coreMatches_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms coreMatches_eq
+
 /-- `RegexMatcher`'s `foldMatchesTo` answers what the default body answers, the cache and the state included. -/
 theorem RegexMatcher.foldMatchesTo_eq (m : RegexMatcher) (haystack : ByteArray) (pos stop : Nat) (cache : RegexCache)
     {σ : Type} (s : σ) (step : σ → Matcher.Match → σ × Bool) :
@@ -765,7 +856,12 @@ theorem RegexMatcher.foldMatchesTo_eq (m : RegexMatcher) (haystack : ByteArray) 
   show RegexMatcher.foldMatchesToImpl m haystack pos stop cache s step = _
   unfold RegexMatcher.foldMatchesToImpl
   cases hst : m.regex.strat with
-  | core c => rfl
+  | core c =>
+    dsimp only
+    split
+    · rename_i h capmatches pikevm hc nofail fastLine hh
+      exact (coreMatches_eq m c hst h hh _ fastLine step _ pos none { capmatches, pikevm, nofail } hc s).symm
+    · rfl
   | pre p =>
     dsimp only
     have hle := Nat.min_le_right stop haystack.size
