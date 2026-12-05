@@ -27,10 +27,11 @@ Deliberate differences from Rust:
   `LeangrepProofs/GrepRegex/ScanLines.lean` proves the override equal to the default body, the
   cache included. `window`, `candidateLine` and `input` are no longer `private`: the proofs name them.
 - `foldMatchesTo` (PLAN.md Phase 21, step 3, P21.12; not Rust's: `Matcher.lean` header) is overridden
-  for the `Pre` strategy: the prefilter is called directly, one call a match (`preMatches`), and when it
-  reads only the span it is given (`memchr`, `memchr2`, `memchr3`, a byte set: `preLocal`) it searches
-  the buffer up to the end, without the default's copy. `LeangrepProofs/GrepRegex/FoldMatches.lean` proves the override
-  equal to the default body, the cache included.
+  for the `Pre` strategy: the prefilter is called directly, one call a match (`preMatches`), on the buffer
+  up to the end, without the default's copy: a prefilter reads only the span it is given when `preLocal`
+  holds (`find_cut` in `LeangrepProofs/GrepRegex/FoldMatches.lean`), and the copy stays when it does not (two
+  malformed choices that would read past the end). That file proves the override equal to the default body,
+  the cache included.
 -/
 namespace Leangrep.GrepRegex
 
@@ -275,14 +276,23 @@ mode, a cache without the lazy DFA's). -/
 
 /-! ### `foldMatchesTo` (PLAN.md Phase 21, step 3, P21.12) -/
 
-/-- The prefilters that read only the span they are given, so that a search of the buffer up to an
-end answers what a search of the copy cut there answers. -/
-def preLocal : RegexAutomata.Util.Prefilter.Choice → Bool
-  | .memchr _ | .memchr2 _ _ | .memchr3 _ _ _ | .byteSet _ => true
-  | _ => false
+/-- Whether the prefilter reads only the span it is given, so that its search of `haystack` up to an
+end answers what its search of the copy cut there answers (`find_cut`). False only for a memmem finder
+whose Two-Way critical position is not inside its needle, and for a Rabin-Karp skip table whose offset is
+not below the hash length or a haystack of `USize.size` bytes or more: those would read past the end.
+`Skip.new` builds no such table (`Skip.new_wf`, `SkipWF.k_lt`); that `Finder.new` builds no such finder is
+checked by suite `printer-util`, not proved. Constant time. -/
+def preLocal (c : RegexAutomata.Util.Prefilter.Choice) (haystack : ByteArray) : Bool :=
+  match c with
+  | .memmem f =>
+    match f.kind with
+    | .twoWay tw _ => tw.criticalPos < f.needle.size
+    | _ => true
+  | .rabinKarp rk (some s) => s.k < rk.hashLen && haystack.usize.toNat == haystack.size
+  | _ => true
 
--- ponytail: memmem, Rabin-Karp and Aho-Corasick keep the copy (their locality is a proof over their loops); an end
--- in `Input` (A-73, Q-84 A) or a congruence lemma for each takes the copy away for them too.
+-- ponytail: a malformed memmem finder or skip table keeps the copy (`preLocal`); a proof that `Finder.new`'s
+-- critical position is inside its needle (with `Skip.new_wf`) would let the override drop the test and the copy.
 
 /-- `isImpossible` of the search of `haystack[..stop]` from `pos`, unanchored. -/
 @[inline] def impossibleTo (info : RegexAutomata.Meta.RegexInfo) (pos stop : Nat) : Bool :=
@@ -319,8 +329,9 @@ prefilter's search, on the buffer itself. -/
         | (s, true) => preMatches pre info hay stop step fuel m.end (some m.end) s
         | (s, false) => s
 
-/-- `foldMatchesTo` for `RegexMatcher`: for the `Pre` strategy, `preMatches`, on the buffer when its
-prefilter is `preLocal` and on the default body's copy otherwise; for the others, the default body. -/
+/-- `foldMatchesTo` for `RegexMatcher`: for the `Pre` strategy, `preMatches` on the buffer when the prefilter is
+`preLocal` (it reads only the span it is given: `find_cut`), and on the default body's copy otherwise;
+for the others, the default body. -/
 @[inline] def foldMatchesToImpl {σ : Type} (m : RegexMatcher) (haystack : ByteArray) (pos stop : Nat)
     (cache : RegexCache) (s : σ) (step : σ → Match → σ × Bool) : (RegexCache × Except NoError Unit) × σ :=
   let dflt (_ : Unit) :=
@@ -333,7 +344,7 @@ prefilter is `preLocal` and on the default body's copy otherwise; for the others
   match m.regex.strat with
   | .pre p =>
     let stop := min stop haystack.size
-    let hay := if preLocal p.pre then haystack else Matcher.cutAt haystack stop
+    let hay := if preLocal p.pre haystack then haystack else Matcher.cutAt haystack stop
     ((cache, .ok ()), preMatches p.pre m.regex.info hay stop step (stop + 2) pos none s)
   | _ => dflt ()
 

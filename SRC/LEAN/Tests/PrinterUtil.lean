@@ -172,20 +172,29 @@ def preKind (m : RegexMatcher) : String :=
     | .byteSet _ => "byteSet" | .rabinKarp .. => "rabinKarp" | .ahoCorasick .. => "ahoCorasick"
   | .core _ => "core"
 
+/-- 70 needles (more than 64: Aho-Corasick), five of them with a line terminator inside. -/
+def acPattern : String :=
+  "a\ne|\nx|e\n|b\r|x\n|" ++ String.intercalate "|" ((List.range 65).map fun i => s!"w{i}q")
+
 /-- `foldMatchesInContext` against `foldIterAtInContext` (PLAN.md P21.12; the run-first check of
 `RegexMatcher.foldMatchesTo_eq` through `foldMatchesInContext_eq`, Phase 13 rule 3): for every range of every
 buffer, each searcher, and a step that goes on and one that stops at the second match, the same matches and
 the same result, for patterns of every prefilter of the `Pre` strategy and of the other strategy. The cache
-has no `==`; the theorem covers it. -/
+has no `==`; the theorem covers it. The memmem, Teddy and Aho-Corasick patterns with a line terminator in a
+needle (`\nx`, `a\ne`, `e\n`, `b\r`, `a\ne|e\n|b\r`, `e\ne|\r\na|x\n`, `acPattern`) have needles that straddle a
+range's end, where the buffer and the copy differ (those that end in the terminator, one byte past a range that
+leaves it out, catch a window one byte too long); and `preLocal` holds for every `Pre` pattern and buffer
+(otherwise the override keeps the copy, and the check would pass without testing the buffer). -/
 def foldMatchesChecks : TestM Unit := do
   let mut comps := 0
+  let mut notLocal := 0
   let mut found := 0
   let mut stopped := 0
   let mut cut := 0
   let mut diffs := 0
   let mut kinds : Array (String × Nat) := #[]
   for p in ["e", "e|x", "e|x|a", "a|b|e|x", "\n", "\r", "e|\r", "\r|\n|x", "[\r\na-c]", "ab", "aa", "ab|ba|e", "a\nx|ee", "foo|bar|baz|hello|there|xyz",
-      "a*", "", r"\b", r"[A-Z]\w+", "(?m)^", "$", "e$", "^e", "(?s:a.)", "x\n"] do
+      "\nx", "a\ne", "e\n", "b\r", "a\ne|e\n|b\r", "e\ne|\r\na|x\n", acPattern, "a*", "", r"\b", r"[A-Z]\w+", "(?m)^", "$", "e$", "^e", "(?s:a.)", "x\n"] do
     match RegexMatcher.new p with
     | .error e => fail "printer-util/foldMatchesInContext" s!"{p} does not build: {e}"
     | .ok matcher =>
@@ -193,6 +202,10 @@ def foldMatchesChecks : TestM Unit := do
       let mut n := 0
       for buf in [b "", b "e", b "eee\n", b "hello there", b "a aa\n aaa", b "Foo Bar\nbaz", b "x\nxx\n",
           b "ab ab\r\na b", b "😀e😀\n", b "abba\nee\nfoo bar\n", b "xe\nex\n\nae"] do
+        if let .pre pre := matcher.regex.strat then
+          if !RegexMatcher.preLocal pre.pre buf then
+            notLocal := notLocal + 1
+            fail "printer-util/foldMatchesInContext/preLocal" s!"{p} {repr buf.toList}"
         for searcher in [singleLine, crlfLine, multiLine] do
           for start in [0:buf.size + 1] do
             for stop in [start:buf.size + 1] do
@@ -216,11 +229,21 @@ def foldMatchesChecks : TestM Unit := do
         | none => kinds.push (kind, n)
   IO.println s!"  [foldMatchesInContext] {comps} comparisons ({found} with a match, {stopped} stopped by the step, {cut} cut before the buffer's end); by prefilter: {kinds}"
   checkEq "printer-util/foldMatchesInContext/differences" diffs 0
+  checkEq "printer-util/foldMatchesInContext/preLocal false" notLocal 0
+  -- `preLocal` for long and periodic needles too, which the comparisons above do not search
+  let long := ["abababab", "aaaaaaaaaaaaaaaaaaaaaaaaab", "abcabcabcabd", "zzzzzzzzzzzzzzzzzzzzzzzz", "baaaaaaaab",
+    "the quick brown fox jumps", "aab|abab|abcabcabcabd|zzzzzzzzzzzzzzzzzzzzzzzz"]
+  let mut longNotLocal : List String := []
+  for p in long do
+    if let .ok matcher := RegexMatcher.new p then
+      if let .pre pre := matcher.regex.strat then
+        if !RegexMatcher.preLocal pre.pre (b "hello") then longNotLocal := p :: longNotLocal
+  checkEq "printer-util/foldMatchesInContext/preLocal false, long needles" longNotLocal []
   check s!"printer-util/foldMatchesInContext/covers comparisons: {comps}, at least 50000" (comps ≥ 50000)
   check s!"printer-util/foldMatchesInContext/covers a match: {found}, at least 15000" (found ≥ 15000)
   check s!"printer-util/foldMatchesInContext/covers a stop: {stopped}, at least 4000" (stopped ≥ 4000)
   check s!"printer-util/foldMatchesInContext/covers a cut: {cut}, at least 20000" (cut ≥ 20000)
-  for k in ["memchr", "memchr2", "memchr3", "memmem", "byteSet", "core"] do
+  for k in ["memchr", "memchr2", "memchr3", "memmem", "byteSet", "rabinKarp", "ahoCorasick", "core"] do
     let c := (kinds.find? (·.1 == k)).map (·.2) |>.getD 0
     check s!"printer-util/foldMatchesInContext/covers {k}: {c}, at least 1000" (c ≥ 1000)
 
