@@ -25453,3 +25453,56 @@ Phase 18 gate reading, decision on medians (A-35) (A = before, B = after; intege
 - Stubs: none.
 
 **Next.** P21.16 done; Phase 21's other tasks are unchanged.
+
+## Session 480: 2026-12-05: PR-66 planned (A-79): P21.17 and P21.18 printed, the end of `Input` a brief, PR-70, Q-88
+
+Asked by the user: PR-66's planning session ("get me a prompt to start the planning session for PR 66", A-79). Started
+from `71892d5`. **No file under `CODE/`, `PROOF/`, `SPEC/`, `Tests/`, `c/` or `SRC/scripts/` changed in this commit**: the
+work ran in scratch worktrees of `71892d5` with the collaborator's uncommitted rename in
+`Leangrep/AhoCorasick/Packed/RabinKarp.lean` (`hj` to `_hj`) applied, which stays uncommitted and is in neither patch.
+Evidence: `/home/semar/.cache/leangrep-baselines/session480-pr66/` (binaries, prototype patches, instruction tables,
+`runfirst/`, `stmt/`, the two task patches, `e2e/`). DECISIONS.md: A-79, PR-70, PR-66's status, Q-88. PLAN.md: P21.17 and
+P21.18 after P21.16, row 5 of Phase 21's "The steps", the task sentence, "Step 5" under "The later steps", and the step
+3 and "Not planned (A-76)" lines pointing to it.
+
+- **Prototypes, in instructions** (`perf stat -e instructions:u`, five runs; ÷ P21.16's binary `e1b1128446e3c130`; no
+  output differs from rg's; PR-70 item 1 has the table): prefilters on the buffer (pre) `json_invert_8m` 0.803,
+  `json_invert_2m` 0.816; `findFwd` through `findFwdImpFast` (H) `one_only_matching_dense` 0.929; H with the `Core`
+  override on the copy 0.883; pre with an end in `Input` (E) 0.892; pre, E, H and the override on the buffer 0.775,
+  `one_dense_captures` 0.923. Over the 57 cases none rises above 1.007; `ml_dense_4m` and `one_count_matches_dense` do not
+  move. Profile after pre, E and H: allocation and freeing 43% of `one_only_matching_dense`'s samples.
+- **The semantics question, by a run-first check** (PR-70 item 3): with the end read by `eoiFwd`, `fwdFinishRO`, the
+  reverse start's look-behind, `isImpossible`, `isCharBoundary` and the PikeVM, `Meta.Regex`'s four searches on the buffer
+  with an end equal the searches on the copy cut there, result and cache: 61 patterns, 14 buffers, 74,176 span comparisons,
+  0 differences (teeth: 1,734 without the PikeVM's end, 42,930 with `eoiFwd` reading past it). The statement
+  (`Input.logical`, `Input.cut`, `SearchCut`, `logical_eq`, `validE_cut`) compiles against the prototype. Q-88 asks how
+  the specifications follow (A recommended: their definitions read the cut, no PRIMARY statement's text changes).
+- **Printed: P21.17** (every prefilter of the `Pre` strategy on the buffer): the locality of memmem, Rabin-Karp (Teddy's
+  Lean body) and Aho-Corasick proved, each with its axiom guard. **`find_cut` with no hypothesis is false** for two
+  hand-built choices (a Two-Way finder whose critical position lies past its needle; a skip table with `k ≥ hashLen`),
+  found by `#eval`, so `preLocal c haystack` stays, a constant-time test false only for them (PR-70 item 4, a departure
+  from PR-66). Suite `printer-util` gains seven straddling patterns and four checks (117 to 121; 85,104 to 109,926
+  comparisons). Teeth: a window one byte too long, memmem 319 failed checks, Teddy 641, Aho-Corasick 207.
+- **Printed: P21.18** (H and the `Core` override `coreFind`/`coreMatches` on the copy, written over P21.17): `findFwd`
+  runs `findFwdImpFast`; `trySearchFwd_inv` and `DFA.trySearchFwd_spec` move to `SearchRO.lean`, statements unchanged;
+  `findAt_core` and `coreMatches_eq` prove the override equal to the default body; the spec graph gains one edge, no
+  class changes. Teeth: an error answered `none`, 211 failed checks; `isImpossible` skipped, 0 failed in the suite and
+  10 errors in the proof.
+- **As printed, in instructions** (the task's script `P21-pr66-instr`): P21.17 ÷ P21.16 `json_invert_8m` 0.805,
+  `json_invert_2m` 0.818, the other seven 1.000 to 1.001; P21.18 ÷ P21.17 `one_only_matching_dense` 0.886,
+  `one_dense_captures` 0.971, `one_only_matching` 0.990, the other six 1.000.
+- **Checked end to end as printed** (a fresh worktree of `71892d5` with the rename, `PLAN.md` from this commit): both
+  patches extracted by the tasks' `awk` lines, `git apply --check` and applied in order; `lake build` 412 jobs after each;
+  the binaries `aa70ec7333cccd99` and `35489f54dab3b5f7`, the printed hashes (A `e1b1128446e3c130`); the tree equal to the
+  scratch tree's; `lake test` 81 summary lines, 733,125 passed, 0 failed, 25,968 skipped (`printer-util: 121 passed`, the
+  printed comparison line); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`; the
+  spec graph regenerated equal (`graph-same`); `SPEC/` changes only `dependencies.json` and `DEPENDENCIES.md`. Step 1's
+  extraction lines and step 2 of P21.17 run as printed (the script byte-identical to the evidence copy; the table above,
+  0 `DIFF`).
+- **Time**: one schedule A, B, B, A of the gate script on P21.17 as printed, started last; its reading follows in
+  the next entry.
+- Stubs: none. Performance notes: none new (the measurements are the tasks' records and PR-70). The scratch worktrees are
+  removed.
+
+**Next.** P21.17, then P21.18 (building sessions, by their steps). Step 5's end of `Input` waits for Q-88 and a planning
+session of its own.
