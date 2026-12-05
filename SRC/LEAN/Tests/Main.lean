@@ -62,6 +62,7 @@ import Tests.EncodingRs
 import Tests.EncodingRsIo
 import Tests.Os
 import Tests.AhoCorasick
+import Tests.Teddy
 
 /-- Every test suite, by name. Add new suites here.
 `lake test` runs all; `lake test -- regex` runs those whose name starts with "regex". -/
@@ -125,6 +126,7 @@ def suites : List (String × Tests.TestM Unit) := [
   ("encoding-rs-io", Tests.EncodingRsIo.run),
   ("os", Tests.Os.run),
   ("aho-corasick", Tests.AhoCorasick.run),
+  ("teddy", Tests.Teddy.run),
   ("hybrid-fwd-ro", Tests.HybridFwdRO.run),
   ("scan-lines", Tests.ScanLines.run),
   ("sink-runs", Tests.SinkRuns.run),

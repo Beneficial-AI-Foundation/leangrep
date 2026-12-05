@@ -32,8 +32,8 @@ check "panic!/unreachable! needs a trailing '-- unreachable: <why>' comment (no 
 # declarations, so it may use both `@[extern]` and `opaque` (DECISIONS.md A-18, P11.15b).
 check "'opaque' is not allowed (no opaque FFI)" '^\s*(private |protected )?opaque\b' '^CODE/Leangrep(/|\.lean)' \
   '^CODE/Leangrep/Os/IO\.lean:'
-check "@[extern] is only allowed in Leangrep/Memchr and Leangrep/Os/IO" '@\[[^]]*\bextern\b' . \
-  '^CODE/Leangrep/(Memchr(/|\.lean)|Os/IO\.lean:)'
+check "@[extern] is only allowed in Leangrep/Memchr, Leangrep/Os/IO and Leangrep/AhoCorasick/Packed/Teddy" \
+  '@\[[^]]*\bextern\b' . '^CODE/Leangrep/(Memchr(/|\.lean)|Os/IO\.lean:|AhoCorasick/Packed/Teddy\.lean:)'
 if [ "$pure_filter" != '^()$' ]; then
   check "IO in a pure-core module (move it to an IO.lean / IO/ module, Leangrep/Core or Leangrep/Cli)" \
     '\bIO\b' "$pure_filter" ':[0-9]+:\s*(--|/-)'

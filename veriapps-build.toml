@@ -2,8 +2,9 @@
 # the app on its own machines, offline and twice per platform (outputs must match), and
 # signs the result. It says WHAT is needed, never where to get it: no URLs.
 #
-# leangrep has no Lake dependencies and needs no third-party source: the two C shims in SRC/LEAN/c are
-# part of the repository and are compiled by the lakefile with the system C compiler. Windows is
+# leangrep has no Lake dependencies and needs no third-party source: the three C files in SRC/LEAN/c are
+# part of the repository and are compiled by the lakefile with the system C compiler (leangrep_teddy.c's
+# vector code is x86-64 only, under #if: the macOS arm64 build compiles its scalar scan). Windows is
 # not built: the OS shim (SRC/LEAN/c/leangrep_os.c) is POSIX (dirent, lstat, /proc/self/fd).
 
 [app]

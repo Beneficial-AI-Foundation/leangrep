@@ -57,7 +57,9 @@ Also:
   (listing, opening and `stat` by bytes: A-18, D-030), is built with the system `cc` and libc
   headers (the toolchain's own clang has none, D-028). The only other C in the port is
   `c/leangrep_memchr.c`, libc's `memchr` and `memrchr` behind `Memchr.memchr` and
-  `Memchr.memrchr` (P13.12, A-26), built the same way. The pure core has no C of its own.
+  `Memchr.memrchr` (P13.12, A-26), and `c/leangrep_teddy.c`, Teddy (SSSE3 and AVX2 on x86-64, a
+  scalar scan elsewhere) behind `Teddy.find` (P21.16, A-77), built the same way. The pure core has
+  no other C.
 - **Reference:** `SRC/reference` is gitignored. If it is missing, run
   `SRC/scripts/fetch-reference.sh`. Versions are in DECISIONS.md D-001 and D-002.
 - **Oracle:** differential tests compare with real `rg` 15.2.0 and refuse any other version.
@@ -111,8 +113,9 @@ SRC/LEAN/SPEC/           the named guarantees: SPEC/LeangrepSpec/SPECS_FOR_HUMAN
 SRC/LEAN/PROOF/          the proof library: PROOF/LeangrepProofs.lean (root, PLAN.md Phase 13; only
                          PROOF imports it), PROOF/LeangrepProofs/... (one module per port module),
                          PROOF/LeangrepProofs/Specs/ (one proof per spec, same name)
-SRC/LEAN/c/              C code: leangrep_os.c, the shim behind Leangrep/Os/IO.lean (A-18), and
-                         leangrep_memchr.c, libc's memchr and memrchr for Leangrep/Memchr.lean (A-26)
+SRC/LEAN/c/              C code: leangrep_os.c, the shim behind Leangrep/Os/IO.lean (A-18),
+                         leangrep_memchr.c, libc's memchr and memrchr for Leangrep/Memchr.lean (A-26),
+                         and leangrep_teddy.c, Teddy for Leangrep/AhoCorasick/Packed/Teddy.lean (A-77)
 SRC/LEAN/Tests/          Lean test code; Tests/Main.lean lists the suites
 SRC/LEAN/testdata/       regex/ (generated, committed), golden/, fixtures/, diff/ (differential test
                          case files), dfa/ (serialised DFAs from bstr, binary), rgtest-data/,
@@ -131,7 +134,7 @@ veriapps-build.toml      how VeriLib builds the release (offline, pinned sources
 |---|---|---|
 | memchr | `Leangrep.Memchr` (the one module for hot primitives) | yes |
 | bstr | `Leangrep.Bstr.*` | yes |
-| aho-corasick (the packed Rabin-Karp, PR-9; the noncontiguous NFA and the DFA, P18.6) | `Leangrep.AhoCorasick.Packed.RabinKarp`, `Leangrep.AhoCorasick.*` | yes |
+| aho-corasick (the packed Rabin-Karp, PR-9; the noncontiguous NFA and the DFA, P18.6; Teddy, P21.16) | `Leangrep.AhoCorasick.Packed.RabinKarp`, `Leangrep.AhoCorasick.Packed.Teddy`, `Leangrep.AhoCorasick.*` | yes |
 | regex-syntax | `Leangrep.RegexSyntax.*` | yes |
 | regex-automata | `Leangrep.RegexAutomata.*` | yes |
 | grep-matcher | `Leangrep.Matcher`, `Leangrep.Matcher.*` | yes |
@@ -183,8 +186,9 @@ downloads from `veriapps-build.toml` and issues the certificate whose "What's ve
   `Leangrep/Walkdir*`, in a file named `IO.lean`, or under an `IO/` directory. Pure-core code
   that needs to read or write is generic over a monad, or works on byte buffers.
 - **Forbidden in the pure core:** `opaque`, `@[extern]` (allowed only in
-  `Leangrep/Memchr.lean`, with a Lean body, whose C is `c/leangrep_memchr.c`: A-26, and in
-  `Leangrep/Os/IO.lean`, whose C is `c/leangrep_os.c`: A-18), `@[implemented_by]`, `unsafe`.
+  `Leangrep/Memchr.lean`, with a Lean body, whose C is `c/leangrep_memchr.c`: A-26, in
+  `Leangrep/AhoCorasick/Packed/Teddy.lean`, with a Lean body, whose C is `c/leangrep_teddy.c`: A-77,
+  and in `Leangrep/Os/IO.lean`, whose C is `c/leangrep_os.c`: A-18), `@[implemented_by]`, `unsafe`.
 - **Allowed:** `partial def` only for a definition `scripts/partial-allowed.txt` lists (PLAN.md
   Phase 19, A-41; `scripts/lint.sh` checks it). Every other definition is total (structural,
   `termination_by`, or `partial_fixpoint`), and a definition made total stays total. Theorems about the port are written only in `LeangrepProofs`, by Phase 13 tasks,
