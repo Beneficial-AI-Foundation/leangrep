@@ -28438,15 +28438,15 @@ PR-62's):
 | 2 | 3 and 4: an entry into the matcher that allocates nothing, and the searcher's round without the monad's cells | **measured in session 457** (PR-63); Q-79 answered (A-65): B, the batched round; **planned in part in session 458** (A-66, "Step 2: the batched round" below): P21.4 printed, **done in session 459**; Q-80 answered (A-67): A, `mayQuit`; **planned in session 460** (A-68): P21.5, P21.6, P21.7 and P21.9 printed; P21.8 a brief after the gate; **done and kept: P21.4 to P21.7, P21.9** (sessions 459 to 464; P21.9's gate: 0.930 of before on the geometric mean of the 54 cases, 2.74 times rg, no eligible regression); **P21.8 planned in session 465** (A-69): P21.10 printed, the rest PR-64, not planned (Q-82 answered B, A-70); **P21.10 done and kept** (session 466: `one_every_line` 60.174 to 52.334 ms on the medians, −13.03%; no eligible regression) |
 | 3 | 5: the match iterator | **planned in session 468** (A-72, "What session 468 found" under step 3's brief below): P21.11 printed (the iteration as a pure fold, the copy kept, proved equal; 0.856 of the instructions on `one_count_matches_dense`); the copy's removal and the direct searches are DECISIONS.md PR-65; **Q-83 and Q-84 answered A** (A-73): the `Matcher` method, and an end in `Input` with the engine's per-match work, both for step 3's next planning session; **P21.11 done and kept** (session 469: `one_count_matches_dense` 318.410 to 268.138 ms on the medians, −15.79%; no eligible regression); **second part planned in session 470** (A-74): P21.12 printed (Q-83's method, the `Pre` strategy without the copy; 0.555 of P21.11's instructions on `one_count_matches_dense`); **P21.12 done and kept** (session 471: `one_count_matches_dense` 269.304 to 129.778 ms on the medians, −51.81%; no eligible regression); A-73's (2), the end of `Input` with the engine's cost a match, a step of its own: PR-66, for its own planning session |
 | 4 | 6: the printing sinks | **planned in session 472** (A-75, "What session 472 found" under step 4's brief below): batched printing; P21.13 printed (the round with line numbers, and the standard sink takes runs; 0.652 of P21.12's instructions on `one_invert`), **done and kept in session 473** (`one_invert` 447.3 to 281.1 ms on the medians, −37.15%) and P21.14 (the standard sink writes a run at once; 0.135 of P21.12's on `one_invert`, 0.70 G against rg's 0.77 G), **done and kept in session 474** (`one_invert` 272.3 to 61.7 ms on the medians, −77.36%, under rg's 69.1); P21.15 printed (Q-85 A: the union gains `foldMatchesTo_eq`), **done in session 475**; the JSON sink, the equality where writes join and P18.3b again (Q-81 B) are briefs below |
-| 5 | PR-65's remainder and A-73's (2), PR-66: the copy of the buffer up to a matched line, the prefilters' locality, the lazy DFA's cost a match, the end of `Input` | **planned in session 480** (A-79, PR-70; "Step 5" under "The later steps" below): P21.17 printed (memmem, Rabin-Karp and Aho-Corasick search the buffer, the copy kept only for two malformed choices that `find_cut` excludes; 0.805 of the instructions on `json_invert_8m`) and P21.18 (`findFwd` through the read-only search, and the `Core` strategy's matches without `findAt`'s wrappers, on the copy; 0.886 of P21.17's on `one_only_matching_dense`); **P21.17 is done and kept** (session 481: `json_invert_8m` 1085.4 to 784.2 ms on the medians, −27.75%, 1.9x rg; no eligible regression); **P21.18 is done and kept** (session 482: `one_only_matching_dense` 479.5 to 427.2 ms on the medians, −10.92%, 6.8x rg; no eligible regression); the end of `Input` itself a brief, with Q-88 |
+| 5 | PR-65's remainder and A-73's (2), PR-66: the copy of the buffer up to a matched line, the prefilters' locality, the lazy DFA's cost a match, the end of `Input` | **planned in session 480** (A-79, PR-70; "Step 5" under "The later steps" below): P21.17 printed (memmem, Rabin-Karp and Aho-Corasick search the buffer, the copy kept only for two malformed choices that `find_cut` excludes; 0.805 of the instructions on `json_invert_8m`) and P21.18 (`findFwd` through the read-only search, and the `Core` strategy's matches without `findAt`'s wrappers, on the copy; 0.886 of P21.17's on `one_only_matching_dense`); **P21.17 is done and kept** (session 481: `json_invert_8m` 1085.4 to 784.2 ms on the medians, −27.75%, 1.9x rg; no eligible regression); **P21.18 is done and kept** (session 482: `one_only_matching_dense` 479.5 to 427.2 ms on the medians, −10.92%, 6.8x rg; no eligible regression); **the end of `Input` planned in session 483** (A-81, PR-71; Q-88 answered A, A-80): P21.19 printed (the field `haystackEnd`, every search entry on its cut, the specifications on the haystack up to its end, every spec re-proved, the graph unchanged; behaviour-neutral, 1.000 to 1.011 of P21.18's instructions); the engines' own reads with the matcher's end (`one_only_matching_dense` 0.877 in a prototype) and the replacer's captures a brief |
 | beside them | 8: a probe of a word-at-a-time scan for small needle sets; 9: system calls per file | briefs below; item 8 in its planning session (session 476, A-76); A-77: Teddy in C, probed in session 477 (PR-68); Q-87 answered A (A-78): the Teddy step, for its planning session; **planned in session 478** (PR-69): P21.16 printed (Teddy in C behind `Teddy.find`, whose Lean body is the skip scan; 0.11 to 0.77 of the instructions on the eight cases); **P21.16 done and kept in session 479** (`one_needles_long` 64.2 to 17.3 ms, −73.1%, 1.2x rg; `one_alternate_casei` 42.6 to 19.7 ms, −53.8%, 1.8x rg; the pooled medians of the two schedules, 36 samples a binary; no eligible regression) |
 
 **The tasks a session may take from this phase are P21.1 to P21.7, P21.9, P21.10, P21.11, P21.12, P21.13, P21.14,
-P21.15, P21.16, P21.17 and P21.18**, in that order (P21.14 waits for P21.13 `[x]`; P21.13 `[~]` leaves P21.14 to a planning session and P21.15
+P21.15, P21.16, P21.17, P21.18 and P21.19**, in that order (P21.14 waits for P21.13 `[x]`; P21.13 `[~]` leaves P21.14 to a planning session and P21.15
 still free; P21.16 shares no file with them; P21.18 waits for P21.17 `[x]`, since its patch is written over P21.17's, and
-P21.17 `[~]` leaves P21.18 to a planning session). A session that finds them done (P21.13 and P21.14 `[x]` or `[~]`, P21.15 `[x]`,
-P21.16 `[x]` or `[~]`, P21.17 and P21.18 `[x]` or `[~]`) stops and reports that the next step needs its planning session (step 4's rest is briefs: the JSON sink, the equality where writes join, P18.3b again; what P21.8 left is DECISIONS.md PR-64, not planned: A-70; what step 3's planning left is PR-65, accepted (A-73), planned in
-session 470 as P21.12; A-73's (2) is PR-66, planned in part in session 480 as step 5's P21.17 and P21.18; step 5's rest, the end of `Input`, is a brief whose planning waits for P21.17 and P21.18; Q-88 is answered A, A-80). It
+P21.17 `[~]` leaves P21.18 to a planning session; P21.19 waits for P21.18 `[x]` likewise). A session that finds them done (P21.13 and P21.14 `[x]` or `[~]`, P21.15 `[x]`,
+P21.16 `[x]` or `[~]`, P21.17, P21.18 and P21.19 `[x]` or `[~]`) stops and reports that the next step needs its planning session (step 4's rest is briefs: the JSON sink, the equality where writes join, P18.3b again; what P21.8 left is DECISIONS.md PR-64, not planned: A-70; what step 3's planning left is PR-65, accepted (A-73), planned in
+session 470 as P21.12; A-73's (2) is PR-66, planned in part in session 480 as step 5's P21.17 and P21.18; step 5's end of `Input` is planned in part in session 483 as P21.19 (A-81, PR-71); its rest, the engines' own reads of the end, the matcher's end and the replacer's captures, is a brief whose planning waits for P21.19). It
 does not plan a step and does not build from a brief. Step 2's first planning session (session 457, A-64) wrote no
 task; after the user's answer B to Q-79 (A-65: the batched round) its second (session 458, A-66) printed P21.4 and the
 two `Api` changes; its third (session 460, A-68) printed P21.5, P21.6, P21.7 and P21.9; P21.8's (session 465, A-69) printed
@@ -43141,6 +43141,2969 @@ index 442c938..90f055a 100644
    "LeangrepSpec.literal_alternation_extracted": {"proof": "LeangrepProofs.literal_alternation_extracted", "class": "SECONDARY", "uses": []},
 ```
 
+### P21.19 `[ ]` The end of `Input`: the field `haystackEnd`, every search entry on its cut, and the specifications on the haystack up to its end (A-80, A-81)
+
+**Depends on:** P21.18 `[x]` (this patch is written over P21.18's tree: its hunks in `SearchRO.lean`, `ScanLines.lean`
+and `FoldMatches.lean` sit on P21.18's; P21.18 `[~]` leaves this task to a planning session). **Files** (21):
+`SRC/LEAN/CODE/Leangrep/RegexAutomata/Util/Search.lean`, `SRC/LEAN/CODE/Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean`,
+`SRC/LEAN/CODE/Leangrep/RegexAutomata/Hybrid/Search.lean`, `SRC/LEAN/CODE/Leangrep/RegexAutomata/Meta/Regex.lean`,
+`SRC/LEAN/CODE/Leangrep/RegexAutomata/Meta/Strategy.lean`;
+`SRC/LEAN/SPEC/LeangrepSpec/Defs/RegexAutomata/Nfa/Thompson/Nfa.lean`,
+`SRC/LEAN/SPEC/LeangrepSpec/Defs/RegexAutomata/Meta/Strategy.lean`,
+`SRC/LEAN/SPEC/LeangrepSpec/SPECS_FOR_HUMANS/Correctness/RegexEngine.lean` (two docstrings),
+`SRC/LEAN/SPEC/LeangrepSpec/SPECS_FOR_HUMANS/Correctness/README.md`, `specs.csv`;
+`SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/` `Nfa/Thompson/Nfa.lean`, `Nfa/Thompson/PikeVM.lean`,
+`Util/Determinize.lean`, `Hybrid/Dfa.lean`, `Hybrid/Search.lean`, `Hybrid/SearchRO.lean`, `Meta/Strategy.lean`,
+`Meta/Regex.lean`, and `SRC/LEAN/PROOF/LeangrepProofs/GrepRegex/` `Matcher.lean`, `FoldMatches.lean`, `ScanLines.lean`.
+**The `Api` change A-73 decided** (a field of `Util.Search.Input`, with a default). **No spec statement changes** (A-80:
+the text of every `def` of `SPECS_FOR_HUMANS/` and `SECONDARY_SPECS/`, and every file of `PROOF/LeangrepProofs/Specs/`,
+are untouched; two PRIMARY docstrings and their `specs.csv` lines gain "of the text up to its end"); **the spec graph is
+unchanged** (`SPEC/dependencies.json` and `DEPENDENCIES.md` regenerate to the same bytes). **Behaviour-neutral**: nothing
+sets the end yet, so every search runs as before and the copy `Input.toEnd` can make is never made.
+
+**Every command below is written from the repository root, one line at a time, with its directory on the line.**
+
+**Why.** The end of `Input` (A-73's (2), PR-66, step 5): the copy of the buffer up to a matched line's end
+(`Matcher.cutAt`, P21.11) is still made for the `Core` strategy (P21.18's `coreMatches` runs on it) and for the
+replacer; an `Input` that can end before its haystack's size lets a later task search the buffer itself. A-80 settled
+what the specifications say: their definitions read the haystack up to its end. This task is that change and nothing
+else, so that it passes on its own: the field, the definitions, and every spec re-proved, with the engines searching
+the cut (the copy) whenever an end is set. The later tasks of step 5 replace the cut with the engines' own reads of the
+end, one engine at a time, each with its congruence lemma (the search on `i` is the search on `i.cut`), and then set
+the end (step 5's brief).
+
+**What the patch does.**
+- `Leangrep/RegexAutomata/Util/Search.lean`: `Input` gains `haystackEnd : Nat := haystack.size`, the twin of
+  `haystackStart`, with a docstring. Three definitions after `isCharBoundary`: `logical` (`haystack.extract 0
+  haystackEnd`, the bytes a search reads), `cut` (the input on the copy, `haystack := logical`, `haystackEnd :=
+  logical.size`), and `toEnd` (`@[inline]`: `cut` when `haystackEnd < haystack.size`, the input itself otherwise), with a
+  `ponytail:` line (the copy, and the upgrade path: the engines' own reads). A bullet in the module header.
+- The search entries run on `toEnd`: `PikeVM.searchSlots` and `PikeVM.searchHalf` (`isMatch`, `search` and `find`
+  go through `searchSlots`), `Hybrid.DFA.trySearchFwd` and `trySearchRev`, and `Meta.Regex.searchWith`,
+  `searchHalfWith`, `searchSlotsWith` and `isMatchWith` (`(input.setEarliest true).toEnd`). `RegexInfo.isImpossible`
+  compares `input.end` with `min input.haystackEnd input.haystack.size` (an end past the size is the size, as `toEnd`
+  makes it). The dense DFA (`Dfa/Search.lean`) is left alone: only bstr's grapheme machines run it, on whole
+  haystacks. The engines' inner loops (`findFwdImp`, `fwdStartRO`, `fwdLoopRO`, `searchSlotsImp`) do not cut: the only
+  caller that runs them directly, the matcher's line search (`RegexMatcher.candidateLine`), gives them windows with no
+  end (`RegexMatcher.window`).
+- `SPEC/LeangrepSpec/Defs/`: as A-80 says. `NFA.InputMatch` reads `input.logical` (three places), `Meta.InputMatch`'s
+  `Matches` reads `input.logical`, `PrefilterSkips` searches `input.logical`, and `Input.Valid` has `end_le : input.end
+  ≤ input.haystackEnd` and a new field `hend_le : input.haystackEnd ≤ input.haystack.size` (then `hs_le`, `size_lt`); the
+  docstrings say so. `NFA.Starts` and `NFA.HalfSpec` read them unchanged.
+- `PROOF/LeangrepProofs/RegexAutomata/Nfa/Thompson/Nfa.lean`, a section "The haystack's end": the lemmas of the
+  three definitions (`Input.logical_eq`, `logical_size`, `cut_eq`, `toEnd_eq_cut`, `toEnd_self`, `toEnd_cut`,
+  `toEnd_anchored`, `toEnd_span`, `toEnd_earliest`, `toEnd_haystackStart`, `toEnd_size_le`); `Input.ValidH`, the old
+  `Input.Valid` with `noEnd : input.haystackEnd = input.haystack.size` (`Valid.cut`, `ValidH.valid`, `ValidH.toEnd`,
+  `Valid.toEnd`); the old definitions under new names, `NFA.InputMatchH`, `NFA.StartsH`, `NFA.HalfSpecH`,
+  `PrefilterSkipsH` (their bodies as they were, on `input.haystack`), and one bridge each, by `Iff.rfl` or `rfl`
+  (`NFA.inputMatch_cut`: `nfa.InputMatch i pid s e ↔ nfa.InputMatchH i.cut pid s e`; `NFA.starts_cut`,
+  `NFA.halfSpec_cut`, `prefilterSkips_cut`). `Meta/Strategy.lean` (PROOF), a section `End`: `Meta.InputMatchH`,
+  `Meta.HalfSpecH`, `inputMatch_cut`, `halfSpec_cut`, `inputMatch_iff`; `imp_cases` and `RegexInfo.isImpossible_spec`
+  read `min` and `input.logical`.
+- The engines' proofs (`PikeVM.lean`, `Determinize.lean`, `Hybrid/Dfa.lean`, `Hybrid/Search.lean`, `SearchRO.lean`,
+  `Meta/Regex.lean`, `GrepRegex/Matcher.lean`) read the `H` names where they read the old definitions (a rename at
+  identifier boundaries: `InputMatch`, `HalfSpec`, `PrefilterSkips`, `Starts`, `.Valid` to the `H` forms; their
+  meaning unchanged), and a `ValidH` built by hand gains `noEnd`. The lemmas that unfold an entry
+  (`PikeVM.searchSlots_eq`, `searchHalf_eq`, `isMatch_eq`, `trySearchFwd_inv`, `Regex.searchWith_run` and its three
+  siblings) say `input.toEnd`. Each spec theorem keeps its statement and is proved from its proof on the cut:
+  `PikeVM.search_spec` (by `toEnd_eq_cut`, `Valid.cut` and the bridges), `DFA.trySearchFwd_spec` (from
+  `DFA.trySearchFwd_specImp`, the old proof on `ValidH`), `Regex.searchHalfWith_spec` and `Regex.isMatchWith_spec`
+  (from `..._specImp`, by `Regex.searchHalfWith_cut` and `isMatchWith_cut`). The `meta` and matcher proofs read the
+  spec theorems through `DFA.trySearchFwd_specH` and `Regex.searchHalfWith_specH`, derived from them (`ValidH.valid`,
+  `cut_eq`), so the spec graph keeps its edges. `GrepRegex/FoldMatches.lean` and `ScanLines.lean`: `input_toEnd` and
+  `window_toEnd` (the matcher's inputs have no end but their size), `Nat.min_self` in the two `isImpossible` lemmas.
+  New theorems have axiom guards; every existing guard is unchanged.
+- `specs.csv`, `RegexEngine.lean`'s two PRIMARY docstrings (`regex_is_match_correct`, `pikevm_search_correct`) and the
+  Correctness README: "a valid search window of the text up to its end", and the README says what the text is.
+
+**Run-first and teeth** (session 483). The definitions were checked by `#eval` before any proof
+(`runfirst/Defs483.lean` of the evidence: `logical`, `cut`, `toEnd` and the four definitions on inputs with and
+without an end). Nothing sets an end, so no test can see this patch; its teeth are the proofs: with
+`PikeVM.searchSlots` not calling `toEnd`, `lake build` stops with 5 errors in `PikeVM.lean` (`PikeVM.searchSlots_eq`, then the axiom guards of `isMatch_eq` and of
+`PikeVM.search_spec`, the proof of the PRIMARY `pikevm_search_correct`); with `isImpossible` comparing
+`input.end` with `input.haystack.size` (no `min`), with 2 errors in `Meta/Strategy.lean` (`imp_cases`, and the guard of `RegexInfo.isImpossible_spec`): an
+always-end-anchored pattern would be called impossible on an input whose end is below its size. The native reads the later tasks add were checked in
+session 483 on a prototype over this tree (PR-71): 61 patterns on 14 buffers, every span, 0 differences between the
+buffer with an end and its cut.
+
+**Not in this task** (step 5's brief): the engines' own reads of the end (the lazy DFA's, then the PikeVM's), the end
+set by the matcher (`coreMatches` on the buffer), and the replacer's captures up to an end.
+
+**Measured in session 483** (a scratch worktree of `c7a6caa` with the collaborator's rename; A is P21.18's binary,
+`35489f54dab3b5f7`, B this patch's, `0d633b2611a0faaf`): the instruction script of P21.17, millions of
+`instructions:u`, the mean of five runs; no output differs from rg's:
+
+| case | rg | A | B | B/A |
+|---|---:|---:|---:|---:|
+| json_invert_8m | 5331.9 | 8532.5 | 8532.5 | 1.000 |
+| json_invert_2m | 540.8 | 893.8 | 893.9 | 1.000 |
+| one_only_matching_dense | 679.2 | 5089.7 | 5120.7 | 1.006 |
+| one_dense_captures | 62.7 | 726.5 | 730.0 | 1.005 |
+| one_only_matching | 87.1 | 331.5 | 332.3 | 1.002 |
+| one_count_matches_dense | 327.5 | 1600.7 | 1600.4 | 1.000 |
+| ml_dense_4m | 168.0 | 1278.1 | 1291.7 | 1.011 |
+| ctl_one_literal | 11.8 | 22.8 | 22.8 | 1.000 |
+| ctl_tree_literal | 37.6 | 161.6 | 161.6 | 1.000 |
+
+The cost is presumably `toEnd`'s test at each search entry (one comparison a search; `ml_dense_4m` searches each
+line); not profiled.
+In time: session 483 ran one A, B, B, A schedule of step 4's gate on this patch as printed, after its commit; PROGRESS.md
+"Session 483, continued" has the reading (an estimate for the building session, not its gate).
+
+**Steps.** From the repository root, in this order, one line at a time.
+
+1. The scripts (extracted by P21.17's step 1; again if `.lake/p21/pr66-instr.sh` is missing), the patch and the two
+   binaries:
+
+   ```
+   mkdir -p .lake/p21 && awk '$0 == "```bash P19-gate" {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p21/gate.sh && chmod +x .lake/p21/gate.sh
+   awk '$0 == "```bash P21-pr66-instr" {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p21/pr66-instr.sh && chmod +x .lake/p21/pr66-instr.sh
+   rm -rf .lake/p21/P21.19 && mkdir -p .lake/p21/P21.19 && (cd SRC/LEAN && lake build) && cp SRC/LEAN/.lake/build/bin/leangrep .lake/p21/P21.19/A
+   awk -v id="P21.19" '$0 == "```diff " id {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p21/P21.19.patch
+   git apply --check .lake/p21/P21.19.patch
+   git apply .lake/p21/P21.19.patch
+   (cd SRC/LEAN && lake build) && cp SRC/LEAN/.lake/build/bin/leangrep .lake/p21/P21.19/B
+   sha256sum .lake/p21/P21.19/A .lake/p21/P21.19/B
+   ```
+
+   A's hash should be `35489f54dab3b5f7` (P21.18's B) and B's `0d633b2611a0faaf`; if either is another, PROGRESS.md
+   says why.
+2. The instructions, and every output against rg's:
+
+   ```
+   .lake/p21/pr66-instr.sh .lake/p21/P21.19/A .lake/p21/P21.19/B > .lake/p21/P21.19/instr.txt; cat .lake/p21/P21.19/instr.txt
+   /usr/bin/grep -c DIFF .lake/p21/P21.19/instr.txt
+   ```
+
+   **If a `B/A` ratio is outside the "done when" bounds or the count of `DIFF` is not 0, stop before timing**: undo the
+   patch (step 6) and record the readings.
+3. The four commands of CLAUDE.md "Build and test", with the counts below, the spec graph, and the statements:
+
+   ```
+   (cd SRC/LEAN && lake build 2>&1 | tail -1)
+   (cd SRC/LEAN && lake test 2>&1) > .lake/p21/P21.19/test.txt; tail -1 .lake/p21/P21.19/test.txt
+   awk '/^[^ ].*: [0-9]+ passed, [0-9]+ failed, [0-9]+ skipped *$/ {n++; s = substr($0, match($0, /[0-9]+ passed, [0-9]+ failed, [0-9]+ skipped *$/)); split(s, a, /[^0-9]+/); p += a[1]; f += a[2]; k += a[3]} END {print n " summary lines, " p " passed, " f " failed, " k " skipped"}' .lake/p21/P21.19/test.txt
+   SRC/scripts/difftest.sh 2>&1 | tail -2
+   SRC/scripts/lint.sh
+   (cd SRC/LEAN && lake env lean --run ../TOOLS/SpecGraph.lean) > .lake/p21/P21.19/deps.json; cmp .lake/p21/P21.19/deps.json SRC/LEAN/SPEC/dependencies.json && echo graph-same
+   (cd SRC/LEAN && lake env lean --run ../TOOLS/SpecGraph.lean md) > .lake/p21/P21.19/deps.md; cmp .lake/p21/P21.19/deps.md SRC/LEAN/SPEC/DEPENDENCIES.md && echo md-same
+   git diff -U0 -- SRC/LEAN/SPEC/LeangrepSpec/SPECS_FOR_HUMANS SRC/LEAN/SPEC/LeangrepSpec/SECONDARY_SPECS SRC/LEAN/PROOF/LeangrepProofs/Specs | /usr/bin/grep '^@@' | sed 's/ @@.*/ @@/'
+   ```
+
+   The sixth and seventh lines print `graph-same` and `md-same`; the last prints exactly three lines, `@@ -7 +7 @@` (the
+   README) and `@@ -57,2 +57,2 @@` and `@@ -81,2 +81,2 @@` (the two docstrings of `RegexEngine.lean`, above their `def`s).
+4. The gate: `.lake/p21/gate.sh .lake/p21/P21.19` in the background; wait for `.lake/p21/P21.19/DONE` or
+   `.lake/p21/P21.19/overcap.log` (wait on the file, not on the process) and run nothing else on the machine meanwhile.
+   Over the cap, the task stays `[ ]` and the patch is undone (`git apply -R .lake/p21/P21.19.patch`, then `(cd SRC/LEAN
+   && lake build)`); PROGRESS.md says "not timed: load". Otherwise every `*.exit` is `0`, every `*.err` empty, both
+   pooled files say `Checks passed`, and
+   - **no eligible regression:** both files say `ELIGIBLE REGRESSIONS: none.` No gain is asked for: the task is
+     behaviour-neutral, the gain is the later tasks'.
+5. **Kept** (the reading holds): this task `[x]`. PROGRESS.md: the two hashes, step 2's table, both pooled tables
+   (`mean-table.py`'s whole output), the geometric means against rg, the batch start loads, and one bullet under
+   "Performance notes". In PLAN.md: this task `[x]`, and row 5 of "The steps" table says P21.19 is done and kept.
+   `PORT_MAP.md`: the five CODE modules' rows name P21.19. One commit (rule 7): the 21 files of the patch, PLAN.md,
+   PROGRESS.md and PORT_MAP.md, added by name.
+6. **Not kept** (a ratio of step 2 out of bounds or a `DIFF`, a count of step 3 that moved, a confirmed eligible
+   regression): `git apply -R .lake/p21/P21.19.patch`, then `(cd SRC/LEAN && lake build)` and the four commands with the
+   counts of the tree before. Mark this task `[~]`; write the readings in PROGRESS.md and a proposal in DECISIONS.md part
+   3. One commit: PLAN.md, PROGRESS.md and DECISIONS.md, added by name.
+
+**Counts (rule 3).** Before and after the patch they are P21.18's after (session 483, a fresh worktree, the patch
+extracted from this file): `lake build` **412** jobs; `lake test` 81 summary lines, **733,125** passed, 0 failed, 25,968
+skipped (no test moves: step 3's `awk` line prints `81 summary lines, 733125 passed, 0 failed, 25968 skipped`); `difftest-selftest: 26 passed, 0
+failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. Any other count is a failure of step 3.
+
+**Gate: time**, step 4: no eligible regression (Phase 18 rules 3 and 4; behaviour-neutral, no target).
+
+**Done when:** the patch is applied as printed; `git diff --stat -- SRC/LEAN/SPEC` names exactly the four files of
+"Files" under `SPEC/`; `lake build` passes (every axiom guard unchanged, the new ones included; no `sorry`); step 3
+prints `graph-same`, `md-same` and the three hunk lines; step 2 prints no `DIFF` and every `B/A` between 0.99 and 1.02;
+the four commands pass with the counts above; the gate's reading holds and PROGRESS.md has what step 5 lists, or the
+task is `[~]` with what step 6 lists.
+
+```diff P21.19
+diff --git a/SRC/LEAN/CODE/Leangrep/RegexAutomata/Hybrid/Search.lean b/SRC/LEAN/CODE/Leangrep/RegexAutomata/Hybrid/Search.lean
+index f8a8a98..086447f 100644
+--- a/SRC/LEAN/CODE/Leangrep/RegexAutomata/Hybrid/Search.lean
++++ b/SRC/LEAN/CODE/Leangrep/RegexAutomata/Hybrid/Search.lean
+@@ -613,6 +613,7 @@ the NFA is in UTF-8 mode and can match the empty string. Errors: a quit byte, a
+ anchored mode the DFA does not support. The cache is returned by `LazyM.runOn` either way. -/
+ @[inline]
+ def trySearchFwd (self : DFA) (input : Input) : LazyM MatchError (Option HalfMatch) := do
++  let input := input.toEnd
+   let utf8empty := self.nfa.hasEmpty && self.nfa.isUtf8
+   let some hm ← Search.findFwd self input | return none
+   if !utf8empty then return some hm
+@@ -621,6 +622,7 @@ def trySearchFwd (self : DFA) (input : Input) : LazyM MatchError (Option HalfMat
+ 
+ /-- `try_search_rev`: the start of a match, searching backwards from the end of the span. -/
+ def trySearchRev (self : DFA) (input : Input) : LazyM MatchError (Option HalfMatch) := do
++  let input := input.toEnd
+   let utf8empty := self.nfa.hasEmpty && self.nfa.isUtf8
+   let some hm ← Search.findRev self input | return none
+   if !utf8empty then return some hm
+diff --git a/SRC/LEAN/CODE/Leangrep/RegexAutomata/Meta/Regex.lean b/SRC/LEAN/CODE/Leangrep/RegexAutomata/Meta/Regex.lean
+index ac69fc2..cd1ba71 100644
+--- a/SRC/LEAN/CODE/Leangrep/RegexAutomata/Meta/Regex.lean
++++ b/SRC/LEAN/CODE/Leangrep/RegexAutomata/Meta/Regex.lean
+@@ -88,13 +88,16 @@ def builder : Builder := Builder.new
+ /-! ### Searches with a cache -/
+ 
+ def searchWith (self : Regex) (input : Input) : StateM Cache (Option Match) :=
++  let input := input.toEnd
+   if self.info.isImpossible input then pure none else self.strat.search input
+ 
+ def searchHalfWith (self : Regex) (input : Input) : StateM Cache (Option HalfMatch) :=
++  let input := input.toEnd
+   if self.info.isImpossible input then pure none else self.strat.searchHalf input
+ 
+ def searchSlotsWith (self : Regex) (input : Input) (slots : Array (Option Nat)) :
+     StateM Cache (Option PatternID × Array (Option Nat)) :=
++  let input := input.toEnd
+   if self.info.isImpossible input then pure (none, slots) else self.strat.searchSlots input slots
+ 
+ def searchCapturesWith (self : Regex) (input : Input) (caps : Captures) : StateM Cache Captures := do
+@@ -104,7 +107,7 @@ def searchCapturesWith (self : Regex) (input : Input) (caps : Captures) : StateM
+ 
+ /-- An earliest search: is there a match at all? -/
+ def isMatchWith (self : Regex) (input : Input) : StateM Cache Bool :=
+-  let input := input.setEarliest true
++  let input := (input.setEarliest true).toEnd
+   if self.info.isImpossible input then pure false else self.strat.isMatch input
+ 
+ /-! ### Searches on a fresh cache -/
+diff --git a/SRC/LEAN/CODE/Leangrep/RegexAutomata/Meta/Strategy.lean b/SRC/LEAN/CODE/Leangrep/RegexAutomata/Meta/Strategy.lean
+index b287d60..ce791f9 100644
+--- a/SRC/LEAN/CODE/Leangrep/RegexAutomata/Meta/Strategy.lean
++++ b/SRC/LEAN/CODE/Leangrep/RegexAutomata/Meta/Strategy.lean
+@@ -87,7 +87,7 @@ def isAnchoredStart (self : RegexInfo) (input : Input) : Bool :=
+ /-- The search cannot match, from the patterns' anchors and lengths alone. -/
+ def isImpossible (self : RegexInfo) (input : Input) : Bool := Id.run do
+   if input.start > input.haystackStart && self.isAlwaysAnchoredStart then return true
+-  if input.end < input.haystack.size && self.isAlwaysAnchoredEnd then return true
++  if input.end < min input.haystackEnd input.haystack.size && self.isAlwaysAnchoredEnd then return true
+   let some minlen := self.propsUnion.minimumLen | return false
+   if input.getSpan.len < minlen then return true
+   if self.isAnchoredStart input && self.isAlwaysAnchoredEnd then
+diff --git a/SRC/LEAN/CODE/Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean b/SRC/LEAN/CODE/Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean
+index e217c45..2bb72ab 100644
+--- a/SRC/LEAN/CODE/Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean
++++ b/SRC/LEAN/CODE/Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean
+@@ -493,6 +493,7 @@ def searchSlotsImp (self : PikeVM) (input : Input) (slots : Array (Option Nat))
+ the pattern that matched. -/
+ def searchSlots (self : PikeVM) (input : Input) (slots : Array (Option Nat)) :
+     StateM Cache (Option PatternID × Array (Option Nat)) := do
++  let input := input.toEnd
+   let utf8empty := self.nfa.hasEmpty && self.nfa.isUtf8
+   if !utf8empty then
+     let (hm, slots) ← self.searchSlotsImp input slots
+@@ -510,7 +511,7 @@ def searchSlots (self : PikeVM) (input : Input) (slots : Array (Option Nat)) :
+ with no slots (PLAN.md P20.15; Rust's PikeVM has no half search, `meta` finds the whole match and
+ drops its start). -/
+ def searchHalf (self : PikeVM) (input : Input) : StateM Cache (Option HalfMatch) := do
+-  return (← self.searchSlotsImp input #[]).1
++  return (← self.searchSlotsImp input.toEnd #[]).1
+ 
+ /-- Search, filling `caps` with the match and its capture groups (`caps` must come from this
+ PikeVM's group info). -/
+diff --git a/SRC/LEAN/CODE/Leangrep/RegexAutomata/Util/Search.lean b/SRC/LEAN/CODE/Leangrep/RegexAutomata/Util/Search.lean
+index d47cb07..f10e005 100644
+--- a/SRC/LEAN/CODE/Leangrep/RegexAutomata/Util/Search.lean
++++ b/SRC/LEAN/CODE/Leangrep/RegexAutomata/Util/Search.lean
+@@ -25,6 +25,13 @@ Deliberate differences from Rust:
+   forward start state (`Start.Config.fromInputForward`) and the reverse search's end-of-input
+   step (`Dfa.Search.eoiRev`, which also keeps the reverse accelerator at or above
+   `input.start`, P12R.3). The overlapping searches and the lazy DFA are not ported.
++- `Input.haystackEnd` (PLAN.md P21.19, A-73, A-80), the twin of `haystackStart`: the logical
++  haystack is `haystack[..haystackEnd]` (`Input.logical`), so that a search can end at a line's end
++  without a copy of the buffer up to it. By default the haystack's size, which changes nothing. Not
++  Rust's. Every search entry of `meta`, the PikeVM and the lazy DFA honours it by searching
++  `Input.toEnd` (the copy cut at the end when the end is below the size, `Input.cut`), and
++  `RegexInfo.isImpossible` reads it; the dense DFA (`Dfa.Search`, bstr's grapheme machines) and the
++  overlapping searches do not.
+ -/
+ namespace Leangrep.RegexAutomata
+ 
+@@ -89,6 +96,9 @@ structure Input where
+   /-- The logical haystack's start: look-around treats it as the start of the haystack and
+   never looks before it (not Rust's; see the module header). -/
+   haystackStart : Nat := 0
++  /-- The logical haystack's end: a search reads no byte at or after it, and its end of input is
++  there (not Rust's; see the module header). By default the haystack's size. -/
++  haystackEnd : Nat := haystack.size
+   deriving Inhabited
+ 
+ namespace Input
+@@ -132,6 +142,20 @@ def isDone (self : Input) : Bool := self.span.start > self.span.end
+ def isCharBoundary (self : Input) (offset : Nat) : Bool :=
+   Util.Utf8.isBoundary self.haystack offset
+ 
++/-- The bytes a search of `self` reads: its haystack up to its end (A-80). -/
++def logical (self : Input) : ByteArray := self.haystack.extract 0 self.haystackEnd
++
++/-- The same search on the copy of the haystack cut at its end. -/
++def cut (self : Input) : Input := { self with haystack := self.logical, haystackEnd := self.logical.size }
++
++/-- The input a search entry runs on: the cut when the end is below the haystack's size (a copy),
++`self` otherwise. Nothing sets an end below the size yet (PLAN.md P21.19), so the copy is never made. -/
++@[inline] def toEnd (self : Input) : Input :=
++  if self.haystackEnd < self.haystack.size then self.cut else self
++
++-- ponytail: every search entry runs on `toEnd`, a copy whenever an end is below the size; the engines read the
++-- end themselves (PLAN.md step 5's later tasks: the lazy DFA's, then the PikeVM's) to take the copy away.
++
+ end Input
+ 
+ /-- The end (forward search) or start (reverse search) of a match, with its pattern. -/
+diff --git a/SRC/LEAN/PROOF/LeangrepProofs/GrepRegex/FoldMatches.lean b/SRC/LEAN/PROOF/LeangrepProofs/GrepRegex/FoldMatches.lean
+index 4a9450a..6ea6e06 100644
+--- a/SRC/LEAN/PROOF/LeangrepProofs/GrepRegex/FoldMatches.lean
++++ b/SRC/LEAN/PROOF/LeangrepProofs/GrepRegex/FoldMatches.lean
+@@ -667,7 +667,7 @@ theorem impossibleTo_eq (info : Meta.RegexInfo) (hay : ByteArray) (pos : Nat) (h
+   unfold Meta.RegexInfo.isImpossible RegexMatcher.impossibleTo
+   simp only [Id.run, pure, Input.start, Input.end, Input.getSpan, Span.len, Meta.RegexInfo.isAnchoredStart,
+     Input.getAnchored, Anchored.isAnchored, Nat.lt_irrefl, gt_iff_lt, decide_false, Bool.false_and,
+-    Bool.false_eq_true, ↓reduceIte, Bool.false_or]
++    Bool.false_eq_true, ↓reduceIte, Bool.false_or, Nat.min_self]
+   by_cases h0 : (0 < pos && info.isAlwaysAnchoredStart) = true
+   · simp only [h0, ↓reduceIte]
+   · simp only [h0, Bool.false_eq_true, ↓reduceIte]
+@@ -689,6 +689,11 @@ theorem impossibleTo_eq (info : Meta.RegexInfo) (hay : ByteArray) (pos : Nat) (h
+             · simp [h3]
+         · simp only [h2, Bool.false_eq_true, ↓reduceIte]
+ 
++/-- The matcher's input has no end before its haystack's (P21.19): the search entries' `toEnd` is the input. -/
++theorem input_toEnd (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) :
++    (RegexMatcher.input hay pos).toEnd = RegexMatcher.input hay pos := by
++  unfold RegexMatcher.input; rw [setRange_eq hay pos hpos]; exact Input.toEnd_self _ (Nat.le_refl _)
++
+ /-- `findAt` on the cache's main half. -/
+ theorem findAt_eq (m : RegexMatcher) (hay : ByteArray) (pos : Nat) (regex : Meta.Cache) (fastLine : Option Meta.Cache) :
+     Matcher.findAt m hay pos ⟨regex, fastLine⟩ =
+@@ -705,7 +710,7 @@ theorem findAt_pre (m : RegexMatcher) (p : Meta.Pre) (hst : m.regex.strat = .pre
+           let x := Match.new PatternID.ZERO sp
+           Matcher.Match.new x.start x.end)) := by
+   obtain ⟨regex, fastLine⟩ := cache
+-  rw [findAt_eq, Meta.Regex.searchWith_run, impossibleTo_eq _ _ _ hpos]
++  rw [findAt_eq, Meta.Regex.searchWith_run, input_toEnd hay pos hpos, impossibleTo_eq _ _ _ hpos]
+   by_cases hi : RegexMatcher.impossibleTo m.regex.info pos hay.size = true
+   · simp only [hi, ↓reduceIte]
+     rfl
+@@ -784,7 +789,7 @@ theorem findAt_core (m : RegexMatcher) (c : Meta.Core) (hst : m.regex.strat = .c
+       match RegexMatcher.coreFind c h m.regex.info hay pos rest hc with
+       | (r, rest, hc) =>
+         (⟨{ rest with hybrid := some hc }, fastLine⟩, .ok (r.map fun x => Matcher.Match.new x.start x.end)) := by
+-  rw [findAt_eq, Meta.Regex.searchWith_run]
++  rw [findAt_eq, Meta.Regex.searchWith_run, input_toEnd hay pos hpos]
+   unfold RegexMatcher.coreFind RegexMatcher.input
+   rw [setRange_eq hay pos hpos]
+   by_cases hi : m.regex.info.isImpossible
+diff --git a/SRC/LEAN/PROOF/LeangrepProofs/GrepRegex/Matcher.lean b/SRC/LEAN/PROOF/LeangrepProofs/GrepRegex/Matcher.lean
+index 9053081..5ac3042 100644
+--- a/SRC/LEAN/PROOF/LeangrepProofs/GrepRegex/Matcher.lean
++++ b/SRC/LEAN/PROOF/LeangrepProofs/GrepRegex/Matcher.lean
+@@ -199,25 +199,25 @@ theorem setRange_eq (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) :
+ #print axioms setRange_eq
+ 
+ theorem inputRange_valid (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) (hsz : hay.size < USize.size) :
+-    ((Input.new hay).setRange pos).Valid ∧ ((Input.new hay).setRange pos).earliest = false := by
++    ((Input.new hay).setRange pos).ValidH ∧ ((Input.new hay).setRange pos).earliest = false := by
+   rw [setRange_eq hay pos hpos]
+-  exact ⟨⟨by show hay.size ≤ hay.size; omega, by show 0 ≤ pos; omega, hsz⟩, rfl⟩
++  exact ⟨⟨by show hay.size ≤ hay.size; omega, by show 0 ≤ pos; omega, hsz, rfl⟩, rfl⟩
+ 
+ /-- info: 'Leangrep.GrepRegex.inputRange_valid' depends on axioms: [propext, Quot.sound] -/
+ #guard_msgs in
+ #print axioms inputRange_valid
+ 
+ theorem window_valid (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) (hsz : hay.size < USize.size) :
+-    ({ (Input.new hay).setRange pos with haystackStart := pos } : Input).Valid ∧
++    ({ (Input.new hay).setRange pos with haystackStart := pos } : Input).ValidH ∧
+     ({ (Input.new hay).setRange pos with haystackStart := pos } : Input).earliest = false := by
+   rw [setRange_eq hay pos hpos]
+-  exact ⟨⟨by show hay.size ≤ hay.size; omega, by show pos ≤ pos; omega, hsz⟩, rfl⟩
++  exact ⟨⟨by show hay.size ≤ hay.size; omega, by show pos ≤ pos; omega, hsz, rfl⟩, rfl⟩
+ 
+ /-- info: 'Leangrep.GrepRegex.window_valid' depends on axioms: [propext, Quot.sound] -/
+ #guard_msgs in
+ #print axioms window_valid
+ 
+-/-- `InputMatch` on the two inputs, for one HIR and the default look matcher. -/
++/-- `InputMatchH` on the two inputs, for one HIR and the default look matcher. -/
+ theorem lm_newline : ({} : LookMatcher).setLineTerminator '\n'.toUInt8 = {} := by
+   rfl
+ 
+@@ -227,10 +227,10 @@ theorem lm_newline : ({} : LookMatcher).setLineTerminator '\n'.toUInt8 = {} := b
+ 
+ theorem inputMatch_range_iff (lm : LookMatcher) (hir : Hir) (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size)
+     (pid s e : Nat) :
+-    Meta.InputMatch lm #[hir] ((Input.new hay).setRange pos) pid s e ↔
++    Meta.InputMatchH lm #[hir] ((Input.new hay).setRange pos) pid s e ↔
+       pid = 0 ∧ pos ≤ s ∧ e ≤ hay.size ∧ Matches lm hay 0 hir s e := by
+   rw [setRange_eq hay pos hpos]
+-  unfold Meta.InputMatch
++  unfold Meta.InputMatchH
+   constructor
+   · rintro ⟨hp, h1, h2, -, h4⟩
+     have : pid = 0 := by simp at hp; omega
+@@ -245,10 +245,10 @@ theorem inputMatch_range_iff (lm : LookMatcher) (hir : Hir) (hay : ByteArray) (p
+ 
+ theorem inputMatch_window_iff (lm : LookMatcher) (hir : Hir) (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size)
+     (pid s e : Nat) :
+-    Meta.InputMatch lm #[hir] ({ (Input.new hay).setRange pos with haystackStart := pos } : Input) pid s e ↔
++    Meta.InputMatchH lm #[hir] ({ (Input.new hay).setRange pos with haystackStart := pos } : Input) pid s e ↔
+       pid = 0 ∧ pos ≤ s ∧ e ≤ hay.size ∧ Matches lm hay pos hir s e := by
+   rw [setRange_eq hay pos hpos]
+-  unfold Meta.InputMatch
++  unfold Meta.InputMatchH
+   constructor
+   · rintro ⟨hp, h1, h2, -, h4⟩
+     have : pid = 0 := by simp at hp; omega
+@@ -341,7 +341,7 @@ theorem RegexMatcher.findCandidateLineWindow_spec (m : RegexMatcher) (hir : Hir)
+   dsimp only at hc1 hc2 hlb hfast hlineTerm hnonMatching hbuild
+   cases fl with
+   | none =>
+-    have hspec := Meta.Regex.searchHalfWith_spec cfg #[hir] (by simpa using hwf) rg hbuild hu hk htw _ hv hno he c.regex hc1
++    have hspec := Meta.Regex.searchHalfWith_specH cfg #[hir] (by simpa using hwf) rg hbuild hu hk htw _ hv hno he c.regex hc1
+     rw [hlt, lm_newline] at hspec
+     have hrun : (Matcher.findCandidateLineWindow (⟨config, rg, none, nm⟩ : RegexMatcher) hay pos c).2 =
+         .ok (((rg.searchHalfWith ({ (Input.new hay).setRange pos with haystackStart := pos } : Input)).run c.regex).1.map
+@@ -362,7 +362,7 @@ theorem RegexMatcher.findCandidateLineWindow_spec (m : RegexMatcher) (hir : Hir)
+     obtain ⟨fc, hfc, hcc⟩ := hc2 re rfl
+     obtain ⟨lits, cfg2, hu2, hk2, hsound, hbytes, hbuild2⟩ := hfast re rfl
+     obtain ⟨hwfA, hmA⟩ := litAlt_spec lits
+-    have hspec := Meta.Regex.searchHalfWith_spec cfg2 #[Hir.alternation (lits.map Hir.literal)] (by simpa using hwfA) re hbuild2 hu2 hk2 htw
++    have hspec := Meta.Regex.searchHalfWith_specH cfg2 #[Hir.alternation (lits.map Hir.literal)] (by simpa using hwfA) re hbuild2 hu2 hk2 htw
+       _ hv hno he fc hcc
+     have hrun : (Matcher.findCandidateLineWindow (⟨config, rg, some re, nm⟩ : RegexMatcher) hay pos c).2 =
+         .ok (((re.searchHalfWith ({ (Input.new hay).setRange pos with haystackStart := pos } : Input)).run fc).1.map
+@@ -374,7 +374,7 @@ theorem RegexMatcher.findCandidateLineWindow_spec (m : RegexMatcher) (hir : Hir)
+         rfl
+     rw [hrun]
+     generalize ((re.searchHalfWith ({ (Input.new hay).setRange pos with haystackStart := pos } : Input)).run fc).1 = r at hspec ⊢
+-    have hIM : ∀ (lm : LookMatcher) (pid s e : Nat), Meta.InputMatch lm #[Hir.alternation (lits.map Hir.literal)]
++    have hIM : ∀ (lm : LookMatcher) (pid s e : Nat), Meta.InputMatchH lm #[Hir.alternation (lits.map Hir.literal)]
+         ({ (Input.new hay).setRange pos with haystackStart := pos } : Input) pid s e ↔
+         pid = 0 ∧ pos ≤ s ∧ e ≤ hay.size ∧ ∃ lit ∈ lits.toList, BytesAt hay s lit.data.toList ∧ e = s + lit.size := by
+       intro lm pid s e
+@@ -426,7 +426,7 @@ theorem RegexMatcher.shortestMatchAt_spec (m : RegexMatcher) (hir : Hir) (hb : m
+   have hc1 := (RegexMatcher.CacheOf.bridge m c hc).1
+   obtain ⟨hv, he⟩ := inputRange_valid hay pos hpos hsz
+   obtain ⟨_, hno⟩ := inputNew_ok hay pos hsz
+-  have hspec := Meta.Regex.searchHalfWith_spec cfg #[hir] (by simpa using hb.wf) m.regex hbuild hu hk htw _ hv hno he c.regex hc1
++  have hspec := Meta.Regex.searchHalfWith_specH cfg #[hir] (by simpa using hb.wf) m.regex hbuild hu hk htw _ hv hno he c.regex hc1
+   rw [hlt, lm_newline] at hspec
+   have hrun : (Matcher.shortestMatchAt m hay pos c).2 =
+       .ok (((m.regex.searchHalfWith ((Input.new hay).setRange pos)).run c.regex).1.map (·.offset)) := by
+diff --git a/SRC/LEAN/PROOF/LeangrepProofs/GrepRegex/ScanLines.lean b/SRC/LEAN/PROOF/LeangrepProofs/GrepRegex/ScanLines.lean
+index ee10b1a..5f7c041 100644
+--- a/SRC/LEAN/PROOF/LeangrepProofs/GrepRegex/ScanLines.lean
++++ b/SRC/LEAN/PROOF/LeangrepProofs/GrepRegex/ScanLines.lean
+@@ -33,6 +33,11 @@ theorem window_eq (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) :
+   unfold RegexMatcher.window
+   rw [setRange_eq hay pos hpos]
+ 
++/-- The line's window has no end before its haystack's (P21.19): the search entries' `toEnd` is the window. -/
++theorem window_toEnd (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) :
++    (RegexMatcher.window hay pos).toEnd = RegexMatcher.window hay pos := by
++  rw [window_eq hay pos hpos]; exact Input.toEnd_self _ (Nat.le_refl _)
++
+ /-- `impossibleAt` is `isImpossible` of the line's window. -/
+ theorem impossibleAt_eq (info : Meta.RegexInfo) (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) :
+     info.isImpossible (RegexMatcher.window hay pos) = RegexMatcher.impossibleAt info hay.size pos := by
+@@ -40,7 +45,7 @@ theorem impossibleAt_eq (info : Meta.RegexInfo) (hay : ByteArray) (pos : Nat) (h
+   unfold Meta.RegexInfo.isImpossible RegexMatcher.impossibleAt
+   simp only [Id.run, pure, Input.start, Input.end, Input.getSpan, Span.len, Meta.RegexInfo.isAnchoredStart,
+     Input.getAnchored, Anchored.isAnchored, Nat.lt_irrefl, gt_iff_lt, decide_false, Bool.false_and,
+-    Bool.false_eq_true, ↓reduceIte, Bool.false_or]
++    Bool.false_eq_true, ↓reduceIte, Bool.false_or, Nat.min_self]
+   cases info.propsUnion.minimumLen with
+   | none => rfl
+   | some minlen =>
+@@ -82,7 +87,7 @@ theorem find_impossible (m : RegexMatcher) (hfl : m.fastLineRegex = none) (hay :
+     (cache : RegexCache) :
+     Matcher.findCandidateLineWindow m hay pos cache = (cache, .ok none) := by
+   obtain ⟨regex, fastLine⟩ := cache
+-  rw [fclw_eq, candidateLine_none m hfl, Meta.Regex.searchHalfWith_run, impossibleAt_eq _ _ _ hpos, himp]
++  rw [fclw_eq, candidateLine_none m hfl, Meta.Regex.searchHalfWith_run, window_toEnd hay pos hpos, impossibleAt_eq _ _ _ hpos, himp]
+   rfl
+ 
+ /-- The `Pre` strategy's search of one line: the prefilter's, the cache untouched. -/
+@@ -93,7 +98,7 @@ theorem find_pre (m : RegexMatcher) (hfl : m.fastLineRegex = none) (p : Meta.Pre
+       (cache, .ok ((p.pre.find hay ⟨pos, hay.size⟩).map fun sp =>
+         Matcher.LineMatchKind.confirmed (if sp.start ≤ sp.end then sp.end else (Match.new PatternID.ZERO sp).end))) := by
+   obtain ⟨regex, fastLine⟩ := cache
+-  rw [fclw_eq, candidateLine_none m hfl, Meta.Regex.searchHalfWith_run, impossibleAt_eq _ _ _ hpos, himp, hst,
++  rw [fclw_eq, candidateLine_none m hfl, Meta.Regex.searchHalfWith_run, window_toEnd hay pos hpos, impossibleAt_eq _ _ _ hpos, himp, hst,
+     window_eq hay pos hpos]
+   simp only [Bool.false_eq_true, ↓reduceIte, Meta.Strategy.searchHalf, Meta.Pre.search, Input.isDone,
+     Input.getAnchored, Anchored.isAnchored, Input.getSpan]
+@@ -153,7 +158,7 @@ theorem trySearchFwd_window (dfa : Hybrid.DFA) (hu : (dfa.nfa.hasEmpty && dfa.nf
+   have key : (dfa.trySearchFwd (RegexMatcher.window hay pos)).runOn c =
+       (findFwd dfa (RegexMatcher.window hay pos)).runOn c := by
+     unfold DFA.trySearchFwd
+-    simp only [hu, runOn_bind]
++    simp only [hu, runOn_bind, window_toEnd hay pos hpos]
+     generalize (Search.findFwd dfa _).runOn c = r
+     obtain ⟨r1, c1⟩ := r
+     cases r1 with
+@@ -183,7 +188,7 @@ theorem find_core (m : RegexMatcher) (hfl : m.fastLineRegex = none) (c : Meta.Co
+           .ok (((c.searchHalfNofail (RegexMatcher.window hay pos)).run
+               { capmatches, pikevm, hybrid := some { forward := f, reverse }, nofail }).1.map
+             fun x => Matcher.LineMatchKind.confirmed x.offset)) := by
+-  rw [fclw_eq, candidateLine_none m hfl, Meta.Regex.searchHalfWith_run, impossibleAt_eq _ _ _ hpos, himp, hst]
++  rw [fclw_eq, candidateLine_none m hfl, Meta.Regex.searchHalfWith_run, window_toEnd hay pos hpos, impossibleAt_eq _ _ _ hpos, himp, hst]
+   simp only [Bool.false_eq_true, ↓reduceIte, Meta.Strategy.searchHalf]
+   rw [Meta.Core.searchHalf_run_some c h hh _ _ ⟨forward, reverse⟩ rfl, trySearchFwd_window _ hu _ _ hpos]
+   generalize (findFwdImp h.forward (RegexMatcher.window hay pos) h.forward.config.getPrefilter false).runOn forward = p
+diff --git a/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean b/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean
+index e457ccc..8aefea1 100644
+--- a/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean
++++ b/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean
+@@ -137,13 +137,13 @@ def Cache.Held (dfa : DFA) (c : Cache) (j : LazyStateID) : Prop :=
+ /-! ## Definitions for the loop tasks P20.17h to P20.17n (session 334) -/
+ 
+ open Leangrep.RegexAutomata (PatternID MatchKind)
+-open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkips)
++open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkipsH)
+ 
+ /-- What the forward search must answer (the second conjunct of `DFA.trySearchFwd_spec`): the end of a match that
+ starts where the leftmost matches start (when the search is not `earliest`), and a match exists exactly when one is
+ returned. -/
+ def FwdPost (nfa : NFA) (input : Input) (m : Option HalfMatch) : Prop :=
+-  (input.earliest = false → nfa.HalfSpec input m) ∧ (m.isSome = true ↔ ∃ pid s e, nfa.InputMatch input pid s e)
++  (input.earliest = false → nfa.HalfSpecH input m) ∧ (m.isSome = true ↔ ∃ pid s e, nfa.InputMatchH input pid s e)
+ 
+ /-- A start state of an unanchored search, whatever the look-behind: the `P` of `Cache.StartTagged` that the loop
+ uses (PLAN.md P20.17h; DECISIONS.md A-47, PR-37 option A). -/
+@@ -173,16 +173,16 @@ structure FwdInv (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid : La
+   held : sid.isStart = true → Cache.Held dfa c sid
+   prog : c.progress.isSome = true
+   id : Cache.IdOk dfa c sid ∧ (3 ≤ sid.asUsizeUntagged / dfa.stride ∨ sid = dfa.deadId)
+-  rep : input.Valid ∧ input.anchored = .no →
++  rep : input.ValidH ∧ input.anchored = .no →
+     (k < input.haystack.size → dfa.quitset.contains input.haystack[k]! = false) →
+       ∃ th rs, Rep dfa.nfa input anch k (dfa.getCachedState c sid) mat th rs
+-  nostart : input.Valid ∧ input.anchored = .no → anch = false → mat.isSome = true →
++  nostart : input.ValidH ∧ input.anchored = .no → anch = false → mat.isSome = true →
+     ¬ dfa.UStart (dfa.getCachedState c sid)
+-  noprefix : input.Valid ∧ input.anchored = .no → anch = false → mat.isSome = true →
++  noprefix : input.ValidH ∧ input.anchored = .no → anch = false → mat.isSome = true →
+     dfa.nfa.prefixState ∉ (dfa.getCachedState c sid).decode.ids
+   /-- The dead ID ends the search with `mat` (its row loops on every byte, a quit byte included, so `rep`'s quit guard does not
+   stop the search there): `mat` is already the answer (PR-58, Q-71). -/
+-  dead : input.Valid ∧ input.anchored = .no → sid = dfa.deadId → FwdPost dfa.nfa input mat
++  dead : input.ValidH ∧ input.anchored = .no → sid = dfa.deadId → FwdPost dfa.nfa input mat
+ 
+ /-- The state of the loop between the transition at `k` and `fwdAfter`'s action on its tag: `sid` is what the
+ transition gave (an ID of the cache that is not unknown, and, when start-tagged, one the cache holds: `held`, A-52,
+@@ -197,27 +197,27 @@ structure FwdMid (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid : La
+   prog : c.progress.isSome = true
+   id : Cache.IdOk dfa c sid ∧ sid.isUnknown = false ∧
+     (3 ≤ sid.asUsizeUntagged / dfa.stride ∨ sid = dfa.deadId ∨ sid = dfa.quitId)
+-  rep : input.Valid ∧ input.anchored = .no → sid.isQuit = false → sid ≠ dfa.deadId →
++  rep : input.ValidH ∧ input.anchored = .no → sid.isQuit = false → sid ≠ dfa.deadId →
+     (k + 1 < input.haystack.size → dfa.quitset.contains input.haystack[k + 1]! = false) →
+       ∃ th rs, Rep dfa.nfa input anch (k + 1) (dfa.getCachedState c sid)
+         (if sid.isMatch then some (HalfMatch.new (dfa.matchPattern c sid 0) k) else mat) th rs
+-  nostart : input.Valid ∧ input.anchored = .no → sid.isQuit = false → anch = false →
++  nostart : input.ValidH ∧ input.anchored = .no → sid.isQuit = false → anch = false →
+     (sid.isMatch = true ∨ mat.isSome = true) → ¬ dfa.UStart (dfa.getCachedState c sid)
+-  noprefix : input.Valid ∧ input.anchored = .no → sid.isQuit = false → anch = false →
++  noprefix : input.ValidH ∧ input.anchored = .no → sid.isQuit = false → anch = false →
+     (sid.isMatch = true ∨ mat.isSome = true) → dfa.nfa.prefixState ∉ (dfa.getCachedState c sid).decode.ids
+   /-- What `fwdAfter` answers before it reads the byte at `k + 1` (PR-58, Q-71): `rep` says nothing when that byte is a quit
+   byte, and the dead ID, a match ID under `earliest` and a start-tagged ID whose prefilter finds no candidate all end the search
+   without reading it, and the jump to a prefilter candidate past the byte needs `Rep` there. Each is the claim of that exit, from
+   `FwdInv` at `k` and the transition (`step_dead_post`, `step_match_some`, `step_start_none`, `step_start_jump`), or, when the byte
+   is no quit byte, from `rep` (`rep_post_dead`, `rep_post_some`, `jump_none`, `jump_rep_univ`). -/
+-  exits : input.Valid ∧ input.anchored = .no → sid.isQuit = false →
++  exits : input.ValidH ∧ input.anchored = .no → sid.isQuit = false →
+     (sid = dfa.deadId → FwdPost dfa.nfa input mat) ∧
+-    (sid.isMatch = true → ∃ pid s e, dfa.nfa.InputMatch input pid s e) ∧
++    (sid.isMatch = true → ∃ pid s e, dfa.nfa.InputMatchH input pid s e) ∧
+     (anch = false → sid.isStart = true → mat = none → ∀ p : Util.Prefilter,
+-      PrefilterSkips p input (dfa.nfa.Starts input) → p.find input.haystack ⟨k, input.end⟩ = none →
++      PrefilterSkipsH p input (dfa.nfa.StartsH input) → p.find input.haystack ⟨k, input.end⟩ = none →
+         FwdPost dfa.nfa input none) ∧
+     (anch = false → sid.isStart = true → mat = none → ∀ (p : Util.Prefilter) (span : Span) (S2 : State),
+-      PrefilterSkips p input (dfa.nfa.Starts input) → p.find input.haystack ⟨k, input.end⟩ = some span →
++      PrefilterSkipsH p input (dfa.nfa.StartsH input) → p.find input.haystack ⟨k, input.end⟩ = some span →
+         k < span.start → span.start ≤ input.end →
+         ((dfa.nfa.lookSetPrefixAny.isEmpty = true ∧ S2 = dfa.getCachedState c sid) ∨
+           S2 = startState0 dfa.nfa dfa.nfa.startUnanchored
+@@ -252,13 +252,13 @@ structure FwdNfa (dfa : DFA) : Prop where
+   hquit : dfa.nfa.lookSetAny.containsWordUnicode = true → ∀ b : UInt8, 0x80 ≤ b → dfa.quitset.contains b = true
+ 
+ /-- What the answer's claim needs of the input and the prefilter: the input is valid and unanchored, and the
+-prefilter meets `PrefilterSkips` and stays inside the span (P20.18's `hskip`; `prefilter_find_le`), and there is none
++prefilter meets `PrefilterSkipsH` and stays inside the span (P20.18's `hskip`; `prefilter_find_le`), and there is none
+ when the NFA is always anchored (`hapre`, P20.18's `hapre`: the loop's `anch` is `dfa.nfa.isAlwaysStartAnchored`; as Rust's
+ Core, which builds no prefilter for an always-anchored regex; session 396, A-50, PR-53 option A). -/
+ structure FwdIn (dfa : DFA) (input : Input) (pre : Option Util.Prefilter) : Prop where
+-  hv : input.Valid
++  hv : input.ValidH
+   hno : input.anchored = .no
+-  hskip : ∀ p, pre = some p → PrefilterSkips p input (dfa.nfa.Starts input)
++  hskip : ∀ p, pre = some p → PrefilterSkipsH p input (dfa.nfa.StartsH input)
+   hle : ∀ p, pre = some p → ∀ pos sp, input.start ≤ pos → pos ≤ input.end →
+     p.find input.haystack ⟨pos, input.end⟩ = some sp → sp.start ≤ input.end
+   hapre : dfa.nfa.isAlwaysStartAnchored = true → pre = none
+@@ -745,7 +745,7 @@ that is still to come at `k` is cut at its last non-capture state at `k`, `match
+ No lean-regex theorem is followed. -/
+ namespace Leangrep.RegexAutomata.Hybrid
+ open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+-open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkips)
++open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkipsH)
+ open Leangrep.RegexAutomata.Util.Determinize
+ open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+ 
+@@ -797,9 +797,9 @@ theorem match_cut (nfa : NFA) (input : Input) (pid : PatternID) (s e k : Nat) (h
+ /-- In the dead state every match of the search is accounted for by the recorded match's start. -/
+ theorem rep_dead_acc (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (mat : Option HalfMatch)
+     (th : List (StateID × Nat)) (rs : Option Nat) (hsa : nfa.StartsAnchored)
+-    (hanch : anch = nfa.isAlwaysStartAnchored) (hv : input.Valid) (hno : input.anchored = .no)
++    (hanch : anch = nfa.isAlwaysStartAnchored) (hv : input.ValidH) (hno : input.anchored = .no)
+     (hrep : Rep nfa input anch k State.dead mat th rs) :
+-    ∀ pid s e, nfa.InputMatch input pid s e → ∃ r, rs = some r ∧ r ≤ s := by
++    ∀ pid s e, nfa.InputMatchH input pid s e → ∃ r, rs = some r ∧ r ≤ s := by
+   have hth : th = [] := by
+     have h := hrep.ids
+     rw [recomp_dead] at h
+@@ -830,17 +830,17 @@ theorem rep_dead_acc (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (mat :
+ 
+ theorem rep_post_dead (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (mat : Option HalfMatch)
+     (th : List (StateID × Nat)) (rs : Option Nat) (hsa : nfa.StartsAnchored)
+-    (hanch : anch = nfa.isAlwaysStartAnchored) (hv : input.Valid) (hno : input.anchored = .no)
++    (hanch : anch = nfa.isAlwaysStartAnchored) (hv : input.ValidH) (hno : input.anchored = .no)
+     (hrep : Rep nfa input anch k State.dead mat th rs) : FwdPost nfa input mat := by
+   have hacc := rep_dead_acc nfa input anch k mat th rs hsa hanch hv hno hrep
+   rcases hrep.record with ⟨hm0, hrs⟩ | ⟨r, p, e0, hm0, hrs, hmr, hlt, _⟩
+   · subst hm0
+-    have hnone : ∀ pid s e, ¬ nfa.InputMatch input pid s e := by
++    have hnone : ∀ pid s e, ¬ nfa.InputMatchH input pid s e := by
+       intro pid s e h
+       obtain ⟨r, hr, _⟩ := hacc pid s e h
+       rw [hrs] at hr
+       cases hr
+-    refine ⟨fun _ => by simpa [NFA.HalfSpec] using hnone, ?_⟩
++    refine ⟨fun _ => by simpa [NFA.HalfSpecH] using hnone, ?_⟩
+     simp only [Option.isSome_none, Bool.false_eq_true, false_iff]
+     rintro ⟨pid, s, e, h⟩
+     exact hnone pid s e h
+@@ -859,7 +859,7 @@ theorem rep_post_dead (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (mat :
+ 
+ theorem rep_post_some (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S : State) (mat : Option HalfMatch)
+     (th : List (StateID × Nat)) (rs : Option Nat) (hrep : Rep nfa input anch k S mat th rs)
+-    (hm : mat.isSome = true) : ∃ pid s e, nfa.InputMatch input pid s e := by
++    (hm : mat.isSome = true) : ∃ pid s e, nfa.InputMatchH input pid s e := by
+   rcases hrep.record with ⟨hm0, _⟩ | ⟨r, p, e0, _, _, hmr, _⟩
+   · subst hm0
+     simp at hm
+@@ -2318,7 +2318,7 @@ helpers are private: `memTW` is an alias for them), Rabin-Karp a match that star
+ (`findFrom_le`, `findSkipFrom_le`), Aho-Corasick a match that ends where the scan is (`findFwdGo_le`). -/
+ namespace Leangrep.RegexAutomata.Hybrid
+ open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+-open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkips)
++open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkipsH)
+ open Leangrep.RegexAutomata.Util.Determinize
+ open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+ open Leangrep.RegexSyntax.Hir (LookSet)
+@@ -2822,7 +2822,7 @@ theorem startWk (nfa : NFA) (input : Input) (k : Nat) (S : State) (new : List St
+ 
+ theorem ustart_fresh (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S : State) (mat : Option HalfMatch)
+     (th : List (StateID × Nat)) (rs : Option Nat) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT)
+-    (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary) (hrev : nfa.reverse = false) (hv : input.Valid)
++    (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary) (hrev : nfa.reverse = false) (hv : input.ValidH)
+     (hno : input.anchored = .no) (hsa : nfa.StartsAnchored) (hanch : anch = nfa.isAlwaysStartAnchored)
+     (hrep : Rep nfa input anch k S mat th rs) (hS : ∃ st, S = startState0 nfa nfa.startUnanchored st) :
+     ∀ t ∈ th, NFA.Path nfa input.haystack input.haystackStart (nfa.startAnchored, k) (t.1, k) := by
+@@ -2856,9 +2856,9 @@ theorem ustart_fresh (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S : St
+ 
+ theorem jump_none (nfa : NFA) (input : Input) (anch : Bool) (pre : Util.Prefilter) (p0 k : Nat) (S : State)
+     (th : List (StateID × Nat)) (rs : Option Nat) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT)
+-    (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary) (hrev : nfa.reverse = false) (hv : input.Valid)
++    (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary) (hrev : nfa.reverse = false) (hv : input.ValidH)
+     (hno : input.anchored = .no) (hsa : nfa.StartsAnchored) (hanch : anch = nfa.isAlwaysStartAnchored)
+-    (hskip : PrefilterSkips pre input (nfa.Starts input)) (hp0 : input.start ≤ p0) (hpe : p0 ≤ input.end)
++    (hskip : PrefilterSkipsH pre input (nfa.StartsH input)) (hp0 : input.start ≤ p0) (hpe : p0 ≤ input.end)
+     (hk : p0 ≤ k ∧ k ≤ p0 + 1) (hrep : Rep nfa input anch k S none th rs)
+     (hS : ∃ st, S = startState0 nfa nfa.startUnanchored st)
+     (hf : pre.find input.haystack ⟨p0, input.end⟩ = none) : FwdPost nfa input none := by
+@@ -2870,7 +2870,7 @@ theorem jump_none (nfa : NFA) (input : Input) (anch : Bool) (pre : Util.Prefilte
+     rcases hrep.record with ⟨-, h⟩ | ⟨r, p, e, h, -⟩
+     · exact h
+     · cases h
+-  have hnone : ∀ pid s e, ¬ nfa.InputMatch input pid s e := by
++  have hnone : ∀ pid s e, ¬ nfa.InputMatchH input pid s e := by
+     intro pid s e hm
+     by_cases hs : p0 ≤ s
+     · exact hskip0 s hs ⟨pid, e, hm⟩
+@@ -2887,7 +2887,7 @@ theorem jump_none (nfa : NFA) (input : Input) (anch : Bool) (pre : Util.Prefilte
+             ⟨m, (hfresh (q, s') hmem).trans hp, hm'⟩
+           exact hskip0 k hk.1 ⟨pid', e', hrep.pos_range.1, he', by rw [hno]; exact hacc'⟩
+         · rw [hrs] at hr; cases hr
+-  refine ⟨fun _ => by simpa [NFA.HalfSpec] using hnone, ?_⟩
++  refine ⟨fun _ => by simpa [NFA.HalfSpecH] using hnone, ?_⟩
+   simp only [Option.isSome_none, Bool.false_eq_true, false_iff]
+   rintro ⟨pid, s, e, h⟩
+   exact hnone pid s e h
+@@ -2899,12 +2899,12 @@ theorem jump_none (nfa : NFA) (input : Input) (anch : Bool) (pre : Util.Prefilte
+ 
+ theorem startRep (nfa : NFA) (input : Input) (anch : Bool) (k2 : Nat) (st : Start) (hwf : nfa.WF)
+     (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary)
+-    (hrev : nfa.reverse = false) (hv : input.Valid) (hno : input.anchored = .no) (hsa : nfa.StartsAnchored)
++    (hrev : nfa.reverse = false) (hv : input.ValidH) (hno : input.anchored = .no) (hsa : nfa.StartsAnchored)
+     (hanch : anch = nfa.isAlwaysStartAnchored) (hk2 : input.start ≤ k2 ∧ k2 ≤ input.end)
+     (hlook : LookOk nfa input k2 (startState0 nfa nfa.startUnanchored st))
+     (hold : ∀ s q, input.start ≤ s → s < k2 → nfa.isCaptureState q = false →
+       NFA.Path nfa input.haystack input.haystackStart (nfa.startAnchored, s) (q, k2) → nfa.Useful input q k2 → False)
+-    (hacc : ∀ pid s e, nfa.InputMatch input pid s e → k2 ≤ e) :
++    (hacc : ∀ pid s e, nfa.InputMatchH input pid s e → k2 ≤ e) :
+     ∃ th, Rep nfa input anch k2 (startState0 nfa nfa.startUnanchored st) none th none := by
+   have hsl : nfa.startUnanchored.asUsize < nfa.states.size := hwf.unanchored_lt
+   have hnw := (sparseSet_new_wf nfa.states.size hsz).1
+@@ -3054,7 +3054,7 @@ end Leangrep.RegexAutomata.Hybrid
+ 
+ namespace Leangrep.RegexAutomata.Hybrid
+ open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+-open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkips)
++open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkipsH)
+ open Leangrep.RegexAutomata.Util.Determinize
+ open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+ open Leangrep.RegexSyntax.Hir (LookSet)
+@@ -3220,7 +3220,7 @@ end Leangrep.RegexAutomata.Hybrid
+ 
+ namespace Leangrep.RegexAutomata.Hybrid
+ open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+-open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkips)
++open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkipsH)
+ open Leangrep.RegexAutomata.Util.Determinize
+ open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+ open Leangrep.RegexSyntax.Hir (LookSet)
+@@ -3804,7 +3804,7 @@ thread list of one start state is the filtered closure from `startUnanchored` un
+ the states `StartE` reaches), then `epsilonClosure_agree` for the two states. -/
+ namespace Leangrep.RegexAutomata.Hybrid
+ open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+-open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkips)
++open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkipsH)
+ open Leangrep.RegexAutomata.Util.Determinize
+ open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+ open Leangrep.RegexSyntax.Hir (LookSet)
+@@ -4190,7 +4190,7 @@ are equal after the filter of `Rep.ids` (unfiltered they differ: `(?Rm:^)(a)` on
+ and `lineLF`: `.lake/p20/P20.17k2/Cex.lean`). -/
+ theorem recomp_start_eq (nfa : NFA) (input : Input) (k : Nat) (st1 st2 : Start) (hwf : nfa.WF)
+     (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary)
+-    (hrev : nfa.reverse = false) (hv : input.Valid) (hk : k ≤ input.haystack.size)
++    (hrev : nfa.reverse = false) (hv : input.ValidH) (hk : k ≤ input.haystack.size)
+     (h1 : LookOk nfa input k (startState0 nfa nfa.startUnanchored st1))
+     (h2 : LookOk nfa input k (startState0 nfa nfa.startUnanchored st2)) :
+     (recomp nfa (startState0 nfa nfa.startUnanchored st1) (unitAt input.haystack k)).filter
+@@ -4233,7 +4233,7 @@ end Leangrep.RegexAutomata.Hybrid
+ 
+ namespace Leangrep.RegexAutomata.Hybrid
+ open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+-open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkips)
++open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkipsH)
+ open Leangrep.RegexAutomata.Util.Determinize
+ open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+ open Leangrep.RegexSyntax.Hir (LookSet)
+@@ -4284,9 +4284,9 @@ theorem start_prefix_last (nfa : NFA) (st : Start) (u : Util.Alphabet.Unit) (hwf
+ theorem jump_rep (nfa : NFA) (input : Input) (anch : Bool) (pre : Util.Prefilter) (p0 k : Nat) (S S2 : State)
+     (th : List (StateID × Nat)) (rs : Option Nat) (span : Span) (hwf : nfa.WF)
+     (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary)
+-    (hpl : nfa.PrefixLooks) (hrev : nfa.reverse = false) (hv : input.Valid) (hno : input.anchored = .no)
++    (hpl : nfa.PrefixLooks) (hrev : nfa.reverse = false) (hv : input.ValidH) (hno : input.anchored = .no)
+     (hsa : nfa.StartsAnchored) (hanch : anch = nfa.isAlwaysStartAnchored)
+-    (hskip : PrefilterSkips pre input (nfa.Starts input)) (hp0 : input.start ≤ p0) (hpe : p0 ≤ input.end)
++    (hskip : PrefilterSkipsH pre input (nfa.StartsH input)) (hp0 : input.start ≤ p0) (hpe : p0 ≤ input.end)
+     (hk : p0 ≤ k ∧ k ≤ p0 + 1) (hrep : Rep nfa input anch k S none th rs)
+     (hS : ∃ st, S = startState0 nfa nfa.startUnanchored st)
+     (hf : pre.find input.haystack ⟨p0, input.end⟩ = some span) (hjump : k ≤ span.start)
+@@ -4304,7 +4304,7 @@ theorem jump_rep (nfa : NFA) (input : Input) (anch : Bool) (pre : Util.Prefilter
+     rcases hrep.record with ⟨-, h⟩ | ⟨r, p, e, h, -⟩
+     · exact h
+     · cases h
+-  have hskip0 : ∀ p, p0 ≤ p → p < span.start → ¬ nfa.Starts input p := by
++  have hskip0 : ∀ p, p0 ≤ p → p < span.start → ¬ nfa.StartsH input p := by
+     have h := hskip p0 hp0 hpe
+     rw [hf] at h
+     exact h.2
+@@ -4329,8 +4329,8 @@ theorem jump_rep (nfa : NFA) (input : Input) (anch : Bool) (pre : Util.Prefilter
+           exact ⟨this, by have h2 : input.end = input.span.end := rfl; omega⟩
+         simp only [Input.setStart, Input.setSpan, hc, ↓reduceIte]
+       rw [hset] at h
+-      have hv' : ({ input with span := { input.span with start := span.start } } : Input).Valid :=
+-        ⟨hv.end_le, by have := hv.hs_le; show input.haystackStart ≤ span.start; omega, hv.size_lt⟩
++      have hv' : ({ input with span := { input.span with start := span.start } } : Input).ValidH :=
++        ⟨hv.end_le, by have := hv.hs_le; show input.haystackStart ≤ span.start; omega, hv.size_lt, hv.noEnd⟩
+       rw [h]
+       exact start_look nfa { input with span := { input.span with start := span.start } } nfa.startUnanchored {}
+         (SparseSet.new nfa.states.size) hwf hsz hsum hrev hv' (by show span.start ≤ input.end; exact hle) hsl hnw rfl hq
+@@ -4373,7 +4373,7 @@ theorem jump_rep (nfa : NFA) (input : Input) (anch : Bool) (pre : Util.Prefilter
+         rw [hS2']
+         exact start_prefix_last nfa st' _ hwf hsz hpre hne
+   · -- `k < span.start`
+-    have hkey : ∀ pid s e, nfa.InputMatch input pid s e → s ≤ k → k ≤ e → False := by
++    have hkey : ∀ pid s e, nfa.InputMatchH input pid s e → s ≤ k → k ≤ e → False := by
+       intro pid s e hm hsk hke
+       have hanch' := NFA.anch_start hv hno hsa hanch hm
+       obtain ⟨hs1, hend, hacc⟩ := hm
+@@ -4390,12 +4390,12 @@ theorem jump_rep (nfa : NFA) (input : Input) (anch : Bool) (pre : Util.Prefilter
+         nfa.Useful input q span.start → False := by
+       intro s q hs1 hs2 _ hp hu
+       obtain ⟨pid, e, he, m, hp2, hm⟩ := hu
+-      have hm' : nfa.InputMatch input pid s e := ⟨hs1, he, by rw [hno]; exact ⟨m, hp.trans hp2, hm⟩⟩
++      have hm' : nfa.InputMatchH input pid s e := ⟨hs1, he, by rw [hno]; exact ⟨m, hp.trans hp2, hm⟩⟩
+       have hle2 := NFA.Path.pos_le hp2
+       by_cases hsk : s ≤ k
+       · exact hkey pid s e hm' hsk (by omega)
+       · exact hskip0 s (by omega) hs2 ⟨pid, e, hm'⟩
+-    have hacc : ∀ pid s e, nfa.InputMatch input pid s e → span.start ≤ e := by
++    have hacc : ∀ pid s e, nfa.InputMatchH input pid s e → span.start ≤ e := by
+       intro pid s e hm
+       refine Nat.le_of_not_lt (fun hlt => ?_)
+       have hse := hm.start_le
+@@ -4417,7 +4417,7 @@ end Leangrep.RegexAutomata.Hybrid
+ 
+ namespace Leangrep.RegexAutomata.Hybrid
+ open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+-open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkips)
++open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkipsH)
+ open Leangrep.RegexAutomata.Util.Determinize
+ open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+ open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+@@ -4477,7 +4477,7 @@ theorem pid_zero (p : PatternID) (h : p.asUsize < 1) : p = PatternID.ZERO := by
+   rw [this]
+ 
+ theorem step_rep (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid j : LazyStateID) (k : Nat)
+-    (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.Valid) (hno : input.anchored = .no)
++    (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.ValidH) (hno : input.anchored = .no)
+     (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (hk : k < input.end)
+     (hinv : FwdInv dfa input anch c sid k mat)
+     (hnext : NextRes dfa c (dfa.getCachedState c sid) input.haystack[k]! j)
+@@ -4532,7 +4532,7 @@ theorem step_rep (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid j :
+       · exact absurd h (by simp)
+       · have hp : (succState dfa.nfa dfa.config.getMatchKind S (.u8 b)).matchPattern 0 = p := by
+           exact congrArg HalfMatch.pattern (Option.some.inj hme)
+-        simp only [NFA.InputMatch, hno] at hIM
++        simp only [NFA.InputMatchH, hno] at hIM
+         have := hN.hpid _ _ _ _ _ hIM.2.2
+         rw [hp]
+         exact (pid_zero p (by have := beq_iff_eq.mp h1; omega)).symm
+@@ -9005,7 +9005,7 @@ end Leangrep.RegexAutomata.Hybrid
+ 
+ namespace Leangrep.RegexAutomata.Hybrid
+ open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+-open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkips)
++open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkipsH)
+ open Leangrep.RegexAutomata.Util.Determinize
+ open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+ 
+@@ -9046,12 +9046,12 @@ end Leangrep.RegexAutomata.Hybrid
+ 
+ namespace Leangrep.RegexAutomata.Hybrid
+ open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+-open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkips)
++open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkipsH)
+ open Leangrep.RegexAutomata.Util.Determinize
+ open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+ 
+ theorem step_nostart (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid j : LazyStateID) (k : Nat)
+-    (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.Valid) (hno : input.anchored = .no)
++    (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.ValidH) (hno : input.anchored = .no)
+     (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (hk : k < input.end)
+     (hinv : FwdInv dfa input anch c sid k mat)
+     (hnext : NextRes dfa c (dfa.getCachedState c sid) input.haystack[k]! j)
+@@ -9101,7 +9101,7 @@ theorem next_noprefix (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Boo
+     (mat : Option HalfMatch) (th : List (StateID × Nat)) (rs : Option Nat)
+     (sparses : SparseSets) (stack : Stack)
+     (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary)
+-    (hrev : nfa.reverse = false) (hkind : kind = .leftmostFirst) (hv : input.Valid)
++    (hrev : nfa.reverse = false) (hkind : kind = .leftmostFirst) (hv : input.ValidH)
+     (hanch : anch = nfa.isAlwaysStartAnchored) (hk : k < input.end)
+     (hs1 : sparses.set1.Wf nfa.states.size) (hs2 : sparses.set2.Wf nfa.states.size) (hstack : stack.items = #[])
+     (hrep : Rep nfa input anch k S mat th rs) :
+@@ -9132,13 +9132,13 @@ end Leangrep.RegexAutomata.Util.Determinize
+ 
+ namespace Leangrep.RegexAutomata.Hybrid
+ open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+-open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkips)
++open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkipsH)
+ open Leangrep.RegexAutomata.Util.Determinize
+ open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+ open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+ 
+ theorem step_nostart_nq (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid j : LazyStateID) (k : Nat)
+-    (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.Valid) (hno : input.anchored = .no)
++    (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.ValidH) (hno : input.anchored = .no)
+     (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (hk : k < input.end)
+     (hinv : FwdInv dfa input anch c sid k mat)
+     (hnext : NextRes dfa c (dfa.getCachedState c sid) input.haystack[k]! j)
+@@ -9219,7 +9219,7 @@ theorem deadId_isDead (dfa : DFA) : dfa.deadId.isDead = true := by
+   unfold DFA.deadId; exact LazyStateID.isDead_toDead _
+ 
+ theorem scanFwd_aux (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (pos : Nat) (sid : LazyStateID)
+-    (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.Valid) (hno : input.anchored = .no)
++    (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.ValidH) (hno : input.anchored = .no)
+     (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (hpos : pos ≤ input.end)
+     (hinv : FwdInv dfa input anch c sid pos mat) (hu : sid.isTagged = false) :
+     pos ≤ (Search.scanFwd dfa c input.haystack input.end pos sid).pos ∧
+@@ -9311,7 +9311,7 @@ termination_by input.end - pos
+ #print axioms scanFwd_aux
+ 
+ theorem scanFwd_spec (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (pos : Nat) (sid : LazyStateID)
+-    (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.Valid) (hno : input.anchored = .no)
++    (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.ValidH) (hno : input.anchored = .no)
+     (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (hpos : pos < input.end)
+     (hinv : FwdInv dfa input anch c sid pos mat) (hu : sid.isTagged = false) :
+     pos ≤ (Search.scanFwd dfa c input.haystack input.end pos sid).pos ∧
+@@ -9493,15 +9493,15 @@ theorem find_first_le (nfa : NFA) (th : List (StateID × Nat)) (t : StateID × N
+ 
+ theorem post_of_acc (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (mat : Option HalfMatch) (S : State)
+     (th : List (StateID × Nat)) (rs : Option Nat) (hrep : Rep nfa input anch k S mat th rs)
+-    (hacc : ∀ pid s e, nfa.InputMatch input pid s e → ∃ r, rs = some r ∧ r ≤ s) : FwdPost nfa input mat := by
++    (hacc : ∀ pid s e, nfa.InputMatchH input pid s e → ∃ r, rs = some r ∧ r ≤ s) : FwdPost nfa input mat := by
+   rcases hrep.record with ⟨hm0, hrs⟩ | ⟨r, p, e0, hm0, hrs, hmr, hlt, _⟩
+   · subst hm0
+-    have hnone : ∀ pid s e, ¬ nfa.InputMatch input pid s e := by
++    have hnone : ∀ pid s e, ¬ nfa.InputMatchH input pid s e := by
+       intro pid s e h
+       obtain ⟨r, hr, _⟩ := hacc pid s e h
+       rw [hrs] at hr
+       cases hr
+-    refine ⟨fun _ => by simpa [NFA.HalfSpec] using hnone, ?_⟩
++    refine ⟨fun _ => by simpa [NFA.HalfSpecH] using hnone, ?_⟩
+     simp only [Option.isSome_none, Bool.false_eq_true, false_iff]
+     rintro ⟨pid, s, e, h⟩
+     exact hnone pid s e h
+@@ -9516,9 +9516,9 @@ theorem post_of_acc (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (mat : O
+ 
+ theorem eoi_cases (nfa : NFA) (input : Input) (anch : Bool) (mat : Option HalfMatch) (S : State)
+     (th : List (StateID × Nat)) (rs : Option Nat) (hsa : nfa.StartsAnchored)
+-    (hanch : anch = nfa.isAlwaysStartAnchored) (hv : input.Valid) (hno : input.anchored = .no)
++    (hanch : anch = nfa.isAlwaysStartAnchored) (hv : input.ValidH) (hno : input.anchored = .no)
+     (hrep : Rep nfa input anch input.end S mat th rs) :
+-    ∀ pid s e, nfa.InputMatch input pid s e →
++    ∀ pid s e, nfa.InputMatchH input pid s e →
+       (∃ r, rs = some r ∧ r ≤ s) ∨ ∃ q s'', (q, s'') ∈ th ∧ nfa.isMatchState q = true ∧ s'' ≤ s := by
+   intro pid s e hm
+   by_cases h1 : e < input.end
+@@ -9538,7 +9538,7 @@ theorem eoi_cases (nfa : NFA) (input : Input) (anch : Bool) (mat : Option HalfMa
+ 
+ theorem eoi_post (nfa : NFA) (input : Input) (anch : Bool) (mat : Option HalfMatch) (S : State)
+     (th : List (StateID × Nat)) (rs : Option Nat) (hsa : nfa.StartsAnchored)
+-    (hanch : anch = nfa.isAlwaysStartAnchored) (hv : input.Valid) (hno : input.anchored = .no)
++    (hanch : anch = nfa.isAlwaysStartAnchored) (hv : input.ValidH) (hno : input.anchored = .no)
+     (hrep : Rep nfa input anch input.end S mat th rs) (m' : Option HalfMatch)
+     (h1 : ∀ t pid, th.find? (fun t => nfa.isMatchState t.1) = some t → nfa.state t.1 = .match pid →
+       m' = some (HalfMatch.new pid input.end))
+@@ -9564,7 +9564,7 @@ theorem eoi_post (nfa : NFA) (input : Input) (anch : Bool) (mat : Option HalfMat
+     rw [h1 t pid hf hpid]
+     have hth := hrep.threads
+     obtain ⟨hs1, hs2, hpath⟩ := hth.2 t htmem
+-    have him : nfa.InputMatch input pid t.2 input.end :=
++    have him : nfa.InputMatchH input pid t.2 input.end :=
+       ⟨hs1, Nat.le_refl _, by rw [hno]; exact ⟨t.1, hpath, hpid⟩⟩
+     refine ⟨fun _ => ⟨t.2, him, fun pid' s' e' hm => ?_⟩, ?_⟩
+     · rcases hcases pid' s' e' hm with ⟨r, hr, hrs⟩ | ⟨q, s'', hmem, hq, hle⟩
+@@ -9578,7 +9578,7 @@ theorem eoi_post (nfa : NFA) (input : Input) (anch : Bool) (mat : Option HalfMat
+ 
+ theorem eoi_answer (dfa : DFA) (input : Input) (anch : Bool) (c c' : Cache) (sid j : LazyStateID)
+     (u : Util.Alphabet.Unit) (mat : Option HalfMatch) (th : List (StateID × Nat)) (rs : Option Nat)
+-    (hN : FwdNfa dfa) (hv : input.Valid) (hno : input.anchored = .no)
++    (hN : FwdNfa dfa) (hv : input.ValidH) (hno : input.anchored = .no)
+     (hanch : anch = dfa.nfa.isAlwaysStartAnchored)
+     (hrep : Rep dfa.nfa input anch input.end (dfa.getCachedState c sid) mat th rs)
+     (hu : u = unitAt input.haystack input.end ∨
+@@ -9618,7 +9618,7 @@ theorem eoiFwd_spec (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid :
+     (hinv : FwdInv dfa input anch c sid input.end mat) (hnd : sid.isTagged = false) :
+     Cache.Pres dfa c ((Search.eoiFwd dfa input sid mat).runOn c).2 ∧
+       Cache.Keeps dfa c ((Search.eoiFwd dfa input sid mat).runOn c).2 ∧
+-      (input.Valid → input.anchored = .no →
++      (input.ValidH → input.anchored = .no →
+         ∀ x, ((Search.eoiFwd dfa input sid mat).runOn c).1 = .ok x → FwdPost dfa.nfa input x.2) := by
+   have hfl := LazyStateID.untagged_flags sid hnd
+   have h3 : 3 ≤ sid.asUsizeUntagged / dfa.stride := by
+@@ -9675,9 +9675,9 @@ the candidate, `jump_rep`'s `hq` false, `repB` true, answer `some 5`). -/
+ theorem jump_rep_univ (nfa : NFA) (input : Input) (anch : Bool) (pre : Util.Prefilter) (p0 k : Nat) (S S2 : State)
+     (th : List (StateID × Nat)) (rs : Option Nat) (span : Span) (hwf : nfa.WF)
+     (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary)
+-    (hpl : nfa.PrefixLooks) (hrev : nfa.reverse = false) (hv : input.Valid) (hno : input.anchored = .no)
++    (hpl : nfa.PrefixLooks) (hrev : nfa.reverse = false) (hv : input.ValidH) (hno : input.anchored = .no)
+     (hsa : nfa.StartsAnchored) (hanch : anch = nfa.isAlwaysStartAnchored)
+-    (hskip : PrefilterSkips pre input (nfa.Starts input)) (hp0 : input.start ≤ p0) (hpe : p0 ≤ input.end)
++    (hskip : PrefilterSkipsH pre input (nfa.StartsH input)) (hp0 : input.start ≤ p0) (hpe : p0 ≤ input.end)
+     (hk : p0 ≤ k ∧ k ≤ p0 + 1) (hrep : Rep nfa input anch k S none th rs)
+     (hS : ∃ st, S = startState0 nfa nfa.startUnanchored st)
+     (hf : pre.find input.haystack ⟨p0, input.end⟩ = some span) (hjump : k ≤ span.start)
+@@ -9696,7 +9696,7 @@ theorem jump_rep_univ (nfa : NFA) (input : Input) (anch : Bool) (pre : Util.Pref
+     rcases hrep.record with ⟨-, h⟩ | ⟨r, p, e, h, -⟩
+     · exact h
+     · cases h
+-  have hskip0 : ∀ p, p0 ≤ p → p < span.start → ¬ nfa.Starts input p := by
++  have hskip0 : ∀ p, p0 ≤ p → p < span.start → ¬ nfa.StartsH input p := by
+     have h := hskip p0 hp0 hpe
+     rw [hf] at h
+     exact h.2
+@@ -9722,8 +9722,8 @@ theorem jump_rep_univ (nfa : NFA) (input : Input) (anch : Bool) (pre : Util.Pref
+             exact ⟨this, by have h2 : input.end = input.span.end := rfl; omega⟩
+           simp only [Input.setStart, Input.setSpan, hc, ↓reduceIte]
+         rw [hset] at h
+-        have hv' : ({ input with span := { input.span with start := span.start } } : Input).Valid :=
+-          ⟨hv.end_le, by have := hv.hs_le; show input.haystackStart ≤ span.start; omega, hv.size_lt⟩
++        have hv' : ({ input with span := { input.span with start := span.start } } : Input).ValidH :=
++          ⟨hv.end_le, by have := hv.hs_le; show input.haystackStart ≤ span.start; omega, hv.size_lt, hv.noEnd⟩
+         rw [h]
+         exact start_look nfa { input with span := { input.span with start := span.start } } nfa.startUnanchored {}
+           (SparseSet.new nfa.states.size) hwf hsz hsum hrev hv' (by show span.start ≤ input.end; exact hle) hsl hnw rfl
+@@ -9767,7 +9767,7 @@ theorem jump_rep_univ (nfa : NFA) (input : Input) (anch : Bool) (pre : Util.Pref
+         rw [hS2']
+         exact start_prefix_last nfa st' _ hwf hsz hpre hne
+   · -- `k < span.start`
+-    have hkey : ∀ pid s e, nfa.InputMatch input pid s e → s ≤ k → k ≤ e → False := by
++    have hkey : ∀ pid s e, nfa.InputMatchH input pid s e → s ≤ k → k ≤ e → False := by
+       intro pid s e hm hsk hke
+       have hanch' := NFA.anch_start hv hno hsa hanch hm
+       obtain ⟨hs1, hend, hacc⟩ := hm
+@@ -9784,12 +9784,12 @@ theorem jump_rep_univ (nfa : NFA) (input : Input) (anch : Bool) (pre : Util.Pref
+         nfa.Useful input q span.start → False := by
+       intro s q hs1 hs2 _ hp hu
+       obtain ⟨pid, e, he, m, hp2, hm⟩ := hu
+-      have hm' : nfa.InputMatch input pid s e := ⟨hs1, he, by rw [hno]; exact ⟨m, hp.trans hp2, hm⟩⟩
++      have hm' : nfa.InputMatchH input pid s e := ⟨hs1, he, by rw [hno]; exact ⟨m, hp.trans hp2, hm⟩⟩
+       have hle2 := NFA.Path.pos_le hp2
+       by_cases hsk : s ≤ k
+       · exact hkey pid s e hm' hsk (by omega)
+       · exact hskip0 s (by omega) hs2 ⟨pid, e, hm'⟩
+-    have hacc : ∀ pid s e, nfa.InputMatch input pid s e → span.start ≤ e := by
++    have hacc : ∀ pid s e, nfa.InputMatchH input pid s e → span.start ≤ e := by
+       intro pid s e hm
+       refine Nat.le_of_not_lt (fun hlt => ?_)
+       have hse := hm.start_le
+@@ -9811,12 +9811,12 @@ theorem jump_rep_univ (nfa : NFA) (input : Input) (anch : Bool) (pre : Util.Pref
+ /-- The match state a transition gives names a match: the thread list at `k` holds a match thread (`final_flag`, `Rep` at `k`
+ only). -/
+ theorem step_match_some (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid j : LazyStateID) (k : Nat)
+-    (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.Valid) (hno : input.anchored = .no)
++    (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.ValidH) (hno : input.anchored = .no)
+     (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (hk : k < input.end)
+     (hinv : FwdInv dfa input anch c sid k mat)
+     (hnext : NextRes dfa c (dfa.getCachedState c sid) input.haystack[k]! j)
+     (hq : dfa.quitset.contains input.haystack[k]! = false) (hj : j.isMatch = true) :
+-    ∃ pid s e, dfa.nfa.InputMatch input pid s e := by
++    ∃ pid s e, dfa.nfa.InputMatchH input pid s e := by
+   have hksz : k < input.haystack.size := Nat.lt_of_lt_of_le hk hv.end_le
+   obtain ⟨th, rs, hrep⟩ := hinv.rep ⟨hv, hno⟩ (fun _ => hq)
+   obtain ⟨hjok, -, hjn⟩ := hnext
+@@ -9889,7 +9889,7 @@ theorem eoiFwd_spec_tagged (dfa : DFA) (input : Input) (anch : Bool) (c : Cache)
+     (hinv : FwdInv dfa input anch c sid input.end mat) (hnd : sid ≠ dfa.deadId) :
+     Cache.Pres dfa c ((Search.eoiFwd dfa input sid mat).runOn c).2 ∧
+       Cache.Keeps dfa c ((Search.eoiFwd dfa input sid mat).runOn c).2 ∧
+-      (input.Valid → input.anchored = .no →
++      (input.ValidH → input.anchored = .no →
+         ∀ x, ((Search.eoiFwd dfa input sid mat).runOn c).1 = .ok x → FwdPost dfa.nfa input x.2) := by
+   have h3 : 3 ≤ sid.asUsizeUntagged / dfa.stride := by
+     rcases hinv.id.2 with h | h
+@@ -10004,7 +10004,7 @@ theorem next_dead_facts (nfa : NFA) (kind : MatchKind) (input : Input) (anch : B
+     (mat : Option HalfMatch) (th : List (StateID × Nat)) (rs : Option Nat)
+     (sparses : SparseSets) (stack : Stack)
+     (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape)
+-    (hrev : nfa.reverse = false) (hkind : kind = .leftmostFirst) (hv : input.Valid)
++    (hrev : nfa.reverse = false) (hkind : kind = .leftmostFirst) (hv : input.ValidH)
+     (hk : k < input.end)
+     (hs1 : sparses.set1.Wf nfa.states.size) (hs2 : sparses.set2.Wf nfa.states.size) (hstack : stack.items = #[])
+     (hrep : Rep nfa input anch k S mat th rs) :
+@@ -10080,7 +10080,7 @@ theorem next_dead_facts (nfa : NFA) (kind : MatchKind) (input : Input) (anch : B
+ `State.dead` has no NFA state, so no thread survives the byte, and `Rep.covers` at `k` (not at `k + 1`) accounts for every
+ match. `step_rep` needs `hq1`, which the quit byte at `k + 1` denies. After `step_nostart_nq`. -/
+ theorem step_dead_post (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid j : LazyStateID) (k : Nat)
+-    (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.Valid) (hno : input.anchored = .no)
++    (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.ValidH) (hno : input.anchored = .no)
+     (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (hk : k < input.end)
+     (hinv : FwdInv dfa input anch c sid k mat)
+     (hnext : NextRes dfa c (dfa.getCachedState c sid) input.haystack[k]! j)
+@@ -10159,7 +10159,7 @@ theorem step_dead_post (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (si
+ at `k + 1`, which reads the byte at `k + 1`. `hU` (A-57, PR-59) says the state the transition reached is an unanchored start
+ state: the start tag alone does not (`Cache.IdOk` does not read it). A thread of `th` that has a byte move at `k` whose target
+ reaches a match leads, by `next_start_facts`, to an ID of that state; `ustart_ids_fresh` makes it a fresh start at `k + 1` under
+-the look-behind facts (`behindLook_sound`, the byte at `k`), which `PrefilterSkips` and the prefilter's `none` from `k` exclude.
++the look-behind facts (`behindLook_sound`, the byte at `k`), which `PrefilterSkipsH` and the prefilter's `none` from `k` exclude.
+ `next_rep` at `k + 1` is not used. No lean-regex file is followed. -/
+ 
+ /-- `path_first_nc` with the rest of the path: the first non-capture state `x` of a path that ends in a non-capture state is
+@@ -10230,7 +10230,7 @@ theorem next_start_facts (nfa : NFA) (kind : MatchKind) (input : Input) (anch :
+     (mat : Option HalfMatch) (th : List (StateID × Nat)) (rs : Option Nat)
+     (sparses : SparseSets) (stack : Stack)
+     (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape)
+-    (hrev : nfa.reverse = false) (hkind : kind = .leftmostFirst) (hv : input.Valid)
++    (hrev : nfa.reverse = false) (hkind : kind = .leftmostFirst) (hv : input.ValidH)
+     (hk : k < input.end)
+     (hs1 : sparses.set1.Wf nfa.states.size) (hs2 : sparses.set2.Wf nfa.states.size) (hstack : stack.items = #[])
+     (hrep : Rep nfa input anch k S mat th rs) :
+@@ -10336,13 +10336,13 @@ only what no match starts at): no match at all. `jump_none` with the facts of `R
+ the byte moves reach is in the start closure, which holds under the look-behind facts only, so a thread that started before
+ `k` and is alive at `k + 1` is a thread a fresh start at `k + 1` has. -/
+ theorem step_start_none (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid j : LazyStateID) (k : Nat)
+-    (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.Valid) (hno : input.anchored = .no)
++    (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.ValidH) (hno : input.anchored = .no)
+     (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (hk : k < input.end)
+     (hinv : FwdInv dfa input anch c sid k mat)
+     (hnext : NextRes dfa c (dfa.getCachedState c sid) input.haystack[k]! j)
+     (hq : dfa.quitset.contains input.haystack[k]! = false) (hj : j.isStart = true)
+     (hU : dfa.UStart (dfa.getCachedState c j)) (hm : mat = none)
+-    (hf : anch = false) (p : Util.Prefilter) (hskip : PrefilterSkips p input (dfa.nfa.Starts input))
++    (hf : anch = false) (p : Util.Prefilter) (hskip : PrefilterSkipsH p input (dfa.nfa.StartsH input))
+     (hnone : p.find input.haystack ⟨k, input.end⟩ = none) :
+     FwdPost dfa.nfa input none := by
+   have hksz : k < input.haystack.size := Nat.lt_of_lt_of_le hk hv.end_le
+@@ -10414,7 +10414,7 @@ theorem step_start_none (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (s
+     rcases hrep.record with ⟨-, h⟩ | ⟨r, p, e, h, -⟩
+     · exact h
+     · cases h
+-  have hnoM : ∀ pid s e, ¬ dfa.nfa.InputMatch input pid s e := by
++  have hnoM : ∀ pid s e, ¬ dfa.nfa.InputMatchH input pid s e := by
+     intro pid s e hm'
+     by_cases hs : k ≤ s
+     · exact hskip0 s hs ⟨pid, e, hm'⟩
+@@ -10453,7 +10453,7 @@ theorem step_start_none (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (s
+               ⟨m, hfresh.trans hpx, hm''⟩
+             exact hskip0 (k + 1) (by omega) ⟨pid', e, by have := hrep.pos_range.1; omega, hend, by rw [hno]; exact hacc'⟩
+         · rw [hrs] at hr; cases hr
+-  refine ⟨fun _ => by simpa [NFA.HalfSpec] using hnoM, ?_⟩
++  refine ⟨fun _ => by simpa [NFA.HalfSpecH] using hnoM, ?_⟩
+   simp only [Option.isSome_none, Bool.false_eq_true, false_iff]
+   rintro ⟨pid, s, e, h⟩
+   exact hnoM pid s e h
+@@ -10473,7 +10473,7 @@ match starts before the candidate and `startRep` gives `Rep` there, as `jump_rep
+ /-- `step_rep` with the byte at `k + 1` asked only to be ASCII when the NFA has a Unicode word look (`hq1`), not to be outside the
+ quit set: the proof is `step_rep`'s (`next_rep`'s `hq` is all it reads of the byte at `k + 1`). -/
+ theorem step_rep_w (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid j : LazyStateID) (k : Nat)
+-    (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.Valid) (hno : input.anchored = .no)
++    (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.ValidH) (hno : input.anchored = .no)
+     (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (hk : k < input.end)
+     (hinv : FwdInv dfa input anch c sid k mat)
+     (hnext : NextRes dfa c (dfa.getCachedState c sid) input.haystack[k]! j)
+@@ -10528,7 +10528,7 @@ theorem step_rep_w (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid j
+       · exact absurd h (by simp)
+       · have hp : (succState dfa.nfa dfa.config.getMatchKind S (.u8 b)).matchPattern 0 = p := by
+           exact congrArg HalfMatch.pattern (Option.some.inj hme)
+-        simp only [NFA.InputMatch, hno] at hIM
++        simp only [NFA.InputMatchH, hno] at hIM
+         have := hN.hpid _ _ _ _ _ hIM.2.2
+         rw [hp]
+         exact (pid_zero p (by have := beq_iff_eq.mp h1; omega)).symm
+@@ -10559,14 +10559,14 @@ theorem step_rep_w (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid j
+ `k` to a start state, no match recorded, every match starts at `B` or later (a thread of an earlier start that is alive at
+ `k + 1` is a fresh start at `k + 1`, which `hskip0` excludes: `step_start_none`'s argument, whose conclusion is `B` the end). -/
+ theorem start_jump_nomatch (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid j : LazyStateID) (k : Nat)
+-    (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.Valid) (hno : input.anchored = .no)
++    (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.ValidH) (hno : input.anchored = .no)
+     (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (hk : k < input.end)
+     (hinv : FwdInv dfa input anch c sid k mat)
+     (hnext : NextRes dfa c (dfa.getCachedState c sid) input.haystack[k]! j)
+     (hq : dfa.quitset.contains input.haystack[k]! = false) (hU : dfa.UStart (dfa.getCachedState c j)) (hm : mat = none)
+     (hf : anch = false) (B : Nat) (hB : k + 1 < B)
+-    (hskip0 : ∀ p, k ≤ p → p < B → ¬ dfa.nfa.Starts input p) :
+-    ∀ pid s e, dfa.nfa.InputMatch input pid s e → B ≤ s := by
++    (hskip0 : ∀ p, k ≤ p → p < B → ¬ dfa.nfa.StartsH input p) :
++    ∀ pid s e, dfa.nfa.InputMatchH input pid s e → B ≤ s := by
+   have hksz : k < input.haystack.size := Nat.lt_of_lt_of_le hk hv.end_le
+   subst hm
+   obtain ⟨th, rs, hrep⟩ := hinv.rep ⟨hv, hno⟩ (fun _ => hq)
+@@ -10677,14 +10677,14 @@ theorem start_jump_nomatch (dfa : DFA) (input : Input) (anch : Bool) (c : Cache)
+ `\bzz` on `x z y C3 sp z z`: the jump from 2 to 5, the answer `some 7`): `Rep` at the candidate, from `FwdInv` at `k` and the
+ transition, as `jump_rep_univ` gets it from `Rep` at `k + 1`. -/
+ theorem step_start_jump (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid j : LazyStateID) (k : Nat)
+-    (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.Valid) (hno : input.anchored = .no)
++    (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.ValidH) (hno : input.anchored = .no)
+     (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (hk : k < input.end)
+     (hinv : FwdInv dfa input anch c sid k mat)
+     (hnext : NextRes dfa c (dfa.getCachedState c sid) input.haystack[k]! j)
+     (hq : dfa.quitset.contains input.haystack[k]! = false) (hj : j.isStart = true)
+     (hU : dfa.UStart (dfa.getCachedState c j)) (hm : mat = none)
+     (hf : anch = false) (p : Util.Prefilter) (span : Span) (S2 : State)
+-    (hskip : PrefilterSkips p input (dfa.nfa.Starts input))
++    (hskip : PrefilterSkipsH p input (dfa.nfa.StartsH input))
+     (hfind : p.find input.haystack ⟨k, input.end⟩ = some span) (hjump : k < span.start) (hle : span.start ≤ input.end)
+     (hS2 : (dfa.nfa.lookSetPrefixAny.isEmpty = true ∧ S2 = dfa.getCachedState c j) ∨
+       S2 = startState0 dfa.nfa dfa.nfa.startUnanchored
+@@ -10700,7 +10700,7 @@ theorem step_start_jump (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (s
+   have hpos0 := hrep0.pos_range
+   have hjok := hnext.1
+   obtain ⟨st, hst⟩ := hU
+-  have hskip0 : ∀ p, k ≤ p → p < span.start → ¬ dfa.nfa.Starts input p := by
++  have hskip0 : ∀ p, k ≤ p → p < span.start → ¬ dfa.nfa.StartsH input p := by
+     have h := hskip k hpos0.1 hpos0.2
+     rw [hfind] at h
+     exact h.2
+@@ -10744,8 +10744,8 @@ theorem step_start_jump (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (s
+               exact ⟨this, by have h2 : input.end = input.span.end := rfl; omega⟩
+             simp only [Input.setStart, Input.setSpan, hc, ↓reduceIte]
+           rw [hset] at h
+-          have hv' : ({ input with span := { input.span with start := span.start } } : Input).Valid :=
+-            ⟨hv.end_le, by have := hv.hs_le; show input.haystackStart ≤ span.start; omega, hv.size_lt⟩
++          have hv' : ({ input with span := { input.span with start := span.start } } : Input).ValidH :=
++            ⟨hv.end_le, by have := hv.hs_le; show input.haystackStart ≤ span.start; omega, hv.size_lt, hv.noEnd⟩
+           rw [h]
+           exact start_look dfa.nfa { input with span := { input.span with start := span.start } } dfa.nfa.startUnanchored {}
+             (SparseSet.new dfa.nfa.states.size) hN.hwf hN.hsz hN.hsum hN.hrev hv' (by show span.start ≤ input.end; exact hle)
+@@ -10756,10 +10756,10 @@ theorem step_start_jump (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (s
+         dfa.nfa.Useful input q span.start → False := by
+       intro s q hs1 hs2 _ hp hu
+       obtain ⟨pid, e, he, m, hp2, hm⟩ := hu
+-      have hm' : dfa.nfa.InputMatch input pid s e := ⟨hs1, he, by rw [hno]; exact ⟨m, hp.trans hp2, hm⟩⟩
++      have hm' : dfa.nfa.InputMatchH input pid s e := ⟨hs1, he, by rw [hno]; exact ⟨m, hp.trans hp2, hm⟩⟩
+       have := hnoM pid s e hm'
+       omega
+-    have hacc : ∀ pid s e, dfa.nfa.InputMatch input pid s e → span.start ≤ e := by
++    have hacc : ∀ pid s e, dfa.nfa.InputMatchH input pid s e → span.start ≤ e := by
+       intro pid s e hm
+       have := hnoM pid s e hm
+       have := hm.start_le
+@@ -10776,13 +10776,13 @@ theorem step_start_jump (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (s
+ 
+ `start_dead_post`: `startRep` at `input.start` with the dead state, whose `LookOk` is vacuous (`dead_lookNeed`), then
+ `rep_post_dead`. `entry_jump_rep`: `jump_rep_univ`'s proof with the start state's facts in place of `Rep` at `input.start`: no
+-`Rep` at the old position is read, the prefilter's skip (`PrefilterSkips` at `input.start` and `hfind`) gives `hold` and
++`Rep` at the old position is read, the prefilter's skip (`PrefilterSkipsH` at `input.start` and `hfind`) gives `hold` and
+ `hacc` for `startRep` at `span.start` directly. No lean-regex file is followed. -/
+ 
+ /-- The loop's entry in the dead ID (an always-anchored NFA whose start closure is empty): no match, whatever the byte at
+ `input.start` is (the dead state's `LookOk` is empty: `startBuilder_rep` is not needed, and its `hq` is what a quit byte
+ there denies). -/
+-theorem start_dead_post (dfa : DFA) (input : Input) (anch : Bool) (hN : FwdNfa dfa) (hv : input.Valid)
++theorem start_dead_post (dfa : DFA) (input : Input) (anch : Bool) (hN : FwdNfa dfa) (hv : input.ValidH)
+     (hno : input.anchored = .no) (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (hse : input.start ≤ input.end)
+     (hd : startState0 dfa.nfa dfa.nfa.startUnanchored
+       (startOfLB dfa.nfa (Util.Start.Config.fromInputForward input).lookBehind) = State.dead) :
+@@ -10805,9 +10805,9 @@ theorem start_dead_post (dfa : DFA) (input : Input) (anch : Bool) (hN : FwdNfa d
+ without `Rep` at `input.start` (`startBuilder_rep` needs the byte at `input.start` to be no quit byte: `Contract.out` `jump-entry`,
+ `\bzz` on `C3 sp z z`: the first candidate is 2, the answer `some 4`). -/
+ theorem entry_jump_rep (dfa : DFA) (input : Input) (anch : Bool) (p : Util.Prefilter) (span : Span) (S S2 : State)
+-    (hN : FwdNfa dfa) (hv : input.Valid) (hno : input.anchored = .no) (hanch : anch = dfa.nfa.isAlwaysStartAnchored)
++    (hN : FwdNfa dfa) (hv : input.ValidH) (hno : input.anchored = .no) (hanch : anch = dfa.nfa.isAlwaysStartAnchored)
+     (hse : input.start ≤ input.end) (hf : anch = false)
+-    (hskip : PrefilterSkips p input (dfa.nfa.Starts input))
++    (hskip : PrefilterSkipsH p input (dfa.nfa.StartsH input))
+     (hS : S = startState0 dfa.nfa dfa.nfa.startUnanchored
+       (startOfLB dfa.nfa (Util.Start.Config.fromInputForward input).lookBehind))
+     (hfind : p.find input.haystack ⟨input.start, input.end⟩ = some span) (hjump : input.start ≤ span.start)
+@@ -10825,7 +10825,7 @@ theorem entry_jump_rep (dfa : DFA) (input : Input) (anch : Bool) (p : Util.Prefi
+   have hsz := hN.hsz
+   have hsl : dfa.nfa.startUnanchored.asUsize < dfa.nfa.states.size := hwf.unanchored_lt
+   have hnw := (sparseSet_new_wf dfa.nfa.states.size hsz).1
+-  have hskip0 : ∀ q, input.start ≤ q → q < span.start → ¬ dfa.nfa.Starts input q := by
++  have hskip0 : ∀ q, input.start ≤ q → q < span.start → ¬ dfa.nfa.StartsH input q := by
+     have h := hskip input.start (Nat.le_refl _) hse
+     rw [hfind] at h
+     exact h.2
+@@ -10848,8 +10848,8 @@ theorem entry_jump_rep (dfa : DFA) (input : Input) (anch : Bool) (p : Util.Prefi
+             exact ⟨this, by have h2 : input.end = input.span.end := rfl; omega⟩
+           simp only [Input.setStart, Input.setSpan, hc, ↓reduceIte]
+         rw [hset] at h
+-        have hv' : ({ input with span := { input.span with start := span.start } } : Input).Valid :=
+-          ⟨hv.end_le, by have := hv.hs_le; show input.haystackStart ≤ span.start; omega, hv.size_lt⟩
++        have hv' : ({ input with span := { input.span with start := span.start } } : Input).ValidH :=
++          ⟨hv.end_le, by have := hv.hs_le; show input.haystackStart ≤ span.start; omega, hv.size_lt, hv.noEnd⟩
+         rw [h]
+         exact start_look dfa.nfa { input with span := { input.span with start := span.start } } dfa.nfa.startUnanchored {}
+           (SparseSet.new dfa.nfa.states.size) hwf hsz hN.hsum hN.hrev hv' (by show span.start ≤ input.end; exact hle) hsl hnw rfl
+@@ -10860,9 +10860,9 @@ theorem entry_jump_rep (dfa : DFA) (input : Input) (anch : Bool) (p : Util.Prefi
+       dfa.nfa.Useful input q span.start → False := by
+     intro s q hs1 hs2 _ hp hu
+     obtain ⟨pid, e, he, m, hp2, hm⟩ := hu
+-    have hm' : dfa.nfa.InputMatch input pid s e := ⟨hs1, he, by rw [hno]; exact ⟨m, hp.trans hp2, hm⟩⟩
++    have hm' : dfa.nfa.InputMatchH input pid s e := ⟨hs1, he, by rw [hno]; exact ⟨m, hp.trans hp2, hm⟩⟩
+     exact hskip0 s hs1 hs2 ⟨pid, e, hm'⟩
+-  have hacc : ∀ pid s e, dfa.nfa.InputMatch input pid s e → span.start ≤ e := by
++  have hacc : ∀ pid s e, dfa.nfa.InputMatchH input pid s e → span.start ≤ e := by
+     intro pid s e hm
+     refine Nat.le_of_not_lt (fun hlt => ?_)
+     have hse' := hm.start_le
+diff --git a/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/Search.lean b/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/Search.lean
+index a06393f..b56135c 100644
+--- a/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/Search.lean
++++ b/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/Search.lean
+@@ -68,7 +68,7 @@ end Leangrep.RegexAutomata.Hybrid
+ 
+ namespace Leangrep.RegexAutomata.Hybrid
+ open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+-open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkips Compiler)
++open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkipsH Compiler)
+ open Leangrep.RegexAutomata.Util.Determinize
+ open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+ 
+@@ -738,7 +738,7 @@ theorem mid_inv {dfa : DFA} {input : Input} {anch : Bool} {c : Cache} {sid : Laz
+ #guard_msgs in
+ #print axioms mid_inv
+ 
+-theorem lb_eq (input : Input) (hv : input.Valid) (p : Nat) (hp : p ≤ input.end) (hlt : input.haystackStart < p) :
++theorem lb_eq (input : Input) (hv : input.ValidH) (p : Nat) (hp : p ≤ input.end) (hlt : input.haystackStart < p) :
+     (Util.Start.Config.fromInputForward (input.setStart p)).lookBehind = some input.haystack[p - 1]! := by
+   have h1 : input.end ≤ input.haystack.size := hv.end_le
+   have hset : input.setStart p = { input with span := { input.span with start := p } } := by
+@@ -872,7 +872,7 @@ theorem fwdAfter_spec (dfa : DFA) (input : Input) (anch : Bool) (pre : Option Ut
+   refine ⟨fwdAfter_out dfa hN input hno pre earliest univ k sid mat hat c hmid.wk, ?_⟩
+   intro hFI m hm
+   have hv := hFI.hv
+-  have hmv : input.Valid ∧ input.anchored = .no := ⟨hv, hno⟩
++  have hmv : input.ValidH ∧ input.anchored = .no := ⟨hv, hno⟩
+   have hL : ∀ (k' : Nat) (c' : Cache) (s' : LazyStateID) (m' : Option HalfMatch), k < k' → k' ≤ input.end →
+       FwdInv dfa input anch c' s' k' m' →
+       ∀ m, ((Search.fwdLoop dfa input pre earliest univ k' s' m').runOn c').1 = .ok m →
+@@ -1237,7 +1237,7 @@ theorem step_mid (dfa : DFA) (hN : FwdNfa dfa) (input : Input) (anch : Bool)
+ `FwdInv.dead`, every other ID by `eoiFwd_spec_tagged`, which does not ask for an untagged ID). -/
+ theorem fwdFinish_post (dfa : DFA) (hN : FwdNfa dfa) (input : Input) (anch : Bool)
+     (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (c : Cache) (sid : LazyStateID) (mat : Option HalfMatch)
+-    (hinv : FwdInv dfa input anch c sid input.end mat) (hv : input.Valid) (hno : input.anchored = .no) :
++    (hinv : FwdInv dfa input anch c sid input.end mat) (hv : input.ValidH) (hno : input.anchored = .no) :
+     ∀ m, ((Search.fwdFinish dfa input sid mat).runOn c).1 = .ok m → FwdPost dfa.nfa input m := by
+   intro m hm
+   unfold Search.fwdFinish at hm
+@@ -1404,10 +1404,10 @@ theorem FwdWk.start (dfa : DFA) (c : Cache) (pos : Nat) (hok : Cache.Ok dfa c)
+ theorem FwdInv.start {dfa : DFA} {input : Input} {anch : Bool} {c : Cache} {j : LazyStateID} {k : Nat} (pos : Nat)
+     (hok : Cache.Ok dfa c) (htags : Cache.StartTagged dfa c dfa.UStart) (hH : j.isStart = true → Cache.Held dfa c j)
+     (hid : Cache.IdOk dfa c j ∧ (3 ≤ j.asUsizeUntagged / dfa.stride ∨ j = dfa.deadId))
+-    (hrep : input.Valid ∧ input.anchored = .no →
++    (hrep : input.ValidH ∧ input.anchored = .no →
+       (k < input.haystack.size → dfa.quitset.contains input.haystack[k]! = false) →
+         ∃ th rs, Rep dfa.nfa input anch k (dfa.getCachedState c j) none th rs)
+-    (hdead : input.Valid ∧ input.anchored = .no → j = dfa.deadId → FwdPost dfa.nfa input none) :
++    (hdead : input.ValidH ∧ input.anchored = .no → j = dfa.deadId → FwdPost dfa.nfa input none) :
+     FwdInv dfa input anch ((Cache.searchStart pos).run c).2 j k none := by
+   obtain ⟨⟨hok2, hprog, hK⟩, -⟩ := Cache.search_ok dfa c pos hok
+   obtain ⟨b, e⟩ := searchStart_eq c pos
+@@ -1416,20 +1416,20 @@ theorem FwdInv.start {dfa : DFA} {input : Input} {anch : Bool} {c : Cache} {j :
+ 
+ /-- A prefilter that finds no candidate from `input.start` leaves no match. -/
+ theorem find_none_post (dfa : DFA) (input : Input) (p : Util.Prefilter)
+-    (hskip : PrefilterSkips p input (dfa.nfa.Starts input)) (hse : input.start ≤ input.end)
++    (hskip : PrefilterSkipsH p input (dfa.nfa.StartsH input)) (hse : input.start ≤ input.end)
+     (hf : p.find input.haystack ⟨input.start, input.end⟩ = none) : FwdPost dfa.nfa input none := by
+   have h0 := hskip input.start (Nat.le_refl _) hse
+   rw [hf] at h0
+   dsimp only at h0
+-  have hnone : ∀ pid s e, ¬ dfa.nfa.InputMatch input pid s e := fun pid s e hm => h0 s hm.1 ⟨pid, e, hm⟩
+-  refine ⟨fun _ => by simpa [NFA.HalfSpec] using hnone, ?_⟩
++  have hnone : ∀ pid s e, ¬ dfa.nfa.InputMatchH input pid s e := fun pid s e hm => h0 s hm.1 ⟨pid, e, hm⟩
++  refine ⟨fun _ => by simpa [NFA.HalfSpecH] using hnone, ?_⟩
+   simp only [Option.isSome_none, Bool.false_eq_true, false_iff]
+   rintro ⟨pid, s, e, h⟩
+   exact hnone pid s e h
+ 
+ /-- An input whose span ends before it starts has no match (`NFA.Path.pos_le`). -/
+ theorem done_post (nfa : NFA) (input : Input) (h : input.end < input.start) : FwdPost nfa input none := by
+-  have hnone : ∀ pid s e, ¬ nfa.InputMatch input pid s e := by
++  have hnone : ∀ pid s e, ¬ nfa.InputMatchH input pid s e := by
+     intro pid s e hm
+     obtain ⟨h1, h2, h3⟩ := hm
+     have hle : s ≤ e := by
+@@ -1440,12 +1440,12 @@ theorem done_post (nfa : NFA) (input : Input) (h : input.end < input.start) : Fw
+       | yes => rintro ⟨-, m, hp, -⟩; exact NFA.Path.pos_le hp
+       | pattern p => rintro ⟨-, -, sid, -, m, hp, -⟩; exact NFA.Path.pos_le hp
+     omega
+-  refine ⟨fun _ => by simpa [NFA.HalfSpec] using hnone, ?_⟩
++  refine ⟨fun _ => by simpa [NFA.HalfSpecH] using hnone, ?_⟩
+   simp only [Option.isSome_none, Bool.false_eq_true, false_iff]
+   rintro ⟨pid, s, e, h⟩
+   exact hnone pid s e h
+ 
+-theorem lb_eq0 (input : Input) (hv : input.Valid) (hlt : input.haystackStart < input.start)
++theorem lb_eq0 (input : Input) (hv : input.ValidH) (hlt : input.haystackStart < input.start)
+     (hse : input.start ≤ input.end) :
+     (Util.Start.Config.fromInputForward input).lookBehind = some input.haystack[input.start - 1]! := by
+   unfold Util.Start.Config.fromInputForward
+diff --git a/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/SearchRO.lean b/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/SearchRO.lean
+index f3b56ff..27d4934 100644
+--- a/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/SearchRO.lean
++++ b/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/SearchRO.lean
+@@ -886,26 +886,30 @@ theorem fwdLoopRO_input (dfa : DFA) (c : Cache) (i₁ i₂ : Input) (pre : Optio
+ 
+ section
+ open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+-open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkips Compiler)
++open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkipsH PrefilterSkips prefilterSkips_cut Compiler)
+ open Leangrep.RegexAutomata.Util.Determinize
+ open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+ 
+ theorem trySearchFwd_inv (dfa : DFA) (input : Input) (c : Cache) (hN : FwdNfa dfa) (hutf8 : dfa.nfa.utf8 = false)
+     (hno : input.anchored = .no) (hc : FwdOut dfa c) :
+     FwdOut dfa ((dfa.trySearchFwd input).runOn c).2 ∧
+-      (FwdIn dfa input dfa.config.getPrefilter → ∀ m, ((dfa.trySearchFwd input).runOn c).1 = .ok m →
+-        FwdPost dfa.nfa input m) := by
++      (FwdIn dfa input.toEnd dfa.config.getPrefilter → ∀ m, ((dfa.trySearchFwd input).runOn c).1 = .ok m →
++        FwdPost dfa.nfa input.toEnd m) := by
+   have hu : (dfa.nfa.hasEmpty && dfa.nfa.isUtf8) = false := by
+     simp [NFA.isUtf8, hutf8]
+-  have key : (dfa.trySearchFwd input).runOn c = (Search.findFwd dfa input).runOn c := by
++  have key : (dfa.trySearchFwd input).runOn c = (Search.findFwd dfa input.toEnd).runOn c := by
+     unfold DFA.trySearchFwd
+     simp only [hu, runOn_bind]
+-    generalize (Search.findFwd dfa input).runOn c = r
++    generalize (Search.findFwd dfa input.toEnd).runOn c = r
+     obtain ⟨r1, c1⟩ := r
+     cases r1 with
+     | error e => rfl
+     | ok x => cases x <;> rfl
+   rw [key]
++  have hno' : input.toEnd.anchored = .no := by rw [Input.toEnd_anchored]; exact hno
++  generalize input.toEnd = input at hno' ⊢
++  clear hno
++  have hno := hno'
+   unfold Search.findFwd
+   simp only [findFwdImpFast_eq]
+   by_cases hd : input.isDone = true
+@@ -925,8 +929,8 @@ theorem trySearchFwd_inv (dfa : DFA) (input : Input) (c : Cache) (hN : FwdNfa df
+ #guard_msgs in
+ #print axioms trySearchFwd_inv
+ 
+-/-- primary-spec (A6): when the forward lazy DFA answers, its answer meets the NFA's specification. -/
+-theorem DFA.trySearchFwd_spec (comp : Compiler) (hirs : Array RegexSyntax.Hir) (cfg : Config) (nfa : NFA) (dfa : DFA)
++/-- `DFA.trySearchFwd_spec`'s proof on the haystack itself, for an input with no end but its size (`Input.ValidH`). -/
++theorem DFA.trySearchFwd_specImp (comp : Compiler) (hirs : Array RegexSyntax.Hir) (cfg : Config) (nfa : NFA) (dfa : DFA)
+     (hcomp : comp.compile hirs = .ok nfa) (hwfh : ∀ h ∈ hirs.toList, h.WF)
+     (hrevc : comp.config.getReverse = false) (hok : (Builder.new.configure cfg).buildFromNfa nfa = .ok dfa)
+     (hwf : nfa.WF) (hsa : nfa.StartsAnchored)
+@@ -938,11 +942,11 @@ theorem DFA.trySearchFwd_spec (comp : Compiler) (hirs : Array RegexSyntax.Hir) (
+     ∃ Inv : Cache → Prop, Inv (Cache.new dfa) ∧
+       ∀ input c, Inv c → input.anchored = .no →
+         Inv ((dfa.trySearchFwd input).run c).2 ∧
+-        (input.Valid →
+-          (∀ pre, cfg.getPrefilter = some pre → PrefilterSkips pre input (nfa.Starts input)) →
++        (input.ValidH →
++          (∀ pre, cfg.getPrefilter = some pre → PrefilterSkipsH pre input (nfa.StartsH input)) →
+           ∀ m, ((dfa.trySearchFwd input).run c).1 = .ok m →
+-            (input.earliest = false → nfa.HalfSpec input m) ∧
+-            (m.isSome ↔ ∃ pid s e, nfa.InputMatch input pid s e)) := by
++            (input.earliest = false → nfa.HalfSpecH input m) ∧
++            (m.isSome ↔ ∃ pid s e, nfa.InputMatchH input pid s e)) := by
+   obtain ⟨hnfa, hcfg, hdfaW⟩ := buildFromNfa_wf cfg nfa dfa hok
+   have hq := buildFromNfa_quit cfg nfa dfa hok
+   have hsz := compile_size comp hirs hwfh hrevc nfa hcomp
+@@ -958,6 +962,7 @@ theorem DFA.trySearchFwd_spec (comp : Compiler) (hirs : Array RegexSyntax.Hir) (
+   intro input c hc hno
+   obtain ⟨h1, h2⟩ := trySearchFwd_inv dfa input c hN hutf8 hno hc
+   refine ⟨h1, fun hv hskip m hm => ?_⟩
++  rw [hv.toEnd] at h2
+   have hFI : FwdIn dfa input dfa.config.getPrefilter :=
+     ⟨hv, hno, hskip,
+       fun p hp pos sp _ hpos hf =>
+@@ -965,10 +970,78 @@ theorem DFA.trySearchFwd_spec (comp : Compiler) (hirs : Array RegexSyntax.Hir) (
+       fun ha => hapre ((stateID_beq_iff _ _).mp ha)⟩
+   exact h2 hFI m hm
+ 
++/-- primary-spec (A6): when the forward lazy DFA answers, its answer meets the NFA's specification. The search
++runs on the input's cut (`Input.toEnd_eq_cut`), where the specification is `DFA.trySearchFwd_specImp`'s. -/
++theorem DFA.trySearchFwd_spec (comp : Compiler) (hirs : Array RegexSyntax.Hir) (cfg : Config) (nfa : NFA) (dfa : DFA)
++    (hcomp : comp.compile hirs = .ok nfa) (hwfh : ∀ h ∈ hirs.toList, h.WF)
++    (hrevc : comp.config.getReverse = false) (hok : (Builder.new.configure cfg).buildFromNfa nfa = .ok dfa)
++    (hwf : nfa.WF) (hsa : nfa.StartsAnchored)
++    (hapre : nfa.startAnchored = nfa.startUnanchored → cfg.getPrefilter = none)
++    (hutf8 : nfa.utf8 = false) (hrev : nfa.reverse = false) (hkind : cfg.getMatchKind = .leftmostFirst)
++    (hun : ∀ (hay : ByteArray) (hs s0 e : Nat) (pid : PatternID), hs ≤ s0 →
++      (NFA.AcceptsFrom nfa hay hs nfa.startUnanchored pid s0 e ↔
++        ∃ s, s0 ≤ s ∧ (s = s0 ∨ s ≤ hay.size) ∧ NFA.AcceptsFrom nfa hay hs nfa.startAnchored pid s e)) :
++    ∃ Inv : Cache → Prop, Inv (Cache.new dfa) ∧
++      ∀ input c, Inv c → input.anchored = .no →
++        Inv ((dfa.trySearchFwd input).run c).2 ∧
++        (input.Valid →
++          (∀ pre, cfg.getPrefilter = some pre → PrefilterSkips pre input (nfa.Starts input)) →
++          ∀ m, ((dfa.trySearchFwd input).run c).1 = .ok m →
++            (input.earliest = false → nfa.HalfSpec input m) ∧
++            (m.isSome ↔ ∃ pid s e, nfa.InputMatch input pid s e)) := by
++  obtain ⟨Inv, h0, hI⟩ := DFA.trySearchFwd_specImp comp hirs cfg nfa dfa hcomp hwfh hrevc hok hwf hsa hapre hutf8 hrev
++    hkind hun
++  refine ⟨Inv, h0, fun input c hc hno => ⟨(hI input c hc hno).1, fun hv hskip m hm => ?_⟩⟩
++  have key : (dfa.trySearchFwd input).run c = (dfa.trySearchFwd input.cut).run c := by
++    show (dfa.trySearchFwd input).runOn c = (dfa.trySearchFwd input.cut).runOn c
++    unfold DFA.trySearchFwd
++    rw [Input.toEnd_eq_cut input hv.hend_le, Input.toEnd_cut]
++  rw [key] at hm
++  have := (hI input.cut c hc hno).2 hv.cut (fun p hp => prefilterSkips_cut.mp (hskip p hp)) m hm
++  exact ⟨fun he => NFA.halfSpec_cut.mpr (this.1 he), this.2⟩
++
+ /-- info: 'Leangrep.RegexAutomata.Hybrid.DFA.trySearchFwd_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+ #guard_msgs in
+ #print axioms DFA.trySearchFwd_spec
+ 
++/-- `DFA.trySearchFwd_spec` for an input with no end but its haystack's size (`Input.ValidH`), on the haystack: the
++form the `meta` proofs read. -/
++theorem DFA.trySearchFwd_specH (comp : Compiler) (hirs : Array RegexSyntax.Hir) (cfg : Config) (nfa : NFA) (dfa : DFA)
++    (hcomp : comp.compile hirs = .ok nfa) (hwfh : ∀ h ∈ hirs.toList, h.WF)
++    (hrevc : comp.config.getReverse = false) (hok : (Builder.new.configure cfg).buildFromNfa nfa = .ok dfa)
++    (hwf : nfa.WF) (hsa : nfa.StartsAnchored)
++    (hapre : nfa.startAnchored = nfa.startUnanchored → cfg.getPrefilter = none)
++    (hutf8 : nfa.utf8 = false) (hrev : nfa.reverse = false) (hkind : cfg.getMatchKind = .leftmostFirst)
++    (hun : ∀ (hay : ByteArray) (hs s0 e : Nat) (pid : PatternID), hs ≤ s0 →
++      (NFA.AcceptsFrom nfa hay hs nfa.startUnanchored pid s0 e ↔
++        ∃ s, s0 ≤ s ∧ (s = s0 ∨ s ≤ hay.size) ∧ NFA.AcceptsFrom nfa hay hs nfa.startAnchored pid s e)) :
++    ∃ Inv : Cache → Prop, Inv (Cache.new dfa) ∧
++      ∀ input c, Inv c → input.anchored = .no →
++        Inv ((dfa.trySearchFwd input).run c).2 ∧
++        (input.ValidH →
++          (∀ pre, cfg.getPrefilter = some pre → PrefilterSkipsH pre input (nfa.StartsH input)) →
++          ∀ m, ((dfa.trySearchFwd input).run c).1 = .ok m →
++            (input.earliest = false → nfa.HalfSpecH input m) ∧
++            (m.isSome ↔ ∃ pid s e, nfa.InputMatchH input pid s e)) := by
++  obtain ⟨Inv, h0, hI⟩ := DFA.trySearchFwd_spec comp hirs cfg nfa dfa hcomp hwfh hrevc hok hwf hsa hapre hutf8 hrev
++    hkind hun
++  refine ⟨Inv, h0, fun input c hc hno => ⟨(hI input c hc hno).1, fun hv hskip m hm => ?_⟩⟩
++  have hcut : input.cut = input := Input.cut_eq input hv.noEnd
++  have hsk : ∀ pre, cfg.getPrefilter = some pre → PrefilterSkips pre input (nfa.Starts input) := by
++    intro p hp
++    rw [prefilterSkips_cut, NFA.starts_cut, hcut]
++    exact hskip p hp
++  have := (hI input c hc hno).2 hv.valid hsk m hm
++  have h1 : input.earliest = false → nfa.HalfSpecH input.cut m := fun he => NFA.halfSpec_cut.mp (this.1 he)
++  rw [hcut] at h1
++  have h2 : ∀ pid s e, nfa.InputMatch input pid s e ↔ nfa.InputMatchH input pid s e := fun _ _ _ => by
++    rw [NFA.inputMatch_cut, hcut]
++  exact ⟨h1, this.2.trans (exists_congr fun _ => exists_congr fun _ => exists_congr fun _ => h2 _ _ _)⟩
++
++/-- info: 'Leangrep.RegexAutomata.Hybrid.DFA.trySearchFwd_specH' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms DFA.trySearchFwd_specH
++
+ end
+ 
+ end Leangrep.RegexAutomata.Hybrid
+diff --git a/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Meta/Regex.lean b/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Meta/Regex.lean
+index 7923a0e..68a1782 100644
+--- a/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Meta/Regex.lean
++++ b/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Meta/Regex.lean
+@@ -19,14 +19,14 @@ its own searches make and leave (`Regex.CacheOf`), meet the specification on the
+ Piece a (this section so far): `TwoWayAgrees`, the tested hypothesis that Memchr's Two-Way search agrees with the naive
+ one on the finders `Finder.new` builds (PR-60), and what it gives the prefilter proofs of Phase 13:
+ `TwoWayAgrees.hTW`, `Choice.find_start_ge` (A-48, PR-39 option X), `Prefilter.new_mono` (the `hmono` of
+-`PikeVM.search_spec`) and `prefixPrefilter_skips` (the `PrefilterSkips` that `DFA.trySearchFwd_spec` and
++`PikeVM.search_spec`) and `prefixPrefilter_skips` (the `PrefilterSkipsH` that `DFA.trySearchFwd_spec` and
+ `PikeVM.search_spec` take, for the prefilter `Core` builds from the prefix literals).
+ -/
+ 
+ namespace Leangrep.RegexAutomata.Meta
+ open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+ open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+-open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkips)
++open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkipsH)
+ 
+ -- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/RegexAutomata/Meta/Regex.lean`)
+ /-- `TwoWayAgrees` gives the local `hTW` of `Choice.find_exact` and `Choice.find_start_ge`, for a choice `Choice.new` built (PR-60). -/
+@@ -69,7 +69,7 @@ end Leangrep.RegexAutomata.Util
+ namespace Leangrep.RegexAutomata.Meta
+ open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+ open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+-open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkips)
++open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkipsH)
+ 
+ /-- The prefilter `Prefilter.new` builds never returns a start before the span's, on a haystack a `USize` can index
+ (A-48, PR-39 option X: `PikeVM.search_spec`'s `hmono`, for `Core`'s prefilter). -/
+@@ -87,21 +87,21 @@ theorem Prefilter.new_mono (htw : TwoWayAgrees) (kind : MatchKind) (needles : Ar
+ #print axioms Prefilter.new_mono
+ 
+ 
+-/-- The prefilter built from the prefix literals skips only where no match starts (`PrefilterSkips`, for `Core`'s
+-prefilter), on an input a `USize` can index; `Starts` is any set of positions where a match of the HIRs starts inside
++/-- The prefilter built from the prefix literals skips only where no match starts (`PrefilterSkipsH`, for `Core`'s
++prefilter), on an input a `USize` can index; `StartsH` is any set of positions where a match of the HIRs starts inside
+ the search. -/
+ theorem prefixPrefilter_skips (htw : TwoWayAgrees) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF)
+     (lits : Array Hir.Literal.Literal) (hl : (Util.Prefilter.prefixes .leftmostFirst hirs).literals = some lits)
+     (pf : Util.Prefilter) (hpf : Util.Prefilter.new .leftmostFirst (Util.Prefilter.needles lits) = some pf)
+-    (lm : LookMatcher) (input : Input) (hin : input.Valid) (Starts : Nat → Prop)
+-    (hS : ∀ p, Starts p → ∃ pid e, InputMatch lm hirs input pid p e) :
+-    PrefilterSkips pf input Starts := by
++    (lm : LookMatcher) (input : Input) (hin : input.ValidH) (StartsH : Nat → Prop)
++    (hS : ∀ p, StartsH p → ∃ pid e, InputMatchH lm hirs input pid p e) :
++    PrefilterSkipsH pf input StartsH := by
+   unfold Util.Prefilter.new at hpf
+   obtain ⟨c, hc, rfl⟩ := Option.map_eq_some_iff.1 hpf
+   have hsz := hin.size_lt
+   have hTW := htw.hTW .leftmostFirst (Util.Prefilter.needles lits) c hc
+   -- a position where a match starts is where a needle occurs
+-  have key : ∀ pos p, pos ≤ p → Starts p →
++  have key : ∀ pos p, pos ≤ p → StartsH p →
+       ∃ id, id < (Util.Prefilter.needles lits).size ∧
+         Util.OccursIn (Util.Prefilter.needles lits)[id]! input.haystack ⟨pos, input.end⟩ p := by
+     intro pos p hp hSt
+@@ -199,16 +199,16 @@ theorem AltDenotes.matches_iff {alt : Hir} {bs : List UInt8} (h : AltDenotes alt
+ #print axioms AltDenotes.matches_iff
+ 
+ 
+-/-- A `Pre` answers an unanchored half search as `HalfSpec` says when the `find` of its choice, on the input's span, either
++/-- A `Pre` answers an unanchored half search as `HalfSpecH` says when the `find` of its choice, on the input's span, either
+ returns a span that is the leftmost match (a match of pattern 0 that no match starts before), or returns none and there is
+ no match at all. -/
+ theorem Pre.half_of_find (pre : Pre) (hirs : Array Hir) (lm : LookMatcher) (input : Input)
+     (hno : input.anchored = .no)
+     (hsome : ∀ sp, pre.pre.find input.haystack input.span = some sp → sp.start ≤ sp.end ∧
+-      InputMatch lm hirs input 0 sp.start sp.end ∧
+-      ∀ pid s e, InputMatch lm hirs input pid s e → sp.start ≤ s)
+-    (hnone : pre.pre.find input.haystack input.span = none → ∀ pid s e, ¬ InputMatch lm hirs input pid s e) :
+-    HalfSpec lm hirs input ((pre.search input).map fun m => HalfMatch.new m.pattern m.end) := by
++      InputMatchH lm hirs input 0 sp.start sp.end ∧
++      ∀ pid s e, InputMatchH lm hirs input pid s e → sp.start ≤ s)
++    (hnone : pre.pre.find input.haystack input.span = none → ∀ pid s e, ¬ InputMatchH lm hirs input pid s e) :
++    HalfSpecH lm hirs input ((pre.search input).map fun m => HalfMatch.new m.pattern m.end) := by
+   unfold Pre.search
+   by_cases hd : input.isDone = true
+   · simp only [hd, ite_true, Option.map_none]
+@@ -294,8 +294,8 @@ theorem Pre.fromPrefixes_some (info : RegexInfo) (prefixes : Hir.Literal.Seq) (p
+ theorem Pre.fromPrefixes_half (htw : TwoWayAgrees) (cfg : Config) (hirs : Array Hir)
+     (hwf : ∀ h ∈ hirs.toList, h.WF) (pre : Pre)
+     (h : Pre.fromPrefixes (RegexInfo.new cfg hirs) (Util.Prefilter.prefixes (RegexInfo.new cfg hirs).config.matchKind hirs) = some pre)
+-    (lm : LookMatcher) (input : Input) (hin : input.Valid) (hno : input.anchored = .no) :
+-    HalfSpec lm hirs input ((pre.search input).map fun m => HalfMatch.new m.pattern m.end) := by
++    (lm : LookMatcher) (input : Input) (hin : input.ValidH) (hno : input.anchored = .no) :
++    HalfSpecH lm hirs input ((pre.search input).map fun m => HalfMatch.new m.pattern m.end) := by
+   obtain ⟨lits, choice, hx, hlen, hlook, hkind, hl, hc, rfl⟩ := Pre.fromPrefixes_some _ _ pre h
+   have hsz1 : hirs.size = 1 := by simpa [RegexInfo.patternLen, RegexInfo.new] using hlen
+   obtain ⟨hir, hh⟩ := Array.size_eq_one_iff.mp hsz1
+@@ -312,7 +312,7 @@ theorem Pre.fromPrefixes_half (htw : TwoWayAgrees) (cfg : Config) (hirs : Array
+     intro i hi
+     simp [Util.Prefilter.needles, Hir.Literal.Literal.asBytes, hi]
+   have hns : (Util.Prefilter.needles lits).size = lits.size := by simp [Util.Prefilter.needles]
+-  have K : ∀ pid s e, InputMatch lm #[hir] input pid s e →
++  have K : ∀ pid s e, InputMatchH lm #[hir] input pid s e →
+       pid = 0 ∧ input.start ≤ s ∧ e ≤ input.end ∧ Matches lm input.haystack input.haystackStart hir s e := by
+     intro pid s e hm
+     obtain ⟨hp, h1, h2, -, hm⟩ := hm
+@@ -322,7 +322,7 @@ theorem Pre.fromPrefixes_half (htw : TwoWayAgrees) (cfg : Config) (hirs : Array
+     subst hp0
+     exact ⟨rfl, h1, h2, hm⟩
+   -- a match is a needle occurrence in the search's span
+-  have hocc : ∀ s e, InputMatch lm #[hir] input 0 s e →
++  have hocc : ∀ s e, InputMatchH lm #[hir] input 0 s e →
+       ∃ id, id < (Util.Prefilter.needles lits).size ∧
+         Util.OccursIn (Util.Prefilter.needles lits)[id]! input.haystack input.span s := by
+     intro s e hm
+@@ -388,8 +388,8 @@ theorem Pre.fromPrefixes_half (htw : TwoWayAgrees) (cfg : Config) (hirs : Array
+ /-- `Pre` from `Pre.fromAlternationLiterals` answers a half search as the HIRs' specification says. -/
+ theorem Pre.fromAlternationLiterals_half (cfg : Config) (hirs : Array Hir) (pre : Pre)
+     (h : Pre.fromAlternationLiterals (RegexInfo.new cfg hirs) hirs = some pre)
+-    (lm : LookMatcher) (input : Input) (hin : input.Valid) (hno : input.anchored = .no) :
+-    HalfSpec lm hirs input ((pre.search input).map fun m => HalfMatch.new m.pattern m.end) := by
++    (lm : LookMatcher) (input : Input) (hin : input.ValidH) (hno : input.anchored = .no) :
++    HalfSpecH lm hirs input ((pre.search input).map fun m => HalfMatch.new m.pattern m.end) := by
+   obtain ⟨lits, rk, hl, hrk, -, hfind, -⟩ := Pre.fromAlternationLiterals_spec (RegexInfo.new cfg hirs) hirs pre h
+   obtain ⟨hir, alts, hh, hk, hsz1, h3000, hAlt⟩ := alternationLiterals_spec _ hirs lits hl
+   subst hh
+@@ -398,11 +398,11 @@ theorem Pre.fromAlternationLiterals_half (cfg : Config) (hirs : Array Hir) (pre
+   subst hk
+   have hend := hin.end_le
+   have hmin : min input.end input.haystack.size = input.end := by omega
+-  have E : ∀ pid s e, InputMatch lm #[⟨.alternation alts, p⟩] input pid s e ↔
++  have E : ∀ pid s e, InputMatchH lm #[⟨.alternation alts, p⟩] input pid s e ↔
+       pid = 0 ∧ input.start ≤ s ∧ e ≤ input.end ∧
+         ∃ i, ∃ hi : i < lits.size, BytesAt input.haystack s lits[i].toList ∧ e = s + lits[i].size := by
+     intro pid s e
+-    unfold InputMatch
++    unfold InputMatchH
+     simp only [hno]
+     constructor
+     · rintro ⟨hp, h1, h2, hm⟩
+@@ -476,7 +476,7 @@ end Leangrep.RegexAutomata.Meta
+ namespace Leangrep.RegexAutomata.Meta
+ open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+ open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+-open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkips)
++open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkipsH)
+ 
+ -- ===== P20.19c: the compiler's NFA, seen from the HIRs =====
+ 
+@@ -668,14 +668,14 @@ theorem RegexInfo.isAlwaysAnchoredStart_of (config : Config) (hirs : Array Hir)
+ #guard_msgs in
+ #print axioms RegexInfo.isAlwaysAnchoredStart_of
+ 
+-/-- The NFA's `InputMatch` is the HIRs' (`compile_spec`'s anchored conjunct), for an unanchored search. -/
++/-- The NFA's `InputMatchH` is the HIRs' (`compile_spec`'s anchored conjunct), for an unanchored search. -/
+ theorem NFA.inputMatch_iff (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (nfa : NFA)
+     (hcomp : comp.compile hirs = .ok nfa) (hrevc : comp.config.getReverse = false)
+     (hpre : comp.config.getUnanchoredPrefix = true) (input : Input) (hno : input.anchored = .no)
+     (pid : PatternID) (s e : Nat) :
+-    nfa.InputMatch input pid s e ↔ InputMatch nfa.lookMatcher hirs input pid.asUsize s e := by
++    nfa.InputMatchH input pid s e ↔ InputMatchH nfa.lookMatcher hirs input pid.asUsize s e := by
+   obtain ⟨-, -, -, -, -, hA, -, -⟩ := Compiler.compile_spec comp hirs hwf nfa hcomp hrevc hpre
+-  simp only [NFA.InputMatch, InputMatch, hno]
++  simp only [NFA.InputMatchH, InputMatchH, hno]
+   rw [hA input.haystack input.haystackStart s e pid]
+   constructor
+   · rintro ⟨h1, h2, hp, hm⟩
+@@ -707,11 +707,11 @@ theorem compile_pats_le (comp : Compiler) (hirs : Array Hir) (nfa : NFA) (hcomp
+ theorem NFA.halfSpec_meta (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (nfa : NFA)
+     (hcomp : comp.compile hirs = .ok nfa) (hrevc : comp.config.getReverse = false)
+     (hpre : comp.config.getUnanchoredPrefix = true) (input : Input) (hno : input.anchored = .no)
+-    (m : Option HalfMatch) (h : nfa.HalfSpec input m) : HalfSpec nfa.lookMatcher hirs input m := by
++    (m : Option HalfMatch) (h : nfa.HalfSpecH input m) : HalfSpecH nfa.lookMatcher hirs input m := by
+   have hle := compile_pats_le comp hirs nfa hcomp
+   have hiff := fun pid s e => NFA.inputMatch_iff comp hirs hwf nfa hcomp hrevc hpre input hno pid s e
+-  have hback : ∀ (pid : Nat) s e, InputMatch nfa.lookMatcher hirs input pid s e →
+-      nfa.InputMatch input (PatternID.newUnchecked pid) s e := by
++  have hback : ∀ (pid : Nat) s e, InputMatchH nfa.lookMatcher hirs input pid s e →
++      nfa.InputMatchH input (PatternID.newUnchecked pid) s e := by
+     intro pid s e hm
+     obtain ⟨hp, -⟩ := id hm
+     rw [hiff, patternID_asUsize_newUnchecked (by omega)]
+@@ -731,7 +731,7 @@ end Leangrep.RegexAutomata.Meta
+ namespace Leangrep.RegexAutomata.Meta
+ open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+ open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+-open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkips)
++open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkipsH)
+ 
+ /-! ### P20.19d: what the port builds (`strategyNew`, `Core.new`, `hybridEngineNew`, `trySearch`)
+ 
+@@ -952,7 +952,7 @@ end Leangrep.RegexAutomata.Meta
+ namespace Leangrep.RegexAutomata.Meta
+ open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+ open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+-open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkips)
++open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkipsH)
+ 
+ /-! ### P20.19e: `Core.spec`
+ 
+@@ -981,23 +981,23 @@ theorem CorePre.mono (htw : TwoWayAgrees) {info : RegexInfo} {hirs : Array Hir}
+ /-- `Core`'s prefilter skips only where no match starts. -/
+ theorem CorePre.skips (htw : TwoWayAgrees) {info : RegexInfo} {hirs : Array Hir} {pre : Option Util.Prefilter}
+     (hwf : ∀ h ∈ hirs.toList, h.WF) (h : CorePre info hirs pre) (hk : info.config.matchKind = .leftmostFirst)
+-    (lm : LookMatcher) (input : Input) (hin : input.Valid) (Starts : Nat → Prop)
+-    (hS : ∀ p, Starts p → ∃ pid e, InputMatch lm hirs input pid p e) :
+-    ∀ p, pre = some p → PrefilterSkips p input Starts := by
++    (lm : LookMatcher) (input : Input) (hin : input.ValidH) (StartsH : Nat → Prop)
++    (hS : ∀ p, StartsH p → ∃ pid e, InputMatchH lm hirs input pid p e) :
++    ∀ p, pre = some p → PrefilterSkipsH p input StartsH := by
+   intro p hp
+   obtain ⟨lits, c, hl, hc, hpc⟩ := h.2 p hp
+   rw [hk] at hl hc
+   have hpf : Util.Prefilter.new .leftmostFirst (Util.Prefilter.needles lits) =
+       some (Util.Prefilter.fromChoice c ((Util.Prefilter.needles lits).foldl (fun m n => max m n.size) 0)) := by
+     simp [Util.Prefilter.new, hc]
+-  have := prefixPrefilter_skips htw hirs hwf lits hl _ hpf lm input hin Starts hS
+-  simpa [PrefilterSkips, Util.Prefilter.find, Util.Prefilter.fromChoice, hpc] using this
++  have := prefixPrefilter_skips htw hirs hwf lits hl _ hpf lm input hin StartsH hS
++  simpa [PrefilterSkipsH, Util.Prefilter.find, Util.Prefilter.fromChoice, hpc] using this
+ 
+ /-- The NFA's and the HIRs' matches exist together. -/
+ theorem NFA.exists_inputMatch_meta (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (nfa : NFA)
+     (hcomp : comp.compile hirs = .ok nfa) (hrevc : comp.config.getReverse = false)
+     (hpre : comp.config.getUnanchoredPrefix = true) (input : Input) (hno : input.anchored = .no) :
+-    (∃ pid s e, nfa.InputMatch input pid s e) ↔ ∃ pid s e, InputMatch nfa.lookMatcher hirs input pid s e := by
++    (∃ pid s e, nfa.InputMatchH input pid s e) ↔ ∃ pid s e, InputMatchH nfa.lookMatcher hirs input pid s e := by
+   have hle := compile_pats_le comp hirs nfa hcomp
+   have hiff := fun pid s e => NFA.inputMatch_iff comp hirs hwf nfa hcomp hrevc hpre input hno pid s e
+   constructor
+@@ -1027,9 +1027,9 @@ theorem Core.nfa_facts (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.t
+ theorem Core.pre_skips (htw : TwoWayAgrees) (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF)
+     (hutf8 : cfg.utf8Empty = false) (hkind : cfg.matchKind = .leftmostFirst) (core : Core)
+     (hcore : Core.new (RegexInfo.new cfg hirs) core.pre hirs = .ok core)
+-    (hpre : CorePre (RegexInfo.new cfg hirs) hirs core.pre) (input : Input) (hv : input.Valid)
++    (hpre : CorePre (RegexInfo.new cfg hirs) hirs core.pre) (input : Input) (hv : input.ValidH)
+     (hno : input.anchored = .no) :
+-    ∀ p, core.pre = some p → PrefilterSkips p input (core.nfa.Starts input) := by
++    ∀ p, core.pre = some p → PrefilterSkipsH p input (core.nfa.StartsH input) := by
+   obtain ⟨comp, hcomp, hrevc, hupf, hwfN, hsa, hutfN, hLM, hsz⟩ := Core.nfa_facts cfg hirs hwf hutf8 core hcore
+   intro p hpp
+   refine CorePre.skips htw hwf hpre hkind (({} : LookMatcher).setLineTerminator cfg.lineTerminator) input hv _ ?_ p hpp
+@@ -1051,11 +1051,11 @@ theorem Core.pike_parts (htw : TwoWayAgrees) (cfg : Config) (hirs : Array Hir) (
+       PikeVM.Cache.Wf core.pikevm.nfa ((core.pikevm.searchHalf input).run c).2) ∧
+     (∀ input c, PikeVM.Cache.Wf core.pikevm.nfa c → input.haystack.size < USize.size →
+       PikeVM.Cache.Wf core.pikevm.nfa ((core.pikevm.isMatch input).run c).2) ∧
+-    (∀ input c, PikeVM.Cache.Wf core.pikevm.nfa c → input.Valid → input.anchored = .no → input.earliest = false →
+-      HalfSpec (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input ((core.pikevm.searchHalf input).run c).1) ∧
+-    (∀ input c, PikeVM.Cache.Wf core.pikevm.nfa c → input.Valid → input.anchored = .no →
++    (∀ input c, PikeVM.Cache.Wf core.pikevm.nfa c → input.ValidH → input.anchored = .no → input.earliest = false →
++      HalfSpecH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input ((core.pikevm.searchHalf input).run c).1) ∧
++    (∀ input c, PikeVM.Cache.Wf core.pikevm.nfa c → input.ValidH → input.anchored = .no →
+       (((core.pikevm.isMatch input).run c).1 = true ↔
+-        ∃ pid s e, InputMatch (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e)) := by
++        ∃ pid s e, InputMatchH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e)) := by
+   obtain ⟨comp, hcomp, hrevc, hupf, hwfN, hsa, hutfN, hLM, hsz⟩ := Core.nfa_facts cfg hirs hwf hutf8 core hcore
+   obtain ⟨-, -, -, -, -, -, -, -, hpb, -⟩ := Core.new_facts _ _ _ _ hcore
+   obtain ⟨hn, hk, hp⟩ := PikeVM.buildFromNfa_facts _ _ _ hpb
+@@ -1065,8 +1065,8 @@ theorem Core.pike_parts (htw : TwoWayAgrees) (cfg : Config) (hirs : Array Hir) (
+     intro p hpp
+     rw [hp] at hpp
+     exact CorePre.mono htw hpre p hpp
+-  have hskip : ∀ (input : Input), input.Valid → input.anchored = .no →
+-      ∀ p, core.pikevm.config.getPrefilter = some p → PrefilterSkips p input (core.pikevm.nfa.Starts input) := by
++  have hskip : ∀ (input : Input), input.ValidH → input.anchored = .no →
++      ∀ p, core.pikevm.config.getPrefilter = some p → PrefilterSkipsH p input (core.pikevm.nfa.StartsH input) := by
+     intro input hv hno p hpp
+     rw [hp] at hpp
+     rw [hn]
+@@ -1078,26 +1078,28 @@ theorem Core.pike_parts (htw : TwoWayAgrees) (cfg : Config) (hirs : Array Hir) (
+   refine ⟨PikeVM.createCache_wf core.pikevm hsz', ?_, ?_, ?_, ?_, ?_⟩
+   · intro input slots c hc hsize
+     rw [PikeVM.searchSlots_eq core.pikevm input slots c hu']
+-    exact PikeVM.searchImp_inv_inp core.pikevm input slots c hwf' hsz' hkind'
+-      (fun p hpp span sp hf => hmono p hpp _ _ _ hsize hf) hc
++    exact PikeVM.searchImp_inv_inp core.pikevm input.toEnd slots c hwf' hsz' hkind'
++      (fun p hpp span sp hf => hmono p hpp _ _ _ (Nat.lt_of_le_of_lt (Input.toEnd_size_le input) hsize) hf) hc
+   · intro input c hc hsize
+     rw [PikeVM.searchHalf_eq core.pikevm input c hu']
+-    exact PikeVM.searchImp_inv_inp core.pikevm input #[] c hwf' hsz' hkind'
+-      (fun p hpp span sp hf => hmono p hpp _ _ _ hsize hf) hc
++    exact PikeVM.searchImp_inv_inp core.pikevm input.toEnd #[] c hwf' hsz' hkind'
++      (fun p hpp span sp hf => hmono p hpp _ _ _ (Nat.lt_of_le_of_lt (Input.toEnd_size_le input) hsize) hf) hc
+   · intro input c hc hsize
+     rw [PikeVM.isMatch_eq core.pikevm input c hu']
+-    exact PikeVM.searchImp_inv_inp core.pikevm (input.setEarliest true) #[] c hwf' hsz' hkind'
+-      (fun p hpp span sp hf => hmono p hpp _ _ _ hsize hf) hc
++    exact PikeVM.searchImp_inv_inp core.pikevm (input.setEarliest true).toEnd #[] c hwf' hsz' hkind'
++      (fun p hpp span sp hf => hmono p hpp _ _ _
++        (Nat.lt_of_le_of_lt (Input.toEnd_size_le (input.setEarliest true)) hsize) hf) hc
+   · intro input c hc hv hno hearl
+-    rw [PikeVM.searchHalf_eq core.pikevm input c hu']
++    rw [PikeVM.searchHalf_eq core.pikevm input c hu', hv.toEnd]
+     have := (PikeVM.searchImp_half core.pikevm input c hwf' hsz' hsa' hkind' hv hno hc (hskip input hv hno)).1 hearl
+     rw [hn] at this
+     have := NFA.halfSpec_meta comp hirs hwf core.nfa hcomp hrevc hupf input hno _ this
+     rwa [hLM] at this
+   · intro input c hc hv hno
+-    rw [PikeVM.isMatch_eq core.pikevm input c hu']
++    have hv' : (input.setEarliest true).ValidH := ⟨hv.end_le, hv.hs_le, hv.size_lt, hv.noEnd⟩
++    rw [PikeVM.isMatch_eq core.pikevm input c hu', hv'.toEnd]
+     have := (PikeVM.searchImp_half core.pikevm (input.setEarliest true) c hwf' hsz' hsa' hkind'
+-      ⟨hv.end_le, hv.hs_le, hv.size_lt⟩ hno hc (hskip input hv hno)).2 rfl
++      hv' hno hc (hskip input hv hno)).2 rfl
+     rw [hn] at this
+     refine this.trans ((NFA.exists_inputMatch_meta comp hirs hwf core.nfa hcomp hrevc hupf input hno).trans ?_)
+     rw [hLM]
+@@ -1109,11 +1111,11 @@ theorem Core.dfa_parts (htw : TwoWayAgrees) (cfg : Config) (hirs : Array Hir) (h
+     (hpre : CorePre (RegexInfo.new cfg hirs) hirs core.pre) (hy : Hybrid.Regex) (hh : core.hybrid = some hy) :
+     ∃ DInv : Hybrid.Cache → Prop, DInv (Hybrid.Cache.new hy.forward) ∧
+       (∀ input fc, DInv fc → input.anchored = .no → DInv ((hy.forward.trySearchFwd input).run fc).2) ∧
+-      (∀ input fc, DInv fc → input.anchored = .no → input.Valid → ∀ m, ((hy.forward.trySearchFwd input).run fc).1 = .ok m →
++      (∀ input fc, DInv fc → input.anchored = .no → input.ValidH → ∀ m, ((hy.forward.trySearchFwd input).run fc).1 = .ok m →
+         (input.earliest = false →
+-          HalfSpec (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input m) ∧
++          HalfSpecH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input m) ∧
+         (m.isSome = true ↔
+-          ∃ pid s e, InputMatch (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e)) := by
++          ∃ pid s e, InputMatchH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e)) := by
+   obtain ⟨comp, hcomp, hrevc, hupf, hwfN, hsa, hutfN, hLM, hsz⟩ := Core.nfa_facts cfg hirs hwf hutf8 core hcore
+   obtain ⟨-, -, -, -, -, -, -, -, -, hhy⟩ := Core.new_facts _ _ _ _ hcore
+   obtain ⟨nr, hnr⟩ := hhy hy hh
+@@ -1126,12 +1128,12 @@ theorem Core.dfa_parts (htw : TwoWayAgrees) (cfg : Config) (hirs : Array Hir) (h
+     by_cases hne : hirs = #[]
+     · exact hpre.1 (Or.inr hne)
+     · exact hpre.1 (Or.inl (RegexInfo.isAlwaysAnchoredStart_of cfg hirs hne hall))
+-  obtain ⟨DInv, d0, hD⟩ := Hybrid.DFA.trySearchFwd_spec comp hirs cfgH core.nfa hy.forward hcomp hwf hrevc hbuild hwfN hsa
++  obtain ⟨DInv, d0, hD⟩ := Hybrid.DFA.trySearchFwd_specH comp hirs cfgH core.nfa hy.forward hcomp hwf hrevc hbuild hwfN hsa
+     hapre hutfN (compile_reverse comp hirs hwf hrevc core.nfa hcomp) hkindH
+     (compile_hun comp hirs hwf core.nfa hcomp hrevc hupf)
+   refine ⟨DInv, d0, fun input fc h hno => (hD input fc h hno).1, ?_⟩
+   intro input fc h hno hv m hm
+-  have hsk : ∀ pre, cfgH.getPrefilter = some pre → PrefilterSkips pre input (core.nfa.Starts input) := by
++  have hsk : ∀ pre, cfgH.getPrefilter = some pre → PrefilterSkipsH pre input (core.nfa.StartsH input) := by
+     intro p hp
+     rw [hpf] at hp
+     exact Core.pre_skips htw cfg hirs hwf hutf8 hkind core hcore hpre input hv hno p hp
+@@ -1251,17 +1253,17 @@ structure Core.Parts (core : Core) (lm : LookMatcher) (hirs : Array Hir) (PInv :
+     PInv ((core.pikevm.searchSlots input slots).run c).2
+   phalf : ∀ input c, PInv c → input.haystack.size < USize.size → PInv ((core.pikevm.searchHalf input).run c).2
+   pkeep : ∀ input c, PInv c → input.haystack.size < USize.size → PInv ((core.pikevm.isMatch input).run c).2
+-  pspec : ∀ input c, PInv c → input.Valid → input.anchored = .no → input.earliest = false →
+-    HalfSpec lm hirs input ((core.pikevm.searchHalf input).run c).1
+-  pmatch : ∀ input c, PInv c → input.Valid → input.anchored = .no →
+-    (((core.pikevm.isMatch input).run c).1 = true ↔ ∃ pid s e, InputMatch lm hirs input pid s e)
++  pspec : ∀ input c, PInv c → input.ValidH → input.anchored = .no → input.earliest = false →
++    HalfSpecH lm hirs input ((core.pikevm.searchHalf input).run c).1
++  pmatch : ∀ input c, PInv c → input.ValidH → input.anchored = .no →
++    (((core.pikevm.isMatch input).run c).1 = true ↔ ∃ pid s e, InputMatchH lm hirs input pid s e)
+   d0 : ∀ hy, core.hybrid = some hy → DInv (Hybrid.Cache.new hy.forward)
+   dkeep : ∀ hy, core.hybrid = some hy → ∀ input fc, DInv fc → input.anchored = .no →
+     DInv ((hy.forward.trySearchFwd input).run fc).2
+-  dspec : ∀ hy, core.hybrid = some hy → ∀ input fc, DInv fc → input.anchored = .no → input.Valid →
++  dspec : ∀ hy, core.hybrid = some hy → ∀ input fc, DInv fc → input.anchored = .no → input.ValidH →
+     ∀ m, ((hy.forward.trySearchFwd input).run fc).1 = .ok m →
+-      (input.earliest = false → HalfSpec lm hirs input m) ∧
+-      (m.isSome = true ↔ ∃ pid s e, InputMatch lm hirs input pid s e)
++      (input.earliest = false → HalfSpecH lm hirs input m) ∧
++      (m.isSome = true ↔ ∃ pid s e, InputMatchH lm hirs input pid s e)
+ 
+ /-- `Core.spec`'s invariant on a cache: the PikeVM's, and the lazy DFA's forward cache's, when there is a lazy DFA. -/
+ def Core.CInv (core : Core) (PInv : PikeVM.Cache → Prop) (DInv : Hybrid.Cache → Prop) (c : Cache) : Prop :=
+@@ -1276,7 +1278,7 @@ theorem Core.CInv.searchHalf {core : Core} {lm : LookMatcher} {hirs : Array Hir}
+     {DInv : Hybrid.Cache → Prop} (hp : Core.Parts core lm hirs PInv DInv) (input : Input) (c : Cache)
+     (hc : Core.CInv core PInv DInv c) (hsz : input.haystack.size < USize.size) (hno : input.anchored = .no) :
+     Core.CInv core PInv DInv ((core.searchHalf input).run c).2 ∧
+-      (input.Valid → input.earliest = false → HalfSpec lm hirs input ((core.searchHalf input).run c).1) := by
++      (input.ValidH → input.earliest = false → HalfSpecH lm hirs input ((core.searchHalf input).run c).1) := by
+   rcases hh : core.hybrid with _ | hy
+   · have : core.searchHalf input = core.searchHalfNofail input := by simp [Core.searchHalf, hh]
+     rw [this, Core.searchHalfNofail_run]
+@@ -1309,7 +1311,7 @@ theorem Core.CInv.isMatch {core : Core} {lm : LookMatcher} {hirs : Array Hir} {P
+     {DInv : Hybrid.Cache → Prop} (hp : Core.Parts core lm hirs PInv DInv) (input : Input) (c : Cache)
+     (hc : Core.CInv core PInv DInv c) (hsz : input.haystack.size < USize.size) (hno : input.anchored = .no) :
+     Core.CInv core PInv DInv ((core.isMatch input).run c).2 ∧
+-      (input.Valid → (((core.isMatch input).run c).1 = true ↔ ∃ pid s e, InputMatch lm hirs input pid s e)) := by
++      (input.ValidH → (((core.isMatch input).run c).1 = true ↔ ∃ pid s e, InputMatchH lm hirs input pid s e)) := by
+   rcases hh : core.hybrid with _ | hy
+   · have : core.isMatch input = core.isMatchNofail input := by simp [Core.isMatch, hh]
+     rw [this, Core.isMatchNofail_run]
+@@ -1432,8 +1434,8 @@ theorem Core.spec_of {core : Core} {lm : LookMatcher} {hirs : Array Hir} {PInv :
+       ∀ (input : Input) (c : Cache), Inv c → input.haystack.size < USize.size → input.anchored = .no →
+         Inv ((core.searchHalf input).run c).2 ∧ Inv ((core.isMatch input).run c).2 ∧
+         Inv ((core.search input).run c).2 ∧ (∀ slots, Inv ((core.searchSlots input slots).run c).2) ∧
+-        (input.Valid → input.earliest = false → HalfSpec lm hirs input ((core.searchHalf input).run c).1) ∧
+-        (input.Valid → (((core.isMatch input).run c).1 = true ↔ ∃ pid s e, InputMatch lm hirs input pid s e)) :=
++        (input.ValidH → input.earliest = false → HalfSpecH lm hirs input ((core.searchHalf input).run c).1) ∧
++        (input.ValidH → (((core.isMatch input).run c).1 = true ↔ ∃ pid s e, InputMatchH lm hirs input pid s e)) :=
+   ⟨Core.CInv core PInv DInv, Core.CInv.create hp, fun input c hc hsz hno =>
+     ⟨(Core.CInv.searchHalf hp input c hc hsz hno).1, (Core.CInv.isMatch hp input c hc hsz hno).1,
+       Core.CInv.search hp input c hc hsz hno, fun slots => Core.CInv.searchSlots hp input slots c hc hsz hno,
+@@ -1452,10 +1454,10 @@ theorem Core.spec (htw : TwoWayAgrees) (cfg : Config) (hirs : Array Hir) (hwf :
+       ∀ (input : Input) (c : Cache), Inv c → input.haystack.size < USize.size → input.anchored = .no →
+         Inv ((core.searchHalf input).run c).2 ∧ Inv ((core.isMatch input).run c).2 ∧
+         Inv ((core.search input).run c).2 ∧ (∀ slots, Inv ((core.searchSlots input slots).run c).2) ∧
+-        (input.Valid → input.earliest = false →
+-          HalfSpec (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input ((core.searchHalf input).run c).1) ∧
+-        (input.Valid → (((core.isMatch input).run c).1 = true ↔
+-          ∃ pid s e, InputMatch (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e)) := by
++        (input.ValidH → input.earliest = false →
++          HalfSpecH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input ((core.searchHalf input).run c).1) ∧
++        (input.ValidH → (((core.isMatch input).run c).1 = true ↔
++          ∃ pid s e, InputMatchH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e)) := by
+   obtain ⟨pw0, pw1, pw2, pw3, pw4, pw5⟩ := Core.pike_parts htw cfg hirs hwf hutf8 hkind core hcore hpre
+   rcases hh : core.hybrid with _ | hy
+   · exact Core.spec_of (PInv := PikeVM.Cache.Wf core.pikevm.nfa) (DInv := fun _ => True)
+@@ -1479,12 +1481,12 @@ end Leangrep.RegexAutomata.Meta
+ namespace Leangrep.RegexAutomata.Meta
+ open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+ open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+-open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkips)
++open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkipsH)
+ 
+ /-! ### P20.19f: `Regex.spec`, `Regex.CacheOf.inv` and the two primary theorems
+ 
+ `Regex.searchHalfWith`, `Regex.isMatchWith` and the two searches not proved here are `isImpossible` (P20.4) and then the
+-strategy (`Regex.spec_of_strat`: `Input.Valid` and `InputMatch` do not read `earliest`, so `input.setEarliest true` is as
++strategy (`Regex.spec_of_strat`: `Input.ValidH` and `InputMatchH` do not read `earliest`, so `input.setEarliest true` is as
+ `input`). `strategyNew_cases` gives the strategy: `Pre`, whose cache is untouched (the invariant is `True`) and whose answer is
+ `Pre.fromPrefixes_half` or `Pre.fromAlternationLiterals_half`; or `Core`, `Core.spec`. `Regex.CacheOf.inv` is induction on the
+ history; the two closing theorems read `Regex.spec`'s last two conjuncts on the invariant it gives. -/
+@@ -1494,32 +1496,50 @@ set_option linter.unusedSimpArgs false
+ 
+ theorem Regex.searchHalfWith_run (re : Regex) (input : Input) (c : Cache) :
+     (re.searchHalfWith input).run c =
+-      if re.info.isImpossible input = true then (none, c) else (re.strat.searchHalf input).run c := by
++      if re.info.isImpossible input.toEnd = true then (none, c) else (re.strat.searchHalf input.toEnd).run c := by
+   unfold Regex.searchHalfWith
++  dsimp only
+   split <;> rfl
+ 
+ theorem Regex.isMatchWith_run (re : Regex) (input : Input) (c : Cache) :
+     (re.isMatchWith input).run c =
+-      if re.info.isImpossible (input.setEarliest true) = true then (false, c)
+-      else (re.strat.isMatch (input.setEarliest true)).run c := by
++      if re.info.isImpossible (input.setEarliest true).toEnd = true then (false, c)
++      else (re.strat.isMatch (input.setEarliest true).toEnd).run c := by
+   unfold Regex.isMatchWith
+   dsimp only
+   split <;> rfl
+ 
+ theorem Regex.searchWith_run (re : Regex) (input : Input) (c : Cache) :
+     (re.searchWith input).run c =
+-      if re.info.isImpossible input = true then (none, c) else (re.strat.search input).run c := by
++      if re.info.isImpossible input.toEnd = true then (none, c) else (re.strat.search input.toEnd).run c := by
+   unfold Regex.searchWith
++  dsimp only
+   split <;> rfl
+ 
+ theorem Regex.searchSlotsWith_run (re : Regex) (input : Input) (slots : Array (Option Nat)) (c : Cache) :
+     (re.searchSlotsWith input slots).run c =
+-      if re.info.isImpossible input = true then ((none, slots), c) else (re.strat.searchSlots input slots).run c := by
++      if re.info.isImpossible input.toEnd = true then ((none, slots), c)
++      else (re.strat.searchSlots input.toEnd slots).run c := by
+   unfold Regex.searchSlotsWith
++  dsimp only
+   split <;> rfl
+ 
+-theorem valid_setEarliest {input : Input} (h : input.Valid) (b : Bool) : (input.setEarliest b).Valid :=
+-  ⟨h.end_le, h.hs_le, h.size_lt⟩
++theorem valid_setEarliest {input : Input} (h : input.ValidH) (b : Bool) : (input.setEarliest b).ValidH :=
++  ⟨h.end_le, h.hs_le, h.size_lt, h.noEnd⟩
++
++/-- `Regex.searchHalfWith` on a valid input is `Regex.searchHalfWith` on its cut (P21.19, A-80). -/
++theorem Regex.searchHalfWith_cut (re : Regex) (input : Input) (h : input.haystackEnd ≤ input.haystack.size) :
++    re.searchHalfWith input = re.searchHalfWith input.cut := by
++  unfold Regex.searchHalfWith
++  rw [Input.toEnd_eq_cut input h, Input.toEnd_cut]
++
++/-- `Regex.isMatchWith` on a valid input is `Regex.isMatchWith` on its cut (P21.19, A-80). -/
++theorem Regex.isMatchWith_cut (re : Regex) (input : Input) (h : input.haystackEnd ≤ input.haystack.size) :
++    re.isMatchWith input = re.isMatchWith input.cut := by
++  unfold Regex.isMatchWith
++  rw [Input.toEnd_eq_cut (input.setEarliest true) h,
++    Input.toEnd_self (input.cut.setEarliest true) (Input.cut_haystackEnd input)]
++  rfl
+ 
+ /-- `Regex.spec`, from the strategy: the `isImpossible` layer. -/
+ theorem Regex.spec_of_strat (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (re : Regex)
+@@ -1528,27 +1548,30 @@ theorem Regex.spec_of_strat (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ h
+       ∀ (input : Input) (c : Cache), Inv c → input.haystack.size < USize.size → input.anchored = .no →
+         Inv ((re.strat.searchHalf input).run c).2 ∧ Inv ((re.strat.isMatch input).run c).2 ∧
+         Inv ((re.strat.search input).run c).2 ∧ (∀ slots, Inv ((re.strat.searchSlots input slots).run c).2) ∧
+-        (input.Valid → input.earliest = false →
+-          HalfSpec (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input ((re.strat.searchHalf input).run c).1) ∧
+-        (input.Valid → (((re.strat.isMatch input).run c).1 = true ↔
+-          ∃ pid s e, InputMatch (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e))) :
++        (input.ValidH → input.earliest = false →
++          HalfSpecH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input ((re.strat.searchHalf input).run c).1) ∧
++        (input.ValidH → (((re.strat.isMatch input).run c).1 = true ↔
++          ∃ pid s e, InputMatchH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e))) :
+     ∃ Inv : Cache → Prop, Inv re.createCache ∧
+       ∀ (input : Input) (c : Cache), Inv c → input.haystack.size < USize.size → input.anchored = .no →
+         Inv ((re.searchHalfWith input).run c).2 ∧ Inv ((re.isMatchWith input).run c).2 ∧
+         Inv ((re.searchWith input).run c).2 ∧ (∀ slots, Inv ((re.searchSlotsWith input slots).run c).2) ∧
+-        (input.Valid → input.earliest = false →
+-          HalfSpec (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input ((re.searchHalfWith input).run c).1) ∧
+-        (input.Valid → (((re.isMatchWith input).run c).1 = true ↔
+-          ∃ pid s e, InputMatch (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e)) := by
++        (input.ValidH → input.earliest = false →
++          HalfSpecH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input ((re.searchHalfWith input).run c).1) ∧
++        (input.ValidH → (((re.isMatchWith input).run c).1 = true ↔
++          ∃ pid s e, InputMatchH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e)) := by
+   obtain ⟨Inv, h0, hk⟩ := hS
+   refine ⟨Inv, h0, fun input c hc hsz hno => ?_⟩
+-  obtain ⟨k1, -, k3, k4, k5, -⟩ := hk input c hc hsz hno
+-  obtain ⟨-, m2, -, -, -, m6⟩ := hk (input.setEarliest true) c hc hsz hno
+-  have himp : ∀ inp : Input, inp.Valid → re.info.isImpossible inp = true →
+-      ∀ pid s e, ¬ InputMatch (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs inp pid s e :=
++  obtain ⟨k1, -, k3, k4, k5, -⟩ := hk input.toEnd c hc (Nat.lt_of_le_of_lt (Input.toEnd_size_le _) hsz)
++    ((Input.toEnd_anchored _).trans hno)
++  obtain ⟨-, m2, -, -, -, m6⟩ := hk (input.setEarliest true).toEnd c hc (Nat.lt_of_le_of_lt (Input.toEnd_size_le _) hsz)
++    ((Input.toEnd_anchored _).trans hno)
++  have himp : ∀ inp : Input, inp.ValidH → re.info.isImpossible inp = true →
++      ∀ pid s e, ¬ InputMatchH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs inp pid s e :=
+     fun inp hv h => by
+       rw [hinfo] at h
+-      exact RegexInfo.isImpossible_spec cfg hirs hwf inp hv h _
++      exact fun pid s e hm => RegexInfo.isImpossible_spec cfg hirs hwf inp hv.valid h _ pid s e
++        ((inputMatch_iff hv.noEnd).mpr hm)
+   refine ⟨?_, ?_, ?_, fun slots => ?_, ?_, ?_⟩
+   · rw [Regex.searchHalfWith_run]
+     split
+@@ -1567,14 +1590,16 @@ theorem Regex.spec_of_strat (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ h
+     · exact hc
+     · exact k4 slots
+   · intro hv he
+-    rw [Regex.searchHalfWith_run]
++    rw [hv.toEnd] at k5
++    rw [Regex.searchHalfWith_run, hv.toEnd]
+     split
+     · rename_i hi
+       exact himp input hv hi
+     · exact k5 hv he
+   · intro hv
+     have hv' := valid_setEarliest hv true
+-    rw [Regex.isMatchWith_run]
++    rw [hv'.toEnd] at m6
++    rw [Regex.isMatchWith_run, hv'.toEnd]
+     split
+     · rename_i hi
+       constructor
+@@ -1584,8 +1609,8 @@ theorem Regex.spec_of_strat (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ h
+     · exact m6 hv'
+ 
+ theorem Pre.isSome_iff (p : Pre) (hirs : Array Hir) (lm : LookMatcher) (input : Input)
+-    (hs : HalfSpec lm hirs input ((p.search input).map fun m => HalfMatch.new m.pattern m.end)) :
+-    (p.search input).isSome = true ↔ ∃ pid s e, InputMatch lm hirs input pid s e := by
++    (hs : HalfSpecH lm hirs input ((p.search input).map fun m => HalfMatch.new m.pattern m.end)) :
++    (p.search input).isSome = true ↔ ∃ pid s e, InputMatchH lm hirs input pid s e := by
+   cases h : p.search input with
+   | none =>
+     rw [h] at hs
+@@ -1603,10 +1628,10 @@ theorem Regex.spec (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toLis
+       ∀ (input : Input) (c : Cache), Inv c → input.haystack.size < USize.size → input.anchored = .no →
+         Inv ((re.searchHalfWith input).run c).2 ∧ Inv ((re.isMatchWith input).run c).2 ∧
+         Inv ((re.searchWith input).run c).2 ∧ (∀ slots, Inv ((re.searchSlotsWith input slots).run c).2) ∧
+-        (input.Valid → input.earliest = false →
+-          HalfSpec (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input ((re.searchHalfWith input).run c).1) ∧
+-        (input.Valid → (((re.isMatchWith input).run c).1 = true ↔
+-          ∃ pid s e, InputMatch (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e)) := by
++        (input.ValidH → input.earliest = false →
++          HalfSpecH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input ((re.searchHalfWith input).run c).1) ∧
++        (input.ValidH → (((re.isMatchWith input).run c).1 = true ↔
++          ∃ pid s e, InputMatchH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e)) := by
+   obtain ⟨strat, info⟩ := re
+   have hbuild : info = RegexInfo.new cfg hirs ∧ strategyNew (RegexInfo.new cfg hirs) hirs = .ok strat := by
+     unfold Regex.Builder.buildManyFromHir at hok
+@@ -1623,7 +1648,7 @@ theorem Regex.spec (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toLis
+   rcases strategyNew_cases cfg hirs strat hst with ⟨p, rfl, hp⟩ | ⟨core, rfl, hcore, hpre⟩
+   · refine ⟨fun _ => True, trivial, fun input c _ hsz hno => ⟨trivial, trivial, trivial, fun _ => trivial, ?_, ?_⟩⟩
+     · intro hv _
+-      show HalfSpec _ hirs input ((p.search input).map fun m => HalfMatch.new m.pattern m.end)
++      show HalfSpecH _ hirs input ((p.search input).map fun m => HalfMatch.new m.pattern m.end)
+       rcases hp with h | h
+       · exact Pre.fromPrefixes_half htw cfg hirs hwf p h _ input hv hno
+       · exact Pre.fromAlternationLiterals_half cfg hirs p h _ input hv hno
+@@ -1658,14 +1683,14 @@ theorem Regex.CacheOf.inv (re : Regex) (Inv : Cache → Prop) (hcreate : Inv re.
+ #print axioms Regex.CacheOf.inv
+ 
+ 
+-/-- The meta regex's half search finds the end of a match that starts where the leftmost matches start, or says there is
++/-- `Regex.searchHalfWith_spec`'s proof on the haystack itself (`Input.ValidH`, P21.19). The meta regex's half search finds the end of a match that starts where the leftmost matches start, or says there is
+ none. Part of `Regex.searchHalfWith_isMatchWith_spec` (A-71). -/
+-theorem Regex.searchHalfWith_spec (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (re : Regex)
++theorem Regex.searchHalfWith_specImp (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (re : Regex)
+     (hok : (Regex.builder.configure cfg).buildManyFromHir hirs = .ok re)
+     (hutf8 : cfg.utf8Empty = false) (hkind : cfg.matchKind = .leftmostFirst) (htw : TwoWayAgrees)
+-    (input : Input) (hin : input.Valid) (hno : input.anchored = .no) (hearly : input.earliest = false)
++    (input : Input) (hin : input.ValidH) (hno : input.anchored = .no) (hearly : input.earliest = false)
+     (c : Cache) (hc : re.CacheOf c) :
+-    HalfSpec (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input
++    HalfSpecH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input
+       ((re.searchHalfWith input).run c).1 := by
+   obtain ⟨Inv, h0, hk⟩ := Regex.spec cfg hirs hwf re hok hutf8 hkind htw
+   have hinv : Inv c := Regex.CacheOf.inv re Inv h0 (fun i c' hi hsz' hno' =>
+@@ -1673,6 +1698,40 @@ theorem Regex.searchHalfWith_spec (cfg : Config) (hirs : Array Hir) (hwf : ∀ h
+     ⟨r.1, r.2.1, r.2.2.1, r.2.2.2.1⟩) c hc
+   exact (hk input c hinv hin.size_lt hno).2.2.2.2.1 hin hearly
+ 
++/-- info: 'Leangrep.RegexAutomata.Meta.Regex.searchHalfWith_specImp' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms Regex.searchHalfWith_specImp
++
++/-- `Regex.isMatchWith_spec`'s proof on the haystack itself (`Input.ValidH`, P21.19). The meta regex's `isMatch` says whether a match exists. Part of `Regex.searchHalfWith_isMatchWith_spec` (A-71). -/
++theorem Regex.isMatchWith_specImp (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (re : Regex)
++    (hok : (Regex.builder.configure cfg).buildManyFromHir hirs = .ok re)
++    (hutf8 : cfg.utf8Empty = false) (hkind : cfg.matchKind = .leftmostFirst) (htw : TwoWayAgrees)
++    (input : Input) (hin : input.ValidH) (hno : input.anchored = .no) (c : Cache) (hc : re.CacheOf c) :
++    ((re.isMatchWith input).run c).1 = true ↔
++      ∃ pid s e, InputMatchH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e := by
++  obtain ⟨Inv, h0, hk⟩ := Regex.spec cfg hirs hwf re hok hutf8 hkind htw
++  have hinv : Inv c := Regex.CacheOf.inv re Inv h0 (fun i c' hi hsz' hno' =>
++    let r := hk i c' hi hsz' hno'
++    ⟨r.1, r.2.1, r.2.2.1, r.2.2.2.1⟩) c hc
++  exact (hk input c hinv hin.size_lt hno).2.2.2.2.2 hin
++
++/-- info: 'Leangrep.RegexAutomata.Meta.Regex.isMatchWith_specImp' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms Regex.isMatchWith_specImp
++
++/-- The meta regex's half search finds the end of a match that starts where the leftmost matches start, or says there is
++none. Part of `Regex.searchHalfWith_isMatchWith_spec` (A-71). -/
++theorem Regex.searchHalfWith_spec (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (re : Regex)
++    (hok : (Regex.builder.configure cfg).buildManyFromHir hirs = .ok re)
++    (hutf8 : cfg.utf8Empty = false) (hkind : cfg.matchKind = .leftmostFirst) (htw : TwoWayAgrees)
++    (input : Input) (hin : input.Valid) (hno : input.anchored = .no) (hearly : input.earliest = false)
++    (c : Cache) (hc : re.CacheOf c) :
++    HalfSpec (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input
++      ((re.searchHalfWith input).run c).1 := by
++  rw [Regex.searchHalfWith_cut re input hin.hend_le]
++  exact halfSpec_cut.mpr
++    (Regex.searchHalfWith_specImp cfg hirs hwf re hok hutf8 hkind htw input.cut hin.cut hno hearly c hc)
++
+ /-- info: 'Leangrep.RegexAutomata.Meta.Regex.searchHalfWith_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+ #guard_msgs in
+ #print axioms Regex.searchHalfWith_spec
+@@ -1684,16 +1743,31 @@ theorem Regex.isMatchWith_spec (cfg : Config) (hirs : Array Hir) (hwf : ∀ h 
+     (input : Input) (hin : input.Valid) (hno : input.anchored = .no) (c : Cache) (hc : re.CacheOf c) :
+     ((re.isMatchWith input).run c).1 = true ↔
+       ∃ pid s e, InputMatch (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e := by
+-  obtain ⟨Inv, h0, hk⟩ := Regex.spec cfg hirs hwf re hok hutf8 hkind htw
+-  have hinv : Inv c := Regex.CacheOf.inv re Inv h0 (fun i c' hi hsz' hno' =>
+-    let r := hk i c' hi hsz' hno'
+-    ⟨r.1, r.2.1, r.2.2.1, r.2.2.2.1⟩) c hc
+-  exact (hk input c hinv hin.size_lt hno).2.2.2.2.2 hin
++  rw [Regex.isMatchWith_cut re input hin.hend_le]
++  exact (Regex.isMatchWith_specImp cfg hirs hwf re hok hutf8 hkind htw input.cut hin.cut hno c hc).trans
++    (exists_congr fun _ => exists_congr fun _ => exists_congr fun _ => inputMatch_cut.symm)
+ 
+ /-- info: 'Leangrep.RegexAutomata.Meta.Regex.isMatchWith_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+ #guard_msgs in
+ #print axioms Regex.isMatchWith_spec
+ 
++/-- `Regex.searchHalfWith_spec` for an input with no end but its haystack's size (`Input.ValidH`), on the haystack:
++the form the matcher's proofs read. -/
++theorem Regex.searchHalfWith_specH (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (re : Regex)
++    (hok : (Regex.builder.configure cfg).buildManyFromHir hirs = .ok re)
++    (hutf8 : cfg.utf8Empty = false) (hkind : cfg.matchKind = .leftmostFirst) (htw : TwoWayAgrees)
++    (input : Input) (hin : input.ValidH) (hno : input.anchored = .no) (hearly : input.earliest = false)
++    (c : Cache) (hc : re.CacheOf c) :
++    HalfSpecH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input
++      ((re.searchHalfWith input).run c).1 := by
++  have h := Regex.searchHalfWith_spec cfg hirs hwf re hok hutf8 hkind htw input hin.valid hno hearly c hc
++  rw [halfSpec_cut, Input.cut_eq input hin.noEnd] at h
++  exact h
++
++/-- info: 'Leangrep.RegexAutomata.Meta.Regex.searchHalfWith_specH' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms Regex.searchHalfWith_specH
++
+ /-- primary-spec (closing): the meta regex's half search finds the end of a match that starts where the leftmost matches
+ start, or says there is none, and its `isMatch` says whether a match exists: the union of `Regex.searchHalfWith_spec`
+ and `Regex.isMatchWith_spec`. -/
+diff --git a/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Meta/Strategy.lean b/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Meta/Strategy.lean
+index 64846be..8f659b7 100644
+--- a/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Meta/Strategy.lean
++++ b/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Meta/Strategy.lean
+@@ -222,7 +222,7 @@ open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+ /-- What `isImpossible` returning true says, one disjunct per early `return true`. -/
+ theorem imp_cases (self : RegexInfo) (input : Input) (h : self.isImpossible input = true) :
+     (input.haystackStart < input.start ∧ self.isAlwaysAnchoredStart = true) ∨
+-    (input.end < input.haystack.size ∧ self.isAlwaysAnchoredEnd = true) ∨
++    (input.end < min input.haystackEnd input.haystack.size ∧ self.isAlwaysAnchoredEnd = true) ∨
+     (∃ m, self.propsUnion.minimumLen = some m ∧ input.end - input.start < m) ∨
+     (self.isAnchoredStart input = true ∧ self.isAlwaysAnchoredEnd = true ∧
+       ∃ M, self.propsUnion.maximumLen = some M ∧ M < input.end - input.start) := by
+@@ -231,7 +231,7 @@ theorem imp_cases (self : RegexInfo) (input : Input) (h : self.isImpossible inpu
+   by_cases c1 : (decide (input.start > input.haystackStart) && self.isAlwaysAnchoredStart) = true
+   · left; simpa using c1
+   · simp only [c1] at h
+-    by_cases c2 : (decide (input.end < input.haystack.size) && self.isAlwaysAnchoredEnd) = true
++    by_cases c2 : (decide (input.end < min input.haystackEnd input.haystack.size) && self.isAlwaysAnchoredEnd) = true
+     · right; left; simpa using c2
+     · simp only [c2] at h
+       cases hm : self.propsUnion.minimumLen with
+@@ -296,14 +296,16 @@ theorem RegexInfo.isImpossible_spec (config : Config) (hirs : Array Hir) (hwf :
+     ∀ pid s e, ¬ InputMatch lm hirs input pid s e := by
+   intro pid s e ⟨hp, hst, hen, hanch, hm⟩
+   have hw : hirs[pid].WF := hwf _ (Array.getElem_mem_toList hp)
+-  obtain ⟨hmin, hmax, hpre, hsuf⟩ := props_sound _ hw lm input.haystack input.haystackStart s e hm
++  obtain ⟨hmin, hmax, hpre, hsuf⟩ := props_sound _ hw lm input.logical input.haystackStart s e hm
+   obtain ⟨u1, u2, u3, u4⟩ := union_facts config hirs pid hp
+   have hle := Matches.le hm
+-  obtain ⟨hv1, hv2, _⟩ := hin
++  obtain ⟨hv1, _, hv2, _⟩ := hin
++  have hls : input.logical.size = min input.haystackEnd input.haystack.size := by
++    unfold Input.logical; rw [ByteArray.size_extract]; omega
+   have hAS : (RegexInfo.new config hirs).isAlwaysAnchoredStart = true →
+       s = input.haystackStart := fun h => lookStart_eq (hpre _ (u1 _ h))
+   have hAE : (RegexInfo.new config hirs).isAlwaysAnchoredEnd = true →
+-      e = input.haystack.size := fun h => lookEnd_eq (hsuf _ (u2 _ h))
++      e = input.logical.size := fun h => lookEnd_eq (hsuf _ (u2 _ h))
+   rcases imp_cases _ _ himp with ⟨c1, c2⟩ | ⟨c1, c2⟩ | ⟨m, c1, c2⟩ | ⟨c1, c2, M, c3, c4⟩
+   · have := hAS c2; omega
+   · have := hAE c2; omega
+@@ -328,4 +330,36 @@ theorem RegexInfo.isImpossible_spec (config : Config) (hirs : Array Hir) (hwf :
+ 
+ end Phase20
+ 
++section End
++open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
++open Leangrep.RegexAutomata.Util.Look (LookMatcher)
++
++/-- `Meta.InputMatch` on the haystack itself (P21.19, A-80; see `Nfa/Thompson/Nfa.lean`). -/
++def InputMatchH (lm : LookMatcher) (hirs : Array Hir) (input : Input) (pid s e : Nat) : Prop :=
++  ∃ hp : pid < hirs.size, input.start ≤ s ∧ e ≤ input.end ∧
++    (match input.anchored with
++      | .no => True
++      | .yes => s = input.start
++      | .pattern p => s = input.start ∧ pid = p.asUsize) ∧
++    Matches lm input.haystack input.haystackStart hirs[pid] s e
++
++/-- `Meta.HalfSpec` on the haystack itself. -/
++def HalfSpecH (lm : LookMatcher) (hirs : Array Hir) (input : Input) : Option HalfMatch → Prop
++  | none => ∀ pid s e, ¬ InputMatchH lm hirs input pid s e
++  | some hm => ∃ s, InputMatchH lm hirs input hm.pattern.asUsize s hm.offset ∧
++      ∀ pid s' e', InputMatchH lm hirs input pid s' e' → s ≤ s'
++
++theorem inputMatch_cut {lm : LookMatcher} {hirs : Array Hir} {i : Input} {pid s e : Nat} :
++    InputMatch lm hirs i pid s e ↔ InputMatchH lm hirs i.cut pid s e := Iff.rfl
++
++theorem halfSpec_cut {lm : LookMatcher} {hirs : Array Hir} {i : Input} {r : Option HalfMatch} :
++    HalfSpec lm hirs i r ↔ HalfSpecH lm hirs i.cut r := by
++  cases r <;> exact Iff.rfl
++
++theorem inputMatch_iff {lm : LookMatcher} {hirs : Array Hir} {i : Input} (h : i.haystackEnd = i.haystack.size)
++    {pid s e : Nat} : InputMatch lm hirs i pid s e ↔ InputMatchH lm hirs i pid s e := by
++  unfold InputMatch InputMatchH; rw [Input.logical_eq i h]; exact Iff.rfl
++
++end End
++
+ end Leangrep.RegexAutomata.Meta
+diff --git a/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Nfa/Thompson/Nfa.lean b/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Nfa/Thompson/Nfa.lean
+index 174176b..c91e94d 100644
+--- a/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Nfa/Thompson/Nfa.lean
++++ b/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Nfa/Thompson/Nfa.lean
+@@ -36,3 +36,118 @@ open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+ -- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/RegexAutomata/Nfa/Thompson/Nfa.lean`)
+ 
+ end Leangrep.RegexAutomata.Nfa.Thompson
++
++/-! ### The haystack's end (PLAN.md P21.19, A-80)
++
++The definitions of `SPEC/LeangrepSpec/Defs/` read `input.logical`, the haystack up to `input.haystackEnd`. The
++engines' own proofs are about the haystack itself: they use the definitions below, each the specification's
++definition as it read before P21.19 (`input.haystack` for `input.logical`), and on `i.cut` each is the
++specification's on `i` by definition (`NFA.inputMatch_cut`, ...). A search entry runs on `input.toEnd`, which is
++`input.cut` for a valid input (`Input.toEnd_eq_cut`); so a specification follows from the engine's theorem on the
++cut. -/
++
++namespace Leangrep.RegexAutomata.Input
++
++theorem logical_eq (i : Input) (h : i.haystackEnd = i.haystack.size) : i.logical = i.haystack := by
++  unfold logical; rw [h]; exact ByteArray.extract_zero_size
++
++theorem logical_size (i : Input) (h : i.haystackEnd ≤ i.haystack.size) : i.logical.size = i.haystackEnd := by
++  unfold logical; rw [ByteArray.size_extract]; omega
++
++theorem cut_eq (i : Input) (h : i.haystackEnd = i.haystack.size) : i.cut = i := by
++  unfold cut; rw [logical_eq i h]; cases i; simp_all
++
++/-- For an end at or before the haystack's size, a search entry runs on the cut. -/
++theorem toEnd_eq_cut (i : Input) (h : i.haystackEnd ≤ i.haystack.size) : i.toEnd = i.cut := by
++  unfold toEnd; split
++  · rfl
++  · rw [cut_eq i (by omega)]
++
++/-- With no end below the size, a search entry runs on the input itself. -/
++theorem toEnd_self (i : Input) (h : i.haystack.size ≤ i.haystackEnd) : i.toEnd = i := by
++  unfold toEnd; split
++  · omega
++  · rfl
++
++/-- The cut has its end at its size. -/
++theorem cut_haystackEnd (i : Input) : i.cut.haystack.size ≤ i.cut.haystackEnd := Nat.le_refl _
++
++theorem toEnd_cut (i : Input) : i.cut.toEnd = i.cut := toEnd_self _ (cut_haystackEnd i)
++
++/-- What a search needs of its input, on the haystack itself: `Input.Valid` as it read before P21.19, and no
++end but the haystack's size (so a search entry runs on the input itself, `toEnd_self`, and `logical` is the
++haystack, `logical_eq`). -/
++structure ValidH (input : Input) : Prop where
++  end_le : input.end ≤ input.haystack.size
++  hs_le : input.haystackStart ≤ input.start
++  size_lt : input.haystack.size < USize.size
++  noEnd : input.haystackEnd = input.haystack.size
++
++theorem Valid.cut {i : Input} (h : i.Valid) : i.cut.ValidH where
++  end_le := by show i.end ≤ i.logical.size; rw [logical_size i h.hend_le]; exact h.end_le
++  hs_le := h.hs_le
++  size_lt := by
++    show i.logical.size < USize.size; rw [logical_size i h.hend_le]; exact Nat.lt_of_le_of_lt h.hend_le h.size_lt
++  noEnd := rfl
++
++theorem ValidH.toEnd {i : Input} (h : i.ValidH) : i.toEnd = i := toEnd_self i (Nat.le_of_eq h.noEnd.symm)
++
++theorem ValidH.valid {i : Input} (h : i.ValidH) : i.Valid :=
++  ⟨h.noEnd ▸ h.end_le, Nat.le_of_eq h.noEnd, h.hs_le, h.size_lt⟩
++
++theorem toEnd_anchored (i : Input) : i.toEnd.anchored = i.anchored := by unfold toEnd; split <;> rfl
++theorem toEnd_span (i : Input) : i.toEnd.span = i.span := by unfold toEnd; split <;> rfl
++theorem toEnd_earliest (i : Input) : i.toEnd.earliest = i.earliest := by unfold toEnd; split <;> rfl
++theorem toEnd_haystackStart (i : Input) : i.toEnd.haystackStart = i.haystackStart := by unfold toEnd; split <;> rfl
++
++theorem Valid.toEnd {i : Input} (h : i.Valid) : i.toEnd.ValidH := by
++  rw [toEnd_eq_cut i h.hend_le]; exact h.cut
++
++theorem toEnd_size_le (i : Input) : i.toEnd.haystack.size ≤ i.haystack.size := by
++  unfold toEnd; split
++  · show i.logical.size ≤ i.haystack.size; unfold logical; rw [ByteArray.size_extract]; omega
++  · exact Nat.le_refl _
++
++end Leangrep.RegexAutomata.Input
++
++namespace Leangrep.RegexAutomata.Nfa.Thompson
++open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
++
++/-- `NFA.InputMatch` on the haystack itself. -/
++def NFA.InputMatchH (nfa : NFA) (input : Input) (pid : PatternID) (s e : Nat) : Prop :=
++  input.start ≤ s ∧ e ≤ input.end ∧
++    match input.anchored with
++    | .no => NFA.AcceptsFrom nfa input.haystack input.haystackStart nfa.startAnchored pid s e
++    | .yes => s = input.start ∧ NFA.AcceptsFrom nfa input.haystack input.haystackStart nfa.startAnchored pid s e
++    | .pattern p => s = input.start ∧ pid = p ∧
++        ∃ sid, nfa.startPattern p = some sid ∧ NFA.AcceptsFrom nfa input.haystack input.haystackStart sid pid s e
++
++/-- `NFA.Starts` on the haystack itself. -/
++def NFA.StartsH (nfa : NFA) (input : Input) (p : Nat) : Prop := ∃ pid e, nfa.InputMatchH input pid p e
++
++/-- `NFA.HalfSpec` on the haystack itself. -/
++def NFA.HalfSpecH (nfa : NFA) (input : Input) : Option HalfMatch → Prop
++  | none => ∀ pid s e, ¬ nfa.InputMatchH input pid s e
++  | some hm => ∃ s, nfa.InputMatchH input hm.pattern s hm.offset ∧
++      ∀ pid s' e', nfa.InputMatchH input pid s' e' → s ≤ s'
++
++/-- `PrefilterSkips` on the haystack itself. -/
++def PrefilterSkipsH (pre : Util.Prefilter) (input : Input) (Starts : Nat → Prop) : Prop :=
++  ∀ pos, input.start ≤ pos → pos ≤ input.end →
++    match pre.find input.haystack ⟨pos, input.end⟩ with
++    | none => ∀ p, pos ≤ p → ¬ Starts p
++    | some sp => pos ≤ sp.start ∧ ∀ p, pos ≤ p → p < sp.start → ¬ Starts p
++
++theorem NFA.inputMatch_cut {nfa : NFA} {i : Input} {pid : PatternID} {s e : Nat} :
++    nfa.InputMatch i pid s e ↔ nfa.InputMatchH i.cut pid s e := Iff.rfl
++
++theorem NFA.starts_cut {nfa : NFA} {i : Input} : nfa.Starts i = nfa.StartsH i.cut := rfl
++
++theorem NFA.halfSpec_cut {nfa : NFA} {i : Input} {r : Option HalfMatch} :
++    nfa.HalfSpec i r ↔ nfa.HalfSpecH i.cut r := by
++  cases r <;> exact Iff.rfl
++
++theorem prefilterSkips_cut {pre : Util.Prefilter} {i : Input} {S : Nat → Prop} :
++    PrefilterSkips pre i S ↔ PrefilterSkipsH pre i.cut S := Iff.rfl
++
++end Leangrep.RegexAutomata.Nfa.Thompson
+diff --git a/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean b/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean
+index 954a4a2..973d28c 100644
+--- a/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean
++++ b/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean
+@@ -801,7 +801,7 @@ def NFA.Covers (nfa : NFA) (input : Input) (anch : Bool) (pos bound : Nat) (th :
+ 
+ /-- Every match that ends before `pos` starts at or after the recorded match's start. -/
+ def NFA.Accounted (nfa : NFA) (input : Input) (pos : Nat) (rs : Option Nat) : Prop :=
+-  ∀ pid s e, nfa.InputMatch input pid s e → e < pos → ∃ r, rs = some r ∧ r ≤ s
++  ∀ pid s e, nfa.InputMatchH input pid s e → e < pos → ∃ r, rs = some r ∧ r ≤ s
+ 
+ /-- Whether `q` is a match state. -/
+ def NFA.isMatchState (nfa : NFA) (q : StateID) : Bool :=
+@@ -825,7 +825,7 @@ structure PikeVM.LoopInv (self : PikeVM) (input : Input) (anch : Bool) (pos boun
+   threads : self.nfa.Threads input pos th
+   closed : self.nfa.EpsClosed input.haystack input.haystackStart pos (members st.currSet)
+   record : (hmPid = 0 ∧ rs = none) ∨
+-    ∃ r, hmPid ≠ 0 ∧ rs = some r ∧ self.nfa.InputMatch input (PatternID.newUnchecked (hmPid - 1)) r hmAt ∧
++    ∃ r, hmPid ≠ 0 ∧ rs = some r ∧ self.nfa.InputMatchH input (PatternID.newUnchecked (hmPid - 1)) r hmAt ∧
+       hmAt < pos ∧ ∀ t ∈ th, t.2 ≤ r
+   covers : self.nfa.Covers input anch pos bound th rs
+   accounted : self.nfa.Accounted input pos rs
+@@ -1545,8 +1545,8 @@ theorem PikeVM.nexts_spec (self : PikeVM) (input : Input) (pos n sps : Nat) (st
+ #print axioms PikeVM.nexts_spec
+ 
+ /-- A match starts no later than it ends. -/
+-theorem NFA.InputMatch.start_le {nfa : NFA} {input : Input} {pid : PatternID} {s e : Nat}
+-    (h : nfa.InputMatch input pid s e) : s ≤ e := by
++theorem NFA.InputMatchH.start_le {nfa : NFA} {input : Input} {pid : PatternID} {s e : Nat}
++    (h : nfa.InputMatchH input pid s e) : s ≤ e := by
+   obtain ⟨_, _, h⟩ := h
+   revert h
+   cases input.anchored with
+@@ -1772,12 +1772,12 @@ theorem NFA.round_covers (nfa : NFA) (input : Input) (anch : Bool) (pos : Nat)
+ 
+ /-- A match that ends at `pos` starts no earlier than the new record. -/
+ theorem NFA.round_end (nfa : NFA) (input : Input) (anch : Bool) (pos : Nat)
+-    (th : List (StateID × Nat)) (rs rs' : Option Nat) (hv : input.Valid)
++    (th : List (StateID × Nat)) (rs rs' : Option Nat) (hv : input.ValidH)
+     (hno : input.anchored = .no) (hsa : nfa.StartsAnchored) (hanch : anch = nfa.isAlwaysStartAnchored)
+     (hcov : nfa.Covers input anch pos (pos + 1) th rs)
+     (hR1 : ∀ r, rs = some r → ∃ r', rs' = some r' ∧ r' ≤ r)
+     (hR3 : ∀ t ∈ th, t ∉ th.takeWhile (fun t => !nfa.isMatchState t.1) → ∃ r', rs' = some r' ∧ r' ≤ t.2)
+-    {pid : PatternID} {s : Nat} (hm : nfa.InputMatch input pid s pos) :
++    {pid : PatternID} {s : Nat} (hm : nfa.InputMatchH input pid s pos) :
+     ∃ r', rs' = some r' ∧ r' ≤ s := by
+   have hsle : s ≤ pos := hm.start_le
+   obtain ⟨hs1, hend, hacc⟩ := hm
+@@ -1817,7 +1817,7 @@ After lean-regex's VM/Search/Lemmas.lean (`correctness/RegexCorrectness/VM/Searc
+ the recorded start `rs` is new here. -/
+ theorem PikeVM.round_spec (self : PikeVM) (input : Input) (anch : Bool) (pos n sps hmPid hmAt : Nat)
+     (st : PikeVM.SearchState) (th : List (StateID × Nat)) (rs : Option Nat)
+-    (hwf : self.nfa.WF) (hsz : self.nfa.states.size ≤ StateID.LIMIT) (hv : input.Valid)
++    (hwf : self.nfa.WF) (hsz : self.nfa.states.size ≤ StateID.LIMIT) (hv : input.ValidH)
+     (hno : input.anchored = .no) (hsa : self.nfa.StartsAnchored) (hanch : anch = self.nfa.isAlwaysStartAnchored)
+     (hkind : self.config.getMatchKind = .leftmostFirst) (hpos : pos ≤ input.end)
+     (hinv : self.LoopInv input anch pos (pos + 1) st hmPid hmAt th rs) :
+@@ -1845,7 +1845,7 @@ theorem PikeVM.round_spec (self : PikeVM) (input : Input) (anch : Bool) (pos n s
+       (∀ r, rs = some r → ∃ r', rs' = some r' ∧ r' ≤ r) →
+       (∀ t ∈ th, t ∉ th.takeWhile (fun t => !self.nfa.isMatchState t.1) → ∃ r', rs' = some r' ∧ r' ≤ t.2) →
+       ((hmPid' = 0 ∧ rs' = none) ∨ ∃ r, hmPid' ≠ 0 ∧ rs' = some r ∧
+-        self.nfa.InputMatch input (PatternID.newUnchecked (hmPid' - 1)) r hmAt' ∧ hmAt' < pos + 1 ∧
++        self.nfa.InputMatchH input (PatternID.newUnchecked (hmPid' - 1)) r hmAt' ∧ hmAt' < pos + 1 ∧
+           ∀ t ∈ th', t.2 ≤ r) →
+       self.LoopInv input anch (pos + 1) (pos + 1)
+         { N.swap with nextSet := N.swap.nextSet.clear } hmPid' hmAt' th' rs' := by
+@@ -1926,29 +1926,29 @@ theorem PikeVM.round_spec (self : PikeVM) (input : Input) (anch : Bool) (pos n s
+ #guard_msgs in
+ #print axioms PikeVM.round_spec
+ 
+-/-- What `searchLoop_spec` says of a result: `HalfSpec` without `earliest`, and with it, that there is a
++/-- What `searchLoop_spec` says of a result: `HalfSpecH` without `earliest`, and with it, that there is a
+ result exactly when a match exists. -/
+ def NFA.SearchRes (nfa : NFA) (input : Input) (r : Option HalfMatch) : Prop :=
+-  (input.earliest = false → nfa.HalfSpec input r) ∧
+-    (input.earliest = true → (r.isSome = true ↔ ∃ pid s e, nfa.InputMatch input pid s e))
++  (input.earliest = false → nfa.HalfSpecH input r) ∧
++    (input.earliest = true → (r.isSome = true ↔ ∃ pid s e, nfa.InputMatchH input pid s e))
+ 
+ /-- The exits of `searchLoop` that return the record: if every match starts at or after the recorded
+ match's start, the record is the answer. -/
+ theorem NFA.searchRes_done (nfa : NFA) (input : Input) (hmPid hmAt : Nat) (rs : Option Nat)
+     (hrec : (hmPid = 0 ∧ rs = none) ∨ ∃ r, hmPid ≠ 0 ∧ rs = some r ∧
+-      nfa.InputMatch input (PatternID.newUnchecked (hmPid - 1)) r hmAt)
+-    (hacc : ∀ pid s e, nfa.InputMatch input pid s e → ∃ r, rs = some r ∧ r ≤ s) :
++      nfa.InputMatchH input (PatternID.newUnchecked (hmPid - 1)) r hmAt)
++    (hacc : ∀ pid s e, nfa.InputMatchH input pid s e → ∃ r, rs = some r ∧ r ≤ s) :
+     nfa.SearchRes input
+       (if (hmPid == 0) = true then none
+         else some (HalfMatch.new (PatternID.newUnchecked (hmPid - 1)) hmAt)) := by
+   rcases hrec with ⟨h0, hr⟩ | ⟨r, hne, hr, hm⟩
+   · subst h0; subst hr
+-    have hno : ∀ pid s e, ¬ nfa.InputMatch input pid s e := by
++    have hno : ∀ pid s e, ¬ nfa.InputMatchH input pid s e := by
+       intro pid s e h
+       obtain ⟨r, hr, _⟩ := hacc pid s e h
+       cases hr
+     refine ⟨fun _ => ?_, fun _ => ?_⟩
+-    · simpa [NFA.HalfSpec] using hno
++    · simpa [NFA.HalfSpecH] using hno
+     · simp only [beq_self_eq_true, ite_true, Option.isSome_none, Bool.false_eq_true, false_iff]
+       rintro ⟨pid, s, e, h⟩
+       exact hno pid s e h
+@@ -1963,9 +1963,9 @@ theorem NFA.searchRes_done (nfa : NFA) (input : Input) (hmPid hmAt : Nat) (rs :
+       exact ⟨_, r, hmAt, hm⟩
+ 
+ /-- A match of an always-anchored search starts at `input.start`. -/
+-theorem NFA.anch_start {nfa : NFA} {input : Input} (hv : input.Valid) (hno : input.anchored = .no)
++theorem NFA.anch_start {nfa : NFA} {input : Input} (hv : input.ValidH) (hno : input.anchored = .no)
+     (hsa : nfa.StartsAnchored) {anch : Bool} (hanch : anch = nfa.isAlwaysStartAnchored)
+-    {pid : PatternID} {s e : Nat} (hm : nfa.InputMatch input pid s e) : anch = true → s = input.start := by
++    {pid : PatternID} {s e : Nat} (hm : nfa.InputMatchH input pid s e) : anch = true → s = input.start := by
+   intro ha
+   obtain ⟨_, _, hacc⟩ := hm
+   rw [hno] at hacc
+@@ -1978,10 +1978,10 @@ theorem NFA.anch_start {nfa : NFA} {input : Input} (hv : input.Valid) (hno : inp
+ /-- With no thread alive, a match that starts before `pos` and ends at or after it was recorded. -/
+ theorem PikeVM.LoopInv.straddle {self : PikeVM} {input : Input} {anch : Bool} {pos : Nat}
+     {st : PikeVM.SearchState} {hmPid hmAt : Nat} {rs : Option Nat}
+-    (hinv : self.LoopInv input anch pos pos st hmPid hmAt [] rs) (hv : input.Valid)
++    (hinv : self.LoopInv input anch pos pos st hmPid hmAt [] rs) (hv : input.ValidH)
+     (hno : input.anchored = .no) (hsa : self.nfa.StartsAnchored)
+     (hanch : anch = self.nfa.isAlwaysStartAnchored)
+-    {pid : PatternID} {s e : Nat} (hm : self.nfa.InputMatch input pid s e) (hs : s < pos) (he : pos ≤ e) :
++    {pid : PatternID} {s e : Nat} (hm : self.nfa.InputMatchH input pid s e) (hs : s < pos) (he : pos ≤ e) :
+     ∃ r, rs = some r ∧ r ≤ s := by
+   have hanch' := NFA.anch_start hv hno hsa hanch hm
+   obtain ⟨hs1, hend, hacc⟩ := hm
+@@ -1996,11 +1996,11 @@ theorem PikeVM.LoopInv.straddle {self : PikeVM} {input : Input} {anch : Bool} {p
+ /-- With no thread alive, if every match that starts at or after `pos` is accounted for, all are. -/
+ theorem PikeVM.LoopInv.acc_of_empty {self : PikeVM} {input : Input} {anch : Bool} {pos : Nat}
+     {st : PikeVM.SearchState} {hmPid hmAt : Nat} {rs : Option Nat}
+-    (hinv : self.LoopInv input anch pos pos st hmPid hmAt [] rs) (hv : input.Valid)
++    (hinv : self.LoopInv input anch pos pos st hmPid hmAt [] rs) (hv : input.ValidH)
+     (hno : input.anchored = .no) (hsa : self.nfa.StartsAnchored)
+     (hanch : anch = self.nfa.isAlwaysStartAnchored)
+-    (hs : ∀ pid s e, self.nfa.InputMatch input pid s e → pos ≤ s → ∃ r, rs = some r ∧ r ≤ s) :
+-    ∀ pid s e, self.nfa.InputMatch input pid s e → ∃ r, rs = some r ∧ r ≤ s := by
++    (hs : ∀ pid s e, self.nfa.InputMatchH input pid s e → pos ≤ s → ∃ r, rs = some r ∧ r ≤ s) :
++    ∀ pid s e, self.nfa.InputMatchH input pid s e → ∃ r, rs = some r ∧ r ≤ s := by
+   intro pid s e hm
+   by_cases h1 : pos ≤ s
+   · exact hs pid s e hm h1
+@@ -2024,11 +2024,11 @@ theorem PikeVM.LoopInv.th_nil {self : PikeVM} {input : Input} {anch : Bool} {pos
+ /-- A prefilter jump over a position range that holds no start, with no thread alive, keeps `LoopInv`. -/
+ theorem PikeVM.LoopInv.jump {self : PikeVM} {input : Input} {anch : Bool} {pos pos' : Nat}
+     {st : PikeVM.SearchState} {hmPid hmAt : Nat} {th : List (StateID × Nat)} {rs : Option Nat}
+-    (hinv : self.LoopInv input anch pos pos st hmPid hmAt th rs) (hv : input.Valid)
++    (hinv : self.LoopInv input anch pos pos st hmPid hmAt th rs) (hv : input.ValidH)
+     (hno : input.anchored = .no) (hsa : self.nfa.StartsAnchored)
+     (hanch : anch = self.nfa.isAlwaysStartAnchored)
+     (h1 : pos ≤ pos') (h2 : pos' ≤ input.end + 1) (hmt : pos < pos' → st.currIsEmpty = true)
+-    (hns : ∀ p, pos ≤ p → p < pos' → ¬ self.nfa.Starts input p) :
++    (hns : ∀ p, pos ≤ p → p < pos' → ¬ self.nfa.StartsH input p) :
+     ∃ th', self.LoopInv input anch pos' pos' st hmPid hmAt th' rs := by
+   by_cases hp : pos' = pos
+   · subst hp; exact ⟨th, hinv⟩
+@@ -2081,14 +2081,14 @@ theorem PikeVM.LoopInv.jump {self : PikeVM} {input : Input} {anch : Bool} {pos p
+ candidate when no thread is alive. -/
+ theorem PikeVM.searchLoop.jump_facts (self : PikeVM) (input : Input) (pre : Option Util.Prefilter)
+     (st : PikeVM.SearchState) (pos : Nat) (hpos : input.start ≤ pos) (hle : pos ≤ input.end)
+-    (hpre : ∀ p, pre = some p → PrefilterSkips p input (self.nfa.Starts input)) (pos' : Nat)
++    (hpre : ∀ p, pre = some p → PrefilterSkipsH p input (self.nfa.StartsH input)) (pos' : Nat)
+     (h : PikeVM.searchLoop.match_3 (fun _ => Nat) pre
+       (fun pre => if st.currIsEmpty = true then
+         PikeVM.searchLoop.match_1 (fun _ => Nat) (pre.find input.haystack { start := pos, «end» := input.end })
+           (fun sp => sp.start) (fun _ => input.end + 1)
+         else pos) (fun _ => pos) = pos') :
+     pos ≤ pos' ∧ (pos < pos' → st.currIsEmpty = true) ∧
+-      ∀ p, pos ≤ p → p < pos' → ¬ self.nfa.Starts input p := by
++      ∀ p, pos ≤ p → p < pos' → ¬ self.nfa.StartsH input p := by
+   rcases pre with _ | p
+   · have h' : pos = pos' := h
+     subst h'
+@@ -2161,25 +2161,25 @@ theorem PikeVM.searchLoop.start_wf (self : PikeVM) (input : Input) (pos n sps ab
+     exact ⟨hc, hn, hn0, hstk⟩
+ 
+ 
+-/-- `searchLoop` meets `HalfSpec`: induction on `input.end + 1 - pos` from `LoopInv`, a round at a time
++/-- `searchLoop` meets `HalfSpecH`: induction on `input.end + 1 - pos` from `LoopInv`, a round at a time
+ (`PikeVM.LoopInv.jump` for the prefilter's skip, `startClosure_spec`, `round_spec`); the exits are accounted by
+ `NFA.searchRes_done`. With `earliest`, the result is a match exactly when one exists; the leftmost start is
+ new here.
+ After lean-regex's VM/Search/Lemmas.lean (correctness/RegexCorrectness/VM/Search/Lemmas.lean: the loop's invariant).
+ After lean-regex's VM/Search/Basic.lean (correctness/RegexCorrectness/VM/Search/Basic.lean: the search's statement). -/
+ theorem PikeVM.searchLoop_spec (self : PikeVM) (input : Input) (anch : Bool) (pre : Option Util.Prefilter)
+-    (n sps absent : Nat) (hwf : self.nfa.WF) (hsz : self.nfa.states.size ≤ StateID.LIMIT) (hv : input.Valid)
++    (n sps absent : Nat) (hwf : self.nfa.WF) (hsz : self.nfa.states.size ≤ StateID.LIMIT) (hv : input.ValidH)
+     (hno : input.anchored = .no) (hsa : self.nfa.StartsAnchored) (hanch : anch = self.nfa.isAlwaysStartAnchored)
+     (hkind : self.config.getMatchKind = .leftmostFirst)
+-    (hpre : ∀ p, pre = some p → anch = false ∧ PrefilterSkips p input (self.nfa.Starts input)) :
++    (hpre : ∀ p, pre = some p → anch = false ∧ PrefilterSkipsH p input (self.nfa.StartsH input)) :
+     ∀ (m pos hmPid hmAt : Nat) (st : PikeVM.SearchState) (th : List (StateID × Nat)) (rs : Option Nat),
+       input.end + 1 - pos = m → self.LoopInv input anch pos pos st hmPid hmAt th rs →
+       (input.earliest = false →
+-        self.nfa.HalfSpec input
++        self.nfa.HalfSpecH input
+           (self.searchLoop input anch false pre self.nfa.startAnchored n sps absent pos hmPid hmAt st).1) ∧
+       (input.earliest = true →
+         ((self.searchLoop input anch false pre self.nfa.startAnchored n sps absent pos hmPid hmAt st).1.isSome = true ↔
+-          ∃ pid s e, self.nfa.InputMatch input pid s e)) := by
++          ∃ pid s e, self.nfa.InputMatchH input pid s e)) := by
+   intro m
+   induction m using Nat.strongRecOn with
+   | _ m ih =>
+@@ -2190,7 +2190,7 @@ theorem PikeVM.searchLoop_spec (self : PikeVM) (input : Input) (anch : Bool) (pr
+   have hrange := PikeVM.LoopInv.pos_range hinv
+   have hrec0 := PikeVM.LoopInv.record hinv
+   have hrec : (hmPid = 0 ∧ rs = none) ∨ ∃ r, hmPid ≠ 0 ∧ rs = some r ∧
+-      self.nfa.InputMatch input (PatternID.newUnchecked (hmPid - 1)) r hmAt := by
++      self.nfa.InputMatchH input (PatternID.newUnchecked (hmPid - 1)) r hmAt := by
+     rcases hrec0 with h | ⟨r, h1, h2, h3, _⟩
+     · exact Or.inl h
+     · exact Or.inr ⟨r, h1, h2, h3⟩
+@@ -2419,8 +2419,8 @@ theorem PikeVM.searchImpLoop_eq (self : PikeVM) (input : Input) (slots : Array (
+   rfl
+ 
+ /-- A finished search (`input.isDone`) has no match. -/
+-theorem NFA.InputMatch.not_done {nfa : NFA} {input : Input} {pid : PatternID} {s e : Nat}
+-    (h : nfa.InputMatch input pid s e) : input.isDone = false := by
++theorem NFA.InputMatchH.not_done {nfa : NFA} {input : Input} {pid : PatternID} {s e : Nat}
++    (h : nfa.InputMatchH input pid s e) : input.isDone = false := by
+   have h1 := h.start_le
+   obtain ⟨h2, h3, _⟩ := h
+   simp only [Input.isDone, decide_eq_false_iff_not, Nat.not_lt]
+@@ -2464,22 +2464,22 @@ theorem PikeVM.searchImp_inv (self : PikeVM) (input : Input) (slots : Array (Opt
+ #guard_msgs in
+ #print axioms PikeVM.searchImp_inv
+ 
+-/-- `searchImp` meets `HalfSpec`: its initial loop state meets `LoopInv` at `input.start` (empty sets,
++/-- `searchImp` meets `HalfSpecH`: its initial loop state meets `LoopInv` at `input.start` (empty sets,
+ no thread, no match, nothing before `input.start`), and `searchLoop_spec` finishes it; the exits that give the
+ cache back as it is have no match to find.
+ After lean-regex's VM/Search/Basic.lean (correctness/RegexCorrectness/VM/Search/Basic.lean: the search's statement). -/
+ theorem PikeVM.searchImp_half (self : PikeVM) (input : Input) (c : PikeVM.Cache)
+     (hwf : self.nfa.WF) (hsz : self.nfa.states.size ≤ StateID.LIMIT) (hsa : self.nfa.StartsAnchored)
+-    (hkind : self.config.getMatchKind = .leftmostFirst) (hv : input.Valid) (hno : input.anchored = .no)
++    (hkind : self.config.getMatchKind = .leftmostFirst) (hv : input.ValidH) (hno : input.anchored = .no)
+     (hc : PikeVM.Cache.Wf self.nfa c)
+-    (hpre : ∀ p, self.config.getPrefilter = some p → PrefilterSkips p input (self.nfa.Starts input)) :
+-    (input.earliest = false → self.nfa.HalfSpec input ((self.searchImp input #[]).run c).1.1) ∧
++    (hpre : ∀ p, self.config.getPrefilter = some p → PrefilterSkipsH p input (self.nfa.StartsH input)) :
++    (input.earliest = false → self.nfa.HalfSpecH input ((self.searchImp input #[]).run c).1.1) ∧
+       (input.earliest = true →
+-        (((self.searchImp input #[]).run c).1.1.isSome = true ↔ ∃ pid s e, self.nfa.InputMatch input pid s e)) := by
++        (((self.searchImp input #[]).run c).1.1.isSome = true ↔ ∃ pid s e, self.nfa.InputMatchH input pid s e)) := by
+   obtain ⟨hw, hs1, hs2, hs3⟩ := PikeVM.Cache.setupSearch_wf self.nfa c (#[] : Array (Option Nat)).size hc
+   by_cases hd : input.isDone = true
+   · rw [PikeVM.searchImp_run_done self input _ c hd]
+-    have hn : ∀ pid s e, ¬ self.nfa.InputMatch input pid s e := fun pid s e h => by
++    have hn : ∀ pid s e, ¬ self.nfa.InputMatchH input pid s e := fun pid s e h => by
+       have := h.not_done; rw [hd] at this; cases this
+     refine ⟨fun _ => ?_, fun _ => ?_⟩
+     · exact hn
+@@ -2534,11 +2534,11 @@ theorem PikeVM.searchImp_half (self : PikeVM) (input : Input) (c : PikeVM.Cache)
+ theorem PikeVM.searchSlots_eq (self : PikeVM) (input : Input) (slots : Array (Option Nat)) (c : PikeVM.Cache)
+     (hutf8 : self.nfa.utf8 = false) :
+     (self.searchSlots input slots).run c =
+-      (let r := (self.searchImp input slots).run c; ((r.1.1.map (·.pattern), r.1.2), r.2)) := by
++      (let r := (self.searchImp input.toEnd slots).run c; ((r.1.1.map (·.pattern), r.1.2), r.2)) := by
+   have hu : (self.nfa.hasEmpty && self.nfa.isUtf8) = false := by simp [NFA.isUtf8, hutf8]
+   unfold PikeVM.searchSlots PikeVM.searchSlotsImp
+   simp only [hu, StateT.run, bind, StateT.bind, pure, StateT.pure, Bool.not_false, ite_true]
+-  generalize self.searchImp input slots c = r
++  generalize self.searchImp input.toEnd slots c = r
+   obtain ⟨⟨hm, sl⟩, c'⟩ := r
+   cases hm <;> rfl
+ 
+@@ -2548,11 +2548,12 @@ theorem PikeVM.searchSlots_eq (self : PikeVM) (input : Input) (slots : Array (Op
+ 
+ theorem PikeVM.searchHalf_eq (self : PikeVM) (input : Input) (c : PikeVM.Cache)
+     (hutf8 : self.nfa.utf8 = false) :
+-    (self.searchHalf input).run c = (((self.searchImp input #[]).run c).1.1, ((self.searchImp input #[]).run c).2) := by
++    (self.searchHalf input).run c =
++      (((self.searchImp input.toEnd #[]).run c).1.1, ((self.searchImp input.toEnd #[]).run c).2) := by
+   have hu : (self.nfa.hasEmpty && self.nfa.isUtf8) = false := by simp [NFA.isUtf8, hutf8]
+   unfold PikeVM.searchHalf PikeVM.searchSlotsImp
+   simp only [hu, StateT.run, bind, StateT.bind, pure, StateT.pure, Bool.not_false, ite_true]
+-  generalize self.searchImp input #[] c = r
++  generalize self.searchImp input.toEnd #[] c = r
+   obtain ⟨⟨hm, sl⟩, c'⟩ := r
+   cases hm <;> rfl
+ 
+@@ -2563,14 +2564,14 @@ theorem PikeVM.searchHalf_eq (self : PikeVM) (input : Input) (c : PikeVM.Cache)
+ theorem PikeVM.isMatch_eq (self : PikeVM) (input : Input) (c : PikeVM.Cache)
+     (hutf8 : self.nfa.utf8 = false) :
+     (self.isMatch input).run c =
+-      (((self.searchImp (input.setEarliest true) #[]).run c).1.1.isSome,
+-        ((self.searchImp (input.setEarliest true) #[]).run c).2) := by
++      (((self.searchImp (input.setEarliest true).toEnd #[]).run c).1.1.isSome,
++        ((self.searchImp (input.setEarliest true).toEnd #[]).run c).2) := by
+   unfold PikeVM.isMatch
+   simp only [StateT.run, bind, StateT.bind, pure, StateT.pure]
+   have h := PikeVM.searchSlots_eq self (input.setEarliest true) #[] c hutf8
+   simp only [StateT.run] at h
+   rw [h]
+-  generalize self.searchImp (input.setEarliest true) #[] c = r
++  generalize self.searchImp (input.setEarliest true).toEnd #[] c = r
+   obtain ⟨⟨hm, sl⟩, c'⟩ := r
+   cases hm <;> rfl
+ 
+@@ -2731,22 +2732,25 @@ theorem PikeVM.search_spec (cfg : PikeVM.Config) (nfa : NFA) (vm : PikeVM)
+   rw [← hk] at hkind
+   refine ⟨PikeVM.Cache.Wf vm.nfa, PikeVM.createCache_wf vm hsz, ?_, ?_, ?_, ?_⟩
+   · intro input slots c hc hsize
++    have hsize' := Nat.lt_of_le_of_lt (Input.toEnd_size_le input) hsize
+     rw [PikeVM.searchSlots_eq vm input slots c hutf8]
+-    exact PikeVM.searchImp_inv_inp vm input slots c hwf hsz hkind
+-      (fun p hpf span sp hf => hmono p (by rw [← hp]; exact hpf) _ _ _ hsize hf) hc
++    exact PikeVM.searchImp_inv_inp vm input.toEnd slots c hwf hsz hkind
++      (fun p hpf span sp hf => hmono p (by rw [← hp]; exact hpf) _ _ _ hsize' hf) hc
+   · intro input c hc hsize
++    have hsize' := Nat.lt_of_le_of_lt (Input.toEnd_size_le input) hsize
+     rw [PikeVM.searchHalf_eq vm input c hutf8]
+-    exact PikeVM.searchImp_inv_inp vm input #[] c hwf hsz hkind
+-      (fun p hpf span sp hf => hmono p (by rw [← hp]; exact hpf) _ _ _ hsize hf) hc
+-  · intro input c hc hv hno hearl hpre
+-    rw [PikeVM.searchHalf_eq vm input c hutf8]
+-    exact (PikeVM.searchImp_half vm input c hwf hsz hsa hkind hv hno hc
+-      (fun p hpf => hpre p (by rw [← hp]; exact hpf))).1 hearl
++    exact PikeVM.searchImp_inv_inp vm input.toEnd #[] c hwf hsz hkind
++      (fun p hpf span sp hf => hmono p (by rw [← hp]; exact hpf) _ _ _ hsize' hf) hc
++  · -- the half search runs on the cut (`Input.toEnd_eq_cut`), where the specification is the engine's
++    intro input c hc hv hno hearl hpre
++    rw [PikeVM.searchHalf_eq vm input c hutf8, Input.toEnd_eq_cut input hv.hend_le]
++    exact NFA.halfSpec_cut.mpr ((PikeVM.searchImp_half vm input.cut c hwf hsz hsa hkind hv.cut hno hc
++      (fun p hpf => prefilterSkips_cut.mp (hpre p (by rw [← hp]; exact hpf)))).1 hearl)
+   · intro input c hc hv hno hpre
+-    rw [PikeVM.isMatch_eq vm input c hutf8]
+-    exact (PikeVM.searchImp_half vm (input.setEarliest true) c hwf hsz hsa hkind
+-      ⟨hv.end_le, hv.hs_le, hv.size_lt⟩ hno hc
+-      (fun p hpf => hpre p (by rw [← hp]; exact hpf))).2 rfl
++    have hv' : (input.setEarliest true).Valid := ⟨hv.end_le, hv.hend_le, hv.hs_le, hv.size_lt⟩
++    rw [PikeVM.isMatch_eq vm input c hutf8, Input.toEnd_eq_cut _ hv'.hend_le]
++    exact (PikeVM.searchImp_half vm (input.setEarliest true).cut c hwf hsz hsa hkind hv'.cut hno hc
++      (fun p hpf => prefilterSkips_cut.mp (hpre p (by rw [← hp]; exact hpf)))).2 rfl
+ 
+ /-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.PikeVM.search_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+ #guard_msgs in
+diff --git a/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Util/Determinize.lean b/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Util/Determinize.lean
+index 66c6fe4..f62ca06 100644
+--- a/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Util/Determinize.lean
++++ b/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Util/Determinize.lean
+@@ -701,7 +701,7 @@ structure Rep (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S : State) (m
+   threads : nfa.Threads input k th
+   closed : nfa.EpsClosedNC input.haystack input.haystackStart k (th.map (·.1))
+   record : (mat = none ∧ rs = none) ∨
+-    ∃ r p e, mat = some (HalfMatch.new p e) ∧ rs = some r ∧ nfa.InputMatch input p r e ∧ e < k ∧ ∀ t ∈ th, t.2 ≤ r
++    ∃ r p e, mat = some (HalfMatch.new p e) ∧ rs = some r ∧ nfa.InputMatchH input p r e ∧ e < k ∧ ∀ t ∈ th, t.2 ≤ r
+   covers : nfa.CoversNC input anch k (k + 1) th rs
+   look : LookOk nfa input k S
+   accounted : nfa.Accounted input k rs
+@@ -7954,7 +7954,7 @@ theorem loop_targets (nfa : NFA) (b : UInt8) (hpre : nfa.PrefixShape) (hne : nfa
+ theorem next_stage1 (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Bool) (k : Nat) (S : State)
+     (mat : Option HalfMatch) (th : List (StateID × Nat)) (rs : Option Nat) (b : UInt8) (s1 s2 : SparseSet)
+     (stack : Stack) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape)
+-    (hkind : kind = .leftmostFirst) (hrev : nfa.reverse = false) (hv : input.Valid) (hk : k < input.end)
++    (hkind : kind = .leftmostFirst) (hrev : nfa.reverse = false) (hv : input.ValidH) (hk : k < input.end)
+     (hb : input.haystack[k]! = b) (hs1 : s1.Wf nfa.states.size) (hs2 : s2.Wf nfa.states.size) (hs2e : s2.len = 0)
+     (hstack : stack.items = #[]) (hmem : SparseSet.members s1 = recomp nfa S (unitAt input.haystack k))
+     (hrep : Rep nfa input anch k S mat th rs) :
+@@ -8129,7 +8129,7 @@ theorem next_th_same (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Bool
+     (mat : Option HalfMatch) (th : List (StateID × Nat)) (rs : Option Nat) (b : UInt8) (s1 s2 : SparseSet)
+     (stack : Stack) (S' : State) (hS' : S' = tailState nfa kind b s1 s2 stack) (hwf : nfa.WF)
+     (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary)
+-    (hkind : kind = .leftmostFirst) (hrev : nfa.reverse = false) (hv : input.Valid) (hk : k < input.end)
++    (hkind : kind = .leftmostFirst) (hrev : nfa.reverse = false) (hv : input.ValidH) (hk : k < input.end)
+     (hb : input.haystack[k]! = b)
+     (hq : nfa.lookSetAny.containsWordUnicode = true →
+       input.haystack[k]! < 0x80 ∧ (k + 1 < input.haystack.size → input.haystack[k + 1]! < 0x80))
+@@ -8364,7 +8364,7 @@ theorem next_th_grow (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Bool
+     (mat : Option HalfMatch) (th : List (StateID × Nat)) (rs : Option Nat) (b : UInt8) (s1 s2 : SparseSet)
+     (stack : Stack) (S' : State) (hS' : S' = tailState nfa kind b s1 s2 stack) (hwf : nfa.WF)
+     (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary)
+-    (hkind : kind = .leftmostFirst) (hrev : nfa.reverse = false) (hv : input.Valid) (hk : k < input.end)
++    (hkind : kind = .leftmostFirst) (hrev : nfa.reverse = false) (hv : input.ValidH) (hk : k < input.end)
+     (hb : input.haystack[k]! = b)
+     (hq : nfa.lookSetAny.containsWordUnicode = true →
+       input.haystack[k]! < 0x80 ∧ (k + 1 < input.haystack.size → input.haystack[k + 1]! < 0x80))
+@@ -8613,7 +8613,7 @@ theorem next_prefix (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Bool)
+     (mat : Option HalfMatch) (th : List (StateID × Nat)) (rs : Option Nat) (b : UInt8) (s1 s2 : SparseSet)
+     (stack : Stack) (S' : State) (hS' : S' = tailState nfa kind b s1 s2 stack) (hwf : nfa.WF)
+     (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary)
+-    (hkind : kind = .leftmostFirst) (hrev : nfa.reverse = false) (hv : input.Valid)
++    (hkind : kind = .leftmostFirst) (hrev : nfa.reverse = false) (hv : input.ValidH)
+     (hanch : anch = nfa.isAlwaysStartAnchored) (hk : k < input.end) (hb : input.haystack[k]! = b)
+     (hs1 : s1.Wf nfa.states.size) (hs2 : s2.Wf nfa.states.size) (hs2e : s2.len = 0) (hstack : stack.items = #[])
+     (hmem : SparseSet.members s1 = recomp nfa S (unitAt input.haystack k))
+@@ -8924,7 +8924,7 @@ theorem loop_not_stepped_of_match (nfa : NFA) (R : List StateID) (hpre : nfa.Pre
+ 
+ theorem next_record (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S : State) (mat : Option HalfMatch)
+     (th th' : List (StateID × Nat)) (rs : Option Nat) (S' : State) (hwf : nfa.WF)
+-    (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hv : input.Valid) (hno : input.anchored = .no)
++    (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hv : input.ValidH) (hno : input.anchored = .no)
+     (hsa : nfa.StartsAnchored) (hanch : anch = nfa.isAlwaysStartAnchored) (hk : k < input.end)
+     (hrep : Rep nfa input anch k S mat th rs)
+     (hstep : StepOf nfa input k (recomp nfa S (unitAt input.haystack k)) th th')
+@@ -8933,7 +8933,7 @@ theorem next_record (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S : Sta
+       nfa.state m = .match pid → S'.matchPattern 0 = pid) :
+     ((matAfter S' k mat = none ∧ rsAfter nfa th rs = none) ∨
+       ∃ r p e, matAfter S' k mat = some (HalfMatch.new p e) ∧ rsAfter nfa th rs = some r ∧
+-        nfa.InputMatch input p r e ∧ e < k + 1 ∧ ∀ t ∈ th', t.2 ≤ r) ∧
++        nfa.InputMatchH input p r e ∧ e < k + 1 ∧ ∀ t ∈ th', t.2 ≤ r) ∧
+       nfa.Accounted input (k + 1) (rsAfter nfa th rs) := by
+   have hsorted := hrep.threads.1
+   have hrec : ∀ r, rs = some r → ∀ t ∈ th, t.2 ≤ r := by
+@@ -9040,7 +9040,7 @@ theorem next_rep (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Bool) (k
+     (mat : Option HalfMatch) (th : List (StateID × Nat)) (rs : Option Nat)
+     (sparses : SparseSets) (stack : Stack)
+     (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary)
+-    (hrev : nfa.reverse = false) (hkind : kind = .leftmostFirst) (hv : input.Valid) (hno : input.anchored = .no)
++    (hrev : nfa.reverse = false) (hkind : kind = .leftmostFirst) (hv : input.ValidH) (hno : input.anchored = .no)
+     (hsa : nfa.StartsAnchored)
+     (hanch : anch = nfa.isAlwaysStartAnchored) (hk : k < input.end)
+     (hq : nfa.lookSetAny.containsWordUnicode = true →
+@@ -9519,7 +9519,7 @@ theorem flags_byte (nfa : NFA) (hrev : nfa.reverse = false) (b : UInt8) :
+ 
+ theorem start_look (nfa : NFA) (input : Input) (nfaStartId : StateID) (stack : Stack) (set : SparseSet)
+     (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hsum : nfa.LookSummary)
+-    (hrev : nfa.reverse = false) (hv : input.Valid) (hse : input.start ≤ input.end) (hid : nfaStartId.asUsize < nfa.states.size)
++    (hrev : nfa.reverse = false) (hv : input.ValidH) (hse : input.start ≤ input.end) (hid : nfaStartId.asUsize < nfa.states.size)
+     (hset : set.Wf nfa.states.size) (hstack : stack.items = #[])
+     (hq : nfa.lookSetAny.containsWordUnicode = true →
+       (input.start < input.haystack.size → input.haystack[input.start]! < 0x80) ∧
+@@ -9774,7 +9774,7 @@ theorem startW (nfa : NFA) (input : Input) (S : State) (new : List StateID) (LH
+ 
+ theorem startBuilder_rep (nfa : NFA) (input : Input) (anch : Bool) (stack : Stack) (set : SparseSet)
+     (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary)
+-    (hrev : nfa.reverse = false) (hv : input.Valid) (hse : input.start ≤ input.end) (hno : input.anchored = .no) (hsa : nfa.StartsAnchored)
++    (hrev : nfa.reverse = false) (hv : input.ValidH) (hse : input.start ≤ input.end) (hno : input.anchored = .no) (hsa : nfa.StartsAnchored)
+     (hanch : anch = nfa.isAlwaysStartAnchored)
+     (hq : nfa.lookSetAny.containsWordUnicode = true →
+       (input.start < input.haystack.size → input.haystack[input.start]! < 0x80) ∧
+diff --git a/SRC/LEAN/SPEC/LeangrepSpec/Defs/RegexAutomata/Meta/Strategy.lean b/SRC/LEAN/SPEC/LeangrepSpec/Defs/RegexAutomata/Meta/Strategy.lean
+index 8c54427..45b4688 100644
+--- a/SRC/LEAN/SPEC/LeangrepSpec/Defs/RegexAutomata/Meta/Strategy.lean
++++ b/SRC/LEAN/SPEC/LeangrepSpec/Defs/RegexAutomata/Meta/Strategy.lean
+@@ -113,14 +113,15 @@ namespace Leangrep.RegexAutomata.Meta
+ open Leangrep.RegexAutomata Leangrep.RegexAutomata.Meta
+ open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+ open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+-/-- Pattern `pid` of `hirs` matches `[s, e)` inside the search `input`. -/
++/-- Pattern `pid` of `hirs` matches `[s, e)` inside the search `input`, in its haystack up to its end
++(`input.logical`, A-80). -/
+ def InputMatch (lm : LookMatcher) (hirs : Array Hir) (input : Input) (pid s e : Nat) : Prop :=
+   ∃ hp : pid < hirs.size, input.start ≤ s ∧ e ≤ input.end ∧
+     (match input.anchored with
+       | .no => True
+       | .yes => s = input.start
+       | .pattern p => s = input.start ∧ pid = p.asUsize) ∧
+-    Matches lm input.haystack input.haystackStart hirs[pid] s e
++    Matches lm input.logical input.haystackStart hirs[pid] s e
+ 
+ end Leangrep.RegexAutomata.Meta
+ 
+diff --git a/SRC/LEAN/SPEC/LeangrepSpec/Defs/RegexAutomata/Nfa/Thompson/Nfa.lean b/SRC/LEAN/SPEC/LeangrepSpec/Defs/RegexAutomata/Nfa/Thompson/Nfa.lean
+index c717b1d..6e091e1 100644
+--- a/SRC/LEAN/SPEC/LeangrepSpec/Defs/RegexAutomata/Nfa/Thompson/Nfa.lean
++++ b/SRC/LEAN/SPEC/LeangrepSpec/Defs/RegexAutomata/Nfa/Thompson/Nfa.lean
+@@ -88,15 +88,16 @@ end Leangrep.RegexAutomata.Nfa.Thompson
+ namespace Leangrep.RegexAutomata.Nfa.Thompson
+ open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+ open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+-/-- Pattern `pid` of `nfa` matches `[s, e)` inside the search `input`: from the anchored start
+-state, or from the pattern's own in a search anchored to it. -/
++/-- Pattern `pid` of `nfa` matches `[s, e)` inside the search `input`, in its haystack up to its end
++(`input.logical`, A-80): from the anchored start state, or from the pattern's own in a search anchored
++to it. -/
+ def NFA.InputMatch (nfa : NFA) (input : Input) (pid : PatternID) (s e : Nat) : Prop :=
+   input.start ≤ s ∧ e ≤ input.end ∧
+     match input.anchored with
+-    | .no => NFA.AcceptsFrom nfa input.haystack input.haystackStart nfa.startAnchored pid s e
+-    | .yes => s = input.start ∧ NFA.AcceptsFrom nfa input.haystack input.haystackStart nfa.startAnchored pid s e
++    | .no => NFA.AcceptsFrom nfa input.logical input.haystackStart nfa.startAnchored pid s e
++    | .yes => s = input.start ∧ NFA.AcceptsFrom nfa input.logical input.haystackStart nfa.startAnchored pid s e
+     | .pattern p => s = input.start ∧ pid = p ∧
+-        ∃ sid, nfa.startPattern p = some sid ∧ NFA.AcceptsFrom nfa input.haystack input.haystackStart sid pid s e
++        ∃ sid, nfa.startPattern p = some sid ∧ NFA.AcceptsFrom nfa input.logical input.haystackStart sid pid s e
+ 
+ end Leangrep.RegexAutomata.Nfa.Thompson
+ 
+@@ -126,9 +127,11 @@ end Leangrep.RegexAutomata.Nfa.Thompson
+ namespace Leangrep.RegexAutomata.Nfa.Thompson
+ open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+ open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+-/-- What a search needs of its input. -/
++/-- What a search needs of its input: the span ends at or before the haystack's end, which is at
++or before the haystack's size (A-80). -/
+ structure _root_.Leangrep.RegexAutomata.Input.Valid (input : Input) : Prop where
+-  end_le : input.end ≤ input.haystack.size
++  end_le : input.end ≤ input.haystackEnd
++  hend_le : input.haystackEnd ≤ input.haystack.size
+   hs_le : input.haystackStart ≤ input.start
+   size_lt : input.haystack.size < USize.size
+ 
+@@ -138,10 +141,11 @@ namespace Leangrep.RegexAutomata.Nfa.Thompson
+ open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+ open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+ /-- What the searches' skip needs of a prefilter, on one input: from any position, none means no
+-match starts from there on, and a candidate is not after the first position where a match starts. -/
++match starts from there on, and a candidate is not after the first position where a match starts.
++It reads the haystack up to its end (`input.logical`, A-80). -/
+ def PrefilterSkips (pre : Util.Prefilter) (input : Input) (Starts : Nat → Prop) : Prop :=
+   ∀ pos, input.start ≤ pos → pos ≤ input.end →
+-    match pre.find input.haystack ⟨pos, input.end⟩ with
++    match pre.find input.logical ⟨pos, input.end⟩ with
+     | none => ∀ p, pos ≤ p → ¬ Starts p
+     | some sp => pos ≤ sp.start ∧ ∀ p, pos ≤ p → p < sp.start → ¬ Starts p
+ 
+diff --git a/SRC/LEAN/SPEC/LeangrepSpec/SPECS_FOR_HUMANS/Correctness/README.md b/SRC/LEAN/SPEC/LeangrepSpec/SPECS_FOR_HUMANS/Correctness/README.md
+index 5ffbc85..e4e6fbb 100644
+--- a/SRC/LEAN/SPEC/LeangrepSpec/SPECS_FOR_HUMANS/Correctness/README.md
++++ b/SRC/LEAN/SPEC/LeangrepSpec/SPECS_FOR_HUMANS/Correctness/README.md
+@@ -4,7 +4,7 @@
+ `SRC/LEAN/SPEC/DEPENDENCIES.md` shows which specs the others are built on):
+ 
+ - **Line matching** (`LineMatching.lean`, 3 specs): the matcher built from your patterns finds exactly the lines they match (the closing theorems of PLAN.md Phase 20).
+-- **Regex engine** (`RegexEngine.lean`, 5 specs): the yes/no regex check, the PikeVM, and the fast engine's fallback; the half search, the NFA compiler and the lazy DFA are SECONDARY specs they rest on.
++- **Regex engine** (`RegexEngine.lean`, 5 specs): the yes/no regex check, the PikeVM, and the fast engine's fallback; the half search, the NFA compiler and the lazy DFA are SECONDARY specs they rest on. A search's text is the haystack up to its end (`Input.haystackEnd`, the haystack's size unless a caller sets it: A-80); the definitions in `SPEC/LeangrepSpec/Defs/` read that text (`Input.logical`).
+ - **Regex meaning** (`RegexMeaning.lean`, 6 specs): the executable definition of what a pattern matches agrees with the mathematical one; class negation; UTF-8 byte ranges of character ranges.
+ - **Literal shortcuts** (`LiteralShortcuts.lean`, 2 specs): no match contains the line terminator; the search of a pattern that is a long list of fixed texts.
+ - **Globs** (`Globs.lean`, 2 specs): the set of globs reports exactly the globs that match a path; the executable glob definition agrees with the mathematical one.
+diff --git a/SRC/LEAN/SPEC/LeangrepSpec/SPECS_FOR_HUMANS/Correctness/RegexEngine.lean b/SRC/LEAN/SPEC/LeangrepSpec/SPECS_FOR_HUMANS/Correctness/RegexEngine.lean
+index a8854e3..9bd4518 100644
+--- a/SRC/LEAN/SPEC/LeangrepSpec/SPECS_FOR_HUMANS/Correctness/RegexEngine.lean
++++ b/SRC/LEAN/SPEC/LeangrepSpec/SPECS_FOR_HUMANS/Correctness/RegexEngine.lean
+@@ -54,8 +54,8 @@ open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+ 
+ /--PRIMARY SPEC
+ leangrep's top-level yes/no regular-expression check, built from well-formed patterns with ripgrep's
+-settings, answers yes exactly when some pattern matches inside a valid search window that does not
+-require the match to start at its beginning. This holds on every working memory the search's own
++settings, answers yes exactly when some pattern matches inside a valid search window of the text up to its
++end that does not require the match to start at its beginning. This holds on every working memory the search's own
+ operations create and reuse, and assumes that the fast single-word search agrees with the simple
+ word search (checked by tests, not proved).
+ -/
+@@ -78,8 +78,8 @@ open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+ leangrep's always-available search engine (the PikeVM), built for first-match-wins from a
+ well-formed state machine of at most the allowed number of states, with byte-level (not
+ character-level) empty matches: its working memory stays valid through every search on text whose
+-size fits the computer's address range; on a valid search window that does not require the match to
+-start at its beginning, its search for a match end reports the end of a match that starts where the
++size fits the computer's address range; on a valid search window of the text up to its end that does not
++require the match to start at its beginning, its search for a match end reports the end of a match that starts where the
+ leftmost matches start, or nothing exactly when no pattern matches (outside stop-at-the-first-hit
+ mode), and its yes/no check is exact. This holds provided its optional quick pre-scan never reports
+ a position before the window and never skips past a place where a match could start.
+diff --git a/specs.csv b/specs.csv
+index 3f2ca54..4d654de 100644
+--- a/specs.csv
++++ b/specs.csv
+@@ -8,8 +8,8 @@ Correctness,,,
+ ,,"When leangrep checks whether a line matches (the check behind its yes/no answers and the shortest-match search), it never fails with an error; it says ""no match"" exactly when the pattern matches nowhere from the given position on, and otherwise reports the end of a match that starts where the leftmost match starts. This holds for a matcher built from a well-formed pattern, for text whose size fits the computer's address range, and assuming that the fast single-word search agrees with the simple word search (checked by tests, not proved).",line_match_check_correct
+ ,,"When leangrep successfully turns your patterns into a matcher, the matcher is faithful to them, with the whole-line (-x) or whole-word (-w) wrapping applied when asked: its search engine is built from that pattern with ripgrep's settings and a newline line end, its shortcut search (when it has one) looks for fixed texts that every match contains, none of those texts contains a byte that can never be part of a match or the line terminator, no match crosses the line terminator, and no match contains a byte listed as never part of a match. This assumes that the step that turns pattern text into leangrep's internal pattern form always produces a well-formed pattern (checked by tests, not proved).",matcher_built_from_patterns
+ ,Regex engine,,
+-,,"leangrep's top-level yes/no regular-expression check, built from well-formed patterns with ripgrep's settings, answers yes exactly when some pattern matches inside a valid search window that does not require the match to start at its beginning. This holds on every working memory the search's own operations create and reuse, and assumes that the fast single-word search agrees with the simple word search (checked by tests, not proved).",regex_is_match_correct
+-,,"leangrep's always-available search engine (the PikeVM), built for first-match-wins from a well-formed state machine of at most the allowed number of states, with byte-level (not character-level) empty matches: its working memory stays valid through every search on text whose size fits the computer's address range; on a valid search window that does not require the match to start at its beginning, its search for a match end reports the end of a match that starts where the leftmost matches start, or nothing exactly when no pattern matches (outside stop-at-the-first-hit mode), and its yes/no check is exact. This holds provided its optional quick pre-scan never reports a position before the window and never skips past a place where a match could start.",pikevm_search_correct
++,,"leangrep's top-level yes/no regular-expression check, built from well-formed patterns with ripgrep's settings, answers yes exactly when some pattern matches inside a valid search window of the text up to its end that does not require the match to start at its beginning. This holds on every working memory the search's own operations create and reuse, and assumes that the fast single-word search agrees with the simple word search (checked by tests, not proved).",regex_is_match_correct
++,,"leangrep's always-available search engine (the PikeVM), built for first-match-wins from a well-formed state machine of at most the allowed number of states, with byte-level (not character-level) empty matches: its working memory stays valid through every search on text whose size fits the computer's address range; on a valid search window of the text up to its end that does not require the match to start at its beginning, its search for a match end reports the end of a match that starts where the leftmost matches start, or nothing exactly when no pattern matches (outside stop-at-the-first-hit mode), and its yes/no check is exact. This holds provided its optional quick pre-scan never reports a position before the window and never skips past a place where a match could start.",pikevm_search_correct
+ ,,"Assuming (an assumption leangrep's tests check, not a proof) that leangrep's fast search engine, whenever it answers, reports the same match end as the always-available search engine would, its working memory stays valid, and the always-available engine's answer does not depend on which valid working memory it runs on: leangrep's combined search for the end of a match returns exactly what the always-available engine alone returns, and leaves its working memory valid.",core_half_search_falls_back
+ ,,"Assuming (an assumption leangrep's tests check, not a proof) that leangrep's fast search engine, whenever it answers a yes/no question, answers as the always-available search engine would, its working memory stays valid, and the always-available engine's answer does not depend on which valid working memory it runs on: leangrep's combined yes/no check returns exactly what the always-available engine alone returns, and leaves its working memory valid.",core_is_match_falls_back
+ ,,"Assuming (an assumption leangrep's tests check, not a proof) that leangrep's fast search engines, whenever they answer, answer as the always-available search engine would, their working memory stays valid, and the always-available engine's answer does not depend on which valid working memory it runs on: leangrep's combined search for a match and the positions of its parts returns exactly what the always-available engine alone returns, for a correctly sized table of positions, and leaves its working memory valid.",core_search_slots_falls_back
+```
+
 ### The later steps: briefs, not tasks
 
 Nothing below has a status marker, so the next-task rule never picks it. Each is built only after a planning session
@@ -43365,7 +46328,7 @@ session does first. The numbers are PR-62's (survey quality) unless a line says 
   - **P18.3b again** (Q-81 answered B, A-75): the loop's cost on the searches that keep it (context, `-m`, `--passthru`,
     match positions), measured, then P18.3b printed again if it clears rule 4's bar.
 
-#### Step 5: the copy of a matched line and the engine's cost a match (PR-65's remainder; A-73's (2), PR-66; planned in session 480, A-79: P21.17 and P21.18 printed, the end of `Input` below, Q-88 answered A: A-80)
+#### Step 5: the copy of a matched line and the engine's cost a match (PR-65's remainder; A-73's (2), PR-66; planned in session 480, A-79: P21.17 and P21.18 printed; Q-88 answered A: A-80; the end of `Input` planned in part in session 483, A-81: P21.19 printed, the rest below)
 
 - **What session 480 found** (A-79; DECISIONS.md PR-70 has the tables, PROGRESS.md "Session 480" the rest; evidence
   `/home/semar/.cache/leangrep-baselines/session480-pr66/`, not a dependency).
@@ -43385,16 +46348,37 @@ session does first. The numbers are PR-62's (survey quality) unless a line says 
   33. **What the specifications then say is Q-88** (PR-70 item 3): every theorem quantifying over an `Input` also speaks
       of inputs with an end, for which a definition reading `input.haystack` is false.
 
-- **Not printed: the end of `Input`** (the `Api` change A-73 decided: a field of `Util.Search.Input`). Q-88 is answered A (A-80, the
-  user, 2026-12-05); its planning session prints, in this order: (1) the field and the reads of point 32, each engine's congruence
-  lemma (the search on `i` is the search on `i.cut`, result and cache: `SearchCut` in `stmt/Stmt.lean` of the evidence
-  compiles against the prototype), and the specifications as A-80 says (Q-88's option A: the four definitions of
-  `SPEC/LeangrepSpec/Defs/` read `input.logical`, no PRIMARY statement's text changes); the proofs that read
-  `haystack.size` (126 lines in 12 files), `eoiFwd` (49 in 3), `isImpossible` (27 in 7), the look matcher (31 in 7) and
-  `sparseMatchesAt` (19 in 1) are its sites, more than one session; (2) P21.18's `coreMatches` on the buffer with the end
-  (`one_only_matching_dense` 0.878 of P21.18's estimate) and P21.12's override for the strategies that still cut;
-  (3) a search of captures up to an end for the replacer (`one_dense_captures`; unmeasured: a search without the end ran
-  past the line).
+- **The end of `Input`: planned in session 483 (A-81, PR-71).** P21.19 is printed (above, after P21.18): the field
+  `haystackEnd`, every search entry of `meta`, the PikeVM and the lazy DFA on `Input.toEnd` (the cut, a copy, when an
+  end is below the size), and the specifications as A-80 says, every spec re-proved on the cut, no statement changed,
+  the spec graph unchanged. It is behaviour-neutral (nothing sets an end; 1.000 to 1.011 of P21.18's instructions) and
+  passes the four commands on its own. **Not printed, in this order** (each its own task, each passing the four
+  commands on its own; their planning session prints them over P21.19 once it is `[x]`):
+  (2) **the lazy DFA reads the end, and the matcher sets it.** `eoiFwd` and `fwdFinishRO` stop at
+  `min haystackEnd hay.size` (an end past the size is the size: the prototype differed on 1,394 spans without the
+  `min`), `Start.Config.fromInputReverse` reads its look-behind byte below the end, `trySearchFwd`/`trySearchRev` no
+  longer call `toEnd`, and a congruence lemma over `findFwdImp`, `findFwdImpFast` and `findRevImp` (the search on `i`
+  is the search on `i.cut`, the cache included) re-proves `DFA.trySearchFwd_spec` without the cut; the prefilter the
+  lazy DFA calls must read only up to the end: the native search cut by `preLocal` as P21.17's override is (a malformed
+  Two-Way finder made the buffer and the cut differ at 5,676 ends, `runfirst/BadPre.lean`), or `Prefilter.find` made
+  local. Then P21.18's `coreMatches` and `coreFind` search the buffer with `haystackEnd := stop` (no `Matcher.cutAt`),
+  and P21.12's override keeps the copy only for the strategies that still cut. `meta`'s four entries keep `toEnd`
+  until the PikeVM reads the end too (3): only callers that bypass them, as `coreFind` does, see the lazy DFA's own
+  end. Sites: the proofs reading
+  `haystack.size` (132 lines in 10 files of `PROOF/LeangrepProofs/`), `eoiFwd`/`fwdFinishRO` (56 in 4) and
+  `isImpossible` (28 in 6); likely more than one session: split by rule 7. Measured in session 483 (a prototype over
+  P21.18's tree: the field and (2) and (3)'s reads, without P21.19's cut; `proto2` of the evidence): `one_only_matching_dense` **0.877** of P21.18's
+  instructions, `one_dense_captures` 0.953, `one_only_matching` 0.985, nothing else moves (0.996 to 1.003); every
+  output rg's.
+  (3) **the PikeVM reads the end, and the replacer's captures search to it.** The PikeVM's byte transitions stop at
+  the end and its look-around reads the end as the haystack's (a `LookMatcher` twin that takes the end, `matches`'s
+  signature kept for the specifications); a congruence lemma over `searchSlotsImp` (sites: the look matcher, 57 lines in
+  15 files; `sparseMatchesAt`, 19 in 1); then `meta`'s entries drop `toEnd`, and the replacer's captures search to an
+  end. **Unmeasured**: the replacer's copy is `Printer/Util.lean`'s `replaceAll` (`haystack.extract 0 m.end`, as
+  `findIterAtInContext`'s), and grep-matcher's `Matcher.capturesAt` takes no end, so a search up to one there is an
+  `Api` change of grep-matcher's, for that planning session to decide and measure (`one_dense_captures`; the 0.953
+  above is the matcher's end and the engines' reads, not the replacer's).
+  The dense DFA (`Dfa/Search.lean`) stays out: only bstr's grapheme machines run it, on whole haystacks.
 - **Beside it, a later brief: the engine's cost a match proper.** After all of the above, allocation is still 43% of
   `one_only_matching_dense`'s samples (4,453 M instructions against rg's 679 M): the lazy DFA's search in `LazyM` (a state
   cell and an `Except` a search, the reverse search's `some (HalfMatch ..)`, the `Match` and the tuples). A search without
@@ -43459,9 +46443,10 @@ own (A-59) and keeps its status in DECISIONS.md.
   copy of the buffer up to each matched line in `Printer/Util.lean` (`findIterAtInContext`, `foldIterAtInContext`:
   `bytes.extract 0 m.end`, about 33 KB a matched line, session 476), which needs PR-66's end in `Input`. Planned in session
   480 (A-79) as step 5: P21.17 and P21.18 printed; the copy for the `Core` strategy and the replacer wait for the end of
-  `Input` (step 5's brief, Q-88).
+  `Input` (P21.19, planned in session 483, A-81, then step 5's brief).
 - **PR-66** (the end of `Input` and the engine's cost a match; a step of its own, A-74; planned in part in session 480,
-  A-79: step 5, P21.17 and P21.18 printed, the end of `Input` a brief, Q-88). Session 476: the copy
+  A-79: step 5, P21.17 and P21.18 printed; the end of `Input` planned in part in session 483, A-81: P21.19 printed, the
+  rest step 5's brief). Session 476: the copy
   above is 37% of `json_invert_8m`, 18% of `one_only_matching_dense` and 17% of `one_dense_captures`; its items (a) to (c)
   are its planning session's first work.
 

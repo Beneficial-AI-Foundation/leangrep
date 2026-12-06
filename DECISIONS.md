@@ -3029,6 +3029,19 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   on the cut and one congruence lemma per engine; `specs.csv` and the category READMEs say "the haystack up to its end".
   Options B and C are not taken. The end of `Input` stays a brief (PLAN.md "Step 5"): its planning session prints it on
   this answer, after P21.17 and P21.18 are built. Q-88 off the list; open questions: Q-19, Q-42 and Q-43.
+- **A-81 (A-80; A-79; A-73; PR-66; PR-70; PLAN.md Phase 21, step 5; 2026-12-05, the user, session 483).** With P21.17 and
+  P21.18 built and kept (sessions 481 and 482), the user asked for the end of `Input`'s planning session: "get me a prompt
+  to start the planning session for the end of Input part of PLAN.md". **What the session did with it** (its reading, for
+  the user to overrule): it took A-80 as the specifications' semantics and split the end of `Input` by CLAUDE.md rule 7
+  into pieces that each pass the four commands on their own, and printed the first, **P21.19**: the field `haystackEnd`,
+  every search entry of `meta`, the PikeVM and the lazy DFA on `Input.toEnd` (the input cut at its end, a copy, when the
+  end is below the haystack's size), `isImpossible` reading the end, the four definitions of `SPEC/LeangrepSpec/Defs/` on
+  `input.logical` as A-80 says, and every spec re-proved from its proof on the cut, with no statement's text changed and
+  the spec graph unchanged. It is behaviour-neutral (nothing sets an end). The engines' own reads of the end, the end set
+  by the matcher (`coreMatches` on the buffer) and the replacer's captures stay a brief of step 5, measured on a
+  prototype. PR-71 has the evidence and where the plan departs from A-80's and PR-70's wording.
+  - Statuses: PR-66 "planned in part (A-79, PR-70; A-81, PR-71)". PR-70 "planned; its end of `Input` planned in part
+    (A-81, PR-71)". PR-71 "planned". No new question; open questions: Q-19, Q-42 and Q-43; numbering continues from Q-89.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -6430,7 +6443,7 @@ and 1.3 times closer.
 **Recommendation**: Q-83 A, Q-84 C; revised to Q-84 A after the user's question (A-42 had accepted it), built with the
 engine's per-match work. **Answered** (A-73): Q-83 A, Q-84 A, as recommended.
 
-### PR-66 Phase 21's step 3, second part: the end of `Input` and the engine's cost a match, surveyed; a step of its own (2026-12-03, session 470, status: planned in part in session 480 (A-79, PR-70): item (c) and the engine's cost on the copy printed as PLAN.md P21.17 and P21.18; the end of `Input` a brief of step 5, Q-88; A-74)
+### PR-66 Phase 21's step 3, second part: the end of `Input` and the engine's cost a match, surveyed; a step of its own (2026-12-03, session 470, status: planned in part in session 480 (A-79, PR-70): item (c) and the engine's cost on the copy printed as PLAN.md P21.17 and P21.18; the end of `Input` planned in part in session 483 (A-81, PR-71) as P21.19, its rest a brief of step 5; Q-88 answered A, A-80; A-74)
 
 Asked by the user (A-74). A-73 decided (2): an end of the haystack in `Input`, the twin of `haystackStart`, planned with
 the engine's per-match work (PR-65 item 5; PR-22 candidate 2, A-42), and left to this session whether it stays in step 3.
@@ -6737,7 +6750,7 @@ and `scripts/mean-table.py` from the repository root after the layout move; its 
 (PLAN.md "The gate script" under Phase 19), and P21.16 extracts it again.
 
 
-### PR-70 PR-66 planned: the prefilters on the buffer and the lazy DFA's cost a match on the copy printed; the end of `Input` measured and checked, its semantics a question (2026-12-05, session 480, status: planned, A-79; PLAN.md P21.17 and P21.18, step 5's brief; Q-88, answered A: A-80)
+### PR-70 PR-66 planned: the prefilters on the buffer and the lazy DFA's cost a match on the copy printed; the end of `Input` measured and checked, its semantics a question (2026-12-05, session 480, status: planned, A-79; PLAN.md P21.17 and P21.18, step 5's brief; Q-88, answered A: A-80; the end of `Input` planned in part in session 483: P21.19, A-81, PR-71)
 
 Asked by the user (A-79). Evidence (not a dependency): `/home/semar/.cache/leangrep-baselines/session480-pr66/` (`bin/` the
 binaries, `proto/` the prototypes' patches, `instr*.txt` and `all57.txt` the instruction tables, `runfirst/` the
@@ -6831,3 +6844,69 @@ on that suite.
   determinization's (more than one session).
 - **The per-match cost proper** (43% allocation after all of it) is left as found: a later brief, the lazy DFA's search
   without `LazyM`'s cells (as P21.4 did for the read-only half).
+
+### PR-71 The end of `Input` planned: P21.19 printed (the field, every search entry on its cut, the specifications on A-80); the engines' own reads a brief (2026-12-05, session 483, status: planned, A-81; PLAN.md P21.19, step 5's brief)
+
+Asked by the user (A-81). Evidence (not a dependency): `/home/semar/.cache/leangrep-baselines/session483-end-of-input/`
+(`runfirst/` the `#eval` and congruence checks, `proto/native-end.patch` the native reads, `bins/` the binaries,
+`instr-*.txt` the instruction tables, `P21.19.patch`, `p2119/` the four commands, `e2e/` the end-to-end check, `gate/`
+the timing). Base: `c7a6caa` with the collaborator's rename in `RabinKarp.lean` applied in the scratch worktrees (it is
+in no patch), binary `35489f54dab3b5f7` (P21.18's B). Instructions are `perf stat -e instructions:u`, five runs, the
+mean; every output was compared with rg's and none differs.
+
+**1. The prototype at HEAD.** PR-70's field and reads, ported over P21.17 and P21.18 (`eoiFwd`, `fwdFinishRO`, the
+reverse start's look-behind, `isImpossible`, `isCharBoundary`, the PikeVM's bytes and looks, and P21.18's
+`findFwdImpFast`), re-checked (`runfirst/Cong483.lean`): 61 patterns, 74,176 span comparisons of `Meta.Regex`'s four
+searches on the buffer with an end against the cut, 0 differences; `findFwdImpFast = findFwdImp` on 690,828 inputs.
+**An end past the haystack's size** (which `Input.Valid` excludes but nothing in the code does) differed on 1,394 spans
+until `eoiFwd` and `fwdFinishRO` stopped at `min haystackEnd hay.size`; with it, 27,968 comparisons, 0 differences.
+**A malformed prefilter breaks the congruence** (`runfirst/BadPre.lean`): a Two-Way finder whose critical position lies
+outside its needle (P21.17's `preLocal` case) makes the PikeVM or the lazy DFA on the buffer differ from the cut at
+5,676 (finder, haystack, end) triples. An engine that reads the end natively must call its prefilter on the cut when
+the prefilter is not local, or `Prefilter.find` must be made local.
+
+**2. The definitions, by `#eval` first** (`runfirst/Defs483.lean`, before any proof): `logical`, `cut` and `toEnd` on
+inputs with an end below, at and past the size (past it, no cut); `Input.Valid`'s two bounds; the prefilter's search on
+the logical bytes; and the searches on the cut: a `\b` at the end is the end of input (`b\b` matches `ab|c` cut at 2 and
+not `abc`), a match past the end is not seen.
+
+**3. The split (rule 7).** The four definitions of `Defs/` are shared by every engine's specification, so an engine
+still blind to the end would make its spec false the moment they read `input.logical`. The native reads therefore
+cannot land one engine at a time unless the others are made correct first. **P21.19 does that cheaply**: every search
+entry runs on `Input.toEnd` (the cut when an end is below the size), which makes every spec true by its proof on the
+cut (`Input.toEnd_eq_cut`, the rfl bridges `NFA.inputMatch_cut` and siblings, `Valid.cut`); each later task replaces
+one engine's cut with its own reads and one congruence lemma. Proof sites measured with `/usr/bin/grep` for those
+tasks: `haystack.size` 132 lines in 10 files of `PROOF/LeangrepProofs/`, `eoiFwd`/`fwdFinishRO` 56 in 4,
+`isImpossible` 28 in 6, the look matcher 57 in 15, `sparseMatchesAt` 19 in 1.
+
+**4. Where the plan departs from A-80 and PR-70.**
+- **The entry cut** (`Input.toEnd`, a `ponytail:` line) is new: A-80 and PR-70's brief put the field, the reads and the
+  congruence lemmas in one first task. Here the first task is behaviour-neutral scaffolding and the reads come after.
+- **The old definitions kept under `H` names** in `PROOF/` (`NFA.InputMatchH`, `HalfSpecH`, `StartsH`,
+  `PrefilterSkipsH`, `Meta.InputMatchH`, `HalfSpecH`, `Input.ValidH` with `noEnd : haystackEnd = haystack.size`), so the
+  engines' internal proofs keep their meaning under a rename; A-80 spoke only of the four definitions.
+- **The spec graph unchanged on purpose**: a first version proved the `meta` and matcher proofs from the `H` forms and
+  turned `lazy_dfa_forward_search_correct` and `regex_half_search_correct` from SECONDARY into PRIMARY; the `H` forms are
+  now derived from the spec theorems (`DFA.trySearchFwd_specH`, `Regex.searchHalfWith_specH`) and the graph regenerates
+  to the same bytes.
+- **`specs.csv` and the README**: A-80 asked for "the haystack up to its end"; the two PRIMARY rows that speak of a
+  search window (`regex_is_match_correct`, `pikevm_search_correct`) say "a valid search window of the text up to its
+  end", with their docstrings; the Correctness README says what the text is. No other row speaks of the haystack.
+- **`isImpossible` compares `input.end` with `min haystackEnd haystack.size`**, not `haystackEnd`, for the same reason
+  as item 1's end past the size.
+- **The dense DFA (`Dfa/Search.lean`) is left out**: only bstr's grapheme machines run it, on whole haystacks.
+
+**5. Measured.** P21.19 as printed ÷ P21.18 (`0d633b2611a0faaf` ÷ `35489f54dab3b5f7`): 1.000 to 1.011 on the nine lines
+of P21.17's script (`ml_dense_4m` 1.011, `one_only_matching_dense` 1.006, `one_dense_captures` 1.005: `toEnd`'s test a
+search, presumably: not profiled). The prototype `proto2` (`proto/proto2.patch`: the native reads of item 1 and `coreMatches`/`coreFind` on the buffer with
+`haystackEnd := stop`, over P21.18's tree, without P21.19's cut; `4b8bcf2bcfd46b6f`) ÷ P21.18: `one_only_matching_dense`
+0.877, `one_dense_captures` 0.953, `one_only_matching` 0.985, the other six 0.996 to 1.003. Session 480's estimate for
+the matcher's end over P21.18 was 0.878.
+
+**What was printed:** P21.19 (PLAN.md, after P21.18). **Left as a brief** (step 5): (2) the lazy DFA's own reads with
+its congruence lemma and the prefilter's locality, then the matcher's end (`coreMatches` on the buffer) and P21.12's
+override for the strategies that still cut; (3) the PikeVM's own reads with its congruence lemma, then `meta`'s entries
+without `toEnd`, then the replacer's captures up to an end. **(3)'s gain is not measured**: the replacer's copy is in
+`Printer/Util.lean`'s `replaceAll`, and grep-matcher's `Matcher.capturesAt` takes no end, so the search there needs an
+`Api` change of grep-matcher's, which this session did not prototype; `proto2`'s 0.953 on `one_dense_captures` is the
+matcher's end and the engines' reads. Beside them, the engine's cost a match proper stays the later brief it was.

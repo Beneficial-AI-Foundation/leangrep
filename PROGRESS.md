@@ -25963,3 +25963,53 @@ Phase 18 gate reading, decision on medians (A-35) (A = before, B = after; intege
 
 **Next.** P21.17 and P21.18 are done: Phase 21's step 5 continues with the planning session for the end of `Input`
 (PLAN.md "Step 5" brief), on A-80 (Q-88's option A); no building task is left to take.
+
+## Session 483: 2026-12-05: the end of `Input` planned (A-81): P21.19 printed, the engines' own reads a brief, PR-71
+
+Asked by the user: the end of `Input`'s planning session ("get me a prompt to start the planning session for the end
+of Input part of PLAN.md", A-81), on A-80. Started from `c7a6caa`. **No file under `CODE/`, `PROOF/`, `SPEC/`, `Tests/`,
+`c/`, `SRC/scripts/` or `specs.csv` changed in this commit**: the work ran in scratch worktrees of `c7a6caa` with the
+collaborator's uncommitted rename in `Leangrep/AhoCorasick/Packed/RabinKarp.lean` (`hj` to `_hj`) applied, which stays
+uncommitted and is in no patch. Evidence: `/home/semar/.cache/leangrep-baselines/session483-end-of-input/`
+(`runfirst/`, `proto/`, `bins/`, `instr-*.txt`, `P21.19.patch`, `p2119/`, `e2e/`). DECISIONS.md: A-81, PR-71, PR-66's
+and PR-70's statuses. PLAN.md: P21.19 after P21.18, row 5 of Phase 21's "The steps", the task sentence, "Step 5" under
+"The later steps" (its heading and the end of `Input`'s brief rewritten), and the PR-65/PR-66 lines of "Not planned
+(A-76)".
+
+- **The prototype at HEAD** (PR-71 item 1): session 480's field and reads ported over P21.17 and P21.18 and re-checked:
+  61 patterns, 74,176 span comparisons, 0 differences between the buffer with an end and its cut. Two findings: an end
+  past the haystack's size differed on 1,394 spans until `eoiFwd` and `fwdFinishRO` stopped at `min haystackEnd
+  hay.size`; a malformed Two-Way finder makes the native engines differ from the cut at 5,676 ends (so a native engine
+  needs a local prefilter, P21.17's `preLocal`).
+- **The definitions by `#eval` first** (`runfirst/Defs483.lean`), then the specifications as A-80 says: the four
+  definitions of `Defs/` read `input.logical`, `Input.Valid` gains `hend_le`.
+- **The split** (rule 7, PR-71 item 3): shared definitions mean an engine blind to the end makes its spec false, so the
+  first task cuts at every search entry (`Input.toEnd`) and re-proves every spec on the cut; the native reads come one
+  engine at a time after it.
+- **Printed: P21.19** (behaviour-neutral): the field, `logical`/`cut`/`toEnd`, the entries of `meta`, the PikeVM and
+  the lazy DFA on `toEnd`, `isImpossible` reading `min`, the Defs, the old definitions as `H` copies in `PROOF/` with
+  rfl bridges, every spec theorem's statement unchanged, two PRIMARY docstrings, `specs.csv` and the Correctness README
+  saying "of the text up to its end". A first version turned two SECONDARY specs PRIMARY in the spec graph; the `H`
+  forms are now derived from the spec theorems and the graph regenerates to the same bytes. 21 files, a 2,779-line
+  patch. Teeth: `PikeVM.searchSlots` without `toEnd`, 5 errors up to `PikeVM.search_spec`'s guard; `isImpossible`
+  without `min`, 2 errors up to `RegexInfo.isImpossible_spec`'s guard.
+- **As printed, in instructions** (the task's script `P21-pr66-instr`): P21.19 ÷ P21.18 1.000 to 1.011 (`ml_dense_4m`
+  1.011, `one_only_matching_dense` 1.006), no output differs. The prototype `proto2` (native reads and `coreMatches` on
+  the buffer, over P21.18) ÷ P21.18: `one_only_matching_dense` 0.877, `one_dense_captures` 0.953, `one_only_matching`
+  0.985, the rest 0.996 to 1.003.
+- **Checked end to end as printed** (a fresh worktree of `c7a6caa` with the rename, `PLAN.md` from this commit):
+  steps 1 to 3 run line by line as printed (`e2e/e2e.log`): the patch extracted by the task's `awk` line,
+  `git apply --check` and applied; `lake build` 412 jobs before and after; the binaries `35489f54dab3b5f7` and
+  `0d633b2611a0faaf`, the printed hashes; step 2's table as above, 0 `DIFF`; `lake test` 81 summary lines, 733,125
+  passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`;
+  `lint: ok`; `graph-same`; `md-same`; the tree equal to the patch. Step 3's last line printed the hunks with a word of
+  context (`cut -c1-20`); it now ends in `sed 's/ @@.*/ @@/'`, which printed exactly the three lines the step names.
+- **Left as a brief** (step 5): (2) the lazy DFA's own reads with its congruence lemma and a local prefilter, then the
+  matcher's end (`coreMatches` on the buffer); (3) the PikeVM's own reads, `meta`'s entries without `toEnd`, and the
+  replacer's captures up to an end (unmeasured: grep-matcher's `capturesAt` takes no end, an `Api` change).
+- **Time**: one schedule A, B, B, A of the gate script on P21.19 as printed, started after this commit; its reading
+  follows in the next entry.
+- Stubs: none. Performance notes: none new (the measurements are the task's record and PR-71). The scratch worktrees
+  `leangrep-s483` and `leangrep-s483p` are removed; `leangrep-s483e` stays for the gate's schedule, then goes.
+
+**Next.** P21.19 (a building session, by its steps). Then step 5's brief needs its planning session, over P21.19 `[x]`.
