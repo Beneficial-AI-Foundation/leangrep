@@ -26013,3 +26013,20 @@ and PR-70's statuses. PLAN.md: P21.19 after P21.18, row 5 of Phase 21's "The ste
   `leangrep-s483` and `leangrep-s483p` are removed; `leangrep-s483e` stays for the gate's schedule, then goes.
 
 **Next.** P21.19 (a building session, by its steps). Then step 5's brief needs its planning session, over P21.19 `[x]`.
+
+## Session 483, continued: 2026-12-06: P21.19's gate schedule as printed (an estimate for its building session)
+
+One schedule A, B, B, A of step 4's gate script (`gate.sh .lake/p21/P21.19`, extracted by the task's step 1) in the
+end-to-end worktree, A `35489f54dab3b5f7` (P21.18's B), B `0d633b2611a0faaf` (P21.19 as printed); nothing else ran on
+the machine. Batch start loads 0.95, 1.30, 1.29, 1.26 (all under 2). Evidence: `gate/` of
+`/home/semar/.cache/leangrep-baselines/session483-end-of-input/`.
+
+- Every `*.exit` 0, every `*.err` empty; both pooled files say `Checks passed` and **`ELIGIBLE REGRESSIONS: none.`**
+  (`ELIGIBLE TARGET GAINS: none.`, as a behaviour-neutral task expects). No case more than 8% slower on the mean.
+- Geometric means, after ÷ before: 1.003 over the 54 cases (1.005 over the first 47), 0.996 over the three controls;
+  after ÷ rg 2.20x (54), 1.70x (controls).
+- The largest moves among the eligible cases, on the medians: `one_only_matching_dense` 423.7 to 436.2 ms (+2.95%),
+  `one_words_100` 57.6 to 54.5 ms (−5.31%), the rest within ±2%; `json_invert_8m` +0.55%, `ml_dense_4m` +0.65%,
+  `one_dense_captures` +0.33%.
+- So P21.19's gate (no eligible regression) held once here; its building session runs its own. The worktree
+  `leangrep-s483e` is removed.
