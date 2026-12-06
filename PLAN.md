@@ -43212,7 +43212,17 @@ the end (step 5's brief).
   spec theorems through `DFA.trySearchFwd_specH` and `Regex.searchHalfWith_specH`, derived from them (`ValidH.valid`,
   `cut_eq`), so the spec graph keeps its edges. `GrepRegex/FoldMatches.lean` and `ScanLines.lean`: `input_toEnd` and
   `window_toEnd` (the matcher's inputs have no end but their size), `Nat.min_self` in the two `isImpossible` lemmas.
-  New theorems have axiom guards; every existing guard is unchanged.
+  Every existing axiom guard is unchanged and none is removed; four are new (`DFA.trySearchFwd_specH`,
+  `Regex.searchHalfWith_specImp`, `Regex.isMatchWith_specImp`, `Regex.searchHalfWith_specH`); the small lemmas of the
+  end (`Input.*`, the bridges, `Regex.searchHalfWith_cut`, `isMatchWith_cut`, `input_toEnd`, `window_toEnd`) have none.
+- **Internal theorems restated or renamed** (no spec theorem): the lemmas that unfold an entry say `input.toEnd`
+  (`PikeVM.searchSlots_eq`, `searchHalf_eq`, `isMatch_eq`, `trySearchFwd_inv`, `Regex.searchWith_run`,
+  `searchHalfWith_run`, `isMatchWith_run`, `searchSlotsWith_run`); `imp_cases` reads `min`; the rename moves
+  `NFA.InputMatch.not_done` and `NFA.InputMatch.start_le` to `NFA.InputMatchH.*` (statements unchanged but the name of
+  the definition). Every internal theorem that took `Input.Valid` takes `Input.ValidH`, the old `Valid` with
+  `noEnd : haystackEnd = haystack.size`. That is not a weakening: before this patch `Input` had no end, so every input
+  those theorems covered is one with `noEnd`, and the inputs with an end are covered by the spec theorems through the
+  cut.
 - `specs.csv`, `RegexEngine.lean`'s two PRIMARY docstrings (`regex_is_match_correct`, `pikevm_search_correct`) and the
   Correctness README: "a valid search window of the text up to its end", and the README says what the text is.
 

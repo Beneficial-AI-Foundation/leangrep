@@ -6849,8 +6849,8 @@ on that suite.
 
 Asked by the user (A-81). Evidence (not a dependency): `/home/semar/.cache/leangrep-baselines/session483-end-of-input/`
 (`runfirst/` the `#eval` and congruence checks, `proto/native-end.patch` the native reads, `bins/` the binaries,
-`instr-*.txt` the instruction tables, `P21.19.patch`, `p2119/` the four commands, `e2e/` the end-to-end check, `gate/`
-the timing). Base: `c7a6caa` with the collaborator's rename in `RabinKarp.lean` applied in the scratch worktrees (it is
+`instr-*.txt` the instruction tables, `P21.19.patch`, `p2119/` a first run of the four commands on a tree still being
+edited (not the record), `e2e/` the end-to-end check (the record), `gate/` the timing). Base: `c7a6caa` with the collaborator's rename in `RabinKarp.lean` applied in the scratch worktrees (it is
 in no patch), binary `35489f54dab3b5f7` (P21.18's B). Instructions are `perf stat -e instructions:u`, five runs, the
 mean; every output was compared with rg's and none differs.
 
@@ -6895,6 +6895,14 @@ tasks: `haystack.size` 132 lines in 10 files of `PROOF/LeangrepProofs/`, `eoiFwd
 - **`isImpossible` compares `input.end` with `min haystackEnd haystack.size`**, not `haystackEnd`, for the same reason
   as item 1's end past the size.
 - **The dense DFA (`Dfa/Search.lean`) is left out**: only bstr's grapheme machines run it, on whole haystacks.
+- **Internal theorems on `Input.ValidH`**: every internal theorem that took `Input.Valid` takes `ValidH` (the old
+  `Valid` with `noEnd : haystackEnd = haystack.size`). Formally a stronger hypothesis, but before P21.19 `Input` had no
+  end, so the inputs those theorems covered are exactly the `noEnd` ones; inputs with an end are covered by the spec
+  theorems through the cut. The mechanical rename also moves `NFA.InputMatch.not_done` and `start_le` to
+  `NFA.InputMatchH.*`, statements unchanged but the definition's name. No axiom guard is removed.
+- **The SECONDARY docstrings keep "a valid search window"** (`SECONDARY_SPECS/RegexEngine.lean`,
+  `LiteralShortcuts.lean`): `Input.Valid` now bounds the window by the end, so the words stay true; A-80 asked only
+  for `specs.csv` and the READMEs.
 
 **5. Measured.** P21.19 as printed ÷ P21.18 (`0d633b2611a0faaf` ÷ `35489f54dab3b5f7`): 1.000 to 1.011 on the nine lines
 of P21.17's script (`ml_dense_4m` 1.011, `one_only_matching_dense` 1.006, `one_dense_captures` 1.005: `toEnd`'s test a
