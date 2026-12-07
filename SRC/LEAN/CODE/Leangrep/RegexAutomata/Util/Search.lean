@@ -149,12 +149,13 @@ def logical (self : Input) : ByteArray := self.haystack.extract 0 self.haystackE
 def cut (self : Input) : Input := { self with haystack := self.logical, haystackEnd := self.logical.size }
 
 /-- The input a search entry runs on: the cut when the end is below the haystack's size (a copy),
-`self` otherwise. Nothing sets an end below the size yet (PLAN.md P21.19), so the copy is never made. -/
+`self` otherwise. Nothing sets an end below the size yet (PLAN.md P21.19), so the copy is never made. The lazy DFA
+takes it only where its search would read past the end (`Hybrid.DFA.endInput`, P21.20). -/
 @[inline] def toEnd (self : Input) : Input :=
   if self.haystackEnd < self.haystack.size then self.cut else self
 
--- ponytail: every search entry runs on `toEnd`, a copy whenever an end is below the size; the engines read the
--- end themselves (PLAN.md step 5's later tasks: the lazy DFA's, then the PikeVM's) to take the copy away.
+-- ponytail: every search entry but the lazy DFA's runs on `toEnd`, a copy whenever an end is below the size; the
+-- PikeVM reading the end itself (PLAN.md step 5) would take the copy away.
 
 end Input
 

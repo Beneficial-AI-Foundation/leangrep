@@ -32,6 +32,11 @@ Deliberate differences from Rust:
   input of a reverse search is the window's start, `eoiRev` reports a match there at that
   offset, and a quit byte before the span is a position in the backing array.
 - The prefilter is the one in the DFA's `Config` (Rust's `get_prefilter`), as in Rust.
+- The end of input is `min input.haystackEnd hay.size` (PLAN.md P21.20; Rust's haystack is the slice up to
+  its end): `eoiFwd` and `fwdFinishRO` read no byte at or past it, and `trySearchFwd` and `trySearchRev` search the
+  input itself (`DFA.endInput`), not its cut, unless the regex can match the empty string in UTF-8 mode, the span
+  ends past the end or the prefilter is not local (`Util.Prefilter.Choice.isLocal`). Both answer alike
+  (`LeangrepProofs/RegexAutomata/Hybrid/SearchEnd.lean`).
 - Rust's debug assertions are not ported. Its unreachable case, an unknown ID after a
   transition was computed, is a panic that says why.
 - `@[inline]` (P18.3a) on what one search calls once or a few times: here `step`, `initFwd`,
@@ -85,8 +90,9 @@ def eoiFwd (dfa : DFA) (input : Input) (sid : LazyStateID) (mat : Option HalfMat
     LazyM MatchError (LazyStateID × Option HalfMatch) := do
   let sp := input.getSpan
   let hay := input.haystack
-  if h : sp.end < hay.size then
-    let b := hay[sp.end]
+  let eoi := min input.haystackEnd hay.size
+  if h : sp.end < eoi then
+    let b := hay[sp.end]'(Nat.lt_of_lt_of_le h (Nat.min_le_right _ _))
     let sid ← step dfa sid b sp.end
     if sid.isMatch then
       return (sid, some (HalfMatch.new (dfa.matchPattern (← get) sid 0) sp.end))
@@ -94,9 +100,9 @@ def eoiFwd (dfa : DFA) (input : Input) (sid : LazyStateID) (mat : Option HalfMat
       throw (MatchError.quit b sp.end)
     return (sid, mat)
   else
-    let sid ← ExceptT.adapt (fun _ => gaveUp hay.size) (dfa.nextEoiState sid)
+    let sid ← ExceptT.adapt (fun _ => gaveUp eoi) (dfa.nextEoiState sid)
     if sid.isMatch then
-      return (sid, some (HalfMatch.new (dfa.matchPattern (← get) sid 0) hay.size))
+      return (sid, some (HalfMatch.new (dfa.matchPattern (← get) sid 0) eoi))
     -- The end-of-input transition never leads to a quit state.
     return (sid, mat)
 
@@ -374,7 +380,8 @@ def fwdFinishRO (dfa : DFA) (cache : @& Cache) (input : Input) (sid : LazyStateI
     (matSid : LazyStateID) (matAt upd : Nat) : FwdRO :=
   let sp := input.getSpan
   let hay := input.haystack
-  if sp.end < hay.size then
+  let eoi := min input.haystackEnd hay.size
+  if sp.end < eoi then
     let nxt := nextStateRO dfa cache sid hay[sp.end]!
     if nxt.isUnknown || nxt.isQuit then .loop input.end sid (matOf dfa cache matSid matAt) upd
     else if nxt.isMatch then .done input.end nxt (sp.end + 1)
@@ -382,7 +389,7 @@ def fwdFinishRO (dfa : DFA) (cache : @& Cache) (input : Input) (sid : LazyStateI
   else
     let nxt := cache.trans[sid.asUsizeUntagged + dfa.classes.eoi.asUsize]!
     if nxt.isUnknown then .loop input.end sid (matOf dfa cache matSid matAt) upd
-    else if nxt.isMatch then .done input.end nxt (hay.size + 1)
+    else if nxt.isMatch then .done input.end nxt (eoi + 1)
     else .done input.end matSid matAt
 
 mutual
@@ -608,12 +615,28 @@ end Search
 
 namespace DFA
 
+/-- The input `trySearchFwd` and `trySearchRev` search: the input itself, whose end the search reads (`eoiFwd`,
+`fwdFinishRO`, `Start.Config.fromInputReverse`), or its cut (`Input.toEnd`, a copy when an end is below the
+haystack's size) where the search would read past the end: in UTF-8 mode for a regex that can match the empty
+string (`skipSplits` reads `Input.isCharBoundary` of the haystack), for a span that ends past the end (no valid input
+does; `Hybrid.Regex.trySearch` builds its reverse search from the forward match's end, which no theorem bounds), and
+for a prefilter that is not local (`Util.Prefilter.Choice.isLocal`). The two answer alike (`LeangrepProofs/RegexAutomata/Hybrid/SearchEnd.lean`,
+`DFA.trySearchFwd_cut`, `DFA.trySearchRev_cut`). -/
+@[inline] def endInput (self : DFA) (input : Input) : Input :=
+  if self.nfa.hasEmpty && self.nfa.isUtf8 || input.haystackEnd < input.end ||
+      !Util.Prefilter.isLocalOpt self.config.getPrefilter input.haystack then
+    input.toEnd
+  else input
+
+-- ponytail: the cut stays for a regex that can match the empty string in UTF-8 mode and for a malformed prefilter;
+-- `isCharBoundary` reading the end, and a proof that `Finder.new` builds a local finder, would take it away.
+
 /-- `try_search_fwd`: the end of a match, skipping empty matches that split a code point when
 the NFA is in UTF-8 mode and can match the empty string. Errors: a quit byte, a give-up, an
 anchored mode the DFA does not support. The cache is returned by `LazyM.runOn` either way. -/
 @[inline]
 def trySearchFwd (self : DFA) (input : Input) : LazyM MatchError (Option HalfMatch) := do
-  let input := input.toEnd
+  let input := self.endInput input
   let utf8empty := self.nfa.hasEmpty && self.nfa.isUtf8
   let some hm ← Search.findFwd self input | return none
   if !utf8empty then return some hm
@@ -622,7 +645,7 @@ def trySearchFwd (self : DFA) (input : Input) : LazyM MatchError (Option HalfMat
 
 /-- `try_search_rev`: the start of a match, searching backwards from the end of the span. -/
 def trySearchRev (self : DFA) (input : Input) : LazyM MatchError (Option HalfMatch) := do
-  let input := input.toEnd
+  let input := self.endInput input
   let utf8empty := self.nfa.hasEmpty && self.nfa.isUtf8
   let some hm ← Search.findRev self input | return none
   if !utf8empty then return some hm

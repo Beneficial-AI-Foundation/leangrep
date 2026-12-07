@@ -210,7 +210,7 @@ theorem wk_nextEoi (dfa : DFA) (hN : FwdNfa dfa) (c : Cache) (sid : LazyStateID)
 theorem wk_eoi (dfa : DFA) (hN : FwdNfa dfa) (input : Input) (c : Cache) (sid : LazyStateID)
     (mat : Option HalfMatch) (hw : FwdWk dfa c sid) :
     FwdOp dfa c ((Search.eoiFwd dfa input sid mat).runOn c).2 := by
-  by_cases hlt : input.end < input.haystack.size
+  by_cases hlt : input.end < min input.haystackEnd input.haystack.size
   · rw [(eoiFwd_run_lt dfa input sid mat c hlt).1]
     exact (wk_next dfa hN c sid input.haystack[input.end]! hw).1
   · rw [(eoiFwd_run_ge dfa input sid mat c hlt).1]
@@ -1504,7 +1504,7 @@ theorem fwdLoop_quit (dfa : DFA) (hN : FwdNfa dfa) (input : Input) (pre : Option
       simp only [runOn_lift, runOn_pure] at hm
       have hm' := Except.ok.inj hm
       subst hm'
-      by_cases hlt : input.end < input.haystack.size
+      by_cases hlt : input.end < min input.haystackEnd input.haystack.size
       · obtain ⟨j, hj1, hj2, hj3, hj4⟩ := (eoiFwd_run_lt dfa input dfa.quitId mat c hlt).2 (s, last) (by rw [hr])
         rw [nextState_quit dfa _ _ hN.hdfa hc] at hj1
         have := Except.ok.inj hj1

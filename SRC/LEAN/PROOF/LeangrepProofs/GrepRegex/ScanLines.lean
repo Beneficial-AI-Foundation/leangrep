@@ -38,6 +38,10 @@ theorem window_toEnd (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) :
     (RegexMatcher.window hay pos).toEnd = RegexMatcher.window hay pos := by
   rw [window_eq hay pos hpos]; exact Input.toEnd_self _ (Nat.le_refl _)
 
+theorem window_endInput (dfa : Hybrid.DFA) (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) :
+    dfa.endInput (RegexMatcher.window hay pos) = RegexMatcher.window hay pos := by
+  rw [window_eq hay pos hpos]; exact Hybrid.DFA.endInput_self dfa _ (Nat.le_refl _)
+
 /-- `impossibleAt` is `isImpossible` of the line's window. -/
 theorem impossibleAt_eq (info : Meta.RegexInfo) (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) :
     info.isImpossible (RegexMatcher.window hay pos) = RegexMatcher.impossibleAt info hay.size pos := by
@@ -158,7 +162,7 @@ theorem trySearchFwd_window (dfa : Hybrid.DFA) (hu : (dfa.nfa.hasEmpty && dfa.nf
   have key : (dfa.trySearchFwd (RegexMatcher.window hay pos)).runOn c =
       (findFwd dfa (RegexMatcher.window hay pos)).runOn c := by
     unfold DFA.trySearchFwd
-    simp only [hu, runOn_bind, window_toEnd hay pos hpos]
+    simp only [hu, runOn_bind, window_endInput dfa hay pos hpos]
     generalize (Search.findFwd dfa _).runOn c = r
     obtain ⟨r1, c1⟩ := r
     cases r1 with
@@ -395,7 +399,7 @@ theorem fwdLoopRO_virt (dfa : Hybrid.DFA) (forward : Hybrid.Cache) (acc : Nat) (
     | false => rfl
     | true => exact fwdLoopRO_counters dfa forward _ none _ pre false univ at0 sid unknownRO 0 at0
   rw [hc, window_eq hay pos hpos]
-  exact fwdLoopRO_input dfa forward _ _ pre false univ at0 sid unknownRO 0 at0 rfl rfl rfl h1 (Nat.zero_le _)
+  exact fwdLoopRO_input dfa forward _ _ pre false univ at0 sid unknownRO 0 at0 rfl rfl rfl rfl h1 (Nat.zero_le _)
 
 set_option hygiene false in
 /-- A goal of the slow path's shape, both sides a match on one `findFwdImp` run. -/

@@ -9398,19 +9398,24 @@ theorem final_flag (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Bool) 
 
 theorem getElem_eq_bang (a : ByteArray) (i : Nat) (h : i < a.size) : a[i] = a[i]! := by simp [h]
 
+/-- The end of input `eoiFwd` reads (PLAN.md P21.20) is the haystack's size for an input with no end but it. -/
+theorem eoi_noEnd (input : Input) (h : input.haystackEnd = input.haystack.size) :
+    min input.haystackEnd input.haystack.size = input.haystack.size := by rw [h, Nat.min_self]
+
 theorem eoiFwd_run_lt (dfa : DFA) (input : Input) (sid : LazyStateID) (mat : Option HalfMatch) (c : Cache)
-    (h : input.end < input.haystack.size) :
+    (h : input.end < min input.haystackEnd input.haystack.size) :
     ((Search.eoiFwd dfa input sid mat).runOn c).2 = ((dfa.nextState sid input.haystack[input.end]!).runOn c).2 ∧
     ∀ x, ((Search.eoiFwd dfa input sid mat).runOn c).1 = .ok x →
       ∃ j, ((dfa.nextState sid input.haystack[input.end]!).runOn c).1 = .ok j ∧ x.1 = j ∧
         (j.isMatch = true ∨ j.isQuit = false) ∧
         x.2 = (if j.isMatch then some (HalfMatch.new (dfa.matchPattern ((dfa.nextState sid input.haystack[input.end]!).runOn c).2 j 0) input.end) else mat) := by
   have e : input.getSpan.end = input.end := rfl
-  have h' : input.getSpan.end < input.haystack.size := by rw [e]; exact h
+  have h' : input.getSpan.end < min input.haystackEnd input.haystack.size := by rw [e]; exact h
   unfold Search.eoiFwd Search.step
   dsimp only
   rw [dite_eq_left_of_eq_true (eq_true h')]
-  have hb : input.haystack[input.getSpan.end] = input.haystack[input.end]! := getElem_eq_bang _ _ h'
+  have hb : input.haystack[input.getSpan.end] = input.haystack[input.end]! :=
+    getElem_eq_bang _ _ (Nat.lt_of_lt_of_le h' (Nat.min_le_right _ _))
   rw [hb]
   simp only [runOn_bind, runOn_adapt, e]
   generalize hr : (dfa.nextState sid input.haystack[input.end]!).runOn c = r
@@ -9437,14 +9442,14 @@ theorem eoiFwd_run_lt (dfa : DFA) (input : Input) (sid : LazyStateID) (mat : Opt
         exact ⟨j, rfl, rfl, Or.inr (by simpa using hq), by simp [hm]⟩
 
 theorem eoiFwd_run_ge (dfa : DFA) (input : Input) (sid : LazyStateID) (mat : Option HalfMatch) (c : Cache)
-    (h : ¬ input.end < input.haystack.size) :
+    (h : ¬ input.end < min input.haystackEnd input.haystack.size) :
     ((Search.eoiFwd dfa input sid mat).runOn c).2 = ((dfa.nextEoiState sid).runOn c).2 ∧
     ∀ x, ((Search.eoiFwd dfa input sid mat).runOn c).1 = .ok x →
       ∃ j, ((dfa.nextEoiState sid).runOn c).1 = .ok j ∧ x.1 = j ∧
         x.2 = (if j.isMatch then some (HalfMatch.new (dfa.matchPattern ((dfa.nextEoiState sid).runOn c).2 j 0)
-          input.haystack.size) else mat) := by
+          (min input.haystackEnd input.haystack.size)) else mat) := by
   have e : input.getSpan.end = input.end := rfl
-  have h' : ¬ input.getSpan.end < input.haystack.size := by rw [e]; exact h
+  have h' : ¬ input.getSpan.end < min input.haystackEnd input.haystack.size := by rw [e]; exact h
   unfold Search.eoiFwd Search.step
   dsimp only
   rw [dite_eq_right_of_eq_false (eq_false h')]
@@ -9630,8 +9635,9 @@ theorem eoiFwd_spec (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid :
   have hsid : Cache.IdOk dfa c sid ∧ 3 ≤ sid.asUsizeUntagged / dfa.stride := ⟨hinv.id.1, h3⟩
   have hheld : sid.isStart = true → Cache.Held dfa c sid := fun h => by
     rw [hfl.2.2.2.2.1] at h; exact absurd h (by decide)
-  by_cases hlt : input.end < input.haystack.size
+  by_cases hlt : input.end < min input.haystackEnd input.haystack.size
   · obtain ⟨hcache, hrun⟩ := eoiFwd_run_lt dfa input sid mat c hlt
+    replace hlt : input.end < input.haystack.size := Nat.lt_of_lt_of_le hlt (Nat.min_le_right _ _)
     obtain ⟨hP, hK, hR⟩ := DFA.nextState_spec dfa sid input.haystack[input.end]! c hN.hdfa hN.hwf hN.hsz hinv.cache
       hsid hheld
     refine ⟨hcache ▸ hP, hcache ▸ hK, fun hv hno x hx => ?_⟩
@@ -9658,6 +9664,7 @@ theorem eoiFwd_spec (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid :
     refine ⟨hcache ▸ hP, hcache ▸ hK, fun hv hno x hx => ?_⟩
     obtain ⟨j, hj, hx1, hx2⟩ := hrun x hx
     obtain ⟨hI, -, hT⟩ := hR j hj
+    rw [eoi_noEnd input hv.noEnd] at hlt hx2
     have hend : input.haystack.size = input.end := by have := hv.end_le; omega
     obtain ⟨th, rs, hrep⟩ := hinv.rep ⟨hv, hno⟩ (fun h => absurd h hlt)
     rw [hend] at hx2
@@ -9862,14 +9869,14 @@ theorem eoiFwd_dead (dfa : DFA) (input : Input) (c : Cache) (mat : Option HalfMa
     (Search.eoiFwd dfa input dfa.deadId mat).runOn c = (.ok (dfa.deadId, mat), c) := by
   obtain ⟨-, -, -, -, -, hdm, hdq, -⟩ := sentinel_tags dfa hdfa
   have e : input.getSpan.end = input.end := rfl
-  by_cases hlt : input.end < input.haystack.size
-  · have h' : input.getSpan.end < input.haystack.size := by rw [e]; exact hlt
+  by_cases hlt : input.end < min input.haystackEnd input.haystack.size
+  · have h' : input.getSpan.end < min input.haystackEnd input.haystack.size := by rw [e]; exact hlt
     unfold Search.eoiFwd Search.step
     dsimp only
     rw [dite_eq_left_of_eq_true (eq_true h')]
     simp only [runOn_bind, runOn_adapt, nextState_dead dfa c _ hdfa hc, hdm, hdq]
     rfl
-  · have h' : ¬ input.getSpan.end < input.haystack.size := by rw [e]; exact hlt
+  · have h' : ¬ input.getSpan.end < min input.haystackEnd input.haystack.size := by rw [e]; exact hlt
     unfold Search.eoiFwd Search.step
     dsimp only
     rw [dite_eq_right_of_eq_false (eq_false h')]
@@ -9897,8 +9904,9 @@ theorem eoiFwd_spec_tagged (dfa : DFA) (input : Input) (anch : Bool) (c : Cache)
     · exact absurd h hnd
   have hsid : Cache.IdOk dfa c sid ∧ 3 ≤ sid.asUsizeUntagged / dfa.stride := ⟨hinv.id.1, h3⟩
   have hheld : sid.isStart = true → Cache.Held dfa c sid := hinv.held
-  by_cases hlt : input.end < input.haystack.size
+  by_cases hlt : input.end < min input.haystackEnd input.haystack.size
   · obtain ⟨hcache, hrun⟩ := eoiFwd_run_lt dfa input sid mat c hlt
+    replace hlt : input.end < input.haystack.size := Nat.lt_of_lt_of_le hlt (Nat.min_le_right _ _)
     obtain ⟨hP, hK, hR⟩ := DFA.nextState_spec dfa sid input.haystack[input.end]! c hN.hdfa hN.hwf hN.hsz hinv.cache
       hsid hheld
     refine ⟨hcache ▸ hP, hcache ▸ hK, fun hv hno x hx => ?_⟩
@@ -9925,6 +9933,7 @@ theorem eoiFwd_spec_tagged (dfa : DFA) (input : Input) (anch : Bool) (c : Cache)
     refine ⟨hcache ▸ hP, hcache ▸ hK, fun hv hno x hx => ?_⟩
     obtain ⟨j, hj, hx1, hx2⟩ := hrun x hx
     obtain ⟨hI, -, hT⟩ := hR j hj
+    rw [eoi_noEnd input hv.noEnd] at hlt hx2
     have hend : input.haystack.size = input.end := by have := hv.end_le; omega
     obtain ⟨th, rs, hrep⟩ := hinv.rep ⟨hv, hno⟩ (fun h => absurd h hlt)
     rw [hend] at hx2

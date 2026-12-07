@@ -186,6 +186,24 @@ def isFast : Choice → Bool
   | .byteSet _ | .rabinKarp .. | .ahoCorasick .. => false
   | _ => true
 
+/-- Whether `find` reads only the span it is given, so that its search of `haystack` up to an end answers what its
+search of the copy cut there answers (`LeangrepProofs/GrepRegex/PrefilterCut.lean`, `Choice.find_extract`). False
+only for a memmem finder whose Two-Way critical position is not inside its needle, and for a Rabin-Karp skip table
+whose offset is not below the hash length: those would read past the end.
+`Skip.new` builds no such table (`Skip.new_wf`, `SkipWF.k_lt`); that `Finder.new` builds no such finder is checked by
+suite `printer-util`, not proved. False too for a haystack of `USize.size` bytes or more (it cannot be indexed by a
+`USize`). Constant time. Not Rust's (PLAN.md P21.20; `GrepRegex.RegexMatcher.preLocal`
+before). -/
+def isLocal (self : Choice) (haystack : ByteArray) : Bool :=
+  haystack.usize.toNat == haystack.size &&
+  match self with
+  | .memmem f =>
+    match f.kind with
+    | .twoWay tw _ => tw.criticalPos < f.needle.size
+    | _ => true
+  | .rabinKarp rk (some s) => s.k < rk.hashLen
+  | _ => true
+
 end Choice
 
 end Prefilter
@@ -213,6 +231,12 @@ def find (self : Prefilter) (haystack : ByteArray) (span : Span) : Option Span :
 
 def «prefix» (self : Prefilter) (haystack : ByteArray) (span : Span) : Option Span :=
   self.pre.«prefix» haystack span
+
+/-- `Choice.isLocal` of an optional prefilter (none reads nothing). -/
+def isLocalOpt (pre : Option Prefilter) (haystack : ByteArray) : Bool :=
+  match pre with
+  | none => true
+  | some p => p.pre.isLocal haystack
 
 /-- The literals of a sequence as byte arrays (Rust: `Seq::literals` given to `Prefilter::new`). -/
 def needles (lits : Array RegexSyntax.Hir.Literal.Literal) : Array ByteArray :=

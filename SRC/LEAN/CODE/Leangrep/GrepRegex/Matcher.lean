@@ -279,20 +279,10 @@ mode, a cache without the lazy DFA's). -/
 
 /-! ### `foldMatchesTo` (PLAN.md Phase 21, step 3, P21.12) -/
 
-/-- Whether the prefilter reads only the span it is given, so that its search of `haystack` up to an
-end answers what its search of the copy cut there answers (`find_cut`). False only for a memmem finder
-whose Two-Way critical position is not inside its needle, and for a Rabin-Karp skip table whose offset is
-not below the hash length or a haystack of `USize.size` bytes or more: those would read past the end.
-`Skip.new` builds no such table (`Skip.new_wf`, `SkipWF.k_lt`); that `Finder.new` builds no such finder is
-checked by suite `printer-util`, not proved. Constant time. -/
+/-- Whether the prefilter reads only the span it is given (`find_cut`): `Util.Prefilter.Choice.isLocal`, which the
+lazy DFA reads too (`Hybrid.DFA.endInput`, PLAN.md P21.20). -/
 def preLocal (c : RegexAutomata.Util.Prefilter.Choice) (haystack : ByteArray) : Bool :=
-  match c with
-  | .memmem f =>
-    match f.kind with
-    | .twoWay tw _ => tw.criticalPos < f.needle.size
-    | _ => true
-  | .rabinKarp rk (some s) => s.k < rk.hashLen && haystack.usize.toNat == haystack.size
-  | _ => true
+  c.isLocal haystack
 
 -- ponytail: a malformed memmem finder or skip table keeps the copy (`preLocal`); a proof that `Finder.new`'s
 -- critical position is inside its needle (with `Skip.new_wf`) would let the override drop the test and the copy.

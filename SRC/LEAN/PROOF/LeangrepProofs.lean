@@ -19,6 +19,7 @@ import PROOF.LeangrepProofs.GrepRegex.Matcher
 import PROOF.LeangrepProofs.GrepRegex.NonMatching
 import PROOF.LeangrepProofs.GrepRegex.ScanLines
 import PROOF.LeangrepProofs.GrepRegex.FoldMatches
+import PROOF.LeangrepProofs.GrepRegex.PrefilterCut
 import PROOF.LeangrepProofs.GrepRegex.Strip
 import PROOF.LeangrepProofs.Ignore.Dir
 import PROOF.LeangrepProofs.Ignore.Gitignore
@@ -28,6 +29,7 @@ import PROOF.LeangrepProofs.Printer.Standard
 import PROOF.LeangrepProofs.Printer.Util
 import PROOF.LeangrepProofs.RegexAutomata.Hybrid.Dfa
 import PROOF.LeangrepProofs.RegexAutomata.Hybrid.Search
+import PROOF.LeangrepProofs.RegexAutomata.Hybrid.SearchEnd
 import PROOF.LeangrepProofs.RegexAutomata.Hybrid.SearchRO
 import PROOF.LeangrepProofs.RegexAutomata.Meta.Literal
 import PROOF.LeangrepProofs.RegexAutomata.Meta.Regex

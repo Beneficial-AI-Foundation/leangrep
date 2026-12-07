@@ -127,7 +127,8 @@ def fromInputForward (input : Input) : Config :=
 
 /-- `from_input_reverse`: the byte just after the search, if any. -/
 def fromInputReverse (input : Input) : Config :=
-  { lookBehind := input.haystack[input.end]?, anchored := input.getAnchored }
+  { lookBehind := if input.end < input.haystackEnd then input.haystack[input.end]? else none,
+    anchored := input.getAnchored }
 
 def setLookBehind (self : Config) (byte : Option UInt8) : Config := { self with lookBehind := byte }
 def setAnchored (self : Config) (mode : Anchored) : Config := { self with anchored := mode }
