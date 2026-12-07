@@ -26294,3 +26294,21 @@ end of `Input`'s bullets rewritten).
 
 **Next.** P21.20, then P21.21 (building sessions, by their steps). Step 5's rest (the PikeVM's reads and the replacer's
 captures) waits for Q-89's answer and its planning session.
+
+## Session 485, continued: 2026-12-07: P21.20 and P21.21 checked end to end as printed
+
+A fresh worktree (`leangrep-s485e`) of `f6f4332` with the collaborator's rename, PLAN.md as committed in `f64eb5d` (its
+steps and both `diff` blocks the same bytes as the copy the run read). Steps 1 to 3 of P21.20, then of P21.21 over it,
+run line by line as printed (`e2e/e2e.log` of the evidence):
+
+- **P21.20**: the patch extracted by its `awk` line, `git apply --check` and applied; `lake build` 412 jobs before, 414
+  after; the binaries `0d633b2611a0faaf` and `411a373edd3f5941`, the printed hashes; step 2's table as printed, 0
+  `DIFF`; `lake test` 81 summary lines, 733,125 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0
+  failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`; `graph-same`; `md-same`; `0`; `639`.
+- **P21.21**: likewise; `lake build` 414 jobs; the binaries `411a373edd3f5941` and `4de6347868c3a70b`, the printed
+  hashes; step 2's table as printed (`one_only_matching_dense` 0.876), 0 `DIFF`; the same test, difftest and lint
+  counts; `graph-same`; `md-same`; `0`; `639`.
+- A note for the building sessions: step 2's `/usr/bin/grep -c DIFF` prints `0` and exits 1 when no line differs; the
+  count, not the exit code, is the reading.
+- **Time**: one schedule A, B, B, A of the gate script on P21.20 as printed, in `leangrep-s485e`, started after this
+  commit; the next entry has its reading.
