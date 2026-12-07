@@ -181,45 +181,98 @@ private theorem searchNofail_hybrid (core : Meta.Core) (input : Input) (c : Meta
   obtain ⟨⟨pid, sl⟩, pc⟩ := p
   rfl
 
-/-- The default body's search of `hay` from `pos`, for the `Core` strategy with a lazy DFA, on a cache whose main
-half has the lazy DFA's cache `hc`: `coreFind`'s, on the cache split in two. -/
+/-! The override searches the buffer with its end at `stop` (PLAN.md P21.21), the default body the copy cut there:
+the input of the one is the cut of the other's (`input_cutAt`), and each step of `Meta.Regex.searchWith` answers
+alike on an input and its cut: `isImpossible_cut`, `trySearch_cut` (the lazy DFA's, `DFA.trySearchFwd_cut` and
+`DFA.trySearchRev_cut`) and `searchNofail_cut` (the PikeVM searches `Input.toEnd`, the cut). -/
+
+/-- `isImpossible` reads the end of input as `min input.haystackEnd input.haystack.size`, the cut's size. -/
+theorem isImpossible_cut (info : Meta.RegexInfo) (i : Input) : info.isImpossible i.cut = info.isImpossible i := by
+  have hc : min i.cut.haystackEnd i.cut.haystack.size = min i.haystackEnd i.haystack.size := by
+    show min i.cut.haystack.size i.cut.haystack.size = _
+    rw [Nat.min_self, Input.cut_size]
+  unfold Meta.RegexInfo.isImpossible
+  rw [hc]; rfl
+
+/-- The lazy DFA's search (forward, then reverse from the match's end) of an input is its search of the input's cut. -/
+theorem trySearch_cut (h : Hybrid.Regex) (i : Input) (hE : i.haystackEnd ≤ i.haystack.size)
+    (hs : i.haystackStart ≤ i.start) : h.trySearch i.cut = h.trySearch i := by
+  unfold Hybrid.Regex.trySearch
+  rw [Hybrid.DFA.trySearchFwd_cut h.forward i hE hs]
+  have hr : ∀ o : Nat, h.reverse.trySearchRev { i.cut with span := ⟨i.cut.start, o⟩, anchored := .yes, earliest := false } =
+      h.reverse.trySearchRev { i with span := ⟨i.start, o⟩, anchored := .yes, earliest := false } :=
+    fun o => Hybrid.DFA.trySearchRev_cut h.reverse { i with span := ⟨i.start, o⟩, anchored := .yes, earliest := false } hE
+  simp only [hr]
+  rfl
+
+theorem searchNofail_cut (core : Meta.Core) (i : Input) (hE : i.haystackEnd ≤ i.haystack.size) :
+    core.searchNofail i.cut = core.searchNofail i := by
+  have hp : ∀ slots, core.pikevm.searchSlots i.cut slots = core.pikevm.searchSlots i slots := by
+    intro slots
+    unfold Nfa.Thompson.PikeVM.searchSlots
+    rw [Input.toEnd_cut, Input.toEnd_eq_cut i hE]
+  unfold Meta.Core.searchNofail
+  simp only [hp]
+
+/-- The default body's input, on the copy cut at `stop`, is the cut of the override's, on the buffer with its end at
+`stop`. -/
+theorem input_cutAt (hay : ByteArray) (stop pos : Nat) (hstop : stop ≤ hay.size) (hpos : pos ≤ stop) :
+    RegexMatcher.input (Matcher.cutAt hay stop) pos =
+      ({ haystack := hay, span := ⟨pos, stop⟩, anchored := .no, earliest := false, haystackEnd := stop } : Input).cut := by
+  have hsz : (Matcher.cutAt hay stop).size = stop := by rw [size_cutAt]; omega
+  unfold RegexMatcher.input
+  rw [setRange_eq _ pos (by omega), hsz]
+  unfold Input.cut Input.logical
+  have hc : Matcher.cutAt hay stop = hay.extract 0 stop := by
+    unfold Matcher.cutAt
+    split
+    · rfl
+    · have : stop = hay.size := by omega
+      subst this; exact ByteArray.extract_zero_size.symm
+  rw [hc]
+  have hs : (hay.extract 0 stop).size = stop := by rw [ByteArray.size_extract]; omega
+  simp only [hs]
+
+/-- The default body's search of the copy cut at `stop` from `pos`, for the `Core` strategy with a lazy DFA, on a cache
+whose main half has the lazy DFA's cache `hc`: `coreFind`'s on the buffer up to `stop`, on the cache split in two. -/
 theorem findAt_core (m : RegexMatcher) (c : Meta.Core) (hst : m.regex.strat = .core c) (h : Hybrid.Regex)
-    (hh : c.hybrid = some h) (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) (rest : Meta.Cache)
-    (hc : Hybrid.Regex.Cache) (fastLine : Option Meta.Cache) :
-    Matcher.findAt m hay pos ⟨{ rest with hybrid := some hc }, fastLine⟩ =
-      match RegexMatcher.coreFind c h m.regex.info hay pos rest hc with
+    (hh : c.hybrid = some h) (hay : ByteArray) (stop pos : Nat) (hstop : stop ≤ hay.size) (hpos : pos ≤ stop)
+    (rest : Meta.Cache) (hc : Hybrid.Regex.Cache) (fastLine : Option Meta.Cache) :
+    Matcher.findAt m (Matcher.cutAt hay stop) pos ⟨{ rest with hybrid := some hc }, fastLine⟩ =
+      match RegexMatcher.coreFind c h m.regex.info hay stop pos rest hc with
       | (r, rest, hc) =>
         (⟨{ rest with hybrid := some hc }, fastLine⟩, .ok (r.map fun x => Matcher.Match.new x.start x.end)) := by
-  rw [findAt_eq, Meta.Regex.searchWith_run, input_toEnd hay pos hpos]
-  unfold RegexMatcher.coreFind RegexMatcher.input
-  rw [setRange_eq hay pos hpos]
+  have hsz : (Matcher.cutAt hay stop).size = stop := by rw [size_cutAt]; omega
+  rw [findAt_eq, Meta.Regex.searchWith_run, input_toEnd _ pos (by omega), input_cutAt hay stop pos hstop hpos]
+  unfold RegexMatcher.coreFind
+  rw [isImpossible_cut]
   by_cases hi : m.regex.info.isImpossible
-      { haystack := hay, span := ⟨pos, hay.size⟩, anchored := .no, earliest := false, haystackStart := 0 } = true
+      { haystack := hay, span := ⟨pos, stop⟩, anchored := .no, earliest := false, haystackEnd := stop } = true
   · simp only [hi, ↓reduceIte]
   · simp only [hi, Bool.false_eq_true, ↓reduceIte, hst, Meta.Strategy.search]
-    rw [Meta.Core.search_run_some c h hh _ _ hc rfl]
+    rw [Meta.Core.search_run_some c h hh _ _ hc rfl, trySearch_cut h _ hstop (Nat.zero_le _)]
     generalize Hybrid.Regex.M.runOn (h.trySearch _) hc = p
     obtain ⟨r, hc'⟩ := p
     cases r with
     | ok r => rfl
     | error e =>
       dsimp only
-      rw [searchNofail_hybrid]
+      rw [searchNofail_hybrid, searchNofail_cut c _ hstop]
       rfl
 
 /-- info: 'Leangrep.GrepRegex.findAt_core' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms findAt_core
 
-/-- `coreMatches` is the default body's loop on `hay`, on the cache split in two, for the `Core` strategy with a
-lazy DFA. -/
+/-- `coreMatches` on the buffer up to `stop` is the default body's loop on the copy cut there, on the cache split in
+two, for the `Core` strategy with a lazy DFA. -/
 theorem coreMatches_eq (m : RegexMatcher) (c : Meta.Core) (hst : m.regex.strat = .core c) (h : Hybrid.Regex)
-    (hh : c.hybrid = some h) (hay : ByteArray) (fastLine : Option Meta.Cache)
+    (hh : c.hybrid = some h) (hay : ByteArray) (stop : Nat) (hstop : stop ≤ hay.size) (fastLine : Option Meta.Cache)
     {σ : Type} (step : σ → Matcher.Match → σ × Bool) :
     ∀ (fuel lastEnd : Nat) (lastMatch : Option Nat) (rest : Meta.Cache) (hc : Hybrid.Regex.Cache) (s : σ),
-      Matcher.foldLoop (Matcher.findAt m hay) hay.size step fuel lastEnd lastMatch
+      Matcher.foldLoop (Matcher.findAt m (Matcher.cutAt hay stop)) stop step fuel lastEnd lastMatch
           ⟨{ rest with hybrid := some hc }, fastLine⟩ s =
-        match RegexMatcher.coreMatches c h m.regex.info hay step fuel lastEnd lastMatch rest hc s with
+        match RegexMatcher.coreMatches c h m.regex.info hay stop step fuel lastEnd lastMatch rest hc s with
         | (rest, hc, s) => ((⟨{ rest with hybrid := some hc }, fastLine⟩, .ok ()), s) := by
   intro fuel
   induction fuel with
@@ -227,11 +280,11 @@ theorem coreMatches_eq (m : RegexMatcher) (c : Meta.Core) (hst : m.regex.strat =
   | succ n ih =>
     intro lastEnd lastMatch rest hc s
     unfold Matcher.foldLoop RegexMatcher.coreMatches
-    by_cases hgt : lastEnd > hay.size
+    by_cases hgt : lastEnd > stop
     · simp only [hgt, ↓reduceIte]
     · simp only [hgt, ↓reduceIte]
-      rw [findAt_core m c hst h hh hay lastEnd (by omega) rest hc fastLine]
-      generalize RegexMatcher.coreFind c h m.regex.info hay lastEnd rest hc = p
+      rw [findAt_core m c hst h hh hay stop lastEnd hstop (by omega) rest hc fastLine]
+      generalize RegexMatcher.coreFind c h m.regex.info hay stop lastEnd rest hc = p
       obtain ⟨r, rest', hc'⟩ := p
       cases r with
       | none => rfl
@@ -266,7 +319,10 @@ theorem RegexMatcher.foldMatchesTo_eq (m : RegexMatcher) (haystack : ByteArray) 
     dsimp only
     split
     · rename_i h capmatches pikevm hc nofail fastLine hh
-      exact (coreMatches_eq m c hst h hh _ fastLine step _ pos none { capmatches, pikevm, nofail } hc s).symm
+      have hle := Nat.min_le_right stop haystack.size
+      rw [cutAt_min haystack stop, size_cutAt, Nat.min_eq_left hle]
+      exact (coreMatches_eq m c hst h hh haystack _ hle fastLine step _ pos none { capmatches, pikevm, nofail } hc
+        s).symm
     · rfl
   | pre p =>
     dsimp only

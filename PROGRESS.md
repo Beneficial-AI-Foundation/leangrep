@@ -429,6 +429,21 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   regex in UTF-8 mode and for a malformed prefilter; the upgrade path: `isCharBoundary` reading the end, and a proof that
   `Finder.new` builds a local finder) and `Leangrep/RegexAutomata/Util/Search.lean` line 157 (`toEnd`: the PikeVM
   reading the end itself, step 5).
+- **Phase 21, after P21.21 (session 487): the matcher sets the end, the `Core` strategy's matches on the buffer without
+  the copy, kept.** `one_only_matching_dense` 457.033 to 367.574 ms on the medians in the first schedule (−19.57%; on the
+  means 456 to 368 ms, 5.6x rg), and 455.693 to 362.742 ms over the two schedules pooled (−20.40%; on the means 457 to
+  366 ms, 5.6x rg); recorded, not required: `one_dense_captures` 92.257 to 87.219 ms (−5.46%, pooled) and
+  `one_only_matching` +2.20% (pooled, within). The instructions of P21.20's binary against this patch's (`pr66-instr.sh`):
+  0.876 on `one_only_matching_dense`, 0.951 on `one_dense_captures`, 0.980 on `one_only_matching`, the other six 1.000 to
+  1.001; no `DIFF`. Geometric means of the two schedules pooled, after ÷ before 1.001 (54 cases), 1.005 (first 47) and
+  0.994 (controls); after ÷ rg 2.18x, 2.08x and 1.67x. The first schedule's two eligible regressions,
+  `start_unicode_casei` (+10.13% on the medians) and `compile_words_10k` (+10.56%), are not the target and the patch does
+  not reach them: the same instructions in P21.20's and this patch's binaries (420.95 M and 371.28 M), so Phase 18's one
+  confirmation schedule ran: neither is an eligible regression in it (−0.45% and +0.34%) nor in the pool (+0.40% and
+  +6.45%), so neither is a regression. What stays: the PikeVM's fallback still searches `Input.toEnd`, the copy; the
+  other strategies keep `cutAt`; the replacer's captures (step 5's rest, `capturesAtTo`, A-83). The `-- ponytail:` comment
+  of `Leangrep/GrepRegex/Matcher.lean` is at line 288 (`preLocal`: a malformed memmem finder or skip table keeps the
+  copy; `/usr/bin/grep -n ponytail SRC/LEAN/CODE/Leangrep/GrepRegex/Matcher.lean`).
 
 ## Entry format
 
@@ -26580,3 +26595,368 @@ Phase 18 gate reading, decision on medians (A-35) (A = before, B = after; intege
 
 **Next.** P21.21 (session 487, by its steps). Then the planning session for step 5's rest: the PikeVM's own reads,
 `meta`'s entries without `toEnd`, and the replacer's captures through `capturesAtTo` (A-83).
+
+## Session 487: 2026-12-07: P21.21 the matcher sets the end: the `Core` strategy's matches on the buffer up to the line's end: kept
+
+A coordinator and three Orca workers (Sonnet 5.5); workers 1 and 2 ran steps 1 to 4 and one confirmation schedule, this
+entry is worker 3's step 5. Started from `de012cb` (session 486, P21.20). The collaborator's uncommitted rename in
+`Leangrep/AhoCorasick/Packed/RabinKarp.lean` was present and is **not** committed (neither is it in the patch): the two
+files of the patch, PLAN.md, PROGRESS.md and PORT_MAP.md are added by name. Evidence:
+`/home/semar/.cache/leangrep-baselines/p21.20-21-run/`, `.lake/p21/P21.21/` and `.lake/p21/P21.21b/`.
+
+- **Step 1.** The patch extracted by the task's `awk` line and applied as printed. Binaries: A (before, `main` = P21.20's
+  B) `411a373edd3f5941`, B (after) `4de6347868c3a70b`: the printed hashes (`sha256sum` over
+  `.lake/p21/P21.21/A` and `.lake/p21/P21.21/B`). `lake build` 414 jobs before and after.
+- **Step 2, instructions** (`pr66-instr.sh`, millions of `instructions:u`, the mean of five runs; `DIFF` count 0).
+  `B/A`: `one_only_matching_dense` 0.876 (bound under 0.90), `one_dense_captures` 0.951 (under 0.97),
+  `one_only_matching` 0.980 (under 1.00), the other six 1.000 to 1.001 (bounds 0.99 to 1.01). The table equals session
+  485's (PLAN.md P21.21 "Measured") but for two rg cells (679.3 for 679.2, 37.5 for 37.6). `.lake/p21/P21.21/instr.txt`:
+
+```
+case rg A B B/A  [M instructions:u; A 411a373edd3f5941, B 4de6347868c3a70b]
+json_invert_8m 5331.9 8537.8 8536.0 1.000
+json_invert_2m 540.8 894.4 894.2 1.000
+one_only_matching_dense 679.3 5158.2 4516.1 0.876
+one_dense_captures 62.7 735.4 699.5 0.951
+one_only_matching 87.1 333.0 326.4 0.980
+one_count_matches_dense 327.5 1602.0 1603.1 1.001
+ml_dense_4m 168.0 1291.7 1291.7 1.000
+ctl_one_literal 11.8 22.8 22.8 1.000
+ctl_tree_literal 37.5 161.6 161.6 1.000
+```
+
+- **Step 3, the four commands** (the patched tree): `Build completed successfully (414 jobs).`; `lake test`:
+  `81 summary lines, 733125 passed, 0 failed, 25968 skipped` (no test moves); `difftest-selftest: 26 passed, 0 failed`;
+  `difftest: 2903 passed, 0 failed`; `lint: ok`; `graph-same`; `md-same`; `0` (no SPEC file or `specs.csv` change);
+  `639` axiom-guard lines (unchanged). Worker 1's logs: `.lake/p21/P21.21/steps/`.
+- **Step 4, the first schedule** (`.lake/p21/P21.21/`; A, B, B, A; 17:45 to about 18:24): the gate exited 0, every
+  `*.exit` 0, every `*.err` empty; batch start loads (1-minute) 1.78, 1.95, 1.62, 1.98. Both pooled files say `Checks
+  passed` (18 samples a binary). The hist file: `ELIGIBLE REGRESSIONS: ['start_unicode_casei', 'compile_words_10k'].`
+  (on the medians 39.683 to 43.704 ms, +10.13%, and 34.730 to 38.398 ms, +10.56%) and `ELIGIBLE TARGET GAINS:
+  ['one_only_matching_dense'].` (**457.033 to 367.574 ms, −19.57%**; on the means 456 to 368 ms, 5.6x rg). The ctl file:
+  none, none. Geometric means, after ÷ before 1.010 (54 cases), 1.013 (first 47), 1.009 (controls); after ÷ rg 2.20x
+  (54), 2.10x (first 47), 1.68x (controls). The two tables, `mean-table.py`'s whole output:
+
+`.lake/p21/P21.21/pooled.hist.txt`:
+
+```
+| case | rg | grep-U | grep-C | leangrep before | leangrep after | change | after ÷ rg | after ÷ grep-U | output |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| tree_files | 10.0 | – | – | 17.4 | 17.8 | +2.1% | 1.8x | – | ok |
+| tree_files_pipe | 10.2 | – | – | 17.8 | 17.6 | -1.2% | 1.7x | – | ok |
+| tree_literal | 16.4 | 19.0 | 18.9 | 39.7 | 39.9 | +0.4% | 2.4x | 2.1x | ok |
+| tree_literal_pipe | 16.4 | 19.2 | 18.8 | 37.8 | 38.3 | +1.2% | 2.3x | 2.0x | ok |
+| tree_literal_casei | 17.8 | 18.9 | 19.9 | 44.5 | 45.5 | +2.2% | 2.6x | 2.4x | ok |
+| tree_re_literal_suffix | 16.9 | 24.1 | 21.6 | 44.8 | 45.3 | +1.1% | 2.7x | 1.9x | ok |
+| tree_word | 16.3 | 19.0 | 19.2 | 39.2 | 40.0 | +2.1% | 2.4x | 2.1x | ok |
+| tree_unicode_greek | 38.8 | – | – | 69.2 | 71.1 | +2.9% | 1.8x | – | ok |
+| tree_unicode_word | 20.5 | 24.5 | 21.8 | 44.6 | 44.6 | -0.1% | 2.2x | 1.8x | ok |
+| tree_no_literal | 45.4 | 657 | 43.8 | 110 | 112 | +1.7% | 2.5x | 0.2x | ok |
+| tree_alternates | 17.2 | 25.3 | 24.9 | 40.0 | 39.8 | -0.5% | 2.3x | 1.6x | ok |
+| tree_alternates_casei | 20.8 | 32.3 | 33.1 | 48.7 | 49.0 | +0.6% | 2.4x | 1.5x | ok |
+| tree_type | 14.2 | 19.3 | 19.0 | 33.5 | 33.4 | -0.4% | 2.4x | 1.7x | ok |
+| one_literal | 7.1 | 9.6 | 9.3 | 10.9 | 10.9 | +0.1% | 1.5x | 1.1x | ok |
+| one_literal_casei | 8.4 | 9.1 | 10.5 | 15.4 | 15.6 | +1.8% | 1.9x | 1.7x | ok |
+| one_literal_word | 7.9 | 14.2 | 13.8 | 13.5 | 13.6 | +1.1% | 1.7x | 1.0x | ok |
+| one_alternate | 8.5 | 20.0 | 20.3 | 14.6 | 14.1 | -3.0% | 1.7x | 0.7x | ok |
+| one_surrounding_words | 13.1 | 31.4 | 17.3 | 25.0 | 25.8 | +3.2% | 2.0x | 0.8x | ok |
+| one_no_literal | 37.8 | 652 | 39.0 | 84.5 | 86.1 | +1.9% | 2.3x | 0.1x | ok |
+| one_dense | 9.5 | 21.6 | 21.2 | 23.8 | 24.2 | +1.8% | 2.5x | 1.1x | ok |
+| one_invert | 72.6 | 65.1 | 65.0 | 64.2 | 64.0 | -0.2% | 0.9x | 1.0x | ok |
+| one_every_line | 33.8 | 19.6 | 19.6 | 55.9 | 57.5 | +2.8% | 1.7x | 2.9x | ok |
+| one_only_matching | 12.9 | – | – | 38.4 | 38.7 | +0.7% | 3.0x | – | ok |
+| one_multiline | 13.8 | – | – | 21.5 | 22.3 | +3.8% | 1.6x | – | ok |
+| start_literal | 5.1 | 4.5 | 4.1 | 7.1 | 7.3 | +2.8% | 1.4x | 1.6x | ok |
+| start_unicode | 12.5 | 4.5 | 4.3 | 40.0 | 41.5 | +3.6% | 3.3x | 9.3x | ok |
+| start_unicode_casei | 12.6 | 4.5 | 4.2 | 39.4 | 43.2 | +9.5% | 3.4x | 9.5x | ok |
+| ml_dense_1m | 8.7 | – | – | 30.3 | 30.5 | +0.6% | 3.5x | – | ok |
+| ml_dense_4m | 17.0 | – | – | 94.2 | 95.9 | +1.8% | 5.6x | – | ok |
+| one_miss | 7.0 | 6.9 | 6.7 | 11.0 | 10.7 | -2.9% | 1.5x | 1.5x | ok |
+| out_invert_2m | 11.7 | 10.1 | 9.9 | 12.9 | 12.6 | -2.5% | 1.1x | 1.2x | ok |
+| out_invert_8m | 49.8 | 45.6 | 46.6 | 45.9 | 46.2 | +0.6% | 0.9x | 1.0x | ok |
+| json_invert_2m | 50.9 | – | – | 97.7 | 98.8 | +1.1% | 1.9x | – | ok |
+| json_invert_8m | 422 | – | – | 803 | 827 | +3.0% | 2.0x | – | ok |
+| one_only_matching_count | 13.2 | 23.4 | 12.4 | 20.3 | 20.8 | +2.5% | 1.6x | 0.9x | ok |
+| one_dense_captures | 11.7 | – | – | 92.9 | 87.6 | -5.7% | 7.5x | – | ok |
+| one_alternate_casei | 11.8 | 27.1 | 28.0 | 21.2 | 21.7 | +2.7% | 1.8x | 0.8x | ok |
+| one_needles_dense | 12.4 | – | – | 50.5 | 51.3 | +1.5% | 4.1x | – | ok |
+| one_needles_long | 15.2 | – | – | 18.5 | 19.1 | +3.0% | 1.3x | – | ok |
+| one_unicode_boundary | 152 | 494 | 34.2 | 594 | 585 | -1.4% | 3.9x | 1.2x | ok |
+| walk_many_roots | 10.4 | – | – | 18.9 | 19.1 | +1.3% | 1.8x | – | ok |
+| walk_ignore_rules | 27.0 | – | – | 34.5 | 35.9 | +4.0% | 1.3x | – | ok |
+| walk_ignore_strategies | 10.8 | – | – | 21.7 | 21.3 | -1.7% | 2.0x | – | ok |
+| walk_ignore_suffix | 11.2 | – | – | 21.5 | 20.9 | -2.8% | 1.9x | – | ok |
+| compile_words_100 | 6.6 | 4.5 | 4.2 | 10.4 | 10.4 | -0.7% | 1.6x | 2.3x | ok |
+| compile_words_1k | 9.2 | 5.4 | 5.1 | 19.5 | 20.5 | +5.1% | 2.2x | 3.8x | ok |
+| compile_words_10k | 17.5 | 12.5 | 11.1 | 35.0 | 39.4 | +12.4% | 2.2x | 3.2x | ok |
+| one_count_dense | 13.5 | 12.8 | 12.7 | 34.9 | 35.2 | +0.8% | 2.6x | 2.7x | ok |
+| one_count_matches_dense | 31.3 | – | – | 139 | 139 | +0.3% | 4.4x | – | ok |
+| one_only_matching_dense | 66.1 | – | – | 456 | 368 | -19.2% | 5.6x | – | ok |
+| one_count_invert_dense | 18.9 | 15.6 | 15.4 | 41.4 | 43.5 | +5.1% | 2.3x | 2.8x | ok |
+| one_words_100 | 34.4 | 70.6 | 70.6 | 58.0 | 61.0 | +5.2% | 1.8x | 0.9x | ok |
+| one_words_1k | 50.6 | 81.2 | 80.3 | 130 | 130 | -0.3% | 2.6x | 1.6x | ok |
+| one_words_10k | 55.5 | 56.0 | 55.2 | 171 | 175 | +2.2% | 3.1x | 3.1x | ok |
+
+Means of [18] runs per binary, ms. 54 cases. Geometric means: after ÷ before 1.010 (54 cases); after ÷ rg 2.20x (54); after ÷ grep-U 1.54x (36 cases with a grep column).
+The first 47 cases (those of every table before Phase 18): after ÷ before 1.013 (47 cases); after ÷ rg 2.10x (47); after ÷ grep-U 1.47x (31 cases with a grep column).
+Cases more than 8% slower on the mean: ['start_unicode_casei', 'compile_words_10k'].
+
+Phase 18 gate reading, decision on medians (A-35) (A = before, B = after; integer ns; pooled samples; eligible iff the A median is at least 30 ms; regression: 100*B > 108*A; target gain: 100*B < 92*A):
+  Checks passed: every case is in both files with the same number of samples ([18]), every output verdict is ok.
+  Eligible cases (A median >= 30 ms): 34 of 54.
+  ELIGIBLE REGRESSIONS: ['start_unicode_casei', 'compile_words_10k'].
+  ELIGIBLE TARGET GAINS: ['one_only_matching_dense'].
+    within     tree_literal               A     39.657 ms  B     39.625 ms  -0.08%
+    within     tree_literal_pipe          A     37.814 ms  B     38.117 ms  +0.80%
+    within     tree_literal_casei         A     44.299 ms  B     45.507 ms  +2.73%
+    within     tree_re_literal_suffix     A     45.179 ms  B     45.148 ms  -0.07%
+    within     tree_word                  A     38.708 ms  B     39.907 ms  +3.10%
+    within     tree_unicode_greek         A     69.303 ms  B     71.300 ms  +2.88%
+    within     tree_unicode_word          A     44.148 ms  B     44.073 ms  -0.17%
+    within     tree_no_literal            A    109.128 ms  B    112.235 ms  +2.85%
+    within     tree_alternates            A     39.573 ms  B     39.667 ms  +0.24%
+    within     tree_alternates_casei      A     47.947 ms  B     48.084 ms  +0.29%
+    within     tree_type                  A     33.275 ms  B     33.160 ms  -0.34%
+    within     one_no_literal             A     84.170 ms  B     86.860 ms  +3.20%
+    within     one_invert                 A     63.894 ms  B     63.687 ms  -0.32%
+    within     one_every_line             A     54.819 ms  B     56.135 ms  +2.40%
+    within     one_only_matching          A     38.237 ms  B     38.370 ms  +0.35%
+    within     start_unicode              A     39.688 ms  B     41.690 ms  +5.05%
+    regression start_unicode_casei        A     39.683 ms  B     43.704 ms  +10.13%
+    within     ml_dense_1m                A     30.246 ms  B     30.205 ms  -0.13%
+    within     ml_dense_4m                A     93.326 ms  B     96.358 ms  +3.25%
+    within     out_invert_8m              A     45.667 ms  B     46.380 ms  +1.56%
+    within     json_invert_2m             A     97.433 ms  B     98.211 ms  +0.80%
+    within     json_invert_8m             A    799.275 ms  B    826.999 ms  +3.47%
+    within     one_dense_captures         A     91.725 ms  B     87.287 ms  -4.84%
+    within     one_needles_dense          A     50.284 ms  B     51.256 ms  +1.93%
+    within     one_unicode_boundary       A    594.037 ms  B    583.074 ms  -1.85%
+    within     walk_ignore_rules          A     34.429 ms  B     35.821 ms  +4.04%
+    regression compile_words_10k          A     34.730 ms  B     38.398 ms  +10.56%
+    within     one_count_dense            A     34.842 ms  B     35.287 ms  +1.28%
+    within     one_count_matches_dense    A    137.734 ms  B    138.040 ms  +0.22%
+    gain       one_only_matching_dense    A    457.033 ms  B    367.574 ms  -19.57%
+    within     one_count_invert_dense     A     41.410 ms  B     43.492 ms  +5.03%
+    within     one_words_100              A     57.312 ms  B     59.453 ms  +3.73%
+    within     one_words_1k               A    127.082 ms  B    128.780 ms  +1.34%
+    within     one_words_10k              A    169.524 ms  B    173.500 ms  +2.35%
+  Informational cases (A median < 30 ms; never a regression or a gain): 20.
+    info       tree_files                 A     17.456 ms  B     17.854 ms  +2.28%  +0.398 ms
+    info       tree_files_pipe            A     17.793 ms  B     17.689 ms  -0.59%  -0.104 ms
+    info       one_literal                A     10.875 ms  B     10.891 ms  +0.15%  +0.015 ms
+    info       one_literal_casei          A     15.413 ms  B     15.684 ms  +1.76%  +0.270 ms
+    info       one_literal_word           A     13.389 ms  B     13.542 ms  +1.15%  +0.153 ms
+    info       one_alternate              A     14.307 ms  B     13.915 ms  -2.74%  -0.392 ms
+    info       one_surrounding_words      A     25.132 ms  B     25.624 ms  +1.96%  +0.492 ms
+    info       one_dense                  A     23.615 ms  B     24.200 ms  +2.48%  +0.585 ms
+    info       one_multiline              A     21.562 ms  B     22.142 ms  +2.69%  +0.580 ms
+    info       start_literal              A      7.149 ms  B      7.219 ms  +0.97%  +0.069 ms
+    info       one_miss                   A     11.001 ms  B     10.760 ms  -2.19%  -0.240 ms
+    info       out_invert_2m              A     12.825 ms  B     12.657 ms  -1.31%  -0.168 ms
+    info       one_only_matching_count    A     19.033 ms  B     19.575 ms  +2.85%  +0.541 ms
+    info       one_alternate_casei        A     21.317 ms  B     21.685 ms  +1.73%  +0.368 ms
+    info       one_needles_long           A     18.323 ms  B     19.181 ms  +4.68%  +0.858 ms
+    info       walk_many_roots            A     18.896 ms  B     19.131 ms  +1.24%  +0.235 ms
+    info       walk_ignore_strategies     A     21.520 ms  B     20.948 ms  -2.66%  -0.571 ms
+    info       walk_ignore_suffix         A     21.549 ms  B     20.962 ms  -2.72%  -0.586 ms
+    info       compile_words_100          A     10.487 ms  B     10.227 ms  -2.48%  -0.259 ms
+    info       compile_words_1k           A     19.263 ms  B     20.537 ms  +6.61%  +1.273 ms
+```
+
+`.lake/p21/P21.21/pooled.ctl.txt`:
+
+```
+| case | rg | grep-U | grep-C | leangrep before | leangrep after | change | after ÷ rg | after ÷ grep-U | output |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| ctl_short_lines | 7.7 | 5.6 | 5.4 | 11.8 | 11.9 | +1.7% | 1.6x | 2.1x | ok |
+| ctl_long_lines | 5.4 | 4.6 | 4.3 | 8.1 | 8.1 | -0.6% | 1.5x | 1.8x | ok |
+| ctl_words_100_w | 36.4 | 71.2 | 74.1 | 73.3 | 74.5 | +1.6% | 2.0x | 1.0x | ok |
+
+Means of [18] runs per binary, ms. 3 cases. Geometric means: after ÷ before 1.009 (3 cases); after ÷ rg 1.68x (3); after ÷ grep-U 1.57x (3 cases with a grep column).
+Cases more than 8% slower on the mean: none.
+
+Phase 18 gate reading, decision on medians (A-35) (A = before, B = after; integer ns; pooled samples; eligible iff the A median is at least 30 ms; regression: 100*B > 108*A; target gain: 100*B < 92*A):
+  Checks passed: every case is in both files with the same number of samples ([18]), every output verdict is ok.
+  Eligible cases (A median >= 30 ms): 1 of 3.
+  ELIGIBLE REGRESSIONS: none.
+  ELIGIBLE TARGET GAINS: none.
+    within     ctl_words_100_w            A     72.955 ms  B     74.330 ms  +1.89%
+  Informational cases (A median < 30 ms; never a regression or a gain): 2.
+    info       ctl_short_lines            A     11.805 ms  B     11.825 ms  +0.17%  +0.019 ms
+    info       ctl_long_lines             A      8.119 ms  B      8.068 ms  -0.63%  -0.050 ms
+```
+
+- **The coordinator's reading before the confirmation** (`perf stat -x, -r 10 -e instructions:u,cycles:u`, on
+  `empty.txt`, at a 1-minute load of 1.58 with no gate running): `start_unicode_casei` A 420.95 M, B 420.95 M
+  instructions (cycles 143.75 M, 145.73 M); `compile_words_10k` A 371.28 M, B 371.28 M (cycles 135.73 M, 127.49 M). The
+  same work: the patch does not reach these two cases.
+- **Why the confirmation ran, and its reading** (Phase 18 "One confirmation schedule", mandatory: the only eligible
+  regressions were not the target). One more complete schedule of the same A and B (`.lake/p21/P21.21b/`, copies of the
+  same binaries; A, B, B, A; 18:28 to about 19:09): the gate exited 0, every `*.exit` 0, every `*.err` empty; batch start
+  loads 1.73, 1.88, 1.96, 1.76. Its own `.lake/p21/P21.21b/pooled.hist.txt`: `ELIGIBLE REGRESSIONS: none.`, `ELIGIBLE
+  TARGET GAINS: ['one_only_matching_dense'].` (453.736 to 357.777 ms, −21.15%); `start_unicode_casei` −0.45%,
+  `compile_words_10k` +0.34% (within). Its own `.lake/p21/P21.21b/pooled.ctl.txt`: `ELIGIBLE REGRESSIONS: none.`,
+  `ELIGIBLE TARGET GAINS: none.` The two schedules pooled (36 samples a binary), `mean-table.py`'s whole output:
+
+`.lake/p21/P21.21b/pooled2.hist.txt`:
+
+```
+| case | rg | grep-U | grep-C | leangrep before | leangrep after | change | after ÷ rg | after ÷ grep-U | output |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| tree_files | 10.1 | – | – | 17.6 | 17.8 | +1.0% | 1.8x | – | ok |
+| tree_files_pipe | 10.2 | – | – | 18.1 | 17.6 | -2.9% | 1.7x | – | ok |
+| tree_literal | 16.5 | 19.2 | 19.1 | 40.0 | 39.7 | -0.8% | 2.4x | 2.1x | ok |
+| tree_literal_pipe | 16.6 | 19.5 | 18.9 | 37.9 | 38.7 | +2.1% | 2.3x | 2.0x | ok |
+| tree_literal_casei | 18.0 | 19.0 | 20.0 | 44.4 | 45.7 | +3.1% | 2.5x | 2.4x | ok |
+| tree_re_literal_suffix | 16.8 | 24.5 | 22.0 | 45.1 | 45.6 | +1.1% | 2.7x | 1.9x | ok |
+| tree_word | 16.4 | 19.4 | 19.2 | 39.6 | 40.1 | +1.1% | 2.4x | 2.1x | ok |
+| tree_unicode_greek | 38.8 | – | – | 70.0 | 70.9 | +1.3% | 1.8x | – | ok |
+| tree_unicode_word | 20.7 | 24.4 | 21.8 | 45.5 | 44.5 | -2.3% | 2.1x | 1.8x | ok |
+| tree_no_literal | 45.6 | 658 | 44.1 | 111 | 112 | +1.1% | 2.5x | 0.2x | ok |
+| tree_alternates | 17.4 | 25.2 | 25.1 | 40.5 | 40.1 | -1.0% | 2.3x | 1.6x | ok |
+| tree_alternates_casei | 20.9 | 32.2 | 33.3 | 48.7 | 48.2 | -1.1% | 2.3x | 1.5x | ok |
+| tree_type | 14.3 | 19.4 | 18.9 | 33.3 | 33.4 | +0.5% | 2.3x | 1.7x | ok |
+| one_literal | 7.1 | 9.5 | 9.2 | 10.8 | 10.9 | +0.9% | 1.5x | 1.1x | ok |
+| one_literal_casei | 8.5 | 9.1 | 10.3 | 15.2 | 15.4 | +1.2% | 1.8x | 1.7x | ok |
+| one_literal_word | 7.9 | 14.1 | 13.8 | 13.7 | 13.4 | -2.0% | 1.7x | 1.0x | ok |
+| one_alternate | 8.6 | 20.1 | 20.0 | 14.2 | 13.9 | -2.5% | 1.6x | 0.7x | ok |
+| one_surrounding_words | 12.9 | 31.2 | 17.1 | 25.0 | 25.2 | +0.7% | 1.9x | 0.8x | ok |
+| one_no_literal | 37.5 | 653 | 39.2 | 84.5 | 84.9 | +0.4% | 2.3x | 0.1x | ok |
+| one_dense | 9.5 | 21.4 | 21.0 | 24.0 | 24.7 | +2.8% | 2.6x | 1.2x | ok |
+| one_invert | 72.6 | 65.3 | 64.9 | 64.6 | 64.1 | -0.7% | 0.9x | 1.0x | ok |
+| one_every_line | 34.0 | 19.4 | 19.1 | 55.7 | 56.1 | +0.7% | 1.6x | 2.9x | ok |
+| one_only_matching | 13.0 | – | – | 38.1 | 39.2 | +2.8% | 3.0x | – | ok |
+| one_multiline | 13.9 | – | – | 22.2 | 22.0 | -1.2% | 1.6x | – | ok |
+| start_literal | 5.1 | 4.5 | 4.3 | 7.3 | 7.1 | -3.0% | 1.4x | 1.6x | ok |
+| start_unicode | 12.4 | 4.5 | 4.3 | 40.8 | 40.5 | -0.6% | 3.3x | 9.0x | ok |
+| start_unicode_casei | 12.6 | 4.6 | 4.2 | 39.6 | 41.1 | +3.7% | 3.3x | 9.0x | ok |
+| ml_dense_1m | 8.7 | – | – | 29.8 | 30.1 | +0.9% | 3.5x | – | ok |
+| ml_dense_4m | 16.9 | – | – | 93.8 | 94.2 | +0.5% | 5.6x | – | ok |
+| one_miss | 7.2 | 7.0 | 6.6 | 10.9 | 11.1 | +1.3% | 1.5x | 1.6x | ok |
+| out_invert_2m | 11.7 | 10.3 | 10.0 | 12.8 | 12.7 | -1.2% | 1.1x | 1.2x | ok |
+| out_invert_8m | 50.0 | 46.0 | 46.4 | 47.4 | 45.9 | -3.2% | 0.9x | 1.0x | ok |
+| json_invert_2m | 51.0 | – | – | 97.5 | 98.1 | +0.6% | 1.9x | – | ok |
+| json_invert_8m | 422 | – | – | 803 | 822 | +2.3% | 1.9x | – | ok |
+| one_only_matching_count | 13.4 | 23.4 | 12.5 | 20.4 | 20.6 | +0.7% | 1.5x | 0.9x | ok |
+| one_dense_captures | 11.8 | – | – | 93.6 | 89.3 | -4.6% | 7.6x | – | ok |
+| one_alternate_casei | 12.0 | 27.1 | 28.4 | 21.3 | 21.8 | +2.4% | 1.8x | 0.8x | ok |
+| one_needles_dense | 12.6 | – | – | 50.8 | 50.5 | -0.5% | 4.0x | – | ok |
+| one_needles_long | 15.5 | – | – | 18.6 | 19.5 | +4.7% | 1.3x | – | ok |
+| one_unicode_boundary | 152 | 500 | 34.5 | 596 | 586 | -1.6% | 3.9x | 1.2x | ok |
+| walk_many_roots | 10.5 | – | – | 18.8 | 19.2 | +2.4% | 1.8x | – | ok |
+| walk_ignore_rules | 27.4 | – | – | 34.7 | 35.3 | +1.8% | 1.3x | – | ok |
+| walk_ignore_strategies | 10.8 | – | – | 21.3 | 21.3 | -0.3% | 2.0x | – | ok |
+| walk_ignore_suffix | 11.3 | – | – | 21.4 | 21.9 | +2.4% | 1.9x | – | ok |
+| compile_words_100 | 6.6 | 4.6 | 4.3 | 10.5 | 10.4 | -0.7% | 1.6x | 2.3x | ok |
+| compile_words_1k | 9.4 | 5.5 | 5.1 | 19.4 | 19.9 | +2.5% | 2.1x | 3.7x | ok |
+| compile_words_10k | 17.5 | 12.4 | 11.3 | 36.2 | 38.6 | +6.4% | 2.2x | 3.1x | ok |
+| one_count_dense | 13.6 | 12.9 | 12.6 | 34.7 | 34.7 | +0.1% | 2.6x | 2.7x | ok |
+| one_count_matches_dense | 31.1 | – | – | 139 | 138 | -1.1% | 4.4x | – | ok |
+| one_only_matching_dense | 65.9 | – | – | 457 | 366 | -20.0% | 5.6x | – | ok |
+| one_count_invert_dense | 19.1 | 15.6 | 15.4 | 41.8 | 43.5 | +4.0% | 2.3x | 2.8x | ok |
+| one_words_100 | 34.3 | 71.1 | 70.6 | 59.2 | 61.1 | +3.2% | 1.8x | 0.9x | ok |
+| one_words_1k | 50.4 | 80.9 | 80.5 | 127 | 128 | +0.2% | 2.5x | 1.6x | ok |
+| one_words_10k | 55.9 | 55.9 | 55.9 | 177 | 178 | +0.4% | 3.2x | 3.2x | ok |
+
+Means of [36] runs per binary, ms. 54 cases. Geometric means: after ÷ before 1.001 (54 cases); after ÷ rg 2.18x (54); after ÷ grep-U 1.52x (36 cases with a grep column).
+The first 47 cases (those of every table before Phase 18): after ÷ before 1.005 (47 cases); after ÷ rg 2.08x (47); after ÷ grep-U 1.46x (31 cases with a grep column).
+Cases more than 8% slower on the mean: none.
+
+Phase 18 gate reading, decision on medians (A-35) (A = before, B = after; integer ns; pooled samples; eligible iff the A median is at least 30 ms; regression: 100*B > 108*A; target gain: 100*B < 92*A):
+  Checks passed: every case is in both files with the same number of samples ([36]), every output verdict is ok.
+  Eligible cases (A median >= 30 ms): 33 of 54.
+  ELIGIBLE REGRESSIONS: none.
+  ELIGIBLE TARGET GAINS: ['one_only_matching_dense'].
+    within     tree_literal               A     39.777 ms  B     39.461 ms  -0.79%
+    within     tree_literal_pipe          A     37.728 ms  B     38.810 ms  +2.87%
+    within     tree_literal_casei         A     44.016 ms  B     45.414 ms  +3.18%
+    within     tree_re_literal_suffix     A     44.981 ms  B     45.346 ms  +0.81%
+    within     tree_word                  A     39.249 ms  B     39.847 ms  +1.52%
+    within     tree_unicode_greek         A     69.362 ms  B     70.726 ms  +1.97%
+    within     tree_unicode_word          A     44.932 ms  B     44.187 ms  -1.66%
+    within     tree_no_literal            A    110.136 ms  B    111.875 ms  +1.58%
+    within     tree_alternates            A     40.170 ms  B     40.120 ms  -0.12%
+    within     tree_alternates_casei      A     48.196 ms  B     47.633 ms  -1.17%
+    within     tree_type                  A     33.240 ms  B     33.239 ms  -0.00%
+    within     one_no_literal             A     83.310 ms  B     84.223 ms  +1.10%
+    within     one_invert                 A     64.128 ms  B     63.732 ms  -0.62%
+    within     one_every_line             A     54.945 ms  B     54.771 ms  -0.32%
+    within     one_only_matching          A     37.923 ms  B     38.760 ms  +2.20%
+    within     start_unicode              A     41.000 ms  B     40.109 ms  -2.17%
+    within     start_unicode_casei        A     39.644 ms  B     39.804 ms  +0.40%
+    within     ml_dense_4m                A     93.046 ms  B     93.985 ms  +1.01%
+    within     out_invert_8m              A     46.139 ms  B     45.945 ms  -0.42%
+    within     json_invert_2m             A     97.439 ms  B     97.930 ms  +0.50%
+    within     json_invert_8m             A    799.611 ms  B    821.204 ms  +2.70%
+    within     one_dense_captures         A     92.257 ms  B     87.219 ms  -5.46%
+    within     one_needles_dense          A     50.284 ms  B     49.955 ms  -0.65%
+    within     one_unicode_boundary       A    594.179 ms  B    584.375 ms  -1.65%
+    within     walk_ignore_rules          A     34.429 ms  B     35.023 ms  +1.72%
+    within     compile_words_10k          A     35.626 ms  B     37.924 ms  +6.45%
+    within     one_count_dense            A     34.576 ms  B     34.487 ms  -0.26%
+    within     one_count_matches_dense    A    137.887 ms  B    137.513 ms  -0.27%
+    gain       one_only_matching_dense    A    455.693 ms  B    362.742 ms  -20.40%
+    within     one_count_invert_dense     A     41.717 ms  B     43.529 ms  +4.35%
+    within     one_words_100              A     58.181 ms  B     60.929 ms  +4.72%
+    within     one_words_1k               A    124.811 ms  B    127.507 ms  +2.16%
+    within     one_words_10k              A    174.147 ms  B    176.965 ms  +1.62%
+  Informational cases (A median < 30 ms; never a regression or a gain): 21.
+    info       tree_files                 A     17.561 ms  B     17.779 ms  +1.24%  +0.218 ms
+    info       tree_files_pipe            A     17.808 ms  B     17.689 ms  -0.67%  -0.118 ms
+    info       one_literal                A     10.774 ms  B     10.951 ms  +1.65%  +0.177 ms
+    info       one_literal_casei          A     15.185 ms  B     15.374 ms  +1.25%  +0.189 ms
+    info       one_literal_word           A     13.558 ms  B     13.318 ms  -1.77%  -0.239 ms
+    info       one_alternate              A     13.978 ms  B     13.800 ms  -1.27%  -0.177 ms
+    info       one_surrounding_words      A     24.843 ms  B     24.954 ms  +0.45%  +0.110 ms
+    info       one_dense                  A     23.985 ms  B     24.506 ms  +2.17%  +0.520 ms
+    info       one_multiline              A     22.206 ms  B     21.740 ms  -2.10%  -0.466 ms
+    info       start_literal              A      7.292 ms  B      7.048 ms  -3.35%  -0.243 ms
+    info       ml_dense_1m                A     29.593 ms  B     29.850 ms  +0.87%  +0.257 ms
+    info       one_miss                   A     10.923 ms  B     10.913 ms  -0.09%  -0.009 ms
+    info       out_invert_2m              A     12.793 ms  B     12.799 ms  +0.05%  +0.006 ms
+    info       one_only_matching_count    A     18.956 ms  B     19.414 ms  +2.42%  +0.457 ms
+    info       one_alternate_casei        A     21.247 ms  B     21.685 ms  +2.06%  +0.438 ms
+    info       one_needles_long           A     18.306 ms  B     19.249 ms  +5.15%  +0.943 ms
+    info       walk_many_roots            A     18.654 ms  B     18.895 ms  +1.29%  +0.241 ms
+    info       walk_ignore_strategies     A     20.979 ms  B     21.069 ms  +0.43%  +0.090 ms
+    info       walk_ignore_suffix         A     21.391 ms  B     21.270 ms  -0.57%  -0.121 ms
+    info       compile_words_100          A     10.456 ms  B     10.218 ms  -2.27%  -0.237 ms
+    info       compile_words_1k           A     19.126 ms  B     20.010 ms  +4.62%  +0.883 ms
+```
+
+`.lake/p21/P21.21b/pooled2.ctl.txt`:
+
+```
+| case | rg | grep-U | grep-C | leangrep before | leangrep after | change | after ÷ rg | after ÷ grep-U | output |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| ctl_short_lines | 7.7 | 5.7 | 5.4 | 11.9 | 12.1 | +1.3% | 1.6x | 2.1x | ok |
+| ctl_long_lines | 5.4 | 4.6 | 4.3 | 8.0 | 7.9 | -0.7% | 1.5x | 1.7x | ok |
+| ctl_words_100_w | 36.3 | 71.7 | 74.3 | 75.6 | 73.7 | -2.5% | 2.0x | 1.0x | ok |
+
+Means of [36] runs per binary, ms. 3 cases. Geometric means: after ÷ before 0.994 (3 cases); after ÷ rg 1.67x (3); after ÷ grep-U 1.56x (3 cases with a grep column).
+Cases more than 8% slower on the mean: none.
+
+Phase 18 gate reading, decision on medians (A-35) (A = before, B = after; integer ns; pooled samples; eligible iff the A median is at least 30 ms; regression: 100*B > 108*A; target gain: 100*B < 92*A):
+  Checks passed: every case is in both files with the same number of samples ([36]), every output verdict is ok.
+  Eligible cases (A median >= 30 ms): 1 of 3.
+  ELIGIBLE REGRESSIONS: none.
+  ELIGIBLE TARGET GAINS: none.
+    within     ctl_words_100_w            A     75.159 ms  B     73.829 ms  -1.77%
+  Informational cases (A median < 30 ms; never a regression or a gain): 2.
+    info       ctl_short_lines            A     11.915 ms  B     12.047 ms  +1.11%  +0.132 ms
+    info       ctl_long_lines             A      7.955 ms  B      7.885 ms  -0.87%  -0.069 ms
+```
+
+  Pooled: `ELIGIBLE REGRESSIONS: none.` and `ELIGIBLE TARGET GAINS: ['one_only_matching_dense'].` (**455.693 to 362.742 ms,
+  −20.40%**; on the means 457 to 366 ms, 5.6x rg); `start_unicode_casei` +0.40%, `compile_words_10k` +6.45% (within);
+  `one_dense_captures` 92.257 to 87.219 ms (−5.46%), `one_only_matching` +2.20%, `ml_dense_4m` +1.01%. Geometric means of
+  the pool, after ÷ before 1.001 (54 cases), 1.005 (first 47), 0.994 (controls); after ÷ rg 2.18x (54), 2.08x (first 47),
+  1.67x (controls).
+- **Decision: kept.** Neither non-target case is an eligible regression in the confirmation (nor in the pool), so
+  neither is a regression; the target's gain holds in the first schedule and in the pool. Both of the task's readings
+  hold. PLAN.md: P21.21 `[x]`, row 5 of "The steps" says so. `PORT_MAP.md`: `GrepRegex/Matcher.lean`'s row names P21.21.
+  One bullet added under "Performance notes".
+- Stubs: none.
+
+**Next.** Step 5's rest needs its planning session (not a build): the PikeVM's own reads and `meta`'s entries without
+`toEnd`, and the replacer's captures through a new `capturesAtTo` (A-83).
