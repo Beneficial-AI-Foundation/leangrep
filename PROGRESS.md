@@ -408,10 +408,12 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   entry), no output differs from rg's. One schedule A, B, B, A, 18 samples a binary (A `35489f54dab3b5f7`, B
   `0d633b2611a0faaf`): no eligible regression in the two pooled files (largest eligible rise `tree_literal_pipe` +6.66%,
   within). The four "gains" the hist file lists (`tree_alternates`, `tree_alternates_casei`, `one_no_literal`,
-  `start_unicode_casei`) are load, not the patch: the batch start loads were 1.76 to 1.98 and the instructions do not move.
-  Geometric means, after ÷ rg 2.18x (54 cases) and 2.08x (first 47). The `-- ponytail:` comment is at `toEnd` in
-  `Leangrep/RegexAutomata/Util/Search.lean` (the copy when an end is set; the upgrade path: the engines' own reads, step
-  5's brief).
+  `start_unicode_casei`) are disturbances of the A batches, not the patch: nothing sets an end, and the per-batch samples
+  put the slowness in A (`one_no_literal` batch 1 median 99.4 ms, max 183.1, against B's 81.8 and 83.1;
+  `start_unicode_casei` batch 4 median 51.3, max 86.4, against 40.0 and 39.8). Session 483's schedule of the same two
+  hashes on a quiet machine read after ÷ before 1.003 with no gain. Geometric means, after ÷ rg 2.18x (54 cases) and
+  2.08x (first 47). The `-- ponytail:` comment is at `Leangrep/RegexAutomata/Util/Search.lean` line 156 (`toEnd`: the
+  copy when an end is set; the upgrade path: the engines' own reads, step 5's brief).
 
 ## Entry format
 
@@ -26069,12 +26071,17 @@ ctl_tree_literal 37.5 161.6 161.6 1.000
   passed, 0 failed, 25968 skipped` (no test moves); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0
   failed`; `lint: ok`; `graph-same`; `md-same`; the hunk lines `@@ -7 +7 @@`, `@@ -57,2 +57,2 @@`, `@@ -81,2 +81,2 @@`
   exactly; `git diff --stat -- SRC/LEAN/SPEC` names the four files of "Files".
-- **Step 4, the schedule** (A, B, B, A; 12:05 to 12:19): the gate exited 0, every `*.exit` 0, every `*.err` empty, no
+- **Step 4, the schedule** (A, B, B, A; 12:05 to 12:41, the time of `DONE`): the gate exited 0, every `*.exit` 0, every `*.err` empty, no
   `overcap.log`; batch start loads (1-minute) 1.87, 1.96, 1.76, 1.98. Both pooled files say `Checks passed` and
   `ELIGIBLE REGRESSIONS: none.` The hist file lists four eligible "gains" (`tree_alternates` −8.59%,
-  `tree_alternates_casei` −12.89%, `one_no_literal` −12.62%, `start_unicode_casei` −10.69%): the patch is
-  behaviour-neutral and its instructions do not move on those paths, so they are the shared machine's load (the A
-  batches ran first and last, at loads near 2), not a gain; no gain is asked for. Largest eligible rise
+  `tree_alternates_casei` −12.89%, `one_no_literal` −12.62%, `start_unicode_casei` −10.69%). They are not a gain: the
+  patch is behaviour-neutral (nothing sets an end; the nine cases of step 2 are 1.000 to 1.011, though none of the four
+  is among them), and the per-batch samples (median/max of leangrep, ms; batches 1.A, 2.B, 3.B, 4.A) put the slowness in
+  the A batches: `tree_alternates` 47.7/62.1, 39.7/41.2, 43.0/45.8, 40.8/45.8; `tree_alternates_casei` 53.8/57.2,
+  47.4/48.8, 49.3/51.3, 56.5/61.1; `one_no_literal` 99.4/183.1, 81.8/87.7, 83.1/91.2, 87.7/98.1;
+  `start_unicode_casei` 40.8/48.7, 40.0/42.1, 39.8/40.7, 51.3/86.4. Session 483's schedule of the same two hashes on a
+  quiet machine (PROGRESS.md "Session 483, continued") read after ÷ before 1.003 with no gain. No gain is asked for, and
+  the schedule is mechanically valid (start loads under 2), so it stands ("No discretionary discards"). Largest eligible rise
   `tree_literal_pipe` +6.66% (within). The two tables, `mean-table.py`'s whole output:
 
 `.lake/p21/P21.19/pooled.hist.txt`:
