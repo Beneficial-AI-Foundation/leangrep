@@ -26243,3 +26243,54 @@ Phase 18 gate reading, decision on medians (A-35) (A = before, B = after; intege
 **Next.** No building task is left in Phase 21: step 5's brief (the lazy DFA's own reads of the end with its congruence
 lemma and a local prefilter, then `coreMatches` on the buffer; the PikeVM's own reads, `meta`'s entries without
 `toEnd`, the replacer's captures up to an end) needs its planning session, over P21.19 `[x]`.
+
+## Session 485: 2026-12-07: the lazy DFA's reads of the end and the matcher's end planned (A-82): P21.20 and P21.21 printed, the PikeVM's reads a brief, the replacer's captures Q-89, PR-72
+
+Asked by the user: the planning session for "the rest of PLAN.md Phase 21, step 5: the engines' own reads of the end of
+`Input`" (A-82), items (2) and (3) of step 5's brief, the replacer's captures to be put to the user as a question.
+Started from `f6f4332`. **No file under `CODE/`, `PROOF/`, `SPEC/`, `Tests/`, `c/`, `SRC/scripts/` or `specs.csv`
+changed in this commit**: the work ran in scratch worktrees of `f6f4332` with the collaborator's uncommitted rename in
+`Leangrep/AhoCorasick/Packed/RabinKarp.lean` (`hj` to `_hj`) applied, which stays uncommitted and is in no patch.
+Evidence: `/home/semar/.cache/leangrep-baselines/session485-end-of-input/` (`runfirst/`, `proto/`, `bins/`, `instr/`,
+`e2e/`). DECISIONS.md: A-82, Q-89, PR-72, PR-66's, PR-70's and PR-71's statuses. PLAN.md: P21.20 and P21.21 after
+P21.19, row 5 of Phase 21's "The steps", the task sentence, and "Step 5" under "The later steps" (its heading and the
+end of `Input`'s bullets rewritten).
+
+- **The reads ported over HEAD and checked by `#eval` first** (`runfirst/Cong485.lean`, PR-72 item 1): `Meta.Regex`'s
+  four searches on the buffer with an end against the cut, 61 patterns on 14 buffers, 74,176 comparisons, 0
+  differences; the lazy DFA alone 120,144, 0; an end past the size 27,968, 0; `findFwdImpFast = findFwdImp` on 690,828
+  inputs; the malformed Two-Way finder, 0 (the lazy DFA takes the cut for a prefilter that is not local).
+- **Printed: P21.20** (behaviour-neutral; 13 files, a 2,538-line patch): `eoiFwd`, `fwdFinishRO` and
+  `fromInputReverse` read the end, `DFA.endInput` (the cut kept for a UTF-8 regex that can match the empty string, a
+  span past the end and a prefilter that is not local), `Util.Prefilter.Choice.isLocal` (P21.17's `preLocal`, the
+  `USize` test for every choice), two new proof modules (`Hybrid/SearchEnd.lean`, the congruence by strong induction
+  over the forward and reverse loops; `GrepRegex/PrefilterCut.lean`, the prefilter's `_cut` lemmas moved), and
+  `DFA.trySearchFwd_cut` and `DFA.trySearchRev_cut`; no SPEC file touched. **P21.21** (2 files, 240 lines): `coreFind`
+  and `coreMatches` on the buffer with `haystackEnd := stop`, no `Matcher.cutAt`; `findAt_core` and `coreMatches_eq`
+  restated over the cut. Axiom guards 634 to 639, none removed; 44 new internal theorems, none removed.
+- **Teeth.** P21.20 (the proofs; nothing sets an end): each of five breaks stops `lake build`: `eoiFwd` or
+  `fwdFinishRO` reading to the size (in `Hybrid/Dfa.lean` and `Hybrid/SearchRO.lean`), `fromInputReverse` reading the
+  byte at the end, `DFA.endInput` without its prefilter test or its span test (in `Hybrid/SearchEnd.lean`). P21.21:
+  `coreFind` without `haystackEnd := stop` fails suite `printer-util` and `lake build` (`findAt_core`); P21.20's
+  `eoiFwd` reading to the size, the code only, makes `printer-util` abort at `Hybrid.Regex.trySearch`'s invariant
+  panic.
+- **As printed, in instructions** (the tasks' script `P21-pr66-instr`): P21.20 ÷ P21.19 1.000 to 1.007; P21.21 ÷ P21.20
+  `one_only_matching_dense` **0.876**, `one_dense_captures` 0.951, `one_only_matching` 0.980, the rest 1.000 to 1.001;
+  no output differs.
+- **Item (3) measured, not printed** (PR-72 item 4): an all-native prototype (the PikeVM's bytes and looks reading the
+  end, `meta` without `toEnd`) gives nothing over P21.21 on the script's cases and costs **1.026** on two Unicode
+  word-boundary cases the PikeVM searches. **The replacer's captures** (PR-72 item 5): a `capturesAtTo` prototype over
+  it, `-r Z 'the'` 0.834, three other `-r` cases 0.935 to 0.955. An `Api` change of grep-matcher's: **Q-89** (A, a new
+  method with a default body that cuts, recommended; B, `capturesAt` takes an end; C, keep the copy).
+- **Before the end-to-end check**, a first draft of P21.20 (the same code but `DFA.endInput`'s span test and the `USize`
+  test for every choice) passed the four commands: `lake build` 414 jobs, `lake test` 81 summary lines, 733,125
+  passed, 0 failed, 25,968 skipped, `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed`,
+  `lint: ok`; the tree of both tasks regenerated the spec graph to the same bytes.
+- **Checked end to end as printed, and time**: in a fresh worktree (`leangrep-s485e`), after this commit; the next
+  entry has the reading.
+- Stubs: none. Performance notes: none new (the measurements are the tasks' record and PR-72). The scratch worktrees
+  `leangrep-s485`, `leangrep-s485p`, `leangrep-s485t1` and `leangrep-s485t2` are removed; `leangrep-s485e` stays for the
+  end-to-end check and the gate's schedule, then goes.
+
+**Next.** P21.20, then P21.21 (building sessions, by their steps). Step 5's rest (the PikeVM's reads and the replacer's
+captures) waits for Q-89's answer and its planning session.

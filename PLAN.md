@@ -28438,15 +28438,15 @@ PR-62's):
 | 2 | 3 and 4: an entry into the matcher that allocates nothing, and the searcher's round without the monad's cells | **measured in session 457** (PR-63); Q-79 answered (A-65): B, the batched round; **planned in part in session 458** (A-66, "Step 2: the batched round" below): P21.4 printed, **done in session 459**; Q-80 answered (A-67): A, `mayQuit`; **planned in session 460** (A-68): P21.5, P21.6, P21.7 and P21.9 printed; P21.8 a brief after the gate; **done and kept: P21.4 to P21.7, P21.9** (sessions 459 to 464; P21.9's gate: 0.930 of before on the geometric mean of the 54 cases, 2.74 times rg, no eligible regression); **P21.8 planned in session 465** (A-69): P21.10 printed, the rest PR-64, not planned (Q-82 answered B, A-70); **P21.10 done and kept** (session 466: `one_every_line` 60.174 to 52.334 ms on the medians, −13.03%; no eligible regression) |
 | 3 | 5: the match iterator | **planned in session 468** (A-72, "What session 468 found" under step 3's brief below): P21.11 printed (the iteration as a pure fold, the copy kept, proved equal; 0.856 of the instructions on `one_count_matches_dense`); the copy's removal and the direct searches are DECISIONS.md PR-65; **Q-83 and Q-84 answered A** (A-73): the `Matcher` method, and an end in `Input` with the engine's per-match work, both for step 3's next planning session; **P21.11 done and kept** (session 469: `one_count_matches_dense` 318.410 to 268.138 ms on the medians, −15.79%; no eligible regression); **second part planned in session 470** (A-74): P21.12 printed (Q-83's method, the `Pre` strategy without the copy; 0.555 of P21.11's instructions on `one_count_matches_dense`); **P21.12 done and kept** (session 471: `one_count_matches_dense` 269.304 to 129.778 ms on the medians, −51.81%; no eligible regression); A-73's (2), the end of `Input` with the engine's cost a match, a step of its own: PR-66, for its own planning session |
 | 4 | 6: the printing sinks | **planned in session 472** (A-75, "What session 472 found" under step 4's brief below): batched printing; P21.13 printed (the round with line numbers, and the standard sink takes runs; 0.652 of P21.12's instructions on `one_invert`), **done and kept in session 473** (`one_invert` 447.3 to 281.1 ms on the medians, −37.15%) and P21.14 (the standard sink writes a run at once; 0.135 of P21.12's on `one_invert`, 0.70 G against rg's 0.77 G), **done and kept in session 474** (`one_invert` 272.3 to 61.7 ms on the medians, −77.36%, under rg's 69.1); P21.15 printed (Q-85 A: the union gains `foldMatchesTo_eq`), **done in session 475**; the JSON sink, the equality where writes join and P18.3b again (Q-81 B) are briefs below |
-| 5 | PR-65's remainder and A-73's (2), PR-66: the copy of the buffer up to a matched line, the prefilters' locality, the lazy DFA's cost a match, the end of `Input` | **planned in session 480** (A-79, PR-70; "Step 5" under "The later steps" below): P21.17 printed (memmem, Rabin-Karp and Aho-Corasick search the buffer, the copy kept only for two malformed choices that `find_cut` excludes; 0.805 of the instructions on `json_invert_8m`) and P21.18 (`findFwd` through the read-only search, and the `Core` strategy's matches without `findAt`'s wrappers, on the copy; 0.886 of P21.17's on `one_only_matching_dense`); **P21.17 is done and kept** (session 481: `json_invert_8m` 1085.4 to 784.2 ms on the medians, −27.75%, 1.9x rg; no eligible regression); **P21.18 is done and kept** (session 482: `one_only_matching_dense` 479.5 to 427.2 ms on the medians, −10.92%, 6.8x rg; no eligible regression); **the end of `Input` planned in session 483** (A-81, PR-71; Q-88 answered A, A-80): P21.19 printed (the field `haystackEnd`, every search entry on its cut, the specifications on the haystack up to its end, every spec re-proved, the graph unchanged; behaviour-neutral, 1.000 to 1.011 of P21.18's instructions); the engines' own reads with the matcher's end (`one_only_matching_dense` 0.877 in a prototype) and the replacer's captures a brief; **P21.19 is done and kept** (session 484: behaviour-neutral, 1.000 to 1.011 of P21.18's instructions, 0 `DIFF`; no eligible regression in either pooled file; the counts unchanged, the spec graph the same bytes) |
+| 5 | PR-65's remainder and A-73's (2), PR-66: the copy of the buffer up to a matched line, the prefilters' locality, the lazy DFA's cost a match, the end of `Input` | **planned in session 480** (A-79, PR-70; "Step 5" under "The later steps" below): P21.17 printed (memmem, Rabin-Karp and Aho-Corasick search the buffer, the copy kept only for two malformed choices that `find_cut` excludes; 0.805 of the instructions on `json_invert_8m`) and P21.18 (`findFwd` through the read-only search, and the `Core` strategy's matches without `findAt`'s wrappers, on the copy; 0.886 of P21.17's on `one_only_matching_dense`); **P21.17 is done and kept** (session 481: `json_invert_8m` 1085.4 to 784.2 ms on the medians, −27.75%, 1.9x rg; no eligible regression); **P21.18 is done and kept** (session 482: `one_only_matching_dense` 479.5 to 427.2 ms on the medians, −10.92%, 6.8x rg; no eligible regression); **the end of `Input` planned in session 483** (A-81, PR-71; Q-88 answered A, A-80): P21.19 printed (the field `haystackEnd`, every search entry on its cut, the specifications on the haystack up to its end, every spec re-proved, the graph unchanged; behaviour-neutral, 1.000 to 1.011 of P21.18's instructions); the engines' own reads with the matcher's end (`one_only_matching_dense` 0.877 in a prototype) and the replacer's captures a brief; **P21.19 is done and kept** (session 484: behaviour-neutral, 1.000 to 1.011 of P21.18's instructions, 0 `DIFF`; no eligible regression in either pooled file; the counts unchanged, the spec graph the same bytes); **the lazy DFA's reads and the matcher's end planned in session 485** (A-82, PR-72): P21.20 printed (`eoiFwd`, `fwdFinishRO` and the reverse start read the end, `trySearchFwd` and `trySearchRev` search the buffer through `DFA.endInput`, the congruence lemmas `DFA.trySearchFwd_cut` and `trySearchRev_cut`; behaviour-neutral, 1.000 to 1.007 of P21.19's instructions) and P21.21 (`coreMatches` on the buffer with `haystackEnd := stop`, no copy; 0.876 of P21.20's on `one_only_matching_dense`); the PikeVM's reads a brief (no gain of its own: 1.026 on Unicode word boundaries in a prototype), the replacer's captures Q-89 |
 | beside them | 8: a probe of a word-at-a-time scan for small needle sets; 9: system calls per file | briefs below; item 8 in its planning session (session 476, A-76); A-77: Teddy in C, probed in session 477 (PR-68); Q-87 answered A (A-78): the Teddy step, for its planning session; **planned in session 478** (PR-69): P21.16 printed (Teddy in C behind `Teddy.find`, whose Lean body is the skip scan; 0.11 to 0.77 of the instructions on the eight cases); **P21.16 done and kept in session 479** (`one_needles_long` 64.2 to 17.3 ms, −73.1%, 1.2x rg; `one_alternate_casei` 42.6 to 19.7 ms, −53.8%, 1.8x rg; the pooled medians of the two schedules, 36 samples a binary; no eligible regression) |
 
 **The tasks a session may take from this phase are P21.1 to P21.7, P21.9, P21.10, P21.11, P21.12, P21.13, P21.14,
-P21.15, P21.16, P21.17, P21.18 and P21.19**, in that order (P21.14 waits for P21.13 `[x]`; P21.13 `[~]` leaves P21.14 to a planning session and P21.15
+P21.15, P21.16, P21.17, P21.18, P21.19, P21.20 and P21.21**, in that order (P21.14 waits for P21.13 `[x]`; P21.13 `[~]` leaves P21.14 to a planning session and P21.15
 still free; P21.16 shares no file with them; P21.18 waits for P21.17 `[x]`, since its patch is written over P21.17's, and
-P21.17 `[~]` leaves P21.18 to a planning session; P21.19 waits for P21.18 `[x]` likewise). A session that finds them done (P21.13 and P21.14 `[x]` or `[~]`, P21.15 `[x]`,
-P21.16 `[x]` or `[~]`, P21.17, P21.18 and P21.19 `[x]` or `[~]`) stops and reports that the next step needs its planning session (step 4's rest is briefs: the JSON sink, the equality where writes join, P18.3b again; what P21.8 left is DECISIONS.md PR-64, not planned: A-70; what step 3's planning left is PR-65, accepted (A-73), planned in
-session 470 as P21.12; A-73's (2) is PR-66, planned in part in session 480 as step 5's P21.17 and P21.18; step 5's end of `Input` is planned in part in session 483 as P21.19 (A-81, PR-71); its rest, the engines' own reads of the end, the matcher's end and the replacer's captures, is a brief whose planning waits for P21.19). It
+P21.17 `[~]` leaves P21.18 to a planning session; P21.19 waits for P21.18 `[x]` likewise, P21.20 for P21.19 `[x]` and P21.21 for P21.20 `[x]`). A session that finds them done (P21.13 and P21.14 `[x]` or `[~]`, P21.15 `[x]`,
+P21.16 `[x]` or `[~]`, P21.17 to P21.21 `[x]` or `[~]`) stops and reports that the next step needs its planning session (step 4's rest is briefs: the JSON sink, the equality where writes join, P18.3b again; what P21.8 left is DECISIONS.md PR-64, not planned: A-70; what step 3's planning left is PR-65, accepted (A-73), planned in
+session 470 as P21.12; A-73's (2) is PR-66, planned in part in session 480 as step 5's P21.17 and P21.18; step 5's end of `Input` is planned in part in session 483 as P21.19 (A-81, PR-71); the lazy DFA's reads and the matcher's end in session 485 as P21.20 and P21.21 (A-82, PR-72); its rest, the PikeVM's reads and the replacer's captures, is a brief whose planning waits for Q-89's answer). It
 does not plan a step and does not build from a brief. Step 2's first planning session (session 457, A-64) wrote no
 task; after the user's answer B to Q-79 (A-65: the batched round) its second (session 458, A-66) printed P21.4 and the
 two `Api` changes; its third (session 460, A-68) printed P21.5, P21.6, P21.7 and P21.9; P21.8's (session 465, A-69) printed
@@ -46114,6 +46114,3121 @@ index 3f2ca54..4d654de 100644
  ,,"Assuming (an assumption leangrep's tests check, not a proof) that leangrep's fast search engines, whenever they answer, answer as the always-available search engine would, their working memory stays valid, and the always-available engine's answer does not depend on which valid working memory it runs on: leangrep's combined search for a match and the positions of its parts returns exactly what the always-available engine alone returns, for a correctly sized table of positions, and leaves its working memory valid.",core_search_slots_falls_back
 ```
 
+### P21.20 `[ ]` The lazy DFA reads the end of `Input`: `eoiFwd`, `fwdFinishRO` and the reverse start stop at it, and `trySearchFwd` and `trySearchRev` search the buffer instead of its cut (A-82)
+
+**Depends on:** P21.19 `[x]` (this patch is written over P21.19's tree). **Files** (13):
+`SRC/LEAN/CODE/Leangrep/RegexAutomata/Hybrid/Search.lean`, `SRC/LEAN/CODE/Leangrep/RegexAutomata/Util/Prefilter.lean`,
+`SRC/LEAN/CODE/Leangrep/RegexAutomata/Util/Search.lean`, `SRC/LEAN/CODE/Leangrep/RegexAutomata/Util/Start.lean`,
+`SRC/LEAN/CODE/Leangrep/GrepRegex/Matcher.lean`; `SRC/LEAN/PROOF/LeangrepProofs.lean`,
+`SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/` `Dfa.lean`, `Search.lean`, `SearchRO.lean`, `SearchEnd.lean` (new),
+and `SRC/LEAN/PROOF/LeangrepProofs/GrepRegex/` `FoldMatches.lean`, `PrefilterCut.lean` (new), `ScanLines.lean`. **No
+`Api` change. No SPEC file changes** (no statement, no docstring, `specs.csv` untouched); **the spec graph is
+unchanged** (`SPEC/dependencies.json` and `DEPENDENCIES.md` regenerate to the same bytes). **Behaviour-neutral**: nothing
+sets the end yet (P21.21 does), so the lazy DFA's input has no end but its size and every read is the read before.
+
+**Every command below is written from the repository root, one line at a time, with its directory on the line.**
+
+**Why.** Step 5, item (2) of its brief (A-82): P21.19 gave `Input` its end and ran every search entry on the cut
+(`Input.toEnd`, a copy of the buffer up to the end whenever the end is below the size). This task takes the copy away
+from the lazy DFA: it reads the end itself, the way Rust's lazy DFA reads the end of its slice, and the theorems say
+its search of an input is its search of the input's cut, so every specification proved on the cut (P21.19) holds for
+the buffer. It is the engine of the `Core` strategy's matches (`coreMatches`, P21.18), so P21.21 can then set the end
+and search the buffer itself.
+
+**What the patch does.**
+- `Leangrep/RegexAutomata/Hybrid/Search.lean`: the end of input is `min input.haystackEnd hay.size` (`eoi`). `eoiFwd`
+  reads the byte at the span's end only below `eoi`, and gives up or reports its match at `eoi`; `fwdFinishRO` likewise
+  (`.done … (eoi + 1)`). A new `DFA.endInput` (`@[inline]`, after `end Search`) is the input `trySearchFwd` and
+  `trySearchRev` search: the input itself, or its cut (`Input.toEnd`) in three cases, where the search would read
+  past the end: in UTF-8 mode for a regex that can match the empty string (`skipSplits` reads `Input.isCharBoundary`
+  of the haystack), for a span that ends past the end (no valid input does; `Hybrid.Regex.trySearch` builds its
+  reverse input from the forward match's end, which no theorem bounds), and for a prefilter that is not local. A
+  `ponytail:` line names the first and the last of those (the upgrade path: `isCharBoundary` reading the end, and a
+  proof that `Finder.new` builds a local finder). A bullet in the module header.
+- `Leangrep/RegexAutomata/Util/Start.lean`: `fromInputReverse`'s look-behind byte is the byte at the span's end only
+  below the haystack's end (none at or past it, as on the cut).
+- `Leangrep/RegexAutomata/Util/Prefilter.lean`: `Choice.isLocal` (the body of `GrepRegex.RegexMatcher.preLocal`,
+  moved, with its docstring), with one change: the test that the haystack's size fits a `USize`
+  (`haystack.usize.toNat == haystack.size`, which was only in the Rabin-Karp case) comes first, for every choice (the
+  lazy DFA's lemmas need the bound for every prefilter). `Prefilter.isLocalOpt` reads it of an optional prefilter.
+  `Leangrep/GrepRegex/Matcher.lean`: `preLocal c haystack := c.isLocal haystack`, a short docstring. A haystack of
+  `USize.size` bytes or more cannot be built, so no search changes.
+- `Leangrep/RegexAutomata/Util/Search.lean`: `toEnd`'s docstring and its `ponytail:` line say the lazy DFA no longer
+  takes the copy but where `endInput` says.
+- `PROOF/LeangrepProofs/RegexAutomata/Hybrid/SearchEnd.lean` (new, imported by `SearchRO.lean`): `Input.EndOk` (the
+  three fields of `Input.Valid` the lemmas need: `end_le`, `hend_le`, `hs_le`; `Valid.endOk`), the cut's bytes
+  (`cut_size`, `logical_getElem!`, `logical_getElem?`, `cut_setStart`), the start states on the cut
+  (`fromInputForward_cut`, `fromInputReverse_cut`, `startStateForward_cut`, `startStateReverse_cut`), the prefilter
+  and the end of input (`prefilter_cut`, `prefilterRestart_cut`, `eoiFwd_congr`, `eoiFwd_cut`, `fwdFinish_cut`,
+  `eoiRev_congr`, `eoiRev_cut`), and the two loops, each by a congruence over two inputs that agree below the end
+  (`FwdSame` and `RevSame`, by strong induction: `scanFwdFast_agree`, `after_c`, `loop_c`, `loop_c_all`,
+  `findFwdImp_same`; `scanRev_pos'`, `scanRev_agree`, `after_rc`, `loop_rc`, `loop_rc_all`, `findRevImp_same`), then
+  `findFwdImp_cut`, `findRevImp_cut`, `findRev_cut`, `DFA.endInput_self`, `endInput_cut`, `endInput_anchored` and
+  `DFA.trySearchRev_cut` (`(dfa.trySearchRev i.cut).runOn c = (dfa.trySearchRev i).runOn c` for an input whose end is
+  at most its size). `scanFwdFast_stopped'` moves here from `SearchRO.lean`, unchanged.
+- `SearchRO.lean`: `findFwd_cut` and `DFA.trySearchFwd_cut` (the forward twin, for an input whose end is at most its
+  size and whose start is at least its `haystackStart`). The A6 spec theorem `DFA.trySearchFwd_spec` keeps its
+  statement; its proof reads `DFA.trySearchFwd_cut` where it read `Input.toEnd_eq_cut`, and `specImp` reads
+  `DFA.endInput_self`.
+- `PROOF/LeangrepProofs/GrepRegex/PrefilterCut.lean` (new, imported by `FoldMatches.lean`): the prefilter's `_cut`
+  lemmas of `FoldMatches.lean`, moved unchanged (the lazy DFA's proofs need them, and `FoldMatches.lean` imports
+  `SearchRO.lean`), with `Choice.find_extract` (a local choice's search of a haystack up to an end is its search of
+  the copy) and `Choice.isLocal_size`. `FoldMatches.lean`'s `find_cut` is proved from `find_extract`, its statement
+  unchanged. `ScanLines.lean`: `window_endInput` (the matcher's windows have no end but their size).
+- Every existing axiom guard is unchanged and none is removed; five are new (`Choice.find_extract`,
+  `findFwdImp_cut`, `findRevImp_cut`, `DFA.trySearchRev_cut`, `DFA.trySearchFwd_cut`): `grep -r '#print axioms'`
+  over `PROOF/` counts 639 lines, 634 before.
+- **Internal theorems restated** (no spec theorem; none removed, 40 new): `trySearchFwd_inv` says `dfa.endInput input`
+  where it said `input.toEnd`; `eoiFwd_run_lt` and `eoiFwd_run_ge` read `min input.haystackEnd input.haystack.size`
+  where they read `input.haystack.size` (`eoi_noEnd` gives it back for an input with no end); `fwdLoopRO_input` takes
+  `hE : i₁.haystackEnd = i₂.haystackEnd` and `RoSame` has the field `hend`. Each covers every input it covered: the
+  inputs they read had no end but their size.
+
+**Run-first and teeth** (session 485). Before any proof the lazy DFA's reads were checked by `#eval` against the cut
+(`runfirst/Cong485.lean` of the evidence, on this patch's objects with P21.21's): `Meta.Regex`'s four searches on the
+buffer with an end and on its cut, 61 patterns on 14 buffers, every span and every end, 74,176 comparisons with the
+caches field by field, 0 differences; the lazy DFA alone, 120,144 comparisons (12 patterns with a prefilter), 0
+differences; an end past the size, 27,968 comparisons, 0 differences; `findFwdImpFast = findFwdImp` on 690,828 inputs
+with every end, 0 differences; a malformed prefilter (`badPre`: a Two-Way finder for `ab` whose critical position is past
+its needle), 0 ends where the buffer and the cut differ. Nothing sets an end, so no test can see this patch; its
+teeth are the proofs. With one read broken, `lake build` stops (session 485, each break alone over this patch):
+- `eoiFwd` reading to the haystack's size (`let eoi := min hay.size hay.size`): in `Hybrid/Dfa.lean`, at
+  `eoiFwd_run_lt` and `eoiFwd_run_ge`, then the axiom guards of `eoiFwd_spec` and `eoiFwd_dead`;
+- `fwdFinishRO` likewise: in `Hybrid/SearchRO.lean`, at `fwdFinish_resume`, then the guards of `fwdLoop_resume`,
+  `fwdAfter_resumeU`, `fwdAfter_resume` and `findFwdImpFast_eq`;
+- `fromInputReverse` reading the byte at the end (`input.haystack[input.end]?` again): in `Hybrid/SearchEnd.lean`, at
+  `fromInputReverse_cut`, then the guards of `findRevImp_cut` and `DFA.trySearchRev_cut`;
+- `DFA.endInput` without its prefilter test, or without its test of a span past the end: in `Hybrid/SearchEnd.lean`, at
+  `DFA.trySearchRev_cut` and its guard.
+
+**Not in this task:** the end set by the matcher (P21.21), the PikeVM's own reads (step 5's brief, item (3)), the
+replacer's captures (DECISIONS.md Q-89).
+
+**Measured in session 485** (a scratch worktree of `f6f4332` with the collaborator's rename; A is P21.19's binary,
+`0d633b2611a0faaf`, B this patch's, `411a373edd3f5941`): the instruction script of P21.17, millions of
+`instructions:u`, the mean of five runs; no output differs from rg's:
+
+| case | rg | A | B | B/A |
+|---|---:|---:|---:|---:|
+| json_invert_8m | 5331.9 | 8532.5 | 8537.8 | 1.001 |
+| json_invert_2m | 540.8 | 893.9 | 894.4 | 1.001 |
+| one_only_matching_dense | 679.3 | 5120.7 | 5158.2 | 1.007 |
+| one_dense_captures | 62.7 | 730.1 | 735.4 | 1.007 |
+| one_only_matching | 87.1 | 332.3 | 333.0 | 1.002 |
+| one_count_matches_dense | 327.5 | 1600.4 | 1602.0 | 1.001 |
+| ml_dense_4m | 168.0 | 1291.7 | 1291.7 | 1.000 |
+| ctl_one_literal | 11.8 | 22.8 | 22.8 | 1.000 |
+| ctl_tree_literal | 37.6 | 161.6 | 161.6 | 1.000 |
+
+The cost is presumably `endInput`'s test (the NFA's two flags, the end and the prefilter's locality) at each lazy DFA
+search, and the `min` of `eoiFwd`; not profiled. In time: session 485 ran one A, B, B, A schedule of step 4's gate on
+this patch as printed, after its commit; PROGRESS.md "Session 485" has the reading (an estimate for the building
+session, not its gate).
+
+**Steps.** From the repository root, in this order, one line at a time.
+
+1. The scripts (extracted by P21.17's step 1; again if `.lake/p21/pr66-instr.sh` is missing), the patch and the two
+   binaries:
+
+   ```
+   mkdir -p .lake/p21 && awk '$0 == "```bash P19-gate" {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p21/gate.sh && chmod +x .lake/p21/gate.sh
+   awk '$0 == "```bash P21-pr66-instr" {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p21/pr66-instr.sh && chmod +x .lake/p21/pr66-instr.sh
+   rm -rf .lake/p21/P21.20 && mkdir -p .lake/p21/P21.20 && (cd SRC/LEAN && lake build) && cp SRC/LEAN/.lake/build/bin/leangrep .lake/p21/P21.20/A
+   awk -v id="P21.20" '$0 == "```diff " id {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p21/P21.20.patch
+   git apply --check .lake/p21/P21.20.patch
+   git apply .lake/p21/P21.20.patch
+   (cd SRC/LEAN && lake build) && cp SRC/LEAN/.lake/build/bin/leangrep .lake/p21/P21.20/B
+   sha256sum .lake/p21/P21.20/A .lake/p21/P21.20/B
+   ```
+
+   A's hash should be `0d633b2611a0faaf` (P21.19's B) and B's `411a373edd3f5941`; if either is another, PROGRESS.md
+   says why.
+2. The instructions, and every output against rg's:
+
+   ```
+   .lake/p21/pr66-instr.sh .lake/p21/P21.20/A .lake/p21/P21.20/B > .lake/p21/P21.20/instr.txt; cat .lake/p21/P21.20/instr.txt
+   /usr/bin/grep -c DIFF .lake/p21/P21.20/instr.txt
+   ```
+
+   **If a `B/A` ratio is outside the "done when" bounds or the count of `DIFF` is not 0, stop before timing**: undo the
+   patch (step 6) and record the readings.
+3. The four commands of CLAUDE.md "Build and test", with the counts below, the spec graph, the SPEC files and the
+   axiom guards:
+
+   ```
+   (cd SRC/LEAN && lake build 2>&1 | tail -1)
+   (cd SRC/LEAN && lake test 2>&1) > .lake/p21/P21.20/test.txt; tail -1 .lake/p21/P21.20/test.txt
+   awk '/^[^ ].*: [0-9]+ passed, [0-9]+ failed, [0-9]+ skipped *$/ {n++; s = substr($0, match($0, /[0-9]+ passed, [0-9]+ failed, [0-9]+ skipped *$/)); split(s, a, /[^0-9]+/); p += a[1]; f += a[2]; k += a[3]} END {print n " summary lines, " p " passed, " f " failed, " k " skipped"}' .lake/p21/P21.20/test.txt
+   SRC/scripts/difftest.sh 2>&1 | tail -2
+   SRC/scripts/lint.sh
+   (cd SRC/LEAN && lake env lean --run ../TOOLS/SpecGraph.lean) > .lake/p21/P21.20/deps.json; cmp .lake/p21/P21.20/deps.json SRC/LEAN/SPEC/dependencies.json && echo graph-same
+   (cd SRC/LEAN && lake env lean --run ../TOOLS/SpecGraph.lean md) > .lake/p21/P21.20/deps.md; cmp .lake/p21/P21.20/deps.md SRC/LEAN/SPEC/DEPENDENCIES.md && echo md-same
+   git diff --stat -- SRC/LEAN/SPEC specs.csv | wc -l
+   /usr/bin/grep -r '#print axioms' SRC/LEAN/PROOF | wc -l
+   ```
+
+   The sixth and seventh lines print `graph-same` and `md-same`; the eighth prints `0`; the last prints `639`.
+4. The gate: `.lake/p21/gate.sh .lake/p21/P21.20` in the background; wait for `.lake/p21/P21.20/DONE` or
+   `.lake/p21/P21.20/overcap.log` (wait on the file, not on the process) and run nothing else on the machine meanwhile.
+   Over the cap, the task stays `[ ]` and the patch is undone (`git apply -R .lake/p21/P21.20.patch`, then `(cd SRC/LEAN
+   && lake build)`); PROGRESS.md says "not timed: load". Otherwise every `*.exit` is `0`, every `*.err` empty, both
+   pooled files say `Checks passed`, and
+   - **no eligible regression:** both files say `ELIGIBLE REGRESSIONS: none.` No gain is asked for: the task is
+     behaviour-neutral, the gain is P21.21's.
+5. **Kept** (the reading holds): this task `[x]`. PROGRESS.md: the two hashes, step 2's table, both pooled tables
+   (`mean-table.py`'s whole output), the geometric means against rg, the batch start loads, and one bullet under
+   "Performance notes". In PLAN.md: this task `[x]`, and row 5 of "The steps" table says P21.20 is done and kept.
+   `PORT_MAP.md`: the five CODE modules' rows name P21.20. One commit (rule 7): the 13 files of the patch, PLAN.md,
+   PROGRESS.md and PORT_MAP.md, added by name.
+6. **Not kept** (a ratio of step 2 out of bounds or a `DIFF`, a count of step 3 that moved otherwise, a confirmed
+   eligible regression): `git apply -R .lake/p21/P21.20.patch`, then `(cd SRC/LEAN && lake build)` and the four commands
+   with the counts of the tree before. Mark this task `[~]`; write the readings in PROGRESS.md and a proposal in
+   DECISIONS.md part 3. One commit: PLAN.md, PROGRESS.md and DECISIONS.md, added by name.
+
+**Counts (rule 3).** Before the patch they are P21.19's after: `lake build` **412** jobs; `lake test` 81 summary lines,
+**733,125** passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0
+failed`; `lint: ok`. After it (session 485, a fresh worktree, the patch extracted from this file) only the build moves:
+`lake build` **414** jobs (the two new modules); step 3's `awk` line prints `81 summary lines, 733125 passed, 0 failed,
+25968 skipped`, and the rest as before. Any other count is a failure of step 3.
+
+**Gate: time**, step 4: no eligible regression (Phase 18 rules 3 and 4; behaviour-neutral, no target).
+
+**Done when:** the patch is applied as printed; `lake build` passes (every axiom guard unchanged, the five new ones
+included; no `sorry`); step 3 prints `graph-same`, `md-same`, `0` and `639`; step 2 prints no `DIFF` and every `B/A`
+between 0.99 and 1.02; the four commands pass with the counts above; the gate's reading holds and PROGRESS.md has what
+step 5 lists, or the task is `[~]` with what step 6 lists.
+
+```diff P21.20
+diff --git a/SRC/LEAN/CODE/Leangrep/GrepRegex/Matcher.lean b/SRC/LEAN/CODE/Leangrep/GrepRegex/Matcher.lean
+index f2c4780..ee861a0 100644
+--- a/SRC/LEAN/CODE/Leangrep/GrepRegex/Matcher.lean
++++ b/SRC/LEAN/CODE/Leangrep/GrepRegex/Matcher.lean
+@@ -279,20 +279,10 @@ mode, a cache without the lazy DFA's). -/
+ 
+ /-! ### `foldMatchesTo` (PLAN.md Phase 21, step 3, P21.12) -/
+ 
+-/-- Whether the prefilter reads only the span it is given, so that its search of `haystack` up to an
+-end answers what its search of the copy cut there answers (`find_cut`). False only for a memmem finder
+-whose Two-Way critical position is not inside its needle, and for a Rabin-Karp skip table whose offset is
+-not below the hash length or a haystack of `USize.size` bytes or more: those would read past the end.
+-`Skip.new` builds no such table (`Skip.new_wf`, `SkipWF.k_lt`); that `Finder.new` builds no such finder is
+-checked by suite `printer-util`, not proved. Constant time. -/
++/-- Whether the prefilter reads only the span it is given (`find_cut`): `Util.Prefilter.Choice.isLocal`, which the
++lazy DFA reads too (`Hybrid.DFA.endInput`, PLAN.md P21.20). -/
+ def preLocal (c : RegexAutomata.Util.Prefilter.Choice) (haystack : ByteArray) : Bool :=
+-  match c with
+-  | .memmem f =>
+-    match f.kind with
+-    | .twoWay tw _ => tw.criticalPos < f.needle.size
+-    | _ => true
+-  | .rabinKarp rk (some s) => s.k < rk.hashLen && haystack.usize.toNat == haystack.size
+-  | _ => true
++  c.isLocal haystack
+ 
+ -- ponytail: a malformed memmem finder or skip table keeps the copy (`preLocal`); a proof that `Finder.new`'s
+ -- critical position is inside its needle (with `Skip.new_wf`) would let the override drop the test and the copy.
+diff --git a/SRC/LEAN/CODE/Leangrep/RegexAutomata/Hybrid/Search.lean b/SRC/LEAN/CODE/Leangrep/RegexAutomata/Hybrid/Search.lean
+index 086447f..90e69b8 100644
+--- a/SRC/LEAN/CODE/Leangrep/RegexAutomata/Hybrid/Search.lean
++++ b/SRC/LEAN/CODE/Leangrep/RegexAutomata/Hybrid/Search.lean
+@@ -32,6 +32,11 @@ Deliberate differences from Rust:
+   input of a reverse search is the window's start, `eoiRev` reports a match there at that
+   offset, and a quit byte before the span is a position in the backing array.
+ - The prefilter is the one in the DFA's `Config` (Rust's `get_prefilter`), as in Rust.
++- The end of input is `min input.haystackEnd hay.size` (PLAN.md P21.20; Rust's haystack is the slice up to
++  its end): `eoiFwd` and `fwdFinishRO` read no byte at or past it, and `trySearchFwd` and `trySearchRev` search the
++  input itself (`DFA.endInput`), not its cut, unless the regex can match the empty string in UTF-8 mode, the span
++  ends past the end or the prefilter is not local (`Util.Prefilter.Choice.isLocal`). Both answer alike
++  (`LeangrepProofs/RegexAutomata/Hybrid/SearchEnd.lean`).
+ - Rust's debug assertions are not ported. Its unreachable case, an unknown ID after a
+   transition was computed, is a panic that says why.
+ - `@[inline]` (P18.3a) on what one search calls once or a few times: here `step`, `initFwd`,
+@@ -85,8 +90,9 @@ def eoiFwd (dfa : DFA) (input : Input) (sid : LazyStateID) (mat : Option HalfMat
+     LazyM MatchError (LazyStateID × Option HalfMatch) := do
+   let sp := input.getSpan
+   let hay := input.haystack
+-  if h : sp.end < hay.size then
+-    let b := hay[sp.end]
++  let eoi := min input.haystackEnd hay.size
++  if h : sp.end < eoi then
++    let b := hay[sp.end]'(Nat.lt_of_lt_of_le h (Nat.min_le_right _ _))
+     let sid ← step dfa sid b sp.end
+     if sid.isMatch then
+       return (sid, some (HalfMatch.new (dfa.matchPattern (← get) sid 0) sp.end))
+@@ -94,9 +100,9 @@ def eoiFwd (dfa : DFA) (input : Input) (sid : LazyStateID) (mat : Option HalfMat
+       throw (MatchError.quit b sp.end)
+     return (sid, mat)
+   else
+-    let sid ← ExceptT.adapt (fun _ => gaveUp hay.size) (dfa.nextEoiState sid)
++    let sid ← ExceptT.adapt (fun _ => gaveUp eoi) (dfa.nextEoiState sid)
+     if sid.isMatch then
+-      return (sid, some (HalfMatch.new (dfa.matchPattern (← get) sid 0) hay.size))
++      return (sid, some (HalfMatch.new (dfa.matchPattern (← get) sid 0) eoi))
+     -- The end-of-input transition never leads to a quit state.
+     return (sid, mat)
+ 
+@@ -374,7 +380,8 @@ def fwdFinishRO (dfa : DFA) (cache : @& Cache) (input : Input) (sid : LazyStateI
+     (matSid : LazyStateID) (matAt upd : Nat) : FwdRO :=
+   let sp := input.getSpan
+   let hay := input.haystack
+-  if sp.end < hay.size then
++  let eoi := min input.haystackEnd hay.size
++  if sp.end < eoi then
+     let nxt := nextStateRO dfa cache sid hay[sp.end]!
+     if nxt.isUnknown || nxt.isQuit then .loop input.end sid (matOf dfa cache matSid matAt) upd
+     else if nxt.isMatch then .done input.end nxt (sp.end + 1)
+@@ -382,7 +389,7 @@ def fwdFinishRO (dfa : DFA) (cache : @& Cache) (input : Input) (sid : LazyStateI
+   else
+     let nxt := cache.trans[sid.asUsizeUntagged + dfa.classes.eoi.asUsize]!
+     if nxt.isUnknown then .loop input.end sid (matOf dfa cache matSid matAt) upd
+-    else if nxt.isMatch then .done input.end nxt (hay.size + 1)
++    else if nxt.isMatch then .done input.end nxt (eoi + 1)
+     else .done input.end matSid matAt
+ 
+ mutual
+@@ -608,12 +615,28 @@ end Search
+ 
+ namespace DFA
+ 
++/-- The input `trySearchFwd` and `trySearchRev` search: the input itself, whose end the search reads (`eoiFwd`,
++`fwdFinishRO`, `Start.Config.fromInputReverse`), or its cut (`Input.toEnd`, a copy when an end is below the
++haystack's size) where the search would read past the end: in UTF-8 mode for a regex that can match the empty
++string (`skipSplits` reads `Input.isCharBoundary` of the haystack), for a span that ends past the end (no valid input
++does; `Hybrid.Regex.trySearch` builds its reverse search from the forward match's end, which no theorem bounds), and
++for a prefilter that is not local (`Util.Prefilter.Choice.isLocal`). The two answer alike (`LeangrepProofs/RegexAutomata/Hybrid/SearchEnd.lean`,
++`DFA.trySearchFwd_cut`, `DFA.trySearchRev_cut`). -/
++@[inline] def endInput (self : DFA) (input : Input) : Input :=
++  if self.nfa.hasEmpty && self.nfa.isUtf8 || input.haystackEnd < input.end ||
++      !Util.Prefilter.isLocalOpt self.config.getPrefilter input.haystack then
++    input.toEnd
++  else input
++
++-- ponytail: the cut stays for a regex that can match the empty string in UTF-8 mode and for a malformed prefilter;
++-- `isCharBoundary` reading the end, and a proof that `Finder.new` builds a local finder, would take it away.
++
+ /-- `try_search_fwd`: the end of a match, skipping empty matches that split a code point when
+ the NFA is in UTF-8 mode and can match the empty string. Errors: a quit byte, a give-up, an
+ anchored mode the DFA does not support. The cache is returned by `LazyM.runOn` either way. -/
+ @[inline]
+ def trySearchFwd (self : DFA) (input : Input) : LazyM MatchError (Option HalfMatch) := do
+-  let input := input.toEnd
++  let input := self.endInput input
+   let utf8empty := self.nfa.hasEmpty && self.nfa.isUtf8
+   let some hm ← Search.findFwd self input | return none
+   if !utf8empty then return some hm
+@@ -622,7 +645,7 @@ def trySearchFwd (self : DFA) (input : Input) : LazyM MatchError (Option HalfMat
+ 
+ /-- `try_search_rev`: the start of a match, searching backwards from the end of the span. -/
+ def trySearchRev (self : DFA) (input : Input) : LazyM MatchError (Option HalfMatch) := do
+-  let input := input.toEnd
++  let input := self.endInput input
+   let utf8empty := self.nfa.hasEmpty && self.nfa.isUtf8
+   let some hm ← Search.findRev self input | return none
+   if !utf8empty then return some hm
+diff --git a/SRC/LEAN/CODE/Leangrep/RegexAutomata/Util/Prefilter.lean b/SRC/LEAN/CODE/Leangrep/RegexAutomata/Util/Prefilter.lean
+index 5188be1..8aaeafe 100644
+--- a/SRC/LEAN/CODE/Leangrep/RegexAutomata/Util/Prefilter.lean
++++ b/SRC/LEAN/CODE/Leangrep/RegexAutomata/Util/Prefilter.lean
+@@ -186,6 +186,24 @@ def isFast : Choice → Bool
+   | .byteSet _ | .rabinKarp .. | .ahoCorasick .. => false
+   | _ => true
+ 
++/-- Whether `find` reads only the span it is given, so that its search of `haystack` up to an end answers what its
++search of the copy cut there answers (`LeangrepProofs/GrepRegex/PrefilterCut.lean`, `Choice.find_extract`). False
++only for a memmem finder whose Two-Way critical position is not inside its needle, and for a Rabin-Karp skip table
++whose offset is not below the hash length: those would read past the end.
++`Skip.new` builds no such table (`Skip.new_wf`, `SkipWF.k_lt`); that `Finder.new` builds no such finder is checked by
++suite `printer-util`, not proved. False too for a haystack of `USize.size` bytes or more (it cannot be indexed by a
++`USize`). Constant time. Not Rust's (PLAN.md P21.20; `GrepRegex.RegexMatcher.preLocal`
++before). -/
++def isLocal (self : Choice) (haystack : ByteArray) : Bool :=
++  haystack.usize.toNat == haystack.size &&
++  match self with
++  | .memmem f =>
++    match f.kind with
++    | .twoWay tw _ => tw.criticalPos < f.needle.size
++    | _ => true
++  | .rabinKarp rk (some s) => s.k < rk.hashLen
++  | _ => true
++
+ end Choice
+ 
+ end Prefilter
+@@ -214,6 +232,12 @@ def find (self : Prefilter) (haystack : ByteArray) (span : Span) : Option Span :
+ def «prefix» (self : Prefilter) (haystack : ByteArray) (span : Span) : Option Span :=
+   self.pre.«prefix» haystack span
+ 
++/-- `Choice.isLocal` of an optional prefilter (none reads nothing). -/
++def isLocalOpt (pre : Option Prefilter) (haystack : ByteArray) : Bool :=
++  match pre with
++  | none => true
++  | some p => p.pre.isLocal haystack
++
+ /-- The literals of a sequence as byte arrays (Rust: `Seq::literals` given to `Prefilter::new`). -/
+ def needles (lits : Array RegexSyntax.Hir.Literal.Literal) : Array ByteArray :=
+   lits.map (·.asBytes)
+diff --git a/SRC/LEAN/CODE/Leangrep/RegexAutomata/Util/Search.lean b/SRC/LEAN/CODE/Leangrep/RegexAutomata/Util/Search.lean
+index f10e005..6dc9517 100644
+--- a/SRC/LEAN/CODE/Leangrep/RegexAutomata/Util/Search.lean
++++ b/SRC/LEAN/CODE/Leangrep/RegexAutomata/Util/Search.lean
+@@ -149,12 +149,13 @@ def logical (self : Input) : ByteArray := self.haystack.extract 0 self.haystackE
+ def cut (self : Input) : Input := { self with haystack := self.logical, haystackEnd := self.logical.size }
+ 
+ /-- The input a search entry runs on: the cut when the end is below the haystack's size (a copy),
+-`self` otherwise. Nothing sets an end below the size yet (PLAN.md P21.19), so the copy is never made. -/
++`self` otherwise. Nothing sets an end below the size yet (PLAN.md P21.19), so the copy is never made. The lazy DFA
++takes it only where its search would read past the end (`Hybrid.DFA.endInput`, P21.20). -/
+ @[inline] def toEnd (self : Input) : Input :=
+   if self.haystackEnd < self.haystack.size then self.cut else self
+ 
+--- ponytail: every search entry runs on `toEnd`, a copy whenever an end is below the size; the engines read the
+--- end themselves (PLAN.md step 5's later tasks: the lazy DFA's, then the PikeVM's) to take the copy away.
++-- ponytail: every search entry but the lazy DFA's runs on `toEnd`, a copy whenever an end is below the size; the
++-- PikeVM reading the end itself (PLAN.md step 5) would take the copy away.
+ 
+ end Input
+ 
+diff --git a/SRC/LEAN/CODE/Leangrep/RegexAutomata/Util/Start.lean b/SRC/LEAN/CODE/Leangrep/RegexAutomata/Util/Start.lean
+index ef3eb48..6a80289 100644
+--- a/SRC/LEAN/CODE/Leangrep/RegexAutomata/Util/Start.lean
++++ b/SRC/LEAN/CODE/Leangrep/RegexAutomata/Util/Start.lean
+@@ -127,7 +127,8 @@ def fromInputForward (input : Input) : Config :=
+ 
+ /-- `from_input_reverse`: the byte just after the search, if any. -/
+ def fromInputReverse (input : Input) : Config :=
+-  { lookBehind := input.haystack[input.end]?, anchored := input.getAnchored }
++  { lookBehind := if input.end < input.haystackEnd then input.haystack[input.end]? else none,
++    anchored := input.getAnchored }
+ 
+ def setLookBehind (self : Config) (byte : Option UInt8) : Config := { self with lookBehind := byte }
+ def setAnchored (self : Config) (mode : Anchored) : Config := { self with anchored := mode }
+diff --git a/SRC/LEAN/PROOF/LeangrepProofs.lean b/SRC/LEAN/PROOF/LeangrepProofs.lean
+index 998898a..1e47e5f 100644
+--- a/SRC/LEAN/PROOF/LeangrepProofs.lean
++++ b/SRC/LEAN/PROOF/LeangrepProofs.lean
+@@ -19,6 +19,7 @@ import PROOF.LeangrepProofs.GrepRegex.Matcher
+ import PROOF.LeangrepProofs.GrepRegex.NonMatching
+ import PROOF.LeangrepProofs.GrepRegex.ScanLines
+ import PROOF.LeangrepProofs.GrepRegex.FoldMatches
++import PROOF.LeangrepProofs.GrepRegex.PrefilterCut
+ import PROOF.LeangrepProofs.GrepRegex.Strip
+ import PROOF.LeangrepProofs.Ignore.Dir
+ import PROOF.LeangrepProofs.Ignore.Gitignore
+@@ -28,6 +29,7 @@ import PROOF.LeangrepProofs.Printer.Standard
+ import PROOF.LeangrepProofs.Printer.Util
+ import PROOF.LeangrepProofs.RegexAutomata.Hybrid.Dfa
+ import PROOF.LeangrepProofs.RegexAutomata.Hybrid.Search
++import PROOF.LeangrepProofs.RegexAutomata.Hybrid.SearchEnd
+ import PROOF.LeangrepProofs.RegexAutomata.Hybrid.SearchRO
+ import PROOF.LeangrepProofs.RegexAutomata.Meta.Literal
+ import PROOF.LeangrepProofs.RegexAutomata.Meta.Regex
+diff --git a/SRC/LEAN/PROOF/LeangrepProofs/GrepRegex/FoldMatches.lean b/SRC/LEAN/PROOF/LeangrepProofs/GrepRegex/FoldMatches.lean
+index 6ea6e06..5d2f8b9 100644
+--- a/SRC/LEAN/PROOF/LeangrepProofs/GrepRegex/FoldMatches.lean
++++ b/SRC/LEAN/PROOF/LeangrepProofs/GrepRegex/FoldMatches.lean
+@@ -2,6 +2,7 @@ import CODE.Leangrep.GrepRegex.Matcher
+ import PROOF.LeangrepProofs.GrepRegex.Matcher
+ import PROOF.LeangrepProofs.RegexAutomata.Meta.Regex
+ import PROOF.LeangrepProofs.Printer.Util
++import PROOF.LeangrepProofs.GrepRegex.PrefilterCut
+ 
+ /-!
+ # Proofs about `foldMatchesTo` of `Leangrep/GrepRegex/Matcher.lean` (PLAN.md P21.12)
+@@ -12,7 +13,7 @@ import PROOF.LeangrepProofs.Printer.Util
+ `RegexMatcher.foldMatchesTo_eq`, for every matcher, buffer, end, cache and `step`.
+ 
+ The default body's search of the copy is the prefilter's (`findAt_pre`); every prefilter reads only the span it is
+-given, so the copy and the buffer give the same answer (`find_cut`): `findByte_cut` (memchr, memchr2, memchr3),
++given, so the copy and the buffer give the same answer (`find_cut`, from `GrepRegex/PrefilterCut.lean` since P21.20): `findByte_cut` (memchr, memchr2, memchr3),
+ `byteSetFind_cut`, `memmemFind_cut` (the one-byte search, the rare-byte prefilter `prefilterFind_cut` and the loops of
+ Two-Way, private in `Leangrep/Memchr.lean`, reached through the `memTW.*` aliases), `rabinKarpFindAt_cut`,
+ `findAtSkip_cut` (the Lean body of Teddy) and `ahoCorasickFind_cut` (for every automaton). Two malformed choices
+@@ -31,580 +32,6 @@ and `coreMatches_eq` is the same induction on the fuel as `preMatches_eq`.
+ namespace Leangrep.GrepRegex
+ open Leangrep.RegexAutomata
+ 
+-/-! ## Every prefilter reads only its span -/
+-
+-private theorem getElem!_extract (a : ByteArray) (e i : Nat) (hi : i < e) (he : e ≤ a.size) :
+-    (a.extract 0 e)[i]! = a[i]! := by
+-  have h1 : i < (a.extract 0 e).size := by rw [ByteArray.size_extract]; omega
+-  rw [getElem!_pos (a.extract 0 e) i h1, getElem!_pos a i (by omega), ByteArray.getElem_extract h1]
+-  simp
+-
+-private theorem uget_cut (a : ByteArray) (e : Nat) (i : USize) (h1 : i.toNat < (a.extract 0 e).size)
+-    (h2 : i.toNat < a.size) : (a.extract 0 e).uget i h1 = a.uget i h2 := by
+-  show (a.extract 0 e)[i.toNat] = a[i.toNat]
+-  rw [ByteArray.getElem_extract]
+-  simp
+-
+-private theorem findByteFrom_cut (p : UInt8 → Bool) (a : ByteArray) (e : Nat)
+-    (stop : USize) (h1 : stop.toNat ≤ (a.extract 0 e).size) (h2 : stop.toNat ≤ a.size) :
+-    ∀ i : USize, Memchr.findByteFrom p (a.extract 0 e) i stop h1 = Memchr.findByteFrom p a i stop h2 := by
+-  intro i
+-  induction i using Memchr.findByteFrom.induct p (a.extract 0 e) stop h1 with
+-  | case1 i hi hp =>
+-    conv => lhs; rw [Memchr.findByteFrom]
+-    conv => rhs; rw [Memchr.findByteFrom]
+-    have hi' := (USize.lt_iff_toNat_lt).mp hi
+-    rw [uget_cut a e i _ (by omega)] at hp
+-    simp only [hi, dite_true, uget_cut a e i _ (by omega : i.toNat < a.size), hp, ite_true]
+-  | case2 i hi hp ih =>
+-    conv => lhs; rw [Memchr.findByteFrom]
+-    conv => rhs; rw [Memchr.findByteFrom]
+-    have hi' := (USize.lt_iff_toNat_lt).mp hi
+-    rw [uget_cut a e i _ (by omega)] at hp
+-    simp only [hi, dite_true, uget_cut a e i _ (by omega : i.toNat < a.size), hp, Bool.false_eq_true, ite_false]
+-    exact ih
+-  | case3 i hi =>
+-    conv => lhs; rw [Memchr.findByteFrom]
+-    conv => rhs; rw [Memchr.findByteFrom]
+-    simp [hi]
+-
+-/-- `findByte` of `a[..e]` over `[start, e)` is `findByte` of `a` over the same range. -/
+-theorem findByte_cut (p : UInt8 → Bool) (a : ByteArray) (start e : Nat) (he : e ≤ a.size) :
+-    Memchr.findByte p (a.extract 0 e) start e = Memchr.findByte p a start e := by
+-  have hs : (a.extract 0 e).size = e := by rw [ByteArray.size_extract]; omega
+-  have hle : e.toUSize.toNat ≤ e := by simp only [Nat.toUSize_eq, USize.toNat_ofNat']; exact Nat.mod_le _ _
+-  unfold Memchr.findByte Memchr.clamp
+-  simp only [hs, Nat.min_self, Nat.min_eq_left he]
+-  rw [dite_eq_left (hs ▸ hle), dite_eq_left (Nat.le_trans hle he)]
+-  rw [findByteFrom_cut p a e]
+-
+-/-- `byteSetFind` of `a[..e]` over `[start, stop)`, `stop ≤ e`, is `byteSetFind` of `a`. -/
+-theorem byteSetFind_cut (set a : ByteArray) (e : Nat) (he : e ≤ a.size) :
+-    ∀ (n start stop : Nat), stop - start = n → stop ≤ e →
+-      Util.Prefilter.Choice.byteSetFind set (a.extract 0 e) start stop =
+-        Util.Prefilter.Choice.byteSetFind set a start stop := by
+-  intro n
+-  induction n with
+-  | zero =>
+-    intro start stop hn hs
+-    conv => lhs; rw [Util.Prefilter.Choice.byteSetFind]
+-    conv => rhs; rw [Util.Prefilter.Choice.byteSetFind]
+-    simp [show ¬ start < stop by omega]
+-  | succ n ih =>
+-    intro start stop hn hs
+-    conv => lhs; rw [Util.Prefilter.Choice.byteSetFind]
+-    conv => rhs; rw [Util.Prefilter.Choice.byteSetFind]
+-    have hlt : start < stop := by omega
+-    simp only [hlt, ite_true, getElem!_extract a e start (by omega) he]
+-    rw [ih (start + 1) stop (by omega) hs]
+-
+-/-! ### memmem: the one-byte search, the rare-byte prefilter and Two-Way -/
+-
+-/- FRAGILE: this `run_cmd` reaches into the port's PRIVATE constants `matchRight`, `findSmall.left` and `findLarge.leftOk`
+-of `Leangrep.Memchr.memmem.TwoWay` and `preFind` of `Leangrep.Memchr.memmem` (`Leangrep/Memchr.lean`) by their mangled
+-names (`_private.CODE.Leangrep.Memchr.0.…`) and gives them the aliases `memTW.*`, next to the ones
+-`LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` adds (`memTW.findSmall`, `memTW.findLarge`, `memTW.smallStep`,
+-`memTW.largeStep`, `memTW.smallStep_ge`, `memTW.largeStep_ge`, `memTW.matchRight_ge`), which this file reuses. Why:
+-`twoWayFind_cut` needs an induction on the loops of `TwoWay.find`, and no public lemma about them exists. Failure mode: a
+-rename or a change of privacy in `Leangrep/Memchr.lean` turns the `memTW.*` names into a build error here, not a wrong
+-proof. -/
+-open Lean Elab Command in
+-run_cmd do
+-  let pfx := Name.mkNum (`_private.CODE.Leangrep.Memchr) 0
+-  for n in [`matchRight, `findSmall.left, `findLarge.leftOk] do
+-    modifyEnv fun env => addAlias env (`memTW ++ n) (pfx ++ `Leangrep.Memchr.memmem.TwoWay ++ n)
+-  modifyEnv fun env => addAlias env `memTW.preFind (pfx ++ `Leangrep.Memchr.memmem.preFind)
+-
+-private theorem memchr_cut (b : UInt8) (a : ByteArray) (start e : Nat) (he : e ≤ a.size) :
+-    Memchr.memchr b (a.extract 0 e) start e = Memchr.memchr b a start e := by
+-  simp only [Memchr.memchr, findByte_cut _ a start e he]
+-
+-open Memchr.memmem in
+-private theorem prefilterGo_cut (pf : Prefilter) (a : ByteArray) (e pos : Nat) (he : e ≤ a.size) :
+-    ∀ (k i : Nat), e - i = k → Prefilter.find.go pf (a.extract 0 e) pos e i = Prefilter.find.go pf a pos e i := by
+-  intro k
+-  induction k using Nat.strongRecOn with
+-  | ind k ih =>
+-    intro i hk
+-    conv => lhs; rw [Prefilter.find.go]
+-    conv => rhs; rw [Prefilter.find.go]
+-    by_cases hi : i < e
+-    · simp only [hi, ↓reduceIte, memchr_cut _ a i e he]
+-      cases Memchr.memchr pf.byte1 a i e with
+-      | none => rfl
+-      | some found =>
+-        dsimp only
+-        by_cases h1 : found < pos + pf.index1
+-        · simp only [h1, ↓reduceIte]
+-          exact ih _ (by omega) _ rfl
+-        · simp only [h1, ↓reduceIte]
+-          by_cases h2 : found - pf.index1 + pf.index2 < e
+-          · rw [getElem!_extract a e _ h2 he]
+-            split
+-            · rfl
+-            · exact ih _ (by omega) _ rfl
+-          · simp only [h2, decide_false, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
+-            exact ih _ (by omega) _ rfl
+-    · simp only [hi, ↓reduceIte]
+-
+-/-- memmem's rare-byte prefilter on the copy `a[..e]`, up to `e`, is the prefilter on `a`. -/
+-theorem prefilterFind_cut (pf : Memchr.memmem.Prefilter) (a : ByteArray) (pos e : Nat) (he : e ≤ a.size) :
+-    pf.find (a.extract 0 e) pos e = pf.find a pos e := by
+-  unfold Memchr.memmem.Prefilter.find
+-  exact prefilterGo_cut pf a e pos he _ pos rfl
+-
+-/-- info: 'Leangrep.GrepRegex.prefilterFind_cut' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+-#guard_msgs in
+-#print axioms prefilterFind_cut
+-
+-private theorem matchRight_cut (a needle : ByteArray) (e pos : Nat) (he : e ≤ a.size) (hp : pos + needle.size ≤ e) :
+-    ∀ (k i : Nat), needle.size - i = k →
+-      memTW.matchRight (a.extract 0 e) needle pos i = memTW.matchRight a needle pos i := by
+-  intro k
+-  induction k with
+-  | zero =>
+-    intro i hk
+-    conv => lhs; rw [memTW.matchRight]
+-    conv => rhs; rw [memTW.matchRight]
+-    simp [show ¬ i < needle.size by omega]
+-  | succ k ih =>
+-    intro i hk
+-    conv => lhs; rw [memTW.matchRight]
+-    conv => rhs; rw [memTW.matchRight]
+-    rw [getElem!_extract a e (pos + i) (by omega) he, ih (i + 1) (by omega)]
+-
+-private theorem left_cut (a needle : ByteArray) (e pos shift : Nat) (he : e ≤ a.size)
+-    (hp : pos + needle.size ≤ e) :
+-    ∀ j, j < needle.size →
+-      memTW.findSmall.left (a.extract 0 e) needle pos shift j = memTW.findSmall.left a needle pos shift j := by
+-  intro j
+-  induction j with
+-  | zero =>
+-    intro hj
+-    conv => lhs; rw [memTW.findSmall.left]
+-    conv => rhs; rw [memTW.findSmall.left]
+-    simp
+-  | succ j ih =>
+-    intro hj
+-    conv => lhs; rw [memTW.findSmall.left]
+-    conv => rhs; rw [memTW.findSmall.left]
+-    rw [getElem!_extract a e (pos + (j + 1)) (by omega) he]
+-    simp only [Nat.add_sub_cancel, ih (by omega)]
+-
+-private theorem leftOk_cut (a needle : ByteArray) (e pos : Nat) (he : e ≤ a.size) (hp : pos + needle.size ≤ e) :
+-    ∀ j, j ≤ needle.size →
+-      memTW.findLarge.leftOk (a.extract 0 e) needle pos j = memTW.findLarge.leftOk a needle pos j := by
+-  intro j
+-  induction j with
+-  | zero => intro; simp only [memTW.findLarge.leftOk]
+-  | succ j ih =>
+-    intro hj
+-    simp only [memTW.findLarge.leftOk, getElem!_extract a e (pos + j) (by omega) he, ih (by omega)]
+-
+-open Memchr.memmem in
+-private theorem smallStep_cut (tw : TwoWay) (pre : Option Prefilter) (a : ByteArray) (e pos shift : Nat)
+-    (ps : PrefilterState) (he : e ≤ a.size) :
+-    memTW.smallStep tw pre (a.extract 0 e) e pos shift ps = memTW.smallStep tw pre a e pos shift ps := by
+-  simp only [memTW.smallStep, memTW.preFind, prefilterFind_cut _ a pos e he]
+-
+-open Memchr.memmem in
+-private theorem largeStep_cut (pre : Option Prefilter) (a : ByteArray) (e pos : Nat)
+-    (ps : PrefilterState) (he : e ≤ a.size) :
+-    memTW.largeStep pre (a.extract 0 e) e pos ps = memTW.largeStep pre a e pos ps := by
+-  simp only [memTW.largeStep, memTW.preFind, prefilterFind_cut _ a pos e he]
+-
+-open Memchr.memmem in
+-private theorem smallStep_shift {tw : TwoWay} {pre : Option Prefilter} {hay : ByteArray}
+-    {stop pos shift pos' shift' i : Nat} {ps ps' : PrefilterState}
+-    (h : memTW.smallStep tw pre hay stop pos shift ps = some (pos', shift', i, ps')) :
+-    shift' = 0 ∨ shift' = shift := by
+-  simp only [memTW.smallStep, memTW.preFind] at h
+-  repeat' split at h
+-  all_goals simp only [Option.some.injEq, Prod.mk.injEq, reduceCtorEq] at h
+-  all_goals omega
+-
+-open Memchr.memmem in
+-private theorem findSmall_cut (tw : TwoWay) (pre : Option Prefilter) (a needle : ByteArray) (e period : Nat)
+-    (hn : 0 < needle.size) (hp : 0 < period) (he : e ≤ a.size) (hc : tw.criticalPos < needle.size) :
+-    ∀ (m pos shift : Nat) (ps : PrefilterState), e + 1 - pos ≤ m → shift < needle.size →
+-      memTW.findSmall tw pre (a.extract 0 e) needle e period pos shift ps hn hp =
+-        memTW.findSmall tw pre a needle e period pos shift ps hn hp := by
+-  intro m
+-  induction m with
+-  | zero =>
+-    intro pos shift ps hm hsh
+-    conv => lhs; rw [memTW.findSmall]
+-    conv => rhs; rw [memTW.findSmall]
+-    simp [show ¬ pos + needle.size ≤ e by omega]
+-  | succ m ih =>
+-    intro pos shift ps hm hsh
+-    conv => lhs; rw [memTW.findSmall]
+-    conv => rhs; rw [memTW.findSmall]
+-    by_cases hc0 : pos + needle.size ≤ e
+-    · simp only [hc0, ↓reduceIte]
+-      split
+-      · rename_i hs1
+-        rw [smallStep_cut tw pre a e pos shift ps he] at hs1
+-        split
+-        · rfl
+-        · rename_i hs2; rw [hs1] at hs2; cases hs2
+-      · rename_i pos1 shift1 i1 ps1 hs1
+-        rw [smallStep_cut tw pre a e pos shift ps he] at hs1
+-        symm
+-        split
+-        · rename_i hs2; rw [hs1] at hs2; cases hs2
+-        · rename_i pos2 shift2 i2 ps2 hs2
+-          rw [hs1] at hs2
+-          simp only [Option.some.injEq, Prod.mk.injEq] at hs2
+-          obtain ⟨rfl, rfl, rfl, rfl⟩ := hs2
+-          obtain ⟨hp1, hci⟩ := memTW.smallStep_ge hs1
+-          have hsh1 := smallStep_shift hs1
+-          by_cases hgt : pos1 + needle.size > e
+-          · simp only [hgt, ↓reduceIte]
+-          · simp only [hgt, ↓reduceIte]
+-            have hle : pos1 + needle.size ≤ e := by omega
+-            have hmr := memTW.matchRight_ge a needle pos1 i1
+-            rw [getElem!_extract a e (pos1 + needle.size - 1) (by omega) he,
+-              matchRight_cut a needle e pos1 he hle _ i1 rfl,
+-              left_cut a needle e pos1 shift1 he hle _ hc,
+-              getElem!_extract a e (pos1 + shift1) (by omega) he]
+-            rw [ih _ _ _ (by omega) hn, ih _ _ _ (by omega) hn, ih _ _ _ (by omega) (by omega)]
+-    · simp only [hc0, ↓reduceIte]
+-
+-open Memchr.memmem in
+-private theorem findLarge_cut (tw : TwoWay) (pre : Option Prefilter) (a needle : ByteArray) (e shift : Nat)
+-    (hn : 0 < needle.size) (hs : 0 < shift) (he : e ≤ a.size) (hc : tw.criticalPos < needle.size) :
+-    ∀ (m pos : Nat) (ps : PrefilterState), e + 1 - pos ≤ m →
+-      memTW.findLarge tw pre (a.extract 0 e) needle e shift pos ps hn hs =
+-        memTW.findLarge tw pre a needle e shift pos ps hn hs := by
+-  intro m
+-  induction m with
+-  | zero =>
+-    intro pos ps hm
+-    conv => lhs; rw [memTW.findLarge]
+-    conv => rhs; rw [memTW.findLarge]
+-    simp [show ¬ pos + needle.size ≤ e by omega]
+-  | succ m ih =>
+-    intro pos ps hm
+-    conv => lhs; rw [memTW.findLarge]
+-    conv => rhs; rw [memTW.findLarge]
+-    by_cases hc0 : pos + needle.size ≤ e
+-    · simp only [hc0, ↓reduceIte]
+-      split
+-      · rename_i hs1
+-        rw [largeStep_cut pre a e pos ps he] at hs1
+-        split
+-        · rfl
+-        · rename_i hs2; rw [hs1] at hs2; cases hs2
+-      · rename_i pos1 ps1 hs1
+-        rw [largeStep_cut pre a e pos ps he] at hs1
+-        symm
+-        split
+-        · rename_i hs2; rw [hs1] at hs2; cases hs2
+-        · rename_i pos2 ps2 hs2
+-          rw [hs1] at hs2
+-          simp only [Option.some.injEq, Prod.mk.injEq] at hs2
+-          obtain ⟨rfl, rfl⟩ := hs2
+-          have hp1 := memTW.largeStep_ge hs1
+-          by_cases hgt : pos1 + needle.size > e
+-          · simp only [hgt, ↓reduceIte]
+-          · simp only [hgt, ↓reduceIte]
+-            have hle : pos1 + needle.size ≤ e := by omega
+-            have hmr := memTW.matchRight_ge a needle pos1 tw.criticalPos
+-            rw [getElem!_extract a e (pos1 + needle.size - 1) (by omega) he,
+-              matchRight_cut a needle e pos1 he hle _ _ rfl,
+-              leftOk_cut a needle e pos1 he hle _ (by omega)]
+-            rw [ih _ _ (by omega), ih _ _ (by omega), ih _ _ (by omega)]
+-    · simp only [hc0, ↓reduceIte]
+-
+-open Memchr.memmem in
+-private theorem twoWayFind_cut (tw : TwoWay) (pre : Option Prefilter) (a needle : ByteArray) (start e : Nat)
+-    (he : e ≤ a.size) (hc : tw.criticalPos < needle.size) :
+-    tw.find pre (a.extract 0 e) needle start e = tw.find pre a needle start e := by
+-  unfold TwoWay.find
+-  by_cases hn : needle.size = 0
+-  · simp only [hn, ↓reduceDIte]
+-  · simp only [hn, ↓reduceDIte]
+-    cases tw.shift with
+-    | small period =>
+-      dsimp only
+-      by_cases hp : 0 < period
+-      · simp only [hp, ↓reduceDIte]
+-        exact findSmall_cut tw pre a needle e period _ hp he hc _ _ _ _ (Nat.le_refl _) (by omega)
+-      · simp only [hp, ↓reduceDIte]
+-    | large shift =>
+-      dsimp only
+-      by_cases hs : 0 < shift
+-      · simp only [hs, ↓reduceDIte]
+-        exact findLarge_cut tw pre a needle e shift _ hs he hc _ _ _ (Nat.le_refl _)
+-      · simp only [hs, ↓reduceDIte]
+-
+-/-- A memmem finder's search of the copy `a[..e]`, up to `e`, is its search of `a`, when its Two-Way critical
+-position is inside its needle (`RegexMatcher.preLocal`). -/
+-theorem memmemFind_cut (f : Memchr.memmem.Finder) (a : ByteArray) (start e : Nat) (he : e ≤ a.size)
+-    (hc : ∀ tw pre, f.kind = .twoWay tw pre → tw.criticalPos < f.needle.size) :
+-    f.find (a.extract 0 e) start e = f.find a start e := by
+-  have hs : (a.extract 0 e).size = e := by rw [ByteArray.size_extract]; omega
+-  unfold Memchr.memmem.Finder.find Memchr.clamp
+-  simp only [hs, Nat.min_self, Nat.min_eq_left he]
+-  split
+-  · rfl
+-  · cases hk : f.kind with
+-    | empty => rfl
+-    | oneByte b => exact memchr_cut b a _ e he
+-    | twoWay tw pre => exact twoWayFind_cut tw pre a f.needle _ e he (hc tw pre hk)
+-
+-/-- info: 'Leangrep.GrepRegex.memmemFind_cut' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+-#guard_msgs in
+-#print axioms memmemFind_cut
+-
+-/-! ### Rabin-Karp: the rolling scan and the skip scan (Teddy's Lean body) -/
+-
+-open AhoCorasick.Packed in
+-private theorem verify_cut (rk : RabinKarp) (id : Nat) (a : ByteArray) (e pos stop : Nat) (he : e ≤ a.size)
+-    (hs : stop ≤ e) : rk.verify id (a.extract 0 e) pos stop = rk.verify id a pos stop := by
+-  rw [verify_eq, verify_eq]
+-  by_cases h : pos + rk.patterns[id]!.size ≤ stop
+-  · simp only [h, decide_true, Bool.true_and]
+-    congr 1
+-    funext j hj
+-    rw [getElem!_extract a e (pos + j) (by omega) he]
+-  · simp only [h, decide_false, Bool.false_and]
+-
+-open AhoCorasick.Packed in
+-private theorem checkBucketGo_cut (rk : RabinKarp) (hash : UInt64) (a : ByteArray) (e pos stop : Nat)
+-    (he : e ≤ a.size) (hs : stop ≤ e) (bucket : Array (UInt64 × Nat)) :
+-    ∀ (k i : Nat), bucket.size - i = k →
+-      RabinKarp.checkBucket.go rk hash (a.extract 0 e) pos stop bucket i =
+-        RabinKarp.checkBucket.go rk hash a pos stop bucket i := by
+-  intro k
+-  induction k with
+-  | zero =>
+-    intro i hk
+-    conv => lhs; rw [RabinKarp.checkBucket.go]
+-    conv => rhs; rw [RabinKarp.checkBucket.go]
+-    simp [show ¬ i < bucket.size by omega]
+-  | succ k ih =>
+-    intro i hk
+-    conv => lhs; rw [RabinKarp.checkBucket.go]
+-    conv => rhs; rw [RabinKarp.checkBucket.go]
+-    have hi : i < bucket.size := by omega
+-    simp only [hi, ↓reduceDIte, verify_cut rk _ a e pos stop he hs, ih (i + 1) (by omega)]
+-
+-open AhoCorasick.Packed in
+-private theorem checkBucket_cut (rk : RabinKarp) (hash : UInt64) (a : ByteArray) (e pos stop : Nat)
+-    (he : e ≤ a.size) (hs : stop ≤ e) :
+-    rk.checkBucket hash (a.extract 0 e) pos stop = rk.checkBucket hash a pos stop := by
+-  unfold RabinKarp.checkBucket
+-  exact checkBucketGo_cut rk hash a e pos stop he hs _ _ 0 rfl
+-
+-open AhoCorasick.Packed in
+-private theorem checkGroup_cut (rk : RabinKarp) (group : Array Nat) (a : ByteArray) (e pos stop : Nat)
+-    (he : e ≤ a.size) (hs : stop ≤ e) :
+-    ∀ (k i : Nat), group.size - i = k →
+-      rk.checkGroup group (a.extract 0 e) pos stop i = rk.checkGroup group a pos stop i := by
+-  intro k
+-  induction k with
+-  | zero =>
+-    intro i hk
+-    conv => lhs; rw [RabinKarp.checkGroup]
+-    conv => rhs; rw [RabinKarp.checkGroup]
+-    simp [show ¬ i < group.size by omega]
+-  | succ k ih =>
+-    intro i hk
+-    conv => lhs; rw [RabinKarp.checkGroup]
+-    conv => rhs; rw [RabinKarp.checkGroup]
+-    have hi : i < group.size := by omega
+-    simp only [hi, ↓reduceDIte, verify_cut rk _ a e pos stop he hs, ih (i + 1) (by omega)]
+-
+-open AhoCorasick.Packed in
+-private theorem hashRange_cut (a : ByteArray) (e pos len : Nat) (he : e ≤ a.size) (hp : pos + len ≤ e) :
+-    RabinKarp.hashRange (a.extract 0 e) pos len = RabinKarp.hashRange a pos len := by
+-  have key : ∀ (k i : Nat) (h : UInt64), len - i = k →
+-      RabinKarp.hashRange.go (a.extract 0 e) pos len i h = RabinKarp.hashRange.go a pos len i h := by
+-    intro k
+-    induction k with
+-    | zero =>
+-      intro i h hk
+-      conv => lhs; rw [RabinKarp.hashRange.go]
+-      conv => rhs; rw [RabinKarp.hashRange.go]
+-      simp [show ¬ i < len by omega]
+-    | succ k ih =>
+-      intro i h hk
+-      conv => lhs; rw [RabinKarp.hashRange.go]
+-      conv => rhs; rw [RabinKarp.hashRange.go]
+-      have hi : i < len := by omega
+-      simp only [hi, ↓reduceIte, getElem!_extract a e (pos + i) (by omega) he]
+-      exact ih _ _ (by omega)
+-  unfold RabinKarp.hashRange
+-  exact key _ 0 0 rfl
+-
+-open AhoCorasick.Packed in
+-private theorem findFrom_cut (rk : RabinKarp) (a : ByteArray) (e : Nat) (he : e ≤ a.size) :
+-    ∀ (k pos : Nat) (hash : UInt64), e - pos = k →
+-      rk.findFrom (a.extract 0 e) e pos hash = rk.findFrom a e pos hash := by
+-  intro k
+-  induction k using Nat.strongRecOn with
+-  | ind k ih =>
+-    intro pos hash hk
+-    conv => lhs; rw [RabinKarp.findFrom]
+-    conv => rhs; rw [RabinKarp.findFrom]
+-    rw [checkBucket_cut rk hash a e pos e he (Nat.le_refl _)]
+-    cases rk.checkBucket hash a pos e with
+-    | some m => rfl
+-    | none =>
+-      dsimp only
+-      by_cases h : pos + rk.hashLen ≥ e
+-      · simp only [h, ↓reduceIte]
+-      · simp only [h, ↓reduceIte, getElem!_extract a e pos (by omega) he,
+-          getElem!_extract a e (pos + rk.hashLen) (by omega) he]
+-        exact ih _ (by omega) _ _ rfl
+-
+-/-- The rolling Rabin-Karp scan of the copy `a[..e]`, up to `e`, is its scan of `a`. -/
+-theorem rabinKarpFindAt_cut (rk : AhoCorasick.Packed.RabinKarp) (a : ByteArray) (pos e : Nat) (he : e ≤ a.size) :
+-    rk.findAt (a.extract 0 e) pos e = rk.findAt a pos e := by
+-  have hs : (a.extract 0 e).size = e := by rw [ByteArray.size_extract]; omega
+-  unfold AhoCorasick.Packed.RabinKarp.findAt
+-  simp only [hs, Nat.min_self, Nat.min_eq_left he]
+-  by_cases h : pos + rk.hashLen > e
+-  · simp only [h, ↓reduceIte]
+-  · simp only [h, ↓reduceIte]
+-    rw [hashRange_cut a e pos rk.hashLen he (by omega)]
+-    exact findFrom_cut rk a e he _ pos _ rfl
+-
+-/-- info: 'Leangrep.GrepRegex.rabinKarpFindAt_cut' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+-#guard_msgs in
+-#print axioms rabinKarpFindAt_cut
+-
+-open AhoCorasick.Packed in
+-private theorem scanSet_cut (set a : ByteArray) (e : Nat) (hs : set.size = 256)
+-    (lim : USize) (h1 : lim.toNat ≤ (a.extract 0 e).size) (h2 : lim.toNat ≤ a.size) :
+-    ∀ (k : Nat) (i : USize), lim.toNat - i.toNat = k →
+-      RabinKarp.scanSet set (a.extract 0 e) i lim hs h1 = RabinKarp.scanSet set a i lim hs h2 := by
+-  intro k
+-  induction k using Nat.strongRecOn with
+-  | ind k ih =>
+-    intro i hk
+-    conv => lhs; rw [RabinKarp.scanSet]
+-    conv => rhs; rw [RabinKarp.scanSet]
+-    by_cases hi : i < lim
+-    · have hi' := USize.lt_iff_toNat_lt.mp hi
+-      have hsucc : (i + 1).toNat = i.toNat + 1 := by
+-        rw [USize.toNat_add]
+-        have h1' : (1 : USize).toNat = 1 := by simp
+-        rw [h1']
+-        exact Nat.mod_eq_of_lt (by have := lim.toNat_lt_size; have := USize.size_eq_two_pow; omega)
+-      simp only [hi, ↓reduceDIte, uget_cut a e i _ (by omega : i.toNat < a.size)]
+-      rw [ih _ (by omega) (i + 1) rfl]
+-    · simp only [hi, ↓reduceDIte]
+-
+-open AhoCorasick.Packed in
+-private theorem candidate_cut (rk : RabinKarp) (s : RabinKarp.Skip) (a : ByteArray) (e pos : Nat) (b : UInt8)
+-    (he : e ≤ a.size) (hp : pos + rk.hashLen ≤ e) :
+-    rk.candidate s (a.extract 0 e) pos e b = rk.candidate s a pos e b := by
+-  unfold RabinKarp.candidate
+-  rw [hashRange_cut a e pos rk.hashLen he hp, checkBucket_cut rk _ a e pos e he (Nat.le_refl _),
+-    checkGroup_cut rk _ a e pos e he (Nat.le_refl _) _ 0 rfl]
+-
+-open AhoCorasick.Packed in
+-private theorem findSkipFrom_cut (rk : RabinKarp) (s : RabinKarp.Skip) (a : ByteArray) (e : Nat) (lim : USize)
+-    (h1 : lim.toNat ≤ (a.extract 0 e).size) (h2 : lim.toNat ≤ a.size) (he : e ≤ a.size)
+-    (hhl : rk.hashLen ≤ e) (hlim : lim.toNat + rk.hashLen ≤ e + s.k + 1) (hle : lim.toNat ≤ e) :
+-    ∀ (k : Nat) (i : USize), lim.toNat - i.toNat = k →
+-      rk.findSkipFrom s (a.extract 0 e) e lim h1 i = rk.findSkipFrom s a e lim h2 i := by
+-  intro k
+-  induction k using Nat.strongRecOn with
+-  | ind k ih =>
+-    intro i hk
+-    conv => lhs; rw [RabinKarp.findSkipFrom]
+-    conv => rhs; rw [RabinKarp.findSkipFrom]
+-    rw [scanSet_cut s.set a e s.hs lim h1 h2 _ i rfl]
+-    generalize hj : RabinKarp.scanSet s.set a i lim s.hs h2 = j
+-    by_cases hc : i ≤ j ∧ j < lim
+-    · simp only [hc, and_self, ↓reduceDIte]
+-      have hj1 := USize.le_iff_toNat_le.mp hc.1
+-      have hj2 := USize.lt_iff_toNat_lt.mp hc.2
+-      rw [getElem!_extract a e j.toNat (by omega) he, candidate_cut rk s a e _ _ he (by omega)]
+-      cases rk.candidate s a (j.toNat - s.k) e a[j.toNat]! with
+-      | some m => rfl
+-      | none =>
+-        dsimp only
+-        have hsucc : (j + 1).toNat = j.toNat + 1 := by
+-          rw [USize.toNat_add]
+-          have h1' : (1 : USize).toNat = 1 := by simp
+-          rw [h1']
+-          exact Nat.mod_eq_of_lt (by have := lim.toNat_lt_size; have := USize.size_eq_two_pow; omega)
+-        exact ih _ (by omega) _ rfl
+-    · simp only [hc, ↓reduceDIte]
+-
+-/-- The skip scan (the Lean body of Teddy) of the copy `a[..e]`, up to `e`, is its scan of `a`, when the skip
+-table's offset is below the hash length and `a` has fewer than `USize.size` bytes (`RegexMatcher.preLocal`; every
+-table `Skip.new` builds: `Skip.new_wf`, and every haystack at run time). -/
+-theorem findAtSkip_cut (rk : AhoCorasick.Packed.RabinKarp) (s : AhoCorasick.Packed.RabinKarp.Skip) (a : ByteArray)
+-    (pos e : Nat) (he : e ≤ a.size) (hk : s.k < rk.hashLen) (hsz : a.size < USize.size) :
+-    rk.findAtSkip s (a.extract 0 e) pos e = rk.findAtSkip s a pos e := by
+-  have hs : (a.extract 0 e).size = e := by rw [ByteArray.size_extract]; omega
+-  unfold AhoCorasick.Packed.RabinKarp.findAtSkip
+-  simp only [hs, Nat.min_self, Nat.min_eq_left he, show e < USize.size by omega, hsz, ↓reduceIte]
+-  by_cases h : pos + rk.hashLen > e
+-  · simp only [h, ↓reduceIte]
+-  · simp only [h, ↓reduceIte]
+-    have hlim : (e - rk.hashLen + s.k + 1).toUSize.toNat = e - rk.hashLen + s.k + 1 := by
+-      simp only [Nat.toUSize_eq, USize.toNat_ofNat']
+-      exact Nat.mod_eq_of_lt (by rw [← USize.size_eq_two_pow]; omega)
+-    have h1 : (e - rk.hashLen + s.k + 1).toUSize.toNat ≤ e := by omega
+-    have h1' : (e - rk.hashLen + s.k + 1).toUSize.toNat ≤ (a.extract 0 e).size := by rw [hs]; exact h1
+-    have h2 : (e - rk.hashLen + s.k + 1).toUSize.toNat ≤ a.size := Nat.le_trans h1 he
+-    simp only [h1, h2, ↓reduceDIte]
+-    exact findSkipFrom_cut rk s a e (e - rk.hashLen + s.k + 1).toUSize h1' h2 he (by omega) (by omega) h1 _ _ rfl
+-
+-/-- info: 'Leangrep.GrepRegex.findAtSkip_cut' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+-#guard_msgs in
+-#print axioms findAtSkip_cut
+-
+-/-! ### Aho-Corasick: the forward scan, for every automaton -/
+-
+-private theorem findFwdGo_cut {A : Type} [AhoCorasick.Automaton A] (aut : A) (a : ByteArray) (e : Nat)
+-    (he : e ≤ a.size) (anchored : Bool) (start : Nat) :
+-    ∀ (k pos : Nat), e - pos = k → ∀ (sid : Nat) (mat : Option AhoCorasick.Packed.Match),
+-      AhoCorasick.findFwdGo aut (a.extract 0 e) anchored start e pos sid mat =
+-        AhoCorasick.findFwdGo aut a anchored start e pos sid mat := by
+-  intro k
+-  induction k with
+-  | zero =>
+-    intro pos hk sid mat
+-    conv => lhs; rw [AhoCorasick.findFwdGo]
+-    conv => rhs; rw [AhoCorasick.findFwdGo]
+-    simp [show ¬ pos < e by omega]
+-  | succ k ih =>
+-    intro pos hk sid mat
+-    conv => lhs; rw [AhoCorasick.findFwdGo]
+-    conv => rhs; rw [AhoCorasick.findFwdGo]
+-    have hp : pos < e := by omega
+-    simp only [hp, ↓reduceIte, getElem!_extract a e pos hp he, ih (pos + 1) (by omega)]
+-
+-/-- An Aho-Corasick search of the copy `a[..e]`, up to `e`, is its search of `a`, for every automaton. -/
+-theorem ahoCorasickFind_cut (ac : AhoCorasick.AhoCorasick) (a : ByteArray) (start e : Nat) (he : e ≤ a.size) :
+-    ac.find (a.extract 0 e) start e = ac.find a start e := by
+-  have hs : (a.extract 0 e).size = e := by rw [ByteArray.size_extract]; omega
+-  cases ac with
+-  | noncontiguous n =>
+-    simp only [AhoCorasick.AhoCorasick.find, AhoCorasick.tryFindFwd, hs, Nat.min_self, Nat.min_eq_left he]
+-    split
+-    · rfl
+-    · exact findFwdGo_cut n a e he _ _ _ _ rfl _ _
+-  | dfa d =>
+-    simp only [AhoCorasick.AhoCorasick.find, AhoCorasick.tryFindFwd, hs, Nat.min_self, Nat.min_eq_left he]
+-    split
+-    · rfl
+-    · exact findFwdGo_cut d a e he _ _ _ _ rfl _ _
+-
+-/-- info: 'Leangrep.GrepRegex.ahoCorasickFind_cut' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+-#guard_msgs in
+-#print axioms ahoCorasickFind_cut
+-
+-/-! ### Every prefilter -/
+-
+ /-- A prefilter's search of the copy `a[..e]` is its search of `a`, for a span ending at `e`, when it is
+ `RegexMatcher.preLocal` on `a`. -/
+ theorem find_cut (c : Util.Prefilter.Choice) (a : ByteArray) (hc : RegexMatcher.preLocal c a = true) (start e : Nat)
+@@ -612,33 +39,7 @@ theorem find_cut (c : Util.Prefilter.Choice) (a : ByteArray) (hc : RegexMatcher.
+   unfold Matcher.cutAt
+   by_cases hlt : e < a.size
+   · simp only [hlt, ite_true]
+-    have hs : (a.extract 0 e).size = e := by rw [ByteArray.size_extract]; omega
+-    cases c with
+-    | memchr b => simp only [Util.Prefilter.Choice.find, Memchr.memchr, findByte_cut _ a start e he]
+-    | memchr2 b1 b2 => simp only [Util.Prefilter.Choice.find, Memchr.memchr2, findByte_cut _ a start e he]
+-    | memchr3 b1 b2 b3 => simp only [Util.Prefilter.Choice.find, Memchr.memchr3, findByte_cut _ a start e he]
+-    | byteSet set =>
+-      simp only [Util.Prefilter.Choice.find, hs, Nat.min_self, Nat.min_eq_left he]
+-      rw [byteSetFind_cut set a e he (e - start) start e rfl (Nat.le_refl _)]
+-    | memmem f =>
+-      simp only [Util.Prefilter.Choice.find]
+-      rw [memmemFind_cut f a start e he]
+-      intro tw pre hk
+-      simpa [RegexMatcher.preLocal, hk] using hc
+-    | rabinKarp rk skip =>
+-      cases skip with
+-      | none =>
+-        simp only [Util.Prefilter.Choice.find, hs, Nat.min_self, Nat.min_eq_left he]
+-        rw [rabinKarpFindAt_cut rk a start e he]
+-      | some sk =>
+-        simp only [RegexMatcher.preLocal, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hc
+-        have hsz : a.size < USize.size := by rw [← hc.2]; exact a.usize.toNat_lt_size
+-        simp only [Util.Prefilter.Choice.find, AhoCorasick.Packed.Teddy.find, hs, Nat.min_self,
+-          Nat.min_eq_left he]
+-        rw [findAtSkip_cut rk sk a start e he hc.1 hsz]
+-    | ahoCorasick ac rk =>
+-      simp only [Util.Prefilter.Choice.find, hs, Nat.min_self, Nat.min_eq_left he]
+-      rw [ahoCorasickFind_cut ac a start e he]
++    exact Choice.find_extract c a hc start e hlt
+   · simp only [hlt, ite_false]
+ 
+ /-- info: 'Leangrep.GrepRegex.find_cut' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+diff --git a/SRC/LEAN/PROOF/LeangrepProofs/GrepRegex/PrefilterCut.lean b/SRC/LEAN/PROOF/LeangrepProofs/GrepRegex/PrefilterCut.lean
+new file mode 100644
+index 0000000..724c1d7
+--- /dev/null
++++ b/SRC/LEAN/PROOF/LeangrepProofs/GrepRegex/PrefilterCut.lean
+@@ -0,0 +1,638 @@
++import PROOF.LeangrepProofs.RegexAutomata.Hybrid.Dfa
++
++/-!
++# Every prefilter reads only the span it is given (moved from `GrepRegex/FoldMatches.lean`, PLAN.md P21.20)
++
++A prefilter's search of the copy `a[..e]` is its search of `a` for a span ending at `e` (`Choice.find_extract`), when
++it is `Util.Prefilter.Choice.isLocal` on `a`: `findByte_cut` (memchr, memchr2, memchr3), `byteSetFind_cut`,
++`memmemFind_cut` (the one-byte search, the rare-byte prefilter `prefilterFind_cut` and the loops of Two-Way, private in
++`Leangrep/Memchr.lean`, reached through the `memTW.*` aliases), `rabinKarpFindAt_cut`, `findAtSkip_cut` (the Lean body
++of Teddy) and `ahoCorasickFind_cut` (for every automaton). P21.12 and P21.17 proved them in
++`GrepRegex/FoldMatches.lean` for the matcher's override; P21.20 moved them here, below the lazy DFA's proofs, which
++read them for the end of `Input` (`Hybrid/SearchEnd.lean`). `find_cut` stays in `FoldMatches.lean`, from
++`Choice.find_extract`. Names, statements and axiom guards are unchanged.
++-/
++
++namespace Leangrep.GrepRegex
++open Leangrep.RegexAutomata
++
++/-! ## Every prefilter reads only its span -/
++
++private theorem getElem!_extract (a : ByteArray) (e i : Nat) (hi : i < e) (he : e ≤ a.size) :
++    (a.extract 0 e)[i]! = a[i]! := by
++  have h1 : i < (a.extract 0 e).size := by rw [ByteArray.size_extract]; omega
++  rw [getElem!_pos (a.extract 0 e) i h1, getElem!_pos a i (by omega), ByteArray.getElem_extract h1]
++  simp
++
++private theorem uget_cut (a : ByteArray) (e : Nat) (i : USize) (h1 : i.toNat < (a.extract 0 e).size)
++    (h2 : i.toNat < a.size) : (a.extract 0 e).uget i h1 = a.uget i h2 := by
++  show (a.extract 0 e)[i.toNat] = a[i.toNat]
++  rw [ByteArray.getElem_extract]
++  simp
++
++private theorem findByteFrom_cut (p : UInt8 → Bool) (a : ByteArray) (e : Nat)
++    (stop : USize) (h1 : stop.toNat ≤ (a.extract 0 e).size) (h2 : stop.toNat ≤ a.size) :
++    ∀ i : USize, Memchr.findByteFrom p (a.extract 0 e) i stop h1 = Memchr.findByteFrom p a i stop h2 := by
++  intro i
++  induction i using Memchr.findByteFrom.induct p (a.extract 0 e) stop h1 with
++  | case1 i hi hp =>
++    conv => lhs; rw [Memchr.findByteFrom]
++    conv => rhs; rw [Memchr.findByteFrom]
++    have hi' := (USize.lt_iff_toNat_lt).mp hi
++    rw [uget_cut a e i _ (by omega)] at hp
++    simp only [hi, dite_true, uget_cut a e i _ (by omega : i.toNat < a.size), hp, ite_true]
++  | case2 i hi hp ih =>
++    conv => lhs; rw [Memchr.findByteFrom]
++    conv => rhs; rw [Memchr.findByteFrom]
++    have hi' := (USize.lt_iff_toNat_lt).mp hi
++    rw [uget_cut a e i _ (by omega)] at hp
++    simp only [hi, dite_true, uget_cut a e i _ (by omega : i.toNat < a.size), hp, Bool.false_eq_true, ite_false]
++    exact ih
++  | case3 i hi =>
++    conv => lhs; rw [Memchr.findByteFrom]
++    conv => rhs; rw [Memchr.findByteFrom]
++    simp [hi]
++
++/-- `findByte` of `a[..e]` over `[start, e)` is `findByte` of `a` over the same range. -/
++theorem findByte_cut (p : UInt8 → Bool) (a : ByteArray) (start e : Nat) (he : e ≤ a.size) :
++    Memchr.findByte p (a.extract 0 e) start e = Memchr.findByte p a start e := by
++  have hs : (a.extract 0 e).size = e := by rw [ByteArray.size_extract]; omega
++  have hle : e.toUSize.toNat ≤ e := by simp only [Nat.toUSize_eq, USize.toNat_ofNat']; exact Nat.mod_le _ _
++  unfold Memchr.findByte Memchr.clamp
++  simp only [hs, Nat.min_self, Nat.min_eq_left he]
++  rw [dite_eq_left (hs ▸ hle), dite_eq_left (Nat.le_trans hle he)]
++  rw [findByteFrom_cut p a e]
++
++/-- `byteSetFind` of `a[..e]` over `[start, stop)`, `stop ≤ e`, is `byteSetFind` of `a`. -/
++theorem byteSetFind_cut (set a : ByteArray) (e : Nat) (he : e ≤ a.size) :
++    ∀ (n start stop : Nat), stop - start = n → stop ≤ e →
++      Util.Prefilter.Choice.byteSetFind set (a.extract 0 e) start stop =
++        Util.Prefilter.Choice.byteSetFind set a start stop := by
++  intro n
++  induction n with
++  | zero =>
++    intro start stop hn hs
++    conv => lhs; rw [Util.Prefilter.Choice.byteSetFind]
++    conv => rhs; rw [Util.Prefilter.Choice.byteSetFind]
++    simp [show ¬ start < stop by omega]
++  | succ n ih =>
++    intro start stop hn hs
++    conv => lhs; rw [Util.Prefilter.Choice.byteSetFind]
++    conv => rhs; rw [Util.Prefilter.Choice.byteSetFind]
++    have hlt : start < stop := by omega
++    simp only [hlt, ite_true, getElem!_extract a e start (by omega) he]
++    rw [ih (start + 1) stop (by omega) hs]
++
++/-! ### memmem: the one-byte search, the rare-byte prefilter and Two-Way -/
++
++/- FRAGILE: this `run_cmd` reaches into the port's PRIVATE constants `matchRight`, `findSmall.left` and `findLarge.leftOk`
++of `Leangrep.Memchr.memmem.TwoWay` and `preFind` of `Leangrep.Memchr.memmem` (`Leangrep/Memchr.lean`) by their mangled
++names (`_private.CODE.Leangrep.Memchr.0.…`) and gives them the aliases `memTW.*`, next to the ones
++`LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` adds (`memTW.findSmall`, `memTW.findLarge`, `memTW.smallStep`,
++`memTW.largeStep`, `memTW.smallStep_ge`, `memTW.largeStep_ge`, `memTW.matchRight_ge`), which this file reuses. Why:
++`twoWayFind_cut` needs an induction on the loops of `TwoWay.find`, and no public lemma about them exists. Failure mode: a
++rename or a change of privacy in `Leangrep/Memchr.lean` turns the `memTW.*` names into a build error here, not a wrong
++proof. -/
++open Lean Elab Command in
++run_cmd do
++  let pfx := Name.mkNum (`_private.CODE.Leangrep.Memchr) 0
++  for n in [`matchRight, `findSmall.left, `findLarge.leftOk] do
++    modifyEnv fun env => addAlias env (`memTW ++ n) (pfx ++ `Leangrep.Memchr.memmem.TwoWay ++ n)
++  modifyEnv fun env => addAlias env `memTW.preFind (pfx ++ `Leangrep.Memchr.memmem.preFind)
++
++private theorem memchr_cut (b : UInt8) (a : ByteArray) (start e : Nat) (he : e ≤ a.size) :
++    Memchr.memchr b (a.extract 0 e) start e = Memchr.memchr b a start e := by
++  simp only [Memchr.memchr, findByte_cut _ a start e he]
++
++open Memchr.memmem in
++private theorem prefilterGo_cut (pf : Prefilter) (a : ByteArray) (e pos : Nat) (he : e ≤ a.size) :
++    ∀ (k i : Nat), e - i = k → Prefilter.find.go pf (a.extract 0 e) pos e i = Prefilter.find.go pf a pos e i := by
++  intro k
++  induction k using Nat.strongRecOn with
++  | ind k ih =>
++    intro i hk
++    conv => lhs; rw [Prefilter.find.go]
++    conv => rhs; rw [Prefilter.find.go]
++    by_cases hi : i < e
++    · simp only [hi, ↓reduceIte, memchr_cut _ a i e he]
++      cases Memchr.memchr pf.byte1 a i e with
++      | none => rfl
++      | some found =>
++        dsimp only
++        by_cases h1 : found < pos + pf.index1
++        · simp only [h1, ↓reduceIte]
++          exact ih _ (by omega) _ rfl
++        · simp only [h1, ↓reduceIte]
++          by_cases h2 : found - pf.index1 + pf.index2 < e
++          · rw [getElem!_extract a e _ h2 he]
++            split
++            · rfl
++            · exact ih _ (by omega) _ rfl
++          · simp only [h2, decide_false, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
++            exact ih _ (by omega) _ rfl
++    · simp only [hi, ↓reduceIte]
++
++/-- memmem's rare-byte prefilter on the copy `a[..e]`, up to `e`, is the prefilter on `a`. -/
++theorem prefilterFind_cut (pf : Memchr.memmem.Prefilter) (a : ByteArray) (pos e : Nat) (he : e ≤ a.size) :
++    pf.find (a.extract 0 e) pos e = pf.find a pos e := by
++  unfold Memchr.memmem.Prefilter.find
++  exact prefilterGo_cut pf a e pos he _ pos rfl
++
++/-- info: 'Leangrep.GrepRegex.prefilterFind_cut' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms prefilterFind_cut
++
++private theorem matchRight_cut (a needle : ByteArray) (e pos : Nat) (he : e ≤ a.size) (hp : pos + needle.size ≤ e) :
++    ∀ (k i : Nat), needle.size - i = k →
++      memTW.matchRight (a.extract 0 e) needle pos i = memTW.matchRight a needle pos i := by
++  intro k
++  induction k with
++  | zero =>
++    intro i hk
++    conv => lhs; rw [memTW.matchRight]
++    conv => rhs; rw [memTW.matchRight]
++    simp [show ¬ i < needle.size by omega]
++  | succ k ih =>
++    intro i hk
++    conv => lhs; rw [memTW.matchRight]
++    conv => rhs; rw [memTW.matchRight]
++    rw [getElem!_extract a e (pos + i) (by omega) he, ih (i + 1) (by omega)]
++
++private theorem left_cut (a needle : ByteArray) (e pos shift : Nat) (he : e ≤ a.size)
++    (hp : pos + needle.size ≤ e) :
++    ∀ j, j < needle.size →
++      memTW.findSmall.left (a.extract 0 e) needle pos shift j = memTW.findSmall.left a needle pos shift j := by
++  intro j
++  induction j with
++  | zero =>
++    intro hj
++    conv => lhs; rw [memTW.findSmall.left]
++    conv => rhs; rw [memTW.findSmall.left]
++    simp
++  | succ j ih =>
++    intro hj
++    conv => lhs; rw [memTW.findSmall.left]
++    conv => rhs; rw [memTW.findSmall.left]
++    rw [getElem!_extract a e (pos + (j + 1)) (by omega) he]
++    simp only [Nat.add_sub_cancel, ih (by omega)]
++
++private theorem leftOk_cut (a needle : ByteArray) (e pos : Nat) (he : e ≤ a.size) (hp : pos + needle.size ≤ e) :
++    ∀ j, j ≤ needle.size →
++      memTW.findLarge.leftOk (a.extract 0 e) needle pos j = memTW.findLarge.leftOk a needle pos j := by
++  intro j
++  induction j with
++  | zero => intro; simp only [memTW.findLarge.leftOk]
++  | succ j ih =>
++    intro hj
++    simp only [memTW.findLarge.leftOk, getElem!_extract a e (pos + j) (by omega) he, ih (by omega)]
++
++open Memchr.memmem in
++private theorem smallStep_cut (tw : TwoWay) (pre : Option Prefilter) (a : ByteArray) (e pos shift : Nat)
++    (ps : PrefilterState) (he : e ≤ a.size) :
++    memTW.smallStep tw pre (a.extract 0 e) e pos shift ps = memTW.smallStep tw pre a e pos shift ps := by
++  simp only [memTW.smallStep, memTW.preFind, prefilterFind_cut _ a pos e he]
++
++open Memchr.memmem in
++private theorem largeStep_cut (pre : Option Prefilter) (a : ByteArray) (e pos : Nat)
++    (ps : PrefilterState) (he : e ≤ a.size) :
++    memTW.largeStep pre (a.extract 0 e) e pos ps = memTW.largeStep pre a e pos ps := by
++  simp only [memTW.largeStep, memTW.preFind, prefilterFind_cut _ a pos e he]
++
++open Memchr.memmem in
++private theorem smallStep_shift {tw : TwoWay} {pre : Option Prefilter} {hay : ByteArray}
++    {stop pos shift pos' shift' i : Nat} {ps ps' : PrefilterState}
++    (h : memTW.smallStep tw pre hay stop pos shift ps = some (pos', shift', i, ps')) :
++    shift' = 0 ∨ shift' = shift := by
++  simp only [memTW.smallStep, memTW.preFind] at h
++  repeat' split at h
++  all_goals simp only [Option.some.injEq, Prod.mk.injEq, reduceCtorEq] at h
++  all_goals omega
++
++open Memchr.memmem in
++private theorem findSmall_cut (tw : TwoWay) (pre : Option Prefilter) (a needle : ByteArray) (e period : Nat)
++    (hn : 0 < needle.size) (hp : 0 < period) (he : e ≤ a.size) (hc : tw.criticalPos < needle.size) :
++    ∀ (m pos shift : Nat) (ps : PrefilterState), e + 1 - pos ≤ m → shift < needle.size →
++      memTW.findSmall tw pre (a.extract 0 e) needle e period pos shift ps hn hp =
++        memTW.findSmall tw pre a needle e period pos shift ps hn hp := by
++  intro m
++  induction m with
++  | zero =>
++    intro pos shift ps hm hsh
++    conv => lhs; rw [memTW.findSmall]
++    conv => rhs; rw [memTW.findSmall]
++    simp [show ¬ pos + needle.size ≤ e by omega]
++  | succ m ih =>
++    intro pos shift ps hm hsh
++    conv => lhs; rw [memTW.findSmall]
++    conv => rhs; rw [memTW.findSmall]
++    by_cases hc0 : pos + needle.size ≤ e
++    · simp only [hc0, ↓reduceIte]
++      split
++      · rename_i hs1
++        rw [smallStep_cut tw pre a e pos shift ps he] at hs1
++        split
++        · rfl
++        · rename_i hs2; rw [hs1] at hs2; cases hs2
++      · rename_i pos1 shift1 i1 ps1 hs1
++        rw [smallStep_cut tw pre a e pos shift ps he] at hs1
++        symm
++        split
++        · rename_i hs2; rw [hs1] at hs2; cases hs2
++        · rename_i pos2 shift2 i2 ps2 hs2
++          rw [hs1] at hs2
++          simp only [Option.some.injEq, Prod.mk.injEq] at hs2
++          obtain ⟨rfl, rfl, rfl, rfl⟩ := hs2
++          obtain ⟨hp1, hci⟩ := memTW.smallStep_ge hs1
++          have hsh1 := smallStep_shift hs1
++          by_cases hgt : pos1 + needle.size > e
++          · simp only [hgt, ↓reduceIte]
++          · simp only [hgt, ↓reduceIte]
++            have hle : pos1 + needle.size ≤ e := by omega
++            have hmr := memTW.matchRight_ge a needle pos1 i1
++            rw [getElem!_extract a e (pos1 + needle.size - 1) (by omega) he,
++              matchRight_cut a needle e pos1 he hle _ i1 rfl,
++              left_cut a needle e pos1 shift1 he hle _ hc,
++              getElem!_extract a e (pos1 + shift1) (by omega) he]
++            rw [ih _ _ _ (by omega) hn, ih _ _ _ (by omega) hn, ih _ _ _ (by omega) (by omega)]
++    · simp only [hc0, ↓reduceIte]
++
++open Memchr.memmem in
++private theorem findLarge_cut (tw : TwoWay) (pre : Option Prefilter) (a needle : ByteArray) (e shift : Nat)
++    (hn : 0 < needle.size) (hs : 0 < shift) (he : e ≤ a.size) (hc : tw.criticalPos < needle.size) :
++    ∀ (m pos : Nat) (ps : PrefilterState), e + 1 - pos ≤ m →
++      memTW.findLarge tw pre (a.extract 0 e) needle e shift pos ps hn hs =
++        memTW.findLarge tw pre a needle e shift pos ps hn hs := by
++  intro m
++  induction m with
++  | zero =>
++    intro pos ps hm
++    conv => lhs; rw [memTW.findLarge]
++    conv => rhs; rw [memTW.findLarge]
++    simp [show ¬ pos + needle.size ≤ e by omega]
++  | succ m ih =>
++    intro pos ps hm
++    conv => lhs; rw [memTW.findLarge]
++    conv => rhs; rw [memTW.findLarge]
++    by_cases hc0 : pos + needle.size ≤ e
++    · simp only [hc0, ↓reduceIte]
++      split
++      · rename_i hs1
++        rw [largeStep_cut pre a e pos ps he] at hs1
++        split
++        · rfl
++        · rename_i hs2; rw [hs1] at hs2; cases hs2
++      · rename_i pos1 ps1 hs1
++        rw [largeStep_cut pre a e pos ps he] at hs1
++        symm
++        split
++        · rename_i hs2; rw [hs1] at hs2; cases hs2
++        · rename_i pos2 ps2 hs2
++          rw [hs1] at hs2
++          simp only [Option.some.injEq, Prod.mk.injEq] at hs2
++          obtain ⟨rfl, rfl⟩ := hs2
++          have hp1 := memTW.largeStep_ge hs1
++          by_cases hgt : pos1 + needle.size > e
++          · simp only [hgt, ↓reduceIte]
++          · simp only [hgt, ↓reduceIte]
++            have hle : pos1 + needle.size ≤ e := by omega
++            have hmr := memTW.matchRight_ge a needle pos1 tw.criticalPos
++            rw [getElem!_extract a e (pos1 + needle.size - 1) (by omega) he,
++              matchRight_cut a needle e pos1 he hle _ _ rfl,
++              leftOk_cut a needle e pos1 he hle _ (by omega)]
++            rw [ih _ _ (by omega), ih _ _ (by omega), ih _ _ (by omega)]
++    · simp only [hc0, ↓reduceIte]
++
++open Memchr.memmem in
++private theorem twoWayFind_cut (tw : TwoWay) (pre : Option Prefilter) (a needle : ByteArray) (start e : Nat)
++    (he : e ≤ a.size) (hc : tw.criticalPos < needle.size) :
++    tw.find pre (a.extract 0 e) needle start e = tw.find pre a needle start e := by
++  unfold TwoWay.find
++  by_cases hn : needle.size = 0
++  · simp only [hn, ↓reduceDIte]
++  · simp only [hn, ↓reduceDIte]
++    cases tw.shift with
++    | small period =>
++      dsimp only
++      by_cases hp : 0 < period
++      · simp only [hp, ↓reduceDIte]
++        exact findSmall_cut tw pre a needle e period _ hp he hc _ _ _ _ (Nat.le_refl _) (by omega)
++      · simp only [hp, ↓reduceDIte]
++    | large shift =>
++      dsimp only
++      by_cases hs : 0 < shift
++      · simp only [hs, ↓reduceDIte]
++        exact findLarge_cut tw pre a needle e shift _ hs he hc _ _ _ (Nat.le_refl _)
++      · simp only [hs, ↓reduceDIte]
++
++/-- A memmem finder's search of the copy `a[..e]`, up to `e`, is its search of `a`, when its Two-Way critical
++position is inside its needle (`RegexMatcher.preLocal`). -/
++theorem memmemFind_cut (f : Memchr.memmem.Finder) (a : ByteArray) (start e : Nat) (he : e ≤ a.size)
++    (hc : ∀ tw pre, f.kind = .twoWay tw pre → tw.criticalPos < f.needle.size) :
++    f.find (a.extract 0 e) start e = f.find a start e := by
++  have hs : (a.extract 0 e).size = e := by rw [ByteArray.size_extract]; omega
++  unfold Memchr.memmem.Finder.find Memchr.clamp
++  simp only [hs, Nat.min_self, Nat.min_eq_left he]
++  split
++  · rfl
++  · cases hk : f.kind with
++    | empty => rfl
++    | oneByte b => exact memchr_cut b a _ e he
++    | twoWay tw pre => exact twoWayFind_cut tw pre a f.needle _ e he (hc tw pre hk)
++
++/-- info: 'Leangrep.GrepRegex.memmemFind_cut' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms memmemFind_cut
++
++/-! ### Rabin-Karp: the rolling scan and the skip scan (Teddy's Lean body) -/
++
++open AhoCorasick.Packed in
++private theorem verify_cut (rk : RabinKarp) (id : Nat) (a : ByteArray) (e pos stop : Nat) (he : e ≤ a.size)
++    (hs : stop ≤ e) : rk.verify id (a.extract 0 e) pos stop = rk.verify id a pos stop := by
++  rw [verify_eq, verify_eq]
++  by_cases h : pos + rk.patterns[id]!.size ≤ stop
++  · simp only [h, decide_true, Bool.true_and]
++    congr 1
++    funext j hj
++    rw [getElem!_extract a e (pos + j) (by omega) he]
++  · simp only [h, decide_false, Bool.false_and]
++
++open AhoCorasick.Packed in
++private theorem checkBucketGo_cut (rk : RabinKarp) (hash : UInt64) (a : ByteArray) (e pos stop : Nat)
++    (he : e ≤ a.size) (hs : stop ≤ e) (bucket : Array (UInt64 × Nat)) :
++    ∀ (k i : Nat), bucket.size - i = k →
++      RabinKarp.checkBucket.go rk hash (a.extract 0 e) pos stop bucket i =
++        RabinKarp.checkBucket.go rk hash a pos stop bucket i := by
++  intro k
++  induction k with
++  | zero =>
++    intro i hk
++    conv => lhs; rw [RabinKarp.checkBucket.go]
++    conv => rhs; rw [RabinKarp.checkBucket.go]
++    simp [show ¬ i < bucket.size by omega]
++  | succ k ih =>
++    intro i hk
++    conv => lhs; rw [RabinKarp.checkBucket.go]
++    conv => rhs; rw [RabinKarp.checkBucket.go]
++    have hi : i < bucket.size := by omega
++    simp only [hi, ↓reduceDIte, verify_cut rk _ a e pos stop he hs, ih (i + 1) (by omega)]
++
++open AhoCorasick.Packed in
++private theorem checkBucket_cut (rk : RabinKarp) (hash : UInt64) (a : ByteArray) (e pos stop : Nat)
++    (he : e ≤ a.size) (hs : stop ≤ e) :
++    rk.checkBucket hash (a.extract 0 e) pos stop = rk.checkBucket hash a pos stop := by
++  unfold RabinKarp.checkBucket
++  exact checkBucketGo_cut rk hash a e pos stop he hs _ _ 0 rfl
++
++open AhoCorasick.Packed in
++private theorem checkGroup_cut (rk : RabinKarp) (group : Array Nat) (a : ByteArray) (e pos stop : Nat)
++    (he : e ≤ a.size) (hs : stop ≤ e) :
++    ∀ (k i : Nat), group.size - i = k →
++      rk.checkGroup group (a.extract 0 e) pos stop i = rk.checkGroup group a pos stop i := by
++  intro k
++  induction k with
++  | zero =>
++    intro i hk
++    conv => lhs; rw [RabinKarp.checkGroup]
++    conv => rhs; rw [RabinKarp.checkGroup]
++    simp [show ¬ i < group.size by omega]
++  | succ k ih =>
++    intro i hk
++    conv => lhs; rw [RabinKarp.checkGroup]
++    conv => rhs; rw [RabinKarp.checkGroup]
++    have hi : i < group.size := by omega
++    simp only [hi, ↓reduceDIte, verify_cut rk _ a e pos stop he hs, ih (i + 1) (by omega)]
++
++open AhoCorasick.Packed in
++private theorem hashRange_cut (a : ByteArray) (e pos len : Nat) (he : e ≤ a.size) (hp : pos + len ≤ e) :
++    RabinKarp.hashRange (a.extract 0 e) pos len = RabinKarp.hashRange a pos len := by
++  have key : ∀ (k i : Nat) (h : UInt64), len - i = k →
++      RabinKarp.hashRange.go (a.extract 0 e) pos len i h = RabinKarp.hashRange.go a pos len i h := by
++    intro k
++    induction k with
++    | zero =>
++      intro i h hk
++      conv => lhs; rw [RabinKarp.hashRange.go]
++      conv => rhs; rw [RabinKarp.hashRange.go]
++      simp [show ¬ i < len by omega]
++    | succ k ih =>
++      intro i h hk
++      conv => lhs; rw [RabinKarp.hashRange.go]
++      conv => rhs; rw [RabinKarp.hashRange.go]
++      have hi : i < len := by omega
++      simp only [hi, ↓reduceIte, getElem!_extract a e (pos + i) (by omega) he]
++      exact ih _ _ (by omega)
++  unfold RabinKarp.hashRange
++  exact key _ 0 0 rfl
++
++open AhoCorasick.Packed in
++private theorem findFrom_cut (rk : RabinKarp) (a : ByteArray) (e : Nat) (he : e ≤ a.size) :
++    ∀ (k pos : Nat) (hash : UInt64), e - pos = k →
++      rk.findFrom (a.extract 0 e) e pos hash = rk.findFrom a e pos hash := by
++  intro k
++  induction k using Nat.strongRecOn with
++  | ind k ih =>
++    intro pos hash hk
++    conv => lhs; rw [RabinKarp.findFrom]
++    conv => rhs; rw [RabinKarp.findFrom]
++    rw [checkBucket_cut rk hash a e pos e he (Nat.le_refl _)]
++    cases rk.checkBucket hash a pos e with
++    | some m => rfl
++    | none =>
++      dsimp only
++      by_cases h : pos + rk.hashLen ≥ e
++      · simp only [h, ↓reduceIte]
++      · simp only [h, ↓reduceIte, getElem!_extract a e pos (by omega) he,
++          getElem!_extract a e (pos + rk.hashLen) (by omega) he]
++        exact ih _ (by omega) _ _ rfl
++
++/-- The rolling Rabin-Karp scan of the copy `a[..e]`, up to `e`, is its scan of `a`. -/
++theorem rabinKarpFindAt_cut (rk : AhoCorasick.Packed.RabinKarp) (a : ByteArray) (pos e : Nat) (he : e ≤ a.size) :
++    rk.findAt (a.extract 0 e) pos e = rk.findAt a pos e := by
++  have hs : (a.extract 0 e).size = e := by rw [ByteArray.size_extract]; omega
++  unfold AhoCorasick.Packed.RabinKarp.findAt
++  simp only [hs, Nat.min_self, Nat.min_eq_left he]
++  by_cases h : pos + rk.hashLen > e
++  · simp only [h, ↓reduceIte]
++  · simp only [h, ↓reduceIte]
++    rw [hashRange_cut a e pos rk.hashLen he (by omega)]
++    exact findFrom_cut rk a e he _ pos _ rfl
++
++/-- info: 'Leangrep.GrepRegex.rabinKarpFindAt_cut' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms rabinKarpFindAt_cut
++
++open AhoCorasick.Packed in
++private theorem scanSet_cut (set a : ByteArray) (e : Nat) (hs : set.size = 256)
++    (lim : USize) (h1 : lim.toNat ≤ (a.extract 0 e).size) (h2 : lim.toNat ≤ a.size) :
++    ∀ (k : Nat) (i : USize), lim.toNat - i.toNat = k →
++      RabinKarp.scanSet set (a.extract 0 e) i lim hs h1 = RabinKarp.scanSet set a i lim hs h2 := by
++  intro k
++  induction k using Nat.strongRecOn with
++  | ind k ih =>
++    intro i hk
++    conv => lhs; rw [RabinKarp.scanSet]
++    conv => rhs; rw [RabinKarp.scanSet]
++    by_cases hi : i < lim
++    · have hi' := USize.lt_iff_toNat_lt.mp hi
++      have hsucc : (i + 1).toNat = i.toNat + 1 := by
++        rw [USize.toNat_add]
++        have h1' : (1 : USize).toNat = 1 := by simp
++        rw [h1']
++        exact Nat.mod_eq_of_lt (by have := lim.toNat_lt_size; have := USize.size_eq_two_pow; omega)
++      simp only [hi, ↓reduceDIte, uget_cut a e i _ (by omega : i.toNat < a.size)]
++      rw [ih _ (by omega) (i + 1) rfl]
++    · simp only [hi, ↓reduceDIte]
++
++open AhoCorasick.Packed in
++private theorem candidate_cut (rk : RabinKarp) (s : RabinKarp.Skip) (a : ByteArray) (e pos : Nat) (b : UInt8)
++    (he : e ≤ a.size) (hp : pos + rk.hashLen ≤ e) :
++    rk.candidate s (a.extract 0 e) pos e b = rk.candidate s a pos e b := by
++  unfold RabinKarp.candidate
++  rw [hashRange_cut a e pos rk.hashLen he hp, checkBucket_cut rk _ a e pos e he (Nat.le_refl _),
++    checkGroup_cut rk _ a e pos e he (Nat.le_refl _) _ 0 rfl]
++
++open AhoCorasick.Packed in
++private theorem findSkipFrom_cut (rk : RabinKarp) (s : RabinKarp.Skip) (a : ByteArray) (e : Nat) (lim : USize)
++    (h1 : lim.toNat ≤ (a.extract 0 e).size) (h2 : lim.toNat ≤ a.size) (he : e ≤ a.size)
++    (hhl : rk.hashLen ≤ e) (hlim : lim.toNat + rk.hashLen ≤ e + s.k + 1) (hle : lim.toNat ≤ e) :
++    ∀ (k : Nat) (i : USize), lim.toNat - i.toNat = k →
++      rk.findSkipFrom s (a.extract 0 e) e lim h1 i = rk.findSkipFrom s a e lim h2 i := by
++  intro k
++  induction k using Nat.strongRecOn with
++  | ind k ih =>
++    intro i hk
++    conv => lhs; rw [RabinKarp.findSkipFrom]
++    conv => rhs; rw [RabinKarp.findSkipFrom]
++    rw [scanSet_cut s.set a e s.hs lim h1 h2 _ i rfl]
++    generalize hj : RabinKarp.scanSet s.set a i lim s.hs h2 = j
++    by_cases hc : i ≤ j ∧ j < lim
++    · simp only [hc, and_self, ↓reduceDIte]
++      have hj1 := USize.le_iff_toNat_le.mp hc.1
++      have hj2 := USize.lt_iff_toNat_lt.mp hc.2
++      rw [getElem!_extract a e j.toNat (by omega) he, candidate_cut rk s a e _ _ he (by omega)]
++      cases rk.candidate s a (j.toNat - s.k) e a[j.toNat]! with
++      | some m => rfl
++      | none =>
++        dsimp only
++        have hsucc : (j + 1).toNat = j.toNat + 1 := by
++          rw [USize.toNat_add]
++          have h1' : (1 : USize).toNat = 1 := by simp
++          rw [h1']
++          exact Nat.mod_eq_of_lt (by have := lim.toNat_lt_size; have := USize.size_eq_two_pow; omega)
++        exact ih _ (by omega) _ rfl
++    · simp only [hc, ↓reduceDIte]
++
++/-- The skip scan (the Lean body of Teddy) of the copy `a[..e]`, up to `e`, is its scan of `a`, when the skip
++table's offset is below the hash length and `a` has fewer than `USize.size` bytes (`RegexMatcher.preLocal`; every
++table `Skip.new` builds: `Skip.new_wf`, and every haystack at run time). -/
++theorem findAtSkip_cut (rk : AhoCorasick.Packed.RabinKarp) (s : AhoCorasick.Packed.RabinKarp.Skip) (a : ByteArray)
++    (pos e : Nat) (he : e ≤ a.size) (hk : s.k < rk.hashLen) (hsz : a.size < USize.size) :
++    rk.findAtSkip s (a.extract 0 e) pos e = rk.findAtSkip s a pos e := by
++  have hs : (a.extract 0 e).size = e := by rw [ByteArray.size_extract]; omega
++  unfold AhoCorasick.Packed.RabinKarp.findAtSkip
++  simp only [hs, Nat.min_self, Nat.min_eq_left he, show e < USize.size by omega, hsz, ↓reduceIte]
++  by_cases h : pos + rk.hashLen > e
++  · simp only [h, ↓reduceIte]
++  · simp only [h, ↓reduceIte]
++    have hlim : (e - rk.hashLen + s.k + 1).toUSize.toNat = e - rk.hashLen + s.k + 1 := by
++      simp only [Nat.toUSize_eq, USize.toNat_ofNat']
++      exact Nat.mod_eq_of_lt (by rw [← USize.size_eq_two_pow]; omega)
++    have h1 : (e - rk.hashLen + s.k + 1).toUSize.toNat ≤ e := by omega
++    have h1' : (e - rk.hashLen + s.k + 1).toUSize.toNat ≤ (a.extract 0 e).size := by rw [hs]; exact h1
++    have h2 : (e - rk.hashLen + s.k + 1).toUSize.toNat ≤ a.size := Nat.le_trans h1 he
++    simp only [h1, h2, ↓reduceDIte]
++    exact findSkipFrom_cut rk s a e (e - rk.hashLen + s.k + 1).toUSize h1' h2 he (by omega) (by omega) h1 _ _ rfl
++
++/-- info: 'Leangrep.GrepRegex.findAtSkip_cut' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms findAtSkip_cut
++
++/-! ### Aho-Corasick: the forward scan, for every automaton -/
++
++private theorem findFwdGo_cut {A : Type} [AhoCorasick.Automaton A] (aut : A) (a : ByteArray) (e : Nat)
++    (he : e ≤ a.size) (anchored : Bool) (start : Nat) :
++    ∀ (k pos : Nat), e - pos = k → ∀ (sid : Nat) (mat : Option AhoCorasick.Packed.Match),
++      AhoCorasick.findFwdGo aut (a.extract 0 e) anchored start e pos sid mat =
++        AhoCorasick.findFwdGo aut a anchored start e pos sid mat := by
++  intro k
++  induction k with
++  | zero =>
++    intro pos hk sid mat
++    conv => lhs; rw [AhoCorasick.findFwdGo]
++    conv => rhs; rw [AhoCorasick.findFwdGo]
++    simp [show ¬ pos < e by omega]
++  | succ k ih =>
++    intro pos hk sid mat
++    conv => lhs; rw [AhoCorasick.findFwdGo]
++    conv => rhs; rw [AhoCorasick.findFwdGo]
++    have hp : pos < e := by omega
++    simp only [hp, ↓reduceIte, getElem!_extract a e pos hp he, ih (pos + 1) (by omega)]
++
++/-- An Aho-Corasick search of the copy `a[..e]`, up to `e`, is its search of `a`, for every automaton. -/
++theorem ahoCorasickFind_cut (ac : AhoCorasick.AhoCorasick) (a : ByteArray) (start e : Nat) (he : e ≤ a.size) :
++    ac.find (a.extract 0 e) start e = ac.find a start e := by
++  have hs : (a.extract 0 e).size = e := by rw [ByteArray.size_extract]; omega
++  cases ac with
++  | noncontiguous n =>
++    simp only [AhoCorasick.AhoCorasick.find, AhoCorasick.tryFindFwd, hs, Nat.min_self, Nat.min_eq_left he]
++    split
++    · rfl
++    · exact findFwdGo_cut n a e he _ _ _ _ rfl _ _
++  | dfa d =>
++    simp only [AhoCorasick.AhoCorasick.find, AhoCorasick.tryFindFwd, hs, Nat.min_self, Nat.min_eq_left he]
++    split
++    · rfl
++    · exact findFwdGo_cut d a e he _ _ _ _ rfl _ _
++
++/-- info: 'Leangrep.GrepRegex.ahoCorasickFind_cut' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms ahoCorasickFind_cut
++
++/-! ### Every prefilter -/
++
++/-- A prefilter's search of the copy `a[..e]` is its search of `a`, for a span ending at `e`, when it is
++`Util.Prefilter.Choice.isLocal` on `a` (PLAN.md P21.20: `find_cut`'s argument, without grep-matcher's `cutAt`). -/
++theorem Choice.find_extract (c : Util.Prefilter.Choice) (a : ByteArray) (hc : c.isLocal a = true) (start e : Nat)
++    (hlt : e < a.size) : c.find (a.extract 0 e) ⟨start, e⟩ = c.find a ⟨start, e⟩ := by
++  have he : e ≤ a.size := Nat.le_of_lt hlt
++  have hs : (a.extract 0 e).size = e := by rw [ByteArray.size_extract]; omega
++  cases c with
++  | memchr b => simp only [Util.Prefilter.Choice.find, Memchr.memchr, findByte_cut _ a start e he]
++  | memchr2 b1 b2 => simp only [Util.Prefilter.Choice.find, Memchr.memchr2, findByte_cut _ a start e he]
++  | memchr3 b1 b2 b3 => simp only [Util.Prefilter.Choice.find, Memchr.memchr3, findByte_cut _ a start e he]
++  | byteSet set =>
++    simp only [Util.Prefilter.Choice.find, hs, Nat.min_self, Nat.min_eq_left he]
++    rw [byteSetFind_cut set a e he (e - start) start e rfl (Nat.le_refl _)]
++  | memmem f =>
++    simp only [Util.Prefilter.Choice.find]
++    rw [memmemFind_cut f a start e he]
++    intro tw pre hk
++    simp only [Util.Prefilter.Choice.isLocal, hk, Bool.and_eq_true, decide_eq_true_eq] at hc
++    exact hc.2
++  | rabinKarp rk skip =>
++    cases skip with
++    | none =>
++      simp only [Util.Prefilter.Choice.find, hs, Nat.min_self, Nat.min_eq_left he]
++      rw [rabinKarpFindAt_cut rk a start e he]
++    | some sk =>
++      simp only [Util.Prefilter.Choice.isLocal, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hc
++      have hsz : a.size < USize.size := by rw [← hc.1]; exact a.usize.toNat_lt_size
++      simp only [Util.Prefilter.Choice.find, AhoCorasick.Packed.Teddy.find, hs, Nat.min_self,
++        Nat.min_eq_left he]
++      rw [findAtSkip_cut rk sk a start e he hc.2 hsz]
++  | ahoCorasick ac rk =>
++    simp only [Util.Prefilter.Choice.find, hs, Nat.min_self, Nat.min_eq_left he]
++    rw [ahoCorasickFind_cut ac a start e he]
++
++/-- info: 'Leangrep.GrepRegex.Choice.find_extract' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms Choice.find_extract
++
++/-- A local prefilter's haystack can be indexed by a `USize`. -/
++theorem Choice.isLocal_size (c : Util.Prefilter.Choice) (a : ByteArray) (hc : c.isLocal a = true) :
++    a.size < USize.size := by
++  unfold Util.Prefilter.Choice.isLocal at hc
++  rw [Bool.and_eq_true, beq_iff_eq] at hc
++  rw [← hc.1]; exact a.usize.toNat_lt_size
++
++end Leangrep.GrepRegex
+diff --git a/SRC/LEAN/PROOF/LeangrepProofs/GrepRegex/ScanLines.lean b/SRC/LEAN/PROOF/LeangrepProofs/GrepRegex/ScanLines.lean
+index 5f7c041..71233e9 100644
+--- a/SRC/LEAN/PROOF/LeangrepProofs/GrepRegex/ScanLines.lean
++++ b/SRC/LEAN/PROOF/LeangrepProofs/GrepRegex/ScanLines.lean
+@@ -38,6 +38,10 @@ theorem window_toEnd (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) :
+     (RegexMatcher.window hay pos).toEnd = RegexMatcher.window hay pos := by
+   rw [window_eq hay pos hpos]; exact Input.toEnd_self _ (Nat.le_refl _)
+ 
++theorem window_endInput (dfa : Hybrid.DFA) (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) :
++    dfa.endInput (RegexMatcher.window hay pos) = RegexMatcher.window hay pos := by
++  rw [window_eq hay pos hpos]; exact Hybrid.DFA.endInput_self dfa _ (Nat.le_refl _)
++
+ /-- `impossibleAt` is `isImpossible` of the line's window. -/
+ theorem impossibleAt_eq (info : Meta.RegexInfo) (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) :
+     info.isImpossible (RegexMatcher.window hay pos) = RegexMatcher.impossibleAt info hay.size pos := by
+@@ -158,7 +162,7 @@ theorem trySearchFwd_window (dfa : Hybrid.DFA) (hu : (dfa.nfa.hasEmpty && dfa.nf
+   have key : (dfa.trySearchFwd (RegexMatcher.window hay pos)).runOn c =
+       (findFwd dfa (RegexMatcher.window hay pos)).runOn c := by
+     unfold DFA.trySearchFwd
+-    simp only [hu, runOn_bind, window_toEnd hay pos hpos]
++    simp only [hu, runOn_bind, window_endInput dfa hay pos hpos]
+     generalize (Search.findFwd dfa _).runOn c = r
+     obtain ⟨r1, c1⟩ := r
+     cases r1 with
+@@ -395,7 +399,7 @@ theorem fwdLoopRO_virt (dfa : Hybrid.DFA) (forward : Hybrid.Cache) (acc : Nat) (
+     | false => rfl
+     | true => exact fwdLoopRO_counters dfa forward _ none _ pre false univ at0 sid unknownRO 0 at0
+   rw [hc, window_eq hay pos hpos]
+-  exact fwdLoopRO_input dfa forward _ _ pre false univ at0 sid unknownRO 0 at0 rfl rfl rfl h1 (Nat.zero_le _)
++  exact fwdLoopRO_input dfa forward _ _ pre false univ at0 sid unknownRO 0 at0 rfl rfl rfl rfl h1 (Nat.zero_le _)
+ 
+ set_option hygiene false in
+ /-- A goal of the slow path's shape, both sides a match on one `findFwdImp` run. -/
+diff --git a/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean b/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean
+index 8aefea1..4cafdba 100644
+--- a/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean
++++ b/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean
+@@ -9398,19 +9398,24 @@ theorem final_flag (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Bool)
+ 
+ theorem getElem_eq_bang (a : ByteArray) (i : Nat) (h : i < a.size) : a[i] = a[i]! := by simp [h]
+ 
++/-- The end of input `eoiFwd` reads (PLAN.md P21.20) is the haystack's size for an input with no end but it. -/
++theorem eoi_noEnd (input : Input) (h : input.haystackEnd = input.haystack.size) :
++    min input.haystackEnd input.haystack.size = input.haystack.size := by rw [h, Nat.min_self]
++
+ theorem eoiFwd_run_lt (dfa : DFA) (input : Input) (sid : LazyStateID) (mat : Option HalfMatch) (c : Cache)
+-    (h : input.end < input.haystack.size) :
++    (h : input.end < min input.haystackEnd input.haystack.size) :
+     ((Search.eoiFwd dfa input sid mat).runOn c).2 = ((dfa.nextState sid input.haystack[input.end]!).runOn c).2 ∧
+     ∀ x, ((Search.eoiFwd dfa input sid mat).runOn c).1 = .ok x →
+       ∃ j, ((dfa.nextState sid input.haystack[input.end]!).runOn c).1 = .ok j ∧ x.1 = j ∧
+         (j.isMatch = true ∨ j.isQuit = false) ∧
+         x.2 = (if j.isMatch then some (HalfMatch.new (dfa.matchPattern ((dfa.nextState sid input.haystack[input.end]!).runOn c).2 j 0) input.end) else mat) := by
+   have e : input.getSpan.end = input.end := rfl
+-  have h' : input.getSpan.end < input.haystack.size := by rw [e]; exact h
++  have h' : input.getSpan.end < min input.haystackEnd input.haystack.size := by rw [e]; exact h
+   unfold Search.eoiFwd Search.step
+   dsimp only
+   rw [dite_eq_left_of_eq_true (eq_true h')]
+-  have hb : input.haystack[input.getSpan.end] = input.haystack[input.end]! := getElem_eq_bang _ _ h'
++  have hb : input.haystack[input.getSpan.end] = input.haystack[input.end]! :=
++    getElem_eq_bang _ _ (Nat.lt_of_lt_of_le h' (Nat.min_le_right _ _))
+   rw [hb]
+   simp only [runOn_bind, runOn_adapt, e]
+   generalize hr : (dfa.nextState sid input.haystack[input.end]!).runOn c = r
+@@ -9437,14 +9442,14 @@ theorem eoiFwd_run_lt (dfa : DFA) (input : Input) (sid : LazyStateID) (mat : Opt
+         exact ⟨j, rfl, rfl, Or.inr (by simpa using hq), by simp [hm]⟩
+ 
+ theorem eoiFwd_run_ge (dfa : DFA) (input : Input) (sid : LazyStateID) (mat : Option HalfMatch) (c : Cache)
+-    (h : ¬ input.end < input.haystack.size) :
++    (h : ¬ input.end < min input.haystackEnd input.haystack.size) :
+     ((Search.eoiFwd dfa input sid mat).runOn c).2 = ((dfa.nextEoiState sid).runOn c).2 ∧
+     ∀ x, ((Search.eoiFwd dfa input sid mat).runOn c).1 = .ok x →
+       ∃ j, ((dfa.nextEoiState sid).runOn c).1 = .ok j ∧ x.1 = j ∧
+         x.2 = (if j.isMatch then some (HalfMatch.new (dfa.matchPattern ((dfa.nextEoiState sid).runOn c).2 j 0)
+-          input.haystack.size) else mat) := by
++          (min input.haystackEnd input.haystack.size)) else mat) := by
+   have e : input.getSpan.end = input.end := rfl
+-  have h' : ¬ input.getSpan.end < input.haystack.size := by rw [e]; exact h
++  have h' : ¬ input.getSpan.end < min input.haystackEnd input.haystack.size := by rw [e]; exact h
+   unfold Search.eoiFwd Search.step
+   dsimp only
+   rw [dite_eq_right_of_eq_false (eq_false h')]
+@@ -9630,8 +9635,9 @@ theorem eoiFwd_spec (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid :
+   have hsid : Cache.IdOk dfa c sid ∧ 3 ≤ sid.asUsizeUntagged / dfa.stride := ⟨hinv.id.1, h3⟩
+   have hheld : sid.isStart = true → Cache.Held dfa c sid := fun h => by
+     rw [hfl.2.2.2.2.1] at h; exact absurd h (by decide)
+-  by_cases hlt : input.end < input.haystack.size
++  by_cases hlt : input.end < min input.haystackEnd input.haystack.size
+   · obtain ⟨hcache, hrun⟩ := eoiFwd_run_lt dfa input sid mat c hlt
++    replace hlt : input.end < input.haystack.size := Nat.lt_of_lt_of_le hlt (Nat.min_le_right _ _)
+     obtain ⟨hP, hK, hR⟩ := DFA.nextState_spec dfa sid input.haystack[input.end]! c hN.hdfa hN.hwf hN.hsz hinv.cache
+       hsid hheld
+     refine ⟨hcache ▸ hP, hcache ▸ hK, fun hv hno x hx => ?_⟩
+@@ -9658,6 +9664,7 @@ theorem eoiFwd_spec (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid :
+     refine ⟨hcache ▸ hP, hcache ▸ hK, fun hv hno x hx => ?_⟩
+     obtain ⟨j, hj, hx1, hx2⟩ := hrun x hx
+     obtain ⟨hI, -, hT⟩ := hR j hj
++    rw [eoi_noEnd input hv.noEnd] at hlt hx2
+     have hend : input.haystack.size = input.end := by have := hv.end_le; omega
+     obtain ⟨th, rs, hrep⟩ := hinv.rep ⟨hv, hno⟩ (fun h => absurd h hlt)
+     rw [hend] at hx2
+@@ -9862,14 +9869,14 @@ theorem eoiFwd_dead (dfa : DFA) (input : Input) (c : Cache) (mat : Option HalfMa
+     (Search.eoiFwd dfa input dfa.deadId mat).runOn c = (.ok (dfa.deadId, mat), c) := by
+   obtain ⟨-, -, -, -, -, hdm, hdq, -⟩ := sentinel_tags dfa hdfa
+   have e : input.getSpan.end = input.end := rfl
+-  by_cases hlt : input.end < input.haystack.size
+-  · have h' : input.getSpan.end < input.haystack.size := by rw [e]; exact hlt
++  by_cases hlt : input.end < min input.haystackEnd input.haystack.size
++  · have h' : input.getSpan.end < min input.haystackEnd input.haystack.size := by rw [e]; exact hlt
+     unfold Search.eoiFwd Search.step
+     dsimp only
+     rw [dite_eq_left_of_eq_true (eq_true h')]
+     simp only [runOn_bind, runOn_adapt, nextState_dead dfa c _ hdfa hc, hdm, hdq]
+     rfl
+-  · have h' : ¬ input.getSpan.end < input.haystack.size := by rw [e]; exact hlt
++  · have h' : ¬ input.getSpan.end < min input.haystackEnd input.haystack.size := by rw [e]; exact hlt
+     unfold Search.eoiFwd Search.step
+     dsimp only
+     rw [dite_eq_right_of_eq_false (eq_false h')]
+@@ -9897,8 +9904,9 @@ theorem eoiFwd_spec_tagged (dfa : DFA) (input : Input) (anch : Bool) (c : Cache)
+     · exact absurd h hnd
+   have hsid : Cache.IdOk dfa c sid ∧ 3 ≤ sid.asUsizeUntagged / dfa.stride := ⟨hinv.id.1, h3⟩
+   have hheld : sid.isStart = true → Cache.Held dfa c sid := hinv.held
+-  by_cases hlt : input.end < input.haystack.size
++  by_cases hlt : input.end < min input.haystackEnd input.haystack.size
+   · obtain ⟨hcache, hrun⟩ := eoiFwd_run_lt dfa input sid mat c hlt
++    replace hlt : input.end < input.haystack.size := Nat.lt_of_lt_of_le hlt (Nat.min_le_right _ _)
+     obtain ⟨hP, hK, hR⟩ := DFA.nextState_spec dfa sid input.haystack[input.end]! c hN.hdfa hN.hwf hN.hsz hinv.cache
+       hsid hheld
+     refine ⟨hcache ▸ hP, hcache ▸ hK, fun hv hno x hx => ?_⟩
+@@ -9925,6 +9933,7 @@ theorem eoiFwd_spec_tagged (dfa : DFA) (input : Input) (anch : Bool) (c : Cache)
+     refine ⟨hcache ▸ hP, hcache ▸ hK, fun hv hno x hx => ?_⟩
+     obtain ⟨j, hj, hx1, hx2⟩ := hrun x hx
+     obtain ⟨hI, -, hT⟩ := hR j hj
++    rw [eoi_noEnd input hv.noEnd] at hlt hx2
+     have hend : input.haystack.size = input.end := by have := hv.end_le; omega
+     obtain ⟨th, rs, hrep⟩ := hinv.rep ⟨hv, hno⟩ (fun h => absurd h hlt)
+     rw [hend] at hx2
+diff --git a/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/Search.lean b/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/Search.lean
+index b56135c..bdcd32a 100644
+--- a/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/Search.lean
++++ b/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/Search.lean
+@@ -210,7 +210,7 @@ theorem wk_nextEoi (dfa : DFA) (hN : FwdNfa dfa) (c : Cache) (sid : LazyStateID)
+ theorem wk_eoi (dfa : DFA) (hN : FwdNfa dfa) (input : Input) (c : Cache) (sid : LazyStateID)
+     (mat : Option HalfMatch) (hw : FwdWk dfa c sid) :
+     FwdOp dfa c ((Search.eoiFwd dfa input sid mat).runOn c).2 := by
+-  by_cases hlt : input.end < input.haystack.size
++  by_cases hlt : input.end < min input.haystackEnd input.haystack.size
+   · rw [(eoiFwd_run_lt dfa input sid mat c hlt).1]
+     exact (wk_next dfa hN c sid input.haystack[input.end]! hw).1
+   · rw [(eoiFwd_run_ge dfa input sid mat c hlt).1]
+@@ -1504,7 +1504,7 @@ theorem fwdLoop_quit (dfa : DFA) (hN : FwdNfa dfa) (input : Input) (pre : Option
+       simp only [runOn_lift, runOn_pure] at hm
+       have hm' := Except.ok.inj hm
+       subst hm'
+-      by_cases hlt : input.end < input.haystack.size
++      by_cases hlt : input.end < min input.haystackEnd input.haystack.size
+       · obtain ⟨j, hj1, hj2, hj3, hj4⟩ := (eoiFwd_run_lt dfa input dfa.quitId mat c hlt).2 (s, last) (by rw [hr])
+         rw [nextState_quit dfa _ _ hN.hdfa hc] at hj1
+         have := Except.ok.inj hj1
+diff --git a/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/SearchEnd.lean b/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/SearchEnd.lean
+new file mode 100644
+index 0000000..dbe8a19
+--- /dev/null
++++ b/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/SearchEnd.lean
+@@ -0,0 +1,666 @@
++import PROOF.LeangrepProofs.GrepRegex.PrefilterCut
++import PROOF.LeangrepProofs.RegexAutomata.Hybrid.Search
++import PROOF.LeangrepProofs.RegexAutomata.Nfa.Thompson.Nfa
++
++/-!
++# The lazy DFA reads the end of `Input` (PLAN.md P21.20)
++
++`DFA.trySearchFwd` and `trySearchRev` search the input itself (`DFA.endInput`), not its cut: `eoiFwd` and `fwdFinishRO`
++take the end of input at `min input.haystackEnd input.haystack.size`, and the reverse search's start reads its
++look-behind byte only below the end (`Util.Start.Config.fromInputReverse`). This module proves that the forward and the
++reverse search of a valid input answer what they answer on its cut `i.cut` (the copy of the haystack up to its end),
++the cache included: `findFwdImp_cut` and `findRevImp_cut`. Each is an induction on its loop, as `loop_s_all` is for the
++read-only loops of two inputs: the loops read the haystack only below `input.end`, which is at most the end, where the
++cut and the haystack agree (`Input.logical_getElem!`), and the prefilter reads only the span it is given when it is
++local (`GrepRegex.Choice.find_extract`, `prefilter_cut`). `DFA.trySearchRev_cut` is the reverse search's entry;
++`SearchRO.lean` puts the forward one together with `findFwdImpFast_eq`: `DFA.trySearchFwd_cut`, which
++`DFA.trySearchFwd_spec` reads.
++-/
++
++namespace Leangrep.RegexAutomata
++
++namespace Input
++
++/-- What the lazy DFA's search needs of an input for its cut to answer alike: `Input.Valid` without the bound on the
++haystack's size, which a local prefilter gives (`GrepRegex.Choice.isLocal_size`). -/
++structure EndOk (i : Input) : Prop where
++  end_le : i.end ≤ i.haystackEnd
++  hend_le : i.haystackEnd ≤ i.haystack.size
++  hs_le : i.haystackStart ≤ i.start
++
++theorem Valid.endOk {i : Input} (h : i.Valid) : i.EndOk := ⟨h.end_le, h.hend_le, h.hs_le⟩
++
++theorem cut_size (i : Input) : i.cut.haystack.size = min i.haystackEnd i.haystack.size := by
++  show (i.haystack.extract 0 i.haystackEnd).size = _
++  rw [ByteArray.size_extract]; omega
++
++theorem logical_getElem! (i : Input) (k : Nat) (hk : k < i.haystackEnd) : i.logical[k]! = i.haystack[k]! := by
++  unfold logical
++  by_cases h : k < i.haystack.size
++  · have h1 : k < (i.haystack.extract 0 i.haystackEnd).size := by rw [ByteArray.size_extract]; omega
++    rw [getElem!_pos (i.haystack.extract 0 i.haystackEnd) k h1, getElem!_pos i.haystack k h, ByteArray.getElem_extract]
++    simp
++  · have h1 : ¬ k < (i.haystack.extract 0 i.haystackEnd).size := by rw [ByteArray.size_extract]; omega
++    rw [getElem!_neg _ k h1, getElem!_neg _ k h]
++
++theorem logical_getElem? (i : Input) (k : Nat) (hk : k < i.haystackEnd) : i.logical[k]? = i.haystack[k]? := by
++  unfold logical
++  by_cases h : k < i.haystack.size
++  · have h1 : k < (i.haystack.extract 0 i.haystackEnd).size := by rw [ByteArray.size_extract]; omega
++    rw [getElem?_pos (i.haystack.extract 0 i.haystackEnd) k h1, getElem?_pos i.haystack k h, ByteArray.getElem_extract]
++    simp
++  · have h1 : ¬ k < (i.haystack.extract 0 i.haystackEnd).size := by rw [ByteArray.size_extract]; omega
++    rw [getElem?_neg _ k h1, getElem?_neg _ k h]
++
++/-- `setStart` of the cut is the cut of `setStart`, for a valid input and a start at most one past its end. -/
++theorem cut_setStart (i : Input) (hv : i.EndOk) (q : Nat) : i.cut.setStart q = (i.setStart q).cut := by
++  have h1 : i.cut.haystack.size = i.haystackEnd := by rw [cut_size]; exact Nat.min_eq_left hv.hend_le
++  unfold setStart setSpan
++  have he1 : (decide (i.span.end ≤ i.cut.haystack.size)) = true := by
++    rw [h1]; exact decide_eq_true hv.end_le
++  have he2 : (decide (i.span.end ≤ i.haystack.size)) = true := decide_eq_true (Nat.le_trans hv.end_le hv.hend_le)
++  by_cases hq : q ≤ i.span.end + 1
++  · simp only [show i.cut.span = i.span from rfl, he1, he2, Bool.true_and, decide_eq_true hq, ↓reduceIte]
++    rfl
++  · have hq' : decide (q ≤ i.span.end + 1) = false := decide_eq_false hq
++    simp only [show i.cut.span = i.span from rfl, he1, he2, Bool.true_and, hq', Bool.false_eq_true, ↓reduceIte]
++    rfl
++
++end Input
++
++namespace Util.Start.Config
++
++/-- The forward start's look-behind byte, below a start at most the end. -/
++theorem fromInputForward_cut (i : Input) (hs : i.haystackStart ≤ i.haystackEnd) (he : i.start ≤ i.haystackEnd) :
++    fromInputForward i.cut = fromInputForward i := by
++  unfold fromInputForward
++  by_cases h : i.start = i.haystackStart
++  · have h1 : (i.cut.start == i.cut.haystackStart) = true := beq_iff_eq.mpr h
++    have h2 : (i.start == i.haystackStart) = true := beq_iff_eq.mpr h
++    simp only [h1, h2, ↓reduceIte]; rfl
++  · have h1 : (i.cut.start == i.cut.haystackStart) = false := beq_eq_false_iff_ne.mpr h
++    have h2 : (i.start == i.haystackStart) = false := beq_eq_false_iff_ne.mpr h
++    simp only [h1, h2, Bool.false_eq_true, ↓reduceIte]
++    have : i.cut.haystack[i.start - 1]? = i.haystack[i.start - 1]? := Input.logical_getElem? i _ (by omega)
++    rw [show i.cut.start = i.start from rfl, this]; rfl
++
++/-- The reverse start's look-behind byte: none at or past the end, on the haystack and on its cut alike. -/
++theorem fromInputReverse_cut (i : Input) : fromInputReverse i.cut = fromInputReverse i := by
++  unfold fromInputReverse
++  have hc : i.cut.haystackEnd = min i.haystackEnd i.haystack.size := Input.cut_size i
++  by_cases h1 : i.end < i.haystackEnd
++  · by_cases h2 : i.end < i.haystack.size
++    · have : i.cut.end < i.cut.haystackEnd := by rw [hc]; show i.end < _; omega
++      simp only [this, h1, ↓reduceIte]
++      rw [show i.cut.end = i.end from rfl, show i.cut.haystack = i.logical from rfl, Input.logical_getElem? i _ h1]; rfl
++    · have : ¬ i.cut.end < i.cut.haystackEnd := by rw [hc]; show ¬ i.end < _; omega
++      simp only [this, h1, ↓reduceIte, getElem?_neg i.haystack i.end h2]; rfl
++  · have : ¬ i.cut.end < i.cut.haystackEnd := by rw [hc]; show ¬ i.end < _; omega
++    simp only [this, h1, ↓reduceIte]; rfl
++
++end Util.Start.Config
++
++namespace Hybrid
++open Search
++
++theorem startStateForward_cut (dfa : DFA) (i : Input) (hs : i.haystackStart ≤ i.haystackEnd)
++    (he : i.start ≤ i.haystackEnd) :
++    dfa.startStateForward i.cut = dfa.startStateForward i := by
++  unfold DFA.startStateForward
++  rw [Util.Start.Config.fromInputForward_cut i hs he]; rfl
++
++theorem startStateReverse_cut (dfa : DFA) (i : Input) : dfa.startStateReverse i.cut = dfa.startStateReverse i := by
++  unfold DFA.startStateReverse
++  rw [Util.Start.Config.fromInputReverse_cut i]; rfl
++
++/-- A local prefilter's search of the cut, for a span ending at most at the end, is its search of the haystack. -/
++theorem prefilter_cut (pre : Option Util.Prefilter) (i : Input) (hv : i.EndOk)
++    (hl : Util.Prefilter.isLocalOpt pre i.haystack = true) (p : Util.Prefilter) (hp : pre = some p) (a e : Nat)
++    (he : e ≤ i.haystackEnd) : p.find i.cut.haystack ⟨a, e⟩ = p.find i.haystack ⟨a, e⟩ := by
++  subst hp
++  have hc : p.pre.isLocal i.haystack = true := hl
++  show p.pre.find (i.haystack.extract 0 i.haystackEnd) ⟨a, e⟩ = p.pre.find i.haystack ⟨a, e⟩
++  have hsz : i.haystackEnd ≤ i.haystack.size := hv.hend_le
++  have hcE : p.pre.isLocal (i.haystack.extract 0 i.haystackEnd) = true := by
++    have hsz' := GrepRegex.Choice.isLocal_size p.pre i.haystack hc
++    unfold Util.Prefilter.Choice.isLocal at hc ⊢
++    rw [Bool.and_eq_true] at hc ⊢
++    refine ⟨?_, hc.2⟩
++    rw [beq_iff_eq]
++    exact USize.toNat_ofNat_of_lt' (by rw [ByteArray.size_extract]; omega)
++  by_cases hE : i.haystackEnd < i.haystack.size
++  · by_cases hlt : e < i.haystackEnd
++    · rw [← GrepRegex.Choice.find_extract p.pre (i.haystack.extract 0 i.haystackEnd) hcE a e
++          (by rw [ByteArray.size_extract]; omega),
++        ← GrepRegex.Choice.find_extract p.pre i.haystack hc a e (by omega), ByteArray.extract_extract]
++      congr 2 <;> omega
++    · have : e = i.haystackEnd := by omega
++      subst this
++      exact GrepRegex.Choice.find_extract p.pre i.haystack hc a _ hE
++  · have : i.haystackEnd = i.haystack.size := by omega
++    rw [this, ByteArray.extract_zero_size]
++
++/-! ## The forward search -/
++
++section Fwd
++
++/-- A public copy of `Search.scanFwdFast_stopped` (private there). -/
++theorem scanFwdFast_stopped' (classes : ByteArray) (trans : Array LazyStateID)
++    (hay : ByteArray) (stop pos : Nat) (sid : LazyStateID)
++    (h : (scanFwdFast classes trans hay stop pos sid).stopped = true) :
++    pos ≤ (scanFwdFast classes trans hay stop pos sid).pos ∧
++      (scanFwdFast classes trans hay stop pos sid).pos < stop := by
++  rw [scanFwdFast] at h ⊢
++  split
++  · rename_i hlt
++    dsimp only
++    split
++    · exact ⟨Nat.le_refl _, hlt⟩
++    · rename_i htag
++      simp only [hlt, ↓reduceIte, htag] at h
++      have := scanFwdFast_stopped' classes trans hay stop (pos + 1) _ h
++      omega
++  · rename_i hlt
++    simp [hlt] at h
++termination_by stop - pos
++
++
++/-- `eoiFwd` reads the span's end, the end of input and the byte at the span's end below it. -/
++theorem eoiFwd_congr (dfa : DFA) (i i' : Input) (sid : LazyStateID) (mat : Option HalfMatch)
++    (he : i'.getSpan.end = i.getSpan.end)
++    (hm : min i'.haystackEnd i'.haystack.size = min i.haystackEnd i.haystack.size)
++    (hb : ∀ k, k < min i.haystackEnd i.haystack.size → i'.haystack[k]! = i.haystack[k]!) :
++    eoiFwd dfa i' sid mat = eoiFwd dfa i sid mat := by
++  unfold eoiFwd
++  by_cases h : i.getSpan.end < min i.haystackEnd i.haystack.size
++  · have h' : i'.getSpan.end < min i'.haystackEnd i'.haystack.size := by rw [he, hm]; exact h
++    rw [dite_eq_left_of_eq_true (eq_true h'), dite_eq_left_of_eq_true (eq_true h)]
++    have hb' : i'.haystack[i'.getSpan.end]'(Nat.lt_of_lt_of_le h' (Nat.min_le_right _ _)) =
++        i.haystack[i.getSpan.end]'(Nat.lt_of_lt_of_le h (Nat.min_le_right _ _)) := by
++      rw [← getElem!_pos i'.haystack _ (Nat.lt_of_lt_of_le h' (Nat.min_le_right _ _)),
++        ← getElem!_pos i.haystack _ (Nat.lt_of_lt_of_le h (Nat.min_le_right _ _)), he]
++      exact hb _ h
++    rw [hb']
++    simp only [he]
++  · have h' : ¬ i'.getSpan.end < min i'.haystackEnd i'.haystack.size := by rw [he, hm]; exact h
++    rw [dite_eq_right_of_eq_false (eq_false h'), dite_eq_right_of_eq_false (eq_false h), hm]
++
++theorem eoiFwd_cut (dfa : DFA) (i : Input) (sid : LazyStateID) (mat : Option HalfMatch) :
++    eoiFwd dfa i.cut sid mat = eoiFwd dfa i sid mat := by
++  refine eoiFwd_congr dfa i i.cut sid mat rfl ?_ ?_
++  · show min i.cut.haystack.size i.cut.haystack.size = _
++    rw [Nat.min_self, Input.cut_size]
++  · intro k hk; exact Input.logical_getElem! i k (Nat.lt_of_lt_of_le hk (Nat.min_le_left _ _))
++
++theorem fwdFinish_cut (dfa : DFA) (i : Input) (sid : LazyStateID) (mat : Option HalfMatch) :
++    fwdFinish dfa i.cut sid mat = fwdFinish dfa i sid mat := by
++  unfold fwdFinish; rw [eoiFwd_cut]; rfl
++
++theorem prefilterRestart_cut (dfa : DFA) (i : Input) (hv : i.EndOk) (hz : i.haystackStart ≤ i.haystackEnd) (q : Nat)
++    (hq2 : q ≤ i.end) :
++    prefilterRestart dfa i.cut q = prefilterRestart dfa i q := by
++  unfold prefilterRestart initFwd
++  rw [Input.cut_setStart i hv q]
++  have hs : (i.setStart q).haystackStart ≤ (i.setStart q).haystackEnd ∧ (i.setStart q).start ≤ (i.setStart q).haystackEnd := by
++    unfold Input.setStart Input.setSpan
++    have : (decide (i.span.end ≤ i.haystack.size) && decide (q ≤ i.span.end + 1)) = true := by
++      simp only [Bool.and_eq_true, decide_eq_true_eq]
++      exact ⟨Nat.le_trans hv.end_le hv.hend_le, by show q ≤ i.end + 1; omega⟩
++    simp only [this, ↓reduceIte]
++    exact ⟨hz, by show q ≤ i.haystackEnd; exact Nat.le_trans hq2 hv.end_le⟩
++  exact startStateForward_cut dfa _ hs.1 hs.2
++
++/-- Two inputs the forward loop from `lo` on cannot tell apart: `i'` is the cut of `i`
++(`FwdSame.cut`). -/
++structure FwdSame (dfa : DFA) (pre : Option Util.Prefilter) (i i' : Input) : Prop where
++  «end» : i'.end = i.end
++  hay : ∀ k, k < i.end → i'.haystack[k]! = i.haystack[k]!
++  finish : ∀ sid mat, fwdFinish dfa i' sid mat = fwdFinish dfa i sid mat
++  restart : ∀ q, q ≤ i.end → prefilterRestart dfa i' q = prefilterRestart dfa i q
++  endsz : i.end ≤ i.haystack.size
++  sz : ∀ p, pre = some p → i.haystack.size < USize.size
++  pre : ∀ p, pre = some p → ∀ a, p.find i'.haystack ⟨a, i.end⟩ = p.find i.haystack ⟨a, i.end⟩
++
++/-- The loop's claim at `«at»`. -/
++def LoopC (dfa : DFA) (pre : Option Util.Prefilter) (earliest univ : Bool) (i i' : Input) («at» : Nat) : Prop :=
++  ∀ sid mat, fwdLoop dfa i' pre earliest univ «at» sid mat = fwdLoop dfa i pre earliest univ «at» sid mat
++
++/-- The second half's claim at `«at»`. -/
++def AfterC (dfa : DFA) (pre : Option Util.Prefilter) (earliest univ : Bool) (i i' : Input) («at» : Nat) : Prop :=
++  ∀ (h : «at» < i.end) (h' : «at» < i'.end) sid mat,
++    fwdAfter dfa i' pre earliest univ «at» sid mat h' = fwdAfter dfa i pre earliest univ «at» sid mat h
++
++theorem scanFwdFast_agree (cl : ByteArray) (tr : Array LazyStateID) (h1 h2 : ByteArray) (stop : Nat)
++    (h : ∀ k, k < stop → h1[k]! = h2[k]!) :
++    ∀ n pos sid, stop - pos = n → scanFwdFast cl tr h1 stop pos sid = scanFwdFast cl tr h2 stop pos sid := by
++  intro n
++  induction n with
++  | zero =>
++    intro pos sid hn
++    have hp : ¬ pos < stop := by omega
++    conv => lhs; rw [scanFwdFast]
++    conv => rhs; rw [scanFwdFast]
++    simp only [hp, ↓reduceIte]
++  | succ n ih =>
++    intro pos sid hn
++    have hp : pos < stop := by omega
++    conv => lhs; rw [scanFwdFast]
++    conv => rhs; rw [scanFwdFast]
++    simp only [hp, ↓reduceIte, h pos hp]
++    split
++    · rfl
++    · exact ih _ _ (by omega)
++
++theorem after_c {dfa : DFA} {pre : Option Util.Prefilter} {i i' : Input} (hS : FwdSame dfa pre i i')
++    (earliest univ : Bool) («at» : Nat)
++    (H : ∀ at', «at» < at' → LoopC dfa pre earliest univ i i' at') :
++    AfterC dfa pre earliest univ i i' «at» := by
++  intro h h' sid mat
++  rw [fwdAfter.eq_def, fwdAfter.eq_def]
++  dsimp only
++  by_cases ht : sid.isTagged = true
++  · simp only [ht, ↓reduceIte]
++    by_cases hs : sid.isStart = true
++    · simp only [hs, ↓reduceIte]
++      cases pre with
++      | none => exact H _ (by omega) _ _
++      | some pf =>
++        dsimp only
++        rw [hS.end, hS.pre pf rfl «at»]
++        cases hf : pf.find i.haystack ⟨«at», i.end⟩ with
++        | none => rfl
++        | some span =>
++          dsimp only
++          by_cases hgt : span.start > «at»
++          · simp only [hgt, ↓reduceIte]
++            have hle : span.start ≤ i.end :=
++              Hybrid.prefilter_find_le pf i.haystack ⟨«at», i.end⟩ span hS.endsz (hS.sz pf rfl) hf
++            cases univ
++            · simp only [Bool.not_false, ↓reduceIte]
++              rw [hS.restart span.start hle]
++              congr 1; funext s; exact H _ hgt _ _
++            · simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
++              exact H _ hgt _ _
++          · simp only [hgt, ↓reduceIte]
++            exact H _ (by omega) _ _
++    · simp only [hs, Bool.false_eq_true, ↓reduceIte]
++      by_cases hm : sid.isMatch = true
++      · simp only [hm, ↓reduceIte]
++        cases earliest
++        · simp only [Bool.false_eq_true, ↓reduceIte]
++          congr 1; funext c; exact H _ (by omega) _ _
++        · simp only [↓reduceIte]
++      · simp only [hm, Bool.false_eq_true, ↓reduceIte]
++        by_cases hd : sid.isDead = true
++        · simp only [hd, ↓reduceIte]
++        · simp only [hd, Bool.false_eq_true, ↓reduceIte]
++          rw [hS.hay «at» h]
++  · simp only [ht, Bool.false_eq_true, ↓reduceIte]
++    exact H _ (by omega) _ _
++
++theorem loop_c {dfa : DFA} {pre : Option Util.Prefilter} {i i' : Input} (hS : FwdSame dfa pre i i')
++    (earliest univ : Bool) («at» : Nat)
++    (H : «at» < i.end → ∀ at', «at» < at' → LoopC dfa pre earliest univ i i' at') :
++    LoopC dfa pre earliest univ i i' «at» := by
++  intro sid mat
++  rw [fwdLoop.eq_def, fwdLoop.eq_def]
++  by_cases hat : «at» < i.end
++  · have hat' : «at» < i'.end := hS.end ▸ hat
++    have hA : ∀ at', «at» ≤ at' → AfterC dfa pre earliest univ i i' at' :=
++      fun at' hle => after_c hS earliest univ at' (fun a ha => H hat a (by omega))
++    rw [dite_eq_left_of_eq_true (eq_true hat'), dite_eq_left_of_eq_true (eq_true hat)]
++    dsimp only
++    by_cases ht : sid.isTagged = true
++    · simp only [ht, ↓reduceIte]
++      rw [hS.hay «at» hat]
++      congr 1; funext u; congr 1; funext s
++      exact hA «at» (Nat.le_refl _) hat hat' _ _
++    · simp only [ht, Bool.false_eq_true, ↓reduceIte]
++      congr 1; funext cache
++      have hr : scanFwdFast dfa.classes.classes cache.trans i'.haystack i'.end «at» sid =
++          scanFwdFast dfa.classes.classes cache.trans i.haystack i.end «at» sid := by
++        rw [hS.end]
++        exact scanFwdFast_agree _ _ _ _ _ hS.hay _ _ _ rfl
++      by_cases hst : (scanFwdFast dfa.classes.classes cache.trans i.haystack i.end «at» sid).stopped = true
++      · have hst' : (scanFwdFast dfa.classes.classes cache.trans i'.haystack i'.end «at» sid).stopped = true :=
++          hr ▸ hst
++        have hpos := scanFwdFast_stopped' _ _ _ _ _ _ hst
++        simp only [hst, hst', Bool.not_true, Bool.false_eq_true, ↓reduceDIte]
++        have key : ∀ (x y : Scan), x = y → «at» ≤ y.pos → ∀ (h1 : x.pos < i'.end) (h2 : y.pos < i.end) s,
++            fwdAfter dfa i' pre earliest univ x.pos s mat h1 = fwdAfter dfa i pre earliest univ y.pos s mat h2 := by
++          rintro x _ rfl hx h1 h2 s
++          exact hA x.pos hx h2 h1 _ _
++        by_cases hu : (scanFwdFast dfa.classes.classes cache.trans i.haystack i.end «at» sid).next.isUnknown = true
++        · have hu' : (scanFwdFast dfa.classes.classes cache.trans i'.haystack i'.end «at» sid).next.isUnknown = true :=
++            hr ▸ hu
++          simp only [hu, hu', ↓reduceIte]
++          congr 1
++          · rw [hr]
++          funext u
++          congr 1
++          · rw [hr, hS.hay _ hpos.2]
++          funext s
++          exact key _ _ hr hpos.1 _ _ s
++        · have hu' : (scanFwdFast dfa.classes.classes cache.trans i'.haystack i'.end «at» sid).next.isUnknown = false := by
++            rw [hr]; simpa using hu
++          have hu1 : (scanFwdFast dfa.classes.classes cache.trans i.haystack i.end «at» sid).next.isUnknown = false := by
++            simpa using hu
++          simp only [hu1, hu', Bool.false_eq_true, ↓reduceIte]
++          have key2 : ∀ (x y : Scan), x = y → «at» ≤ y.pos → ∀ (h1 : x.pos < i'.end) (h2 : y.pos < i.end),
++              fwdAfter dfa i' pre earliest univ x.pos x.next mat h1 = fwdAfter dfa i pre earliest univ y.pos y.next mat h2 := by
++            rintro x _ rfl hx h1 h2
++            exact hA x.pos hx h2 h1 _ _
++          exact key2 _ _ hr hpos.1 _ _
++      · have hst' : (scanFwdFast dfa.classes.classes cache.trans i'.haystack i'.end «at» sid).stopped = false := by
++          rw [hr]; simpa using hst
++        have hst1 : (scanFwdFast dfa.classes.classes cache.trans i.haystack i.end «at» sid).stopped = false := by
++          simpa using hst
++        simp only [hst1, hst', Bool.not_false, ↓reduceDIte]
++        rw [hr]
++        exact hS.finish _ _
++  · rw [dite_eq_right_of_eq_false (eq_false (hS.end ▸ hat : ¬ «at» < i'.end)), dite_eq_right_of_eq_false (eq_false hat)]
++    exact hS.finish _ _
++
++theorem loop_c_all {dfa : DFA} {pre : Option Util.Prefilter} {i i' : Input} (hS : FwdSame dfa pre i i')
++    (earliest univ : Bool) : ∀ «at», LoopC dfa pre earliest univ i i' «at» := by
++  suffices h : ∀ n «at», i.end - «at» = n → LoopC dfa pre earliest univ i i' «at» from
++    fun «at» => h _ «at» rfl
++  intro n
++  induction n using Nat.strongRecOn with
++  | _ n ih =>
++    intro «at» hn
++    exact loop_c hS earliest univ «at» (fun hat at' hlt => ih (i.end - at') (by omega) at' rfl)
++
++theorem findFwdImp_same {dfa : DFA} {pre : Option Util.Prefilter} {i i' : Input} (hS : FwdSame dfa pre i i')
++    (hst : i'.start = i.start) (hinit : initFwd dfa i' = initFwd dfa i) (earliest : Bool) :
++    findFwdImp dfa i' pre earliest = findFwdImp dfa i pre earliest := by
++  unfold findFwdImp
++  rw [hinit, hst, hS.end]
++  dsimp only
++  apply congrArg (fun f => initFwd dfa i >>= f); funext sid
++  cases pre with
++  | none =>
++    dsimp only
++    apply congrArg (fun f => liftM (Cache.searchStart i.start) >>= f); funext u
++    exact loop_c_all hS earliest _ _ _ _
++  | some pf =>
++    dsimp only
++    rw [hS.pre pf rfl]
++    cases hf : pf.find i.haystack ⟨i.start, i.end⟩ with
++    | none => rfl
++    | some span =>
++      dsimp only
++      have hle : span.start ≤ i.end := Hybrid.prefilter_find_le pf i.haystack _ span hS.endsz (hS.sz pf rfl) hf
++      split
++      · rw [hS.restart span.start hle]
++        apply congrArg (fun f => prefilterRestart dfa i span.start >>= f); funext x
++        apply congrArg (fun f => liftM (Cache.searchStart span.start) >>= f); funext u
++        exact loop_c_all hS earliest _ _ _ _
++      · apply congrArg (fun f => liftM (Cache.searchStart span.start) >>= f); funext u
++        exact loop_c_all hS earliest _ _ _ _
++
++/-- The forward search of a valid input with a local prefilter answers what it answers on the input's cut, the cache
++included. -/
++theorem findFwdImp_cut (dfa : DFA) (i : Input) (pre : Option Util.Prefilter) (earliest : Bool) (hv : i.EndOk)
++    (hse : i.start ≤ i.end) (hl : Util.Prefilter.isLocalOpt pre i.haystack = true) :
++    findFwdImp dfa i.cut pre earliest = findFwdImp dfa i pre earliest := by
++  have hz : i.haystackStart ≤ i.haystackEnd := Nat.le_trans hv.hs_le (Nat.le_trans hse hv.end_le)
++  exact findFwdImp_same (i := i) (i' := i.cut)
++    { «end» := rfl
++      hay := fun k hk => Input.logical_getElem! i k (Nat.lt_of_lt_of_le hk hv.end_le)
++      finish := fwdFinish_cut dfa i
++      restart := prefilterRestart_cut dfa i hv hz
++      pre := fun p hp a => prefilter_cut pre i hv hl p hp a i.end hv.end_le
++      endsz := Nat.le_trans hv.end_le hv.hend_le
++      sz := fun p hp => by subst hp; exact GrepRegex.Choice.isLocal_size p.pre i.haystack hl }
++    rfl (by unfold initFwd; exact startStateForward_cut dfa i hz (Nat.le_trans hse hv.end_le)) earliest
++
++/-- info: 'Leangrep.RegexAutomata.Hybrid.findFwdImp_cut' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms findFwdImp_cut
++
++end Fwd
++
++/-! ## The reverse search -/
++
++section Rev
++
++/-- A public copy of `Search.scanRev_pos` (private there). -/
++theorem scanRev_pos' (dfa : DFA) (cache : Cache) (hay : ByteArray) (lo pos : Nat)
++    (sid : LazyStateID) (h : lo ≤ pos) :
++    lo ≤ (scanRev dfa cache hay lo pos sid).pos ∧ (scanRev dfa cache hay lo pos sid).pos ≤ pos := by
++  rw [scanRev]
++  split
++  · exact ⟨h, Nat.le_refl _⟩
++  · split
++    · exact ⟨h, Nat.le_refl _⟩
++    · have := scanRev_pos' dfa cache hay lo (pos - 1) (dfa.nextStateUntagged cache sid hay[pos]!)
++        (by omega)
++      omega
++termination_by pos
++
++theorem scanRev_agree (dfa : DFA) (cache : Cache) (h1 h2 : ByteArray) (lo : Nat) :
++    ∀ pos sid, (∀ k, k ≤ pos → h1[k]! = h2[k]!) → scanRev dfa cache h1 lo pos sid = scanRev dfa cache h2 lo pos sid := by
++  intro pos
++  induction pos with
++  | zero =>
++    intro sid h
++    conv => lhs; rw [scanRev]
++    conv => rhs; rw [scanRev]
++    simp only [h 0 (Nat.le_refl _), Nat.zero_le, ↓reduceIte]
++  | succ n ih =>
++    intro sid h
++    conv => lhs; rw [scanRev]
++    conv => rhs; rw [scanRev]
++    simp only [h (n + 1) (Nat.le_refl _), Nat.add_sub_cancel]
++    split
++    · rfl
++    · split
++      · rfl
++      · exact ih _ (fun k hk => h k (by omega))
++
++/-- `eoiRev` reads the span's start, the haystack's start and the byte before the span's start. -/
++theorem eoiRev_congr (dfa : DFA) (i i' : Input) (sid : LazyStateID) (mat : Option HalfMatch)
++    (hs : i'.getSpan.start = i.getSpan.start) (hhs : i'.haystackStart = i.haystackStart)
++    (hb : i.haystackStart < i.getSpan.start → i'.haystack[i.getSpan.start - 1]! = i.haystack[i.getSpan.start - 1]!) :
++    eoiRev dfa i' sid mat = eoiRev dfa i sid mat := by
++  unfold eoiRev
++  simp only [hs, hhs]
++  by_cases h : i.getSpan.start > i.haystackStart
++  · simp only [h, ↓reduceIte, hb h]
++  · simp only [h, ↓reduceIte]
++
++theorem eoiRev_cut (dfa : DFA) (i : Input) (he : i.end ≤ i.haystackEnd) (hse : i.start ≤ i.end) (sid : LazyStateID)
++    (mat : Option HalfMatch) : eoiRev dfa i.cut sid mat = eoiRev dfa i sid mat := by
++  refine eoiRev_congr dfa i i.cut sid mat rfl rfl (fun h => Input.logical_getElem! i _ ?_)
++  have h1 : i.getSpan.start = i.start := rfl
++  omega
++
++/-- Two inputs the reverse loop cannot tell apart: `i'` is the cut of `i` (`findRevImp_cut`). -/
++structure RevSame (dfa : DFA) (i i' : Input) : Prop where
++  start : i'.start = i.start
++  «end» : i'.end = i.end
++  hay : ∀ k, k < i.end → i'.haystack[k]! = i.haystack[k]!
++  finish : ∀ sid mat, revFinish dfa i' sid mat = revFinish dfa i sid mat
++
++/-- The reverse loop's claim at `«at»`. -/
++def RevLoopC (dfa : DFA) (earliest : Bool) (i i' : Input) («at» : Nat) : Prop :=
++  «at» < i.end → ∀ sid mat (h : i.start ≤ «at») (h' : i'.start ≤ «at»),
++    revLoop dfa i' earliest «at» sid mat h' = revLoop dfa i earliest «at» sid mat h
++
++/-- The reverse second half's claim at `«at»`. -/
++def RevAfterC (dfa : DFA) (earliest : Bool) (i i' : Input) («at» : Nat) : Prop :=
++  «at» < i.end → ∀ sid mat (h : i.start ≤ «at») (h' : i'.start ≤ «at»),
++    revAfter dfa i' earliest «at» sid mat h' = revAfter dfa i earliest «at» sid mat h
++
++theorem after_rc {dfa : DFA} {i i' : Input} (hS : RevSame dfa i i') (earliest : Bool) («at» : Nat)
++    (H : ∀ at', at' < «at» → RevLoopC dfa earliest i i' at') : RevAfterC dfa earliest i i' «at» := by
++  intro hlt sid mat h h'
++  rw [revAfter.eq_def, revAfter.eq_def]
++  dsimp only
++  have hN : ∀ m, (if hstart : «at» = i'.start then revFinish dfa i' sid m
++        else revLoop dfa i' earliest («at» - 1) sid m (by omega)) =
++      (if hstart : «at» = i.start then revFinish dfa i sid m
++        else revLoop dfa i earliest («at» - 1) sid m (by omega)) := by
++    intro m
++    by_cases hs : «at» = i.start
++    · have hs' : «at» = i'.start := by rw [hS.start]; exact hs
++      rw [dite_eq_left_of_eq_true (eq_true hs'), dite_eq_left_of_eq_true (eq_true hs)]
++      exact hS.finish _ _
++    · have hs' : ¬ «at» = i'.start := by rw [hS.start]; exact hs
++      rw [dite_eq_right_of_eq_false (eq_false hs'), dite_eq_right_of_eq_false (eq_false hs)]
++      exact H («at» - 1) (by omega) (by omega) _ _ _ _
++  simp only [hN, hS.hay «at» hlt]
++
++theorem loop_rc {dfa : DFA} {i i' : Input} (hS : RevSame dfa i i') (earliest : Bool) («at» : Nat)
++    (H : ∀ at', at' < «at» → RevLoopC dfa earliest i i' at') : RevLoopC dfa earliest i i' «at» := by
++  intro hlt sid mat h h'
++  have hA : ∀ at', at' ≤ «at» → RevAfterC dfa earliest i i' at' :=
++    fun at' hle => after_rc hS earliest at' (fun a ha => H a (by omega))
++  rw [revLoop.eq_def, revLoop.eq_def]
++  dsimp only
++  by_cases ht : sid.isTagged = true
++  · simp only [ht, ↓reduceIte]
++    rw [hS.hay «at» hlt]
++    apply congrArg (fun f => liftM (Cache.searchUpdate «at») >>= f); funext u
++    apply congrArg (fun f => step dfa sid i.haystack[«at»]! «at» >>= f); funext s
++    exact hA «at» (Nat.le_refl _) hlt _ _ _ _
++  · simp only [ht, Bool.false_eq_true, ↓reduceIte]
++    apply congrArg (fun f => get >>= f); funext cache
++    have hr : scanRev dfa cache i'.haystack i'.start «at» sid = scanRev dfa cache i.haystack i.start «at» sid := by
++      rw [hS.start]; exact scanRev_agree dfa cache _ _ _ _ _ (fun k hk => hS.hay k (by omega))
++    have hpos := scanRev_pos' dfa cache i.haystack i.start «at» sid h
++    have key : ∀ (x y : Scan), x = y → y.pos ≤ «at» → ∀ (h1 : i'.start ≤ x.pos) (h2 : i.start ≤ y.pos) s m,
++        revAfter dfa i' earliest x.pos s m h1 = revAfter dfa i earliest y.pos s m h2 := by
++      rintro x _ rfl hx h1 h2 s m
++      exact hA x.pos hx (by omega) s m h2 h1
++    by_cases hst : (scanRev dfa cache i.haystack i.start «at» sid).stopped = true
++    · have hst' : (scanRev dfa cache i'.haystack i'.start «at» sid).stopped = true := hr ▸ hst
++      simp only [hst, hst', Bool.not_true, Bool.false_eq_true, ↓reduceIte]
++      by_cases hu : (scanRev dfa cache i.haystack i.start «at» sid).next.isUnknown = true
++      · have hu' : (scanRev dfa cache i'.haystack i'.start «at» sid).next.isUnknown = true := hr ▸ hu
++        simp only [hu, hu', ↓reduceIte]
++        congr 1
++        · rw [hr]
++        funext u
++        congr 1
++        · rw [hr, hS.hay _ (by omega)]
++        funext s
++        exact key _ _ hr hpos.2 _ _ s mat
++      · have hu' : (scanRev dfa cache i'.haystack i'.start «at» sid).next.isUnknown = false := by
++          rw [hr]; simpa using hu
++        have hu1 : (scanRev dfa cache i.haystack i.start «at» sid).next.isUnknown = false := by simpa using hu
++        simp only [hu1, hu', Bool.false_eq_true, ↓reduceIte]
++        have key2 : ∀ (x y : Scan), x = y → y.pos ≤ «at» → ∀ (h1 : i'.start ≤ x.pos) (h2 : i.start ≤ y.pos),
++            revAfter dfa i' earliest x.pos x.next mat h1 = revAfter dfa i earliest y.pos y.next mat h2 := by
++          rintro x _ rfl hx h1 h2
++          exact hA x.pos hx (by omega) _ _ h2 h1
++        exact key2 _ _ hr hpos.2 _ _
++    · have hst' : (scanRev dfa cache i'.haystack i'.start «at» sid).stopped = false := by
++        rw [hr]; simpa using hst
++      have hst1 : (scanRev dfa cache i.haystack i.start «at» sid).stopped = false := by simpa using hst
++      simp only [hst1, hst', Bool.not_false, ↓reduceIte]
++      rw [hr]
++      exact hS.finish _ _
++
++theorem loop_rc_all {dfa : DFA} {i i' : Input} (hS : RevSame dfa i i') (earliest : Bool) :
++    ∀ «at», RevLoopC dfa earliest i i' «at» := by
++  intro «at»
++  induction «at» using Nat.strongRecOn with
++  | _ n ih => exact loop_rc hS earliest n ih
++
++theorem findRevImp_same {dfa : DFA} {i i' : Input} (hS : RevSame dfa i i') (hinit : initRev dfa i' = initRev dfa i)
++    (heoi : ∀ sid mat, eoiRev dfa i' sid mat = eoiRev dfa i sid mat) (earliest : Bool) :
++    findRevImp dfa i' earliest = findRevImp dfa i earliest := by
++  unfold findRevImp
++  rw [hinit]
++  apply congrArg (fun f => initRev dfa i >>= f); funext sid
++  by_cases h : i.start < i.end
++  · have h' : i'.start < i'.end := by rw [hS.start, hS.end]; exact h
++    rw [dite_eq_left_of_eq_true (eq_true h'), dite_eq_left_of_eq_true (eq_true h)]
++    have key : ∀ a b, a = b → ∀ (h1 : i'.start ≤ a) (h2 : i.start ≤ b), b < i.end →
++        revLoop dfa i' earliest a sid none h1 = revLoop dfa i earliest b sid none h2 := by
++      rintro a _ rfl h1 h2 hb
++      exact loop_rc_all hS earliest a hb _ _ h2 h1
++    congr 1
++    · rw [hS.end]
++    funext u
++    exact key _ _ (by rw [hS.end]) _ _ (by omega)
++  · have h' : ¬ i'.start < i'.end := by rw [hS.start, hS.end]; exact h
++    rw [dite_eq_right_of_eq_false (eq_false h'), dite_eq_right_of_eq_false (eq_false h)]
++    simp only [heoi]
++
++/-- The reverse search of a valid input answers what it answers on the input's cut, the cache included. -/
++theorem findRevImp_cut (dfa : DFA) (i : Input) (earliest : Bool) (he : i.end ≤ i.haystackEnd) (hse : i.start ≤ i.end) :
++    findRevImp dfa i.cut earliest = findRevImp dfa i earliest :=
++  findRevImp_same (i := i) (i' := i.cut)
++    { start := rfl
++      «end» := rfl
++      hay := fun k hk => Input.logical_getElem! i k (Nat.lt_of_lt_of_le hk he)
++      finish := fun sid mat => by unfold revFinish; rw [eoiRev_cut dfa i he hse]; rfl }
++    (by unfold initRev; exact startStateReverse_cut dfa i) (eoiRev_cut dfa i he hse) earliest
++
++/-- info: 'Leangrep.RegexAutomata.Hybrid.findRevImp_cut' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms findRevImp_cut
++
++end Rev
++
++/-! ## The input the searches run on -/
++
++theorem DFA.endInput_self (dfa : DFA) (i : Input) (h : i.haystack.size ≤ i.haystackEnd) : dfa.endInput i = i := by
++  unfold DFA.endInput; split
++  · exact Input.toEnd_self i h
++  · rfl
++
++theorem DFA.endInput_cut (dfa : DFA) (i : Input) : dfa.endInput i.cut = i.cut :=
++  DFA.endInput_self dfa i.cut (Input.cut_haystackEnd i)
++
++theorem DFA.endInput_anchored (dfa : DFA) (i : Input) : (dfa.endInput i).anchored = i.anchored := by
++  unfold DFA.endInput; split
++  · exact Input.toEnd_anchored i
++  · rfl
++
++theorem findRev_cut (dfa : DFA) (i : Input) (he : i.end ≤ i.haystackEnd) : findRev dfa i.cut = findRev dfa i := by
++  unfold findRev
++  have hd : i.cut.isDone = i.isDone := rfl
++  rw [hd]
++  by_cases h : i.isDone = true
++  · simp only [h, ↓reduceIte]
++  · simp only [h, Bool.false_eq_true, ↓reduceIte]
++    have hse : i.start ≤ i.end := by simpa [Input.isDone, Input.start, Input.end] using h
++    exact findRevImp_cut dfa i i.getEarliest he hse
++
++/-- The reverse lazy DFA's search of an input whose end is at most its haystack's size is its search of the input's
++cut: a span past the end is cut (`DFA.endInput`), so no bound on the span is needed (`Hybrid.Regex.trySearch` builds
++the reverse search's span from the forward match). -/
++theorem DFA.trySearchRev_cut (dfa : DFA) (i : Input) (hE : i.haystackEnd ≤ i.haystack.size) :
++    dfa.trySearchRev i.cut = dfa.trySearchRev i := by
++  unfold DFA.trySearchRev
++  rw [DFA.endInput_cut]
++  by_cases hc : (dfa.nfa.hasEmpty && dfa.nfa.isUtf8 || decide (i.haystackEnd < i.end) ||
++      !Util.Prefilter.isLocalOpt dfa.config.getPrefilter i.haystack) = true
++  · have : dfa.endInput i = i.cut := by
++      unfold DFA.endInput; simp only [hc, ↓reduceIte]; exact Input.toEnd_eq_cut i hE
++    rw [this]
++  · have hu : (dfa.nfa.hasEmpty && dfa.nfa.isUtf8) = false := by
++      cases hx : (dfa.nfa.hasEmpty && dfa.nfa.isUtf8)
++      · rfl
++      · exfalso; apply hc; simp [hx]
++    have he : i.end ≤ i.haystackEnd := by
++      by_cases h : i.haystackEnd < i.end
++      · exfalso; apply hc; simp [h]
++      · omega
++    have : dfa.endInput i = i := by unfold DFA.endInput; simp only [hc, Bool.false_eq_true, ↓reduceIte]
++    rw [this]
++    simp only [hu, Bool.not_false, ↓reduceIte]
++    rw [findRev_cut dfa i he]
++
++
++/-- info: 'Leangrep.RegexAutomata.Hybrid.DFA.trySearchRev_cut' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms DFA.trySearchRev_cut
++
++end Hybrid
++
++end Leangrep.RegexAutomata
+diff --git a/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/SearchRO.lean b/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/SearchRO.lean
+index 27d4934..742a251 100644
+--- a/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/SearchRO.lean
++++ b/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/SearchRO.lean
+@@ -1,4 +1,4 @@
+-import PROOF.LeangrepProofs.RegexAutomata.Hybrid.Search
++import PROOF.LeangrepProofs.RegexAutomata.Hybrid.SearchEnd
+ 
+ /-!
+ # The forward search on a cache it only reads (PLAN.md Phase 21, step 2)
+@@ -118,25 +118,6 @@ theorem startStateForward_known (dfa : DFA) (c : Cache) (inp : Input)
+ 
+ /-! ## The forward scan -/
+ 
+-/-- A public copy of `Search.scanFwdFast_stopped` (private there). -/
+-theorem scanFwdFast_stopped' (classes : ByteArray) (trans : Array LazyStateID)
+-    (hay : ByteArray) (stop pos : Nat) (sid : LazyStateID)
+-    (h : (scanFwdFast classes trans hay stop pos sid).stopped = true) :
+-    pos ≤ (scanFwdFast classes trans hay stop pos sid).pos ∧
+-      (scanFwdFast classes trans hay stop pos sid).pos < stop := by
+-  rw [scanFwdFast] at h ⊢
+-  split
+-  · rename_i hlt
+-    dsimp only
+-    split
+-    · exact ⟨Nat.le_refl _, hlt⟩
+-    · rename_i htag
+-      simp only [hlt, ↓reduceIte, htag] at h
+-      have := scanFwdFast_stopped' classes trans hay stop (pos + 1) _ h
+-      omega
+-  · rename_i hlt
+-    simp [hlt] at h
+-termination_by stop - pos
+ 
+ /-- A stopped scan, run again from where it stopped, stops there again. -/
+ theorem scanFwdFast_rescan (classes : ByteArray) (trans : Array LazyStateID)
+@@ -260,7 +241,7 @@ theorem fwdFinish_resume (dfa : DFA) (c₀ : Cache) (input : Input) (pre : Optio
+   have e : input.getSpan.end = input.end := rfl
+   unfold fwdFinishRO
+   dsimp only
+-  by_cases hlt : input.getSpan.end < input.haystack.size
++  by_cases hlt : input.getSpan.end < min input.haystackEnd input.haystack.size
+   · simp only [hlt, ↓reduceIte]
+     by_cases hu : (nextStateRO dfa c₀ sid input.haystack[input.getSpan.end]!).isUnknown = true
+     · simp only [hu, Bool.true_or, ↓reduceIte]
+@@ -272,7 +253,8 @@ theorem fwdFinish_resume (dfa : DFA) (c₀ : Cache) (input : Input) (pre : Optio
+     unfold fwdFinish eoiFwd
+     dsimp only
+     rw [dite_eq_left_of_eq_true (eq_true hlt)]
+-    have hb : input.haystack[input.getSpan.end] = input.haystack[input.getSpan.end]! := getElem_eq_bang _ _ hlt
++    have hb : input.haystack[input.getSpan.end] = input.haystack[input.getSpan.end]! :=
++      getElem_eq_bang _ _ (Nat.lt_of_lt_of_le hlt (Nat.min_le_right _ _))
+     rw [hb]
+     have hu' : (nextStateRO dfa (inProgB c₀ b s upd) sid input.haystack[input.getSpan.end]!).isUnknown = false := by
+       simpa [nextStateRO_inProgB] using hu
+@@ -691,6 +673,7 @@ structure RoSame (dfa : DFA) (c c' : Cache) (i i' : Input) (lo : Nat) : Prop whe
+   mat : ∀ ms ma, matOf dfa c ms ma = matOf dfa c' ms ma
+   hay : i.haystack = i'.haystack
+   «end» : i.end = i'.end
++  hend : i.haystackEnd = i'.haystackEnd
+   restart : ∀ p, lo < p →
+     Util.Start.Config.fromInputForward (i.setStart p) = Util.Start.Config.fromInputForward (i'.setStart p)
+ 
+@@ -703,7 +686,7 @@ theorem RoSame.finish {dfa : DFA} {c c' : Cache} {i i' : Input} {lo : Nat} (h :
+     fwdFinishRO dfa c i sid ms ma upd = fwdFinishRO dfa c' i' sid ms ma upd := by
+   have he : i.getSpan.end = i'.getSpan.end := h.end
+   unfold fwdFinishRO
+-  simp only [he, h.hay, h.next, h.mat, h.trans, h.end]
++  simp only [he, h.hay, h.next, h.mat, h.trans, h.end, h.hend]
+ 
+ /-- The loop's claim at `«at»`. -/
+ def LoopS (dfa : DFA) (c c' : Cache) (i i' : Input) (pre : Option Util.Prefilter) (earliest univ : Bool)
+@@ -835,7 +818,7 @@ theorem fwdLoopRO_counters (dfa : DFA) (c : Cache) (bs : Nat) (pr : Option Searc
+     fwdLoopRO dfa { c with bytesSearched := bs, progress := pr } input pre earliest univ «at» sid matSid matAt upd =
+       fwdLoopRO dfa c input pre earliest univ «at» sid matSid matAt upd :=
+   have hS : RoSame dfa { c with bytesSearched := bs, progress := pr } c input input 0 :=
+-    ⟨rfl, fun _ => rfl, fun _ _ => rfl, rfl, rfl, fun _ _ => rfl⟩
++    ⟨rfl, fun _ => rfl, fun _ _ => rfl, rfl, rfl, rfl, fun _ _ => rfl⟩
+   loop_s_all hS pre earliest univ «at» (Nat.zero_le _) sid matSid matAt upd
+ 
+ /-- info: 'Leangrep.RegexAutomata.Hybrid.fwdLoopRO_counters' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+@@ -867,12 +850,12 @@ the read-only loops read of `input` only its haystack, end and anchored mode, on
+ after both inputs' `haystackStart`. -/
+ theorem fwdLoopRO_input (dfa : DFA) (c : Cache) (i₁ i₂ : Input) (pre : Option Util.Prefilter) (earliest univ : Bool)
+     («at» : Nat) (sid matSid : LazyStateID) (matAt upd : Nat)
+-    (hh : i₁.haystack = i₂.haystack) (he : i₁.end = i₂.end) (ha : i₁.anchored = i₂.anchored)
+-    (h₁ : i₁.haystackStart ≤ «at») (h₂ : i₂.haystackStart ≤ «at») :
++    (hh : i₁.haystack = i₂.haystack) (he : i₁.end = i₂.end) (hE : i₁.haystackEnd = i₂.haystackEnd)
++    (ha : i₁.anchored = i₂.anchored) (h₁ : i₁.haystackStart ≤ «at») (h₂ : i₂.haystackStart ≤ «at») :
+     fwdLoopRO dfa c i₁ pre earliest univ «at» sid matSid matAt upd =
+       fwdLoopRO dfa c i₂ pre earliest univ «at» sid matSid matAt upd :=
+   have hS : RoSame dfa c c i₁ i₂ «at» :=
+-    ⟨rfl, fun _ => rfl, fun _ _ => rfl, hh, he,
++    ⟨rfl, fun _ => rfl, fun _ _ => rfl, hh, he, hE,
+       fun p hp => fromInputForward_setStart i₁ i₂ p hh he ha (by omega) (by omega)⟩
+   loop_s_all hS pre earliest univ «at» (Nat.le_refl _) sid matSid matAt upd
+ 
+@@ -880,6 +863,55 @@ theorem fwdLoopRO_input (dfa : DFA) (c : Cache) (i₁ i₂ : Input) (pre : Optio
+ #guard_msgs in
+ #print axioms fwdLoopRO_input
+ 
++/-- The forward lazy DFA's search of an input with a local prefilter is its search of the input's cut. -/
++theorem findFwd_cut (dfa : DFA) (i : Input) (hv : i.EndOk)
++    (hl : Util.Prefilter.isLocalOpt dfa.config.getPrefilter i.haystack = true) : findFwd dfa i.cut = findFwd dfa i := by
++  unfold findFwd
++  have hd : i.cut.isDone = i.isDone := rfl
++  rw [hd]
++  by_cases h : i.isDone = true
++  · simp only [h, ↓reduceIte]
++  · simp only [h, Bool.false_eq_true, ↓reduceIte, findFwdImpFast_eq]
++    have hse : i.start ≤ i.end := by simpa [Input.isDone, Input.start, Input.end] using h
++    have hl' : Util.Prefilter.isLocalOpt (if i.getAnchored.isAnchored then none else dfa.config.getPrefilter)
++        i.haystack = true := by
++      split
++      · rfl
++      · exact hl
++    exact findFwdImp_cut dfa i _ i.getEarliest hv hse hl'
++
++/-- The forward lazy DFA's search of an input whose end is at most its haystack's size, and whose start is at or
++after the haystack's, is its search of the input's cut. -/
++theorem DFA.trySearchFwd_cut (dfa : DFA) (i : Input) (hE : i.haystackEnd ≤ i.haystack.size)
++    (hs : i.haystackStart ≤ i.start) : dfa.trySearchFwd i.cut = dfa.trySearchFwd i := by
++  unfold DFA.trySearchFwd
++  rw [DFA.endInput_cut]
++  by_cases hc : (dfa.nfa.hasEmpty && dfa.nfa.isUtf8 || decide (i.haystackEnd < i.end) ||
++      !Util.Prefilter.isLocalOpt dfa.config.getPrefilter i.haystack) = true
++  · have : dfa.endInput i = i.cut := by
++      unfold DFA.endInput; simp only [hc, ↓reduceIte]; exact Input.toEnd_eq_cut i hE
++    rw [this]
++  · have hu : (dfa.nfa.hasEmpty && dfa.nfa.isUtf8) = false := by
++      cases hx : (dfa.nfa.hasEmpty && dfa.nfa.isUtf8)
++      · rfl
++      · exfalso; apply hc; simp [hx]
++    have he : i.end ≤ i.haystackEnd := by
++      by_cases h : i.haystackEnd < i.end
++      · exfalso; apply hc; simp [h]
++      · omega
++    have hl : Util.Prefilter.isLocalOpt dfa.config.getPrefilter i.haystack = true := by
++      cases hx : Util.Prefilter.isLocalOpt dfa.config.getPrefilter i.haystack
++      · exfalso; apply hc; simp [hx]
++      · rfl
++    have : dfa.endInput i = i := by unfold DFA.endInput; simp only [hc, Bool.false_eq_true, ↓reduceIte]
++    rw [this]
++    simp only [hu, Bool.not_false, ↓reduceIte]
++    rw [findFwd_cut dfa i ⟨he, hE, hs⟩ hl]
++
++/-- info: 'Leangrep.RegexAutomata.Hybrid.DFA.trySearchFwd_cut' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms DFA.trySearchFwd_cut
++
+ /-! ## `trySearchFwd` and A6's primary theorem (moved from `Hybrid/Search.lean`, PLAN.md P21.18)
+ 
+ `Search.findFwd` runs `findFwdImpFast`, so the two theorems that unfold it read `findFwdImpFast_eq`. -/
+@@ -893,21 +925,21 @@ open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+ theorem trySearchFwd_inv (dfa : DFA) (input : Input) (c : Cache) (hN : FwdNfa dfa) (hutf8 : dfa.nfa.utf8 = false)
+     (hno : input.anchored = .no) (hc : FwdOut dfa c) :
+     FwdOut dfa ((dfa.trySearchFwd input).runOn c).2 ∧
+-      (FwdIn dfa input.toEnd dfa.config.getPrefilter → ∀ m, ((dfa.trySearchFwd input).runOn c).1 = .ok m →
+-        FwdPost dfa.nfa input.toEnd m) := by
++      (FwdIn dfa (dfa.endInput input) dfa.config.getPrefilter → ∀ m, ((dfa.trySearchFwd input).runOn c).1 = .ok m →
++        FwdPost dfa.nfa (dfa.endInput input) m) := by
+   have hu : (dfa.nfa.hasEmpty && dfa.nfa.isUtf8) = false := by
+     simp [NFA.isUtf8, hutf8]
+-  have key : (dfa.trySearchFwd input).runOn c = (Search.findFwd dfa input.toEnd).runOn c := by
++  have key : (dfa.trySearchFwd input).runOn c = (Search.findFwd dfa (dfa.endInput input)).runOn c := by
+     unfold DFA.trySearchFwd
+     simp only [hu, runOn_bind]
+-    generalize (Search.findFwd dfa input.toEnd).runOn c = r
++    generalize (Search.findFwd dfa (dfa.endInput input)).runOn c = r
+     obtain ⟨r1, c1⟩ := r
+     cases r1 with
+     | error e => rfl
+     | ok x => cases x <;> rfl
+   rw [key]
+-  have hno' : input.toEnd.anchored = .no := by rw [Input.toEnd_anchored]; exact hno
+-  generalize input.toEnd = input at hno' ⊢
++  have hno' : (dfa.endInput input).anchored = .no := by rw [DFA.endInput_anchored]; exact hno
++  generalize dfa.endInput input = input at hno' ⊢
+   clear hno
+   have hno := hno'
+   unfold Search.findFwd
+@@ -962,7 +994,7 @@ theorem DFA.trySearchFwd_specImp (comp : Compiler) (hirs : Array RegexSyntax.Hir
+   intro input c hc hno
+   obtain ⟨h1, h2⟩ := trySearchFwd_inv dfa input c hN hutf8 hno hc
+   refine ⟨h1, fun hv hskip m hm => ?_⟩
+-  rw [hv.toEnd] at h2
++  rw [DFA.endInput_self dfa input (Nat.le_of_eq hv.noEnd.symm)] at h2
+   have hFI : FwdIn dfa input dfa.config.getPrefilter :=
+     ⟨hv, hno, hskip,
+       fun p hp pos sp _ hpos hf =>
+@@ -993,9 +1025,7 @@ theorem DFA.trySearchFwd_spec (comp : Compiler) (hirs : Array RegexSyntax.Hir) (
+     hkind hun
+   refine ⟨Inv, h0, fun input c hc hno => ⟨(hI input c hc hno).1, fun hv hskip m hm => ?_⟩⟩
+   have key : (dfa.trySearchFwd input).run c = (dfa.trySearchFwd input.cut).run c := by
+-    show (dfa.trySearchFwd input).runOn c = (dfa.trySearchFwd input.cut).runOn c
+-    unfold DFA.trySearchFwd
+-    rw [Input.toEnd_eq_cut input hv.hend_le, Input.toEnd_cut]
++    rw [DFA.trySearchFwd_cut dfa input hv.hend_le hv.hs_le]
+   rw [key] at hm
+   have := (hI input.cut c hc hno).2 hv.cut (fun p hp => prefilterSkips_cut.mp (hskip p hp)) m hm
+   exact ⟨fun he => NFA.halfSpec_cut.mpr (this.1 he), this.2⟩
+```
+
+### P21.21 `[ ]` The matcher sets the end: the `Core` strategy's matches on the buffer up to the line's end, without the copy (A-82)
+
+**Depends on:** P21.20 `[x]` (this patch is written over P21.20's tree: its hunks in `Matcher.lean` and
+`FoldMatches.lean` sit on P21.20's, and its proofs read `DFA.trySearchFwd_cut` and `DFA.trySearchRev_cut`; P21.20 `[~]`
+leaves this task to a planning session). **Files** (2): `SRC/LEAN/CODE/Leangrep/GrepRegex/Matcher.lean`,
+`SRC/LEAN/PROOF/LeangrepProofs/GrepRegex/FoldMatches.lean`. **No `Api` change. No SPEC file changes; the spec graph is
+unchanged.** **Not behaviour-neutral inside, the same answers outside**: the `Core` strategy's matches search the
+buffer with its end at the line's end instead of a copy of it; `RegexMatcher.foldMatchesTo_eq` (the override is the
+default body, the cache included) is re-proved over the change.
+
+**Every command below is written from the repository root, one line at a time, with its directory on the line.**
+
+**Why.** Step 5, item (2) of its brief, its second half (A-82): `foldMatchesToImpl`'s `Core` branch (P21.18) still
+copies the buffer up to the matched line's end (`Matcher.cutAt`) and runs `coreMatches` on the copy, once for each
+matching line. With P21.20 the lazy DFA reads the end of `Input`, so the copy can go: `coreFind` gives its input the end
+(`haystackEnd := stop`) and the search reads the buffer. On a quit or a give-up the PikeVM searches `Input.toEnd`, still
+the copy (step 5's item (3)). This is the gain PR-71 measured on a prototype (0.877 of the instructions on
+`one_only_matching_dense`).
+
+**What the patch does.**
+- `Leangrep/GrepRegex/Matcher.lean`: `coreFind` takes `(hay) (stop pos)` and searches `{ haystack := hay, span :=
+  ⟨pos, stop⟩, anchored := .no, earliest := false, haystackEnd := stop }`; `coreMatches` takes `stop` and stops when
+  `lastEnd > stop`; `foldMatchesToImpl`'s `Core` branch runs `coreMatches … haystack stop step (stop + 2) pos none …`
+  with `stop := min stop haystack.size`, and no `cutAt`. Docstrings and the module header say so.
+- `PROOF/LeangrepProofs/GrepRegex/FoldMatches.lean`: four lemmas, one for each step of `Meta.Regex.searchWith` on an
+  input and its cut: `isImpossible_cut` (it reads the end as `min`), `trySearch_cut` (the lazy DFA's forward and reverse
+  searches, by P21.20's `DFA.trySearchFwd_cut` and `DFA.trySearchRev_cut`), `searchNofail_cut` (the PikeVM searches
+  `Input.toEnd`), and `input_cutAt` (the default body's input on the copy is the cut of the override's). No new axiom
+  guard (the four lemmas have none; `grep -r '#print axioms'` over `PROOF/` still counts 639 lines).
+- **Internal theorems restated** (no spec theorem; none removed, four new): `findAt_core` and `coreMatches_eq` take
+  `(stop) (hstop : stop ≤ hay.size)` and say that the default body on `Matcher.cutAt hay stop` (its loop bounded by
+  `stop`) is `coreFind`'s and `coreMatches`'s on `hay` up to `stop`; before, both read the copy on both sides. Each
+  covers what it covered: with `stop = hay.size` the copy is `hay` itself. `RegexMatcher.foldMatchesTo_eq` keeps its
+  statement; its `Core` case rewrites `cutAt_min`, `size_cutAt` and `Nat.min_eq_left`.
+
+**Run-first and teeth** (session 485). Before the proofs the override was checked by `#eval` with P21.20's
+(`runfirst/Cong485.lean` of the evidence, (1) and (4), on this patch's objects: every search on the buffer with an end
+against the cut, 0 differences). Suite `printer-util` (`foldMatchesChecks`, P21.12) compares the override with the
+default body on `Core` patterns with ends below the size (`a*`, `""`, `$`, `e$`, `^e`, `(?s:a.)`, `x\n`, `(?m)^`).
+Teeth (session 485, each break alone over this patch):
+- `coreFind`'s input without `haystackEnd := stop` (the search sees the bytes past the line's end): `lake test --
+  printer-util` fails (`FAIL printer-util/foldMatchesInContext: $ [101, 101, 101, 10] 0 4 2` and others), and `lake
+  build` stops in `GrepRegex/FoldMatches.lean` at `findAt_core` and its axiom guard;
+- P21.20's `eoiFwd` reading to the haystack's size (`let eoi := min hay.size hay.size`, the code only): `lake test --
+  printer-util` aborts (exit 134) at the panic `reverse search must match if forward search does` of
+  `Hybrid.Regex.trySearch`: the forward search reads past the end and finds a match the reverse search, which stops at
+  the end, cannot.
+
+**Not in this task:** the PikeVM's own reads (its fallback still searches the copy) and the replacer's captures
+(DECISIONS.md Q-89).
+
+**Measured in session 485** (the same worktree; A is P21.20's binary, `411a373edd3f5941`, B this patch's,
+`4de6347868c3a70b`): the instruction script of P21.17, millions of `instructions:u`, the mean of five runs; no output
+differs from rg's:
+
+| case | rg | A | B | B/A |
+|---|---:|---:|---:|---:|
+| json_invert_8m | 5331.9 | 8537.8 | 8536.0 | 1.000 |
+| json_invert_2m | 540.8 | 894.4 | 894.2 | 1.000 |
+| one_only_matching_dense | 679.3 | 5158.2 | 4516.1 | 0.876 |
+| one_dense_captures | 62.7 | 735.4 | 699.5 | 0.951 |
+| one_only_matching | 87.1 | 333.0 | 326.4 | 0.980 |
+| one_count_matches_dense | 327.5 | 1602.0 | 1603.1 | 1.001 |
+| ml_dense_4m | 168.0 | 1291.7 | 1291.7 | 1.000 |
+| ctl_one_literal | 11.8 | 22.8 | 22.8 | 1.000 |
+| ctl_tree_literal | 37.7 | 161.6 | 161.6 | 1.000 |
+
+Against P21.19's binary (`0d633b2611a0faaf`) the two tasks together give 0.882 on `one_only_matching_dense`, 0.958 on
+`one_dense_captures` and 0.982 on `one_only_matching`. Three cases outside the script, on the bench corpus's `one.txt`
+(`-o -c '\b\w{12}\b'`, `--count-matches '\b\w{12}\b'` and `-o -r x '\b[A-Z]\w+'`, Unicode word boundaries): 0.996,
+0.996 and 0.972 of P21.20's.
+
+**Steps.** From the repository root, in this order, one line at a time.
+
+1. The scripts (as P21.20's step 1), the patch and the two binaries:
+
+   ```
+   mkdir -p .lake/p21 && awk '$0 == "```bash P19-gate" {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p21/gate.sh && chmod +x .lake/p21/gate.sh
+   awk '$0 == "```bash P21-pr66-instr" {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p21/pr66-instr.sh && chmod +x .lake/p21/pr66-instr.sh
+   rm -rf .lake/p21/P21.21 && mkdir -p .lake/p21/P21.21 && (cd SRC/LEAN && lake build) && cp SRC/LEAN/.lake/build/bin/leangrep .lake/p21/P21.21/A
+   awk -v id="P21.21" '$0 == "```diff " id {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p21/P21.21.patch
+   git apply --check .lake/p21/P21.21.patch
+   git apply .lake/p21/P21.21.patch
+   (cd SRC/LEAN && lake build) && cp SRC/LEAN/.lake/build/bin/leangrep .lake/p21/P21.21/B
+   sha256sum .lake/p21/P21.21/A .lake/p21/P21.21/B
+   ```
+
+   A's hash should be `411a373edd3f5941` (P21.20's B) and B's `4de6347868c3a70b`; if either is another, PROGRESS.md
+   says why.
+2. The instructions, and every output against rg's:
+
+   ```
+   .lake/p21/pr66-instr.sh .lake/p21/P21.21/A .lake/p21/P21.21/B > .lake/p21/P21.21/instr.txt; cat .lake/p21/P21.21/instr.txt
+   /usr/bin/grep -c DIFF .lake/p21/P21.21/instr.txt
+   ```
+
+   **If a `B/A` ratio is outside the "done when" bounds or the count of `DIFF` is not 0, stop before timing**: undo the
+   patch (step 6) and record the readings.
+3. The four commands of CLAUDE.md "Build and test", with the counts below, the spec graph, the SPEC files and the
+   axiom guards:
+
+   ```
+   (cd SRC/LEAN && lake build 2>&1 | tail -1)
+   (cd SRC/LEAN && lake test 2>&1) > .lake/p21/P21.21/test.txt; tail -1 .lake/p21/P21.21/test.txt
+   awk '/^[^ ].*: [0-9]+ passed, [0-9]+ failed, [0-9]+ skipped *$/ {n++; s = substr($0, match($0, /[0-9]+ passed, [0-9]+ failed, [0-9]+ skipped *$/)); split(s, a, /[^0-9]+/); p += a[1]; f += a[2]; k += a[3]} END {print n " summary lines, " p " passed, " f " failed, " k " skipped"}' .lake/p21/P21.21/test.txt
+   SRC/scripts/difftest.sh 2>&1 | tail -2
+   SRC/scripts/lint.sh
+   (cd SRC/LEAN && lake env lean --run ../TOOLS/SpecGraph.lean) > .lake/p21/P21.21/deps.json; cmp .lake/p21/P21.21/deps.json SRC/LEAN/SPEC/dependencies.json && echo graph-same
+   (cd SRC/LEAN && lake env lean --run ../TOOLS/SpecGraph.lean md) > .lake/p21/P21.21/deps.md; cmp .lake/p21/P21.21/deps.md SRC/LEAN/SPEC/DEPENDENCIES.md && echo md-same
+   git diff --stat -- SRC/LEAN/SPEC specs.csv | wc -l
+   /usr/bin/grep -r '#print axioms' SRC/LEAN/PROOF | wc -l
+   ```
+
+   The sixth and seventh lines print `graph-same` and `md-same`; the eighth prints `0`; the last prints `639`.
+4. The gate: `.lake/p21/gate.sh .lake/p21/P21.21` in the background; wait for `.lake/p21/P21.21/DONE` or
+   `.lake/p21/P21.21/overcap.log` (wait on the file, not on the process) and run nothing else on the machine meanwhile.
+   Over the cap, the task stays `[ ]` and the patch is undone (`git apply -R .lake/p21/P21.21.patch`, then `(cd SRC/LEAN
+   && lake build)`); PROGRESS.md says "not timed: load". Otherwise every `*.exit` is `0`, every `*.err` empty, both
+   pooled files say `Checks passed`, and
+   - **no eligible regression:** both files say `ELIGIBLE REGRESSIONS: none.`;
+   - **a gain on the target:** `ELIGIBLE TARGET GAINS` of `.lake/p21/P21.21/pooled.hist.txt` names
+     `one_only_matching_dense`. `one_dense_captures` and `one_only_matching` are recorded, not required.
+5. **Kept** (both readings hold): this task `[x]`. PROGRESS.md: the two hashes, step 2's table, both pooled tables
+   (`mean-table.py`'s whole output), the geometric means against rg, the batch start loads, and one bullet under
+   "Performance notes". In PLAN.md: this task `[x]`, and row 5 of "The steps" table says P21.21 is done and kept, with
+   `one_only_matching_dense`'s change. `PORT_MAP.md`: `GrepRegex/Matcher.lean`'s row names P21.21. One commit (rule 7):
+   the two files of the patch, PLAN.md, PROGRESS.md and PORT_MAP.md, added by name.
+6. **Not kept** (a ratio of step 2 out of bounds or a `DIFF`, a count of step 3 that moved, a confirmed eligible
+   regression, or no gain on the target): `git apply -R .lake/p21/P21.21.patch`, then `(cd SRC/LEAN && lake build)` and
+   the four commands with the counts of the tree before. Mark this task `[~]`; write the readings in PROGRESS.md and a
+   proposal in DECISIONS.md part 3. One commit: PLAN.md, PROGRESS.md and DECISIONS.md, added by name.
+
+**Counts (rule 3).** Before and after the patch they are P21.20's after (session 485, a fresh worktree, both patches
+extracted from this file): `lake build` **414** jobs; `lake test` 81 summary lines, **733,125** passed, 0 failed,
+25,968 skipped (no test moves: step 3's `awk` line prints `81 summary lines, 733125 passed, 0 failed, 25968 skipped`);
+`difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. Any other count is a failure
+of step 3.
+
+**Gate: time**, step 4: no eligible regression, and a `one_only_matching_dense` eligible gain (Phase 18 rules 3 and 4;
+the gain is required).
+
+**Done when:** the patch is applied as printed; `lake build` passes (every axiom guard unchanged; no `sorry`); step 3
+prints `graph-same`, `md-same`, `0` and `639`; step 2 prints no `DIFF` and `B/A` under 0.90 for
+`one_only_matching_dense`, 0.97 for `one_dense_captures` and 1.00 for `one_only_matching`, and between 0.99 and 1.01
+for the other six lines; the four commands pass with the counts above; the gate's two readings hold and PROGRESS.md has
+what step 5 lists, or the task is `[~]` with what step 6 lists.
+
+```diff P21.21
+diff --git a/SRC/LEAN/CODE/Leangrep/GrepRegex/Matcher.lean b/SRC/LEAN/CODE/Leangrep/GrepRegex/Matcher.lean
+index ee861a0..e721cba 100644
+--- a/SRC/LEAN/CODE/Leangrep/GrepRegex/Matcher.lean
++++ b/SRC/LEAN/CODE/Leangrep/GrepRegex/Matcher.lean
+@@ -33,8 +33,9 @@ Deliberate differences from Rust:
+   malformed choices that would read past the end). That file proves the override equal to the default body,
+   the cache included.
+   For the `Core` strategy with a lazy DFA, its cache is taken out of the `Meta.Cache` once for the line,
+-  the lazy DFA searched directly for each match and the PikeVM on a quit or a give-up (`coreMatches`, on the
+-  default's copy; PLAN.md P21.18).
++  the lazy DFA searched directly for each match and the PikeVM on a quit or a give-up (`coreMatches`, PLAN.md
++  P21.18), on the buffer up to the end (`Input.haystackEnd`, P21.21): the lazy DFA reads no byte past it, and the
++  PikeVM searches the copy cut there (`Input.toEnd`) as the default body does.
+ -/
+ namespace Leangrep.GrepRegex
+ 
+@@ -322,15 +323,17 @@ prefilter's search, on the buffer itself. -/
+         | (s, true) => preMatches pre info hay stop step fuel m.end (some m.end) s
+         | (s, false) => s
+ 
+-/-- The `Core` strategy's search of `hay` from `pos` (the default body's `searchWith` of `input hay pos`), on a
+-`Meta.Cache` split in two: `rest` (its `hybrid` unread) and the lazy DFA's cache `hc`, which the search writes in
+-place. The lazy DFA first, after `isImpossible` (as `Meta.Regex.searchWith`); on a quit or a give-up the PikeVM on
+-the same input (as `Meta.Core.search`). -/
++/-- The `Core` strategy's search of `hay` up to `stop` from `pos` (the default body's `searchWith` of
++`input (Matcher.cutAt hay stop) pos`, on the buffer with its end at `stop`), on a `Meta.Cache` split in two: `rest`
++(its `hybrid` unread) and the lazy DFA's cache `hc`, which the search writes in place. The lazy DFA first, after
++`isImpossible` (as `Meta.Regex.searchWith`); on a quit or a give-up the PikeVM on the same input (as
++`Meta.Core.search`). -/
+ @[inline] def coreFind (c : RegexAutomata.Meta.Core) (h : RegexAutomata.Hybrid.Regex)
+-    (info : RegexAutomata.Meta.RegexInfo) (hay : ByteArray) (pos : Nat) (rest : RegexAutomata.Meta.Cache)
++    (info : RegexAutomata.Meta.RegexInfo) (hay : ByteArray) (stop pos : Nat) (rest : RegexAutomata.Meta.Cache)
+     (hc : RegexAutomata.Hybrid.Regex.Cache) :
+     Option RegexAutomata.Match × RegexAutomata.Meta.Cache × RegexAutomata.Hybrid.Regex.Cache :=
+-  let input : Input := { haystack := hay, span := ⟨pos, hay.size⟩, anchored := .no, earliest := false }
++  let input : Input :=
++    { haystack := hay, span := ⟨pos, stop⟩, anchored := .no, earliest := false, haystackEnd := stop }
+   if info.isImpossible input then (none, rest, hc) else
+   match RegexAutomata.Hybrid.Regex.M.runOn (h.trySearch input) hc with
+   | (.ok r, hc) => (r, rest, hc)
+@@ -338,33 +341,33 @@ the same input (as `Meta.Core.search`). -/
+     let (r, rest) := (c.searchNofail input).run rest
+     (r, rest, hc)
+ 
+-/-- The `Core` strategy's matches in `hay` from `lastEnd`, when it has a lazy DFA: `Matcher.foldLoop`'s loop with
++/-- The `Core` strategy's matches in `hay` up to `stop` from `lastEnd`, when it has a lazy DFA: `Matcher.foldLoop`'s loop with
+ `coreFind`'s search, the lazy DFA's cache `hc` held apart from the rest of the `Meta.Cache` for the whole line
+ instead of taken out and put back for each match. It answers what the default body answers, the cache and the
+ state included (`LeangrepProofs/GrepRegex/FoldMatches.lean`, `coreMatches_eq`). -/
+ @[specialize] def coreMatches {σ : Type} (c : RegexAutomata.Meta.Core) (h : RegexAutomata.Hybrid.Regex)
+-    (info : RegexAutomata.Meta.RegexInfo) (hay : ByteArray) (step : σ → Match → σ × Bool) :
++    (info : RegexAutomata.Meta.RegexInfo) (hay : ByteArray) (stop : Nat) (step : σ → Match → σ × Bool) :
+     Nat → Nat → Option Nat → RegexAutomata.Meta.Cache → RegexAutomata.Hybrid.Regex.Cache → σ →
+       RegexAutomata.Meta.Cache × RegexAutomata.Hybrid.Regex.Cache × σ
+   | 0, _, _, rest, hc, s => (rest, hc, s)
+   | fuel + 1, lastEnd, lastMatch, rest, hc, s =>
+-    if lastEnd > hay.size then (rest, hc, s) else
+-    match coreFind c h info hay lastEnd rest hc with
++    if lastEnd > stop then (rest, hc, s) else
++    match coreFind c h info hay stop lastEnd rest hc with
+     | (none, rest, hc) => (rest, hc, s)
+     | (some x, rest, hc) =>
+       let m := Match.new x.start x.end
+       if m.start == m.end then
+-        if lastMatch == some m.end then coreMatches c h info hay step fuel (m.end + 1) lastMatch rest hc s
++        if lastMatch == some m.end then coreMatches c h info hay stop step fuel (m.end + 1) lastMatch rest hc s
+         else match step s m with
+-          | (s, true) => coreMatches c h info hay step fuel (m.end + 1) (some m.end) rest hc s
++          | (s, true) => coreMatches c h info hay stop step fuel (m.end + 1) (some m.end) rest hc s
+           | (s, false) => (rest, hc, s)
+       else match step s m with
+-        | (s, true) => coreMatches c h info hay step fuel m.end (some m.end) rest hc s
++        | (s, true) => coreMatches c h info hay stop step fuel m.end (some m.end) rest hc s
+         | (s, false) => (rest, hc, s)
+ 
+ /-- `foldMatchesTo` for `RegexMatcher`: for the `Pre` strategy, `preMatches` on the buffer when the prefilter is
+ `preLocal` (it reads only the span it is given: `find_cut`), and on the default body's copy otherwise; for the
+-`Core` strategy with a lazy DFA (and a cache that has its half), `coreMatches` on the default body's copy; for
++`Core` strategy with a lazy DFA (and a cache that has its half), `coreMatches` on the buffer up to the end; for
+ the others, the default body. -/
+ @[inline] def foldMatchesToImpl {σ : Type} (m : RegexMatcher) (haystack : ByteArray) (pos stop : Nat)
+     (cache : RegexCache) (s : σ) (step : σ → Match → σ × Bool) : (RegexCache × Except NoError Unit) × σ :=
+@@ -383,8 +386,8 @@ the others, the default body. -/
+   | .core c =>
+     match c.hybrid, cache with
+     | some h, { regex := { capmatches, pikevm, hybrid := some hc, nofail }, fastLine } =>
+-      let hay := Matcher.cutAt haystack stop
+-      let (rest, hc, s) := coreMatches c h m.regex.info hay step (hay.size + 2) pos none
++      let stop := min stop haystack.size
++      let (rest, hc, s) := coreMatches c h m.regex.info haystack stop step (stop + 2) pos none
+         { capmatches, pikevm, nofail } hc s
+       (({ regex := { rest with hybrid := some hc }, fastLine }, .ok ()), s)
+     | _, _ => dflt ()
+diff --git a/SRC/LEAN/PROOF/LeangrepProofs/GrepRegex/FoldMatches.lean b/SRC/LEAN/PROOF/LeangrepProofs/GrepRegex/FoldMatches.lean
+index 5d2f8b9..719b2ee 100644
+--- a/SRC/LEAN/PROOF/LeangrepProofs/GrepRegex/FoldMatches.lean
++++ b/SRC/LEAN/PROOF/LeangrepProofs/GrepRegex/FoldMatches.lean
+@@ -181,45 +181,98 @@ private theorem searchNofail_hybrid (core : Meta.Core) (input : Input) (c : Meta
+   obtain ⟨⟨pid, sl⟩, pc⟩ := p
+   rfl
+ 
+-/-- The default body's search of `hay` from `pos`, for the `Core` strategy with a lazy DFA, on a cache whose main
+-half has the lazy DFA's cache `hc`: `coreFind`'s, on the cache split in two. -/
++/-! The override searches the buffer with its end at `stop` (PLAN.md P21.21), the default body the copy cut there:
++the input of the one is the cut of the other's (`input_cutAt`), and each step of `Meta.Regex.searchWith` answers
++alike on an input and its cut: `isImpossible_cut`, `trySearch_cut` (the lazy DFA's, `DFA.trySearchFwd_cut` and
++`DFA.trySearchRev_cut`) and `searchNofail_cut` (the PikeVM searches `Input.toEnd`, the cut). -/
++
++/-- `isImpossible` reads the end of input as `min input.haystackEnd input.haystack.size`, the cut's size. -/
++theorem isImpossible_cut (info : Meta.RegexInfo) (i : Input) : info.isImpossible i.cut = info.isImpossible i := by
++  have hc : min i.cut.haystackEnd i.cut.haystack.size = min i.haystackEnd i.haystack.size := by
++    show min i.cut.haystack.size i.cut.haystack.size = _
++    rw [Nat.min_self, Input.cut_size]
++  unfold Meta.RegexInfo.isImpossible
++  rw [hc]; rfl
++
++/-- The lazy DFA's search (forward, then reverse from the match's end) of an input is its search of the input's cut. -/
++theorem trySearch_cut (h : Hybrid.Regex) (i : Input) (hE : i.haystackEnd ≤ i.haystack.size)
++    (hs : i.haystackStart ≤ i.start) : h.trySearch i.cut = h.trySearch i := by
++  unfold Hybrid.Regex.trySearch
++  rw [Hybrid.DFA.trySearchFwd_cut h.forward i hE hs]
++  have hr : ∀ o : Nat, h.reverse.trySearchRev { i.cut with span := ⟨i.cut.start, o⟩, anchored := .yes, earliest := false } =
++      h.reverse.trySearchRev { i with span := ⟨i.start, o⟩, anchored := .yes, earliest := false } :=
++    fun o => Hybrid.DFA.trySearchRev_cut h.reverse { i with span := ⟨i.start, o⟩, anchored := .yes, earliest := false } hE
++  simp only [hr]
++  rfl
++
++theorem searchNofail_cut (core : Meta.Core) (i : Input) (hE : i.haystackEnd ≤ i.haystack.size) :
++    core.searchNofail i.cut = core.searchNofail i := by
++  have hp : ∀ slots, core.pikevm.searchSlots i.cut slots = core.pikevm.searchSlots i slots := by
++    intro slots
++    unfold Nfa.Thompson.PikeVM.searchSlots
++    rw [Input.toEnd_cut, Input.toEnd_eq_cut i hE]
++  unfold Meta.Core.searchNofail
++  simp only [hp]
++
++/-- The default body's input, on the copy cut at `stop`, is the cut of the override's, on the buffer with its end at
++`stop`. -/
++theorem input_cutAt (hay : ByteArray) (stop pos : Nat) (hstop : stop ≤ hay.size) (hpos : pos ≤ stop) :
++    RegexMatcher.input (Matcher.cutAt hay stop) pos =
++      ({ haystack := hay, span := ⟨pos, stop⟩, anchored := .no, earliest := false, haystackEnd := stop } : Input).cut := by
++  have hsz : (Matcher.cutAt hay stop).size = stop := by rw [size_cutAt]; omega
++  unfold RegexMatcher.input
++  rw [setRange_eq _ pos (by omega), hsz]
++  unfold Input.cut Input.logical
++  have hc : Matcher.cutAt hay stop = hay.extract 0 stop := by
++    unfold Matcher.cutAt
++    split
++    · rfl
++    · have : stop = hay.size := by omega
++      subst this; exact ByteArray.extract_zero_size.symm
++  rw [hc]
++  have hs : (hay.extract 0 stop).size = stop := by rw [ByteArray.size_extract]; omega
++  simp only [hs]
++
++/-- The default body's search of the copy cut at `stop` from `pos`, for the `Core` strategy with a lazy DFA, on a cache
++whose main half has the lazy DFA's cache `hc`: `coreFind`'s on the buffer up to `stop`, on the cache split in two. -/
+ theorem findAt_core (m : RegexMatcher) (c : Meta.Core) (hst : m.regex.strat = .core c) (h : Hybrid.Regex)
+-    (hh : c.hybrid = some h) (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) (rest : Meta.Cache)
+-    (hc : Hybrid.Regex.Cache) (fastLine : Option Meta.Cache) :
+-    Matcher.findAt m hay pos ⟨{ rest with hybrid := some hc }, fastLine⟩ =
+-      match RegexMatcher.coreFind c h m.regex.info hay pos rest hc with
++    (hh : c.hybrid = some h) (hay : ByteArray) (stop pos : Nat) (hstop : stop ≤ hay.size) (hpos : pos ≤ stop)
++    (rest : Meta.Cache) (hc : Hybrid.Regex.Cache) (fastLine : Option Meta.Cache) :
++    Matcher.findAt m (Matcher.cutAt hay stop) pos ⟨{ rest with hybrid := some hc }, fastLine⟩ =
++      match RegexMatcher.coreFind c h m.regex.info hay stop pos rest hc with
+       | (r, rest, hc) =>
+         (⟨{ rest with hybrid := some hc }, fastLine⟩, .ok (r.map fun x => Matcher.Match.new x.start x.end)) := by
+-  rw [findAt_eq, Meta.Regex.searchWith_run, input_toEnd hay pos hpos]
+-  unfold RegexMatcher.coreFind RegexMatcher.input
+-  rw [setRange_eq hay pos hpos]
++  have hsz : (Matcher.cutAt hay stop).size = stop := by rw [size_cutAt]; omega
++  rw [findAt_eq, Meta.Regex.searchWith_run, input_toEnd _ pos (by omega), input_cutAt hay stop pos hstop hpos]
++  unfold RegexMatcher.coreFind
++  rw [isImpossible_cut]
+   by_cases hi : m.regex.info.isImpossible
+-      { haystack := hay, span := ⟨pos, hay.size⟩, anchored := .no, earliest := false, haystackStart := 0 } = true
++      { haystack := hay, span := ⟨pos, stop⟩, anchored := .no, earliest := false, haystackEnd := stop } = true
+   · simp only [hi, ↓reduceIte]
+   · simp only [hi, Bool.false_eq_true, ↓reduceIte, hst, Meta.Strategy.search]
+-    rw [Meta.Core.search_run_some c h hh _ _ hc rfl]
++    rw [Meta.Core.search_run_some c h hh _ _ hc rfl, trySearch_cut h _ hstop (Nat.zero_le _)]
+     generalize Hybrid.Regex.M.runOn (h.trySearch _) hc = p
+     obtain ⟨r, hc'⟩ := p
+     cases r with
+     | ok r => rfl
+     | error e =>
+       dsimp only
+-      rw [searchNofail_hybrid]
++      rw [searchNofail_hybrid, searchNofail_cut c _ hstop]
+       rfl
+ 
+ /-- info: 'Leangrep.GrepRegex.findAt_core' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+ #guard_msgs in
+ #print axioms findAt_core
+ 
+-/-- `coreMatches` is the default body's loop on `hay`, on the cache split in two, for the `Core` strategy with a
+-lazy DFA. -/
++/-- `coreMatches` on the buffer up to `stop` is the default body's loop on the copy cut there, on the cache split in
++two, for the `Core` strategy with a lazy DFA. -/
+ theorem coreMatches_eq (m : RegexMatcher) (c : Meta.Core) (hst : m.regex.strat = .core c) (h : Hybrid.Regex)
+-    (hh : c.hybrid = some h) (hay : ByteArray) (fastLine : Option Meta.Cache)
++    (hh : c.hybrid = some h) (hay : ByteArray) (stop : Nat) (hstop : stop ≤ hay.size) (fastLine : Option Meta.Cache)
+     {σ : Type} (step : σ → Matcher.Match → σ × Bool) :
+     ∀ (fuel lastEnd : Nat) (lastMatch : Option Nat) (rest : Meta.Cache) (hc : Hybrid.Regex.Cache) (s : σ),
+-      Matcher.foldLoop (Matcher.findAt m hay) hay.size step fuel lastEnd lastMatch
++      Matcher.foldLoop (Matcher.findAt m (Matcher.cutAt hay stop)) stop step fuel lastEnd lastMatch
+           ⟨{ rest with hybrid := some hc }, fastLine⟩ s =
+-        match RegexMatcher.coreMatches c h m.regex.info hay step fuel lastEnd lastMatch rest hc s with
++        match RegexMatcher.coreMatches c h m.regex.info hay stop step fuel lastEnd lastMatch rest hc s with
+         | (rest, hc, s) => ((⟨{ rest with hybrid := some hc }, fastLine⟩, .ok ()), s) := by
+   intro fuel
+   induction fuel with
+@@ -227,11 +280,11 @@ theorem coreMatches_eq (m : RegexMatcher) (c : Meta.Core) (hst : m.regex.strat =
+   | succ n ih =>
+     intro lastEnd lastMatch rest hc s
+     unfold Matcher.foldLoop RegexMatcher.coreMatches
+-    by_cases hgt : lastEnd > hay.size
++    by_cases hgt : lastEnd > stop
+     · simp only [hgt, ↓reduceIte]
+     · simp only [hgt, ↓reduceIte]
+-      rw [findAt_core m c hst h hh hay lastEnd (by omega) rest hc fastLine]
+-      generalize RegexMatcher.coreFind c h m.regex.info hay lastEnd rest hc = p
++      rw [findAt_core m c hst h hh hay stop lastEnd hstop (by omega) rest hc fastLine]
++      generalize RegexMatcher.coreFind c h m.regex.info hay stop lastEnd rest hc = p
+       obtain ⟨r, rest', hc'⟩ := p
+       cases r with
+       | none => rfl
+@@ -266,7 +319,10 @@ theorem RegexMatcher.foldMatchesTo_eq (m : RegexMatcher) (haystack : ByteArray)
+     dsimp only
+     split
+     · rename_i h capmatches pikevm hc nofail fastLine hh
+-      exact (coreMatches_eq m c hst h hh _ fastLine step _ pos none { capmatches, pikevm, nofail } hc s).symm
++      have hle := Nat.min_le_right stop haystack.size
++      rw [cutAt_min haystack stop, size_cutAt, Nat.min_eq_left hle]
++      exact (coreMatches_eq m c hst h hh haystack _ hle fastLine step _ pos none { capmatches, pikevm, nofail } hc
++        s).symm
+     · rfl
+   | pre p =>
+     dsimp only
+```
+
 ### The later steps: briefs, not tasks
 
 Nothing below has a status marker, so the next-task rule never picks it. Each is built only after a planning session
@@ -46338,7 +49453,7 @@ session does first. The numbers are PR-62's (survey quality) unless a line says 
   - **P18.3b again** (Q-81 answered B, A-75): the loop's cost on the searches that keep it (context, `-m`, `--passthru`,
     match positions), measured, then P18.3b printed again if it clears rule 4's bar.
 
-#### Step 5: the copy of a matched line and the engine's cost a match (PR-65's remainder; A-73's (2), PR-66; planned in session 480, A-79: P21.17 and P21.18 printed; Q-88 answered A: A-80; the end of `Input` planned in part in session 483, A-81: P21.19 printed, the rest below)
+#### Step 5: the copy of a matched line and the engine's cost a match (PR-65's remainder; A-73's (2), PR-66; planned in session 480, A-79: P21.17 and P21.18 printed; Q-88 answered A: A-80; the end of `Input` planned in part in session 483, A-81: P21.19 printed; the lazy DFA's reads and the matcher's end planned in session 485, A-82: P21.20 and P21.21 printed, the rest below)
 
 - **What session 480 found** (A-79; DECISIONS.md PR-70 has the tables, PROGRESS.md "Session 480" the rest; evidence
   `/home/semar/.cache/leangrep-baselines/session480-pr66/`, not a dependency).
@@ -46358,37 +49473,43 @@ session does first. The numbers are PR-62's (survey quality) unless a line says 
   33. **What the specifications then say is Q-88** (PR-70 item 3): every theorem quantifying over an `Input` also speaks
       of inputs with an end, for which a definition reading `input.haystack` is false.
 
-- **The end of `Input`: planned in session 483 (A-81, PR-71).** P21.19 is printed (above, after P21.18): the field
-  `haystackEnd`, every search entry of `meta`, the PikeVM and the lazy DFA on `Input.toEnd` (the cut, a copy, when an
-  end is below the size), and the specifications as A-80 says, every spec re-proved on the cut, no statement changed,
-  the spec graph unchanged. It is behaviour-neutral (nothing sets an end; 1.000 to 1.011 of P21.18's instructions) and
-  passes the four commands on its own. **Not printed, in this order** (each its own task, each passing the four
-  commands on its own; their planning session prints them over P21.19 once it is `[x]`):
-  (2) **the lazy DFA reads the end, and the matcher sets it.** `eoiFwd` and `fwdFinishRO` stop at
-  `min haystackEnd hay.size` (an end past the size is the size: the prototype differed on 1,394 spans without the
-  `min`), `Start.Config.fromInputReverse` reads its look-behind byte below the end, `trySearchFwd`/`trySearchRev` no
-  longer call `toEnd`, and a congruence lemma over `findFwdImp`, `findFwdImpFast` and `findRevImp` (the search on `i`
-  is the search on `i.cut`, the cache included) re-proves `DFA.trySearchFwd_spec` without the cut; the prefilter the
-  lazy DFA calls must read only up to the end: the native search cut by `preLocal` as P21.17's override is (a malformed
-  Two-Way finder made the buffer and the cut differ at 5,676 ends, `runfirst/BadPre.lean`), or `Prefilter.find` made
-  local. Then P21.18's `coreMatches` and `coreFind` search the buffer with `haystackEnd := stop` (no `Matcher.cutAt`),
-  and P21.12's override keeps the copy only for the strategies that still cut. `meta`'s four entries keep `toEnd`
-  until the PikeVM reads the end too (3): only callers that bypass them, as `coreFind` does, see the lazy DFA's own
-  end. Sites: the proofs reading
-  `haystack.size` (132 lines in 10 files of `PROOF/LeangrepProofs/`), `eoiFwd`/`fwdFinishRO` (56 in 4) and
-  `isImpossible` (28 in 6); likely more than one session: split by rule 7. Measured in session 483 (a prototype over
-  P21.18's tree: the field and (2) and (3)'s reads, without P21.19's cut; `proto2` of the evidence): `one_only_matching_dense` **0.877** of P21.18's
-  instructions, `one_dense_captures` 0.953, `one_only_matching` 0.985, nothing else moves (0.996 to 1.003); every
-  output rg's.
-  (3) **the PikeVM reads the end, and the replacer's captures search to it.** The PikeVM's byte transitions stop at
-  the end and its look-around reads the end as the haystack's (a `LookMatcher` twin that takes the end, `matches`'s
-  signature kept for the specifications); a congruence lemma over `searchSlotsImp` (sites: the look matcher, 57 lines in
-  15 files; `sparseMatchesAt`, 19 in 1); then `meta`'s entries drop `toEnd`, and the replacer's captures search to an
-  end. **Unmeasured**: the replacer's copy is `Printer/Util.lean`'s `replaceAll` (`haystack.extract 0 m.end`, as
-  `findIterAtInContext`'s), and grep-matcher's `Matcher.capturesAt` takes no end, so a search up to one there is an
-  `Api` change of grep-matcher's, for that planning session to decide and measure (`one_dense_captures`; the 0.953
-  above is the matcher's end and the engines' reads, not the replacer's).
-  The dense DFA (`Dfa/Search.lean`) stays out: only bstr's grapheme machines run it, on whole haystacks.
+- **The end of `Input`: planned in session 483 (A-81, PR-71), P21.19 done and kept (session 484).** P21.19 gave
+  `Input` the field `haystackEnd`, ran every search entry of `meta`, the PikeVM and the lazy DFA on `Input.toEnd` (the
+  cut, a copy, when an end is below the size), and restated the specifications as A-80 says, every spec re-proved on
+  the cut.
+- **Item (2), the lazy DFA reads the end and the matcher sets it: planned in session 485 (A-82, PR-72).** P21.20 and
+  P21.21 are printed (above, after P21.19), each passing the four commands on its own. P21.20: `eoiFwd`, `fwdFinishRO`
+  and `fromInputReverse` read the end, `trySearchFwd` and `trySearchRev` search the input itself (`DFA.endInput`: the
+  cut stays for a UTF-8 regex that can match the empty string, a span past the end and a prefilter that is not local),
+  `Util.Prefilter.Choice.isLocal` (P21.17's `preLocal`, with the `USize` test for every choice), and the congruence
+  lemmas `DFA.trySearchFwd_cut` and `DFA.trySearchRev_cut`; behaviour-neutral (1.000 to 1.007 of P21.19's
+  instructions). P21.21: `coreFind` and `coreMatches` search the buffer with `haystackEnd := stop`, no `Matcher.cutAt`
+  (`one_only_matching_dense` 0.876 of P21.20's instructions). Left, by A-82, for item (3): the cut of `endInput`'s
+  first case (`isCharBoundary` reading the end) and of its third (a proof that `Finder.new` builds a local finder:
+  `Choice.isLocal`'s Two-Way test would go).
+- **Item (3), the PikeVM reads the end and `meta`'s entries drop `toEnd`: not printed** (A-82: a split by rule 7, and
+  no gain of its own). The PikeVM's byte transitions stop at the end and its look-around reads the end as the
+  haystack's (a `LookMatcher` twin that takes the end, `matches`'s signature kept for the specifications); a congruence
+  lemma over `searchSlotsImp` (sites counted in session 483: the look matcher, 57 lines in 15 files;
+  `sparseMatchesAt`, 19 in 1); then `Meta.Regex.searchWith`, `searchHalfWith`, `searchSlotsWith` and `isMatchWith` drop
+  `toEnd`, and the PikeVM's fallback in `coreFind` searches the buffer. **Measured in session 485** (`proto/native-all.patch`
+  of the evidence `/home/semar/.cache/leangrep-baselines/session485-end-of-input/`: P21.20 and P21.21's reads, the
+  PikeVM's bytes and looks reading the end, its entries and `meta`'s without `toEnd` but in `DFA.endInput`'s cases, no
+  proofs; millions of `instructions:u` over P21.19's binary; every output rg's):
+  `one_only_matching_dense` 0.881, `one_dense_captures` 0.963, `one_only_matching` 0.987 (P21.20 and P21.21 alone give
+  0.882, 0.958 and 0.982), `ml_dense_4m` 1.008, and on `one.txt` with Unicode word boundaries, which the PikeVM searches
+  (the lazy DFA quits on a non-ASCII byte), `-o -c '\b\w{12}\b'` and `--count-matches` of it **1.026**, `-o -r x
+  '\b[A-Z]\w+'` 0.988. The PikeVM's own reads cost more than the copy they save: item (3) pays only through the
+  replacer's captures, which wait on Q-89.
+- **The replacer's captures: DECISIONS.md Q-89** (an `Api` change of grep-matcher's, the user's to decide).
+  `Printer/Util.lean`'s `replaceAll` copies the buffer up to the match's end (`haystack.extract 0 m.end`) and calls
+  `Matcher.capturesAt`, which takes no end. A prototype (`proto/native-all-replacer.patch`: a method `capturesAtTo` with
+  a default body that cuts, as `foldMatchesTo`, P21.12; `RegexMatcher`'s override searching with `haystackEnd := stop`;
+  `replaceWithCapturesInContext` taking the end) over the all-native prototype: `-r Z 'the'` 0.834, `-o -r x
+  '\b[A-Z]\w+'` 0.954, `-r '$1' '(\w+)ing\b'` 0.955, and on the tree corpus `-r X 'fn [a-z_]+'` 0.935. Its planning
+  session waits for Q-89's answer; with option (a) it prints item (3) and the replacer together, each a task passing
+  the four commands on its own.
+- The dense DFA (`Dfa/Search.lean`) stays out: only bstr's grapheme machines run it, on whole haystacks.
 - **Beside it, a later brief: the engine's cost a match proper.** After all of the above, allocation is still 43% of
   `one_only_matching_dense`'s samples (4,453 M instructions against rg's 679 M): the lazy DFA's search in `LazyM` (a state
   cell and an `Except` a search, the reverse search's `some (HalfMatch ..)`, the `Match` and the tuples). A search without
