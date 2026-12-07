@@ -26338,3 +26338,22 @@ session ran meanwhile, but another session's processes did. Batch start loads 1.
   the layout cost first). PLAN.md's P21.20 "Measured" and DECISIONS.md PR-72 item 6 say so.
 - The worktree `leangrep-s485e` is removed; the scratch commits of the session (the collaborator's rename, a draft)
   are on no branch or ref.
+
+## Session 485, continued (3): 2026-12-07: Q-89 answered A, Q-90 answered B (A-83)
+
+The user answered "Q-89 A, Q-90 B". DECISIONS.md: A-83, Q-89 and Q-90 off the open questions (their text is that file
+at `e36430c`), PR-72's status. PLAN.md: P21.20's step 4, step 6, "Gate" line and "Measured" paragraph, row 5 of "The
+steps", the task sentence, and step 5's heading and brief. No patch, step command or count changed (both `diff` blocks
+extract to the bytes the end-to-end check applied).
+
+- **Q-89, A**: grep-matcher's `Matcher` gains `capturesAtTo` with a default body that cuts; `RegexMatcher` overrides it
+  and the replacer calls it. Step 5's item (3) and the replacer are planned together by their planning session, over
+  P21.21 `[x]`.
+- **Q-90, B**: P21.20's gate exempts an eligible regression on a case of its step 2 script whose `B/A` there is between
+  0.99 and 1.01 (the same instructions): recorded, not a failure, no confirmation schedule. Any other eligible regression
+  is read by Phase 18's rules, with the confirmation's commands printed in step 4. `ml_dense_4m` is expected to be
+  exempt. P21.21's gate is unchanged.
+- Stubs: none. Performance notes: none new.
+
+**Next.** P21.20, then P21.21 (building sessions, by their steps). Then step 5's rest needs its planning session: the
+PikeVM's own reads and `meta`'s entries without `toEnd`, and the replacer's captures through `capturesAtTo` (A-83).

@@ -3062,6 +3062,25 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     gate on `ml_dense_4m`, PR-72 item 6). Open questions: Q-19, Q-42, Q-43, Q-89 and Q-90; numbering continues from
     Q-91.
 
+- **A-83 (Q-89, Q-90; A-82; PR-72 items 5 and 6; A-63; PLAN.md P21.20, step 5's brief; 2026-12-07, the user, session
+  485).** Asked Q-89 (the replacer's captures up to an end) and Q-90 (P21.20's gate on `ml_dense_4m`), the user
+  answered **"Q-89 A, Q-90 B"**.
+  - **Q-89, A.** grep-matcher's `Matcher` gains a method `capturesAtTo` (haystack, at, end, captures) whose default body
+    cuts (`capturesAt` of `Matcher.cutAt haystack end`), as P21.12 added `foldMatchesTo` (A-73); `RegexMatcher`
+    overrides it with an `Input` whose `haystackEnd` is the end, proved equal to the default; the replacer
+    (`Printer/Util.lean`) calls it and no longer extracts. This is the `Api` change CLAUDE.md rule 4 asks the user for.
+    Options B and C are not taken. Step 5's item (3) (the PikeVM's own reads, `meta`'s entries without `toEnd`) and the
+    replacer are planned together by their planning session, each a task passing the four commands on its own, over
+    P21.21 `[x]`.
+  - **Q-90, B.** P21.20's gate is read as P21.2's was (A-63), in the session's reading (its own): the schedule is run and
+    recorded; an eligible regression on one of the nine cases of the task's step 2 script whose `B/A` there is between
+    0.99 and 1.01 (the same instructions) is **exempt**, recorded and not a failure, and needs no confirmation
+    schedule; any other eligible regression is read by Phase 18's rules ("One confirmation schedule"). `ml_dense_4m` is
+    expected to be exempt. P21.21's gate stays as printed (measured against P21.20, on which `ml_dense_4m` does not
+    move). The exemption is for P21.20 only. Options A and C are not taken; the extra cycles stay a performance note.
+  - PLAN.md: P21.20's step 4, step 6, "Gate" line and "Measured" paragraph say so; step 5's brief and row 5 of "The
+    steps" carry Q-89's answer. Statuses: PR-72 "planned; Q-89 and Q-90 answered (A-83)". Q-89 and Q-90 off the list;
+    open questions: Q-19, Q-42 and Q-43; numbering continues from Q-91.
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
 P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):
@@ -3828,44 +3847,11 @@ the answer.` Numbering continues from Q-74.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
-- **Q-89 (A-82; PR-72 item 5; PLAN.md Phase 21, step 5's brief; grep-matcher's `Api`).** The replacer (`-r`) still copies
-  the buffer up to each match's end: `Printer/Util.lean`'s `replaceAll` calls `Matcher.capturesAt` on `haystack.extract
-  0 m.end`, because grep-matcher's `capturesAt` takes no end (Rust slices the buffer for free). Searching to an end
-  without the copy needs an `Api` change of grep-matcher's (CLAUDE.md rule 4) and the PikeVM's own reads of the end (step
-  5's item (3): captures are the PikeVM's). Measured in session 485 on prototypes without proofs (millions of
-  `instructions:u`, every output rg's): item (3) alone, over P21.19's binary, 0.881 on `one_only_matching_dense` (P21.20
-  and P21.21 alone: 0.882) but **1.026** on `-o -c '\b\w{12}\b'` and on `--count-matches` of it (Unicode word
-  boundaries, which the PikeVM searches; not profiled); the replacer's end over it: `-r Z 'the'` **0.834**, `-o -r x
-  '\b[A-Z]\w+'` 0.954, `-r '$1' '(\w+)ing\b'` 0.955, `tree -r X 'fn [a-z_]+'` 0.935. Which?
-  (A, recommended) **A new method `capturesAtTo`** (haystack, at, end, captures) of grep-matcher's `Matcher`, with a
-  default body that cuts (`capturesAt` of `Matcher.cutAt haystack end`), as P21.12 added `foldMatchesTo` (A-73);
-  `RegexMatcher` overrides it with an `Input` that has `haystackEnd := end`, proved equal to the default; the replacer
-  calls it. Every other matcher is unchanged. Item (3) and the replacer are then planned together, each a task.
-  (B) **`capturesAt` itself takes an end**: no second method, but every implementer and caller changes, and the method
-  no longer has Rust's signature.
-  (C) **Keep the copy**: no `Api` change; item (3) stays an unplanned brief (no gain of its own), and the replacer pays
-  its copy (the saving forgone: about 17% of the instructions of `-r Z 'the'`, which the prototype took away).
-  What waits on the answer: only step 5's rest (item (3) and the replacer). P21.20 and P21.21 do not.
-- **Q-90 (A-82; PR-72 item 6; PLAN.md P21.20's gate; Phase 18's rules 3 and 5, A-35).** P21.20 is proved and
-  behaviour-neutral, and on `ml_dense_4m` (`-U -c 'x\n'`) it runs the same instructions as P21.19 (1,286.6 M) in more
-  cycles: at a quiet load 347 to 352 M against 373 to 392 M, and 85 to 86 ms against 91 to 93 ms of wall time;
-  session 485's estimate of its gate named it an eligible regression (+11.6% on the medians), so its building session
-  will probably have to run the one confirmation schedule, and a confirmed regression makes P21.20 `[~]` (its step 6),
-  which stops P21.21, the task with the gain (`one_only_matching_dense` 0.876 of the instructions). P21.21's binary
-  carries the same cycles (370 to 382 M), so no other split or a gate over both removes the cost; presumably code
-  layout, not profiled. Which?
-  (A) **The rules as they stand**: P21.20's gate and its confirmation decide; if `[~]`, a planning session looks for the
-  layout cost before P21.20 is tried again.
-  (B) **P21.20's gate read as P21.2's was (A-63)**: its schedule is run and recorded, but an eligible regression whose
-  instructions do not move (P21.20's step 2) does not fail it; P21.21's gate stays as printed (measured against P21.20,
-  on which `ml_dense_4m` does not move). This accepts `ml_dense_4m` about 6% slower than P21.19 for P21.21's gain.
-  (C) **A probe first**: before P21.20 is built, a short task finds which code's placement costs the cycles (the lazy
-  DFA's search, `isLocal`'s move, the `@[inline]` of `endInput`) and prints a P21.20 without it.
-  Until it is answered, the tasks run as printed, that is (A). Nothing else waits on it.
 Q-35 was settled for this phase in A-33.
 Q-74, Q-75 and Q-78 were answered as A-59 (their text is this file at commit `92605a1`); Q-76 and Q-77 were rewritten there.
 Q-77 was answered as A-60 (its text is this file at commit `c47cc15`).
 Q-88 was answered as A-80 (its text is this file at commit `c510e2d`).
+Q-89 and Q-90 were answered as A-83 (their text is this file at commit `e36430c`).
 Q-76 was answered as A-62 (its text is this file at commit `5ff6807`).
 Q-79 was answered as A-65 (its text is this file at commit `41cd8d5`).
 Q-80 was answered as A-67 (its text is this file at commit `d6030d6`).
@@ -6972,7 +6958,7 @@ without `toEnd`, then the replacer's captures up to an end. **(3)'s gain is not 
 `Api` change of grep-matcher's, which this session did not prototype; `proto2`'s 0.953 on `one_dense_captures` is the
 matcher's end and the engines' reads. Beside them, the engine's cost a match proper stays the later brief it was.
 
-### PR-72 The lazy DFA's reads of the end and the matcher's end printed; the PikeVM's reads measured, a brief; the replacer's captures a question (2026-12-07, session 485, status: planned, A-82; PLAN.md P21.20 and P21.21, step 5's brief; Q-89)
+### PR-72 The lazy DFA's reads of the end and the matcher's end printed; the PikeVM's reads measured, a brief; the replacer's captures a question (2026-12-07, session 485, status: planned, A-82; PLAN.md P21.20 and P21.21, step 5's brief; Q-89 and Q-90 answered A and B, A-83)
 
 Asked by the user (A-82). Evidence (not a dependency): `/home/semar/.cache/leangrep-baselines/session485-end-of-input/`
 (`runfirst/` the congruence checks, `Cong485.lean` and its output `cong485-T2f.txt`; `proto/` the printed patches as

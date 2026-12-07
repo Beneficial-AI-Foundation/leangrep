@@ -28438,7 +28438,7 @@ PR-62's):
 | 2 | 3 and 4: an entry into the matcher that allocates nothing, and the searcher's round without the monad's cells | **measured in session 457** (PR-63); Q-79 answered (A-65): B, the batched round; **planned in part in session 458** (A-66, "Step 2: the batched round" below): P21.4 printed, **done in session 459**; Q-80 answered (A-67): A, `mayQuit`; **planned in session 460** (A-68): P21.5, P21.6, P21.7 and P21.9 printed; P21.8 a brief after the gate; **done and kept: P21.4 to P21.7, P21.9** (sessions 459 to 464; P21.9's gate: 0.930 of before on the geometric mean of the 54 cases, 2.74 times rg, no eligible regression); **P21.8 planned in session 465** (A-69): P21.10 printed, the rest PR-64, not planned (Q-82 answered B, A-70); **P21.10 done and kept** (session 466: `one_every_line` 60.174 to 52.334 ms on the medians, −13.03%; no eligible regression) |
 | 3 | 5: the match iterator | **planned in session 468** (A-72, "What session 468 found" under step 3's brief below): P21.11 printed (the iteration as a pure fold, the copy kept, proved equal; 0.856 of the instructions on `one_count_matches_dense`); the copy's removal and the direct searches are DECISIONS.md PR-65; **Q-83 and Q-84 answered A** (A-73): the `Matcher` method, and an end in `Input` with the engine's per-match work, both for step 3's next planning session; **P21.11 done and kept** (session 469: `one_count_matches_dense` 318.410 to 268.138 ms on the medians, −15.79%; no eligible regression); **second part planned in session 470** (A-74): P21.12 printed (Q-83's method, the `Pre` strategy without the copy; 0.555 of P21.11's instructions on `one_count_matches_dense`); **P21.12 done and kept** (session 471: `one_count_matches_dense` 269.304 to 129.778 ms on the medians, −51.81%; no eligible regression); A-73's (2), the end of `Input` with the engine's cost a match, a step of its own: PR-66, for its own planning session |
 | 4 | 6: the printing sinks | **planned in session 472** (A-75, "What session 472 found" under step 4's brief below): batched printing; P21.13 printed (the round with line numbers, and the standard sink takes runs; 0.652 of P21.12's instructions on `one_invert`), **done and kept in session 473** (`one_invert` 447.3 to 281.1 ms on the medians, −37.15%) and P21.14 (the standard sink writes a run at once; 0.135 of P21.12's on `one_invert`, 0.70 G against rg's 0.77 G), **done and kept in session 474** (`one_invert` 272.3 to 61.7 ms on the medians, −77.36%, under rg's 69.1); P21.15 printed (Q-85 A: the union gains `foldMatchesTo_eq`), **done in session 475**; the JSON sink, the equality where writes join and P18.3b again (Q-81 B) are briefs below |
-| 5 | PR-65's remainder and A-73's (2), PR-66: the copy of the buffer up to a matched line, the prefilters' locality, the lazy DFA's cost a match, the end of `Input` | **planned in session 480** (A-79, PR-70; "Step 5" under "The later steps" below): P21.17 printed (memmem, Rabin-Karp and Aho-Corasick search the buffer, the copy kept only for two malformed choices that `find_cut` excludes; 0.805 of the instructions on `json_invert_8m`) and P21.18 (`findFwd` through the read-only search, and the `Core` strategy's matches without `findAt`'s wrappers, on the copy; 0.886 of P21.17's on `one_only_matching_dense`); **P21.17 is done and kept** (session 481: `json_invert_8m` 1085.4 to 784.2 ms on the medians, −27.75%, 1.9x rg; no eligible regression); **P21.18 is done and kept** (session 482: `one_only_matching_dense` 479.5 to 427.2 ms on the medians, −10.92%, 6.8x rg; no eligible regression); **the end of `Input` planned in session 483** (A-81, PR-71; Q-88 answered A, A-80): P21.19 printed (the field `haystackEnd`, every search entry on its cut, the specifications on the haystack up to its end, every spec re-proved, the graph unchanged; behaviour-neutral, 1.000 to 1.011 of P21.18's instructions); the engines' own reads with the matcher's end (`one_only_matching_dense` 0.877 in a prototype) and the replacer's captures a brief; **P21.19 is done and kept** (session 484: behaviour-neutral, 1.000 to 1.011 of P21.18's instructions, 0 `DIFF`; no eligible regression in either pooled file; the counts unchanged, the spec graph the same bytes); **the lazy DFA's reads and the matcher's end planned in session 485** (A-82, PR-72): P21.20 printed (`eoiFwd`, `fwdFinishRO` and the reverse start read the end, `trySearchFwd` and `trySearchRev` search the buffer through `DFA.endInput`, the congruence lemmas `DFA.trySearchFwd_cut` and `trySearchRev_cut`; behaviour-neutral, 1.000 to 1.007 of P21.19's instructions) and P21.21 (`coreMatches` on the buffer with `haystackEnd := stop`, no copy; 0.876 of P21.20's on `one_only_matching_dense`); the PikeVM's reads a brief (no gain of its own: 1.026 on Unicode word boundaries in a prototype), the replacer's captures Q-89 |
+| 5 | PR-65's remainder and A-73's (2), PR-66: the copy of the buffer up to a matched line, the prefilters' locality, the lazy DFA's cost a match, the end of `Input` | **planned in session 480** (A-79, PR-70; "Step 5" under "The later steps" below): P21.17 printed (memmem, Rabin-Karp and Aho-Corasick search the buffer, the copy kept only for two malformed choices that `find_cut` excludes; 0.805 of the instructions on `json_invert_8m`) and P21.18 (`findFwd` through the read-only search, and the `Core` strategy's matches without `findAt`'s wrappers, on the copy; 0.886 of P21.17's on `one_only_matching_dense`); **P21.17 is done and kept** (session 481: `json_invert_8m` 1085.4 to 784.2 ms on the medians, −27.75%, 1.9x rg; no eligible regression); **P21.18 is done and kept** (session 482: `one_only_matching_dense` 479.5 to 427.2 ms on the medians, −10.92%, 6.8x rg; no eligible regression); **the end of `Input` planned in session 483** (A-81, PR-71; Q-88 answered A, A-80): P21.19 printed (the field `haystackEnd`, every search entry on its cut, the specifications on the haystack up to its end, every spec re-proved, the graph unchanged; behaviour-neutral, 1.000 to 1.011 of P21.18's instructions); the engines' own reads with the matcher's end (`one_only_matching_dense` 0.877 in a prototype) and the replacer's captures a brief; **P21.19 is done and kept** (session 484: behaviour-neutral, 1.000 to 1.011 of P21.18's instructions, 0 `DIFF`; no eligible regression in either pooled file; the counts unchanged, the spec graph the same bytes); **the lazy DFA's reads and the matcher's end planned in session 485** (A-82, PR-72): P21.20 printed (`eoiFwd`, `fwdFinishRO` and the reverse start read the end, `trySearchFwd` and `trySearchRev` search the buffer through `DFA.endInput`, the congruence lemmas `DFA.trySearchFwd_cut` and `trySearchRev_cut`; behaviour-neutral, 1.000 to 1.007 of P21.19's instructions) and P21.21 (`coreMatches` on the buffer with `haystackEnd := stop`, no copy; 0.876 of P21.20's on `one_only_matching_dense`); the PikeVM's reads a brief (no gain of its own: 1.026 on Unicode word boundaries in a prototype), the replacer's captures Q-89, answered A (A-83: a method `capturesAtTo`); P21.20's gate exempts an eligible regression whose instructions do not move (Q-90 answered B, A-83: `ml_dense_4m`) |
 | beside them | 8: a probe of a word-at-a-time scan for small needle sets; 9: system calls per file | briefs below; item 8 in its planning session (session 476, A-76); A-77: Teddy in C, probed in session 477 (PR-68); Q-87 answered A (A-78): the Teddy step, for its planning session; **planned in session 478** (PR-69): P21.16 printed (Teddy in C behind `Teddy.find`, whose Lean body is the skip scan; 0.11 to 0.77 of the instructions on the eight cases); **P21.16 done and kept in session 479** (`one_needles_long` 64.2 to 17.3 ms, −73.1%, 1.2x rg; `one_alternate_casei` 42.6 to 19.7 ms, −53.8%, 1.8x rg; the pooled medians of the two schedules, 36 samples a binary; no eligible regression) |
 
 **The tasks a session may take from this phase are P21.1 to P21.7, P21.9, P21.10, P21.11, P21.12, P21.13, P21.14,
@@ -28446,7 +28446,7 @@ P21.15, P21.16, P21.17, P21.18, P21.19, P21.20 and P21.21**, in that order (P21.
 still free; P21.16 shares no file with them; P21.18 waits for P21.17 `[x]`, since its patch is written over P21.17's, and
 P21.17 `[~]` leaves P21.18 to a planning session; P21.19 waits for P21.18 `[x]` likewise, P21.20 for P21.19 `[x]` and P21.21 for P21.20 `[x]`). A session that finds them done (P21.13 and P21.14 `[x]` or `[~]`, P21.15 `[x]`,
 P21.16 `[x]` or `[~]`, P21.17 to P21.21 `[x]` or `[~]`) stops and reports that the next step needs its planning session (step 4's rest is briefs: the JSON sink, the equality where writes join, P18.3b again; what P21.8 left is DECISIONS.md PR-64, not planned: A-70; what step 3's planning left is PR-65, accepted (A-73), planned in
-session 470 as P21.12; A-73's (2) is PR-66, planned in part in session 480 as step 5's P21.17 and P21.18; step 5's end of `Input` is planned in part in session 483 as P21.19 (A-81, PR-71); the lazy DFA's reads and the matcher's end in session 485 as P21.20 and P21.21 (A-82, PR-72); its rest, the PikeVM's reads and the replacer's captures, is a brief whose planning waits for Q-89's answer). It
+session 470 as P21.12; A-73's (2) is PR-66, planned in part in session 480 as step 5's P21.17 and P21.18; step 5's end of `Input` is planned in part in session 483 as P21.19 (A-81, PR-71); the lazy DFA's reads and the matcher's end in session 485 as P21.20 and P21.21 (A-82, PR-72); its rest, the PikeVM's reads and the replacer's captures, is a brief whose planning waits for P21.21 `[x]` (Q-89 answered A, A-83)). It
 does not plan a step and does not build from a brief. Step 2's first planning session (session 457, A-64) wrote no
 task; after the user's answer B to Q-79 (A-65: the batched round) its second (session 458, A-66) printed P21.4 and the
 two `Api` changes; its third (session 460, A-68) printed P21.5, P21.6, P21.7 and P21.9; P21.8's (session 465, A-69) printed
@@ -46202,7 +46202,7 @@ teeth are the proofs. With one read broken, `lake build` stops (session 485, eac
   `DFA.trySearchRev_cut` and its guard.
 
 **Not in this task:** the end set by the matcher (P21.21), the PikeVM's own reads (step 5's brief, item (3)), the
-replacer's captures (DECISIONS.md Q-89).
+replacer's captures (Q-89 answered A, A-83: step 5's brief).
 
 **Measured in session 485** (a scratch worktree of `f6f4332` with the collaborator's rename; A is P21.19's binary,
 `0d633b2611a0faaf`, B this patch's, `411a373edd3f5941`): the instruction script of P21.17, millions of
@@ -46225,9 +46225,9 @@ search, and the `min` of `eoiFwd`; not profiled. In time: session 485 ran one A,
 this patch as printed, after its commit (an estimate for the building session, not its gate; PROGRESS.md "Session 485,
 continued (2)"): one eligible regression, `ml_dense_4m` +11.6% on the medians, slower in both B batches; its
 instructions are the same (1,286.6 M) but B takes 1.04 to 1.06 of A's cycles (`perf stat -e cycles:u`), presumably code
-layout (about 6% of wall time at a quiet load). The building session's gate decides it, with Phase 18's one
-confirmation schedule; if it is confirmed, step 6 applies and P21.21 waits for a planning session. DECISIONS.md Q-90
-asks the user whether that rule should apply to this task; until it is answered, these steps stand.
+layout (about 6% of wall time at a quiet load). Asked Q-90, the user answered B (A-83): this task's gate reads an
+eligible regression on a case of step 2's script whose instructions do not move as recorded, not as a failure (step 4).
+`ml_dense_4m` is such a case; any other eligible regression is read by Phase 18's rules.
 
 **Steps.** From the repository root, in this order, one line at a time.
 
@@ -46277,15 +46277,24 @@ asks the user whether that rule should apply to this task; until it is answered,
    Over the cap, the task stays `[ ]` and the patch is undone (`git apply -R .lake/p21/P21.20.patch`, then `(cd SRC/LEAN
    && lake build)`); PROGRESS.md says "not timed: load". Otherwise every `*.exit` is `0`, every `*.err` empty, both
    pooled files say `Checks passed`, and
-   - **no eligible regression:** both files say `ELIGIBLE REGRESSIONS: none.` No gain is asked for: the task is
-     behaviour-neutral, the gain is P21.21's.
+   - **no eligible regression but the exempt ones:** each case named by `ELIGIBLE REGRESSIONS` in either file is
+     **exempt** (A-83, Q-90 answered B) if it is one of the nine cases of step 2's script and its `B/A` there is between
+     0.99 and 1.01 (`ml_dense_4m` is expected: the same instructions in about 6% more time). An exempt case is
+     recorded (its line of the pooled file and its line of step 2's table go into PROGRESS.md) and is not a
+     regression: it needs no confirmation schedule. If every case named is exempt, or the files say `ELIGIBLE
+     REGRESSIONS: none.`, the reading holds. If a case named is not exempt, Phase 18's "One confirmation schedule"
+     applies to the cases that are not exempt: run `.lake/p21/gate.sh .lake/p21/P21.20/confirm` once (after `mkdir -p
+     .lake/p21/P21.20/confirm && cp .lake/p21/P21.20/A .lake/p21/P21.20/B .lake/p21/P21.20/confirm/`), as above, and
+     the reading holds unless such a case is an eligible regression in the confirmation's files **and** in the two
+     schedules pooled (`python3 -I SRC/scripts/mean-table.py .lake/p21/P21.20/1.A.hist.txt,.lake/p21/P21.20/4.A.hist.txt,.lake/p21/P21.20/confirm/1.A.hist.txt,.lake/p21/P21.20/confirm/4.A.hist.txt .lake/p21/P21.20/2.B.hist.txt,.lake/p21/P21.20/3.B.hist.txt,.lake/p21/P21.20/confirm/2.B.hist.txt,.lake/p21/P21.20/confirm/3.B.hist.txt before after`, and
+     the same with `ctl` for the controls). No gain is asked for: the task is behaviour-neutral, the gain is P21.21's.
 5. **Kept** (the reading holds): this task `[x]`. PROGRESS.md: the two hashes, step 2's table, both pooled tables
    (`mean-table.py`'s whole output), the geometric means against rg, the batch start loads, and one bullet under
    "Performance notes". In PLAN.md: this task `[x]`, and row 5 of "The steps" table says P21.20 is done and kept.
    `PORT_MAP.md`: the five CODE modules' rows name P21.20. One commit (rule 7): the 13 files of the patch, PLAN.md,
    PROGRESS.md and PORT_MAP.md, added by name.
 6. **Not kept** (a ratio of step 2 out of bounds or a `DIFF`, a count of step 3 that moved otherwise, a confirmed
-   eligible regression): `git apply -R .lake/p21/P21.20.patch`, then `(cd SRC/LEAN && lake build)` and the four commands
+   eligible regression that is not exempt): `git apply -R .lake/p21/P21.20.patch`, then `(cd SRC/LEAN && lake build)` and the four commands
    with the counts of the tree before. Mark this task `[~]`; write the readings in PROGRESS.md and a proposal in
    DECISIONS.md part 3. One commit: PLAN.md, PROGRESS.md and DECISIONS.md, added by name.
 
@@ -46295,7 +46304,9 @@ failed`; `lint: ok`. After it (session 485, a fresh worktree, the patch extracte
 `lake build` **414** jobs (the two new modules); step 3's `awk` line prints `81 summary lines, 733125 passed, 0 failed,
 25968 skipped`, and the rest as before. Any other count is a failure of step 3.
 
-**Gate: time**, step 4: no eligible regression (Phase 18 rules 3 and 4; behaviour-neutral, no target).
+**Gate: time**, step 4: no eligible regression but the exempt ones (Phase 18 rules 3 and 4, with A-83's exemption:
+an eligible regression on a case of step 2's script whose instructions do not move is recorded, not a failure;
+behaviour-neutral, no target).
 
 **Done when:** the patch is applied as printed; `lake build` passes (every axiom guard unchanged, the five new ones
 included; no `sorry`); step 3 prints `graph-same`, `md-same`, `0` and `639`; step 2 prints no `DIFF` and every `B/A`
@@ -48892,7 +48903,7 @@ Teeth (session 485, each break alone over this patch):
   the end, cannot.
 
 **Not in this task:** the PikeVM's own reads (its fallback still searches the copy) and the replacer's captures
-(DECISIONS.md Q-89).
+(Q-89 answered A, A-83: step 5's brief).
 
 **Measured in session 485** (the same worktree; A is P21.20's binary, `411a373edd3f5941`, B this patch's,
 `4de6347868c3a70b`): the instruction script of P21.17, millions of `instructions:u`, the mean of five runs; no output
@@ -49457,7 +49468,7 @@ session does first. The numbers are PR-62's (survey quality) unless a line says 
   - **P18.3b again** (Q-81 answered B, A-75): the loop's cost on the searches that keep it (context, `-m`, `--passthru`,
     match positions), measured, then P18.3b printed again if it clears rule 4's bar.
 
-#### Step 5: the copy of a matched line and the engine's cost a match (PR-65's remainder; A-73's (2), PR-66; planned in session 480, A-79: P21.17 and P21.18 printed; Q-88 answered A: A-80; the end of `Input` planned in part in session 483, A-81: P21.19 printed; the lazy DFA's reads and the matcher's end planned in session 485, A-82: P21.20 and P21.21 printed, the rest below)
+#### Step 5: the copy of a matched line and the engine's cost a match (PR-65's remainder; A-73's (2), PR-66; planned in session 480, A-79: P21.17 and P21.18 printed; Q-88 answered A: A-80; the end of `Input` planned in part in session 483, A-81: P21.19 printed; the lazy DFA's reads and the matcher's end planned in session 485, A-82: P21.20 and P21.21 printed, the rest below; Q-89 and Q-90 answered A and B, A-83)
 
 - **What session 480 found** (A-79; DECISIONS.md PR-70 has the tables, PROGRESS.md "Session 480" the rest; evidence
   `/home/semar/.cache/leangrep-baselines/session480-pr66/`, not a dependency).
@@ -49504,15 +49515,16 @@ session does first. The numbers are PR-62's (survey quality) unless a line says 
   0.882, 0.958 and 0.982), `ml_dense_4m` 1.008, and on `one.txt` with Unicode word boundaries, which the PikeVM searches
   (the lazy DFA quits on a non-ASCII byte), `-o -c '\b\w{12}\b'` and `--count-matches` of it **1.026**, `-o -r x
   '\b[A-Z]\w+'` 0.988. The PikeVM's own reads cost more than the copy they save: item (3) pays only through the
-  replacer's captures, which wait on Q-89.
-- **The replacer's captures: DECISIONS.md Q-89** (an `Api` change of grep-matcher's, the user's to decide).
+  replacer's captures, planned with it (Q-89 answered A, A-83).
+- **The replacer's captures: Q-89 answered A (A-83)**, an `Api` change of grep-matcher's: a method `capturesAtTo` with
+  a default body that cuts, `RegexMatcher`'s override, the replacer calling it.
   `Printer/Util.lean`'s `replaceAll` copies the buffer up to the match's end (`haystack.extract 0 m.end`) and calls
   `Matcher.capturesAt`, which takes no end. A prototype (`proto/native-all-replacer.patch`: a method `capturesAtTo` with
   a default body that cuts, as `foldMatchesTo`, P21.12; `RegexMatcher`'s override searching with `haystackEnd := stop`;
   `replaceWithCapturesInContext` taking the end) over the all-native prototype: `-r Z 'the'` 0.834, `-o -r x
   '\b[A-Z]\w+'` 0.954, `-r '$1' '(\w+)ing\b'` 0.955, and on the tree corpus `-r X 'fn [a-z_]+'` 0.935. Its planning
-  session waits for Q-89's answer; with option (a) it prints item (3) and the replacer together, each a task passing
-  the four commands on its own.
+  session (over P21.21 `[x]`) prints item (3) and the replacer together, each a task passing the four commands on its
+  own.
 - The dense DFA (`Dfa/Search.lean`) stays out: only bstr's grapheme machines run it, on whole haystacks.
 - **Beside it, a later brief: the engine's cost a match proper.** After all of the above, allocation is still 43% of
   `one_only_matching_dense`'s samples (4,453 M instructions against rg's 679 M): the lazy DFA's search in `LazyM` (a state
