@@ -46225,8 +46225,9 @@ search, and the `min` of `eoiFwd`; not profiled. In time: session 485 ran one A,
 this patch as printed, after its commit (an estimate for the building session, not its gate; PROGRESS.md "Session 485,
 continued (2)"): one eligible regression, `ml_dense_4m` +11.6% on the medians, slower in both B batches; its
 instructions are the same (1,286.6 M) but B takes 1.04 to 1.06 of A's cycles (`perf stat -e cycles:u`), presumably code
-layout. The building session's gate decides it, with Phase 18's one confirmation schedule; if it is confirmed, step 6
-applies and P21.21 waits for a planning session.
+layout (about 6% of wall time at a quiet load). The building session's gate decides it, with Phase 18's one
+confirmation schedule; if it is confirmed, step 6 applies and P21.21 waits for a planning session. DECISIONS.md Q-90
+asks the user whether that rule should apply to this task; until it is answered, these steps stand.
 
 **Steps.** From the repository root, in this order, one line at a time.
 

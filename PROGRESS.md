@@ -26327,10 +26327,14 @@ session ran meanwhile, but another session's processes did. Batch start loads 1.
   `one_invert` there.
 - Geometric means, after ÷ before: 0.972 over the 54 cases, 1.033 over the three controls; after ÷ rg 2.16x (54), 1.74x
   (controls).
-- `ml_dense_4m` (`-U -c 'x\n'` on `gen/ml4.txt`) by `perf stat`, ten runs a reading, after the schedule: instructions
-  1,286.6 M for A and B alike; cycles 352 to 363 M for A, 371 to 385 M for P21.20's B, 372 to 375 M for P21.21's B.
-  The same work in more cycles: presumably code layout. P21.21 neither adds to it nor takes it back.
-- So P21.20's building session should expect its gate to name `ml_dense_4m` and to run Phase 18's one confirmation
-  schedule; a confirmed regression makes P21.20 `[~]` by its step 6, and a planning session decides how P21.20 and
-  P21.21 go on (PR-72 item 6). PLAN.md's P21.20 "Measured" says so; DECISIONS.md PR-72 has item 6.
-- The worktree `leangrep-s485e` is removed.
+- `ml_dense_4m` (`-U -c 'x\n'` on `gen/ml4.txt`) by `perf stat`, ten runs a reading, after the schedule (at a load
+  of 9 to 11 from the other session): instructions 1,286.6 M for A and B alike; cycles 352 to 363 M for A, 371 to 385
+  M for P21.20's B, 372 to 375 M for P21.21's B. Again once the 1-minute load was under 2 (it rose to 2.6 during the
+  runs): cycles 347 to 352 M, 373 to 392 M and 370 to 382 M; wall time 85 to 86 ms, 90 to 93 ms and 87 to 93 ms. The
+  same work in about 6% more time: presumably code layout, not profiled. P21.21 neither adds to it nor takes it back.
+- So P21.20's gate will probably name `ml_dense_4m` and run Phase 18's one confirmation schedule; a confirmed
+  regression makes P21.20 `[~]` by its step 6 and stops P21.21. That is a rule only the user can change: **Q-90**
+  (A, the rules as they stand, the default until answered; B, read P21.20's gate as A-63 read P21.2's; C, a probe for
+  the layout cost first). PLAN.md's P21.20 "Measured" and DECISIONS.md PR-72 item 6 say so.
+- The worktree `leangrep-s485e` is removed; the scratch commits of the session (the collaborator's rename, a draft)
+  are on no branch or ref.

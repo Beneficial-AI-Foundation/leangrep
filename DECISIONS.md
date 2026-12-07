@@ -3058,8 +3058,9 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   are **Q-89**. PR-72 has the evidence and where the plan departs from PR-71.
   - Statuses: PR-66 "planned in part (A-79, PR-70; A-81, PR-71; A-82, PR-72)". PR-70 "planned; its end of `Input`
     planned in part (A-81, PR-71; A-82, PR-72)". PR-71 "planned; P21.19 done and kept; its item (2) planned as P21.20
-    and P21.21 (A-82, PR-72), its item (3) a brief waiting on Q-89". PR-72 "planned". New open question: Q-89. Open
-    questions: Q-19, Q-42, Q-43 and Q-89; numbering continues from Q-90.
+    and P21.21 (A-82, PR-72), its item (3) a brief waiting on Q-89". PR-72 "planned". New open questions: Q-89 and Q-90 (P21.20's
+    gate on `ml_dense_4m`, PR-72 item 6). Open questions: Q-19, Q-42, Q-43, Q-89 and Q-90; numbering continues from
+    Q-91.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -3843,8 +3844,24 @@ the answer.` Numbering continues from Q-74.
   (B) **`capturesAt` itself takes an end**: no second method, but every implementer and caller changes, and the method
   no longer has Rust's signature.
   (C) **Keep the copy**: no `Api` change; item (3) stays an unplanned brief (no gain of its own), and the replacer pays
-  its copy (0.834 of its instructions on `-r Z 'the'` are left).
+  its copy (the saving forgone: about 17% of the instructions of `-r Z 'the'`, which the prototype took away).
   What waits on the answer: only step 5's rest (item (3) and the replacer). P21.20 and P21.21 do not.
+- **Q-90 (A-82; PR-72 item 6; PLAN.md P21.20's gate; Phase 18's rules 3 and 5, A-35).** P21.20 is proved and
+  behaviour-neutral, and on `ml_dense_4m` (`-U -c 'x\n'`) it runs the same instructions as P21.19 (1,286.6 M) in more
+  cycles: at a quiet load 347 to 352 M against 373 to 392 M, and 85 to 86 ms against 91 to 93 ms of wall time;
+  session 485's estimate of its gate named it an eligible regression (+11.6% on the medians), so its building session
+  will probably have to run the one confirmation schedule, and a confirmed regression makes P21.20 `[~]` (its step 6),
+  which stops P21.21, the task with the gain (`one_only_matching_dense` 0.876 of the instructions). P21.21's binary
+  carries the same cycles (370 to 382 M), so no other split or a gate over both removes the cost; presumably code
+  layout, not profiled. Which?
+  (A) **The rules as they stand**: P21.20's gate and its confirmation decide; if `[~]`, a planning session looks for the
+  layout cost before P21.20 is tried again.
+  (B) **P21.20's gate read as P21.2's was (A-63)**: its schedule is run and recorded, but an eligible regression whose
+  instructions do not move (P21.20's step 2) does not fail it; P21.21's gate stays as printed (measured against P21.20,
+  on which `ml_dense_4m` does not move). This accepts `ml_dense_4m` about 6% slower than P21.19 for P21.21's gain.
+  (C) **A probe first**: before P21.20 is built, a short task finds which code's placement costs the cycles (the lazy
+  DFA's search, `isLocal`'s move, the `@[inline]` of `endInput`) and prints a P21.20 without it.
+  Until it is answered, the tasks run as printed, that is (A). Nothing else waits on it.
 Q-35 was settled for this phase in A-33.
 Q-74, Q-75 and Q-78 were answered as A-59 (their text is this file at commit `92605a1`); Q-76 and Q-77 were rewritten there.
 Q-77 was answered as A-60 (its text is this file at commit `c47cc15`).
@@ -7024,9 +7041,11 @@ and 90 ms in the B batches, rg steady at 15 ms), and two eligible "gains" (`one_
 −27.3%) from the fourth batch (A), in which rg's and GNU grep's own times doubled on `one_invert`. `ml_dense_4m`'s
 instructions are the same in A and B (1,286.6 M), its cycles are not: 352 to 363 M for A, 371 to 385 M for P21.20's B
 and 372 to 375 M for P21.21's (`perf stat -e cycles:u`, ten runs a reading), so the change is presumably code layout,
-not work, and P21.21 neither adds to it nor takes it back. Under Phase 18's rules the building session runs one
-confirmation schedule for it; a confirmed regression makes P21.20 `[~]` (its step 6), and then a planning session
-decides how P21.20 and P21.21 go on (for instance one gate over both, whose `ml_dense_4m` would carry the same cost).
+not work, and P21.21 neither adds to it nor takes it back. Re-measured at a quiet load (1-minute load 1.7 to 2.6):
+cycles 347 to 352 M (A) against 373 to 392 M (P21.20) and 370 to 382 M (P21.21); wall time 85 to 86 ms against 90 to
+93 ms and 87 to 93 ms, so about 6%, less than the schedule's 11.6% but the same sign. Under Phase 18's rules the
+building session would probably run one confirmation schedule for it; a confirmed regression makes P21.20 `[~]` (its
+step 6) and stops P21.21. Whether that rule applies here is **Q-90**.
 
 **What was printed:** P21.20 and P21.21 (PLAN.md, after P21.19). **Left:** step 5's item (3) and the replacer, a brief
 waiting on Q-89; beside them, the engine's cost a match proper, the later brief it was.
