@@ -7016,5 +7016,17 @@ on the nine lines of P21.17's script (`one_only_matching_dense` and `one_dense_c
 '(\w+)ing\b'` 0.955, `tree -r X 'fn [a-z_]+'` 0.935; every output rg's. It is an `Api` change, so it is Q-89's, and
 item (3) is planned with it or not at all.
 
+**6. The time estimate** (`gate/` of the evidence; one schedule A, B, B, A of P21.20's gate as printed, after the
+end-to-end check; batch start loads 1.98, 1.69, 1.90 and 1.81, rising to 2.4 to 4.0 within the batches from another
+session's processes): every exit 0, `Checks passed` in both files; the controls `ELIGIBLE REGRESSIONS: none.`; the 54
+cases one eligible regression, **`ml_dense_4m`** (85.4 to 95.3 ms on the medians, +11.6%: 83 ms in both A batches, 93
+and 90 ms in the B batches, rg steady at 15 ms), and two eligible "gains" (`one_invert` −33.5%, `one_every_line`
+−27.3%) from the fourth batch (A), in which rg's and GNU grep's own times doubled on `one_invert`. `ml_dense_4m`'s
+instructions are the same in A and B (1,286.6 M), its cycles are not: 352 to 363 M for A, 371 to 385 M for P21.20's B
+and 372 to 375 M for P21.21's (`perf stat -e cycles:u`, ten runs a reading), so the change is presumably code layout,
+not work, and P21.21 neither adds to it nor takes it back. Under Phase 18's rules the building session runs one
+confirmation schedule for it; a confirmed regression makes P21.20 `[~]` (its step 6), and then a planning session
+decides how P21.20 and P21.21 go on (for instance one gate over both, whose `ml_dense_4m` would carry the same cost).
+
 **What was printed:** P21.20 and P21.21 (PLAN.md, after P21.19). **Left:** step 5's item (3) and the replacer, a brief
 waiting on Q-89; beside them, the engine's cost a match proper, the later brief it was.

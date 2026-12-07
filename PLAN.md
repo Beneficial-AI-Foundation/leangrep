@@ -46222,8 +46222,11 @@ replacer's captures (DECISIONS.md Q-89).
 
 The cost is presumably `endInput`'s test (the NFA's two flags, the end and the prefilter's locality) at each lazy DFA
 search, and the `min` of `eoiFwd`; not profiled. In time: session 485 ran one A, B, B, A schedule of step 4's gate on
-this patch as printed, after its commit; PROGRESS.md "Session 485" has the reading (an estimate for the building
-session, not its gate).
+this patch as printed, after its commit (an estimate for the building session, not its gate; PROGRESS.md "Session 485,
+continued (2)"): one eligible regression, `ml_dense_4m` +11.6% on the medians, slower in both B batches; its
+instructions are the same (1,286.6 M) but B takes 1.04 to 1.06 of A's cycles (`perf stat -e cycles:u`), presumably code
+layout. The building session's gate decides it, with Phase 18's one confirmation schedule; if it is confirmed, step 6
+applies and P21.21 waits for a planning session.
 
 **Steps.** From the repository root, in this order, one line at a time.
 

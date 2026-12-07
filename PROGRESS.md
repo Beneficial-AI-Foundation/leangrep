@@ -26312,3 +26312,25 @@ run line by line as printed (`e2e/e2e.log` of the evidence):
   count, not the exit code, is the reading.
 - **Time**: one schedule A, B, B, A of the gate script on P21.20 as printed, in `leangrep-s485e`, started after this
   commit; the next entry has its reading.
+
+## Session 485, continued (2): 2026-12-07: P21.20's gate schedule as printed (an estimate for its building session)
+
+One schedule A, B, B, A of step 4's gate script (`gate.sh .lake/p21/P21.20`, extracted by the task's step 1) in the
+end-to-end worktree, A `0d633b2611a0faaf` (P21.19's B), B `411a373edd3f5941` (P21.20 as printed); nothing of this
+session ran meanwhile, but another session's processes did. Batch start loads 1.98, 1.69, 1.90, 1.81 (all under 2),
+2.4 to 4.0 within the batches. Evidence: `gate/` of `/home/semar/.cache/leangrep-baselines/session485-end-of-input/`.
+
+- Every `*.exit` 0, every `*.err` empty; both pooled files say `Checks passed`. The controls: `ELIGIBLE REGRESSIONS:
+  none.` The 54 cases: **`ELIGIBLE REGRESSIONS: ['ml_dense_4m']`** (85.4 to 95.3 ms on the medians, +11.6%; 83 ms in
+  both A batches, 93 and 90 ms in the B batches, rg steady at 15 ms), and `ELIGIBLE TARGET GAINS: ['one_invert',
+  'one_every_line']` (−33.5%, −27.3%), which come from the fourth batch (A): rg's and GNU grep's own times doubled on
+  `one_invert` there.
+- Geometric means, after ÷ before: 0.972 over the 54 cases, 1.033 over the three controls; after ÷ rg 2.16x (54), 1.74x
+  (controls).
+- `ml_dense_4m` (`-U -c 'x\n'` on `gen/ml4.txt`) by `perf stat`, ten runs a reading, after the schedule: instructions
+  1,286.6 M for A and B alike; cycles 352 to 363 M for A, 371 to 385 M for P21.20's B, 372 to 375 M for P21.21's B.
+  The same work in more cycles: presumably code layout. P21.21 neither adds to it nor takes it back.
+- So P21.20's building session should expect its gate to name `ml_dense_4m` and to run Phase 18's one confirmation
+  schedule; a confirmed regression makes P21.20 `[~]` by its step 6, and a planning session decides how P21.20 and
+  P21.21 go on (PR-72 item 6). PLAN.md's P21.20 "Measured" says so; DECISIONS.md PR-72 has item 6.
+- The worktree `leangrep-s485e` is removed.
