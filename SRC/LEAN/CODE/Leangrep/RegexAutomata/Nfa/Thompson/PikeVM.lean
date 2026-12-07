@@ -493,6 +493,7 @@ def searchSlotsImp (self : PikeVM) (input : Input) (slots : Array (Option Nat)) 
 the pattern that matched. -/
 def searchSlots (self : PikeVM) (input : Input) (slots : Array (Option Nat)) :
     StateM Cache (Option PatternID × Array (Option Nat)) := do
+  let input := input.toEnd
   let utf8empty := self.nfa.hasEmpty && self.nfa.isUtf8
   if !utf8empty then
     let (hm, slots) ← self.searchSlotsImp input slots
@@ -510,7 +511,7 @@ def searchSlots (self : PikeVM) (input : Input) (slots : Array (Option Nat)) :
 with no slots (PLAN.md P20.15; Rust's PikeVM has no half search, `meta` finds the whole match and
 drops its start). -/
 def searchHalf (self : PikeVM) (input : Input) : StateM Cache (Option HalfMatch) := do
-  return (← self.searchSlotsImp input #[]).1
+  return (← self.searchSlotsImp input.toEnd #[]).1
 
 /-- Search, filling `caps` with the match and its capture groups (`caps` must come from this
 PikeVM's group info). -/

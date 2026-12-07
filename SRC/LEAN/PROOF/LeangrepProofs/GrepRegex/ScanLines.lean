@@ -33,6 +33,11 @@ theorem window_eq (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) :
   unfold RegexMatcher.window
   rw [setRange_eq hay pos hpos]
 
+/-- The line's window has no end before its haystack's (P21.19): the search entries' `toEnd` is the window. -/
+theorem window_toEnd (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) :
+    (RegexMatcher.window hay pos).toEnd = RegexMatcher.window hay pos := by
+  rw [window_eq hay pos hpos]; exact Input.toEnd_self _ (Nat.le_refl _)
+
 /-- `impossibleAt` is `isImpossible` of the line's window. -/
 theorem impossibleAt_eq (info : Meta.RegexInfo) (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) :
     info.isImpossible (RegexMatcher.window hay pos) = RegexMatcher.impossibleAt info hay.size pos := by
@@ -40,7 +45,7 @@ theorem impossibleAt_eq (info : Meta.RegexInfo) (hay : ByteArray) (pos : Nat) (h
   unfold Meta.RegexInfo.isImpossible RegexMatcher.impossibleAt
   simp only [Id.run, pure, Input.start, Input.end, Input.getSpan, Span.len, Meta.RegexInfo.isAnchoredStart,
     Input.getAnchored, Anchored.isAnchored, Nat.lt_irrefl, gt_iff_lt, decide_false, Bool.false_and,
-    Bool.false_eq_true, ↓reduceIte, Bool.false_or]
+    Bool.false_eq_true, ↓reduceIte, Bool.false_or, Nat.min_self]
   cases info.propsUnion.minimumLen with
   | none => rfl
   | some minlen =>
@@ -82,7 +87,7 @@ theorem find_impossible (m : RegexMatcher) (hfl : m.fastLineRegex = none) (hay :
     (cache : RegexCache) :
     Matcher.findCandidateLineWindow m hay pos cache = (cache, .ok none) := by
   obtain ⟨regex, fastLine⟩ := cache
-  rw [fclw_eq, candidateLine_none m hfl, Meta.Regex.searchHalfWith_run, impossibleAt_eq _ _ _ hpos, himp]
+  rw [fclw_eq, candidateLine_none m hfl, Meta.Regex.searchHalfWith_run, window_toEnd hay pos hpos, impossibleAt_eq _ _ _ hpos, himp]
   rfl
 
 /-- The `Pre` strategy's search of one line: the prefilter's, the cache untouched. -/
@@ -93,7 +98,7 @@ theorem find_pre (m : RegexMatcher) (hfl : m.fastLineRegex = none) (p : Meta.Pre
       (cache, .ok ((p.pre.find hay ⟨pos, hay.size⟩).map fun sp =>
         Matcher.LineMatchKind.confirmed (if sp.start ≤ sp.end then sp.end else (Match.new PatternID.ZERO sp).end))) := by
   obtain ⟨regex, fastLine⟩ := cache
-  rw [fclw_eq, candidateLine_none m hfl, Meta.Regex.searchHalfWith_run, impossibleAt_eq _ _ _ hpos, himp, hst,
+  rw [fclw_eq, candidateLine_none m hfl, Meta.Regex.searchHalfWith_run, window_toEnd hay pos hpos, impossibleAt_eq _ _ _ hpos, himp, hst,
     window_eq hay pos hpos]
   simp only [Bool.false_eq_true, ↓reduceIte, Meta.Strategy.searchHalf, Meta.Pre.search, Input.isDone,
     Input.getAnchored, Anchored.isAnchored, Input.getSpan]
@@ -153,7 +158,7 @@ theorem trySearchFwd_window (dfa : Hybrid.DFA) (hu : (dfa.nfa.hasEmpty && dfa.nf
   have key : (dfa.trySearchFwd (RegexMatcher.window hay pos)).runOn c =
       (findFwd dfa (RegexMatcher.window hay pos)).runOn c := by
     unfold DFA.trySearchFwd
-    simp only [hu, runOn_bind]
+    simp only [hu, runOn_bind, window_toEnd hay pos hpos]
     generalize (Search.findFwd dfa _).runOn c = r
     obtain ⟨r1, c1⟩ := r
     cases r1 with
@@ -183,7 +188,7 @@ theorem find_core (m : RegexMatcher) (hfl : m.fastLineRegex = none) (c : Meta.Co
           .ok (((c.searchHalfNofail (RegexMatcher.window hay pos)).run
               { capmatches, pikevm, hybrid := some { forward := f, reverse }, nofail }).1.map
             fun x => Matcher.LineMatchKind.confirmed x.offset)) := by
-  rw [fclw_eq, candidateLine_none m hfl, Meta.Regex.searchHalfWith_run, impossibleAt_eq _ _ _ hpos, himp, hst]
+  rw [fclw_eq, candidateLine_none m hfl, Meta.Regex.searchHalfWith_run, window_toEnd hay pos hpos, impossibleAt_eq _ _ _ hpos, himp, hst]
   simp only [Bool.false_eq_true, ↓reduceIte, Meta.Strategy.searchHalf]
   rw [Meta.Core.searchHalf_run_some c h hh _ _ ⟨forward, reverse⟩ rfl, trySearchFwd_window _ hu _ _ hpos]
   generalize (findFwdImp h.forward (RegexMatcher.window hay pos) h.forward.config.getPrefilter false).runOn forward = p

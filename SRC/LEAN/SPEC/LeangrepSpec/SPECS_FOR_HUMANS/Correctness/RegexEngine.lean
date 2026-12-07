@@ -54,8 +54,8 @@ open Leangrep.RegexAutomata.Util.Look (LookMatcher)
 
 /--PRIMARY SPEC
 leangrep's top-level yes/no regular-expression check, built from well-formed patterns with ripgrep's
-settings, answers yes exactly when some pattern matches inside a valid search window that does not
-require the match to start at its beginning. This holds on every working memory the search's own
+settings, answers yes exactly when some pattern matches inside a valid search window of the text up to its
+end that does not require the match to start at its beginning. This holds on every working memory the search's own
 operations create and reuse, and assumes that the fast single-word search agrees with the simple
 word search (checked by tests, not proved).
 -/
@@ -78,8 +78,8 @@ open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
 leangrep's always-available search engine (the PikeVM), built for first-match-wins from a
 well-formed state machine of at most the allowed number of states, with byte-level (not
 character-level) empty matches: its working memory stays valid through every search on text whose
-size fits the computer's address range; on a valid search window that does not require the match to
-start at its beginning, its search for a match end reports the end of a match that starts where the
+size fits the computer's address range; on a valid search window of the text up to its end that does not
+require the match to start at its beginning, its search for a match end reports the end of a match that starts where the
 leftmost matches start, or nothing exactly when no pattern matches (outside stop-at-the-first-hit
 mode), and its yes/no check is exact. This holds provided its optional quick pre-scan never reports
 a position before the window and never skips past a place where a match could start.

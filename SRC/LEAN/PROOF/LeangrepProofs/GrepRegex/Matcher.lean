@@ -199,25 +199,25 @@ theorem setRange_eq (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) :
 #print axioms setRange_eq
 
 theorem inputRange_valid (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) (hsz : hay.size < USize.size) :
-    ((Input.new hay).setRange pos).Valid ∧ ((Input.new hay).setRange pos).earliest = false := by
+    ((Input.new hay).setRange pos).ValidH ∧ ((Input.new hay).setRange pos).earliest = false := by
   rw [setRange_eq hay pos hpos]
-  exact ⟨⟨by show hay.size ≤ hay.size; omega, by show 0 ≤ pos; omega, hsz⟩, rfl⟩
+  exact ⟨⟨by show hay.size ≤ hay.size; omega, by show 0 ≤ pos; omega, hsz, rfl⟩, rfl⟩
 
 /-- info: 'Leangrep.GrepRegex.inputRange_valid' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms inputRange_valid
 
 theorem window_valid (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) (hsz : hay.size < USize.size) :
-    ({ (Input.new hay).setRange pos with haystackStart := pos } : Input).Valid ∧
+    ({ (Input.new hay).setRange pos with haystackStart := pos } : Input).ValidH ∧
     ({ (Input.new hay).setRange pos with haystackStart := pos } : Input).earliest = false := by
   rw [setRange_eq hay pos hpos]
-  exact ⟨⟨by show hay.size ≤ hay.size; omega, by show pos ≤ pos; omega, hsz⟩, rfl⟩
+  exact ⟨⟨by show hay.size ≤ hay.size; omega, by show pos ≤ pos; omega, hsz, rfl⟩, rfl⟩
 
 /-- info: 'Leangrep.GrepRegex.window_valid' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms window_valid
 
-/-- `InputMatch` on the two inputs, for one HIR and the default look matcher. -/
+/-- `InputMatchH` on the two inputs, for one HIR and the default look matcher. -/
 theorem lm_newline : ({} : LookMatcher).setLineTerminator '\n'.toUInt8 = {} := by
   rfl
 
@@ -227,10 +227,10 @@ theorem lm_newline : ({} : LookMatcher).setLineTerminator '\n'.toUInt8 = {} := b
 
 theorem inputMatch_range_iff (lm : LookMatcher) (hir : Hir) (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size)
     (pid s e : Nat) :
-    Meta.InputMatch lm #[hir] ((Input.new hay).setRange pos) pid s e ↔
+    Meta.InputMatchH lm #[hir] ((Input.new hay).setRange pos) pid s e ↔
       pid = 0 ∧ pos ≤ s ∧ e ≤ hay.size ∧ Matches lm hay 0 hir s e := by
   rw [setRange_eq hay pos hpos]
-  unfold Meta.InputMatch
+  unfold Meta.InputMatchH
   constructor
   · rintro ⟨hp, h1, h2, -, h4⟩
     have : pid = 0 := by simp at hp; omega
@@ -245,10 +245,10 @@ theorem inputMatch_range_iff (lm : LookMatcher) (hir : Hir) (hay : ByteArray) (p
 
 theorem inputMatch_window_iff (lm : LookMatcher) (hir : Hir) (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size)
     (pid s e : Nat) :
-    Meta.InputMatch lm #[hir] ({ (Input.new hay).setRange pos with haystackStart := pos } : Input) pid s e ↔
+    Meta.InputMatchH lm #[hir] ({ (Input.new hay).setRange pos with haystackStart := pos } : Input) pid s e ↔
       pid = 0 ∧ pos ≤ s ∧ e ≤ hay.size ∧ Matches lm hay pos hir s e := by
   rw [setRange_eq hay pos hpos]
-  unfold Meta.InputMatch
+  unfold Meta.InputMatchH
   constructor
   · rintro ⟨hp, h1, h2, -, h4⟩
     have : pid = 0 := by simp at hp; omega
@@ -341,7 +341,7 @@ theorem RegexMatcher.findCandidateLineWindow_spec (m : RegexMatcher) (hir : Hir)
   dsimp only at hc1 hc2 hlb hfast hlineTerm hnonMatching hbuild
   cases fl with
   | none =>
-    have hspec := Meta.Regex.searchHalfWith_spec cfg #[hir] (by simpa using hwf) rg hbuild hu hk htw _ hv hno he c.regex hc1
+    have hspec := Meta.Regex.searchHalfWith_specH cfg #[hir] (by simpa using hwf) rg hbuild hu hk htw _ hv hno he c.regex hc1
     rw [hlt, lm_newline] at hspec
     have hrun : (Matcher.findCandidateLineWindow (⟨config, rg, none, nm⟩ : RegexMatcher) hay pos c).2 =
         .ok (((rg.searchHalfWith ({ (Input.new hay).setRange pos with haystackStart := pos } : Input)).run c.regex).1.map
@@ -362,7 +362,7 @@ theorem RegexMatcher.findCandidateLineWindow_spec (m : RegexMatcher) (hir : Hir)
     obtain ⟨fc, hfc, hcc⟩ := hc2 re rfl
     obtain ⟨lits, cfg2, hu2, hk2, hsound, hbytes, hbuild2⟩ := hfast re rfl
     obtain ⟨hwfA, hmA⟩ := litAlt_spec lits
-    have hspec := Meta.Regex.searchHalfWith_spec cfg2 #[Hir.alternation (lits.map Hir.literal)] (by simpa using hwfA) re hbuild2 hu2 hk2 htw
+    have hspec := Meta.Regex.searchHalfWith_specH cfg2 #[Hir.alternation (lits.map Hir.literal)] (by simpa using hwfA) re hbuild2 hu2 hk2 htw
       _ hv hno he fc hcc
     have hrun : (Matcher.findCandidateLineWindow (⟨config, rg, some re, nm⟩ : RegexMatcher) hay pos c).2 =
         .ok (((re.searchHalfWith ({ (Input.new hay).setRange pos with haystackStart := pos } : Input)).run fc).1.map
@@ -374,7 +374,7 @@ theorem RegexMatcher.findCandidateLineWindow_spec (m : RegexMatcher) (hir : Hir)
         rfl
     rw [hrun]
     generalize ((re.searchHalfWith ({ (Input.new hay).setRange pos with haystackStart := pos } : Input)).run fc).1 = r at hspec ⊢
-    have hIM : ∀ (lm : LookMatcher) (pid s e : Nat), Meta.InputMatch lm #[Hir.alternation (lits.map Hir.literal)]
+    have hIM : ∀ (lm : LookMatcher) (pid s e : Nat), Meta.InputMatchH lm #[Hir.alternation (lits.map Hir.literal)]
         ({ (Input.new hay).setRange pos with haystackStart := pos } : Input) pid s e ↔
         pid = 0 ∧ pos ≤ s ∧ e ≤ hay.size ∧ ∃ lit ∈ lits.toList, BytesAt hay s lit.data.toList ∧ e = s + lit.size := by
       intro lm pid s e
@@ -426,7 +426,7 @@ theorem RegexMatcher.shortestMatchAt_spec (m : RegexMatcher) (hir : Hir) (hb : m
   have hc1 := (RegexMatcher.CacheOf.bridge m c hc).1
   obtain ⟨hv, he⟩ := inputRange_valid hay pos hpos hsz
   obtain ⟨_, hno⟩ := inputNew_ok hay pos hsz
-  have hspec := Meta.Regex.searchHalfWith_spec cfg #[hir] (by simpa using hb.wf) m.regex hbuild hu hk htw _ hv hno he c.regex hc1
+  have hspec := Meta.Regex.searchHalfWith_specH cfg #[hir] (by simpa using hb.wf) m.regex hbuild hu hk htw _ hv hno he c.regex hc1
   rw [hlt, lm_newline] at hspec
   have hrun : (Matcher.shortestMatchAt m hay pos c).2 =
       .ok (((m.regex.searchHalfWith ((Input.new hay).setRange pos)).run c.regex).1.map (·.offset)) := by

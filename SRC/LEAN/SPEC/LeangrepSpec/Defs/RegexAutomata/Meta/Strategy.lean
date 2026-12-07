@@ -113,14 +113,15 @@ namespace Leangrep.RegexAutomata.Meta
 open Leangrep.RegexAutomata Leangrep.RegexAutomata.Meta
 open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
 open Leangrep.RegexAutomata.Util.Look (LookMatcher)
-/-- Pattern `pid` of `hirs` matches `[s, e)` inside the search `input`. -/
+/-- Pattern `pid` of `hirs` matches `[s, e)` inside the search `input`, in its haystack up to its end
+(`input.logical`, A-80). -/
 def InputMatch (lm : LookMatcher) (hirs : Array Hir) (input : Input) (pid s e : Nat) : Prop :=
   ∃ hp : pid < hirs.size, input.start ≤ s ∧ e ≤ input.end ∧
     (match input.anchored with
       | .no => True
       | .yes => s = input.start
       | .pattern p => s = input.start ∧ pid = p.asUsize) ∧
-    Matches lm input.haystack input.haystackStart hirs[pid] s e
+    Matches lm input.logical input.haystackStart hirs[pid] s e
 
 end Leangrep.RegexAutomata.Meta
 

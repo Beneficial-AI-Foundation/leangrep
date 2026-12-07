@@ -222,7 +222,7 @@ open Leangrep.RegexAutomata.Util.Look (LookMatcher)
 /-- What `isImpossible` returning true says, one disjunct per early `return true`. -/
 theorem imp_cases (self : RegexInfo) (input : Input) (h : self.isImpossible input = true) :
     (input.haystackStart < input.start ∧ self.isAlwaysAnchoredStart = true) ∨
-    (input.end < input.haystack.size ∧ self.isAlwaysAnchoredEnd = true) ∨
+    (input.end < min input.haystackEnd input.haystack.size ∧ self.isAlwaysAnchoredEnd = true) ∨
     (∃ m, self.propsUnion.minimumLen = some m ∧ input.end - input.start < m) ∨
     (self.isAnchoredStart input = true ∧ self.isAlwaysAnchoredEnd = true ∧
       ∃ M, self.propsUnion.maximumLen = some M ∧ M < input.end - input.start) := by
@@ -231,7 +231,7 @@ theorem imp_cases (self : RegexInfo) (input : Input) (h : self.isImpossible inpu
   by_cases c1 : (decide (input.start > input.haystackStart) && self.isAlwaysAnchoredStart) = true
   · left; simpa using c1
   · simp only [c1] at h
-    by_cases c2 : (decide (input.end < input.haystack.size) && self.isAlwaysAnchoredEnd) = true
+    by_cases c2 : (decide (input.end < min input.haystackEnd input.haystack.size) && self.isAlwaysAnchoredEnd) = true
     · right; left; simpa using c2
     · simp only [c2] at h
       cases hm : self.propsUnion.minimumLen with
@@ -296,14 +296,16 @@ theorem RegexInfo.isImpossible_spec (config : Config) (hirs : Array Hir) (hwf : 
     ∀ pid s e, ¬ InputMatch lm hirs input pid s e := by
   intro pid s e ⟨hp, hst, hen, hanch, hm⟩
   have hw : hirs[pid].WF := hwf _ (Array.getElem_mem_toList hp)
-  obtain ⟨hmin, hmax, hpre, hsuf⟩ := props_sound _ hw lm input.haystack input.haystackStart s e hm
+  obtain ⟨hmin, hmax, hpre, hsuf⟩ := props_sound _ hw lm input.logical input.haystackStart s e hm
   obtain ⟨u1, u2, u3, u4⟩ := union_facts config hirs pid hp
   have hle := Matches.le hm
-  obtain ⟨hv1, hv2, _⟩ := hin
+  obtain ⟨hv1, _, hv2, _⟩ := hin
+  have hls : input.logical.size = min input.haystackEnd input.haystack.size := by
+    unfold Input.logical; rw [ByteArray.size_extract]; omega
   have hAS : (RegexInfo.new config hirs).isAlwaysAnchoredStart = true →
       s = input.haystackStart := fun h => lookStart_eq (hpre _ (u1 _ h))
   have hAE : (RegexInfo.new config hirs).isAlwaysAnchoredEnd = true →
-      e = input.haystack.size := fun h => lookEnd_eq (hsuf _ (u2 _ h))
+      e = input.logical.size := fun h => lookEnd_eq (hsuf _ (u2 _ h))
   rcases imp_cases _ _ himp with ⟨c1, c2⟩ | ⟨c1, c2⟩ | ⟨m, c1, c2⟩ | ⟨c1, c2, M, c3, c4⟩
   · have := hAS c2; omega
   · have := hAE c2; omega
@@ -327,5 +329,37 @@ theorem RegexInfo.isImpossible_spec (config : Config) (hirs : Array Hir) (hwf : 
 #print axioms RegexInfo.isImpossible_spec
 
 end Phase20
+
+section End
+open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+
+/-- `Meta.InputMatch` on the haystack itself (P21.19, A-80; see `Nfa/Thompson/Nfa.lean`). -/
+def InputMatchH (lm : LookMatcher) (hirs : Array Hir) (input : Input) (pid s e : Nat) : Prop :=
+  ∃ hp : pid < hirs.size, input.start ≤ s ∧ e ≤ input.end ∧
+    (match input.anchored with
+      | .no => True
+      | .yes => s = input.start
+      | .pattern p => s = input.start ∧ pid = p.asUsize) ∧
+    Matches lm input.haystack input.haystackStart hirs[pid] s e
+
+/-- `Meta.HalfSpec` on the haystack itself. -/
+def HalfSpecH (lm : LookMatcher) (hirs : Array Hir) (input : Input) : Option HalfMatch → Prop
+  | none => ∀ pid s e, ¬ InputMatchH lm hirs input pid s e
+  | some hm => ∃ s, InputMatchH lm hirs input hm.pattern.asUsize s hm.offset ∧
+      ∀ pid s' e', InputMatchH lm hirs input pid s' e' → s ≤ s'
+
+theorem inputMatch_cut {lm : LookMatcher} {hirs : Array Hir} {i : Input} {pid s e : Nat} :
+    InputMatch lm hirs i pid s e ↔ InputMatchH lm hirs i.cut pid s e := Iff.rfl
+
+theorem halfSpec_cut {lm : LookMatcher} {hirs : Array Hir} {i : Input} {r : Option HalfMatch} :
+    HalfSpec lm hirs i r ↔ HalfSpecH lm hirs i.cut r := by
+  cases r <;> exact Iff.rfl
+
+theorem inputMatch_iff {lm : LookMatcher} {hirs : Array Hir} {i : Input} (h : i.haystackEnd = i.haystack.size)
+    {pid s e : Nat} : InputMatch lm hirs i pid s e ↔ InputMatchH lm hirs i pid s e := by
+  unfold InputMatch InputMatchH; rw [Input.logical_eq i h]; exact Iff.rfl
+
+end End
 
 end Leangrep.RegexAutomata.Meta

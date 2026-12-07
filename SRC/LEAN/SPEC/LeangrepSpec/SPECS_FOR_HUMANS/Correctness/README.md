@@ -4,7 +4,7 @@
 `SRC/LEAN/SPEC/DEPENDENCIES.md` shows which specs the others are built on):
 
 - **Line matching** (`LineMatching.lean`, 3 specs): the matcher built from your patterns finds exactly the lines they match (the closing theorems of PLAN.md Phase 20).
-- **Regex engine** (`RegexEngine.lean`, 5 specs): the yes/no regex check, the PikeVM, and the fast engine's fallback; the half search, the NFA compiler and the lazy DFA are SECONDARY specs they rest on.
+- **Regex engine** (`RegexEngine.lean`, 5 specs): the yes/no regex check, the PikeVM, and the fast engine's fallback; the half search, the NFA compiler and the lazy DFA are SECONDARY specs they rest on. A search's text is the haystack up to its end (`Input.haystackEnd`, the haystack's size unless a caller sets it: A-80); the definitions in `SPEC/LeangrepSpec/Defs/` read that text (`Input.logical`).
 - **Regex meaning** (`RegexMeaning.lean`, 6 specs): the executable definition of what a pattern matches agrees with the mathematical one; class negation; UTF-8 byte ranges of character ranges.
 - **Literal shortcuts** (`LiteralShortcuts.lean`, 2 specs): no match contains the line terminator; the search of a pattern that is a long list of fixed texts.
 - **Globs** (`Globs.lean`, 2 specs): the set of globs reports exactly the globs that match a path; the executable glob definition agrees with the mathematical one.

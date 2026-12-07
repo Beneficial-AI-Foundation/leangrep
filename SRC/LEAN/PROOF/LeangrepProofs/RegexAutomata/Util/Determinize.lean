@@ -701,7 +701,7 @@ structure Rep (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S : State) (m
   threads : nfa.Threads input k th
   closed : nfa.EpsClosedNC input.haystack input.haystackStart k (th.map (·.1))
   record : (mat = none ∧ rs = none) ∨
-    ∃ r p e, mat = some (HalfMatch.new p e) ∧ rs = some r ∧ nfa.InputMatch input p r e ∧ e < k ∧ ∀ t ∈ th, t.2 ≤ r
+    ∃ r p e, mat = some (HalfMatch.new p e) ∧ rs = some r ∧ nfa.InputMatchH input p r e ∧ e < k ∧ ∀ t ∈ th, t.2 ≤ r
   covers : nfa.CoversNC input anch k (k + 1) th rs
   look : LookOk nfa input k S
   accounted : nfa.Accounted input k rs
@@ -7954,7 +7954,7 @@ theorem loop_targets (nfa : NFA) (b : UInt8) (hpre : nfa.PrefixShape) (hne : nfa
 theorem next_stage1 (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Bool) (k : Nat) (S : State)
     (mat : Option HalfMatch) (th : List (StateID × Nat)) (rs : Option Nat) (b : UInt8) (s1 s2 : SparseSet)
     (stack : Stack) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape)
-    (hkind : kind = .leftmostFirst) (hrev : nfa.reverse = false) (hv : input.Valid) (hk : k < input.end)
+    (hkind : kind = .leftmostFirst) (hrev : nfa.reverse = false) (hv : input.ValidH) (hk : k < input.end)
     (hb : input.haystack[k]! = b) (hs1 : s1.Wf nfa.states.size) (hs2 : s2.Wf nfa.states.size) (hs2e : s2.len = 0)
     (hstack : stack.items = #[]) (hmem : SparseSet.members s1 = recomp nfa S (unitAt input.haystack k))
     (hrep : Rep nfa input anch k S mat th rs) :
@@ -8129,7 +8129,7 @@ theorem next_th_same (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Bool
     (mat : Option HalfMatch) (th : List (StateID × Nat)) (rs : Option Nat) (b : UInt8) (s1 s2 : SparseSet)
     (stack : Stack) (S' : State) (hS' : S' = tailState nfa kind b s1 s2 stack) (hwf : nfa.WF)
     (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary)
-    (hkind : kind = .leftmostFirst) (hrev : nfa.reverse = false) (hv : input.Valid) (hk : k < input.end)
+    (hkind : kind = .leftmostFirst) (hrev : nfa.reverse = false) (hv : input.ValidH) (hk : k < input.end)
     (hb : input.haystack[k]! = b)
     (hq : nfa.lookSetAny.containsWordUnicode = true →
       input.haystack[k]! < 0x80 ∧ (k + 1 < input.haystack.size → input.haystack[k + 1]! < 0x80))
@@ -8364,7 +8364,7 @@ theorem next_th_grow (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Bool
     (mat : Option HalfMatch) (th : List (StateID × Nat)) (rs : Option Nat) (b : UInt8) (s1 s2 : SparseSet)
     (stack : Stack) (S' : State) (hS' : S' = tailState nfa kind b s1 s2 stack) (hwf : nfa.WF)
     (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary)
-    (hkind : kind = .leftmostFirst) (hrev : nfa.reverse = false) (hv : input.Valid) (hk : k < input.end)
+    (hkind : kind = .leftmostFirst) (hrev : nfa.reverse = false) (hv : input.ValidH) (hk : k < input.end)
     (hb : input.haystack[k]! = b)
     (hq : nfa.lookSetAny.containsWordUnicode = true →
       input.haystack[k]! < 0x80 ∧ (k + 1 < input.haystack.size → input.haystack[k + 1]! < 0x80))
@@ -8613,7 +8613,7 @@ theorem next_prefix (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Bool)
     (mat : Option HalfMatch) (th : List (StateID × Nat)) (rs : Option Nat) (b : UInt8) (s1 s2 : SparseSet)
     (stack : Stack) (S' : State) (hS' : S' = tailState nfa kind b s1 s2 stack) (hwf : nfa.WF)
     (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary)
-    (hkind : kind = .leftmostFirst) (hrev : nfa.reverse = false) (hv : input.Valid)
+    (hkind : kind = .leftmostFirst) (hrev : nfa.reverse = false) (hv : input.ValidH)
     (hanch : anch = nfa.isAlwaysStartAnchored) (hk : k < input.end) (hb : input.haystack[k]! = b)
     (hs1 : s1.Wf nfa.states.size) (hs2 : s2.Wf nfa.states.size) (hs2e : s2.len = 0) (hstack : stack.items = #[])
     (hmem : SparseSet.members s1 = recomp nfa S (unitAt input.haystack k))
@@ -8924,7 +8924,7 @@ theorem loop_not_stepped_of_match (nfa : NFA) (R : List StateID) (hpre : nfa.Pre
 
 theorem next_record (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S : State) (mat : Option HalfMatch)
     (th th' : List (StateID × Nat)) (rs : Option Nat) (S' : State) (hwf : nfa.WF)
-    (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hv : input.Valid) (hno : input.anchored = .no)
+    (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hv : input.ValidH) (hno : input.anchored = .no)
     (hsa : nfa.StartsAnchored) (hanch : anch = nfa.isAlwaysStartAnchored) (hk : k < input.end)
     (hrep : Rep nfa input anch k S mat th rs)
     (hstep : StepOf nfa input k (recomp nfa S (unitAt input.haystack k)) th th')
@@ -8933,7 +8933,7 @@ theorem next_record (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S : Sta
       nfa.state m = .match pid → S'.matchPattern 0 = pid) :
     ((matAfter S' k mat = none ∧ rsAfter nfa th rs = none) ∨
       ∃ r p e, matAfter S' k mat = some (HalfMatch.new p e) ∧ rsAfter nfa th rs = some r ∧
-        nfa.InputMatch input p r e ∧ e < k + 1 ∧ ∀ t ∈ th', t.2 ≤ r) ∧
+        nfa.InputMatchH input p r e ∧ e < k + 1 ∧ ∀ t ∈ th', t.2 ≤ r) ∧
       nfa.Accounted input (k + 1) (rsAfter nfa th rs) := by
   have hsorted := hrep.threads.1
   have hrec : ∀ r, rs = some r → ∀ t ∈ th, t.2 ≤ r := by
@@ -9040,7 +9040,7 @@ theorem next_rep (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Bool) (k
     (mat : Option HalfMatch) (th : List (StateID × Nat)) (rs : Option Nat)
     (sparses : SparseSets) (stack : Stack)
     (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary)
-    (hrev : nfa.reverse = false) (hkind : kind = .leftmostFirst) (hv : input.Valid) (hno : input.anchored = .no)
+    (hrev : nfa.reverse = false) (hkind : kind = .leftmostFirst) (hv : input.ValidH) (hno : input.anchored = .no)
     (hsa : nfa.StartsAnchored)
     (hanch : anch = nfa.isAlwaysStartAnchored) (hk : k < input.end)
     (hq : nfa.lookSetAny.containsWordUnicode = true →
@@ -9519,7 +9519,7 @@ theorem flags_byte (nfa : NFA) (hrev : nfa.reverse = false) (b : UInt8) :
 
 theorem start_look (nfa : NFA) (input : Input) (nfaStartId : StateID) (stack : Stack) (set : SparseSet)
     (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hsum : nfa.LookSummary)
-    (hrev : nfa.reverse = false) (hv : input.Valid) (hse : input.start ≤ input.end) (hid : nfaStartId.asUsize < nfa.states.size)
+    (hrev : nfa.reverse = false) (hv : input.ValidH) (hse : input.start ≤ input.end) (hid : nfaStartId.asUsize < nfa.states.size)
     (hset : set.Wf nfa.states.size) (hstack : stack.items = #[])
     (hq : nfa.lookSetAny.containsWordUnicode = true →
       (input.start < input.haystack.size → input.haystack[input.start]! < 0x80) ∧
@@ -9774,7 +9774,7 @@ theorem startW (nfa : NFA) (input : Input) (S : State) (new : List StateID) (LH 
 
 theorem startBuilder_rep (nfa : NFA) (input : Input) (anch : Bool) (stack : Stack) (set : SparseSet)
     (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary)
-    (hrev : nfa.reverse = false) (hv : input.Valid) (hse : input.start ≤ input.end) (hno : input.anchored = .no) (hsa : nfa.StartsAnchored)
+    (hrev : nfa.reverse = false) (hv : input.ValidH) (hse : input.start ≤ input.end) (hno : input.anchored = .no) (hsa : nfa.StartsAnchored)
     (hanch : anch = nfa.isAlwaysStartAnchored)
     (hq : nfa.lookSetAny.containsWordUnicode = true →
       (input.start < input.haystack.size → input.haystack[input.start]! < 0x80) ∧

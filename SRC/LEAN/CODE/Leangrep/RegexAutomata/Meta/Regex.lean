@@ -88,13 +88,16 @@ def builder : Builder := Builder.new
 /-! ### Searches with a cache -/
 
 def searchWith (self : Regex) (input : Input) : StateM Cache (Option Match) :=
+  let input := input.toEnd
   if self.info.isImpossible input then pure none else self.strat.search input
 
 def searchHalfWith (self : Regex) (input : Input) : StateM Cache (Option HalfMatch) :=
+  let input := input.toEnd
   if self.info.isImpossible input then pure none else self.strat.searchHalf input
 
 def searchSlotsWith (self : Regex) (input : Input) (slots : Array (Option Nat)) :
     StateM Cache (Option PatternID × Array (Option Nat)) :=
+  let input := input.toEnd
   if self.info.isImpossible input then pure (none, slots) else self.strat.searchSlots input slots
 
 def searchCapturesWith (self : Regex) (input : Input) (caps : Captures) : StateM Cache Captures := do
@@ -104,7 +107,7 @@ def searchCapturesWith (self : Regex) (input : Input) (caps : Captures) : StateM
 
 /-- An earliest search: is there a match at all? -/
 def isMatchWith (self : Regex) (input : Input) : StateM Cache Bool :=
-  let input := input.setEarliest true
+  let input := (input.setEarliest true).toEnd
   if self.info.isImpossible input then pure false else self.strat.isMatch input
 
 /-! ### Searches on a fresh cache -/

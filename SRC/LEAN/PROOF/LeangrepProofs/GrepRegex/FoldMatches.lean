@@ -667,7 +667,7 @@ theorem impossibleTo_eq (info : Meta.RegexInfo) (hay : ByteArray) (pos : Nat) (h
   unfold Meta.RegexInfo.isImpossible RegexMatcher.impossibleTo
   simp only [Id.run, pure, Input.start, Input.end, Input.getSpan, Span.len, Meta.RegexInfo.isAnchoredStart,
     Input.getAnchored, Anchored.isAnchored, Nat.lt_irrefl, gt_iff_lt, decide_false, Bool.false_and,
-    Bool.false_eq_true, ↓reduceIte, Bool.false_or]
+    Bool.false_eq_true, ↓reduceIte, Bool.false_or, Nat.min_self]
   by_cases h0 : (0 < pos && info.isAlwaysAnchoredStart) = true
   · simp only [h0, ↓reduceIte]
   · simp only [h0, Bool.false_eq_true, ↓reduceIte]
@@ -689,6 +689,11 @@ theorem impossibleTo_eq (info : Meta.RegexInfo) (hay : ByteArray) (pos : Nat) (h
             · simp [h3]
         · simp only [h2, Bool.false_eq_true, ↓reduceIte]
 
+/-- The matcher's input has no end before its haystack's (P21.19): the search entries' `toEnd` is the input. -/
+theorem input_toEnd (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) :
+    (RegexMatcher.input hay pos).toEnd = RegexMatcher.input hay pos := by
+  unfold RegexMatcher.input; rw [setRange_eq hay pos hpos]; exact Input.toEnd_self _ (Nat.le_refl _)
+
 /-- `findAt` on the cache's main half. -/
 theorem findAt_eq (m : RegexMatcher) (hay : ByteArray) (pos : Nat) (regex : Meta.Cache) (fastLine : Option Meta.Cache) :
     Matcher.findAt m hay pos ⟨regex, fastLine⟩ =
@@ -705,7 +710,7 @@ theorem findAt_pre (m : RegexMatcher) (p : Meta.Pre) (hst : m.regex.strat = .pre
           let x := Match.new PatternID.ZERO sp
           Matcher.Match.new x.start x.end)) := by
   obtain ⟨regex, fastLine⟩ := cache
-  rw [findAt_eq, Meta.Regex.searchWith_run, impossibleTo_eq _ _ _ hpos]
+  rw [findAt_eq, Meta.Regex.searchWith_run, input_toEnd hay pos hpos, impossibleTo_eq _ _ _ hpos]
   by_cases hi : RegexMatcher.impossibleTo m.regex.info pos hay.size = true
   · simp only [hi, ↓reduceIte]
     rfl
@@ -784,7 +789,7 @@ theorem findAt_core (m : RegexMatcher) (c : Meta.Core) (hst : m.regex.strat = .c
       match RegexMatcher.coreFind c h m.regex.info hay pos rest hc with
       | (r, rest, hc) =>
         (⟨{ rest with hybrid := some hc }, fastLine⟩, .ok (r.map fun x => Matcher.Match.new x.start x.end)) := by
-  rw [findAt_eq, Meta.Regex.searchWith_run]
+  rw [findAt_eq, Meta.Regex.searchWith_run, input_toEnd hay pos hpos]
   unfold RegexMatcher.coreFind RegexMatcher.input
   rw [setRange_eq hay pos hpos]
   by_cases hi : m.regex.info.isImpossible

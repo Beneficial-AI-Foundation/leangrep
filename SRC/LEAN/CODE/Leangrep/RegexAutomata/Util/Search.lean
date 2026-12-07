@@ -25,6 +25,13 @@ Deliberate differences from Rust:
   forward start state (`Start.Config.fromInputForward`) and the reverse search's end-of-input
   step (`Dfa.Search.eoiRev`, which also keeps the reverse accelerator at or above
   `input.start`, P12R.3). The overlapping searches and the lazy DFA are not ported.
+- `Input.haystackEnd` (PLAN.md P21.19, A-73, A-80), the twin of `haystackStart`: the logical
+  haystack is `haystack[..haystackEnd]` (`Input.logical`), so that a search can end at a line's end
+  without a copy of the buffer up to it. By default the haystack's size, which changes nothing. Not
+  Rust's. Every search entry of `meta`, the PikeVM and the lazy DFA honours it by searching
+  `Input.toEnd` (the copy cut at the end when the end is below the size, `Input.cut`), and
+  `RegexInfo.isImpossible` reads it; the dense DFA (`Dfa.Search`, bstr's grapheme machines) and the
+  overlapping searches do not.
 -/
 namespace Leangrep.RegexAutomata
 
@@ -89,6 +96,9 @@ structure Input where
   /-- The logical haystack's start: look-around treats it as the start of the haystack and
   never looks before it (not Rust's; see the module header). -/
   haystackStart : Nat := 0
+  /-- The logical haystack's end: a search reads no byte at or after it, and its end of input is
+  there (not Rust's; see the module header). By default the haystack's size. -/
+  haystackEnd : Nat := haystack.size
   deriving Inhabited
 
 namespace Input
@@ -131,6 +141,20 @@ def isDone (self : Input) : Bool := self.span.start > self.span.end
 /-- Does `offset` fall on a UTF-8 boundary of the haystack? Unspecified for invalid UTF-8. -/
 def isCharBoundary (self : Input) (offset : Nat) : Bool :=
   Util.Utf8.isBoundary self.haystack offset
+
+/-- The bytes a search of `self` reads: its haystack up to its end (A-80). -/
+def logical (self : Input) : ByteArray := self.haystack.extract 0 self.haystackEnd
+
+/-- The same search on the copy of the haystack cut at its end. -/
+def cut (self : Input) : Input := { self with haystack := self.logical, haystackEnd := self.logical.size }
+
+/-- The input a search entry runs on: the cut when the end is below the haystack's size (a copy),
+`self` otherwise. Nothing sets an end below the size yet (PLAN.md P21.19), so the copy is never made. -/
+@[inline] def toEnd (self : Input) : Input :=
+  if self.haystackEnd < self.haystack.size then self.cut else self
+
+-- ponytail: every search entry runs on `toEnd`, a copy whenever an end is below the size; the engines read the
+-- end themselves (PLAN.md step 5's later tasks: the lazy DFA's, then the PikeVM's) to take the copy away.
 
 end Input
 

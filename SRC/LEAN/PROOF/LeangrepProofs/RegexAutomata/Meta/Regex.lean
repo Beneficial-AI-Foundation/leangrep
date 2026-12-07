@@ -19,14 +19,14 @@ its own searches make and leave (`Regex.CacheOf`), meet the specification on the
 Piece a (this section so far): `TwoWayAgrees`, the tested hypothesis that Memchr's Two-Way search agrees with the naive
 one on the finders `Finder.new` builds (PR-60), and what it gives the prefilter proofs of Phase 13:
 `TwoWayAgrees.hTW`, `Choice.find_start_ge` (A-48, PR-39 option X), `Prefilter.new_mono` (the `hmono` of
-`PikeVM.search_spec`) and `prefixPrefilter_skips` (the `PrefilterSkips` that `DFA.trySearchFwd_spec` and
+`PikeVM.search_spec`) and `prefixPrefilter_skips` (the `PrefilterSkipsH` that `DFA.trySearchFwd_spec` and
 `PikeVM.search_spec` take, for the prefilter `Core` builds from the prefix literals).
 -/
 
 namespace Leangrep.RegexAutomata.Meta
 open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
 open Leangrep.RegexAutomata.Util.Look (LookMatcher)
-open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkips)
+open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkipsH)
 
 -- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/RegexAutomata/Meta/Regex.lean`)
 /-- `TwoWayAgrees` gives the local `hTW` of `Choice.find_exact` and `Choice.find_start_ge`, for a choice `Choice.new` built (PR-60). -/
@@ -69,7 +69,7 @@ end Leangrep.RegexAutomata.Util
 namespace Leangrep.RegexAutomata.Meta
 open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
 open Leangrep.RegexAutomata.Util.Look (LookMatcher)
-open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkips)
+open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkipsH)
 
 /-- The prefilter `Prefilter.new` builds never returns a start before the span's, on a haystack a `USize` can index
 (A-48, PR-39 option X: `PikeVM.search_spec`'s `hmono`, for `Core`'s prefilter). -/
@@ -87,21 +87,21 @@ theorem Prefilter.new_mono (htw : TwoWayAgrees) (kind : MatchKind) (needles : Ar
 #print axioms Prefilter.new_mono
 
 
-/-- The prefilter built from the prefix literals skips only where no match starts (`PrefilterSkips`, for `Core`'s
-prefilter), on an input a `USize` can index; `Starts` is any set of positions where a match of the HIRs starts inside
+/-- The prefilter built from the prefix literals skips only where no match starts (`PrefilterSkipsH`, for `Core`'s
+prefilter), on an input a `USize` can index; `StartsH` is any set of positions where a match of the HIRs starts inside
 the search. -/
 theorem prefixPrefilter_skips (htw : TwoWayAgrees) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF)
     (lits : Array Hir.Literal.Literal) (hl : (Util.Prefilter.prefixes .leftmostFirst hirs).literals = some lits)
     (pf : Util.Prefilter) (hpf : Util.Prefilter.new .leftmostFirst (Util.Prefilter.needles lits) = some pf)
-    (lm : LookMatcher) (input : Input) (hin : input.Valid) (Starts : Nat → Prop)
-    (hS : ∀ p, Starts p → ∃ pid e, InputMatch lm hirs input pid p e) :
-    PrefilterSkips pf input Starts := by
+    (lm : LookMatcher) (input : Input) (hin : input.ValidH) (StartsH : Nat → Prop)
+    (hS : ∀ p, StartsH p → ∃ pid e, InputMatchH lm hirs input pid p e) :
+    PrefilterSkipsH pf input StartsH := by
   unfold Util.Prefilter.new at hpf
   obtain ⟨c, hc, rfl⟩ := Option.map_eq_some_iff.1 hpf
   have hsz := hin.size_lt
   have hTW := htw.hTW .leftmostFirst (Util.Prefilter.needles lits) c hc
   -- a position where a match starts is where a needle occurs
-  have key : ∀ pos p, pos ≤ p → Starts p →
+  have key : ∀ pos p, pos ≤ p → StartsH p →
       ∃ id, id < (Util.Prefilter.needles lits).size ∧
         Util.OccursIn (Util.Prefilter.needles lits)[id]! input.haystack ⟨pos, input.end⟩ p := by
     intro pos p hp hSt
@@ -199,16 +199,16 @@ theorem AltDenotes.matches_iff {alt : Hir} {bs : List UInt8} (h : AltDenotes alt
 #print axioms AltDenotes.matches_iff
 
 
-/-- A `Pre` answers an unanchored half search as `HalfSpec` says when the `find` of its choice, on the input's span, either
+/-- A `Pre` answers an unanchored half search as `HalfSpecH` says when the `find` of its choice, on the input's span, either
 returns a span that is the leftmost match (a match of pattern 0 that no match starts before), or returns none and there is
 no match at all. -/
 theorem Pre.half_of_find (pre : Pre) (hirs : Array Hir) (lm : LookMatcher) (input : Input)
     (hno : input.anchored = .no)
     (hsome : ∀ sp, pre.pre.find input.haystack input.span = some sp → sp.start ≤ sp.end ∧
-      InputMatch lm hirs input 0 sp.start sp.end ∧
-      ∀ pid s e, InputMatch lm hirs input pid s e → sp.start ≤ s)
-    (hnone : pre.pre.find input.haystack input.span = none → ∀ pid s e, ¬ InputMatch lm hirs input pid s e) :
-    HalfSpec lm hirs input ((pre.search input).map fun m => HalfMatch.new m.pattern m.end) := by
+      InputMatchH lm hirs input 0 sp.start sp.end ∧
+      ∀ pid s e, InputMatchH lm hirs input pid s e → sp.start ≤ s)
+    (hnone : pre.pre.find input.haystack input.span = none → ∀ pid s e, ¬ InputMatchH lm hirs input pid s e) :
+    HalfSpecH lm hirs input ((pre.search input).map fun m => HalfMatch.new m.pattern m.end) := by
   unfold Pre.search
   by_cases hd : input.isDone = true
   · simp only [hd, ite_true, Option.map_none]
@@ -294,8 +294,8 @@ theorem Pre.fromPrefixes_some (info : RegexInfo) (prefixes : Hir.Literal.Seq) (p
 theorem Pre.fromPrefixes_half (htw : TwoWayAgrees) (cfg : Config) (hirs : Array Hir)
     (hwf : ∀ h ∈ hirs.toList, h.WF) (pre : Pre)
     (h : Pre.fromPrefixes (RegexInfo.new cfg hirs) (Util.Prefilter.prefixes (RegexInfo.new cfg hirs).config.matchKind hirs) = some pre)
-    (lm : LookMatcher) (input : Input) (hin : input.Valid) (hno : input.anchored = .no) :
-    HalfSpec lm hirs input ((pre.search input).map fun m => HalfMatch.new m.pattern m.end) := by
+    (lm : LookMatcher) (input : Input) (hin : input.ValidH) (hno : input.anchored = .no) :
+    HalfSpecH lm hirs input ((pre.search input).map fun m => HalfMatch.new m.pattern m.end) := by
   obtain ⟨lits, choice, hx, hlen, hlook, hkind, hl, hc, rfl⟩ := Pre.fromPrefixes_some _ _ pre h
   have hsz1 : hirs.size = 1 := by simpa [RegexInfo.patternLen, RegexInfo.new] using hlen
   obtain ⟨hir, hh⟩ := Array.size_eq_one_iff.mp hsz1
@@ -312,7 +312,7 @@ theorem Pre.fromPrefixes_half (htw : TwoWayAgrees) (cfg : Config) (hirs : Array 
     intro i hi
     simp [Util.Prefilter.needles, Hir.Literal.Literal.asBytes, hi]
   have hns : (Util.Prefilter.needles lits).size = lits.size := by simp [Util.Prefilter.needles]
-  have K : ∀ pid s e, InputMatch lm #[hir] input pid s e →
+  have K : ∀ pid s e, InputMatchH lm #[hir] input pid s e →
       pid = 0 ∧ input.start ≤ s ∧ e ≤ input.end ∧ Matches lm input.haystack input.haystackStart hir s e := by
     intro pid s e hm
     obtain ⟨hp, h1, h2, -, hm⟩ := hm
@@ -322,7 +322,7 @@ theorem Pre.fromPrefixes_half (htw : TwoWayAgrees) (cfg : Config) (hirs : Array 
     subst hp0
     exact ⟨rfl, h1, h2, hm⟩
   -- a match is a needle occurrence in the search's span
-  have hocc : ∀ s e, InputMatch lm #[hir] input 0 s e →
+  have hocc : ∀ s e, InputMatchH lm #[hir] input 0 s e →
       ∃ id, id < (Util.Prefilter.needles lits).size ∧
         Util.OccursIn (Util.Prefilter.needles lits)[id]! input.haystack input.span s := by
     intro s e hm
@@ -388,8 +388,8 @@ theorem Pre.fromPrefixes_half (htw : TwoWayAgrees) (cfg : Config) (hirs : Array 
 /-- `Pre` from `Pre.fromAlternationLiterals` answers a half search as the HIRs' specification says. -/
 theorem Pre.fromAlternationLiterals_half (cfg : Config) (hirs : Array Hir) (pre : Pre)
     (h : Pre.fromAlternationLiterals (RegexInfo.new cfg hirs) hirs = some pre)
-    (lm : LookMatcher) (input : Input) (hin : input.Valid) (hno : input.anchored = .no) :
-    HalfSpec lm hirs input ((pre.search input).map fun m => HalfMatch.new m.pattern m.end) := by
+    (lm : LookMatcher) (input : Input) (hin : input.ValidH) (hno : input.anchored = .no) :
+    HalfSpecH lm hirs input ((pre.search input).map fun m => HalfMatch.new m.pattern m.end) := by
   obtain ⟨lits, rk, hl, hrk, -, hfind, -⟩ := Pre.fromAlternationLiterals_spec (RegexInfo.new cfg hirs) hirs pre h
   obtain ⟨hir, alts, hh, hk, hsz1, h3000, hAlt⟩ := alternationLiterals_spec _ hirs lits hl
   subst hh
@@ -398,11 +398,11 @@ theorem Pre.fromAlternationLiterals_half (cfg : Config) (hirs : Array Hir) (pre 
   subst hk
   have hend := hin.end_le
   have hmin : min input.end input.haystack.size = input.end := by omega
-  have E : ∀ pid s e, InputMatch lm #[⟨.alternation alts, p⟩] input pid s e ↔
+  have E : ∀ pid s e, InputMatchH lm #[⟨.alternation alts, p⟩] input pid s e ↔
       pid = 0 ∧ input.start ≤ s ∧ e ≤ input.end ∧
         ∃ i, ∃ hi : i < lits.size, BytesAt input.haystack s lits[i].toList ∧ e = s + lits[i].size := by
     intro pid s e
-    unfold InputMatch
+    unfold InputMatchH
     simp only [hno]
     constructor
     · rintro ⟨hp, h1, h2, hm⟩
@@ -476,7 +476,7 @@ end Leangrep.RegexAutomata.Meta
 namespace Leangrep.RegexAutomata.Meta
 open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
 open Leangrep.RegexAutomata.Util.Look (LookMatcher)
-open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkips)
+open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkipsH)
 
 -- ===== P20.19c: the compiler's NFA, seen from the HIRs =====
 
@@ -668,14 +668,14 @@ theorem RegexInfo.isAlwaysAnchoredStart_of (config : Config) (hirs : Array Hir) 
 #guard_msgs in
 #print axioms RegexInfo.isAlwaysAnchoredStart_of
 
-/-- The NFA's `InputMatch` is the HIRs' (`compile_spec`'s anchored conjunct), for an unanchored search. -/
+/-- The NFA's `InputMatchH` is the HIRs' (`compile_spec`'s anchored conjunct), for an unanchored search. -/
 theorem NFA.inputMatch_iff (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (nfa : NFA)
     (hcomp : comp.compile hirs = .ok nfa) (hrevc : comp.config.getReverse = false)
     (hpre : comp.config.getUnanchoredPrefix = true) (input : Input) (hno : input.anchored = .no)
     (pid : PatternID) (s e : Nat) :
-    nfa.InputMatch input pid s e ↔ InputMatch nfa.lookMatcher hirs input pid.asUsize s e := by
+    nfa.InputMatchH input pid s e ↔ InputMatchH nfa.lookMatcher hirs input pid.asUsize s e := by
   obtain ⟨-, -, -, -, -, hA, -, -⟩ := Compiler.compile_spec comp hirs hwf nfa hcomp hrevc hpre
-  simp only [NFA.InputMatch, InputMatch, hno]
+  simp only [NFA.InputMatchH, InputMatchH, hno]
   rw [hA input.haystack input.haystackStart s e pid]
   constructor
   · rintro ⟨h1, h2, hp, hm⟩
@@ -707,11 +707,11 @@ theorem compile_pats_le (comp : Compiler) (hirs : Array Hir) (nfa : NFA) (hcomp 
 theorem NFA.halfSpec_meta (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (nfa : NFA)
     (hcomp : comp.compile hirs = .ok nfa) (hrevc : comp.config.getReverse = false)
     (hpre : comp.config.getUnanchoredPrefix = true) (input : Input) (hno : input.anchored = .no)
-    (m : Option HalfMatch) (h : nfa.HalfSpec input m) : HalfSpec nfa.lookMatcher hirs input m := by
+    (m : Option HalfMatch) (h : nfa.HalfSpecH input m) : HalfSpecH nfa.lookMatcher hirs input m := by
   have hle := compile_pats_le comp hirs nfa hcomp
   have hiff := fun pid s e => NFA.inputMatch_iff comp hirs hwf nfa hcomp hrevc hpre input hno pid s e
-  have hback : ∀ (pid : Nat) s e, InputMatch nfa.lookMatcher hirs input pid s e →
-      nfa.InputMatch input (PatternID.newUnchecked pid) s e := by
+  have hback : ∀ (pid : Nat) s e, InputMatchH nfa.lookMatcher hirs input pid s e →
+      nfa.InputMatchH input (PatternID.newUnchecked pid) s e := by
     intro pid s e hm
     obtain ⟨hp, -⟩ := id hm
     rw [hiff, patternID_asUsize_newUnchecked (by omega)]
@@ -731,7 +731,7 @@ end Leangrep.RegexAutomata.Meta
 namespace Leangrep.RegexAutomata.Meta
 open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
 open Leangrep.RegexAutomata.Util.Look (LookMatcher)
-open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkips)
+open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkipsH)
 
 /-! ### P20.19d: what the port builds (`strategyNew`, `Core.new`, `hybridEngineNew`, `trySearch`)
 
@@ -952,7 +952,7 @@ end Leangrep.RegexAutomata.Meta
 namespace Leangrep.RegexAutomata.Meta
 open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
 open Leangrep.RegexAutomata.Util.Look (LookMatcher)
-open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkips)
+open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkipsH)
 
 /-! ### P20.19e: `Core.spec`
 
@@ -981,23 +981,23 @@ theorem CorePre.mono (htw : TwoWayAgrees) {info : RegexInfo} {hirs : Array Hir} 
 /-- `Core`'s prefilter skips only where no match starts. -/
 theorem CorePre.skips (htw : TwoWayAgrees) {info : RegexInfo} {hirs : Array Hir} {pre : Option Util.Prefilter}
     (hwf : ∀ h ∈ hirs.toList, h.WF) (h : CorePre info hirs pre) (hk : info.config.matchKind = .leftmostFirst)
-    (lm : LookMatcher) (input : Input) (hin : input.Valid) (Starts : Nat → Prop)
-    (hS : ∀ p, Starts p → ∃ pid e, InputMatch lm hirs input pid p e) :
-    ∀ p, pre = some p → PrefilterSkips p input Starts := by
+    (lm : LookMatcher) (input : Input) (hin : input.ValidH) (StartsH : Nat → Prop)
+    (hS : ∀ p, StartsH p → ∃ pid e, InputMatchH lm hirs input pid p e) :
+    ∀ p, pre = some p → PrefilterSkipsH p input StartsH := by
   intro p hp
   obtain ⟨lits, c, hl, hc, hpc⟩ := h.2 p hp
   rw [hk] at hl hc
   have hpf : Util.Prefilter.new .leftmostFirst (Util.Prefilter.needles lits) =
       some (Util.Prefilter.fromChoice c ((Util.Prefilter.needles lits).foldl (fun m n => max m n.size) 0)) := by
     simp [Util.Prefilter.new, hc]
-  have := prefixPrefilter_skips htw hirs hwf lits hl _ hpf lm input hin Starts hS
-  simpa [PrefilterSkips, Util.Prefilter.find, Util.Prefilter.fromChoice, hpc] using this
+  have := prefixPrefilter_skips htw hirs hwf lits hl _ hpf lm input hin StartsH hS
+  simpa [PrefilterSkipsH, Util.Prefilter.find, Util.Prefilter.fromChoice, hpc] using this
 
 /-- The NFA's and the HIRs' matches exist together. -/
 theorem NFA.exists_inputMatch_meta (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (nfa : NFA)
     (hcomp : comp.compile hirs = .ok nfa) (hrevc : comp.config.getReverse = false)
     (hpre : comp.config.getUnanchoredPrefix = true) (input : Input) (hno : input.anchored = .no) :
-    (∃ pid s e, nfa.InputMatch input pid s e) ↔ ∃ pid s e, InputMatch nfa.lookMatcher hirs input pid s e := by
+    (∃ pid s e, nfa.InputMatchH input pid s e) ↔ ∃ pid s e, InputMatchH nfa.lookMatcher hirs input pid s e := by
   have hle := compile_pats_le comp hirs nfa hcomp
   have hiff := fun pid s e => NFA.inputMatch_iff comp hirs hwf nfa hcomp hrevc hpre input hno pid s e
   constructor
@@ -1027,9 +1027,9 @@ theorem Core.nfa_facts (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.t
 theorem Core.pre_skips (htw : TwoWayAgrees) (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF)
     (hutf8 : cfg.utf8Empty = false) (hkind : cfg.matchKind = .leftmostFirst) (core : Core)
     (hcore : Core.new (RegexInfo.new cfg hirs) core.pre hirs = .ok core)
-    (hpre : CorePre (RegexInfo.new cfg hirs) hirs core.pre) (input : Input) (hv : input.Valid)
+    (hpre : CorePre (RegexInfo.new cfg hirs) hirs core.pre) (input : Input) (hv : input.ValidH)
     (hno : input.anchored = .no) :
-    ∀ p, core.pre = some p → PrefilterSkips p input (core.nfa.Starts input) := by
+    ∀ p, core.pre = some p → PrefilterSkipsH p input (core.nfa.StartsH input) := by
   obtain ⟨comp, hcomp, hrevc, hupf, hwfN, hsa, hutfN, hLM, hsz⟩ := Core.nfa_facts cfg hirs hwf hutf8 core hcore
   intro p hpp
   refine CorePre.skips htw hwf hpre hkind (({} : LookMatcher).setLineTerminator cfg.lineTerminator) input hv _ ?_ p hpp
@@ -1051,11 +1051,11 @@ theorem Core.pike_parts (htw : TwoWayAgrees) (cfg : Config) (hirs : Array Hir) (
       PikeVM.Cache.Wf core.pikevm.nfa ((core.pikevm.searchHalf input).run c).2) ∧
     (∀ input c, PikeVM.Cache.Wf core.pikevm.nfa c → input.haystack.size < USize.size →
       PikeVM.Cache.Wf core.pikevm.nfa ((core.pikevm.isMatch input).run c).2) ∧
-    (∀ input c, PikeVM.Cache.Wf core.pikevm.nfa c → input.Valid → input.anchored = .no → input.earliest = false →
-      HalfSpec (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input ((core.pikevm.searchHalf input).run c).1) ∧
-    (∀ input c, PikeVM.Cache.Wf core.pikevm.nfa c → input.Valid → input.anchored = .no →
+    (∀ input c, PikeVM.Cache.Wf core.pikevm.nfa c → input.ValidH → input.anchored = .no → input.earliest = false →
+      HalfSpecH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input ((core.pikevm.searchHalf input).run c).1) ∧
+    (∀ input c, PikeVM.Cache.Wf core.pikevm.nfa c → input.ValidH → input.anchored = .no →
       (((core.pikevm.isMatch input).run c).1 = true ↔
-        ∃ pid s e, InputMatch (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e)) := by
+        ∃ pid s e, InputMatchH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e)) := by
   obtain ⟨comp, hcomp, hrevc, hupf, hwfN, hsa, hutfN, hLM, hsz⟩ := Core.nfa_facts cfg hirs hwf hutf8 core hcore
   obtain ⟨-, -, -, -, -, -, -, -, hpb, -⟩ := Core.new_facts _ _ _ _ hcore
   obtain ⟨hn, hk, hp⟩ := PikeVM.buildFromNfa_facts _ _ _ hpb
@@ -1065,8 +1065,8 @@ theorem Core.pike_parts (htw : TwoWayAgrees) (cfg : Config) (hirs : Array Hir) (
     intro p hpp
     rw [hp] at hpp
     exact CorePre.mono htw hpre p hpp
-  have hskip : ∀ (input : Input), input.Valid → input.anchored = .no →
-      ∀ p, core.pikevm.config.getPrefilter = some p → PrefilterSkips p input (core.pikevm.nfa.Starts input) := by
+  have hskip : ∀ (input : Input), input.ValidH → input.anchored = .no →
+      ∀ p, core.pikevm.config.getPrefilter = some p → PrefilterSkipsH p input (core.pikevm.nfa.StartsH input) := by
     intro input hv hno p hpp
     rw [hp] at hpp
     rw [hn]
@@ -1078,26 +1078,28 @@ theorem Core.pike_parts (htw : TwoWayAgrees) (cfg : Config) (hirs : Array Hir) (
   refine ⟨PikeVM.createCache_wf core.pikevm hsz', ?_, ?_, ?_, ?_, ?_⟩
   · intro input slots c hc hsize
     rw [PikeVM.searchSlots_eq core.pikevm input slots c hu']
-    exact PikeVM.searchImp_inv_inp core.pikevm input slots c hwf' hsz' hkind'
-      (fun p hpp span sp hf => hmono p hpp _ _ _ hsize hf) hc
+    exact PikeVM.searchImp_inv_inp core.pikevm input.toEnd slots c hwf' hsz' hkind'
+      (fun p hpp span sp hf => hmono p hpp _ _ _ (Nat.lt_of_le_of_lt (Input.toEnd_size_le input) hsize) hf) hc
   · intro input c hc hsize
     rw [PikeVM.searchHalf_eq core.pikevm input c hu']
-    exact PikeVM.searchImp_inv_inp core.pikevm input #[] c hwf' hsz' hkind'
-      (fun p hpp span sp hf => hmono p hpp _ _ _ hsize hf) hc
+    exact PikeVM.searchImp_inv_inp core.pikevm input.toEnd #[] c hwf' hsz' hkind'
+      (fun p hpp span sp hf => hmono p hpp _ _ _ (Nat.lt_of_le_of_lt (Input.toEnd_size_le input) hsize) hf) hc
   · intro input c hc hsize
     rw [PikeVM.isMatch_eq core.pikevm input c hu']
-    exact PikeVM.searchImp_inv_inp core.pikevm (input.setEarliest true) #[] c hwf' hsz' hkind'
-      (fun p hpp span sp hf => hmono p hpp _ _ _ hsize hf) hc
+    exact PikeVM.searchImp_inv_inp core.pikevm (input.setEarliest true).toEnd #[] c hwf' hsz' hkind'
+      (fun p hpp span sp hf => hmono p hpp _ _ _
+        (Nat.lt_of_le_of_lt (Input.toEnd_size_le (input.setEarliest true)) hsize) hf) hc
   · intro input c hc hv hno hearl
-    rw [PikeVM.searchHalf_eq core.pikevm input c hu']
+    rw [PikeVM.searchHalf_eq core.pikevm input c hu', hv.toEnd]
     have := (PikeVM.searchImp_half core.pikevm input c hwf' hsz' hsa' hkind' hv hno hc (hskip input hv hno)).1 hearl
     rw [hn] at this
     have := NFA.halfSpec_meta comp hirs hwf core.nfa hcomp hrevc hupf input hno _ this
     rwa [hLM] at this
   · intro input c hc hv hno
-    rw [PikeVM.isMatch_eq core.pikevm input c hu']
+    have hv' : (input.setEarliest true).ValidH := ⟨hv.end_le, hv.hs_le, hv.size_lt, hv.noEnd⟩
+    rw [PikeVM.isMatch_eq core.pikevm input c hu', hv'.toEnd]
     have := (PikeVM.searchImp_half core.pikevm (input.setEarliest true) c hwf' hsz' hsa' hkind'
-      ⟨hv.end_le, hv.hs_le, hv.size_lt⟩ hno hc (hskip input hv hno)).2 rfl
+      hv' hno hc (hskip input hv hno)).2 rfl
     rw [hn] at this
     refine this.trans ((NFA.exists_inputMatch_meta comp hirs hwf core.nfa hcomp hrevc hupf input hno).trans ?_)
     rw [hLM]
@@ -1109,11 +1111,11 @@ theorem Core.dfa_parts (htw : TwoWayAgrees) (cfg : Config) (hirs : Array Hir) (h
     (hpre : CorePre (RegexInfo.new cfg hirs) hirs core.pre) (hy : Hybrid.Regex) (hh : core.hybrid = some hy) :
     ∃ DInv : Hybrid.Cache → Prop, DInv (Hybrid.Cache.new hy.forward) ∧
       (∀ input fc, DInv fc → input.anchored = .no → DInv ((hy.forward.trySearchFwd input).run fc).2) ∧
-      (∀ input fc, DInv fc → input.anchored = .no → input.Valid → ∀ m, ((hy.forward.trySearchFwd input).run fc).1 = .ok m →
+      (∀ input fc, DInv fc → input.anchored = .no → input.ValidH → ∀ m, ((hy.forward.trySearchFwd input).run fc).1 = .ok m →
         (input.earliest = false →
-          HalfSpec (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input m) ∧
+          HalfSpecH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input m) ∧
         (m.isSome = true ↔
-          ∃ pid s e, InputMatch (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e)) := by
+          ∃ pid s e, InputMatchH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e)) := by
   obtain ⟨comp, hcomp, hrevc, hupf, hwfN, hsa, hutfN, hLM, hsz⟩ := Core.nfa_facts cfg hirs hwf hutf8 core hcore
   obtain ⟨-, -, -, -, -, -, -, -, -, hhy⟩ := Core.new_facts _ _ _ _ hcore
   obtain ⟨nr, hnr⟩ := hhy hy hh
@@ -1126,12 +1128,12 @@ theorem Core.dfa_parts (htw : TwoWayAgrees) (cfg : Config) (hirs : Array Hir) (h
     by_cases hne : hirs = #[]
     · exact hpre.1 (Or.inr hne)
     · exact hpre.1 (Or.inl (RegexInfo.isAlwaysAnchoredStart_of cfg hirs hne hall))
-  obtain ⟨DInv, d0, hD⟩ := Hybrid.DFA.trySearchFwd_spec comp hirs cfgH core.nfa hy.forward hcomp hwf hrevc hbuild hwfN hsa
+  obtain ⟨DInv, d0, hD⟩ := Hybrid.DFA.trySearchFwd_specH comp hirs cfgH core.nfa hy.forward hcomp hwf hrevc hbuild hwfN hsa
     hapre hutfN (compile_reverse comp hirs hwf hrevc core.nfa hcomp) hkindH
     (compile_hun comp hirs hwf core.nfa hcomp hrevc hupf)
   refine ⟨DInv, d0, fun input fc h hno => (hD input fc h hno).1, ?_⟩
   intro input fc h hno hv m hm
-  have hsk : ∀ pre, cfgH.getPrefilter = some pre → PrefilterSkips pre input (core.nfa.Starts input) := by
+  have hsk : ∀ pre, cfgH.getPrefilter = some pre → PrefilterSkipsH pre input (core.nfa.StartsH input) := by
     intro p hp
     rw [hpf] at hp
     exact Core.pre_skips htw cfg hirs hwf hutf8 hkind core hcore hpre input hv hno p hp
@@ -1251,17 +1253,17 @@ structure Core.Parts (core : Core) (lm : LookMatcher) (hirs : Array Hir) (PInv :
     PInv ((core.pikevm.searchSlots input slots).run c).2
   phalf : ∀ input c, PInv c → input.haystack.size < USize.size → PInv ((core.pikevm.searchHalf input).run c).2
   pkeep : ∀ input c, PInv c → input.haystack.size < USize.size → PInv ((core.pikevm.isMatch input).run c).2
-  pspec : ∀ input c, PInv c → input.Valid → input.anchored = .no → input.earliest = false →
-    HalfSpec lm hirs input ((core.pikevm.searchHalf input).run c).1
-  pmatch : ∀ input c, PInv c → input.Valid → input.anchored = .no →
-    (((core.pikevm.isMatch input).run c).1 = true ↔ ∃ pid s e, InputMatch lm hirs input pid s e)
+  pspec : ∀ input c, PInv c → input.ValidH → input.anchored = .no → input.earliest = false →
+    HalfSpecH lm hirs input ((core.pikevm.searchHalf input).run c).1
+  pmatch : ∀ input c, PInv c → input.ValidH → input.anchored = .no →
+    (((core.pikevm.isMatch input).run c).1 = true ↔ ∃ pid s e, InputMatchH lm hirs input pid s e)
   d0 : ∀ hy, core.hybrid = some hy → DInv (Hybrid.Cache.new hy.forward)
   dkeep : ∀ hy, core.hybrid = some hy → ∀ input fc, DInv fc → input.anchored = .no →
     DInv ((hy.forward.trySearchFwd input).run fc).2
-  dspec : ∀ hy, core.hybrid = some hy → ∀ input fc, DInv fc → input.anchored = .no → input.Valid →
+  dspec : ∀ hy, core.hybrid = some hy → ∀ input fc, DInv fc → input.anchored = .no → input.ValidH →
     ∀ m, ((hy.forward.trySearchFwd input).run fc).1 = .ok m →
-      (input.earliest = false → HalfSpec lm hirs input m) ∧
-      (m.isSome = true ↔ ∃ pid s e, InputMatch lm hirs input pid s e)
+      (input.earliest = false → HalfSpecH lm hirs input m) ∧
+      (m.isSome = true ↔ ∃ pid s e, InputMatchH lm hirs input pid s e)
 
 /-- `Core.spec`'s invariant on a cache: the PikeVM's, and the lazy DFA's forward cache's, when there is a lazy DFA. -/
 def Core.CInv (core : Core) (PInv : PikeVM.Cache → Prop) (DInv : Hybrid.Cache → Prop) (c : Cache) : Prop :=
@@ -1276,7 +1278,7 @@ theorem Core.CInv.searchHalf {core : Core} {lm : LookMatcher} {hirs : Array Hir}
     {DInv : Hybrid.Cache → Prop} (hp : Core.Parts core lm hirs PInv DInv) (input : Input) (c : Cache)
     (hc : Core.CInv core PInv DInv c) (hsz : input.haystack.size < USize.size) (hno : input.anchored = .no) :
     Core.CInv core PInv DInv ((core.searchHalf input).run c).2 ∧
-      (input.Valid → input.earliest = false → HalfSpec lm hirs input ((core.searchHalf input).run c).1) := by
+      (input.ValidH → input.earliest = false → HalfSpecH lm hirs input ((core.searchHalf input).run c).1) := by
   rcases hh : core.hybrid with _ | hy
   · have : core.searchHalf input = core.searchHalfNofail input := by simp [Core.searchHalf, hh]
     rw [this, Core.searchHalfNofail_run]
@@ -1309,7 +1311,7 @@ theorem Core.CInv.isMatch {core : Core} {lm : LookMatcher} {hirs : Array Hir} {P
     {DInv : Hybrid.Cache → Prop} (hp : Core.Parts core lm hirs PInv DInv) (input : Input) (c : Cache)
     (hc : Core.CInv core PInv DInv c) (hsz : input.haystack.size < USize.size) (hno : input.anchored = .no) :
     Core.CInv core PInv DInv ((core.isMatch input).run c).2 ∧
-      (input.Valid → (((core.isMatch input).run c).1 = true ↔ ∃ pid s e, InputMatch lm hirs input pid s e)) := by
+      (input.ValidH → (((core.isMatch input).run c).1 = true ↔ ∃ pid s e, InputMatchH lm hirs input pid s e)) := by
   rcases hh : core.hybrid with _ | hy
   · have : core.isMatch input = core.isMatchNofail input := by simp [Core.isMatch, hh]
     rw [this, Core.isMatchNofail_run]
@@ -1432,8 +1434,8 @@ theorem Core.spec_of {core : Core} {lm : LookMatcher} {hirs : Array Hir} {PInv :
       ∀ (input : Input) (c : Cache), Inv c → input.haystack.size < USize.size → input.anchored = .no →
         Inv ((core.searchHalf input).run c).2 ∧ Inv ((core.isMatch input).run c).2 ∧
         Inv ((core.search input).run c).2 ∧ (∀ slots, Inv ((core.searchSlots input slots).run c).2) ∧
-        (input.Valid → input.earliest = false → HalfSpec lm hirs input ((core.searchHalf input).run c).1) ∧
-        (input.Valid → (((core.isMatch input).run c).1 = true ↔ ∃ pid s e, InputMatch lm hirs input pid s e)) :=
+        (input.ValidH → input.earliest = false → HalfSpecH lm hirs input ((core.searchHalf input).run c).1) ∧
+        (input.ValidH → (((core.isMatch input).run c).1 = true ↔ ∃ pid s e, InputMatchH lm hirs input pid s e)) :=
   ⟨Core.CInv core PInv DInv, Core.CInv.create hp, fun input c hc hsz hno =>
     ⟨(Core.CInv.searchHalf hp input c hc hsz hno).1, (Core.CInv.isMatch hp input c hc hsz hno).1,
       Core.CInv.search hp input c hc hsz hno, fun slots => Core.CInv.searchSlots hp input slots c hc hsz hno,
@@ -1452,10 +1454,10 @@ theorem Core.spec (htw : TwoWayAgrees) (cfg : Config) (hirs : Array Hir) (hwf : 
       ∀ (input : Input) (c : Cache), Inv c → input.haystack.size < USize.size → input.anchored = .no →
         Inv ((core.searchHalf input).run c).2 ∧ Inv ((core.isMatch input).run c).2 ∧
         Inv ((core.search input).run c).2 ∧ (∀ slots, Inv ((core.searchSlots input slots).run c).2) ∧
-        (input.Valid → input.earliest = false →
-          HalfSpec (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input ((core.searchHalf input).run c).1) ∧
-        (input.Valid → (((core.isMatch input).run c).1 = true ↔
-          ∃ pid s e, InputMatch (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e)) := by
+        (input.ValidH → input.earliest = false →
+          HalfSpecH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input ((core.searchHalf input).run c).1) ∧
+        (input.ValidH → (((core.isMatch input).run c).1 = true ↔
+          ∃ pid s e, InputMatchH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e)) := by
   obtain ⟨pw0, pw1, pw2, pw3, pw4, pw5⟩ := Core.pike_parts htw cfg hirs hwf hutf8 hkind core hcore hpre
   rcases hh : core.hybrid with _ | hy
   · exact Core.spec_of (PInv := PikeVM.Cache.Wf core.pikevm.nfa) (DInv := fun _ => True)
@@ -1479,12 +1481,12 @@ end Leangrep.RegexAutomata.Meta
 namespace Leangrep.RegexAutomata.Meta
 open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
 open Leangrep.RegexAutomata.Util.Look (LookMatcher)
-open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkips)
+open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM NFA Compiler PrefilterSkipsH)
 
 /-! ### P20.19f: `Regex.spec`, `Regex.CacheOf.inv` and the two primary theorems
 
 `Regex.searchHalfWith`, `Regex.isMatchWith` and the two searches not proved here are `isImpossible` (P20.4) and then the
-strategy (`Regex.spec_of_strat`: `Input.Valid` and `InputMatch` do not read `earliest`, so `input.setEarliest true` is as
+strategy (`Regex.spec_of_strat`: `Input.ValidH` and `InputMatchH` do not read `earliest`, so `input.setEarliest true` is as
 `input`). `strategyNew_cases` gives the strategy: `Pre`, whose cache is untouched (the invariant is `True`) and whose answer is
 `Pre.fromPrefixes_half` or `Pre.fromAlternationLiterals_half`; or `Core`, `Core.spec`. `Regex.CacheOf.inv` is induction on the
 history; the two closing theorems read `Regex.spec`'s last two conjuncts on the invariant it gives. -/
@@ -1494,32 +1496,50 @@ set_option linter.unusedSimpArgs false
 
 theorem Regex.searchHalfWith_run (re : Regex) (input : Input) (c : Cache) :
     (re.searchHalfWith input).run c =
-      if re.info.isImpossible input = true then (none, c) else (re.strat.searchHalf input).run c := by
+      if re.info.isImpossible input.toEnd = true then (none, c) else (re.strat.searchHalf input.toEnd).run c := by
   unfold Regex.searchHalfWith
+  dsimp only
   split <;> rfl
 
 theorem Regex.isMatchWith_run (re : Regex) (input : Input) (c : Cache) :
     (re.isMatchWith input).run c =
-      if re.info.isImpossible (input.setEarliest true) = true then (false, c)
-      else (re.strat.isMatch (input.setEarliest true)).run c := by
+      if re.info.isImpossible (input.setEarliest true).toEnd = true then (false, c)
+      else (re.strat.isMatch (input.setEarliest true).toEnd).run c := by
   unfold Regex.isMatchWith
   dsimp only
   split <;> rfl
 
 theorem Regex.searchWith_run (re : Regex) (input : Input) (c : Cache) :
     (re.searchWith input).run c =
-      if re.info.isImpossible input = true then (none, c) else (re.strat.search input).run c := by
+      if re.info.isImpossible input.toEnd = true then (none, c) else (re.strat.search input.toEnd).run c := by
   unfold Regex.searchWith
+  dsimp only
   split <;> rfl
 
 theorem Regex.searchSlotsWith_run (re : Regex) (input : Input) (slots : Array (Option Nat)) (c : Cache) :
     (re.searchSlotsWith input slots).run c =
-      if re.info.isImpossible input = true then ((none, slots), c) else (re.strat.searchSlots input slots).run c := by
+      if re.info.isImpossible input.toEnd = true then ((none, slots), c)
+      else (re.strat.searchSlots input.toEnd slots).run c := by
   unfold Regex.searchSlotsWith
+  dsimp only
   split <;> rfl
 
-theorem valid_setEarliest {input : Input} (h : input.Valid) (b : Bool) : (input.setEarliest b).Valid :=
-  ⟨h.end_le, h.hs_le, h.size_lt⟩
+theorem valid_setEarliest {input : Input} (h : input.ValidH) (b : Bool) : (input.setEarliest b).ValidH :=
+  ⟨h.end_le, h.hs_le, h.size_lt, h.noEnd⟩
+
+/-- `Regex.searchHalfWith` on a valid input is `Regex.searchHalfWith` on its cut (P21.19, A-80). -/
+theorem Regex.searchHalfWith_cut (re : Regex) (input : Input) (h : input.haystackEnd ≤ input.haystack.size) :
+    re.searchHalfWith input = re.searchHalfWith input.cut := by
+  unfold Regex.searchHalfWith
+  rw [Input.toEnd_eq_cut input h, Input.toEnd_cut]
+
+/-- `Regex.isMatchWith` on a valid input is `Regex.isMatchWith` on its cut (P21.19, A-80). -/
+theorem Regex.isMatchWith_cut (re : Regex) (input : Input) (h : input.haystackEnd ≤ input.haystack.size) :
+    re.isMatchWith input = re.isMatchWith input.cut := by
+  unfold Regex.isMatchWith
+  rw [Input.toEnd_eq_cut (input.setEarliest true) h,
+    Input.toEnd_self (input.cut.setEarliest true) (Input.cut_haystackEnd input)]
+  rfl
 
 /-- `Regex.spec`, from the strategy: the `isImpossible` layer. -/
 theorem Regex.spec_of_strat (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (re : Regex)
@@ -1528,27 +1548,30 @@ theorem Regex.spec_of_strat (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ h
       ∀ (input : Input) (c : Cache), Inv c → input.haystack.size < USize.size → input.anchored = .no →
         Inv ((re.strat.searchHalf input).run c).2 ∧ Inv ((re.strat.isMatch input).run c).2 ∧
         Inv ((re.strat.search input).run c).2 ∧ (∀ slots, Inv ((re.strat.searchSlots input slots).run c).2) ∧
-        (input.Valid → input.earliest = false →
-          HalfSpec (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input ((re.strat.searchHalf input).run c).1) ∧
-        (input.Valid → (((re.strat.isMatch input).run c).1 = true ↔
-          ∃ pid s e, InputMatch (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e))) :
+        (input.ValidH → input.earliest = false →
+          HalfSpecH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input ((re.strat.searchHalf input).run c).1) ∧
+        (input.ValidH → (((re.strat.isMatch input).run c).1 = true ↔
+          ∃ pid s e, InputMatchH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e))) :
     ∃ Inv : Cache → Prop, Inv re.createCache ∧
       ∀ (input : Input) (c : Cache), Inv c → input.haystack.size < USize.size → input.anchored = .no →
         Inv ((re.searchHalfWith input).run c).2 ∧ Inv ((re.isMatchWith input).run c).2 ∧
         Inv ((re.searchWith input).run c).2 ∧ (∀ slots, Inv ((re.searchSlotsWith input slots).run c).2) ∧
-        (input.Valid → input.earliest = false →
-          HalfSpec (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input ((re.searchHalfWith input).run c).1) ∧
-        (input.Valid → (((re.isMatchWith input).run c).1 = true ↔
-          ∃ pid s e, InputMatch (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e)) := by
+        (input.ValidH → input.earliest = false →
+          HalfSpecH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input ((re.searchHalfWith input).run c).1) ∧
+        (input.ValidH → (((re.isMatchWith input).run c).1 = true ↔
+          ∃ pid s e, InputMatchH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e)) := by
   obtain ⟨Inv, h0, hk⟩ := hS
   refine ⟨Inv, h0, fun input c hc hsz hno => ?_⟩
-  obtain ⟨k1, -, k3, k4, k5, -⟩ := hk input c hc hsz hno
-  obtain ⟨-, m2, -, -, -, m6⟩ := hk (input.setEarliest true) c hc hsz hno
-  have himp : ∀ inp : Input, inp.Valid → re.info.isImpossible inp = true →
-      ∀ pid s e, ¬ InputMatch (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs inp pid s e :=
+  obtain ⟨k1, -, k3, k4, k5, -⟩ := hk input.toEnd c hc (Nat.lt_of_le_of_lt (Input.toEnd_size_le _) hsz)
+    ((Input.toEnd_anchored _).trans hno)
+  obtain ⟨-, m2, -, -, -, m6⟩ := hk (input.setEarliest true).toEnd c hc (Nat.lt_of_le_of_lt (Input.toEnd_size_le _) hsz)
+    ((Input.toEnd_anchored _).trans hno)
+  have himp : ∀ inp : Input, inp.ValidH → re.info.isImpossible inp = true →
+      ∀ pid s e, ¬ InputMatchH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs inp pid s e :=
     fun inp hv h => by
       rw [hinfo] at h
-      exact RegexInfo.isImpossible_spec cfg hirs hwf inp hv h _
+      exact fun pid s e hm => RegexInfo.isImpossible_spec cfg hirs hwf inp hv.valid h _ pid s e
+        ((inputMatch_iff hv.noEnd).mpr hm)
   refine ⟨?_, ?_, ?_, fun slots => ?_, ?_, ?_⟩
   · rw [Regex.searchHalfWith_run]
     split
@@ -1567,14 +1590,16 @@ theorem Regex.spec_of_strat (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ h
     · exact hc
     · exact k4 slots
   · intro hv he
-    rw [Regex.searchHalfWith_run]
+    rw [hv.toEnd] at k5
+    rw [Regex.searchHalfWith_run, hv.toEnd]
     split
     · rename_i hi
       exact himp input hv hi
     · exact k5 hv he
   · intro hv
     have hv' := valid_setEarliest hv true
-    rw [Regex.isMatchWith_run]
+    rw [hv'.toEnd] at m6
+    rw [Regex.isMatchWith_run, hv'.toEnd]
     split
     · rename_i hi
       constructor
@@ -1584,8 +1609,8 @@ theorem Regex.spec_of_strat (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ h
     · exact m6 hv'
 
 theorem Pre.isSome_iff (p : Pre) (hirs : Array Hir) (lm : LookMatcher) (input : Input)
-    (hs : HalfSpec lm hirs input ((p.search input).map fun m => HalfMatch.new m.pattern m.end)) :
-    (p.search input).isSome = true ↔ ∃ pid s e, InputMatch lm hirs input pid s e := by
+    (hs : HalfSpecH lm hirs input ((p.search input).map fun m => HalfMatch.new m.pattern m.end)) :
+    (p.search input).isSome = true ↔ ∃ pid s e, InputMatchH lm hirs input pid s e := by
   cases h : p.search input with
   | none =>
     rw [h] at hs
@@ -1603,10 +1628,10 @@ theorem Regex.spec (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toLis
       ∀ (input : Input) (c : Cache), Inv c → input.haystack.size < USize.size → input.anchored = .no →
         Inv ((re.searchHalfWith input).run c).2 ∧ Inv ((re.isMatchWith input).run c).2 ∧
         Inv ((re.searchWith input).run c).2 ∧ (∀ slots, Inv ((re.searchSlotsWith input slots).run c).2) ∧
-        (input.Valid → input.earliest = false →
-          HalfSpec (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input ((re.searchHalfWith input).run c).1) ∧
-        (input.Valid → (((re.isMatchWith input).run c).1 = true ↔
-          ∃ pid s e, InputMatch (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e)) := by
+        (input.ValidH → input.earliest = false →
+          HalfSpecH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input ((re.searchHalfWith input).run c).1) ∧
+        (input.ValidH → (((re.isMatchWith input).run c).1 = true ↔
+          ∃ pid s e, InputMatchH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e)) := by
   obtain ⟨strat, info⟩ := re
   have hbuild : info = RegexInfo.new cfg hirs ∧ strategyNew (RegexInfo.new cfg hirs) hirs = .ok strat := by
     unfold Regex.Builder.buildManyFromHir at hok
@@ -1623,7 +1648,7 @@ theorem Regex.spec (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toLis
   rcases strategyNew_cases cfg hirs strat hst with ⟨p, rfl, hp⟩ | ⟨core, rfl, hcore, hpre⟩
   · refine ⟨fun _ => True, trivial, fun input c _ hsz hno => ⟨trivial, trivial, trivial, fun _ => trivial, ?_, ?_⟩⟩
     · intro hv _
-      show HalfSpec _ hirs input ((p.search input).map fun m => HalfMatch.new m.pattern m.end)
+      show HalfSpecH _ hirs input ((p.search input).map fun m => HalfMatch.new m.pattern m.end)
       rcases hp with h | h
       · exact Pre.fromPrefixes_half htw cfg hirs hwf p h _ input hv hno
       · exact Pre.fromAlternationLiterals_half cfg hirs p h _ input hv hno
@@ -1658,6 +1683,42 @@ theorem Regex.CacheOf.inv (re : Regex) (Inv : Cache → Prop) (hcreate : Inv re.
 #print axioms Regex.CacheOf.inv
 
 
+/-- `Regex.searchHalfWith_spec`'s proof on the haystack itself (`Input.ValidH`, P21.19). The meta regex's half search finds the end of a match that starts where the leftmost matches start, or says there is
+none. Part of `Regex.searchHalfWith_isMatchWith_spec` (A-71). -/
+theorem Regex.searchHalfWith_specImp (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (re : Regex)
+    (hok : (Regex.builder.configure cfg).buildManyFromHir hirs = .ok re)
+    (hutf8 : cfg.utf8Empty = false) (hkind : cfg.matchKind = .leftmostFirst) (htw : TwoWayAgrees)
+    (input : Input) (hin : input.ValidH) (hno : input.anchored = .no) (hearly : input.earliest = false)
+    (c : Cache) (hc : re.CacheOf c) :
+    HalfSpecH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input
+      ((re.searchHalfWith input).run c).1 := by
+  obtain ⟨Inv, h0, hk⟩ := Regex.spec cfg hirs hwf re hok hutf8 hkind htw
+  have hinv : Inv c := Regex.CacheOf.inv re Inv h0 (fun i c' hi hsz' hno' =>
+    let r := hk i c' hi hsz' hno'
+    ⟨r.1, r.2.1, r.2.2.1, r.2.2.2.1⟩) c hc
+  exact (hk input c hinv hin.size_lt hno).2.2.2.2.1 hin hearly
+
+/-- info: 'Leangrep.RegexAutomata.Meta.Regex.searchHalfWith_specImp' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Regex.searchHalfWith_specImp
+
+/-- `Regex.isMatchWith_spec`'s proof on the haystack itself (`Input.ValidH`, P21.19). The meta regex's `isMatch` says whether a match exists. Part of `Regex.searchHalfWith_isMatchWith_spec` (A-71). -/
+theorem Regex.isMatchWith_specImp (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (re : Regex)
+    (hok : (Regex.builder.configure cfg).buildManyFromHir hirs = .ok re)
+    (hutf8 : cfg.utf8Empty = false) (hkind : cfg.matchKind = .leftmostFirst) (htw : TwoWayAgrees)
+    (input : Input) (hin : input.ValidH) (hno : input.anchored = .no) (c : Cache) (hc : re.CacheOf c) :
+    ((re.isMatchWith input).run c).1 = true ↔
+      ∃ pid s e, InputMatchH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e := by
+  obtain ⟨Inv, h0, hk⟩ := Regex.spec cfg hirs hwf re hok hutf8 hkind htw
+  have hinv : Inv c := Regex.CacheOf.inv re Inv h0 (fun i c' hi hsz' hno' =>
+    let r := hk i c' hi hsz' hno'
+    ⟨r.1, r.2.1, r.2.2.1, r.2.2.2.1⟩) c hc
+  exact (hk input c hinv hin.size_lt hno).2.2.2.2.2 hin
+
+/-- info: 'Leangrep.RegexAutomata.Meta.Regex.isMatchWith_specImp' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Regex.isMatchWith_specImp
+
 /-- The meta regex's half search finds the end of a match that starts where the leftmost matches start, or says there is
 none. Part of `Regex.searchHalfWith_isMatchWith_spec` (A-71). -/
 theorem Regex.searchHalfWith_spec (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (re : Regex)
@@ -1667,11 +1728,9 @@ theorem Regex.searchHalfWith_spec (cfg : Config) (hirs : Array Hir) (hwf : ∀ h
     (c : Cache) (hc : re.CacheOf c) :
     HalfSpec (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input
       ((re.searchHalfWith input).run c).1 := by
-  obtain ⟨Inv, h0, hk⟩ := Regex.spec cfg hirs hwf re hok hutf8 hkind htw
-  have hinv : Inv c := Regex.CacheOf.inv re Inv h0 (fun i c' hi hsz' hno' =>
-    let r := hk i c' hi hsz' hno'
-    ⟨r.1, r.2.1, r.2.2.1, r.2.2.2.1⟩) c hc
-  exact (hk input c hinv hin.size_lt hno).2.2.2.2.1 hin hearly
+  rw [Regex.searchHalfWith_cut re input hin.hend_le]
+  exact halfSpec_cut.mpr
+    (Regex.searchHalfWith_specImp cfg hirs hwf re hok hutf8 hkind htw input.cut hin.cut hno hearly c hc)
 
 /-- info: 'Leangrep.RegexAutomata.Meta.Regex.searchHalfWith_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -1684,15 +1743,30 @@ theorem Regex.isMatchWith_spec (cfg : Config) (hirs : Array Hir) (hwf : ∀ h �
     (input : Input) (hin : input.Valid) (hno : input.anchored = .no) (c : Cache) (hc : re.CacheOf c) :
     ((re.isMatchWith input).run c).1 = true ↔
       ∃ pid s e, InputMatch (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e := by
-  obtain ⟨Inv, h0, hk⟩ := Regex.spec cfg hirs hwf re hok hutf8 hkind htw
-  have hinv : Inv c := Regex.CacheOf.inv re Inv h0 (fun i c' hi hsz' hno' =>
-    let r := hk i c' hi hsz' hno'
-    ⟨r.1, r.2.1, r.2.2.1, r.2.2.2.1⟩) c hc
-  exact (hk input c hinv hin.size_lt hno).2.2.2.2.2 hin
+  rw [Regex.isMatchWith_cut re input hin.hend_le]
+  exact (Regex.isMatchWith_specImp cfg hirs hwf re hok hutf8 hkind htw input.cut hin.cut hno c hc).trans
+    (exists_congr fun _ => exists_congr fun _ => exists_congr fun _ => inputMatch_cut.symm)
 
 /-- info: 'Leangrep.RegexAutomata.Meta.Regex.isMatchWith_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Regex.isMatchWith_spec
+
+/-- `Regex.searchHalfWith_spec` for an input with no end but its haystack's size (`Input.ValidH`), on the haystack:
+the form the matcher's proofs read. -/
+theorem Regex.searchHalfWith_specH (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (re : Regex)
+    (hok : (Regex.builder.configure cfg).buildManyFromHir hirs = .ok re)
+    (hutf8 : cfg.utf8Empty = false) (hkind : cfg.matchKind = .leftmostFirst) (htw : TwoWayAgrees)
+    (input : Input) (hin : input.ValidH) (hno : input.anchored = .no) (hearly : input.earliest = false)
+    (c : Cache) (hc : re.CacheOf c) :
+    HalfSpecH (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input
+      ((re.searchHalfWith input).run c).1 := by
+  have h := Regex.searchHalfWith_spec cfg hirs hwf re hok hutf8 hkind htw input hin.valid hno hearly c hc
+  rw [halfSpec_cut, Input.cut_eq input hin.noEnd] at h
+  exact h
+
+/-- info: 'Leangrep.RegexAutomata.Meta.Regex.searchHalfWith_specH' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Regex.searchHalfWith_specH
 
 /-- primary-spec (closing): the meta regex's half search finds the end of a match that starts where the leftmost matches
 start, or says there is none, and its `isMatch` says whether a match exists: the union of `Regex.searchHalfWith_spec`

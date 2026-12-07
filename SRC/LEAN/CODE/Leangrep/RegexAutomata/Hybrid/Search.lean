@@ -613,6 +613,7 @@ the NFA is in UTF-8 mode and can match the empty string. Errors: a quit byte, a 
 anchored mode the DFA does not support. The cache is returned by `LazyM.runOn` either way. -/
 @[inline]
 def trySearchFwd (self : DFA) (input : Input) : LazyM MatchError (Option HalfMatch) := do
+  let input := input.toEnd
   let utf8empty := self.nfa.hasEmpty && self.nfa.isUtf8
   let some hm ← Search.findFwd self input | return none
   if !utf8empty then return some hm
@@ -621,6 +622,7 @@ def trySearchFwd (self : DFA) (input : Input) : LazyM MatchError (Option HalfMat
 
 /-- `try_search_rev`: the start of a match, searching backwards from the end of the span. -/
 def trySearchRev (self : DFA) (input : Input) : LazyM MatchError (Option HalfMatch) := do
+  let input := input.toEnd
   let utf8empty := self.nfa.hasEmpty && self.nfa.isUtf8
   let some hm ← Search.findRev self input | return none
   if !utf8empty then return some hm
