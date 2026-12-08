@@ -7108,7 +7108,8 @@ they meet the lazy DFA's paths (`Determinize`, 13 lines; `Hybrid/Dfa.lean`, 24).
 included, each `partial_fixpoint` loop by `delta` and `congr` on its functional. Then `PikeVM.searchImp_endInput` (a
 new module, `PikeVMEnd.lean`, after `Hybrid/SearchEnd.lean` where the prefilter's locality is proved), and in `Meta`
 the strategy's searches on an input and its cut, from which `Regex.searchWith_run` and the other entries keep their
-statements on `input.toEnd`. `lake build` 416 jobs; 47 new axiom guards (639 to 686), none removed, every one
+statements on `input.toEnd`. `lake build` 416 jobs; 49 new axiom guards, one a new theorem (639 to 688; corrected in session 488, continued (4),
+from 47 and 686), none removed, every one
 `[propext, Classical.choice, Quot.sound]` or fewer; no spec theorem's statement changes.
 
 **3. Where the plan departs from step 5's brief.**

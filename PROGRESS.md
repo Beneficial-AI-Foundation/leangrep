@@ -27056,3 +27056,16 @@ minutes for the load to fall (other sessions' processes, the 1-minute load up to
   +4.15% (34.8 to 36.2 ms), `one_dense_captures` +3.27%, `ml_dense_4m` +2.31%, `json_invert_8m` +1.25%,
   `one_only_matching_dense` +0.13%; all within the bar.
 - Geometric means: after ÷ before 0.999 (54 cases), 1.001 (the first 47); after ÷ rg 2.18x (54), 2.09x (47).
+
+## Session 488, continued (4): 2026-12-07: P21.22's patch gains the two axiom guards it lacked (688)
+
+A check before the report (every theorem of `PROOF/` at `a712a0f` against the patched tree, and every guard line the
+patch removes against those it adds): no theorem is dropped (3,839 names before, 3,888 after, none missing); the four
+guards the patch removes are the moved theorems', re-added unchanged; but 2 of the 49 new theorems had no axiom guard,
+`Util.Look.extract_getElem?` and `Hybrid.prefilter_cut_le`. The patch now guards both (`[propext, Classical.choice,
+Quot.sound]`, each module checked with `lake env lean`): 49 new guards, `/usr/bin/grep -r '#print axioms'
+SRC/LEAN/PROOF | wc -l` 688 (step 3's last line and "Done when" say so); nothing else in the patch changes (2,511 lines;
+`proto/P21.22-v1-5d2b1db.patch` of the evidence is the version checked in "continued"). The binary is unchanged (the
+guards are in `PROOF/`). The end-to-end check is rerun from this commit ("continued (5)"); the gate schedule
+("continued (3)") ran on the same binaries and is not rerun. `proto/T1c-T2-all-session488.patch`, an early draft, is
+renamed `STALE-…` so that no later session takes it for the printed patch.

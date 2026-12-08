@@ -49338,8 +49338,9 @@ strategy's matches (P21.21), whose PikeVM runs only when the lazy DFA quits or g
   likewise. Each covers every input it covered: `input.logical` is the haystack up to its end, the haystack itself for
   an input with no end below its size (`Input.logical_eq`), which is every input they were used on (`input.ValidH`'s
   `noEnd`); the theorems with `hv : input.ValidH` read `Input.logical_eq input hv.noEnd` where they join the two.
-- **47 new axiom guards** (each new theorem's; `/usr/bin/grep -r '#print axioms' SRC/LEAN/PROOF | wc -l` goes from 639
-  to 686), every one `[propext, Classical.choice, Quot.sound]` or fewer.
+- **49 new axiom guards**, one for each new theorem (`/usr/bin/grep -r '#print axioms' SRC/LEAN/PROOF | wc -l` goes from
+  639 to 688; the four guards of the moved theorems move with them), every one `[propext, Classical.choice, Quot.sound]`
+  or fewer.
 
 **Run-first and teeth** (session 488). Before the proofs the reads were checked by `#eval`, natively on this patch's
 objects (`runfirst/Cong488.lean` of the evidence `/home/semar/.cache/leangrep-baselines/session488-step5-rest/`):
@@ -49503,7 +49504,7 @@ run x_r_tree tree -r X 'fn [a-z_]+'
 
    The sixth and seventh lines print `graph-same` and `md-same` (the graph the patch regenerated is the proofs'
    graph); the eighth prints `SRC/LEAN/SPEC/DEPENDENCIES.md SRC/LEAN/SPEC/dependencies.json` (those two and no other
-   SPEC file); the last prints `686`.
+   SPEC file); the last prints `688`.
 4. The gate: `.lake/p21/gate.sh .lake/p21/P21.22` in the background; wait for `.lake/p21/P21.22/DONE` or
    `.lake/p21/P21.22/overcap.log` (wait on the file, not on the process) and run nothing else on the machine meanwhile.
    Over the cap, the task stays `[ ]` and the patch is undone (`git apply -R .lake/p21/P21.22.patch`, then `(cd SRC/LEAN
@@ -49537,7 +49538,7 @@ failed, 25968 skipped`, and the rest as before. Any other count is a failure of 
 A-85: it stays if the replacer's task, the one that uses it, is not kept).
 
 **Done when:** the patch is applied as printed; `lake build` passes (every axiom guard unchanged,
-the 47 new ones included; no `sorry`); step 3 prints `graph-same`, `md-same`, the two SPEC files and `686`; step 2
+the 49 new ones included; no `sorry`); step 3 prints `graph-same`, `md-same`, the two SPEC files and `688`; step 2
 prints no `DIFF`, `B/A` between 0.99 and 1.01 for the nine cases of P21.17's script, `x_r_lines` and `x_r_tree`, and
 between 0.99 and 1.03 for `one_unicode_boundary`, `x_unicode_b_o`, `x_unicode_b_count`, `x_unicode_b_r` and
 `x_r_caps`; the four commands pass with the counts above; the gate's reading holds and PROGRESS.md has what step 5
@@ -50080,7 +50081,7 @@ index 4cafdba..3f46451 100644
      exact hskip0 s hs1 hs2 ⟨pid, e, hm'⟩
    have hacc : ∀ pid s e, dfa.nfa.InputMatchH input pid s e → span.start ≤ e := by
 diff --git a/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/SearchEnd.lean b/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/SearchEnd.lean
-index dbe8a19..5fc7b40 100644
+index dbe8a19..46197d9 100644
 --- a/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/SearchEnd.lean
 +++ b/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Hybrid/SearchEnd.lean
 @@ -113,16 +113,15 @@ theorem startStateReverse_cut (dfa : DFA) (i : Input) : dfa.startStateReverse i.
@@ -50109,7 +50110,7 @@ index dbe8a19..5fc7b40 100644
      unfold Util.Prefilter.Choice.isLocal at hc ⊢
      rw [Bool.and_eq_true] at hc ⊢
      refine ⟨?_, hc.2⟩
-@@ -130,16 +129,34 @@ theorem prefilter_cut (pre : Option Util.Prefilter) (i : Input) (hv : i.EndOk)
+@@ -130,16 +129,38 @@ theorem prefilter_cut (pre : Option Util.Prefilter) (i : Input) (hv : i.EndOk)
      exact USize.toNat_ofNat_of_lt' (by rw [ByteArray.size_extract]; omega)
    by_cases hE : i.haystackEnd < i.haystack.size
    · by_cases hlt : e < i.haystackEnd
@@ -50137,6 +50138,10 @@ index dbe8a19..5fc7b40 100644
 +    (he : e ≤ i.haystackEnd) : p.find i.cut.haystack ⟨a, e⟩ = p.find i.haystack ⟨a, e⟩ := by
 +  subst hp
 +  exact choice_cut p.pre i hle hl a e he
++
++/-- info: 'Leangrep.RegexAutomata.Hybrid.prefilter_cut_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms prefilter_cut_le
 +
 +/-- A local prefilter's search of the cut, for a span ending at most at the end, is its search of the haystack. -/
 +theorem prefilter_cut (pre : Option Util.Prefilter) (i : Input) (hv : i.EndOk)
@@ -51719,10 +51724,10 @@ index f62ca06..4b7747f 100644
      have hreach : nfa.EpsReach input.haystack input.haystackStart input.start (fun _ => False) nfa.startUnanchored q := by
 diff --git a/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Util/Look.lean b/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Util/Look.lean
 new file mode 100644
-index 0000000..138707c
+index 0000000..f8b8635
 --- /dev/null
 +++ b/SRC/LEAN/PROOF/LeangrepProofs/RegexAutomata/Util/Look.lean
-@@ -0,0 +1,236 @@
+@@ -0,0 +1,240 @@
 +import CODE.Leangrep.RegexAutomata.Util.Look
 +
 +/-!
@@ -51909,6 +51914,10 @@ index 0000000..138707c
 +/-- info: 'Leangrep.RegexAutomata.Util.Look.extract_getElem!' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 +#guard_msgs in
 +#print axioms extract_getElem!
++
++/-- info: 'Leangrep.RegexAutomata.Util.Look.extract_getElem?' depends on axioms: [propext, Classical.choice, Quot.sound] -/
++#guard_msgs in
++#print axioms extract_getElem?
 +
 +/-- info: 'Leangrep.RegexAutomata.Util.Look.extract_size' depends on axioms: [propext, Quot.sound] -/
 +#guard_msgs in
