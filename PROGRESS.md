@@ -26960,3 +26960,57 @@ Phase 18 gate reading, decision on medians (A-35) (A = before, B = after; intege
 
 **Next.** Step 5's rest needs its planning session (not a build): the PikeVM's own reads and `meta`'s entries without
 `toEnd`, and the replacer's captures through a new `capturesAtTo` (A-83).
+
+## Session 488: 2026-12-07: the PikeVM's reads of the end and `meta`'s entries planned (A-84): P21.22 printed, waiting for Q-92 (the spec graph); the replacer's captures a brief; Q-91, PR-73
+
+Asked by the user: the planning session for "the rest of PLAN.md Phase 21, step 5 (the PikeVM's own reads and meta's
+entries without toEnd, and the replacer's captures through capturesAtTo, A-83)" (A-84). Started from `a712a0f`. **No
+file under `CODE/`, `PROOF/`, `SPEC/`, `Tests/`, `c/`, `SRC/scripts/` or `specs.csv` changed in this commit**: the work
+ran in scratch worktrees of `a712a0f` with the collaborator's uncommitted rename in
+`Leangrep/AhoCorasick/Packed/RabinKarp.lean` applied (it stays uncommitted, is in no patch, and changes no byte of the
+binary: the scratch build of `a712a0f` hashes `4de6347868c3a70b`, P21.21's B). Evidence:
+`/home/semar/.cache/leangrep-baselines/session488-step5-rest/` (`runfirst/`, `proto/`, `bins/`, `instr/`, `teeth/`;
+`e2e/` and `gate/` follow). DECISIONS.md: A-84, Q-91, Q-92, PR-73, and the statuses of PR-66, PR-70, PR-71 and PR-72.
+PLAN.md: P21.22 after P21.21, row 5 of Phase 21's "The steps", the task sentence, and step 5's heading, its item (3)
+and its replacer bullets (rewritten as the replacer's brief).
+
+- **The reads ported over HEAD and checked by `#eval` first** (`runfirst/Cong488.lean`, built natively on the patch's
+  objects; PR-73 item 1): `Meta.Regex`'s four searches on the buffer with an end against the cut, 1,133,502
+  comparisons, 0 differences; the PikeVM alone 755,668, 0; `LookMatcher.matchesTo` against `matches` on the extract
+  496,872, 0; in the engines' domain 610,732, 610,732 and 90,108 comparisons, 0 differences and 0 panics, rerun on the
+  final objects with the same result.
+- **Printed: P21.22** (behaviour-neutral; 17 files, a 2,503-line patch): `LookMatcher.matchesTo`, the PikeVM's
+  byte and sparse transitions stopping at the end, `PikeVM.endInput` and `Meta.Regex.endInput` (the cut kept where a
+  search could read past the end), two new proof modules (`Util/Look.lean`, `matchesTo_eq`; `Nfa/Thompson/PikeVMEnd.lean`,
+  the PikeVM's entries, with `searchSlots_eq`, `searchHalf_eq`, `isMatch_eq` and `PikeVM.search_spec` moved there,
+  statements unchanged), the congruence `PikeVM.searchImp_same` over the four `partial_fixpoint` loops (by `delta` and
+  `congr` on each functional), and `meta`'s searches proved equal on an input and its cut. The PikeVM's internal
+  theorems are restated on `input.logical`, which covers every input they covered; `Determinize` (13 lines) and
+  `Hybrid/Dfa.lean` (24) bridge with `Input.logical_eq input hv.noEnd`. Axiom guards 639 to 686, none removed; no spec
+  theorem's statement changes.
+- **The four commands on the final scratch tree**: `lake build` 416 jobs; `lake test` 81 summary lines, 733,125
+  passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`;
+  `lint: ok`. No `sorry`.
+- **The spec graph gains 14 edges** (PR-73 item 7, **Q-92**): `regex_is_match_correct` and `regex_half_search_correct`
+  now use `lazy_dfa_fast_find_same` and the three memchr specs, the two `fast_line_search_same_*` the three memchr
+  specs; no edge removed, no class changed, `specs.csv` and every statement, docstring and README untouched. Probed
+  lemma by lemma: they come through P21.20's `DFA.trySearchFwd_cut`, which `meta`'s `Core` strategy's `_cut` lemmas use.
+  P21.22 carries the two regenerated files and waits for the answer.
+- **Teeth** (each break alone, the binary rebuilt, `Cong488` in the domain, the proof module expected to fail):
+  (a) `afterTo` decoding to the size: 4,738, 9,118 and 194
+  differences, `lake build` stops at `afterTo_eq`; (b) the byte transition without its end test: 4 and 3,656, stops at
+  `PikeVM.next_spec`; (c) `PikeVM.endInput` without its prefilter test, (d) and (e) `Regex.endInput` without its
+  anchored or its `haystackStart` test: 0 differences (cuts kept for the proofs; no input of the check answers
+  otherwise), stop at `PikeVM.searchImp_endInput` and `Regex.strat_endInput`. Restored: `lake build` 416 jobs.
+- **As printed, in instructions** (the task's script `P21-step5-instr`, P21.22 ÷ P21.21): P21.17's nine cases 1.000 to
+  1.005; `one_unicode_boundary`, `-o -c` and `--count-matches` of it **1.023**, `-o -r x '\b[A-Z]\w+'` 1.010; the three
+  other replacer cases 1.000 to 1.007; no output differs.
+- **The replacer's captures measured, not printed** (rule 7, A-84; PR-73 item 5): over P21.22 as printed (`proto/T2-replacer-code.patch`, code only), `one_dense_captures`
+  **0.929**, `one_only_matching` 0.972, four cases outside the bench 0.853 to 0.960; over P21.21 with P21.22, 0.931 and
+  0.976. Not printed: Phase 18 rule 1's theorem for the new `replaceAll` needs the replacer's reads clamped to the end,
+  not yet written. Step 5's brief now holds it as two tasks for its planning session (the method, then the replacer).
+- **The gates: Q-91** (A, both read for regressions only; B, the rules as they stand, the default printed; C, as B but
+  P21.22 rides with the replacer).
+- **Next**: P21.22 checked end to end from this commit, its gate schedule as printed, and the build-run directory
+  `/home/semar/.cache/leangrep-baselines/p21.22-run/` ("continued" entries). Then the user's answers to Q-92 (before
+  P21.22 is built) and Q-91 (before the replacer's planning session).

@@ -3081,6 +3081,29 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   - PLAN.md: P21.20's step 4, step 6, "Gate" line and "Measured" paragraph say so; step 5's brief and row 5 of "The
     steps" carry Q-89's answer. Statuses: PR-72 "planned; Q-89 and Q-90 answered (A-83)". Q-89 and Q-90 off the list;
     open questions: Q-19, Q-42 and Q-43; numbering continues from Q-91.
+
+- **A-84 (A-83; A-82; PR-66; PR-72; PLAN.md Phase 21, step 5; 2026-12-07, the user, session 488).** With P21.21 built
+  and kept (session 487), the user asked for the planning session of "the rest of PLAN.md Phase 21, step 5 (the
+  PikeVM's own reads and meta's entries without toEnd, and the replacer's captures through capturesAtTo, A-83)":
+  item (3) of step 5's brief and Q-89's answer, each piece its own task passing the four commands on its own, the
+  order decided from what is measured, a gate that cannot hold put to the user as Q-91. **What the session did with
+  it** (its reading, for the user to overrule): it printed item (3) as one task, **P21.22** (the PikeVM's byte and
+  sparse transitions and its look-around read the end, `LookMatcher.matchesTo`; `PikeVM.endInput` and
+  `Meta.Regex.endInput` keep the cut only where a search could read past the end; the PikeVM's internal theorems
+  restated on `input.logical`, a congruence over `searchImp`, and `meta`'s four searches proved equal on an input and
+  its cut; behaviour-neutral outside; no statement, docstring, README or `specs.csv` changes, but the regenerated spec
+  graph gains 14 edges, **Q-92**, on which P21.22 waits). It comes first because the replacer needs it (without it
+  `meta`'s `toEnd` copies the buffer at each capture search). It did not print the replacer's captures: **split off by
+  rule 7** (PLAN.md step 5's brief keeps it, with its measurements): Phase 18 rule 1 asks for a theorem that the new
+  `replaceAll` equals the old, and the prototype's interpolation and `bytes.extract` read the buffer where the old read
+  the copy, which needs clamps to the end, not yet written. Neither piece reaches Phase 18 rule 4's gain on the
+  measurements: **Q-91**. PR-73 has the evidence and where the plan departs from the brief.
+  - Statuses: PR-66 "planned in part (A-79, PR-70; A-81, PR-71; A-82, PR-72; A-84, PR-73)". PR-70 "planned; its end of
+    `Input` planned in part (A-81, PR-71; A-82, PR-72; A-84, PR-73)". PR-71 "planned; P21.19 done and kept; its item
+    (2) planned as P21.20 and P21.21 (A-82, PR-72), both done and kept; its item (3) planned as P21.22 (A-84, PR-73)".
+    PR-72 "planned; Q-89 and Q-90 answered (A-83); P21.20 and P21.21 done and kept; its brief planned in part as
+    P21.22 (A-84, PR-73), the replacer's captures a brief". PR-73 "planned". New open questions: Q-91 and Q-92. Open
+    questions: Q-19, Q-42, Q-43, Q-91 and Q-92; numbering continues from Q-93.
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
 P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):
@@ -3847,6 +3870,48 @@ the answer.` Numbering continues from Q-74.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
+- **Q-91 (A-84; PR-73 items 4 to 6; Phase 18 rules 3 and 4; A-63; PLAN.md P21.22 and step 5's brief).** Step 5's
+  rest does not reach the gain Phase 18 rule 4 asks for, on the measurements of session 488 (millions of
+  `instructions:u`, the mean of five runs, every output the same as rg's):
+  - **P21.22** (the PikeVM reads the end, `meta`'s entries without `toEnd`) has no target: it is behaviour-neutral and
+    costs instructions on the Unicode word-boundary cases the PikeVM searches (`one_unicode_boundary`, an eligible
+    bench case near 594 ms, **1.023** of P21.21's; three cases outside the bench 1.010 to 1.023; P21.17's nine 1.000 to
+    1.005). Under the rules as they stand it
+    is preparation (rule 4: "may pass rule 3 alone and rides with the task that uses it"); its gate is printed as "no
+    eligible regression", as P21.19's was.
+  - **The replacer's captures** (A-83, `capturesAtTo`), the task that uses it, measured as a prototype over P21.22:
+    `one_dense_captures` **0.929** (the bench's only replacer case, eligible), `one_only_matching` 0.972, four
+    replacer cases outside the bench 0.853 to 0.960 (with P21.22, over P21.21: 0.931 and 0.976). P21.21's
+    `one_dense_captures` at 0.951 of the instructions gave −4.84% on the medians, so 0.929 is expected near −7%, short
+    of the −8% bar (0.92 of the base median); an estimate, not a measurement of time.
+  - The options:
+    - **(A) Read both for regressions only**, as A-63 did for P21.2: P21.22 and the replacer's task are each kept if
+      they have no eligible regression; `one_dense_captures`' change is recorded, not required. The user asked for
+      the replacer's method (A-83), and both are proved equal to what they replace.
+    - **(B) The rules as they stand** (the default this plan is printed with): P21.22 is kept on "no eligible
+      regression"; the replacer's task names `one_dense_captures` as its target and needs an eligible gain. If it has
+      none, it is `[~]` and undone, and P21.22 stays (its proofs and the PikeVM's reads are the base any later use of
+      the end needs), its cost recorded under "Performance notes".
+    - **(C) As B, but P21.22 rides with the replacer**: if the replacer's task is `[~]`, P21.22 is undone too
+      (`git apply -R` of its patch, after the replacer's), so nothing that costs instructions stays without the gain it
+      was for.
+  P21.22 can be built under any of them; the answer decides the replacer's gate, printed by its planning session.
+- **Q-92 (A-84; PR-73 item 7; CLAUDE.md "VeriApps conventions"; PLAN.md P21.22).** P21.22 changes no spec statement,
+  docstring, README or `specs.csv`, and no spec changes class, but the spec graph it regenerates
+  (`SPEC/dependencies.json`, `SPEC/DEPENDENCIES.md`) gains 14 edges: `regex_is_match_correct` and
+  `regex_half_search_correct` now use `lazy_dfa_fast_find_same`, `memchr_finds_first`, `memchr2_finds_first` and
+  `memchr3_finds_first`, and `fast_line_search_same_drain` and `fast_line_search_same_summary` the three memchr specs.
+  The cause: `meta`'s `Core` strategy now searches the buffer with its end, and the proof that it answers as on the cut
+  (`Meta.Core.search_cut` and the others) reads P21.20's `DFA.trySearchFwd_cut`, which is proved through those specs
+  (the lazy DFA's fast forward search equals its reference search; the memchr prefilters find the first occurrence).
+  The edges are real uses: a copy of the lemmas that avoided them would hide what the proofs rest on. The options:
+  - **(A) Accept the graph change** (recommended): P21.22 as printed, its patch carrying the two regenerated files, its
+    step 3 checking that they are the only SPEC files that change.
+  - **(B) Keep the graph**: `Regex.endInput` keeps the cut for the `Core` strategy too, so `meta`'s proofs need not read
+    `trySearchFwd_cut`; P21.22 goes back to a planning session to be reprinted without the `Core` part. The replacer's
+    captures search through the `Core` strategy (`searchSlotsWith`), so its task would copy the buffer at each capture
+    search (losing most of its gain) or bring the same edges then.
+  P21.22 waits for the answer; nothing else does.
 Q-35 was settled for this phase in A-33.
 Q-74, Q-75 and Q-78 were answered as A-59 (their text is this file at commit `92605a1`); Q-76 and Q-77 were rewritten there.
 Q-77 was answered as A-60 (its text is this file at commit `c47cc15`).
@@ -6482,7 +6547,7 @@ and 1.3 times closer.
 **Recommendation**: Q-83 A, Q-84 C; revised to Q-84 A after the user's question (A-42 had accepted it), built with the
 engine's per-match work. **Answered** (A-73): Q-83 A, Q-84 A, as recommended.
 
-### PR-66 Phase 21's step 3, second part: the end of `Input` and the engine's cost a match, surveyed; a step of its own (2026-12-03, session 470, status: planned in part in session 480 (A-79, PR-70): item (c) and the engine's cost on the copy printed as PLAN.md P21.17 and P21.18; the end of `Input` planned in part in session 483 (A-81, PR-71) as P21.19 and in session 485 (A-82, PR-72) as P21.20 and P21.21, its rest a brief of step 5 waiting on Q-89; Q-88 answered A, A-80; A-74)
+### PR-66 Phase 21's step 3, second part: the end of `Input` and the engine's cost a match, surveyed; a step of its own (2026-12-03, session 470, status: planned in part in session 480 (A-79, PR-70): item (c) and the engine's cost on the copy printed as PLAN.md P21.17 and P21.18; the end of `Input` planned in part in session 483 (A-81, PR-71) as P21.19 and in session 485 (A-82, PR-72) as P21.20 and P21.21, and in session 488 (A-84, PR-73) as P21.22, its rest (the replacer's captures) a brief of step 5, Q-89 answered A (A-83); Q-88 answered A, A-80; A-74)
 
 Asked by the user (A-74). A-73 decided (2): an end of the haystack in `Input`, the twin of `haystackStart`, planned with
 the engine's per-match work (PR-65 item 5; PR-22 candidate 2, A-42), and left to this session whether it stays in step 3.
@@ -6789,7 +6854,7 @@ and `scripts/mean-table.py` from the repository root after the layout move; its 
 (PLAN.md "The gate script" under Phase 19), and P21.16 extracts it again.
 
 
-### PR-70 PR-66 planned: the prefilters on the buffer and the lazy DFA's cost a match on the copy printed; the end of `Input` measured and checked, its semantics a question (2026-12-05, session 480, status: planned, A-79; PLAN.md P21.17 and P21.18, step 5's brief; Q-88, answered A: A-80; the end of `Input` planned in part in session 483: P21.19, A-81, PR-71; and in session 485: P21.20 and P21.21, A-82, PR-72)
+### PR-70 PR-66 planned: the prefilters on the buffer and the lazy DFA's cost a match on the copy printed; the end of `Input` measured and checked, its semantics a question (2026-12-05, session 480, status: planned, A-79; PLAN.md P21.17 and P21.18, step 5's brief; Q-88, answered A: A-80; the end of `Input` planned in part in session 483: P21.19, A-81, PR-71; in session 485: P21.20 and P21.21, A-82, PR-72; and in session 488: P21.22, A-84, PR-73)
 
 Asked by the user (A-79). Evidence (not a dependency): `/home/semar/.cache/leangrep-baselines/session480-pr66/` (`bin/` the
 binaries, `proto/` the prototypes' patches, `instr*.txt` and `all57.txt` the instruction tables, `runfirst/` the
@@ -6884,7 +6949,7 @@ on that suite.
 - **The per-match cost proper** (43% allocation after all of it) is left as found: a later brief, the lazy DFA's search
   without `LazyM`'s cells (as P21.4 did for the read-only half).
 
-### PR-71 The end of `Input` planned: P21.19 printed (the field, every search entry on its cut, the specifications on A-80); the engines' own reads a brief (2026-12-05, session 483, status: planned, A-81; PLAN.md P21.19, step 5's brief; P21.19 done and kept, session 484; its item (2) planned in session 485 as P21.20 and P21.21, A-82, PR-72; its item (3) a brief waiting on Q-89)
+### PR-71 The end of `Input` planned: P21.19 printed (the field, every search entry on its cut, the specifications on A-80); the engines' own reads a brief (2026-12-05, session 483, status: planned, A-81; PLAN.md P21.19, step 5's brief; P21.19 done and kept, session 484; its item (2) planned in session 485 as P21.20 and P21.21, A-82, PR-72, both done and kept; its item (3) planned in session 488 as P21.22, A-84, PR-73)
 
 Asked by the user (A-81). Evidence (not a dependency): `/home/semar/.cache/leangrep-baselines/session483-end-of-input/`
 (`runfirst/` the `#eval` and congruence checks, `proto/native-end.patch` the native reads, `bins/` the binaries,
@@ -6958,7 +7023,7 @@ without `toEnd`, then the replacer's captures up to an end. **(3)'s gain is not 
 `Api` change of grep-matcher's, which this session did not prototype; `proto2`'s 0.953 on `one_dense_captures` is the
 matcher's end and the engines' reads. Beside them, the engine's cost a match proper stays the later brief it was.
 
-### PR-72 The lazy DFA's reads of the end and the matcher's end printed; the PikeVM's reads measured, a brief; the replacer's captures a question (2026-12-07, session 485, status: planned, A-82; PLAN.md P21.20 and P21.21, step 5's brief; Q-89 and Q-90 answered A and B, A-83)
+### PR-72 The lazy DFA's reads of the end and the matcher's end printed; the PikeVM's reads measured, a brief; the replacer's captures a question (2026-12-07, session 485, status: planned, A-82; PLAN.md P21.20 and P21.21, step 5's brief; Q-89 and Q-90 answered A and B, A-83; P21.20 and P21.21 done and kept; its brief planned in part in session 488 as P21.22, A-84, PR-73, the replacer's captures a brief)
 
 Asked by the user (A-82). Evidence (not a dependency): `/home/semar/.cache/leangrep-baselines/session485-end-of-input/`
 (`runfirst/` the congruence checks, `Cong485.lean` and its output `cong485-T2f.txt`; `proto/` the printed patches as
@@ -7035,3 +7100,128 @@ step 6) and stops P21.21. Whether that rule applies here is **Q-90**.
 
 **What was printed:** P21.20 and P21.21 (PLAN.md, after P21.19). **Left:** step 5's item (3) and the replacer, a brief
 waiting on Q-89; beside them, the engine's cost a match proper, the later brief it was.
+
+### PR-73 The PikeVM's reads of the end and `meta`'s entries without `toEnd` printed (P21.22); the replacer's captures a brief; the gates and the spec graph questions (2026-12-07, session 488, status: planned, A-84; PLAN.md P21.22, step 5's brief; Q-91, Q-92)
+
+Asked by the user (A-84). Evidence (not a dependency): `/home/semar/.cache/leangrep-baselines/session488-step5-rest/`
+(`runfirst/` the congruence checks, `Cong488.lean`, `build.sh` (its native build) and its outputs; `proto/` the
+patches: `P21.22.patch` as printed, `T2-replacer-code.patch` the replacer alone, without proofs; `bins/` the binaries;
+`instr/` the instruction tables; `teeth/` the breaks, `run-teeth.sh` and a directory a break; `e2e/` the end-to-end
+check of the printed task; `gate/` the timing). Base: `a712a0f` with the collaborator's rename in `RabinKarp.lean`
+applied in the scratch worktree (it is in no patch). Instructions are `perf stat -e instructions:u`, five runs, the
+mean; every output was compared with rg's and none differs.
+
+**1. The reads, by `#eval` first** (`runfirst/Cong488.lean`, built natively on this patch's objects): (1)
+`Meta.Regex`'s four searches on the buffer with an end against the cut, 61 patterns on 14 buffers, every span, every
+end from one below the span's end to the size, anchored and not, `haystackStart` 0, the span's start and one past it,
+the caches field by field: 1,133,502 comparisons, 0 differences; (5) the PikeVM alone (`searchSlots`, `searchHalf`,
+`isMatch`), UTF-8 and not: 755,668 comparisons, 0 differences; (6) `LookMatcher.matchesTo` against `matches` on the
+extract, the eighteen looks, every position, start and end, two line terminators: 496,872 comparisons, 0 differences.
+The run prints out-of-bounds panics (a `[i]!` past the size, which returns a default: 440,932, 43,794 and 124,656), all
+from inputs outside the engines' domain (a span past the end, a `haystackStart` past the span's start, a position past
+the end); restricted to the domain, the three sections compare 610,732, 610,732 and 90,108 times, with 0 panics and 0
+differences. **Teeth** (`teeth/`, each break alone over the patch, the
+binary rebuilt): `IsWordChar.afterTo` decoding to the size, 4,738, 9,118 and 194 differences in the domain, and
+`lake build` stops at `afterTo_eq`; the byte transition without its end test, 4 and 3,656, stopping at
+`PikeVM.next_spec`; `PikeVM.endInput` without its prefilter test and `Regex.endInput` without its anchored or its
+`haystackStart` test, 0 differences (no input of the check reaches those cases with another answer: those cuts are for
+the proofs), stopping at `PikeVM.searchImp_endInput` and `Regex.strat_endInput`.
+
+**2. The proofs.** Option G of the session: the PikeVM's semantic definitions and theorems read `input.logical` (the
+haystack up to its end) where they read `input.haystack`, which covers every input they covered (for an input with no
+end below its size the two are equal, `Input.logical_eq`); the theorems with `hv : input.ValidH` bridge the two where
+they meet the lazy DFA's paths (`Determinize`, 13 lines; `Hybrid/Dfa.lean`, 24). A congruence (`PikeSame`,
+`PikeVM.searchImp_same`): two inputs with the same logical haystack, bounds and flags are searched alike, the cache
+included, each `partial_fixpoint` loop by `delta` and `congr` on its functional. Then `PikeVM.searchImp_endInput` (a
+new module, `PikeVMEnd.lean`, after `Hybrid/SearchEnd.lean` where the prefilter's locality is proved), and in `Meta`
+the strategy's searches on an input and its cut, from which `Regex.searchWith_run` and the other entries keep their
+statements on `input.toEnd`. `lake build` 416 jobs; 47 new axiom guards (639 to 686), none removed, every one
+`[propext, Classical.choice, Quot.sound]` or fewer; no spec theorem's statement changes.
+
+**3. Where the plan departs from step 5's brief.**
+- **Item (3) is one task**, as the brief has it (the PikeVM's reads and `meta`'s entries are proved together: `meta`'s
+  `Core` strategy reads the PikeVM's `searchSlots_toEnd`).
+- **The PikeVM and `meta` keep the cut in some cases**, as P21.20's lazy DFA does: the PikeVM in `DFA.endInput`'s three
+  (a UTF-8 regex that can match the empty string, a span past the end, a prefilter that is not local); `meta` for a
+  span past the end or starting before `haystackStart` (P21.20's lemmas assume `haystackStart ≤ start`) and for the
+  `Pre` strategy when its prefilter is not local or the search is anchored (`Choice.prefix` has no locality lemma).
+- **The PikeVM's internal theorems are restated on `input.logical`** instead of being given a hypothesis that the input
+  has no end: a hypothesis would cover fewer inputs than they covered; `input.logical` covers them all.
+  `Determinize`'s `StepOf` and `CoversNC` and `Hybrid/Dfa.lean`'s `match_cut`, `match_cut'` and `match_cut''`, which
+  hold the PikeVM's `Useful` and `Threads`, follow.
+- **`searchSlots_eq`, `searchHalf_eq`, `isMatch_eq` and `PikeVM.search_spec` move to a new module**
+  (`PikeVMEnd.lean`, statements unchanged): the prefilter's locality (`Hybrid.prefilter_cut`, `GrepRegex.Choice`'s
+  lemmas) is proved in modules that import the PikeVM's proofs.
+- **The replacer's captures are not printed** (A-84): split off by rule 7. Its prototype needs, by Phase 18 rule 1, a
+  theorem that the new `replaceAll` equals the old; its interpolation and `bytes.extract` read the buffer where the old
+  read the copy. The brief names the way: `capturesAtTo` with its override proved equal to the default (as
+  `foldMatchesTo_eq`, through `input_cutAt` and `Regex.searchSlotsWith`'s statement on `toEnd`), the replacer's loop
+  through it, and the replacer's own reads clamped to the end (a copy of `haystack.extract 0 stop` read at `[a, b)` is
+  the buffer read at `[a, min b stop)`), which needs no bound on the captures and no `Api` change but the method.
+
+**4. Measured.** P21.22 over P21.21 (A `bins/HEAD`, B `bins/P21.22-B`, both built in the scratch worktree with the
+rename; the printed hashes are the end-to-end check's):
+
+A `4de6347868c3a70b` (P21.21's B), B `2aafc8cdcb147a0c`:
+
+| case | rg | A | B | B/A |
+|---|---:|---:|---:|---:|
+| json_invert_8m | 5331.9 | 8536.0 | 8536.0 | 1.000 |
+| json_invert_2m | 540.8 | 894.2 | 894.2 | 1.000 |
+| one_only_matching_dense | 679.2 | 4516.1 | 4516.1 | 1.000 |
+| one_dense_captures | 62.7 | 699.5 | 701.0 | 1.002 |
+| one_only_matching | 87.1 | 326.4 | 328.0 | 1.005 |
+| one_count_matches_dense | 327.5 | 1603.1 | 1603.1 | 1.000 |
+| ml_dense_4m | 168.0 | 1291.7 | 1292.5 | 1.001 |
+| ctl_one_literal | 11.8 | 22.8 | 22.8 | 1.000 |
+| ctl_tree_literal | 37.8 | 162.4 | 162.4 | 1.000 |
+| one_unicode_boundary | 2093.1 | 9903.3 | 10133.6 | 1.023 |
+| x_unicode_b_o | 2118.2 | 10165.1 | 10395.6 | 1.023 |
+| x_unicode_b_count | 2118.2 | 10165.1 | 10395.6 | 1.023 |
+| x_unicode_b_r | 1881.4 | 13616.1 | 13752.1 | 1.010 |
+| x_r_lines | 90.5 | 1067.1 | 1067.4 | 1.000 |
+| x_r_caps | 179.8 | 2344.2 | 2360.6 | 1.007 |
+| x_r_tree | 91.2 | 662.1 | 662.2 | 1.000 |
+
+**5. The replacer's captures** (the prototype `proto/T2-replacer-code.patch` over P21.22 as printed, code only):
+
+A is P21.22's binary (`2aafc8cdcb147a0c`), B the prototype's (`742c545fbc48ab8c`):
+
+| case | rg | A | B | B/A |
+|---|---:|---:|---:|---:|
+| json_invert_8m | 5331.9 | 8536.0 | 8531.9 | 1.000 |
+| json_invert_2m | 540.8 | 894.2 | 893.8 | 1.000 |
+| one_only_matching_dense | 679.3 | 4516.1 | 4516.1 | 1.000 |
+| one_dense_captures | 62.7 | 701.0 | 651.2 | 0.929 |
+| one_only_matching | 87.1 | 328.0 | 318.7 | 0.972 |
+| one_count_matches_dense | 327.5 | 1603.1 | 1604.0 | 1.001 |
+| ml_dense_4m | 168.0 | 1292.5 | 1293.3 | 1.001 |
+| ctl_one_literal | 11.8 | 22.8 | 22.8 | 1.000 |
+| ctl_tree_literal | 37.8 | 162.5 | 162.5 | 1.000 |
+| one_unicode_boundary | 2093.1 | 10133.6 | 10133.6 | 1.000 |
+| x_unicode_b_o | 2118.3 | 10395.6 | 10395.6 | 1.000 |
+| x_unicode_b_count | 2118.3 | 10395.6 | 10395.6 | 1.000 |
+| x_unicode_b_r | 1881.4 | 13752.1 | 13187.0 | 0.959 |
+| x_r_lines | 90.5 | 1067.4 | 910.5 | 0.853 |
+| x_r_caps | 179.8 | 2360.6 | 2265.6 | 0.960 |
+| x_r_tree | 91.3 | 662.4 | 623.8 | 0.942 |
+
+Over P21.21 (P21.22 and the replacer together): `one_dense_captures` 0.931, `one_only_matching` 0.976,
+`x_unicode_b_r` 0.968, `x_r_lines` 0.853, `x_r_caps` 0.966, `x_r_tree` 0.942; `one_unicode_boundary` 1.023 (P21.22's).
+
+**6. The gates (Q-91).** P21.22 has no target and costs 1.023 of the instructions on the Unicode word-boundary cases (1.010 for `x_unicode_b_r`); the replacer's gain on the
+bench's one replacer case, `one_dense_captures`, is 0.929 of the instructions, expected near −7% on the medians, short of
+rule 4's −8%. Q-91 asks how to read the two gates; the plan is printed with the rules as they stand (B).
+
+**7. The spec graph (Q-92).** `SRC/TOOLS/SpecGraph.lean` over P21.22's proofs gives 14 new edges and no other change
+(no edge removed, no class changed; `specs.csv`, the statements, the docstrings and the READMEs untouched; no README
+or docstring names what these proofs rest on): `regex_is_match_correct` and `regex_half_search_correct` gain
+`lazy_dfa_fast_find_same` and the three memchr specs, `fast_line_search_same_drain` and `fast_line_search_same_summary`
+the three memchr specs. Probed constant by constant (a copy of `SpecGraph.lean`'s walk from a named lemma):
+`Hybrid.DFA.trySearchFwd_cut` (P21.20) reaches the four specs; `Meta.Core.isMatch_cut` reaches them through it, and so
+`Regex.isMatchWith_run`; `Meta.Pre.search_cut`, `PikeVM.searchImp_endInput`, `Hybrid.prefilter_cut_le` and
+`Regex.isImpossible_endInput` reach none. The proposal: accept the edges (Q-92 A), the two regenerated files in
+P21.22's patch.
+
+**What was printed:** P21.22 (PLAN.md, after P21.21), waiting for Q-92. **Left:** the replacer's captures, a brief (step
+5's brief); beside it, the engine's cost a match proper, the later brief it was.
