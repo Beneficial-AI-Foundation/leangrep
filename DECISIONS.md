@@ -114,7 +114,8 @@ without `reference/`.
   proposal in part 3.
 - Changing the toolchain is a proposal too: it can change behaviour and build times.
 - Commit `376f82f` (2026-12-03) moved the pin to `v4.35.0-rc3`, the toolchain VeriLib's builders pinned;
-  the user moved it back to `v4.35.0` on 2026-12-08 (A-86).
+  the user moved it to `v4.35.0` on 2026-12-08 and then back to `v4.35.0-rc3` on `main`, the bump kept on the
+  branch `toolchain/v4.35.0` (A-86).
 
 ### D-005 Layout: one library, modules mirror the Rust crates, IO fenced by path
 
@@ -3125,6 +3126,11 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   `v4.36.0` on Linux only) but not `v4.35.0`, the user answered **"Bump everything"**: `SRC/LEAN/lean-toolchain` and
   both `lean_toolchain` lines of `veriapps-build.toml` name `leanprover/lean4:v4.35.0`. If VeriLib's builders still
   lack `v4.35.0`, a release build fails until they pin it; the port's own build and tests do not depend on it.
+  - **Undone on `main` the same day (the user).** The user then asked for the bump on a branch of its own and `main`
+    back on `v4.35.0-rc3`: the bump is commit `5e23d37`, kept on the branch `toolchain/v4.35.0`; `main` names
+    `v4.35.0-rc3` again (lean-toolchain, `veriapps-build.toml`, CLAUDE.md). The bump was already on `origin/main`, so
+    `main` undoes it with a new commit; merging the branch later does not reapply it (`git revert` the undoing commit
+    instead).
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
 P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):

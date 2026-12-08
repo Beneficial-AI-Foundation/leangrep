@@ -9,7 +9,7 @@
 
 [app]
 slug = "leangrep"
-lean_toolchain = "leanprover/lean4:v4.35.0"   # must equal SRC/LEAN/lean-toolchain
+lean_toolchain = "leanprover/lean4:v4.35.0-rc3"   # must equal SRC/LEAN/lean-toolchain
 platform = "linux/amd64"
 output = "leangrep-linux-x86_64.tar.gz"
 reproducible = true
@@ -39,7 +39,7 @@ platforms = ["linux-x86_64"]
 platform = "darwin/arm64"
 os = "macOS 15 on Apple silicon"
 minimum_macos = "14.0"
-lean_toolchain = "leanprover/lean4:v4.35.0"
+lean_toolchain = "leanprover/lean4:v4.35.0-rc3"
 tools = ["/usr/bin/clang", "/usr/bin/cc", "/usr/bin/python3", "/usr/bin/codesign", "/usr/bin/strip", "/usr/bin/otool"]
 sources = []
 output = "leangrep-macos-arm64.zip"

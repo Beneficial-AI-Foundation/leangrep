@@ -48,9 +48,9 @@ Also:
 
 ## Facts to know
 
-- **Toolchain:** Lean `v4.35.0` (`SRC/LEAN/lean-toolchain`, and both `lean_toolchain` lines of
-  `veriapps-build.toml`, which must agree). It was `v4.35.0-rc3` from the VeriApps move (commit
-  `376f82f`, because VeriLib's builders pinned only rc3) until the user moved it back (A-86). No Lake dependencies: Mathlib, CsLib and
+- **Toolchain:** Lean `v4.35.0-rc3` (`SRC/LEAN/lean-toolchain`; it was `v4.35.0` until the VeriApps move:
+  VeriLib builds releases only with the toolchains its builders pin, and `v4.35.0-rc3` is the one
+  pinned for Linux, macOS and Windows alike). No Lake dependencies: Mathlib, CsLib and
   Batteries were evaluated and rejected for the port (D-020). Changing either needs a proposal.
   The build file is `lakefile.lean` (not TOML: it builds C).
 - **A C compiler is a build dependency.** `c/leangrep_os.c`, the C side of `Leangrep/Os/IO.lean`

@@ -27091,3 +27091,10 @@ code or proof changed. Checked from a full rebuild on v4.35.0: `lake build` 414 
 `81 summary lines, 733125 passed, 0 failed, 25968 skipped`; `difftest-selftest: 26 passed, 0 failed`,
 `difftest: 2903 passed, 0 failed`; `lint: ok` (the same counts as session 488 on rc3). PORT_MAP.md unchanged. A release
 build fails if VeriLib's builders still lack `v4.35.0`.
+
+## Session 489, continued: 2026-12-08: `main` back on Lean v4.35.0-rc3 (A-86)
+
+The user asked for the bump on a branch and `main` back on rc3. The branch `toolchain/v4.35.0` points at `5e23d37`
+(left to the user to create and push: this session's permissions refused `git branch` and `git push`). `main` undoes the
+bump's toolchain lines (lean-toolchain, `veriapps-build.toml`, CLAUDE.md, `SpecGraph.lean`'s comment) with a new
+commit, `5e23d37` being on `origin/main` already; A-86 and D-004 say so.
