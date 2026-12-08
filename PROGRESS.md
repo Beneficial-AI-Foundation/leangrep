@@ -27069,3 +27069,15 @@ SRC/LEAN/PROOF | wc -l` 688 (step 3's last line and "Done when" say so); nothing
 guards are in `PROOF/`). The end-to-end check is rerun from this commit ("continued (5)"); the gate schedule
 ("continued (3)") ran on the same binaries and is not rerun. `proto/T1c-T2-all-session488.patch`, an early draft, is
 renamed `STALE-…` so that no later session takes it for the printed patch.
+
+## Session 488, continued (5): 2026-12-07: P21.22 checked end to end again, from `f171fdb`
+
+A fresh worktree of `f171fdb` (as in "continued"), P21.22's steps 1 to 3 extracted again from PLAN.md (the same 19
+lines and the same instruction script as at `5d2b1db`, byte for byte) and run line by line as printed (`e2e2/` of the
+evidence; the outputs in `e2e2/p21-copy/`, whose `P21.22.patch` is byte-identical to `p21.22-run/P21.22.patch`).
+Every line exited 0 (but `grep -c DIFF`, count 0): `lake build` 414 jobs before the patch and 416 after; A
+`4de6347868c3a70b`, B `2aafc8cdcb147a0c` (the binary unchanged by the two guards); the instruction table within 0.2 M
+of the printed one, every ratio the same; `81 summary lines, 733125 passed, 0 failed, 25968 skipped`;
+`difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed`; `lint: ok`; `graph-same`, `md-same`; the
+two SPEC files; **688**. `p21.22-run/` holds this check's table and the patch as printed. The plan is ready for its
+building session (session 489, through `p21.22-run/PROMPT.md`).
