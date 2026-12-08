@@ -22,7 +22,7 @@ SPEC and PROOF libraries are looked through; the port (CODE) is not.
 
 /-- The constants a declaration uses: those of its type and of its value (if it has one).
 (`ConstantInfo.getUsedConstants`, which the VeriApps prompt's sample uses, does not exist in
-Lean v4.35.0-rc3; and `value?` needs `allowOpaque := true` to return a theorem's proof.) -/
+Lean v4.35.0; and `value?` needs `allowOpaque := true` to return a theorem's proof.) -/
 def usedConsts (ci : ConstantInfo) : List Name :=
   ci.type.getUsedConstants.toList ++ (((ci.value? (allowOpaque := true)).map (·.getUsedConstants.toList)).getD [])
 

@@ -113,6 +113,8 @@ without `reference/`.
   were evaluated and rejected for the port itself (D-020). Adding a dependency needs a
   proposal in part 3.
 - Changing the toolchain is a proposal too: it can change behaviour and build times.
+- Commit `376f82f` (2026-12-03) moved the pin to `v4.35.0-rc3`, the toolchain VeriLib's builders pinned;
+  the user moved it back to `v4.35.0` on 2026-12-08 (A-86).
 
 ### D-005 Layout: one library, modules mirror the Rust crates, IO fenced by path
 
@@ -3118,6 +3120,11 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   - PLAN.md: P21.22's "Depends on", "Gate" and "Done when" lines, the task sentence, row 5 of "The steps" and step 5's
     brief say so. Statuses: PR-73 "planned; Q-91 and Q-92 answered B and A (A-85)". Q-91 and Q-92 off the list; open
     questions: Q-19, Q-42 and Q-43; numbering continues from Q-93.
+- **A-86 (D-004; 2026-12-08, the user, session 489).** The user asked to move the toolchain from `v4.35.0-rc3` to
+  `v4.35.0`. Asked whether to do so although commit `376f82f` recorded that VeriLib's builders pin `v4.35.0-rc3` (and
+  `v4.36.0` on Linux only) but not `v4.35.0`, the user answered **"Bump everything"**: `SRC/LEAN/lean-toolchain` and
+  both `lean_toolchain` lines of `veriapps-build.toml` name `leanprover/lean4:v4.35.0`. If VeriLib's builders still
+  lack `v4.35.0`, a release build fails until they pin it; the port's own build and tests do not depend on it.
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
 P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):

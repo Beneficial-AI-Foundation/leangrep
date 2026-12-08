@@ -27081,3 +27081,13 @@ of the printed one, every ratio the same; `81 summary lines, 733125 passed, 0 fa
 `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed`; `lint: ok`; `graph-same`, `md-same`; the
 two SPEC files; **688**. `p21.22-run/` holds this check's table and the patch as printed. The plan is ready for its
 building session (session 489, through `p21.22-run/PROMPT.md`).
+
+## Session 489: 2026-12-08: the toolchain back to Lean v4.35.0 (A-86)
+
+The user asked to move from `v4.35.0-rc3` to `v4.35.0`, and answered "Bump everything" when asked about VeriLib's
+pinned builders (A-86). `SRC/LEAN/lean-toolchain` and both `lean_toolchain` lines of `veriapps-build.toml` name
+`leanprover/lean4:v4.35.0`; CLAUDE.md's toolchain fact, D-004 and a comment in `SRC/TOOLS/SpecGraph.lean` say so. No
+code or proof changed. Checked from a full rebuild on v4.35.0: `lake build` 414 jobs, no errors; `lake test`
+`81 summary lines, 733125 passed, 0 failed, 25968 skipped`; `difftest-selftest: 26 passed, 0 failed`,
+`difftest: 2903 passed, 0 failed`; `lint: ok` (the same counts as session 488 on rc3). PORT_MAP.md unchanged. A release
+build fails if VeriLib's builders still lack `v4.35.0`.
