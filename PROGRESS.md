@@ -27014,3 +27014,20 @@ and its replacer bullets (rewritten as the replacer's brief).
 - **Next**: P21.22 checked end to end from this commit, its gate schedule as printed, and the build-run directory
   `/home/semar/.cache/leangrep-baselines/p21.22-run/` ("continued" entries). Then the user's answers to Q-92 (before
   P21.22 is built) and Q-91 (before the replacer's planning session).
+
+## Session 488, continued: 2026-12-07: P21.22 checked end to end as printed
+
+A fresh worktree of `5d2b1db` (the plan's commit; `SRC/reference` linked, `SRC/LEAN/.lake` copied from the main
+checkout), the collaborator's rename absent. P21.22's steps 1 to 3 extracted from PLAN.md and run line by line as
+printed, from the worktree's root (`e2e/steps123.txt`, `e2e/run-e2e.sh`, `e2e/e2e.log` of the evidence; the outputs
+copied to `e2e/p21-copy/`). Every line exited 0 (but `/usr/bin/grep -c DIFF`, which exits 1 on a count of 0):
+- step 1: `lake build` before the patch **414** jobs; the extracted patch applies (`--check`, then applied); after it
+  **416** jobs; A `4de6347868c3a70b`, B `2aafc8cdcb147a0c`, both as printed;
+- step 2: the table as printed in P21.22 (the controls 0.1 M apart), `DIFF` count 0;
+- step 3: `Build completed successfully (416 jobs).`; `81 summary lines, 733125 passed, 0 failed, 25968 skipped`;
+  `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed`; `lint: ok`; `graph-same`, `md-same`;
+  `SRC/LEAN/SPEC/DEPENDENCIES.md SRC/LEAN/SPEC/dependencies.json`; `686`.
+
+The build-run directory `/home/semar/.cache/leangrep-baselines/p21.22-run/` holds `PROMPT.md` (three workers, after a
+check that Q-92 is answered A), `traps.md`, `prep-worker.sh`, `P21.22.patch` (byte-identical to the printed block) and
+`P21.22-instr.txt` (this check's table). The gate schedule as printed follows ("continued (2)").
