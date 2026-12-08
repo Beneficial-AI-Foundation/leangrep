@@ -27042,3 +27042,17 @@ PR-73's status, Q-91 and Q-92 off the open questions (Q-19, Q-42 and Q-43 left; 
 P21.22's "Depends on", "Gate" and "Done when" lines, the task sentence, row 5 of "The steps" and step 5's brief. The
 patch block is unchanged (extracted, byte-identical to `p21.22-run/P21.22.patch`). P21.22 is now the next task; the
 gate schedule as printed is running ("continued (3)").
+
+## Session 488, continued (3): 2026-12-07: P21.22's gate schedule as printed (an estimate for its building session)
+
+One schedule A, B, B, A of P21.22's step 4 as printed (`.lake/p21/gate.sh`, extracted from PLAN.md in the end-to-end
+worktree), on copies of that check's binaries (A `4de6347868c3a70b`, B `2aafc8cdcb147a0c`), into `gate/P21.22/` of the
+evidence, after the end-to-end check and with nothing else of this session running. The first batch waited about 18
+minutes for the load to fall (other sessions' processes, the 1-minute load up to 94); batch start loads 1.77, 1.95,
+1.80 and 1.58. Every `*.exit` 0, every `*.err` empty, both pooled files `Checks passed` (18 samples a case).
+- **No eligible regression** in either file (`ELIGIBLE REGRESSIONS: none.`; 33 of 54 cases eligible), and no target
+  gain (none was asked). The reading of step 4 holds: the building session would keep P21.22 on this schedule.
+- On the medians: `one_unicode_boundary` 569.4 to 575.1 ms (+1.00%; 1.023 of the instructions), `one_only_matching`
+  +4.15% (34.8 to 36.2 ms), `one_dense_captures` +3.27%, `ml_dense_4m` +2.31%, `json_invert_8m` +1.25%,
+  `one_only_matching_dense` +0.13%; all within the bar.
+- Geometric means: after ÷ before 0.999 (54 cases), 1.001 (the first 47); after ÷ rg 2.18x (54), 2.09x (47).
