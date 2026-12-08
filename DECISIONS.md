@@ -3104,6 +3104,20 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     PR-72 "planned; Q-89 and Q-90 answered (A-83); P21.20 and P21.21 done and kept; its brief planned in part as
     P21.22 (A-84, PR-73), the replacer's captures a brief". PR-73 "planned". New open questions: Q-91 and Q-92. Open
     questions: Q-19, Q-42, Q-43, Q-91 and Q-92; numbering continues from Q-93.
+- **A-85 (Q-91, Q-92; A-84; PR-73 items 6 and 7; PLAN.md P21.22, step 5's brief; 2026-12-07, the user, session 488).**
+  Asked Q-91 (how to read the gates of P21.22 and of the replacer's captures) and Q-92 (P21.22's regenerated spec graph,
+  14 edges more), the user answered **"Q-92 A, Q-91 B"**.
+  - **Q-92, A.** The spec graph's change is accepted: P21.22 as printed, its patch carrying the regenerated
+    `SPEC/dependencies.json` and `SPEC/DEPENDENCIES.md` (`regex_is_match_correct` and `regex_half_search_correct` gain
+    `lazy_dfa_fast_find_same` and the three memchr specs, the two `fast_line_search_same_*` the three memchr specs; no
+    class changes, no statement, docstring, README or `specs.csv` change). P21.22 no longer waits. Option B is not
+    taken.
+  - **Q-91, B.** The rules as they stand: P21.22 is kept on "no eligible regression" (preparation, Phase 18 rule 4); the
+    replacer's second task names `one_dense_captures` as its target and needs an eligible gain, and if it has none it
+    is `[~]` and undone while P21.22 stays, its cost recorded under "Performance notes". Options A and C are not taken.
+  - PLAN.md: P21.22's "Depends on", "Gate" and "Done when" lines, the task sentence, row 5 of "The steps" and step 5's
+    brief say so. Statuses: PR-73 "planned; Q-91 and Q-92 answered B and A (A-85)". Q-91 and Q-92 off the list; open
+    questions: Q-19, Q-42 and Q-43; numbering continues from Q-93.
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
 P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):
@@ -3870,53 +3884,12 @@ the answer.` Numbering continues from Q-74.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
-- **Q-91 (A-84; PR-73 items 4 to 6; Phase 18 rules 3 and 4; A-63; PLAN.md P21.22 and step 5's brief).** Step 5's
-  rest does not reach the gain Phase 18 rule 4 asks for, on the measurements of session 488 (millions of
-  `instructions:u`, the mean of five runs, every output the same as rg's):
-  - **P21.22** (the PikeVM reads the end, `meta`'s entries without `toEnd`) has no target: it is behaviour-neutral and
-    costs instructions on the Unicode word-boundary cases the PikeVM searches (`one_unicode_boundary`, an eligible
-    bench case near 594 ms, **1.023** of P21.21's; three cases outside the bench 1.010 to 1.023; P21.17's nine 1.000 to
-    1.005). Under the rules as they stand it
-    is preparation (rule 4: "may pass rule 3 alone and rides with the task that uses it"); its gate is printed as "no
-    eligible regression", as P21.19's was.
-  - **The replacer's captures** (A-83, `capturesAtTo`), the task that uses it, measured as a prototype over P21.22:
-    `one_dense_captures` **0.929** (the bench's only replacer case, eligible), `one_only_matching` 0.972, four
-    replacer cases outside the bench 0.853 to 0.960 (with P21.22, over P21.21: 0.931 and 0.976). P21.21's
-    `one_dense_captures` at 0.951 of the instructions gave −4.84% on the medians, so 0.929 is expected near −7%, short
-    of the −8% bar (0.92 of the base median); an estimate, not a measurement of time.
-  - The options:
-    - **(A) Read both for regressions only**, as A-63 did for P21.2: P21.22 and the replacer's task are each kept if
-      they have no eligible regression; `one_dense_captures`' change is recorded, not required. The user asked for
-      the replacer's method (A-83), and both are proved equal to what they replace.
-    - **(B) The rules as they stand** (the default this plan is printed with): P21.22 is kept on "no eligible
-      regression"; the replacer's task names `one_dense_captures` as its target and needs an eligible gain. If it has
-      none, it is `[~]` and undone, and P21.22 stays (its proofs and the PikeVM's reads are the base any later use of
-      the end needs), its cost recorded under "Performance notes".
-    - **(C) As B, but P21.22 rides with the replacer**: if the replacer's task is `[~]`, P21.22 is undone too
-      (`git apply -R` of its patch, after the replacer's), so nothing that costs instructions stays without the gain it
-      was for.
-  P21.22 can be built under any of them; the answer decides the replacer's gate, printed by its planning session.
-- **Q-92 (A-84; PR-73 item 7; CLAUDE.md "VeriApps conventions"; PLAN.md P21.22).** P21.22 changes no spec statement,
-  docstring, README or `specs.csv`, and no spec changes class, but the spec graph it regenerates
-  (`SPEC/dependencies.json`, `SPEC/DEPENDENCIES.md`) gains 14 edges: `regex_is_match_correct` and
-  `regex_half_search_correct` now use `lazy_dfa_fast_find_same`, `memchr_finds_first`, `memchr2_finds_first` and
-  `memchr3_finds_first`, and `fast_line_search_same_drain` and `fast_line_search_same_summary` the three memchr specs.
-  The cause: `meta`'s `Core` strategy now searches the buffer with its end, and the proof that it answers as on the cut
-  (`Meta.Core.search_cut` and the others) reads P21.20's `DFA.trySearchFwd_cut`, which is proved through those specs
-  (the lazy DFA's fast forward search equals its reference search; the memchr prefilters find the first occurrence).
-  The edges are real uses: a copy of the lemmas that avoided them would hide what the proofs rest on. The options:
-  - **(A) Accept the graph change** (recommended): P21.22 as printed, its patch carrying the two regenerated files, its
-    step 3 checking that they are the only SPEC files that change.
-  - **(B) Keep the graph**: `Regex.endInput` keeps the cut for the `Core` strategy too, so `meta`'s proofs need not read
-    `trySearchFwd_cut`; P21.22 goes back to a planning session to be reprinted without the `Core` part. The replacer's
-    captures search through the `Core` strategy (`searchSlotsWith`), so its task would copy the buffer at each capture
-    search (losing most of its gain) or bring the same edges then.
-  P21.22 waits for the answer; nothing else does.
 Q-35 was settled for this phase in A-33.
 Q-74, Q-75 and Q-78 were answered as A-59 (their text is this file at commit `92605a1`); Q-76 and Q-77 were rewritten there.
 Q-77 was answered as A-60 (its text is this file at commit `c47cc15`).
 Q-88 was answered as A-80 (its text is this file at commit `c510e2d`).
 Q-89 and Q-90 were answered as A-83 (their text is this file at commit `e36430c`).
+Q-91 and Q-92 were answered as A-85 (their text is this file at commit `5540a37`).
 Q-76 was answered as A-62 (its text is this file at commit `5ff6807`).
 Q-79 was answered as A-65 (its text is this file at commit `41cd8d5`).
 Q-80 was answered as A-67 (its text is this file at commit `d6030d6`).
@@ -7101,7 +7074,7 @@ step 6) and stops P21.21. Whether that rule applies here is **Q-90**.
 **What was printed:** P21.20 and P21.21 (PLAN.md, after P21.19). **Left:** step 5's item (3) and the replacer, a brief
 waiting on Q-89; beside them, the engine's cost a match proper, the later brief it was.
 
-### PR-73 The PikeVM's reads of the end and `meta`'s entries without `toEnd` printed (P21.22); the replacer's captures a brief; the gates and the spec graph questions (2026-12-07, session 488, status: planned, A-84; PLAN.md P21.22, step 5's brief; Q-91, Q-92)
+### PR-73 The PikeVM's reads of the end and `meta`'s entries without `toEnd` printed (P21.22); the replacer's captures a brief; the gates and the spec graph questions (2026-12-07, session 488, status: planned, A-84; PLAN.md P21.22, step 5's brief; Q-91 and Q-92 answered B and A, A-85)
 
 Asked by the user (A-84). Evidence (not a dependency): `/home/semar/.cache/leangrep-baselines/session488-step5-rest/`
 (`runfirst/` the congruence checks, `Cong488.lean`, `build.sh` (its native build) and its outputs; `proto/` the

@@ -27023,7 +27023,8 @@ printed, from the worktree's root (`e2e/steps123.txt`, `e2e/run-e2e.sh`, `e2e/e2
 copied to `e2e/p21-copy/`). Every line exited 0 (but `/usr/bin/grep -c DIFF`, which exits 1 on a count of 0):
 - step 1: `lake build` before the patch **414** jobs; the extracted patch applies (`--check`, then applied); after it
   **416** jobs; A `4de6347868c3a70b`, B `2aafc8cdcb147a0c`, both as printed;
-- step 2: the table as printed in P21.22 (the controls 0.1 M apart), `DIFF` count 0;
+- step 2: the table as printed in P21.22, every case within 0.3 M instructions (`ctl_tree_literal` and `x_r_tree` 0.3 M
+  apart, the rest 0.1 M or less), the same ratios, `DIFF` count 0;
 - step 3: `Build completed successfully (416 jobs).`; `81 summary lines, 733125 passed, 0 failed, 25968 skipped`;
   `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed`; `lint: ok`; `graph-same`, `md-same`;
   `SRC/LEAN/SPEC/DEPENDENCIES.md SRC/LEAN/SPEC/dependencies.json`; `686`.
@@ -27031,3 +27032,13 @@ copied to `e2e/p21-copy/`). Every line exited 0 (but `/usr/bin/grep -c DIFF`, wh
 The build-run directory `/home/semar/.cache/leangrep-baselines/p21.22-run/` holds `PROMPT.md` (three workers, after a
 check that Q-92 is answered A), `traps.md`, `prep-worker.sh`, `P21.22.patch` (byte-identical to the printed block) and
 `P21.22-instr.txt` (this check's table). The gate schedule as printed follows ("continued (2)").
+
+## Session 488, continued (2): 2026-12-07: Q-92 answered A, Q-91 answered B (A-85)
+
+Asked by AskUserQuestion once the plan was committed, the user answered **Q-92 A** (P21.22's regenerated spec graph,
+14 edges more, accepted) and **Q-91 B** (the gates by the rules as they stand: P21.22 kept on no eligible regression;
+the replacer's second task needs a `one_dense_captures` gain, and P21.22 stays if it is not kept). DECISIONS.md: A-85,
+PR-73's status, Q-91 and Q-92 off the open questions (Q-19, Q-42 and Q-43 left; numbering continues from Q-93). PLAN.md:
+P21.22's "Depends on", "Gate" and "Done when" lines, the task sentence, row 5 of "The steps" and step 5's brief. The
+patch block is unchanged (extracted, byte-identical to `p21.22-run/P21.22.patch`). P21.22 is now the next task; the
+gate schedule as printed is running ("continued (3)").
