@@ -415,8 +415,6 @@ theorem findFwdImp_cut (dfa : DFA) (i : Input) (pre : Option Util.Prefilter) (ea
       sz := fun p hp => by subst hp; exact GrepRegex.Choice.isLocal_size p.pre i.haystack hl }
     rfl (by unfold initFwd; exact startStateForward_cut dfa i hz (Nat.le_trans hse hv.end_le)) earliest
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.findFwdImp_cut' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms findFwdImp_cut
 
 end Fwd
@@ -600,8 +598,6 @@ theorem findRevImp_cut (dfa : DFA) (i : Input) (earliest : Bool) (he : i.end ≤
       finish := fun sid mat => by unfold revFinish; rw [eoiRev_cut dfa i he hse]; rfl }
     (by unfold initRev; exact startStateReverse_cut dfa i) (eoiRev_cut dfa i he hse) earliest
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.findRevImp_cut' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms findRevImp_cut
 
 end Rev
@@ -657,8 +653,6 @@ theorem DFA.trySearchRev_cut (dfa : DFA) (i : Input) (hE : i.haystackEnd ≤ i.h
     rw [findRev_cut dfa i he]
 
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.DFA.trySearchRev_cut' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms DFA.trySearchRev_cut
 
 end Hybrid

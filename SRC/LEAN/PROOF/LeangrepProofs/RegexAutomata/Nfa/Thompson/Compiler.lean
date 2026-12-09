@@ -64,10 +64,6 @@ theorem cEmpty_compiled (lm : LookMatcher) (hay : ByteArray) (hs : Nat) {s s' : 
   exact Builder.Compiled.pushSingle hst hid hrev hlm (fun _ => by simp) (fun _ => rfl)
     (fun t sts' h e s => Builder.step_empty_iff h)
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cEmpty_compiled' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms cEmpty_compiled
 
 /-- `cEmpty` against the HIR: `Hir.empty` matches `[s, e)` iff the fragment does. -/
@@ -76,8 +72,6 @@ theorem cEmpty_hir (lm : LookMatcher) (hay : ByteArray) (hs : Nat) {s s' : Build
     Builder.Compiled lm hay hs (Matches lm hay hs ⟨.empty, p⟩) s s' r :=
   (cEmpty_compiled lm hay hs h).congr (fun _ _ => matches_empty_iff.symm)
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cEmpty_hir' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms cEmpty_hir
 
 /-- `cRange` compiles one byte in a range. -/
@@ -100,10 +94,6 @@ theorem cRange_compiled (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (start �
   · rintro ⟨x, hb, h1, h2, h3⟩; exact ⟨x, h1, h2, hb, h3⟩
   · rintro ⟨x, h1, h2, hb, h3⟩; exact ⟨x, hb, h1, h2, h3⟩
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cRange_compiled' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms cRange_compiled
 
 /-- `cRange` against the HIR: a byte class of the one range `[start, end]`. -/
@@ -123,8 +113,6 @@ theorem cRange_hir (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (start «end�
     subst hq
     exact ⟨x, h1, h2, hb, h3⟩
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cRange_hir' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms cRange_hir
 
 /-- `cLook` compiles a look-around assertion; in a forward builder it is the assertion itself. -/
@@ -151,8 +139,6 @@ theorem cLook_compiled (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (look : L
     (fun t sts' h a b => ?_)
   rw [Builder.step_look_iff h, and_comm]
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cLook_compiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms cLook_compiled
 
 /-- `cLook` against the HIR `Hir.look`. -/
@@ -161,8 +147,6 @@ theorem cLook_hir (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (look : Look) 
     Builder.Compiled lm hay hs (Matches lm hay hs ⟨.look look, p⟩) s s' r :=
   (cLook_compiled lm hay hs look hrev h).congr (fun _ _ => by rw [matches_look_iff, and_comm])
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cLook_hir' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms cLook_hir
 
 /-- A `for` loop over `List.range'` in the builder monad that never exits early keeps an invariant. -/
@@ -267,10 +251,6 @@ theorem cConcat_compiled (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (n : Na
       rw [seq_cons_iff]
       simp [seq_nil_iff]
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cConcat_compiled' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms cConcat_compiled
 
 /-- `cConcat` against the HIR `Hir.concat`: the members `subs`, each compiled by `it`. -/
@@ -287,8 +267,6 @@ theorem cConcat_hir (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (subs : Arra
   have := hit i (by simpa using hi) a a' ra hr hrun
   simpa using this
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cConcat_hir' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms cConcat_hir
 
 /-- The one-byte literal. -/
@@ -409,8 +387,6 @@ theorem Compiler.cEmpty_sparse {s s' : Builder} {r : ThompsonRef} (h : Compiler.
   rw [hst]
   exact hsp.push (fun ts h => by cases h)
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cEmpty_sparse' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.cEmpty_sparse
 
 theorem Compiler.cRange_sparse (start «end» : UInt8) {s s' : Builder} {r : ThompsonRef}
@@ -428,8 +404,6 @@ theorem Compiler.cRange_sparse (start «end» : UInt8) {s s' : Builder} {r : Tho
   rw [hst]
   exact hsp.push (fun ts h => by cases h)
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cRange_sparse' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.cRange_sparse
 
 theorem Compiler.cLook_sparse (look : Look) {s s' : Builder} {r : ThompsonRef}
@@ -453,8 +427,6 @@ theorem Compiler.cLook_sparse (look : Look) {s s' : Builder} {r : ThompsonRef}
   rw [hst]
   exact hsp.push (fun ts h => by cases h)
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cLook_sparse' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.cLook_sparse
 
 /-- `cConcat` keeps the sparse states sorted when each member does (`it i` from any builder). -/
@@ -505,8 +477,6 @@ theorem Compiler.cConcat_sparse (n : Nat) (it : Nat → BuilderM ThompsonRef)
     rw [Builder.patch_states hp]
     exact (hit _ (hidx i hi) st st2 c hc hC).patchAt _ _
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cConcat_sparse' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.cConcat_sparse
 
 /-- `cFail`: a state with no moves; nothing reaches the exit. -/
@@ -555,8 +525,6 @@ theorem Compiler.cFail_compiled (lm : LookMatcher) (hay : ByteArray) (hs : Nat) 
         simp [Builder.State.succs] at hv
       · intro hF; exact hF.elim
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cFail_compiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.cFail_compiled
 
 /-- `cByteClass`: an `empty` end state and a sparse start state with one transition per range, all to
@@ -655,8 +623,6 @@ theorem Compiler.cByteClass_hir (lm : LookMatcher) (hay : ByteArray) (hs : Nat) 
   exact (hsp.push (fun ts h => by cases h)).push
     (fun ts h => by cases h; exact Builder.sortedTrans_of_canonB _ hcls _)
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cByteClass_hir' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.cByteClass_hir
 
 /-- `cLiteral`: the bytes one after the other (a forward builder). -/
@@ -692,8 +658,6 @@ theorem Compiler.cLiteral_hir (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (l
   rw [Compiler.matchesSeq_oneByte, matches_literal_iff]
   simp
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cLiteral_hir' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.cLiteral_hir
 
 namespace Builder
@@ -1048,8 +1012,6 @@ theorem Compiler.cAltIter_hir (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (s
           · obtain rfl : j = 2 + i := by omega
             exact Or.inr hm
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cAltIter_hir' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.cAltIter_hir
 
 namespace Builder
@@ -1217,8 +1179,6 @@ theorem Compiler.cCap_hir (comp : Compiler) (lm : LookMatcher) (hay : ByteArray)
     simp only at h
     exact hkeep h
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cCap_hir' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.cCap_hir
 
 namespace Builder
@@ -1445,8 +1405,6 @@ theorem Compiler.cZeroOrOne_hir (comp : Compiler) (lm : LookMatcher) (hay : Byte
     obtain ⟨h1, h2, h3, h4⟩ := Builder.addSpec_ok hm
     exact ⟨Or.inl h1, h2, h3, h4⟩
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cZeroOrOne_hir' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.cZeroOrOne_hir
 
 /-- `cExactly` against `expr{n}`. -/
@@ -1474,8 +1432,6 @@ theorem Compiler.cExactly_hir (comp : Compiler) (lm : LookMatcher) (hay : ByteAr
       have hk : k = n.toNat := Nat.le_antisymm this hk1
       subst hk; exact hr
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cExactly_hir' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.cExactly_hir
 
 namespace Compiler
@@ -1971,8 +1927,6 @@ theorem Compiler.cBounded_hir (comp : Compiler) (lm : LookMatcher) (hay : ByteAr
       obtain ⟨h1, h2, h3, h4⟩ := Builder.addSpec_ok hm
       exact ⟨Or.inl h1, h2, h3, h4⟩
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cBounded_hir' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.cBounded_hir
 
 /-- The pushes and patches of the plain loop form of `cAtLeast` with `n = 0`, for any first push that
@@ -2238,10 +2192,6 @@ theorem Compiler.cAtLeast_zero_hir (comp : Compiler) (lm : LookMatcher) (hay : B
   · simp only [hc] at h
     exact Compiler.atLeastPlus_core comp lm hay hs expr greedy p hit _ hmk hrev h
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cAtLeast_zero_hir' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.cAtLeast_zero_hir
 
 /-- The push that opens the union of `cAtLeast`: an empty union (reversed when lazy) at the next index. -/
@@ -2505,10 +2455,6 @@ theorem Compiler.cAtLeast_succ_hir (comp : Compiler) (lm : LookMatcher) (hay : B
     exact Compiler.atLeastMany_core comp lm hay hs expr greedy n hn p hit _ (Compiler.addUnion_mk greedy) hrev h
 
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cAtLeast_succ_hir' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.cAtLeast_succ_hir
 
 
@@ -2549,10 +2495,6 @@ theorem Compiler.cRepetition_hir (comp : Compiler) (lm : LookMatcher) (hay : Byt
         exact Compiler.cBounded_hir comp lm hay hs sub g mn mx (hmm mx rfl) p hit hrev h
 
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cRepetition_hir' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.cRepetition_hir
 
 /-- `Hir.dot .anyByte` is the class of the whole byte range `0x00-0xFF`. -/
@@ -2646,10 +2588,6 @@ theorem Compiler.unanchoredPrefix_compiled (comp : Compiler) (lm : LookMatcher) 
     (fun a b => Compiler.unanchored_lang lm hay hs p a b)
 
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.unanchoredPrefix_compiled' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.unanchoredPrefix_compiled
 
 /-- The byte strings the sparse states of `sts` read on a path from `id` to the state `tgt`, one byte
@@ -2810,10 +2748,6 @@ theorem Utf8BoundedMap.get_some {m : Utf8BoundedMap} {key : Array Transition} {h
     · cases h
   · cases h
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.Utf8Compiler.new_spec' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.Utf8Compiler.new_spec
 
 /-- `Compiler.Utf8Compiler.compile`: the state with transitions `node`, a cached one or a new sparse state (a
@@ -2904,10 +2838,6 @@ theorem Compiler.Utf8Compiler.compile_ok {u u' : Compiler.Utf8Compiler} {s s' : 
       simp [hst, Array.getElem?_push, Nat.ne_of_lt hi]
     · omega
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.Utf8Compiler.compile_ok' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.Utf8Compiler.compile_ok
 
 /-! ### `Utf8Compiler.compileFrom` (P20.13i)
@@ -3431,10 +3361,6 @@ theorem Compiler.Utf8Compiler.compileFrom_spec {u u' : Compiler.Utf8Compiler} {s
     rw [Array.getElem?_modify, d4, if_pos (by omega), hnode]
     simp [Utf8Node.setLast_last]
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.Utf8Compiler.compileFrom_spec' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.Utf8Compiler.compileFrom_spec
 
 /-! ### `Utf8Compiler.add` (P20.13j)
@@ -3620,12 +3546,10 @@ end addSuffixFacts
 
 section addSuffixLang
 variable {t : Array Utf8.Utf8Range} {k : Nat} {uc1 uc' : Array Utf8Node} (sts : Array Builder.State) (tgt : StateID)
-  (hk : k < t.size) (hsz1 : uc1.size = k + 1)
-  (hnew : uc' = uc1.modify k (fun n => { n with last := some ⟨t[k].start, t[k].end⟩ }) ++
-      (t.extract (k + 1) t.size).map Utf8Compiler.newNode)
-include hk hsz1 hnew
 
-theorem addNodes_gt_mp (i : Nat) (w : List UInt8) (h : Utf8Compiler.NodeReads sts tgt uc' i w) :
+theorem addNodes_gt_mp (hk : k < t.size) (hsz1 : uc1.size = k + 1)
+    (hnew : uc' = uc1.modify k (fun n => { n with last := some ⟨t[k].start, t[k].end⟩ }) ++
+      (t.extract (k + 1) t.size).map Utf8Compiler.newNode) (i : Nat) (w : List UInt8) (h : Utf8Compiler.NodeReads sts tgt uc' i w) :
     k < i → Utf8Compiler.SeqFrom t i w := by
   have hsz := addNodes_size hk hsz1 hnew
   induction h with
@@ -3653,7 +3577,9 @@ theorem addNodes_gt_mp (i : Nat) (w : List UInt8) (h : Utf8Compiler.NodeReads st
     subst hl
     exact (Utf8Compiler.SeqFrom_cons t i b []).2 ⟨hit, hb, (Utf8Compiler.SeqFrom_nil t (i + 1)).2 (by omega)⟩
 
-theorem addNodes_gt_mpr : ∀ (w : List UInt8) (i : Nat), k < i → i < t.size → Utf8Compiler.SeqFrom t i w →
+theorem addNodes_gt_mpr (hk : k < t.size) (hsz1 : uc1.size = k + 1)
+    (hnew : uc' = uc1.modify k (fun n => { n with last := some ⟨t[k].start, t[k].end⟩ }) ++
+      (t.extract (k + 1) t.size).map Utf8Compiler.newNode) : ∀ (w : List UInt8) (i : Nat), k < i → i < t.size → Utf8Compiler.SeqFrom t i w →
     Utf8Compiler.NodeReads sts tgt uc' i w := by
   have hsz := addNodes_size hk hsz1 hnew
   intro w
@@ -3677,16 +3603,14 @@ theorem addNodes_gt_mpr : ∀ (w : List UInt8) (i : Nat), k < i → i < t.size �
 end addSuffixLang
 
 section addSuffixLang2
-variable {t : Array Utf8.Utf8Range} {k : Nat} {uc1 uc' : Array Utf8Node} 
-  (hk : k < t.size) (hsz1 : uc1.size = k + 1)
-  (hnew : uc' = uc1.modify k (fun n => { n with last := some ⟨t[k].start, t[k].end⟩ }) ++
-      (t.extract (k + 1) t.size).map Utf8Compiler.newNode)
-  (hpre : ∀ (i : Nat) (hi : i < k), uc1[i]?.bind (·.last) = some ⟨t[i].start, t[i].end⟩)
-  (hlk : uc1[k]?.bind (·.last) = none)
-include hk hsz1 hnew hpre hlk
+variable {t : Array Utf8.Utf8Range} {k : Nat} {uc1 uc' : Array Utf8Node}
 
 /-- The nodes `i ≤ k` of the new branch have the transitions of the old ones. -/
-theorem addNodes_trans_mp (i : Nat) (hi : i ≤ k) (nd : Utf8Node) (h : uc'[i]? = some nd) :
+theorem addNodes_trans_mp (hk : k < t.size) (hsz1 : uc1.size = k + 1)
+    (hnew : uc' = uc1.modify k (fun n => { n with last := some ⟨t[k].start, t[k].end⟩ }) ++
+      (t.extract (k + 1) t.size).map Utf8Compiler.newNode)
+    (hpre : ∀ (i : Nat) (hi : i < k), uc1[i]?.bind (·.last) = some ⟨t[i].start, t[i].end⟩)
+    (hlk : uc1[k]?.bind (·.last) = none) (i : Nat) (hi : i ≤ k) (nd : Utf8Node) (h : uc'[i]? = some nd) :
     ∃ nd1, uc1[i]? = some nd1 ∧ nd.trans = nd1.trans := by
   rcases Nat.lt_or_ge i k with hlt | hge
   · rw [addNodes_lt hk hsz1 hnew i hlt] at h; exact ⟨nd, h, rfl⟩
@@ -3696,7 +3620,11 @@ theorem addNodes_trans_mp (i : Nat) (hi : i ≤ k) (nd : Utf8Node) (h : uc'[i]? 
     rw [addNodes_k hk hsz1 hnew _ h1] at h
     cases h; exact ⟨_, h1, rfl⟩
 
-theorem addNodes_trans_mpr (i : Nat) (hi : i ≤ k) (nd1 : Utf8Node) (h : uc1[i]? = some nd1) :
+theorem addNodes_trans_mpr (hk : k < t.size) (hsz1 : uc1.size = k + 1)
+    (hnew : uc' = uc1.modify k (fun n => { n with last := some ⟨t[k].start, t[k].end⟩ }) ++
+      (t.extract (k + 1) t.size).map Utf8Compiler.newNode)
+    (hpre : ∀ (i : Nat) (hi : i < k), uc1[i]?.bind (·.last) = some ⟨t[i].start, t[i].end⟩)
+    (hlk : uc1[k]?.bind (·.last) = none) (i : Nat) (hi : i ≤ k) (nd1 : Utf8Node) (h : uc1[i]? = some nd1) :
     ∃ nd, uc'[i]? = some nd ∧ nd.trans = nd1.trans := by
   rcases Nat.lt_or_ge i k with hlt | hge
   · rw [← addNodes_lt hk hsz1 hnew i hlt] at h; exact ⟨nd1, h, rfl⟩
@@ -3704,15 +3632,27 @@ theorem addNodes_trans_mpr (i : Nat) (hi : i ≤ k) (nd1 : Utf8Node) (h : uc1[i]
     subst hik
     exact ⟨_, addNodes_k hk hsz1 hnew _ h, rfl⟩
 
-theorem addNodes_last_lt (i : Nat) (hi : i < k) :
+theorem addNodes_last_lt (hk : k < t.size) (hsz1 : uc1.size = k + 1)
+    (hnew : uc' = uc1.modify k (fun n => { n with last := some ⟨t[k].start, t[k].end⟩ }) ++
+      (t.extract (k + 1) t.size).map Utf8Compiler.newNode)
+    (hpre : ∀ (i : Nat) (hi : i < k), uc1[i]?.bind (·.last) = some ⟨t[i].start, t[i].end⟩)
+    (hlk : uc1[k]?.bind (·.last) = none) (i : Nat) (hi : i < k) :
     uc'[i]?.bind (·.last) = some ⟨t[i].start, t[i].end⟩ := by
   rw [addNodes_lt hk hsz1 hnew i hi]; exact hpre i hi
 
-theorem addNodes_last_k : uc'[k]?.bind (·.last) = some ⟨t[k].start, t[k].end⟩ := by
+theorem addNodes_last_k (hk : k < t.size) (hsz1 : uc1.size = k + 1)
+    (hnew : uc' = uc1.modify k (fun n => { n with last := some ⟨t[k].start, t[k].end⟩ }) ++
+      (t.extract (k + 1) t.size).map Utf8Compiler.newNode)
+    (hpre : ∀ (i : Nat) (hi : i < k), uc1[i]?.bind (·.last) = some ⟨t[i].start, t[i].end⟩)
+    (hlk : uc1[k]?.bind (·.last) = none) : uc'[k]?.bind (·.last) = some ⟨t[k].start, t[k].end⟩ := by
   have h1 : uc1[k]? = some uc1[k] := Array.getElem?_eq_getElem (by omega)
   rw [addNodes_k hk hsz1 hnew _ h1]; rfl
 
-theorem addNodes_le_mp (sts : Array Builder.State) (tgt : StateID) (i : Nat) (w : List UInt8) (h : Utf8Compiler.NodeReads sts tgt uc' i w) :
+theorem addNodes_le_mp (hk : k < t.size) (hsz1 : uc1.size = k + 1)
+    (hnew : uc' = uc1.modify k (fun n => { n with last := some ⟨t[k].start, t[k].end⟩ }) ++
+      (t.extract (k + 1) t.size).map Utf8Compiler.newNode)
+    (hpre : ∀ (i : Nat) (hi : i < k), uc1[i]?.bind (·.last) = some ⟨t[i].start, t[i].end⟩)
+    (hlk : uc1[k]?.bind (·.last) = none) (sts : Array Builder.State) (tgt : StateID) (i : Nat) (w : List UInt8) (h : Utf8Compiler.NodeReads sts tgt uc' i w) :
     i ≤ k → Utf8Compiler.NodeReads sts tgt uc1 i w ∨ Utf8Compiler.SeqFrom t i w := by
   have hsz := addNodes_size hk hsz1 hnew
   induction h with
@@ -3742,7 +3682,11 @@ theorem addNodes_le_mp (sts : Array Builder.State) (tgt : StateID) (i : Nat) (w 
     rw [hl1] at hl; cases hl
     exact Or.inr ((Utf8Compiler.SeqFrom_cons t i b []).2 ⟨hk, hb, (Utf8Compiler.SeqFrom_nil t (i + 1)).2 (by omega)⟩)
 
-theorem addNodes_le_mpr_left (sts : Array Builder.State) (tgt : StateID) (i : Nat) (w : List UInt8) (h : Utf8Compiler.NodeReads sts tgt uc1 i w) :
+theorem addNodes_le_mpr_left (hk : k < t.size) (hsz1 : uc1.size = k + 1)
+    (hnew : uc' = uc1.modify k (fun n => { n with last := some ⟨t[k].start, t[k].end⟩ }) ++
+      (t.extract (k + 1) t.size).map Utf8Compiler.newNode)
+    (hpre : ∀ (i : Nat) (hi : i < k), uc1[i]?.bind (·.last) = some ⟨t[i].start, t[i].end⟩)
+    (hlk : uc1[k]?.bind (·.last) = none) (sts : Array Builder.State) (tgt : StateID) (i : Nat) (w : List UInt8) (h : Utf8Compiler.NodeReads sts tgt uc1 i w) :
     Utf8Compiler.NodeReads sts tgt uc' i w := by
   have hsz := addNodes_size hk hsz1 hnew
   induction h with
@@ -3758,7 +3702,11 @@ theorem addNodes_le_mpr_left (sts : Array Builder.State) (tgt : StateID) (i : Na
     subst hik
     rw [hlk] at hl; cases hl
 
-theorem addNodes_le_mpr_right (sts : Array Builder.State) (tgt : StateID) : ∀ (n i : Nat) (w : List UInt8), i + n = k → Utf8Compiler.SeqFrom t i w →
+theorem addNodes_le_mpr_right (hk : k < t.size) (hsz1 : uc1.size = k + 1)
+    (hnew : uc' = uc1.modify k (fun n => { n with last := some ⟨t[k].start, t[k].end⟩ }) ++
+      (t.extract (k + 1) t.size).map Utf8Compiler.newNode)
+    (hpre : ∀ (i : Nat) (hi : i < k), uc1[i]?.bind (·.last) = some ⟨t[i].start, t[i].end⟩)
+    (hlk : uc1[k]?.bind (·.last) = none) (sts : Array Builder.State) (tgt : StateID) : ∀ (n i : Nat) (w : List UInt8), i + n = k → Utf8Compiler.SeqFrom t i w →
     Utf8Compiler.NodeReads sts tgt uc' i w := by
   have hsz := addNodes_size hk hsz1 hnew
   intro n
@@ -3788,7 +3736,11 @@ theorem addNodes_le_mpr_right (sts : Array Builder.State) (tgt : StateID) : ∀ 
       exact .lastNext i _ b rest (by omega) (addNodes_last_lt hk hsz1 hnew hpre hlk i (by omega)) hb
         (ih (i + 1) rest (by omega) hr)
 
-theorem addNodes_lang (sts : Array Builder.State) (tgt : StateID) (w : List UInt8) :
+theorem addNodes_lang (hk : k < t.size) (hsz1 : uc1.size = k + 1)
+    (hnew : uc' = uc1.modify k (fun n => { n with last := some ⟨t[k].start, t[k].end⟩ }) ++
+      (t.extract (k + 1) t.size).map Utf8Compiler.newNode)
+    (hpre : ∀ (i : Nat) (hi : i < k), uc1[i]?.bind (·.last) = some ⟨t[i].start, t[i].end⟩)
+    (hlk : uc1[k]?.bind (·.last) = none) (sts : Array Builder.State) (tgt : StateID) (w : List UInt8) :
     Utf8Compiler.NodeReads sts tgt uc' 0 w ↔
       Utf8Compiler.NodeReads sts tgt uc1 0 w ∨ Utf8Compiler.ReadsSeq t w := by
   rw [Utf8Compiler.ReadsSeq_iff]
@@ -3952,10 +3904,6 @@ theorem Compiler.Utf8Compiler.add_spec {u u' : Compiler.Utf8Compiler} {s s' : Bu
 
 end P20_13j_add
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.Utf8Compiler.add_spec' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.Utf8Compiler.add_spec
 
 /-! ### `Utf8Compiler.finish` (P20.13k)
@@ -4240,10 +4188,6 @@ theorem Compiler.Utf8Compiler.finish_compiled (lm : LookMatcher) (hay : ByteArra
 
 end P20_13k
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.Utf8Compiler.finish_compiled' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.Utf8Compiler.finish_compiled
 
 /-! ### `cUnicodeClass` (P20.13l)
@@ -4649,10 +4593,6 @@ theorem Compiler.cUnicodeClass_hir (lm : LookMatcher) (hay : ByteArray) (hs : Na
 
 end P20_13l_main
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cUnicodeClass_hir' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.cUnicodeClass_hir
 
 /-! ### `cAltSlice` and `c` (P20.13o) -/
@@ -4801,8 +4741,6 @@ theorem Compiler.cAltSlice_hir (comp : Compiler) (lm : LookMatcher) (hay : ByteA
       rw [hacc, Array.toList_filterMap]
       exact List.mem_map.2 ⟨lit.bytes, List.mem_filterMap.2 ⟨_, hx, Compiler.altLit_lit lit p'⟩, rfl⟩
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cAltSlice_hir' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.cAltSlice_hir
 
 /-- `c` against the HIR, for every well formed HIR, in a forward builder under a forward configuration:
@@ -4849,8 +4787,6 @@ theorem Compiler.c_hir (comp : Compiler) (lm : LookMatcher) (hay : ByteArray) (h
     rw [Compiler.c.eq_9] at h
     exact Compiler.cAltSlice_hir comp lm hay hs subs _ hrevc (fun x a a' ra hx hr hrun => ih x hx hr hrun) hrev h
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.c_hir' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.c_hir
 
 /-- The compilation of one pattern, as the closure in `Compiler.compile` writes it. -/
@@ -4902,8 +4838,6 @@ theorem Compiler.compile_eq (self : Compiler) (exprs : Array Hir) :
       simp only [Compiler.compileStarts, bind_assoc, pure_bind, ite_bind']
       rfl
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.compile_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.compile_eq
 
 
@@ -5269,8 +5203,6 @@ theorem Compiler.cCap_pre (comp : Compiler) (e : Hir) (hwf : e.WF)
     (hrev : s.reverse = false) (h : comp.cCap 0 none e s = .ok (r, s')) : Builder.Pre s s' := by
   exact (Compiler.cCap_pres comp 0 none e (Compiler.c_pre comp hrevc e hwf) s r s' h hrev).1
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cCap_pre' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.cCap_pre
 
 section P20_13r3
@@ -5556,10 +5488,6 @@ theorem Compiler.compilePattern_accepting (comp : Compiler) (lm : LookMatcher) (
     rw [hs'st]
     exact (Builder.SparseSorted.push (CI.2 hsp1) (fun ts h => by cases h)).patchAt _ _
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.compilePattern_accepting' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.compilePattern_accepting
 
 end P20_13r3
@@ -6011,10 +5939,6 @@ theorem Compiler.cAltIter_accepting (lm : LookMatcher) (hay : ByteArray) (hs : N
         obtain ⟨pid, hMp⟩ := M
         exact ⟨PUnit.unit, hr, Compiler.AltInv.step hP A hMp G F V L P hq1 hq2⟩
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cAltIter_accepting' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.cAltIter_accepting
 
 
@@ -7821,8 +7745,6 @@ theorem Compiler.c_goto (comp : Compiler) (hrevc : comp.config.getReverse = fals
       exact LiteralTrie.compile_goto t hw hc
 
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.c_goto' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.c_goto
 
 /-- `cCap 0 none e`, the pattern's fragment inside `compilePattern`: the capture arm of `c_goto`. -/
@@ -7835,8 +7757,6 @@ theorem Compiler.cCap_goto (comp : Compiler) (e : Hir) (hwf : e.WF) (hrevc : com
       Compiler.c_goto comp hrevc e hwf hr hrun⟩) hrev h
 
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cCap_goto' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.cCap_goto
 
 end P20_13t2b_1
@@ -7855,10 +7775,6 @@ theorem Compiler.unanchoredPrefix_goto (comp : Compiler) {s s' : Builder} {r : T
        fun k hk => by simp [hcls] at hk⟩ hc, Compiler.cByteClass_goto _ hc⟩
   exact Compiler.cAtLeast_goto comp _ _ _ (Hir.dot .anyByte) false 0 p hit hrev h
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.unanchoredPrefix_goto' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.unanchoredPrefix_goto
 end P20_13t2_16
 
@@ -7946,10 +7862,6 @@ theorem Compiler.compilePattern_goto (comp : Compiler) (e : Hir) (hwf : e.WF)
       omega
 
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.compilePattern_goto' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.compilePattern_goto
 
 end P20_13t2b_2
@@ -8316,8 +8228,6 @@ theorem Compiler.cAltIter_goto (it : Array (BuilderM ThompsonRef))
   exact ⟨hgr, hfr, hrv, hst, hend, hge, hed⟩
 
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cAltIter_goto' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.cAltIter_goto
 
 end P20_13t2b_3
@@ -8963,30 +8873,29 @@ structure Compiler.CLeaves (P : Builder → Builder → Prop) : Prop extends Bui
 
 section P20_13t3b
 open Builder (PresBy)
-variable {P : Builder → Builder → Prop} (L : Compiler.CLeaves P)
-include L
+variable {P : Builder → Builder → Prop}
 
 namespace Compiler
 
 
-theorem cEmpty_G : PresBy P cEmpty := by
+theorem cEmpty_G (L : Compiler.CLeaves P) : PresBy P cEmpty := by
   unfold cEmpty
   exact PresBy.bind L.rt L.addEmpty (fun _ => PresBy.pure L.rt _)
 
-theorem cFail_G : PresBy P cFail := by
+theorem cFail_G (L : Compiler.CLeaves P) : PresBy P cFail := by
   unfold cFail
   exact PresBy.bind L.rt L.addFail (fun _ => PresBy.pure L.rt _)
 
-theorem cRange_G (start «end» : UInt8) : PresBy P (cRange start «end») := by
+theorem cRange_G (L : Compiler.CLeaves P) (start «end» : UInt8) : PresBy P (cRange start «end») := by
   unfold cRange
   exact PresBy.bind L.rt (L.addRange _) (fun _ => PresBy.pure L.rt _)
 
-theorem cLook_G (look : Look) : PresBy P (cLook look) := by
+theorem cLook_G (L : Compiler.CLeaves P) (look : Look) : PresBy P (cLook look) := by
   unfold cLook
   exact PresBy.bind L.rt L.isReverse (fun b =>
     PresBy.bind L.rt (L.addLook _ _) (fun _ => PresBy.pure L.rt _))
 
-theorem cByteClass_G (cls : ClassBytes) : PresBy P (cByteClass cls) := by
+theorem cByteClass_G (L : Compiler.CLeaves P) (cls : ClassBytes) : PresBy P (cByteClass cls) := by
   unfold cByteClass
   exact PresBy.bind L.rt L.addEmpty (fun _ =>
     PresBy.bind L.rt (L.addSparse _) (fun _ => PresBy.pure L.rt _))
@@ -8997,8 +8906,7 @@ end P20_13t3b
 
 section P20_13t3b
 open Builder (PresBy)
-variable {P : Builder → Builder → Prop} (L : Compiler.CLeaves P)
-include L
+variable {P : Builder → Builder → Prop}
 
 /-- Closes a goal `PresBy P m` for a do-block `m` built from the lemmas `PresBy P` below (a leaf the context
 or a `_pre` lemma proves, `pure`, `bind`, `if`/`match`, the `for` loops). -/
@@ -9034,13 +8942,13 @@ macro_rules
 
 namespace Compiler
 
-theorem cConcat_G (n : Nat) (it : Nat → BuilderM ThompsonRef) (hit : ∀ i, PresBy P (it i)) :
+theorem cConcat_G (L : Compiler.CLeaves P) (n : Nat) (it : Nat → BuilderM ThompsonRef) (hit : ∀ i, PresBy P (it i)) :
     PresBy P (cConcat n it) := by
   unfold cConcat
   presG
 
 
-theorem cAltIter_G (it : Array (BuilderM ThompsonRef)) (hit : ∀ m ∈ it.toList, PresBy P m) :
+theorem cAltIter_G (L : Compiler.CLeaves P) (it : Array (BuilderM ThompsonRef)) (hit : ∀ m ∈ it.toList, PresBy P m) :
     PresBy P (cAltIter it) := by
   have hg : ∀ i m, it[i]? = some m → PresBy P m := fun i m h =>
     hit m (Array.mem_toList_iff.2 (Array.mem_of_getElem? h))
@@ -9072,15 +8980,14 @@ end P20_13t3b
 
 section P20_13t3b
 open Builder (PresBy)
-variable {P : Builder → Builder → Prop} (L : Compiler.CLeaves P)
-include L
+variable {P : Builder → Builder → Prop}
 namespace Compiler
 
-theorem Utf8Compiler.new_G : PresBy P Utf8Compiler.new := by
+theorem Utf8Compiler.new_G (L : Compiler.CLeaves P) : PresBy P Utf8Compiler.new := by
   unfold Utf8Compiler.new
   presG
 
-theorem Utf8Compiler.compile_G (self : Utf8Compiler) (node : Array Transition) :
+theorem Utf8Compiler.compile_G (L : Compiler.CLeaves P) (self : Utf8Compiler) (node : Array Transition) :
     PresBy P (self.compile node) := by
   unfold Utf8Compiler.compile
   presG
@@ -9091,11 +8998,10 @@ end P20_13t3b
 
 section P20_13t3b
 open Builder (PresBy)
-variable {P : Builder → Builder → Prop} (L : Compiler.CLeaves P)
-include L
+variable {P : Builder → Builder → Prop}
 namespace Compiler
 
-theorem Utf8Compiler.compileFrom_loop_G (k : Nat) : ∀ (n : Nat) (self : Utf8Compiler) (next : StateID),
+theorem Utf8Compiler.compileFrom_loop_G (L : Compiler.CLeaves P) (k : Nat) : ∀ (n : Nat) (self : Utf8Compiler) (next : StateID),
     self.uncompiled.size ≤ n →
     PresBy P (forIn (m := BuilderM) Lean.Loop.mk (self, next) (Utf8Compiler.compileFromBody k)) := by
   intro n
@@ -9137,7 +9043,7 @@ theorem Utf8Compiler.compileFrom_loop_G (k : Nat) : ∀ (n : Nat) (self : Utf8Co
       obtain ⟨rfl, rfl⟩ := h2
       exact L.rt.refl _
 
-theorem Utf8Compiler.compileFrom_G (self : Utf8Compiler) (fromIdx : Nat) :
+theorem Utf8Compiler.compileFrom_G (L : Compiler.CLeaves P) (self : Utf8Compiler) (fromIdx : Nat) :
     PresBy P (self.compileFrom fromIdx) := by
   unfold Utf8Compiler.compileFrom
   refine PresBy.bind L.rt ?_ (fun _ => PresBy.pure L.rt _)
@@ -9150,12 +9056,12 @@ macro_rules
     | with_reducible exact Utf8Compiler.compile_G L _ _
     | with_reducible exact Utf8Compiler.compileFrom_G L _ _)
 
-theorem Utf8Compiler.add_G (self : Utf8Compiler) (ranges : Array Utf8.Utf8Range) :
+theorem Utf8Compiler.add_G (L : Compiler.CLeaves P) (self : Utf8Compiler) (ranges : Array Utf8.Utf8Range) :
     PresBy P (self.add ranges) := by
   unfold Utf8Compiler.add
   presG
 
-theorem Utf8Compiler.finish_G (self : Utf8Compiler) : PresBy P self.finish := by
+theorem Utf8Compiler.finish_G (L : Compiler.CLeaves P) (self : Utf8Compiler) : PresBy P self.finish := by
   unfold Utf8Compiler.finish
   presG
 
@@ -9165,7 +9071,7 @@ macro_rules
     | with_reducible exact Utf8Compiler.add_G L _ _
     | with_reducible exact Utf8Compiler.finish_G L _)
 
-theorem cLiteral_G (bytes : ByteArray) : PresBy P (cLiteral bytes) := by
+theorem cLiteral_G (L : Compiler.CLeaves P) (bytes : ByteArray) : PresBy P (cLiteral bytes) := by
   unfold cLiteral
   exact cConcat_G L _ _ (fun _ => cRange_G L _ _)
 
@@ -9174,12 +9080,11 @@ end P20_13t3b
 
 section P20_13t3b
 open Builder (PresBy)
-variable {P : Builder → Builder → Prop} (L : Compiler.CLeaves P)
-include L
+variable {P : Builder → Builder → Prop}
 namespace Compiler
 
 
-theorem cUnicodeClass_G (cls : ClassUnicode) : PresBy P (cUnicodeClass cls) := by
+theorem cUnicodeClass_G (L : Compiler.CLeaves P) (cls : ClassUnicode) : PresBy P (cUnicodeClass cls) := by
   unfold cUnicodeClass
   split
   · presG
@@ -9191,8 +9096,7 @@ end P20_13t3b
 
 section P20_13t3b
 open Builder (PresBy)
-variable {P : Builder → Builder → Prop} (L : Compiler.CLeaves P)
-include L
+variable {P : Builder → Builder → Prop}
 namespace Compiler
 
 set_option hygiene false in
@@ -9203,29 +9107,29 @@ macro_rules
     | with_reducible exact cByteClass_G L _
     | with_reducible exact cConcat_G L _ _ (fun _ => by assumption))
 
-theorem cZeroOrOne_G (comp : Compiler) (expr : Hir) (greedy : Bool) (hc : PresBy P (comp.c expr)) :
+theorem cZeroOrOne_G (L : Compiler.CLeaves P) (comp : Compiler) (expr : Hir) (greedy : Bool) (hc : PresBy P (comp.c expr)) :
     PresBy P (comp.cZeroOrOne expr greedy) := by
   unfold cZeroOrOne
   presG
 
-theorem cExactly_G (comp : Compiler) (expr : Hir) (n : UInt32) (hc : PresBy P (comp.c expr)) :
+theorem cExactly_G (L : Compiler.CLeaves P) (comp : Compiler) (expr : Hir) (n : UInt32) (hc : PresBy P (comp.c expr)) :
     PresBy P (comp.cExactly expr n) := by
   unfold cExactly
   exact cConcat_G L _ _ (fun _ => hc)
 
-theorem cBounded_G (comp : Compiler) (expr : Hir) (greedy : Bool) (min max : UInt32)
+theorem cBounded_G (L : Compiler.CLeaves P) (comp : Compiler) (expr : Hir) (greedy : Bool) (min max : UInt32)
     (hc : PresBy P (comp.c expr)) : PresBy P (comp.cBounded expr greedy min max) := by
   have hE := cExactly_G L comp expr min hc
   unfold cBounded
   presG
 
-theorem cAtLeast_G (comp : Compiler) (expr : Hir) (greedy : Bool) (n : UInt32)
+theorem cAtLeast_G (L : Compiler.CLeaves P) (comp : Compiler) (expr : Hir) (greedy : Bool) (n : UInt32)
     (hc : PresBy P (comp.c expr)) : PresBy P (comp.cAtLeast expr greedy n) := by
   have hE : ∀ k, PresBy P (comp.cExactly expr k) := fun k => cExactly_G L comp expr k hc
   unfold cAtLeast
   presG
 
-theorem cRepetition_G (comp : Compiler) (rep : Hir.Repetition) (hc : PresBy P (comp.c rep.sub)) :
+theorem cRepetition_G (L : Compiler.CLeaves P) (comp : Compiler) (rep : Hir.Repetition) (hc : PresBy P (comp.c rep.sub)) :
     PresBy P (comp.cRepetition rep) := by
   unfold cRepetition
   split
@@ -9236,7 +9140,7 @@ theorem cRepetition_G (comp : Compiler) (rep : Hir.Repetition) (hc : PresBy P (c
       · exact cBounded_G L comp _ _ _ _ hc
   · exact cAtLeast_G L comp _ _ _ hc
 
-theorem cCap_G (comp : Compiler) (index : UInt32) (name : Option String) (expr : Hir)
+theorem cCap_G (L : Compiler.CLeaves P) (comp : Compiler) (index : UInt32) (name : Option String) (expr : Hir)
     (hc : PresBy P (comp.c expr)) : PresBy P (comp.cCap index name expr) := by
   unfold cCap
   presG
@@ -9246,11 +9150,10 @@ end P20_13t3b
 
 section P20_13t3b
 open Builder (PresBy)
-variable {P : Builder → Builder → Prop} (L : Compiler.CLeaves P)
-include L
+variable {P : Builder → Builder → Prop}
 namespace Compiler
 
-theorem cAltSlice_G (comp : Compiler) (subs : Array Hir) (hrevc : comp.config.getReverse = false)
+theorem cAltSlice_G (L : Compiler.CLeaves P) (comp : Compiler) (subs : Array Hir) (hrevc : comp.config.getReverse = false)
     (hit : ∀ x ∈ subs.toList, PresBy P (comp.c x)) : PresBy P (comp.cAltSlice subs) := by
   intro s a s' h
   rw [cAltSlice.eq_1] at h
@@ -9265,7 +9168,7 @@ theorem cAltSlice_G (comp : Compiler) (subs : Array Hir) (hrevc : comp.config.ge
 
 /-- `c` for every well formed HIR, by the induction of `c_hir` (P20.13o), with `PresBy P (comp.c sub)` for the
 sub-HIRs: the compiler keeps the pattern frame and adds no `match` state (from a forward builder). -/
-theorem c_G (comp : Compiler) (hrevc : comp.config.getReverse = false) (expr : Hir) (hwf : expr.WF) :
+theorem c_G (L : Compiler.CLeaves P) (comp : Compiler) (hrevc : comp.config.getReverse = false) (expr : Hir) (hwf : expr.WF) :
     PresBy P (comp.c expr) := by
   induction hwf with
   | empty => rw [c.eq_1]; exact cEmpty_G L
@@ -9295,11 +9198,10 @@ end P20_13t3b
 
 section P20_13t3b
 open Builder (PresBy)
-variable {P : Builder → Builder → Prop} (L : Compiler.CLeaves P)
-include L
+variable {P : Builder → Builder → Prop}
 namespace Compiler
 
-theorem compilePattern_G (comp : Compiler) (hrevc : comp.config.getReverse = false) (e : Hir)
+theorem compilePattern_G (L : Compiler.CLeaves P) (comp : Compiler) (hrevc : comp.config.getReverse = false) (e : Hir)
     (hwf : e.WF) : PresBy P (comp.compilePattern e) := by
   unfold Compiler.compilePattern
   refine PresBy.bind L.rt L.startPattern (fun _ => ?_)
@@ -9309,7 +9211,7 @@ theorem compilePattern_G (comp : Compiler) (hrevc : comp.config.getReverse = fal
   refine PresBy.bind L.rt (L.finishPattern _) (fun _ => ?_)
   exact PresBy.pure L.rt _
 
-theorem compileStarts_G (comp : Compiler) (hrevc : comp.config.getReverse = false) (exprs : Array Hir)
+theorem compileStarts_G (L : Compiler.CLeaves P) (comp : Compiler) (hrevc : comp.config.getReverse = false) (exprs : Array Hir)
     (hwf : ∀ h ∈ exprs.toList, h.WF) : PresBy P (comp.compileStarts exprs) := by
   have hdot : PresBy P (comp.c (Hir.dot .anyByte)) := by
     obtain ⟨cls, -, p, hd⟩ := Compiler.dot_anyByte
@@ -9366,10 +9268,6 @@ theorem Compiler.compileStarts_utf8 (comp : Compiler) (exprs : Array Hir)
     (h : comp.compileStarts exprs b0 = .ok ((a, u), b)) : b.utf8 = b0.utf8 := by
   exact (Compiler.compileStarts_G Compiler.CLeaves.utf comp hrevc exprs hwf b0 (a, u) b h hrev).1
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.compileStarts_utf8' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.compileStarts_utf8
 
 -- ===== P20.13t3c: `compileStarts_spec` =====
@@ -10211,10 +10109,6 @@ theorem Compiler.compileStarts_spec (comp : Compiler) (exprs : Array Hir)
         have := hXrng z (hXpath ca.start z hz hXca)
         rw [hpr0]; omega
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.compileStarts_spec' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.compileStarts_spec
 
 -- ===== P20.13t4: `compileStarts_size` and `compileStarts_patterns` =====
@@ -10266,10 +10160,6 @@ theorem Compiler.compileStarts_size (comp : Compiler) (exprs : Array Hir)
     b.states.size ≤ StateID.LIMIT := by
   exact (Compiler.compileStarts_G Compiler.CLeaves.size comp hrevc exprs hwf b0 (a, u) b h hrev).1 hb0
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.compileStarts_size' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.compileStarts_size
 
 /-- A `compileStarts` that succeeds from a builder of at most `PatternID.LIMIT` start patterns leaves one of at most
@@ -10282,10 +10172,6 @@ theorem Compiler.compileStarts_patterns (comp : Compiler) (exprs : Array Hir)
     b.startPatterns.size ≤ PatternID.LIMIT := by
   exact (Compiler.compileStarts_G Compiler.CLeaves.pat comp hrevc exprs hwf b0 (a, u) b h hrev).1 hb0
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.compileStarts_patterns' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.compileStarts_patterns
 
 -- ===== P20.14: `compile_spec` =====
@@ -10415,8 +10301,6 @@ theorem Compiler.compile_spec (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h 
         rw [← hsh.gotoPath_eq hz, ← hSA, heq, hSU]
       exact hne z hz (hinj _ _ sz _ hsz' hxy hzn hsu h1)
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.compile_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Compiler.compile_spec
 
 end Leangrep.RegexAutomata.Nfa.Thompson

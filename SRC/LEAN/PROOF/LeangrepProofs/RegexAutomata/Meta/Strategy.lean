@@ -66,8 +66,6 @@ theorem Core.search_eq_nofail (core : Core) (Valid : Cache → Prop) (hyp : Hyp 
       simp only [bind]
       exact ⟨hyp.independent input c1 c hk hc, hyp.nofail_keeps input c1 hk⟩
 
-/-- info: 'Leangrep.RegexAutomata.Meta.Core.search_eq_nofail' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Core.search_eq_nofail
 
 -- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/RegexAutomata/Meta/Strategy.lean`)
@@ -124,12 +122,8 @@ theorem Core.isMatch_eq_nofail (core : Core) (Valid : Cache → Prop) (hyp : Hyp
       simp only [bind]
       exact ⟨hyp.independent input c1 c hk hc, hyp.nofail_keeps input c1 hk⟩
 
-/-- info: 'Leangrep.RegexAutomata.Meta.Core.searchHalf_eq_nofail' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Core.searchHalf_eq_nofail
 
-/-- info: 'Leangrep.RegexAutomata.Meta.Core.isMatch_eq_nofail' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Core.isMatch_eq_nofail
 
 -- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/RegexAutomata/Meta/Strategy.lean`)
@@ -205,8 +199,6 @@ theorem Core.searchSlots_eq_nofail (core : Core) (Valid : Cache → Prop) (hyp :
     rw [hp, ← hb1]
     cases r <;> exact ⟨rfl, hb2⟩
 
-/-- info: 'Leangrep.RegexAutomata.Meta.Core.searchSlots_eq_nofail' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Core.searchSlots_eq_nofail
 
 
@@ -324,8 +316,6 @@ theorem RegexInfo.isImpossible_spec (config : Config) (hirs : Array Hir) (hwf : 
       · have := hAS h; omega
     omega
 
-/-- info: 'Leangrep.RegexAutomata.Meta.RegexInfo.isImpossible_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms RegexInfo.isImpossible_spec
 
 end Phase20

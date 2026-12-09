@@ -303,8 +303,6 @@ theorem Frag.append {lm : LookMatcher} {hay : ByteArray} {hs : Nat} {A B : Array
       exact PathTo.append (InRange lo m) r2.start t ht1 hX (x := (r1.start, s)) s1
         ((h1.sem r2.start sts' nr1 hag1 s k).2 hk1) ((h2.sem t sts' ht2 hag2 k e).2 hk2)
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Builder.Frag.append' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Frag.append
 
 /-- A state ID made from `n` has the value `n`. -/
@@ -536,8 +534,6 @@ theorem Compiled.append {lm : LookMatcher} {hay : ByteArray} {hs : Nat} {R1 R2 :
     rw [hsz, hp]
     exact hf
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Builder.Compiled.append' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Compiled.append
 
 end Builder
@@ -2517,8 +2513,6 @@ theorem Builder.build_shape (b : Builder) (a u : StateID) (nfa : NFA) (h : b.bui
           · exact tail.2.2
     · cases h
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Builder.build_shape' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Builder.build_shape
 
 namespace Builder
@@ -3089,8 +3083,6 @@ theorem Builder.build_spec (b : Builder) (a u : StateID) (nfa : NFA) (h : b.buil
     · intro hay hs pid s e
       exact hsh.accepts_iff hcl hge hL (hsp _ (Array.getElem_mem_toList ..)) hay hs pid s e
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Builder.build_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Builder.build_spec
 
 /-- A pattern's fragment: the states `lo ≤ u < hi` have edges only inside (the unpatched `empty` state of
@@ -3321,8 +3313,6 @@ theorem Builder.addSpec_size {st : Builder.State} {s s' : Builder} {id : StateID
   rw [h1, Array.size_push]
   exact this
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Builder.addSpec_size' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
 #print axioms Builder.addSpec_size
 
 
@@ -3834,8 +3824,6 @@ theorem Builder.GotoEnds_of_ends {sts : Array Builder.State} (hcl : Builder.Clos
       rw [hq] at hy
       exact hcl z.asUsize st hq y (Builder.goto_mem_succs hy)
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Builder.GotoEnds_of_ends' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
 #print axioms Builder.GotoEnds_of_ends
 
 

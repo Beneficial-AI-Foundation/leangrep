@@ -271,8 +271,6 @@ theorem memchr_eq_some_iff (b : UInt8) (hay : ByteArray) (start stop i : Nat)
   unfold memchr
   exact findByte_eq_some_iff _ hay start stop i hsz
 
-/-- info: 'Leangrep.Memchr.memchr_eq_some_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms memchr_eq_some_iff
 
 theorem memchr_eq_none_iff (b : UInt8) (hay : ByteArray) (start stop : Nat)
@@ -282,8 +280,6 @@ theorem memchr_eq_none_iff (b : UInt8) (hay : ByteArray) (start stop : Nat)
   rw [findByte_eq_none_iff _ hay start stop hsz]
   simp [beq_eq_false_iff_ne]
 
-/-- info: 'Leangrep.Memchr.memchr_eq_none_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms memchr_eq_none_iff
 
 /-- primary-spec (memchr): `memchr2` returns exactly the first position in the range that holds either byte. -/
@@ -294,8 +290,6 @@ theorem memchr2_eq_some_iff (b1 b2 : UInt8) (hay : ByteArray) (start stop i : Na
   unfold memchr2
   exact findByte_eq_some_iff _ hay start stop i hsz
 
-/-- info: 'Leangrep.Memchr.memchr2_eq_some_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms memchr2_eq_some_iff
 
 /-- primary-spec (memchr): `memchr3` returns exactly the first position in the range that holds one of the
@@ -307,8 +301,6 @@ theorem memchr3_eq_some_iff (b1 b2 b3 : UInt8) (hay : ByteArray) (start stop i :
   unfold memchr3
   exact findByte_eq_some_iff _ hay start stop i hsz
 
-/-- info: 'Leangrep.Memchr.memchr3_eq_some_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms memchr3_eq_some_iff
 
 /-- primary-spec (memchr): `memrchr` returns exactly the last position in the range that holds the byte (so `none` when
@@ -319,8 +311,6 @@ theorem memrchr_eq_some_iff (b : UInt8) (hay : ByteArray) (start stop i : Nat)
   unfold memrchr
   exact rfindByte_eq_some_iff _ hay start stop i hsz
 
-/-- info: 'Leangrep.Memchr.memrchr_eq_some_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms memrchr_eq_some_iff
 
 theorem memrchr_eq_none_iff (b : UInt8) (hay : ByteArray) (start stop : Nat)
@@ -330,8 +320,6 @@ theorem memrchr_eq_none_iff (b : UInt8) (hay : ByteArray) (start stop : Nat)
   rw [rfindByte_eq_none_iff _ hay start stop hsz]
   simp [beq_eq_false_iff_ne]
 
-/-- info: 'Leangrep.Memchr.memrchr_eq_none_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms memrchr_eq_none_iff
 
 /-- primary-spec (memchr): `memrchr2` returns exactly the last position in the range that holds either byte. -/
@@ -342,8 +330,6 @@ theorem memrchr2_eq_some_iff (b1 b2 : UInt8) (hay : ByteArray) (start stop i : N
   unfold memrchr2
   exact rfindByte_eq_some_iff _ hay start stop i hsz
 
-/-- info: 'Leangrep.Memchr.memrchr2_eq_some_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms memrchr2_eq_some_iff
 
 /-- primary-spec (memchr): `memrchr3` returns exactly the last position in the range that holds one of the
@@ -355,8 +341,6 @@ theorem memrchr3_eq_some_iff (b1 b2 b3 : UInt8) (hay : ByteArray) (start stop i 
   unfold memrchr3
   exact rfindByte_eq_some_iff _ hay start stop i hsz
 
-/-- info: 'Leangrep.Memchr.memrchr3_eq_some_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms memrchr3_eq_some_iff
 
 end Leangrep.Memchr
@@ -418,8 +402,6 @@ theorem Prefilter.find_le_of_occurs (pf : Prefilter) (needle hay : ByteArray) (p
   unfold Prefilter.find
   exact key _ pos (Nat.le_refl _) (by omega)
 
-/-- info: 'Leangrep.Memchr.memmem.Prefilter.find_le_of_occurs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Prefilter.find_le_of_occurs
 
 /-- An invariant `P` of a `forIn` over a list in `Id` whose body always yields: if every step from a
@@ -474,8 +456,6 @@ theorem Pair.new_lt (needle : ByteArray) (pair : Pair) (h : Pair.new needle = so
       cases (Option.some.inj h)
       exact this
 
-/-- info: 'Leangrep.Memchr.memmem.Pair.new_lt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Pair.new_lt
 
 theorem Prefilter.fallback_wf (pair : Pair) (needle : ByteArray) (pf : Prefilter)
@@ -490,8 +470,6 @@ theorem Prefilter.fallback_wf (pair : Pair) (needle : ByteArray) (pf : Prefilter
   · cases (Option.some.inj h)
     exact ⟨h1, h2, rfl, rfl⟩
 
-/-- info: 'Leangrep.Memchr.memmem.Prefilter.fallback_wf' depends on axioms: [propext] -/
-#guard_msgs in
 #print axioms Prefilter.fallback_wf
 
 /-- primary-spec (memchr): the prefilter that `Finder.new` builds never skips an occurrence of the needle; the finder's
@@ -514,8 +492,6 @@ theorem Finder.new_find_le_of_occurs (needle : ByteArray) (tw : TwoWay) (pf : Pr
       exact Prefilter.find_le_of_occurs pf needle hay pos stop p
         (Prefilter.fallback_wf pair needle pf hf h1 h2) hsz hstop hocc
 
-/-- info: 'Leangrep.Memchr.memmem.Finder.new_find_le_of_occurs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Finder.new_find_le_of_occurs
 
 end Leangrep.Memchr.memmem

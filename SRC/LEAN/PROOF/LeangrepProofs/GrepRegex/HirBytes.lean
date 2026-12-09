@@ -98,8 +98,6 @@ theorem HirBytes.matches (P : UInt8 → Prop) (h : Hir) (hb : HirBytes P h) (lm 
     (hs s e : Nat) (hm : Matches lm hay hs h s e) : ∀ j, s ≤ j → j < e → P hay[j]! := by
   exact HirBytes.matches_aux P hm hb
 
-/-- info: 'Leangrep.GrepRegex.HirBytes.matches' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms HirBytes.matches
 
 end Leangrep.GrepRegex

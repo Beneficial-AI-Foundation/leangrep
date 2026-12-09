@@ -96,8 +96,6 @@ theorem lt192 (b : UInt8) : b < 192 ↔ b.toNat < 192 := UInt8.lt_iff_toNat_lt
 
 theorem toNat_empty : ByteSet.empty.toNat = 0 := rfl
 
-/-- info: 'Leangrep.RegexAutomata.Util.Alphabet.ByteSet.toNat_empty' depends on axioms: [propext] -/
-#guard_msgs in
 #print axioms toNat_empty
 
 /-- `contains` is the bit test it was. -/
@@ -118,8 +116,6 @@ theorem contains_eq (s : ByteSet) (b : UInt8) : s.contains b = s.toNat.testBit b
       · simp only [h1, h2, h3, ↓reduceIte]
         rw [word_contains, show b.toNat % 64 = b.toNat - 192 by omega]
 
-/-- info: 'Leangrep.RegexAutomata.Util.Alphabet.ByteSet.contains_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms contains_eq
 
 /-- Bit `j` of a word with a byte's mask set, for `j` below 64. -/
@@ -194,8 +190,6 @@ theorem toNat_add (s : ByteSet) (b : UInt8) : (s.add b).toNat = s.toNat ||| (1 <
   intro i
   rw [testBit_add, Nat.testBit_or, Nat.one_shiftLeft, Nat.testBit_two_pow]
 
-/-- info: 'Leangrep.RegexAutomata.Util.Alphabet.ByteSet.toNat_add' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms toNat_add
 
 /-- Bit `j` of a word with a byte's mask cleared, for `j` below 64. -/
@@ -321,8 +315,6 @@ theorem toNat_remove (s : ByteSet) (b : UInt8) :
     · subst hi; simp [hbit']
     · simp [hi]
 
-/-- info: 'Leangrep.RegexAutomata.Util.Alphabet.ByteSet.toNat_remove' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms toNat_remove
 
 /-! ### A set is its number -/
@@ -338,8 +330,6 @@ theorem toNat_lt (s : ByteSet) : s.toNat < 2 ^ 256 := by
   simp only [h1, h2, h3, ↓reduceIte]
   exact word_testBit_ge s.w3 (i - 192) (by omega)
 
-/-- info: 'Leangrep.RegexAutomata.Util.Alphabet.ByteSet.toNat_lt' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
 #print axioms toNat_lt
 
 /-- Two words with the same bits below 64 are equal. -/
@@ -382,8 +372,6 @@ theorem toNat_inj (a b : ByteSet) (h : a.toNat = b.toNat) : a = b := by
   simp only at e0 e1 e2 e3
   rw [e0, e1, e2, e3]
 
-/-- info: 'Leangrep.RegexAutomata.Util.Alphabet.ByteSet.toNat_inj' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
 #print axioms toNat_inj
 
 /-- `==` compares the numbers. -/
@@ -402,8 +390,6 @@ theorem beq_eq (a b : ByteSet) : (a == b) = (a.toNat == b.toNat) := by
       exact h
     simp [this, h']
 
-/-- info: 'Leangrep.RegexAutomata.Util.Alphabet.ByteSet.beq_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms beq_eq
 
 /-- `isEmpty` is the comparison with 0 it was. -/
@@ -416,8 +402,6 @@ theorem isEmpty_eq (s : ByteSet) : s.isEmpty = (s.toNat == 0) := by
   rw [Bool.eq_iff_iff, beq_iff_eq, beq_iff_eq]
   exact key
 
-/-- info: 'Leangrep.RegexAutomata.Util.Alphabet.ByteSet.isEmpty_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms isEmpty_eq
 
 /-- `ofNat` keeps the 256 low bits of a number. -/
@@ -446,16 +430,12 @@ theorem toNat_ofNat (n : Nat) : (ByteSet.ofNat n).toNat = n % 2 ^ 256 := by
         · have l' : ¬ i - 192 < 64 := by omega
           simp only [h1, h2, h3, h4, l', ↓reduceIte, decide_false, Bool.false_and]
 
-/-- info: 'Leangrep.RegexAutomata.Util.Alphabet.ByteSet.toNat_ofNat' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
 #print axioms toNat_ofNat
 
 /-- A set is the set of its number. -/
 theorem ofNat_toNat (s : ByteSet) : ByteSet.ofNat s.toNat = s :=
   toNat_inj _ _ (by rw [toNat_ofNat, Nat.mod_eq_of_lt (toNat_lt s)])
 
-/-- info: 'Leangrep.RegexAutomata.Util.Alphabet.ByteSet.ofNat_toNat' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
 #print axioms ofNat_toNat
 
 /-! ### `fromBytes` -/
@@ -509,10 +489,6 @@ theorem fromBytes_toNat (slice : ByteArray) (off : Nat) :
     · simp [h32, h16, Except.map, bind, Except.bind, pure, Except.pure, toNat_ofNat,
         Nat.mod_eq_of_lt hbound]
 
-/-- info: 'Leangrep.RegexAutomata.Util.Alphabet.ByteSet.fromBytes_toNat' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms fromBytes_toNat
 
 end ByteSet

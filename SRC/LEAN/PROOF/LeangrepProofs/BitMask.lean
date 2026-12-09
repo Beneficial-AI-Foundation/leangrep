@@ -86,8 +86,6 @@ theorem or_mask_lt (x y : UInt32) (h : (x &&& ~~~0x3F) ≠ (y &&& ~~~0x3F)) (hxy
   rw [UInt32.lt_iff_toNat_lt, hor]
   exact arith _ _ _ (Nat.two_pow_pos 6) (UInt32.le_iff_toNat_le.1 hxy) h'
 
-/-- info: 'Leangrep.Proofs.BitMask.or_mask_lt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms or_mask_lt
 
 end Leangrep.Proofs.BitMask

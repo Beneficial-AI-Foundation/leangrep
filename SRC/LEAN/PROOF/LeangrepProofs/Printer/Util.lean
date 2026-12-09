@@ -35,8 +35,6 @@ theorem isSuffixRange_eq (lineTerm : LineTerminator) (buf : ByteArray) (start st
   · have h0 : ¬ (buf.extract start stop).size > 0 := by omega
     simp only [h, h0, decide_false, Bool.false_and]
 
-/-- info: 'Leangrep.Printer.isSuffixRange_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms isSuffixRange_eq
 
 /-- `trimLineTerminator` is the function it was before P18.2d: its body with the test written as
@@ -52,8 +50,6 @@ theorem trimLineTerminator_eq (searcher : Searcher) (buf : ByteArray) (line : Ma
   unfold trimLineTerminator
   simp only [isSuffixRange_eq]
 
-/-- info: 'Leangrep.Printer.trimLineTerminator_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms trimLineTerminator_eq
 
 /-! ### `foldIterAtInContext` (PLAN.md Phase 21, step 3) -/
@@ -105,8 +101,6 @@ theorem foldIterGo_eq (matcher : M) (hay : ByteArray) (pos : Nat) (cache : Cache
           · simp [hs, StateT.map, StateT.bind, StateT.modifyGet, StateT.pure]; try rfl
           · simp [hs, StateT.map, StateT.bind, StateT.modifyGet, StateT.pure]; exact ih _ _ _ _ _
 
-/-- info: 'Leangrep.Printer.foldIterGo_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms foldIterGo_eq
 
 /-- `foldIterAtInContext` is `findIterAtInContext` run in `StateM σ`, its callback the `modifyGet` of
@@ -133,8 +127,6 @@ theorem foldIterAtInContext_eq [ToString Err] (searcher : Searcher) (matcher : M
   rw [← foldIterGo_eq]
   rfl
 
-/-- info: 'Leangrep.Printer.foldIterAtInContext_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms foldIterAtInContext_eq
 
 /-! ### `foldMatchesInContext` (PLAN.md Phase 21, step 3, P21.12) -/
@@ -175,8 +167,6 @@ theorem foldIterGo_eq_foldLoop (matcher : M) (hay : ByteArray) (step : σ → Ma
           · rfl
           · exact ih _ _ _ _
 
-/-- info: 'Leangrep.Printer.foldIterGo_eq_foldLoop' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
 #print axioms foldIterGo_eq_foldLoop
 
 /-- `foldMatchesInContext` is `foldIterAtInContext` for a matcher whose `foldMatchesTo` is the default
@@ -210,8 +200,6 @@ theorem foldMatchesInContext_eq [ToString Err] (searcher : Searcher) (matcher : 
   dsimp only
   rw [foldIterGo_eq_foldLoop]
 
-/-- info: 'Leangrep.Printer.foldMatchesInContext_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms foldMatchesInContext_eq
 
 end

@@ -231,8 +231,6 @@ theorem hirBytes_concat (P : UInt8 → Prop) (subs : Array Hir) (hwf : ∀ x ∈
     ⟨by intro x hx; simp at hx, fun w hw => by cases hw⟩
   exact cFinish_bytes (cOuter_loop_bytes subs.toList h _ h0)
 
-/-- info: 'Leangrep.GrepRegex.hirBytes_concat' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms hirBytes_concat
 
 /-! ### `hirBytes_alternation` -/
@@ -471,8 +469,6 @@ theorem hirBytes_alternation (P : UInt8 → Prop) (subs : Array Hir) (hwf : ∀ 
     (h : ∀ x ∈ subs.toList, HirBytes P x) : HirBytes P (Hir.alternation subs) := by
   exact altGo_bytes P _ subs hwf h
 
-/-- info: 'Leangrep.GrepRegex.hirBytes_alternation' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms hirBytes_alternation
 
 theorem hirBytes_class (P : UInt8 → Prop) (cls : Hir.Class) (hc : cls.Canon)
@@ -482,8 +478,6 @@ theorem hirBytes_class (P : UInt8 → Prop) (cls : Hir.Class) (hc : cls.Canon)
     HirBytes P (Hir.class cls) := by
   exact hirBytes_class_aux P cls hc h
 
-/-- info: 'Leangrep.GrepRegex.hirBytes_class' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms hirBytes_class
 
 theorem hirBytes_repetition (P : UInt8 → Prop) (rep : Repetition) (h : HirBytes P rep.sub) :
@@ -503,8 +497,6 @@ theorem hirBytes_repetition (P : UInt8 → Prop) (rep : Repetition) (h : HirByte
     · rw [hs]; exact h
     · exact HirBytes.repetition _ _ (by rw [hs]; exact h)
 
-/-- info: 'Leangrep.GrepRegex.hirBytes_repetition' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms hirBytes_repetition
 
 end Leangrep.GrepRegex

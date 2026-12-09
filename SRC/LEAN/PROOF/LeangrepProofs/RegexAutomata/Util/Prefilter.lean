@@ -211,8 +211,6 @@ theorem Choice.find_memchr_exact (kind : MatchKind) (needles : Array ByteArray) 
     cases sp
     simp_all
 
-/-- info: 'Leangrep.RegexAutomata.Util.Choice.find_memchr_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Choice.find_memchr_exact
 
 private theorem memchrNew_ne2 (needles : Array ByteArray) (b1 b2 : UInt8) :
@@ -421,8 +419,6 @@ theorem Choice.find_memchr2_exact (kind : MatchKind) (needles : Array ByteArray)
     cases sp
     simp_all
 
-/-- info: 'Leangrep.RegexAutomata.Util.Choice.find_memchr2_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Choice.find_memchr2_exact
 
 /-- `Choice.find_exact` (PLAN.md P13.13, not proved in general yet: P13.26) for the `.memchr3` prefilter, which `Choice.new` builds for three needles
@@ -505,8 +501,6 @@ theorem Choice.find_memchr3_exact (kind : MatchKind) (needles : Array ByteArray)
     cases sp
     simp_all
 
-/-- info: 'Leangrep.RegexAutomata.Util.Choice.find_memchr3_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Choice.find_memchr3_exact
 
 /-- The first byte in `hay[start:stop]` that is in `set`: the index, and no earlier index in the range is in `set`. -/
@@ -764,8 +758,6 @@ theorem Choice.find_byteSet_exact (kind : MatchKind) (needles : Array ByteArray)
     cases sp
     simp_all
 
-/-- info: 'Leangrep.RegexAutomata.Util.Choice.find_byteSet_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Choice.find_byteSet_exact
 
 private theorem memchrNew_ne_late (needles : Array ByteArray) (c : Prefilter.Choice) (hc : IsLate c) :
@@ -1005,8 +997,6 @@ theorem Choice.find_rabinKarp_exact (kind : MatchKind) (needles : Array ByteArra
   rw [Choice.find_rabinKarp_eq_some_iff needles rk skip hrk hskip hay span sp]
   exact Choice.rk_find_iff_exact needles rk hrk hay span sp
 
-/-- info: 'Leangrep.RegexAutomata.Util.Choice.find_rabinKarp_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Choice.find_rabinKarp_exact
 
 
@@ -1230,8 +1220,6 @@ theorem Choice.find_memmem_exact (kind : MatchKind) (needles : Array ByteArray) 
       simp only at he ⊢
       omega
 
-/-- info: 'Leangrep.RegexAutomata.Util.Choice.find_memmem_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Choice.find_memmem_exact
 
 /-- `fromRabinKarp` returns one of three things, whatever `rk` and the two limits are: the rolling choice, or
@@ -1251,8 +1239,6 @@ theorem Choice.fromRabinKarp_cases (rk : AhoCorasick.Packed.RabinKarp) (maxNeedl
     · exact Or.inr (Or.inr rfl)
     · exact Or.inr (Or.inl rfl)
 
-/-- info: 'Leangrep.RegexAutomata.Util.Choice.fromRabinKarp_cases' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Choice.fromRabinKarp_cases
 
 /-- The form of `fromRabinKarp_cases` P18.6h uses to repair the lemmas about `Choice.new`: the rolling
@@ -1265,10 +1251,6 @@ theorem Choice.fromRabinKarp_rolling_or_ac (rk : AhoCorasick.Packed.RabinKarp) (
   · exact Or.inr ⟨_, h⟩
   · exact Or.inr ⟨_, h⟩
 
-/-- info: 'Leangrep.RegexAutomata.Util.Choice.fromRabinKarp_rolling_or_ac' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms Choice.fromRabinKarp_rolling_or_ac
 
 /-- `find` of whatever `fromRabinKarp` returns is `rk.findAt` on the clipped range, as a span: no bound on the
@@ -1286,8 +1268,6 @@ theorem Choice.fromRabinKarp_find (needles : Array ByteArray) (rk : AhoCorasick.
   · simp only [Prefilter.Choice.find]
     rw [hp, AhoCorasick.AhoCorasick.find_eq_findAt .dfa needles rk hrk]
 
-/-- info: 'Leangrep.RegexAutomata.Util.Choice.fromRabinKarp_find' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Choice.fromRabinKarp_find
 
 /-- `prefix` of whatever `fromRabinKarp` returns is `rk.matchAt` on the clipped range, as a span: for every
@@ -1298,8 +1278,6 @@ theorem Choice.fromRabinKarp_prefix (rk : AhoCorasick.Packed.RabinKarp) (maxNeed
       (rk.matchAt hay span.start (min span.end hay.size)).map fun m => (⟨m.start, m.stop⟩ : Span) := by
   rcases Choice.fromRabinKarp_cases rk maxNeedleBytes maxDfaEntries with h | h | h <;> rw [h] <;> rfl
 
-/-- info: 'Leangrep.RegexAutomata.Util.Choice.fromRabinKarp_prefix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Choice.fromRabinKarp_prefix
 
 /-- Both, against the rolling choice `.rabinKarp rk none` itself. -/
@@ -1313,8 +1291,6 @@ theorem Choice.fromRabinKarp_eq_rolling (needles : Array ByteArray) (rk : AhoCor
   ⟨by rw [Choice.fromRabinKarp_find needles rk hrk]; rfl,
    Choice.fromRabinKarp_prefix rk maxNeedleBytes maxDfaEntries hay span⟩
 
-/-- info: 'Leangrep.RegexAutomata.Util.Choice.fromRabinKarp_eq_rolling' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Choice.fromRabinKarp_eq_rolling
 
 /-- The checked construction of P18.6h (replacing the scaffolding of P18.6h-prep): a choice `Choice.new`
@@ -1338,8 +1314,6 @@ theorem Choice.new_eq_ahoCorasick (kind : MatchKind) (needles : Array ByteArray)
     · exact absurd h (byteSetNew_ne_late needles _ trivial)
     · exact rabinKarpNew_ac needles ac rk h
 
-/-- info: 'Leangrep.RegexAutomata.Util.Choice.new_eq_ahoCorasick' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Choice.new_eq_ahoCorasick
 
 /-- For a choice `Choice.new` returns as `.ahoCorasick ac rk`, `find` is the rolling scan it replaced, on every
@@ -1353,10 +1327,6 @@ theorem Choice.find_ahoCorasick_eq_rabinKarp (kind : MatchKind) (needles : Array
   rw [← hfr]
   exact (Choice.fromRabinKarp_eq_rolling needles rk hrk _ _ hay span).1
 
-/-- info: 'Leangrep.RegexAutomata.Util.Choice.find_ahoCorasick_eq_rabinKarp' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms Choice.find_ahoCorasick_eq_rabinKarp
 
 /-- `prefix` of an Aho-Corasick choice is the rolling choice's, for every `ac` and `rk`: both read `rk.matchAt`. -/
@@ -1365,10 +1335,6 @@ theorem Choice.prefix_ahoCorasick_eq_rabinKarp (ac : AhoCorasick.AhoCorasick) (r
     (Prefilter.Choice.ahoCorasick ac rk).«prefix» hay span = (Prefilter.Choice.rabinKarp rk none).«prefix» hay span :=
   rfl
 
-/-- info: 'Leangrep.RegexAutomata.Util.Choice.prefix_ahoCorasick_eq_rabinKarp' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms Choice.prefix_ahoCorasick_eq_rabinKarp
 
 /-- primary-spec (regex-automata): a prefilter that `Choice.new` builds returns exactly the leftmost occurrence of a
@@ -1399,8 +1365,6 @@ theorem Choice.find_exact (kind : MatchKind) (needles : Array ByteArray) (c : Pr
     exact (Choice.find_rabinKarp_eq_some_iff needles rk none hrk hskip.symm hay span sp).trans
       (Choice.rk_find_iff_exact needles rk hrk hay span sp)
 
-/-- info: 'Leangrep.RegexAutomata.Util.Choice.find_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Choice.find_exact
 
 /-- (b) Candidate, for `Core` (the PikeVM and the lazy DFA read only `sp.start`): no needle
@@ -1423,8 +1387,6 @@ theorem Choice.find_sound_skip (kind : MatchKind) (needles : Array ByteArray) (c
   · intro id' hlt hoc'
     exact hminid id' hlt ⟨by omega, hoc'⟩
 
-/-- info: 'Leangrep.RegexAutomata.Util.Choice.find_sound_skip' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Choice.find_sound_skip
 
 end Leangrep.RegexAutomata.Util
@@ -1475,8 +1437,6 @@ theorem prefixes_sound (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (l
   exact ⟨lit, hlit, by simpa using h1, h2⟩
 
 
-/-- info: 'Leangrep.RegexAutomata.Util.Prefilter.prefixes_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms prefixes_sound
 
 /-- The fold of `prefixes`, over a list: an exact literal of the unions is one of the parts. -/
@@ -1527,8 +1487,6 @@ theorem prefixes_exact (h : Hir) (hwf : h.WF) (lits : Array Hir.Literal.Literal)
     exact h1 lm hay hs s hb
 
 
-/-- info: 'Leangrep.RegexAutomata.Util.Prefilter.prefixes_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms prefixes_exact
 
 /-- primary-spec (A4): every match of every pattern starts with one of the prefix literals, and when the prefixes are
@@ -1546,8 +1504,6 @@ theorem prefixes_spec :
       Matches lm hay hs h s (s + lit.bytes.size)) :=
   ⟨prefixes_sound, prefixes_exact⟩
 
-/-- info: 'Leangrep.RegexAutomata.Util.Prefilter.prefixes_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms prefixes_spec
 
 end Leangrep.RegexAutomata.Util.Prefilter

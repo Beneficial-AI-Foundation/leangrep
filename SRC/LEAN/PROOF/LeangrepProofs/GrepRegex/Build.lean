@@ -84,8 +84,6 @@ theorem ConfiguredHIR.new_wf (htr : TranslatesWF) (config : Config) (patterns : 
               subst hc
               exact ⟨(stripFromMatch_avoid hir v hw _ hv).1, rfl⟩
 
-/-- info: 'Leangrep.GrepRegex.ConfiguredHIR.new_wf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms ConfiguredHIR.new_wf
 
 /-- primary-spec (A3): the configured HIR is well formed and keeps the configuration, and with a line terminator no
@@ -100,8 +98,6 @@ theorem ConfiguredHIR.new_spec (htr : TranslatesWF) (config : Config) (patterns 
   ⟨(ConfiguredHIR.new_wf htr config patterns chir hok).1, (ConfiguredHIR.new_wf htr config patterns chir hok).2,
     ConfiguredHIR.new_lineTerminator htr config patterns chir hok⟩
 
-/-- info: 'Leangrep.GrepRegex.ConfiguredHIR.new_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms ConfiguredHIR.new_spec
 
 /-- The wrapped HIR (`intoWholeLine`, `intoWord`) is well formed. -/
@@ -115,8 +111,6 @@ theorem ConfiguredHIR.wrapped_wf (chir : ConfiguredHIR) (hwf : chir.hir.WF) (a b
   · exact hwf
   · exact (look_spec b).1
 
-/-- info: 'Leangrep.GrepRegex.ConfiguredHIR.wrapped_wf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms ConfiguredHIR.wrapped_wf
 
 /-- primary-spec (grep-regex): `toRegex` builds the meta regex of the HIR with leftmost-first matching, `utf8Empty` off
@@ -129,8 +123,6 @@ theorem ConfiguredHIR.toRegex_spec (chir : ConfiguredHIR) (re : Meta.Regex) (hok
   simp only [Except.mapError] at hok
   exact ⟨_, rfl, rfl, rfl, mapError_ok _ _ _ hok⟩
 
-/-- info: 'Leangrep.GrepRegex.ConfiguredHIR.toRegex_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms ConfiguredHIR.toRegex_spec
 
 theorem new_literals (chir : ConfiguredHIR) (re0 : Meta.Regex) (lits : Array Hir.Literal.Literal)
@@ -174,8 +166,6 @@ theorem InnerLiterals.oneRegex_spec (chir : ConfiguredHIR) (re0 re : Meta.Regex)
         exact hv'
   · cases hok
 
-/-- info: 'Leangrep.GrepRegex.InnerLiterals.oneRegex_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms InnerLiterals.oneRegex_spec
 
 end Leangrep.GrepRegex

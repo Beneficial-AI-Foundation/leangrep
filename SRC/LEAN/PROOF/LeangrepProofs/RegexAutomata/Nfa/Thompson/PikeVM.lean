@@ -830,16 +830,8 @@ structure PikeVM.LoopInv (self : PikeVM) (input : Input) (anch : Bool) (pos boun
   covers : self.nfa.Covers input anch pos bound th rs
   accounted : self.nfa.Accounted input pos rs
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.PikeVM.epsilonClosure_spec' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms PikeVM.epsilonClosure_spec
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.PikeVM.epsilonClosure_closed' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms PikeVM.epsilonClosure_closed
 
 /-- A step moves the position by 0 (an epsilon step) or 1 (a byte step). -/
@@ -860,8 +852,6 @@ theorem NFA.Path.pos_le {nfa : NFA} {hay : ByteArray} {hs : Nat} {a b : StateID}
     (h : NFA.Path nfa hay hs (a, i) (b, j)) : i ≤ j := by
   exact NFA.Path.pos_le' h
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.NFA.Path.pos_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms NFA.Path.pos_le
 
 /-- After lean-regex's `NFA.Path.trans` (`correctness/RegexCorrectness/NFA/Semantics/Path.lean`). -/
@@ -871,8 +861,6 @@ theorem NFA.Path.trans {nfa : NFA} {hay : ByteArray} {hs : Nat} {x y z : StateID
   | refl => exact h2
   | step x m z h1 _ ih => exact .step x m _ h1 (ih h2)
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.NFA.Path.trans' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms NFA.Path.trans
 
 theorem NFA.EpsReach.toPath {nfa : NFA} {hay : ByteArray} {hs pos : Nat} {S : StateID → Prop} {a b : StateID}
@@ -881,8 +869,6 @@ theorem NFA.EpsReach.toPath {nfa : NFA} {hay : ByteArray} {hs pos : Nat} {S : St
   | refl a _ => exact .refl _
   | step a b c _ h _ ih => exact .step (a, pos) (b, pos) _ h ih
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.NFA.EpsReach.toPath' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms NFA.EpsReach.toPath
 
 theorem NFA.Path.eps {nfa : NFA} {hay : ByteArray} {hs pos : Nat} {a b : StateID}
@@ -905,8 +891,6 @@ theorem NFA.Path.eps {nfa : NFA} {hay : ByteArray} {hs pos : Nat} {a b : StateID
         rw [← e]; exact h1) this
   exact key _ _ h rfl
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.NFA.Path.eps' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms NFA.Path.eps
 
 theorem NFA.Path.last_byte {nfa : NFA} {hay : ByteArray} {hs i : Nat} {a r : StateID}
@@ -936,8 +920,6 @@ theorem NFA.Path.last_byte {nfa : NFA} {hay : ByteArray} {hs i : Nat} {a r : Sta
   obtain ⟨q, t, p1, p2, p3⟩ := key (a, i) (r, i + 1) h rfl
   exact ⟨q, t, p1, p2, NFA.Path.eps p3⟩
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.NFA.Path.last_byte' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms NFA.Path.last_byte
 
 theorem NFA.Path.split_at {nfa : NFA} {hay : ByteArray} {hs : Nat} {a b : StateID} {i j k : Nat}
@@ -962,8 +944,6 @@ theorem NFA.Path.split_at {nfa : NFA} {hay : ByteArray} {hs : Nat} {a b : StateI
         exact ⟨q, .step x m _ h1 p1, p2⟩
   exact key _ _ h hik hkj
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.NFA.Path.split_at' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms NFA.Path.split_at
 
 theorem _root_.Leangrep.RegexAutomata.Util.SparseSet.clear_wf {s : Util.SparseSet} {cap : Nat} (h : s.Wf cap) :
@@ -973,8 +953,6 @@ theorem _root_.Leangrep.RegexAutomata.Util.SparseSet.clear_wf {s : Util.SparseSe
   · intro i hi; simp [SparseSet.clear] at hi
   · simp [Util.SparseSet.members, SparseSet.clear]
 
-/-- info: 'Leangrep.RegexAutomata.Util.SparseSet.clear_wf' depends on axioms: [propext] -/
-#guard_msgs in
 #print axioms Leangrep.RegexAutomata.Util.SparseSet.clear_wf
 
 theorem _root_.Leangrep.RegexAutomata.Util.SparseSet.resize_wf (s : Util.SparseSet) (cap : Nat)
@@ -985,8 +963,6 @@ theorem _root_.Leangrep.RegexAutomata.Util.SparseSet.resize_wf (s : Util.SparseS
   · intro i hi; simp at hi
   · simp [Util.SparseSet.members]
 
-/-- info: 'Leangrep.RegexAutomata.Util.SparseSet.resize_wf' depends on axioms: [propext] -/
-#guard_msgs in
 #print axioms Leangrep.RegexAutomata.Util.SparseSet.resize_wf
 
 theorem PikeVM.createCache_wf (vm : PikeVM) (hsz : vm.nfa.states.size ≤ StateID.LIMIT) :
@@ -994,8 +970,6 @@ theorem PikeVM.createCache_wf (vm : PikeVM) (hsz : vm.nfa.states.size ≤ StateI
   unfold PikeVM.createCache PikeVM.Cache.new PikeVM.ActiveStates.new PikeVM.ActiveStates.reset
   exact ⟨(Util.SparseSet.resize_wf (SparseSet.new 0) _ hsz).1, (Util.SparseSet.resize_wf (SparseSet.new 0) _ hsz).1⟩
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.PikeVM.createCache_wf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms PikeVM.createCache_wf
 
 theorem PikeVM.Cache.setupSearch_wf (nfa : NFA) (c : PikeVM.Cache) (n : Nat) (h : PikeVM.Cache.Wf nfa c) :
@@ -1009,10 +983,6 @@ theorem PikeVM.Cache.setupSearch_wf (nfa : NFA) (c : PikeVM.Cache) (n : Nat) (h 
   apply Array.eq_empty_of_size_eq_zero
   simp
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.PikeVM.Cache.setupSearch_wf' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms PikeVM.Cache.setupSearch_wf
 
 theorem list_take_drop_one_iff (b : UInt8) : ∀ (l : List UInt8) (i : Nat),
@@ -1286,8 +1256,6 @@ theorem PikeVM.next_spec (self : PikeVM) (input : Input) (pos n sps : Nat) (st :
       · rintro rfl
         exact NFA.Step.sparse sid sp t0 pos b0 hst ht0 hb0 hr0
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.PikeVM.next_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms PikeVM.next_spec
 
 /-- No step leaves a match state. -/
@@ -1540,8 +1508,6 @@ theorem PikeVM.nexts_spec (self : PikeVM) (input : Input) (pos n sps : Nat) (st 
   unfold PikeVM.NextsConcl at key
   simpa using key
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.PikeVM.nexts_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms PikeVM.nexts_spec
 
 /-- A match starts no later than it ends. -/
@@ -1663,10 +1629,6 @@ theorem PikeVM.startClosure_spec (self : PikeVM) (input : Input) (anch : Bool) (
       · exact Or.inl h0
     exact ⟨th, { hinv with covers := PikeVM.startClosure_covers_skip self input anch pos hmPid hmAt st th rs hinv hno }⟩
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.PikeVM.startClosure_spec' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms PikeVM.startClosure_spec
 
 theorem PatternID.newUnchecked_asUsize (p : PatternID) : PatternID.newUnchecked p.asUsize = p := by
@@ -1922,8 +1884,6 @@ theorem PikeVM.round_spec (self : PikeVM) (input : Input) (anch : Bool) (pos n s
         rw [← h2]
         exact list_sorted_before hth.1 hfind t0 ht0
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.PikeVM.round_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms PikeVM.round_spec
 
 /-- What `searchLoop_spec` says of a result: `HalfSpecH` without `earliest`, and with it, that there is a
@@ -2260,8 +2220,6 @@ theorem PikeVM.searchLoop_spec (self : PikeVM) (input : Input) (anch : Bool) (pr
         · rw [ite_eq_right he]
           exact ih (input.end + 1 - (pos' + 1)) (by omega) (pos' + 1) hmPid' hmAt' _ th2 rs2 rfl hinv2
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.PikeVM.searchLoop_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms PikeVM.searchLoop_spec
 
 /-- `searchLoop` keeps the sets of the cache valid, on any input: induction on `input.end + 1 - pos` (the
@@ -2322,8 +2280,6 @@ theorem PikeVM.searchLoop_wf (self : PikeVM) (input : Input) (anch : Bool) (pre 
           rw [hN3]
           exact (Util.SparseSet.clear_wf hS1).1
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.PikeVM.searchLoop_wf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms PikeVM.searchLoop_wf
 
 /-! ### `searchImp`, `searchSlots`, `searchHalf` and `isMatch` (P20.15g) -/
@@ -2460,8 +2416,6 @@ theorem PikeVM.searchImp_inv (self : PikeVM) (input : Input) (slots : Array (Opt
         _ input.start 0 0 (PikeVM.searchImpSt (c.setupSearch slots.size)) rfl hw.1 hw.2 (hlen _ hs2) hs3
       exact hl
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.PikeVM.searchImp_inv' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms PikeVM.searchImp_inv
 
 /-- `searchImp` meets `HalfSpecH`: its initial loop state meets `LoopInv` at `input.start` (empty sets,
@@ -2527,8 +2481,6 @@ theorem PikeVM.searchImp_half (self : PikeVM) (input : Input) (c : PikeVM.Cache)
       _ input.start 0 0 _ [] none rfl hinv
     exact key
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.PikeVM.searchImp_half' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms PikeVM.searchImp_half
 
 theorem PikeVM.searchSlots_eq (self : PikeVM) (input : Input) (slots : Array (Option Nat)) (c : PikeVM.Cache)
@@ -2542,8 +2494,6 @@ theorem PikeVM.searchSlots_eq (self : PikeVM) (input : Input) (slots : Array (Op
   obtain ⟨⟨hm, sl⟩, c'⟩ := r
   cases hm <;> rfl
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.PikeVM.searchSlots_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms PikeVM.searchSlots_eq
 
 theorem PikeVM.searchHalf_eq (self : PikeVM) (input : Input) (c : PikeVM.Cache)
@@ -2557,8 +2507,6 @@ theorem PikeVM.searchHalf_eq (self : PikeVM) (input : Input) (c : PikeVM.Cache)
   obtain ⟨⟨hm, sl⟩, c'⟩ := r
   cases hm <;> rfl
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.PikeVM.searchHalf_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms PikeVM.searchHalf_eq
 
 theorem PikeVM.isMatch_eq (self : PikeVM) (input : Input) (c : PikeVM.Cache)
@@ -2575,8 +2523,6 @@ theorem PikeVM.isMatch_eq (self : PikeVM) (input : Input) (c : PikeVM.Cache)
   obtain ⟨⟨hm, sl⟩, c'⟩ := r
   cases hm <;> rfl
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.PikeVM.isMatch_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms PikeVM.isMatch_eq
 
 /-! ### `PikeVM.search_spec` (P20.16) -/
@@ -2752,8 +2698,6 @@ theorem PikeVM.search_spec (cfg : PikeVM.Config) (nfa : NFA) (vm : PikeVM)
     exact (PikeVM.searchImp_half vm (input.setEarliest true).cut c hwf hsz hsa hkind hv'.cut hno hc
       (fun p hpf => prefilterSkips_cut.mp (hpre p (by rw [← hp]; exact hpf)))).2 rfl
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.PikeVM.search_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms PikeVM.search_spec
 
 end Nfa.Thompson

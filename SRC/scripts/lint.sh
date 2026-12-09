@@ -30,6 +30,9 @@ check "panic!/unreachable! needs a trailing '-- unreachable: <why>' comment (no 
   '\b(panic|unreachable)!' . '-- unreachable: '
 # Leangrep/Os/IO.lean is the one module with a C shim and no Lean body for its `@[extern]`
 # declarations, so it may use both `@[extern]` and `opaque` (DECISIONS.md A-18, P11.15b).
+# `@[init f] opaque x : IO.Ref T` is not FFI: it is what `initialize x : IO.Ref T ← f` declares,
+# written out because the VeriApps Lean Comparator does not classify `initialize`. The pattern
+# only matches a line that starts with `opaque`, so these (attribute first) are allowed.
 check "'opaque' is not allowed (no opaque FFI)" '^\s*(private |protected )?opaque\b' '^CODE/Leangrep(/|\.lean)' \
   '^CODE/Leangrep/Os/IO\.lean:'
 check "@[extern] is only allowed in Leangrep/Memchr, Leangrep/Os/IO and Leangrep/AhoCorasick/Packed/Teddy" \

@@ -30,6 +30,4 @@ theorem Ignore.matched_eq_combine (self : Ignore) (path : String) (isDir : Bool)
   cases self.inner.overrides.isEmpty <;> cases self.hasAnyIgnoreRules <;> cases self.inner.types.isEmpty <;>
     cases ov <;> cases ig <;> cases ty <;> rfl
 
-/-- info: 'Leangrep.Ignore.Ignore.matched_eq_combine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Ignore.matched_eq_combine

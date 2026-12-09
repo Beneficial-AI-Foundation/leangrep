@@ -113,8 +113,6 @@ theorem RegexMatcherBuilder.buildMany_built (htr : TranslatesWF) (b : RegexMatch
             intro lt hlt
             exact ConfiguredHIR.new_bytes htr _ _ chir hnew lt (lineTerminator_config chir lt hlt)
 
-/-- info: 'Leangrep.GrepRegex.RegexMatcherBuilder.buildMany_built' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms RegexMatcherBuilder.buildMany_built
 -- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/GrepRegex/Matcher.lean`)
 /-- The inputs the matcher builds are valid and unanchored. -/
@@ -125,8 +123,6 @@ theorem inputNew_ok (hay : ByteArray) (pos : Nat) (hsz : hay.size < USize.size) 
   · exact ⟨hsz, rfl⟩
   · exact ⟨(by show 0 < USize.size; exact Nat.two_pow_pos _), rfl⟩
 
-/-- info: 'Leangrep.GrepRegex.inputNew_ok' depends on axioms: [propext] -/
-#guard_msgs in
 #print axioms inputNew_ok
 
 theorem window_ok (hay : ByteArray) (pos : Nat) (hsz : hay.size < USize.size) :
@@ -134,8 +130,6 @@ theorem window_ok (hay : ByteArray) (pos : Nat) (hsz : hay.size < USize.size) :
     ({ (Input.new hay).setRange pos with haystackStart := pos } : Input).anchored = .no := by
   exact inputNew_ok hay pos hsz
 
-/-- info: 'Leangrep.GrepRegex.window_ok' depends on axioms: [propext] -/
-#guard_msgs in
 #print axioms window_ok
 
 /-- The history of a matcher's cache is a history of each regex's cache (PR-61): the main regex's, and the fast line regex's when
@@ -179,8 +173,6 @@ theorem RegexMatcher.CacheOf.bridge (m : RegexMatcher) (c : RegexCache) (h : m.C
         subst hfc
         exact ⟨_, rfl, .searchHalf _ h1 _ hcc h2⟩
 
-/-- info: 'Leangrep.GrepRegex.RegexMatcher.CacheOf.bridge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms RegexMatcher.CacheOf.bridge
 
 -- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/GrepRegex/Matcher.lean`)
@@ -194,8 +186,6 @@ theorem setRange_eq (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) :
     exfalso; apply hn
     exact Bool.and_eq_true_iff.mpr ⟨decide_eq_true (Nat.le_refl _), decide_eq_true (by show pos ≤ hay.size + 1; omega)⟩
 
-/-- info: 'Leangrep.GrepRegex.setRange_eq' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
 #print axioms setRange_eq
 
 theorem inputRange_valid (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) (hsz : hay.size < USize.size) :
@@ -203,8 +193,6 @@ theorem inputRange_valid (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size)
   rw [setRange_eq hay pos hpos]
   exact ⟨⟨by show hay.size ≤ hay.size; omega, by show 0 ≤ pos; omega, hsz, rfl⟩, rfl⟩
 
-/-- info: 'Leangrep.GrepRegex.inputRange_valid' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
 #print axioms inputRange_valid
 
 theorem window_valid (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) (hsz : hay.size < USize.size) :
@@ -213,16 +201,12 @@ theorem window_valid (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) (hs
   rw [setRange_eq hay pos hpos]
   exact ⟨⟨by show hay.size ≤ hay.size; omega, by show pos ≤ pos; omega, hsz, rfl⟩, rfl⟩
 
-/-- info: 'Leangrep.GrepRegex.window_valid' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
 #print axioms window_valid
 
 /-- `InputMatchH` on the two inputs, for one HIR and the default look matcher. -/
 theorem lm_newline : ({} : LookMatcher).setLineTerminator '\n'.toUInt8 = {} := by
   rfl
 
-/-- info: 'Leangrep.GrepRegex.lm_newline' does not depend on any axioms -/
-#guard_msgs in
 #print axioms lm_newline
 
 theorem inputMatch_range_iff (lm : LookMatcher) (hir : Hir) (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size)
@@ -239,8 +223,6 @@ theorem inputMatch_range_iff (lm : LookMatcher) (hir : Hir) (hay : ByteArray) (p
   · rintro ⟨rfl, h1, h2, h4⟩
     exact ⟨by simp, h1, h2, trivial, h4⟩
 
-/-- info: 'Leangrep.GrepRegex.inputMatch_range_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms inputMatch_range_iff
 
 theorem inputMatch_window_iff (lm : LookMatcher) (hir : Hir) (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size)
@@ -257,8 +239,6 @@ theorem inputMatch_window_iff (lm : LookMatcher) (hir : Hir) (hay : ByteArray) (
   · rintro ⟨rfl, h1, h2, h4⟩
     exact ⟨by simp, h1, h2, trivial, h4⟩
 
-/-- info: 'Leangrep.GrepRegex.inputMatch_window_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms inputMatch_window_iff
 
 /-- An alternation of literals matches the occurrences of its literals. -/
@@ -284,8 +264,6 @@ theorem litAlt_spec (lits : Array ByteArray) :
     rw [Array.toList_map]
     exact List.mem_map_of_mem hl
 
-/-- info: 'Leangrep.GrepRegex.litAlt_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms litAlt_spec
 
 /-- The candidate branch's combinatorics: the leftmost occurrence `[s0, i)` of a literal, and a match that contains one
@@ -312,8 +290,6 @@ theorem candidate_core (hir : Hir) (lits : Array ByteArray) (hsound : InnerSound
     rw [hget]
     exact hlit lit0 hl0 _ (List.getElem_mem _)
 
-/-- info: 'Leangrep.GrepRegex.candidate_core' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms candidate_core
 
 /-- The candidate-line search finds the first line with a match, or a candidate no matching line precedes. Part of
@@ -406,10 +382,6 @@ theorem RegexMatcher.findCandidateLineWindow_spec (m : RegexMatcher) (hir : Hir)
       rw [hoff]
       exact candidate_core hir lits hsound hay pos b hlit hmatch s0 lit0 hl0 hocc0 hleft
 
-/-- info: 'Leangrep.GrepRegex.RegexMatcher.findCandidateLineWindow_spec' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms RegexMatcher.findCandidateLineWindow_spec
 
 /-- `shortestMatchAt`, which `isMatch` and `shortestMatch` call on a line, meets the HIR's specification. Part of
@@ -443,8 +415,6 @@ theorem RegexMatcher.shortestMatchAt_spec (m : RegexMatcher) (hir : Hir) (hb : m
     refine ⟨s, h1, h3, fun s' e' a b c' => ?_⟩
     exact hmin 0 s' e' ((inputMatch_range_iff _ _ hay pos hpos 0 s' e').2 ⟨rfl, a, b, c'⟩)
 
-/-- info: 'Leangrep.GrepRegex.RegexMatcher.shortestMatchAt_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms RegexMatcher.shortestMatchAt_spec
 
 

@@ -240,8 +240,6 @@ theorem fileAll_lits (globs : Array Glob) (key : ByteArray) :
     unfold fileOne
     strategy_cases
 
-/-- info: 'Leangrep.Globset.fileAll_lits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms fileAll_lits
 
 theorem fileAll_baseLits (globs : Array Glob) (key : ByteArray) :
@@ -260,8 +258,6 @@ theorem fileAll_baseLits (globs : Array Glob) (key : ByteArray) :
     unfold fileOne
     strategy_cases
 
-/-- info: 'Leangrep.Globset.fileAll_baseLits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms fileAll_baseLits
 
 theorem fileAll_exts (globs : Array Glob) (key : ByteArray) :
@@ -280,8 +276,6 @@ theorem fileAll_exts (globs : Array Glob) (key : ByteArray) :
     unfold fileOne
     strategy_cases
 
-/-- info: 'Leangrep.Globset.fileAll_exts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms fileAll_exts
 
 theorem fileAll_prefixes (globs : Array Glob) :
@@ -296,8 +290,6 @@ theorem fileAll_prefixes (globs : Array Glob) :
   unfold fileOne
   strategy_cases
 
-/-- info: 'Leangrep.Globset.fileAll_prefixes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms fileAll_prefixes
 
 theorem fileAll_suffixes (globs : Array Glob) :
@@ -312,8 +304,6 @@ theorem fileAll_suffixes (globs : Array Glob) :
   unfold fileOne
   strategy_cases
 
-/-- info: 'Leangrep.Globset.fileAll_suffixes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms fileAll_suffixes
 
 theorem fileAll_requiredExts (globs : Array Glob) (key : ByteArray) :
@@ -331,8 +321,6 @@ theorem fileAll_requiredExts (globs : Array Glob) (key : ByteArray) :
     unfold fileOne
     strategy_cases
 
-/-- info: 'Leangrep.Globset.fileAll_requiredExts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms fileAll_requiredExts
 
 theorem fileAll_basePrefixes (globs : Array Glob) :
@@ -347,8 +335,6 @@ theorem fileAll_basePrefixes (globs : Array Glob) :
   unfold fileOne
   strategy_cases
 
-/-- info: 'Leangrep.Globset.fileAll_basePrefixes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms fileAll_basePrefixes
 
 theorem fileAll_baseSuffixes (globs : Array Glob) :
@@ -363,8 +349,6 @@ theorem fileAll_baseSuffixes (globs : Array Glob) :
   unfold fileOne
   strategy_cases
 
-/-- info: 'Leangrep.Globset.fileAll_baseSuffixes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms fileAll_baseSuffixes
 
 theorem fileAll_components (globs : Array Glob) :
@@ -379,8 +363,6 @@ theorem fileAll_components (globs : Array Glob) :
   unfold fileOne
   strategy_cases
 
-/-- info: 'Leangrep.Globset.fileAll_components' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms fileAll_components
 
 theorem fileAll_regexes (globs : Array Glob) :
@@ -395,8 +377,6 @@ theorem fileAll_regexes (globs : Array Glob) :
   unfold fileOne
   strategy_cases
 
-/-- info: 'Leangrep.Globset.fileAll_regexes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms fileAll_regexes
 
 /-! ### P13.52: the tail of `GlobSet.new`
@@ -474,8 +454,6 @@ theorem new_tail (globs : Array Glob) (hne : globs.isEmpty = false) :
     cases st
     case suffix suf comp => cases comp <;> rfl
     all_goals rfl
-/-- info: 'Leangrep.Globset.new_tail' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms new_tail
 
 /-- `List.Forall₂` (core has none): the lists are as long and related entry by entry. -/
@@ -821,8 +799,6 @@ theorem new_strats (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs =
   rw [new_tail globs hne] at h
   simpa using tail1_spec _ _ _ _ h
 
-/-- info: 'Leangrep.Globset.new_strats' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms new_strats
 
 theorem GlobSet.new_len (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs = .ok set) :
@@ -838,8 +814,6 @@ theorem GlobSet.new_len (globs : Array Glob) (set : GlobSet) (h : GlobSet.new gl
   · have he' : globs.isEmpty = false := by simpa using he
     exact (new_strats globs set h he').1
 
-/-- info: 'Leangrep.Globset.GlobSet.new_len' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms GlobSet.new_len
 
 theorem GlobSet.new_strats_literal (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs = .ok set)
@@ -856,8 +830,6 @@ theorem GlobSet.new_strats_literal (globs : Array Glob) (set : GlobSet) (h : Glo
     rw [hl]
     simp [P1, P2, P3, P4, P5, P6, P7, sIf, hT]
 
-/-- info: 'Leangrep.Globset.GlobSet.new_strats_literal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms GlobSet.new_strats_literal
 
 theorem GlobSet.new_strats_basenameLiteral (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs = .ok set)
@@ -874,8 +846,6 @@ theorem GlobSet.new_strats_basenameLiteral (globs : Array Glob) (set : GlobSet) 
     rw [hl]
     simp [P1, P2, P3, P4, P5, P6, P7, sIf, hT]
 
-/-- info: 'Leangrep.Globset.GlobSet.new_strats_basenameLiteral' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms GlobSet.new_strats_basenameLiteral
 
 theorem GlobSet.new_strats_extension (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs = .ok set)
@@ -892,8 +862,6 @@ theorem GlobSet.new_strats_extension (globs : Array Glob) (set : GlobSet) (h : G
     rw [hl]
     simp [P1, P2, P3, P4, P5, P6, P7, sIf, hT]
 
-/-- info: 'Leangrep.Globset.GlobSet.new_strats_extension' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms GlobSet.new_strats_extension
 
 theorem GlobSet.new_strats_prefix (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs = .ok set)
@@ -913,8 +881,6 @@ theorem GlobSet.new_strats_prefix (globs : Array Glob) (set : GlobSet) (h : Glob
     rw [hl]
     simp [P1, P2, P3, P4, P5, P6, P7, sIf, hrk]
 
-/-- info: 'Leangrep.Globset.GlobSet.new_strats_prefix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms GlobSet.new_strats_prefix
 
 theorem GlobSet.new_strats_suffix (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs = .ok set)
@@ -934,8 +900,6 @@ theorem GlobSet.new_strats_suffix (globs : Array Glob) (set : GlobSet) (h : Glob
     rw [hl]
     simp [P1, P2, P3, P4, P5, P6, P7, sIf, hrk]
 
-/-- info: 'Leangrep.Globset.GlobSet.new_strats_suffix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms GlobSet.new_strats_suffix
 
 theorem GlobSet.new_strats_basenameSuffix (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs = .ok set)
@@ -955,8 +919,6 @@ theorem GlobSet.new_strats_basenameSuffix (globs : Array Glob) (set : GlobSet) (
     rw [hl]
     simp [P1, P2, P3, P4, P5, P6, P7, sIf, hrk]
 
-/-- info: 'Leangrep.Globset.GlobSet.new_strats_basenameSuffix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms GlobSet.new_strats_basenameSuffix
 
 theorem GlobSet.new_strats_basenamePrefix (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs = .ok set)
@@ -976,8 +938,6 @@ theorem GlobSet.new_strats_basenamePrefix (globs : Array Glob) (set : GlobSet) (
     rw [hl]
     simp [P1, P2, P3, P4, P5, P6, P7, sIf, hrk]
 
-/-- info: 'Leangrep.Globset.GlobSet.new_strats_basenamePrefix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms GlobSet.new_strats_basenamePrefix
 
 theorem rel2_map {α β γ : Type} {R : α → β → Prop} (f : α → γ) (g : β → γ) (hR : ∀ a b, R a b → f a = g b) :
@@ -1002,8 +962,6 @@ theorem GlobSet.new_strats_requiredExtension (globs : Array Glob) (set : GlobSet
     obtain ⟨m, hm⟩ := Option.isSome_iff_exists.1 hs
     exact ⟨m, by rw [hl]; simp [hm]⟩
 
-/-- info: 'Leangrep.Globset.GlobSet.new_strats_requiredExtension' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms GlobSet.new_strats_requiredExtension
 
 theorem GlobSet.new_strats_component (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs = .ok set)
@@ -1032,8 +990,6 @@ theorem GlobSet.new_strats_component (globs : Array Glob) (set : GlobSet) (h : G
     cases this
     exact ⟨cs, by rw [hl]; simp [hc]⟩
 
-/-- info: 'Leangrep.Globset.GlobSet.new_strats_component' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms GlobSet.new_strats_component
 
 theorem GlobSet.new_strats_regex (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs = .ok set)
@@ -1054,8 +1010,6 @@ theorem GlobSet.new_strats_regex (globs : Array Glob) (set : GlobSet) (h : GlobS
 
 
 
-/-- info: 'Leangrep.Globset.GlobSet.new_strats_regex' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms GlobSet.new_strats_regex
 
 theorem new_eq_prefix (g : Glob) (pre : String) (h : MatchStrategy.new g = .prefix pre) : g.prefix = some pre := by
@@ -1204,40 +1158,30 @@ theorem fileAll_prefixes_rk (globs : Array Glob) (hT : (fileAll globs).2.2.2.1.i
     ∃ rk, RabinKarp.new ((fileAll globs).2.2.2.1.map (·.1)) = some rk :=
   rabinKarp_new_some _ (guard_of _ hT (fileAll_prefixes_ne globs))
 
-/-- info: 'Leangrep.Globset.fileAll_prefixes_rk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms fileAll_prefixes_rk
 
 theorem fileAll_suffixes_rk (globs : Array Glob) (hT : (fileAll globs).2.2.2.2.1.isEmpty = false) :
     ∃ rk, RabinKarp.newSuffix ((fileAll globs).2.2.2.2.1.map (·.1)) = some rk :=
   rabinKarp_newSuffix_some _ (guard_of _ hT (fileAll_suffixes_ne globs))
 
-/-- info: 'Leangrep.Globset.fileAll_suffixes_rk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms fileAll_suffixes_rk
 
 theorem fileAll_basePrefixes_rk (globs : Array Glob) (hT : (fileAll globs).2.2.2.2.2.2.1.isEmpty = false) :
     ∃ rk, RabinKarp.new ((fileAll globs).2.2.2.2.2.2.1.map (·.1)) = some rk :=
   rabinKarp_new_some _ (guard_of _ hT (fileAll_basePrefixes_ne globs))
 
-/-- info: 'Leangrep.Globset.fileAll_basePrefixes_rk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms fileAll_basePrefixes_rk
 
 theorem fileAll_baseSuffixes_rk (globs : Array Glob) (hT : (fileAll globs).2.2.2.2.2.2.2.1.isEmpty = false) :
     ∃ rk, RabinKarp.newSuffix ((fileAll globs).2.2.2.2.2.2.2.1.map (·.1)) = some rk :=
   rabinKarp_newSuffix_some _ (guard_of _ hT (fileAll_baseSuffixes_ne globs))
 
-/-- info: 'Leangrep.Globset.fileAll_baseSuffixes_rk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms fileAll_baseSuffixes_rk
 
 theorem fileAll_components_rk (globs : Array Glob) (hT : (fileAll globs).2.2.2.2.2.2.2.2.1.isEmpty = false) :
     ∃ rk, RabinKarp.new ((fileAll globs).2.2.2.2.2.2.2.2.1.map (·.1)) = some rk :=
   rabinKarp_new_some _ (guard_of _ hT (fileAll_components_ne globs))
 
-/-- info: 'Leangrep.Globset.fileAll_components_rk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms fileAll_components_rk
 
 /-! ### P13.53: what the seven table strategies return -/
@@ -1253,8 +1197,6 @@ theorem arr_foldl_push {α : Type} (ids : Array Nat) (f : Nat → α) (out : Arr
   | nil => simp
   | cons a l ih => simp [List.foldl_cons]
 
-/-- info: 'Leangrep.Globset.arr_foldl_push' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
 #print axioms arr_foldl_push
 
 theorem Strategy.matchesInto_append_literal (m : Std.HashMap ByteArray (Array Nat)) (c : Candidate)
@@ -1262,8 +1204,6 @@ theorem Strategy.matchesInto_append_literal (m : Std.HashMap ByteArray (Array Na
     (Strategy.literal m).matchesInto c out = out ++ (Strategy.literal m).matchesInto c #[] := by
   simp [Strategy.matchesInto]
 
-/-- info: 'Leangrep.Globset.Strategy.matchesInto_append_literal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Strategy.matchesInto_append_literal
 
 theorem Strategy.matchesInto_append_basenameLiteral (m : Std.HashMap ByteArray (Array Nat))
@@ -1273,10 +1213,6 @@ theorem Strategy.matchesInto_append_basenameLiteral (m : Std.HashMap ByteArray (
   simp only [Strategy.matchesInto]
   split <;> simp
 
-/-- info: 'Leangrep.Globset.Strategy.matchesInto_append_basenameLiteral' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms Strategy.matchesInto_append_basenameLiteral
 
 theorem Strategy.matchesInto_append_extension (m : Std.HashMap ByteArray (Array Nat))
@@ -1285,8 +1221,6 @@ theorem Strategy.matchesInto_append_extension (m : Std.HashMap ByteArray (Array 
   simp only [Strategy.matchesInto]
   split <;> simp
 
-/-- info: 'Leangrep.Globset.Strategy.matchesInto_append_extension' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Strategy.matchesInto_append_extension
 
 theorem Strategy.matchesInto_append_prefix (lits : Array (ByteArray × Nat)) (rk : RabinKarp)
@@ -1298,8 +1232,6 @@ theorem Strategy.matchesInto_append_prefix (lits : Array (ByteArray × Nat)) (rk
     arr_foldl_push _ (fun id => lits[id]!.2)]
   simp
 
-/-- info: 'Leangrep.Globset.Strategy.matchesInto_append_prefix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Strategy.matchesInto_append_prefix
 
 theorem Strategy.matchesInto_append_suffix (lits : Array (ByteArray × Nat)) (rk : RabinKarp)
@@ -1311,8 +1243,6 @@ theorem Strategy.matchesInto_append_suffix (lits : Array (ByteArray × Nat)) (rk
     arr_foldl_push _ (fun id => lits[id]!.2)]
   simp
 
-/-- info: 'Leangrep.Globset.Strategy.matchesInto_append_suffix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Strategy.matchesInto_append_suffix
 
 theorem Strategy.matchesInto_append_basenamePrefix (lits : Array (ByteArray × Nat)) (rk : RabinKarp)
@@ -1325,8 +1255,6 @@ theorem Strategy.matchesInto_append_basenamePrefix (lits : Array (ByteArray × N
     arr_foldl_push _ (fun id => lits[id]!.2)]
   simp
 
-/-- info: 'Leangrep.Globset.Strategy.matchesInto_append_basenamePrefix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Strategy.matchesInto_append_basenamePrefix
 
 theorem Strategy.matchesInto_append_basenameSuffix (lits : Array (ByteArray × Nat)) (rk : RabinKarp)
@@ -1339,16 +1267,12 @@ theorem Strategy.matchesInto_append_basenameSuffix (lits : Array (ByteArray × N
     arr_foldl_push _ (fun id => lits[id]!.2)]
   simp
 
-/-- info: 'Leangrep.Globset.Strategy.matchesInto_append_basenameSuffix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Strategy.matchesInto_append_basenameSuffix
 
 theorem literal_hits (m : Std.HashMap ByteArray (Array Nat)) (c : Candidate) :
     (Strategy.literal m).hits c = (m.getD c.path #[]).toList := by
   simp [Strategy.hits, Strategy.matchesInto]
 
-/-- info: 'Leangrep.Globset.literal_hits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms literal_hits
 
 theorem basenameLiteral_ne_empty (g : Glob) (lit : String) (h : g.basenameLiteral = some lit) :
@@ -1365,8 +1289,6 @@ theorem basenameLiteral_ne_empty (g : Glob) (lit : String) (h : g.basenameLitera
   | cons t ts =>
     cases t <;> simp [litBytes] at hlb
 
-/-- info: 'Leangrep.Globset.basenameLiteral_ne_empty' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms basenameLiteral_ne_empty
 
 theorem new_eq_basenameLiteral (g : Glob) (lit : String) (h : MatchStrategy.new g = .basenameLiteral lit) :
@@ -1394,8 +1316,6 @@ theorem ext_ne_empty (g : Glob) (ext : String) (h : g.ext = some ext) : ext ≠ 
   have := congrArg String.length h0
   simp at this
 
-/-- info: 'Leangrep.Globset.ext_ne_empty' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms ext_ne_empty
 
 theorem occurs_prefix_iff (a b : ByteArray) : Occurs a b 0 b.size ↔ Strategy.startsWith a b = true := by
@@ -1434,8 +1354,6 @@ theorem searcher_mem (lits : Array (ByteArray × Nat)) (Q : ByteArray → Prop) 
     rw [e] at hq ⊢
     exact ⟨id, (hid id).mpr ⟨hlt', hq⟩, rfl⟩
 
-/-- info: 'Leangrep.Globset.searcher_mem' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
 #print axioms searcher_mem
 
 theorem basenameLiteral_hits_iff (globs : Array Glob) (p : ByteArray) (hp : HasName p) (j : Nat) :
@@ -1484,8 +1402,6 @@ theorem basenameLiteral_hits_iff (globs : Array Glob) (p : ByteArray) (hp : HasN
     · rintro ⟨hj, ⟨lit, hl⟩, hm⟩
       exact ⟨hj, lit, hl, (hspec lit hl).mp hm⟩
 
-/-- info: 'Leangrep.Globset.basenameLiteral_hits_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms basenameLiteral_hits_iff
 
 theorem extension_hits_iff (globs : Array Glob) (p : ByteArray) (hp : HasName p) (j : Nat) :
@@ -1534,16 +1450,12 @@ theorem extension_hits_iff (globs : Array Glob) (p : ByteArray) (hp : HasName p)
     · rintro ⟨hj, ⟨ext, hl⟩, hm⟩
       exact ⟨hj, ext, hl, (hspec ext hl).mp hm⟩
 
-/-- info: 'Leangrep.Globset.extension_hits_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms extension_hits_iff
 
 theorem literal_hits_filed (globs : Array Glob) (c : Candidate) (j : Nat) :
     j ∈ (Strategy.literal (fileAll globs).1).hits c ↔ j ∈ filedLiteral globs c.path := by
   rw [literal_hits, fileAll_lits]
 
-/-- info: 'Leangrep.Globset.literal_hits_filed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms literal_hits_filed
 
 theorem filedLiteral_literal (globs : Array Glob) (j : Nat) (hj : j < globs.size) (lit : String)
@@ -1553,8 +1465,6 @@ theorem filedLiteral_literal (globs : Array Glob) (j : Nat) (hj : j < globs.size
   simp only [filedLiteral, List.mem_filter, List.mem_range, hj, h, true_and, decide_eq_true_eq]
   exact eq_comm
 
-/-- info: 'Leangrep.Globset.filedLiteral_literal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms filedLiteral_literal
 
 theorem filedLiteral_suffix (globs : Array Glob) (j : Nat) (hj : j < globs.size) (suf : String)
@@ -1563,8 +1473,6 @@ theorem filedLiteral_suffix (globs : Array Glob) (j : Nat) (hj : j < globs.size)
   simp only [filedLiteral, List.mem_filter, List.mem_range, hj, h, true_and, decide_eq_true_eq]
   exact eq_comm
 
-/-- info: 'Leangrep.Globset.filedLiteral_suffix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms filedLiteral_suffix
 
 theorem literal_hits_iff (globs : Array Glob) (p : ByteArray) (j : Nat) :
@@ -1593,8 +1501,6 @@ theorem literal_hits_iff (globs : Array Glob) (p : ByteArray) (j : Nat) :
     · exact (filedLiteral_literal globs j hj lit hl p).mpr hm
     · exact (filedLiteral_suffix globs j hj suf hl p).mpr hp
 
-/-- info: 'Leangrep.Globset.literal_hits_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms literal_hits_iff
 
 theorem map_fst_getElem! (lits : Array (ByteArray × Nat)) (id : Nat) (h : id < lits.size) :
@@ -1639,8 +1545,6 @@ theorem suffix_hits_iff (globs : Array Glob) (rk : RabinKarp)
   · rintro ⟨hj, suf, comp, h, hq⟩
     exact ⟨(suf.toUTF8, j), ⟨j, hj, by simp [h]⟩, hq, rfl⟩
 
-/-- info: 'Leangrep.Globset.suffix_hits_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms suffix_hits_iff
 
 theorem prefix_hits_iff (globs : Array Glob) (rk : RabinKarp)
@@ -1679,8 +1583,6 @@ theorem prefix_hits_iff (globs : Array Glob) (rk : RabinKarp)
   · rintro ⟨hj, ⟨pre, h⟩, hm⟩
     exact ⟨(pre.toUTF8, j), ⟨j, hj, by simp [h]⟩, (prefix_spec _ pre h p).mp hm, rfl⟩
 
-/-- info: 'Leangrep.Globset.prefix_hits_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms prefix_hits_iff
 
 theorem basenamePrefix_hits_iff (globs : Array Glob) (rk : RabinKarp)
@@ -1719,8 +1621,6 @@ theorem basenamePrefix_hits_iff (globs : Array Glob) (rk : RabinKarp)
   · rintro ⟨hj, ⟨pre, h⟩, hm⟩
     exact ⟨(pre.toUTF8, j), ⟨j, hj, by simp [h]⟩, (basenamePrefix_spec _ pre (new_eq_basenamePrefix _ _ h) p).mp hm, rfl⟩
 
-/-- info: 'Leangrep.Globset.basenamePrefix_hits_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms basenamePrefix_hits_iff
 
 theorem basenameSuffix_hits_iff (globs : Array Glob) (rk : RabinKarp)
@@ -1759,8 +1659,6 @@ theorem basenameSuffix_hits_iff (globs : Array Glob) (rk : RabinKarp)
   · rintro ⟨hj, ⟨pre, h⟩, hm⟩
     exact ⟨(pre.toUTF8, j), ⟨j, hj, by simp [h]⟩, (basenameSuffix_spec _ pre (new_eq_basenameSuffix _ _ h) p).mp hm, rfl⟩
 
-/-- info: 'Leangrep.Globset.basenameSuffix_hits_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms basenameSuffix_hits_iff
 
 /-! ### P13.54: what the three regex strategies return -/
@@ -1855,12 +1753,8 @@ theorem regex_hits_iff (globs : Array Glob) (rs : Array (Nat × Meta.Regex))
     refine ⟨e, ⟨he, ?_⟩, hc1⟩
     exact (hag j hj hn _ hc2 p).mpr hm
 
-/-- info: 'Leangrep.Globset.regex_hits_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms regex_hits_iff
 
-/-- info: 'Leangrep.Globset.Strategy.matchesInto_append_regex' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Strategy.matchesInto_append_regex
 
 theorem requiredExtension_hits (m : Std.HashMap ByteArray (Array (Nat × Meta.Regex))) (c : Candidate) :
@@ -1884,10 +1778,6 @@ theorem Strategy.matchesInto_append_requiredExtension (m : Std.HashMap ByteArray
       arr_foldl_cond (m.getD c.ext #[]) (fun (e : Nat × Meta.Regex) => Strategy.isMatchRe e.2 c) (·.1) #[]]
     simp
 
-/-- info: 'Leangrep.Globset.Strategy.matchesInto_append_requiredExtension' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms Strategy.matchesInto_append_requiredExtension
 
 theorem requiredExtension_hits_iff (globs : Array Glob)
@@ -1938,8 +1828,6 @@ theorem requiredExtension_hits_iff (globs : Array Glob)
       obtain ⟨e, he, hc1, hc2⟩ := rel2_mem_right _ _ hmB _ hmem
       exact ⟨e, ⟨he, (hag j hj ⟨ext, hn⟩ _ hc2 p).mpr hmatch⟩, hc1⟩
 
-/-- info: 'Leangrep.Globset.requiredExtension_hits_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms requiredExtension_hits_iff
 
 /-- The indices the component scan pushes for the component start `s`: the literals that begin there
@@ -1994,8 +1882,6 @@ theorem Strategy.matchesInto_append_component (lits : Array (ByteArray × Nat ×
   rw [componentInto_toList, Array.toList_append, componentInto_toList]
   simp
 
-/-- info: 'Leangrep.Globset.Strategy.matchesInto_append_component' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Strategy.matchesInto_append_component
 
 theorem map_fst3_getElem! (lits : Array (ByteArray × Nat × Meta.Regex)) (id : Nat) (h : id < lits.size) :
@@ -2043,8 +1929,6 @@ theorem component_hits (lits : Array (ByteArray × Nat × Meta.Regex)) (rk : Rab
       · omega
       · exact Or.inr ⟨k, ⟨hs, by simpa using h⟩, id, h1, h2, h3, h4⟩
 
-/-- info: 'Leangrep.Globset.component_hits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms component_hits
 
 theorem component_hits_iff (globs : Array Glob) (cs : Array (ByteArray × Nat × Meta.Regex)) (rk : RabinKarp)
@@ -2089,8 +1973,6 @@ theorem component_hits_iff (globs : Array Glob) (cs : Array (ByteArray × Nat ×
     rw [hc1]
     exact hs3
 
-/-- info: 'Leangrep.Globset.component_hits_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms component_hits_iff
 
 theorem Strategy.matchesInto_append (s : Strategy) (c : Candidate) (out : Array Nat) :
@@ -2107,8 +1989,6 @@ theorem Strategy.matchesInto_append (s : Strategy) (c : Candidate) (out : Array 
   | component lits rk => exact Strategy.matchesInto_append_component lits rk c out
   | regex rs => exact Strategy.matchesInto_append_regex rs c out
 
-/-- info: 'Leangrep.Globset.Strategy.matchesInto_append' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Strategy.matchesInto_append
 
 /-- The fold of `matchesInto` over a list of strategies appends the concatenation of their `hits`
@@ -2214,8 +2094,6 @@ theorem GlobSet.matchesCandidate_mem (set : GlobSet) (c : Candidate) (hne : set.
     i ∈ (set.matchesCandidate c).toList ↔ ∃ s ∈ set.strats.toList, i ∈ s.hits c :=
   (matchesCandidate_facts set c hne).2 i
 
-/-- info: 'Leangrep.Globset.GlobSet.matchesCandidate_mem' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms GlobSet.matchesCandidate_mem
 
 theorem GlobSet.matchesCandidate_sorted (set : GlobSet) (c : Candidate) :
@@ -2224,8 +2102,6 @@ theorem GlobSet.matchesCandidate_sorted (set : GlobSet) (c : Candidate) :
   · exact (matchesCandidate_facts set c hne).1
   · simp [GlobSet.matchesCandidate, hne]
 
-/-- info: 'Leangrep.Globset.GlobSet.matchesCandidate_sorted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms GlobSet.matchesCandidate_sorted
 
 
@@ -2412,8 +2288,6 @@ theorem GlobSet.matchesCandidate_spec (globs : Array Glob) (set : GlobSet) (h : 
     have hse : set.isEmpty = true := by simp [GlobSet.isEmpty, hlen, hsz]
     simp [GlobSet.matchesCandidate, hse, hsz]
 
-/-- info: 'Leangrep.Globset.GlobSet.matchesCandidate_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms GlobSet.matchesCandidate_spec
 
 end Leangrep.Globset

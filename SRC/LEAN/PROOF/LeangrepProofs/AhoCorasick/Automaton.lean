@@ -409,8 +409,6 @@ theorem tryFindFwd_spec {A : Type} [Automaton A] (aut : A) (pats : Array ByteArr
       have h3 := hne m.id hm.id_lt
       omega
 
-/-- info: 'Leangrep.AhoCorasick.tryFindFwd_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms tryFindFwd_spec
 
 /-- The search returns `none` exactly when no needle occurs. -/
@@ -437,8 +435,6 @@ theorem tryFindFwd_none_spec {A : Type} [Automaton A] (aut : A) (pats : Array By
       have hgt : start > min stop hay.size := by omega
       simp [hgt]
 
-/-- info: 'Leangrep.AhoCorasick.tryFindFwd_none_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms tryFindFwd_none_spec
 
 end Leangrep.AhoCorasick

@@ -530,26 +530,14 @@ end
 
 end Leangrep.Printer
 
-/-- info: 'Leangrep.Printer.StandardImpl.sink_run' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Leangrep.Printer.StandardImpl.sink_run
 
-/-- info: 'Leangrep.Printer.StandardSink.matched_plain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Leangrep.Printer.StandardSink.matched_plain
 
-/-- info: 'Leangrep.Printer.StandardSink.matched_goesOn' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Leangrep.Printer.StandardSink.matched_goesOn
 
-/-- info: 'Leangrep.Printer.StandardSink.pushDec_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Leangrep.Printer.StandardSink.pushDec_eq
 
-/-- info: 'Leangrep.Printer.StandardSink.matchedRun_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Leangrep.Printer.StandardSink.matchedRun_eq
 
-/-- info: 'Leangrep.Printer.StandardSink.takesRuns' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Leangrep.Printer.StandardSink.takesRuns

@@ -796,8 +796,6 @@ theorem Extractor.extract_inv (self : Extractor) (lm : LookMatcher) (hay : ByteA
     cases hm with
     | alternation _ _ _ _ x hx hr => exact ⟨x, hx, hr⟩
 
-/-- info: 'Leangrep.GrepRegex.Extractor.extract_inv' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Extractor.extract_inv
 
 /-- primary-spec (A4): grep-regex's inner literals occur inside every match. -/
@@ -815,8 +813,6 @@ theorem Extractor.extractUntagged_sound (h : Hir) (hwf : h.WF) (lits : Array Hir
     exact ⟨lit.bytes, by rw [Array.toList_map]; exact List.mem_map_of_mem hlit, k, hk1, hk2, hk3⟩
   · simp [Seq.infinite] at hl
 
-/-- info: 'Leangrep.GrepRegex.Extractor.extractUntagged_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Extractor.extractUntagged_sound
 
 end Leangrep.GrepRegex

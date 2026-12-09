@@ -38,12 +38,19 @@ def Level.rank : Level → Nat
   | .debug => 1
   | .trace => 2
 
+/- What `initialize` declares, written out (an `@[init]` opaque and its init action): the Lean
+Comparator of the VeriApps certificate parses every command and does not classify `initialize`
+(Core/Messages.lean). -/
+private def mkMaxLevelRef : IO (IO.Ref Level) := IO.mkRef .warn
+
 /-- `log::max_level`: `warn` until `--debug` or `--trace` says otherwise. -/
-initialize maxLevelRef : IO.Ref Level ← IO.mkRef .warn
+@[init mkMaxLevelRef] opaque maxLevelRef : IO.Ref Level
+
+private def mkLoggerRef : IO (IO.Ref (Level → String → String → Nat → String → IO Unit)) :=
+  IO.mkRef fun _ _ _ _ _ => pure ()
 
 /-- The installed logger (`log::set_logger`): level, target, file, line, message. -/
-initialize loggerRef : IO.Ref (Level → String → String → Nat → String → IO Unit) ←
-  IO.mkRef fun _ _ _ _ _ => pure ()
+@[init mkLoggerRef] opaque loggerRef : IO.Ref (Level → String → String → Nat → String → IO Unit)
 
 /-- `log::set_max_level`. -/
 def setMaxLevel (level : Level) : IO Unit := maxLevelRef.set level

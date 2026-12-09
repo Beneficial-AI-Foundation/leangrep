@@ -156,8 +156,6 @@ theorem alternationLiterals_spec (info : RegexInfo) (hirs : Array Hir) (lits : A
     exact .concat _ exprs bs hk' hbs
   · simp at this
 
-/-- info: 'Leangrep.RegexAutomata.Meta.alternationLiterals_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms alternationLiterals_spec
 
 /-- The `GroupInfo` of one implicit group is valid (`Pre.new`'s panic is not taken); decided by the kernel. -/
@@ -186,8 +184,6 @@ theorem Pre.ofAhoCorasick_some (choice : Util.Prefilter.Choice) (pre : Pre)
     exact ⟨Pre.new_pre _, ac, rk, rfl⟩
   · simp at h
 
-/-- info: 'Leangrep.RegexAutomata.Meta.Pre.ofAhoCorasick_some' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Pre.ofAhoCorasick_some
 
 /-- A `Pre` from `Pre.fromAlternationLiterals` holds (in its field `pre`) `Choice.fromRabinKarp rk` for
@@ -214,10 +210,6 @@ theorem Pre.fromAlternationLiterals_spec (info : RegexInfo) (hirs : Array Hir) (
     rw [hp]
     exact Leangrep.RegexAutomata.Util.Choice.fromRabinKarp_prefix rk _ _ hay span
 
-/-- info: 'Leangrep.RegexAutomata.Meta.Pre.fromAlternationLiterals_spec' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms Pre.fromAlternationLiterals_spec
 
 /-- primary-spec (regex-automata): the prefilter of `Pre.fromAlternationLiterals` returns exactly the span of the
@@ -249,10 +241,6 @@ theorem Pre.fromAlternationLiterals_find (info : RegexInfo) (hirs : Array Hir) (
     apply (findAt_spec lits rk hrk hay span.start (min span.end hay.size) m).mpr
     rwa [hm]
 
-/-- info: 'Leangrep.RegexAutomata.Meta.Pre.fromAlternationLiterals_find' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms Pre.fromAlternationLiterals_find
 
 /-- P18.6i2: the `Pre` of a plain alternation never holds the rolling scan. -/
@@ -265,10 +253,6 @@ theorem Pre.fromAlternationLiterals_ahoCorasick (info : RegexInfo) (hirs : Array
   obtain ⟨h1, ac, rk', h2⟩ := Pre.ofAhoCorasick_some _ pre h'
   exact ⟨ac, rk', h1.trans h2⟩
 
-/-- info: 'Leangrep.RegexAutomata.Meta.Pre.fromAlternationLiterals_ahoCorasick' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms Pre.fromAlternationLiterals_ahoCorasick
 
 end Leangrep.RegexAutomata.Meta

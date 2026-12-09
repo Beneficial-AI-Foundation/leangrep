@@ -630,8 +630,6 @@ theorem stripFromMatchAscii_spec (h h' : Hir) (hwf : h.WF) (byte : UInt8)
       Matches lm hay hs h' s e ↔ Matches lm hay hs h s e ∧ ∀ j, s ≤ j → j < e → hay[j]! ≠ byte := by
   exact strip_aux byte h hwf h' hok
 
-/-- info: 'Leangrep.GrepRegex.stripFromMatchAscii_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms stripFromMatchAscii_spec
 
 end Leangrep.GrepRegex

@@ -2674,8 +2674,6 @@ theorem trie_wf (pats : Array ByteArray) (hpos : 0 < pats.size)
     (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) : TrieWF (NFA.trie pats) pats := by
   rw [trie_eq']; exact trieWF_densify pats hpos hne
 
-/-- info: 'Leangrep.AhoCorasick.Nfa.Noncontiguous.trie_wf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms trie_wf
 
 
@@ -2839,8 +2837,6 @@ theorem nextState_spec_of (nfa : NFA) (pats : Array ByteArray) (tw : TransWF nfa
   have hmax := tw.maxLen i hi1
   exact nextStateGo_spec nfa pats tw hne n hfail buf hi (nfa.maxPatternLen + 1) s lo hlab hle hn (by omega)
 
-/-- info: 'Leangrep.AhoCorasick.Nfa.Noncontiguous.nextState_spec_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms nextState_spec_of
 
 /-- What `NFA.unshuffled` establishes, and `NFA.new` keeps: the failure transition and the matches of
@@ -2862,8 +2858,6 @@ theorem nextState_spec (nfa : NFA) (pats : Array ByteArray) (wf : FailWF nfa pat
   nextState_spec_of nfa pats wf.trans hne (hi - lo) (fun s buf lo hi h1 h2 _ => wf.fail s buf lo hi h1 h2)
     s buf lo hi hlab hle (Nat.le_refl _)
 
-/-- info: 'Leangrep.AhoCorasick.Nfa.Noncontiguous.nextState_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms nextState_spec
 
 
@@ -4225,8 +4219,6 @@ theorem unshuffled_wf (pats : Array ByteArray) (hpos : 0 < pats.size)
   unfold NFA.unshuffled
   exact unshuffled_wf_of (trie_wf pats hpos hne) hpos hne
 
-/-- info: 'Leangrep.AhoCorasick.Nfa.Noncontiguous.unshuffled_wf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms unshuffled_wf
 
 
@@ -5379,8 +5371,6 @@ theorem new_failWF (pats : Array ByteArray) (hpos : 0 < pats.size)
   obtain ⟨π, τ, R⟩ := new_ren pats hpos hne
   exact failWF_of_ren (unshuffled_wf pats hpos hne) R (lay_unshuffled pats hpos hne).mono
 
-/-- info: 'Leangrep.AhoCorasick.Nfa.Noncontiguous.new_failWF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms new_failWF
 
 /-- P18.6f: after the shuffle a labelled state is in the match range exactly when it has matches. -/
@@ -5391,8 +5381,6 @@ theorem new_isMatch (pats : Array ByteArray) (hpos : 0 < pats.size)
   obtain ⟨π, τ, R⟩ := new_ren pats hpos hne
   exact ren_isMatch (unshuffled_wf pats hpos hne) R (lay_unshuffled pats hpos hne).mono hlab
 
-/-- info: 'Leangrep.AhoCorasick.Nfa.Noncontiguous.new_isMatch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms new_isMatch
 
 
@@ -5505,8 +5493,6 @@ theorem new_sem (pats : Array ByteArray) (hpos : 0 < pats.size)
   sem_of_failWF (NFA.new pats) pats (new_failWF pats hpos hne) hne (new_maxSpecialId pats)
     (new_isMatch pats hpos hne)
 
-/-- info: 'Leangrep.AhoCorasick.Nfa.Noncontiguous.new_sem' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms new_sem
 
 end Leangrep.AhoCorasick.Nfa.Noncontiguous

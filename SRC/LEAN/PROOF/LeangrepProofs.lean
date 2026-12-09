@@ -73,7 +73,8 @@ The rules of PLAN.md Phase 13, in short:
 * No unfinished proof and no added assumption or compiled-code trick is committed;
   `scripts/lint.sh` lists the words it refuses.
 * Each theorem a task's "done when" line names has an axiom guard right after it
-  (`#guard_msgs in #print axioms`), with only `propext`, `Classical.choice` and `Quot.sound`
+  (`#print axioms`; `scripts/axioms.py` fails unless it prints only `propext`, `Classical.choice`
+  and `Quot.sound`)
   (until P13.21, session 194, `LeangrepProofs/BitMask.lean` also had per-lemma axioms; it is now proved by hand).
 * A theorem that stops compiling is a failing test: repair the proof or undo the change. Never
   delete or weaken a theorem.

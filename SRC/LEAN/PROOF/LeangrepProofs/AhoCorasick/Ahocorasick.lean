@@ -29,8 +29,6 @@ theorem AhoCorasick.find_spec (kind : AhoCorasickKind) (pats : Array ByteArray) 
   | noncontiguousNFA => exact tryFindFwd_spec _ pats _ (new_sem pats hpos hne) hne hay start stop m
   | dfa => exact tryFindFwd_spec _ pats _ (DFA.fromNoncontiguous_sem pats hpos hne) hne hay start stop m
 
-/-- info: 'Leangrep.AhoCorasick.AhoCorasick.find_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms AhoCorasick.find_spec
 
 /-- The search of either automaton is `none` exactly when no needle occurs. -/
@@ -42,8 +40,6 @@ theorem AhoCorasick.find_none_spec (kind : AhoCorasickKind) (pats : Array ByteAr
   | noncontiguousNFA => exact tryFindFwd_none_spec _ pats _ (new_sem pats hpos hne) hne hay start stop
   | dfa => exact tryFindFwd_none_spec _ pats _ (DFA.fromNoncontiguous_sem pats hpos hne) hne hay start stop
 
-/-- info: 'Leangrep.AhoCorasick.AhoCorasick.find_none_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms AhoCorasick.find_none_spec
 
 /-- New equals old: the automaton's search is the packed Rabin-Karp's rolling scan. -/
@@ -64,8 +60,6 @@ theorem AhoCorasick.find_eq_findAt (kind : AhoCorasickKind) (pats : Array ByteAr
     exact (AhoCorasick.find_spec kind pats hpos hne hay start stop m).2
       ((findAt_spec pats rk h hay start stop m).1 hr)
 
-/-- info: 'Leangrep.AhoCorasick.AhoCorasick.find_eq_findAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms AhoCorasick.find_eq_findAt
 
 end Leangrep.AhoCorasick

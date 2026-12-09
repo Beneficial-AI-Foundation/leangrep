@@ -40,8 +40,6 @@ theorem searchPathOn_eq (searcher : Searcher) (matcher : PatternMatcher) (path :
     searchPathOn searcher matcher path sink cache lineBuffer =
       searcher.searchPath matcher cache path sink lineBuffer := rfl
 
-/-- info: 'Leangrep.Core.SearchWorker.searchPathOn_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms searchPathOn_eq
 
 /-- `searchStdinOn` is the search of stdin that `search` used to write as a `fun`. -/
@@ -51,8 +49,6 @@ theorem searchStdinOn_eq (searcher : Searcher) (matcher : PatternMatcher)
     searchStdinOn searcher matcher sink cache lineBuffer =
       searcher.searchReaderWith matcher cache Searcher.Stdin.mk sink lineBuffer := rfl
 
-/-- info: 'Leangrep.Core.SearchWorker.searchStdinOn_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms searchStdinOn_eq
 
 /-- `DrainSink`'s `matched`, over a sink whose `matched` goes on and whose `take` then returns
@@ -127,8 +123,6 @@ theorem DrainSink.takesRuns {S : Type} [Searcher.Sink S IO] (se : Searcher) (P :
     simp only [htake s'' hP'']
     rfl
 
-/-- info: 'Leangrep.Core.SearchWorker.DrainSink.takesRuns' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms DrainSink.takesRuns
 
 /-- The summary sink's `take` of `SearchWorker.searchWith` returns nothing, and the sink as it was, while the printer's output is empty. -/
@@ -140,8 +134,6 @@ theorem summaryTake_empty {M Cache : Type} (s : Printer.SummarySink M Cache)
   subst h
   rfl
 
-/-- info: 'Leangrep.Core.SearchWorker.summaryTake_empty' does not depend on any axioms -/
-#guard_msgs in
 #print axioms summaryTake_empty
 
 /-- The batched round is the loop for the regex matcher and the summary sink: every core, every
@@ -154,8 +146,6 @@ theorem matchByLineFast_summary {m : Type → Type} [Monad m] [LawfulMonad m] [P
   Searcher.Core.matchByLineFast_eq buf c hsz (fun _ _ _ => GrepRegex.RegexMatcher.scanCandidateLines_eq _ _ _ _ _ _)
     _ (Printer.SummarySink.takesRuns (fun e => nomatch e) c.searcher c.sink.summary) (fun h => ⟨h, rfl⟩)
 
-/-- info: 'Leangrep.Core.SearchWorker.matchByLineFast_summary' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms matchByLineFast_summary
 
 -- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/Core/Search.lean`)
@@ -174,8 +164,6 @@ theorem matchByLineFast_drain (buf : ByteArray)
         (fun s hs => summaryTake_empty s (hs.2 ▸ hempty)))
     (fun h => ⟨⟨h, rfl⟩, htake, rfl⟩)
 
-/-- info: 'Leangrep.Core.SearchWorker.matchByLineFast_drain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms matchByLineFast_drain
 
 /-- The batched round is the loop for the regex matcher and the standard sink: every core, every
@@ -191,8 +179,6 @@ theorem matchByLineFast_standard {m : Type → Type} [Monad m] [LawfulMonad m] [
       change (!c.sink.plainRun c.searcher) = false at h
       simpa using h)
 
-/-- info: 'Leangrep.Core.SearchWorker.matchByLineFast_standard' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms matchByLineFast_standard
 
 end Leangrep.Core.SearchWorker

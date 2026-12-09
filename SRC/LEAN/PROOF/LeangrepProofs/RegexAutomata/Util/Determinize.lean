@@ -500,20 +500,10 @@ theorem State.decode_ids_addNfaStateIds (b : StateBuilderNFA) (ids : List StateI
   show (ReprSlice.iterNfaStateIds (ids.foldl StateBuilderNFA.addNfaStateId b).repr).toList = ids
   rw [h]
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.readVari32_write' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms readVari32_write
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.iterNfaStateIds_addNfaStateIds' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms iterNfaStateIds_addNfaStateIds
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.State.decode_ids_addNfaStateIds' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms State.decode_ids_addNfaStateIds
 
 /-! ## The interface between the tasks (PLAN.md P20.17, session 309) -/
@@ -980,10 +970,6 @@ theorem StateBuilderEmpty.new_intoMatches_wf : StateBuilderEmpty.new.intoMatches
   unfold StateBuilderMatches.Wf
   decide +kernel
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.StateBuilderEmpty.new_intoMatches_wf' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms StateBuilderEmpty.new_intoMatches_wf
 
 theorem StateBuilderMatches.setIsFromWord_wf (b : StateBuilderMatches) (h : b.Wf) : b.setIsFromWord.Wf := by
@@ -992,10 +978,6 @@ theorem StateBuilderMatches.setIsFromWord_wf (b : StateBuilderMatches) (h : b.Wf
   · simp [StateBuilderMatches.setIsFromWord, ReprVec.setIsFromWord, ByteArray.size_set!]
   · exact hasPid_set0 b.bytes 4 h0 (by decide +kernel)
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.StateBuilderMatches.setIsFromWord_wf' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms StateBuilderMatches.setIsFromWord_wf
 
 theorem StateBuilderMatches.setIsHalfCrlf_wf (b : StateBuilderMatches) (h : b.Wf) : b.setIsHalfCrlf.Wf := by
@@ -1004,10 +986,6 @@ theorem StateBuilderMatches.setIsHalfCrlf_wf (b : StateBuilderMatches) (h : b.Wf
   · simp [StateBuilderMatches.setIsHalfCrlf, ReprVec.setIsHalfCrlf, ByteArray.size_set!]
   · exact hasPid_set0 b.bytes 8 h0 (by decide +kernel)
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.StateBuilderMatches.setIsHalfCrlf_wf' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms StateBuilderMatches.setIsHalfCrlf_wf
 
 theorem StateBuilderMatches.setLookHave_wf (b : StateBuilderMatches) (f : LookSet → LookSet) (h : b.Wf) :
@@ -1015,10 +993,6 @@ theorem StateBuilderMatches.setLookHave_wf (b : StateBuilderMatches) (f : LookSe
   have ag : Agree (b.setLookHave f).bytes b.bytes := agree_writeRepr _ _ 1 (by omega) (by omega) h.1
   exact Wf_congr ag.1 ag.hasPatternIds h
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.StateBuilderMatches.setLookHave_wf' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms StateBuilderMatches.setLookHave_wf
 
 theorem size_setIsMatch (r : ByteArray) : (ReprVec.setIsMatch r).size = r.size := by
@@ -1069,10 +1043,6 @@ theorem StateBuilderMatches.addMatchPatternId_wf (b : StateBuilderMatches) (pid 
         simp only [e4, e5]
         refine ⟨by omega, by simp, fun _ => ⟨by omega, by omega⟩⟩
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.StateBuilderMatches.addMatchPatternId_wf' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms StateBuilderMatches.addMatchPatternId_wf
 
 theorem closeMatchPatternIds_eq (r : ByteArray) (hp : ReprSlice.hasPatternIds r = true) :
@@ -1119,30 +1089,18 @@ theorem StateBuilderMatches.intoNfa_closed (b : StateBuilderMatches) (h : b.Wf)
     refine ⟨?_, h9, fun h => by simp [hp'] at h⟩
     simp [ReprSlice.patternOffsetEnd, ReprSlice.encodedPatternLen, hp', hs]
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.StateBuilderMatches.intoNfa_closed' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms StateBuilderMatches.intoNfa_closed
 
 theorem StateBuilderNFA.setLookNeed_closed (b : StateBuilderNFA) (f : LookSet → LookSet) (h : b.Closed) :
     (b.setLookNeed f).Closed ∧ (b.setLookNeed f).prevNfaStateId = b.prevNfaStateId := by
   exact ⟨(Closed_congr (setLookNeed_agree b f h.2.1)).mpr h, rfl⟩
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.StateBuilderNFA.setLookNeed_closed' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms StateBuilderNFA.setLookNeed_closed
 
 theorem StateBuilderNFA.setLookHave_closed (b : StateBuilderNFA) (f : LookSet → LookSet) (h : b.Closed) :
     (b.setLookHave f).Closed ∧ (b.setLookHave f).prevNfaStateId = b.prevNfaStateId := by
   exact ⟨(Closed_congr (setLookHave_agree b f h.2.1)).mpr h, rfl⟩
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.StateBuilderNFA.setLookHave_closed' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms StateBuilderNFA.setLookHave_closed
 
 /-! ## `addNfaStates`: the loop as a fold -/
@@ -1582,8 +1540,6 @@ theorem addNfaStates_spec (nfa : NFA) (set : SparseSet) (b : StateBuilderNFA)
     rw [lookHave_foldl_add ids H'' h9'', hlH]
     rfl
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.addNfaStates_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms addNfaStates_spec
 
 end Leangrep.RegexAutomata.Util.Determinize
@@ -1781,8 +1737,6 @@ theorem look_step (nfa : NFA) (input : Input) (k : Nat) (B : State) (hsum : nfa.
       | (generalize RegexSyntax.isWordByte input.haystack[k] = w0
          cases w0 <;> simp)
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.look_step' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms look_step
 
 /-! ## `next_flags` (PLAN.md P20.17b2): the flags of the builder `next` finishes
@@ -2240,12 +2194,8 @@ theorem next_flags (nfa : NFA) (kind : MatchKind) (hay : ByteArray) (k : Nat) (S
     | with_reducible exact T _ _ _
     | with_reducible refine ite_inv (FlagsQ nfa b) _ _ _ (fun _ => ?_) (fun _ => ?_)
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.nextTail_flags' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms nextTail_flags
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.next_flags' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms next_flags
 
 end Leangrep.RegexAutomata.Util.Determinize
@@ -2749,8 +2699,6 @@ theorem epsilonClosure_spec (nfa : NFA) (lookHave : LookSet) (stack : Stack) (se
     exact ⟨h2.1, this.2, h2.2⟩
 
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.epsilonClosure_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms epsilonClosure_spec
 
 
@@ -2780,8 +2728,6 @@ theorem epsReachL_iff (nfa : NFA) (hay : ByteArray) (hs pos : Nat) (lookHave : L
     | step a b c ha hab _ ih => exact .step a b c ha ((epsStepL_iff nfa hay hs pos lookHave a b hlook).mpr hab) ih
 
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.epsReachL_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms epsReachL_iff
 
 end Leangrep.RegexAutomata.Util.Determinize
@@ -2893,8 +2839,6 @@ theorem nextTail_eq (nfa : NFA) (kind : MatchKind) (unit : Alphabet.Unit) (E : S
   simp only [nextTail, nextLoop, tailBuilder, tailFinish, Id.run_bind, Id.run_pure]
   split <;> split <;> split <;> rfl
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.nextTail_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms nextTail_eq
 
 end Leangrep.RegexAutomata.Util.Determinize
@@ -3186,10 +3130,6 @@ theorem epsilonClosure_congr (nfa : NFA) (lookHave : LookSet) (stack stack' : St
         hset, hset', hmem⟩
     exact this.mem
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.epsilonClosure_congr' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms epsilonClosure_congr
 
 end Leangrep.RegexAutomata.Util.Determinize
@@ -3271,8 +3211,6 @@ theorem insertFold_congr (cap : Nat) (ids : Array StateID) (s s' : SparseSet) (h
   have := insertFold_list cap hcap ids.toList s s' hs hs' hmem hids
   simpa [← Array.foldl_toList] using this
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.insertFold_congr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms insertFold_congr
 
 theorem closureFold_congr (nfa : NFA) (lookHave : LookSet) (ids : Array StateID) (stack stack' : Stack)
@@ -3295,8 +3233,6 @@ theorem closureFold_congr (nfa : NFA) (lookHave : LookSet) (ids : Array StateID)
   simp only [← Array.foldl_toList]
   exact ⟨a, b, c, e⟩
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.closureFold_congr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms closureFold_congr
 
 theorem headOf_spec (nfa : NFA) (S : State) (u : Alphabet.Unit) (A1 A2 : SparseSet) (stack : Stack)
@@ -3346,8 +3282,6 @@ theorem headOf_spec (nfa : NFA) (S : State) (u : Alphabet.Unit) (A1 A2 : SparseS
       rw [← hit]
       exact ⟨c1, (SparseSet.clear_wf f1).1, rfl, c2, c4⟩
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.headOf_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms headOf_spec
 
 end Leangrep.RegexAutomata.Util.Determinize
@@ -3406,8 +3340,6 @@ theorem next_head (nfa : NFA) (kind : MatchKind) (sparses : SparseSets) (stack :
     simp_all [headOf, lookAfter, SparseSets.clear, closure_swap, forIn_id_yield, Id.run, pure]
     try (repeat' (split <;> simp_all))
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.next_head' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms next_head
 
 end Leangrep.RegexAutomata.Util.Determinize
@@ -3655,8 +3587,6 @@ theorem nextLoop_spec (nfa : NFA) (kind : MatchKind) (unit : Alphabet.Unit) (s1 
         exact NLInv.closure hwf hsz hI' a hnm nxt (by simp [stepTargets, hst, hmu]) hn
   · simpa using Blocks.nil _
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.nextLoop_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms nextLoop_spec
 
 end Leangrep.RegexAutomata.Util.Determinize
@@ -4042,8 +3972,6 @@ theorem nextTail_state (nfa : NFA) (kind : MatchKind) (unit : Alphabet.Unit) (s1
     show ReprSlice.matchPatternIds (addNfaStates nfa S2 B'.intoNfa).toState.bytes = _
     exact hmpi.trans h1
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.nextTail_state' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms nextTail_state
 
 /-! ## P20.17c8: the blocks of the state `next` makes and its look-around facts (session 321): `nextTail_blocks`, `next_look` -/
@@ -4090,8 +4018,6 @@ theorem nextTail_blocks (nfa : NFA) (kind : MatchKind) (b : UInt8) (s1 s2 : Spar
   rw [he]
   exact hbl
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.nextTail_blocks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms nextTail_blocks
 
 theorem next_look (nfa : NFA) (kind : MatchKind) (input : Input) (k : Nat) (S : State) (sparses : SparseSets)
@@ -4103,8 +4029,6 @@ theorem next_look (nfa : NFA) (kind : MatchKind) (input : Input) (k : Nat) (S : 
       (next nfa kind sparses stack S (unitAt input.haystack k) StateBuilderEmpty.new).1.toState := by
   exact look_step nfa input k _ hsum hrev hhs hk hq (next_flags nfa kind input.haystack k S sparses stack hrev hk)
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.next_look' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms next_look
 
 end Leangrep.RegexAutomata.Util.Determinize
@@ -4144,8 +4068,6 @@ theorem closureFold_blocks (nfa : NFA) (lookHave : LookSet) (ids : Array StateID
   have := closureFold_blocks_list nfa lookHave hwf hsz ids.toList stack set hset hstack hids
   simpa [← Array.foldl_toList] using this
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.closureFold_blocks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms closureFold_blocks
 
 theorem Blocks.sub {nfa : NFA} {lh : LookSet} {rs V0 W : List StateID} (h : Blocks nfa lh rs V0 W) :
@@ -4266,8 +4188,6 @@ theorem recomp_blocks (nfa : NFA) (S : State) (u : Alphabet.Unit) (hwf : nfa.WF)
       rw [hdec']
       exact ⟨hnd, hlt2, hbl.root_mem, Or.inr ⟨h1', h2', hbl⟩⟩
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.recomp_blocks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms recomp_blocks
 
 end Leangrep.RegexAutomata.Util.Determinize
@@ -4419,8 +4339,6 @@ theorem blocks_tag (nfa : NFA) (lh : LookSet) (rt : List (StateID × Nat)) (V : 
   simpa using blocks_tag_gen nfa lh _ _ _ hb [] rt [] rfl (by simpa using hrt) rfl .nil
     (by simp) (by simp) (by simp) (by simp)
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.blocks_tag' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms blocks_tag
 
 /-- A state with no epsilon moves has no `EpsStepL` step. -/
@@ -4523,8 +4441,6 @@ theorem prefix_closure (nfa : NFA) (lh : LookSet) (S : StateID → Prop) (sid a 
       | refl _ _ => exact Or.inr (Or.inl rfl)
       | step _ b' _ _ h2 _ => exact absurd h2 (epsStepL_of_not_isEpsilon nfa lh _ b' hp)
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.prefix_closure' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms prefix_closure
 
 theorem prefix_avoid (nfa : NFA) (lh : LookSet) (S : StateID → Prop) (a x : StateID) (hwf : nfa.WF)
@@ -4533,8 +4449,6 @@ theorem prefix_avoid (nfa : NFA) (lh : LookSet) (S : StateID → Prop) (a x : St
     (h : nfa.EpsReachL lh S a x) : nfa.isPrefixState x = false := by
   exact prefix_avoid_aux nfa lh S a x hwf hpre hne h ha hnp
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.prefix_avoid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms prefix_avoid
 
 theorem path_not_prefix (nfa : NFA) (hay : ByteArray) (hs s pos : Nat) (q : StateID) (hwf : nfa.WF)
@@ -4544,8 +4458,6 @@ theorem path_not_prefix (nfa : NFA) (hay : ByteArray) (hs s pos : Nat) (q : Stat
     (isPrefixState_false_iff nfa _ hne).mpr ⟨hne, (hpre hne).2.2.1⟩
   exact path_not_prefix_aux nfa hay hs _ _ hwf hpre hne h hwf.anchored_lt h0
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.path_not_prefix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms path_not_prefix
 
 end Leangrep.RegexAutomata.Util.Determinize
@@ -4894,8 +4806,6 @@ theorem epsilonClosure_last (nfa : NFA) (lookHave : LookSet) (stack : Stack) (se
   have hn : new = sid :: X ++ [p] := (List.append_cancel_left hnew').symm
   exact (hiff x).mp (by rw [hn]; simp [hx])
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.epsilonClosure_last' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms epsilonClosure_last
 
 end Leangrep.RegexAutomata.Util.Determinize
@@ -5233,8 +5143,6 @@ theorem nextTail_last (nfa : NFA) (kind : MatchKind) (b : UInt8) (s1 s2 : Sparse
     cases hnp
 
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.nextTail_last' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms nextTail_last
 
 end Leangrep.RegexAutomata.Util.Determinize
@@ -5441,8 +5349,6 @@ theorem recomp_last (nfa : NFA) (S : State) (u : Alphabet.Unit) (A X : List Stat
     refine ⟨epsReachL_mem (hreach x hx) (fun y hy z hz => hcl2 y hy z (epsStepL_mono (fun l hl => by rw [← hlh]; exact lookAfter_mono nfa S u l hl) hz)) hsu2,
       hlt x (by simp [hx])⟩
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.recomp_last' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms recomp_last
 
 end Leangrep.RegexAutomata.Util.Determinize
@@ -5472,8 +5378,6 @@ theorem epsReachL_sound (nfa : NFA) (hay : ByteArray) (hs pos : Nat) (lh : LookS
       exact ⟨hlook a l next hst hab.1, hab.2⟩
     | _ => rw [hst] at hab; exact hab
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.epsReachL_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms epsReachL_sound
 
 end Leangrep.RegexAutomata.Util.Determinize
@@ -5507,10 +5411,6 @@ theorem setLookbehindFromStart_wf (nfa : NFA) (start : Start) (b : StateBuilderM
   cases start <;> simp only [Id.run, pure]
   all_goals repeat' first | refine wf_ite _ _ _ ?_ ?_ | refine hl _ _ ?_ | refine hw _ ?_ | refine hc _ ?_ | exact h
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.setLookbehindFromStart_wf' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms setLookbehindFromStart_wf
 
 /-- A start builder: header ok, no match and no pattern IDs (`byte 0 &&& 3 = 0`), `lookNeed` empty, the flags and `lookHave` as given. -/
@@ -5677,8 +5577,6 @@ theorem startBuilder_spec (nfa : NFA) (nfaStartId : StateID) (start : Start) (st
     simp only []
     rw [addNfaStates_eq, addNfaStates_eq, SparseSet.iter_toList _ _ hcw, SparseSet.iter_toList _ _ hcw0, hmem]
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.startBuilder_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms startBuilder_spec
 
 theorem loop_eq2 {σ : Type} (r : σ → σ → Prop) (hr : WellFounded r) (Inv : σ → Prop)
@@ -5984,10 +5882,6 @@ theorem startBuilder_universal (nfa : NFA) (st1 st2 : Start) (hwf : nfa.WF)
       (SparseSet.members (uCl nfa st2).2).filter (fun q => nfa.isCaptureState q = false) := by rw [i1, hclEq]
   exact equiv_of_nolook nfa _ _ (i1'.trans i2.symm) m1 m2 n1 n2
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.startBuilder_universal' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms startBuilder_universal
 
 end Leangrep.RegexAutomata.Util.Determinize
@@ -6017,8 +5911,6 @@ theorem next_eoi (nfa : NFA) (kind : MatchKind) (S : State) (n : UInt16) :
   unfold succState
   rw [next_unit_congr nfa kind _ _ S _ (.eoi n) (.eoi 0) (fun b => rfl) rfl rfl (fun t => rfl) (fun t => rfl)]
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.next_eoi' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms next_eoi
 
 end Leangrep.RegexAutomata.Util.Determinize
@@ -6273,8 +6165,6 @@ theorem nextTail_ok (nfa : NFA) (kind : MatchKind) (unit : Alphabet.Unit) (s1 s2
     rw [this]; exact hM.2
   exact (addNfaStates_spec nfa S2 B'.intoNfa hsz hw2 hcl.1 hcl.2 hneed).1
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.nextTail_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms nextTail_ok
 
 theorem next_ok (nfa : NFA) (kind : MatchKind) (S : State) (u : Alphabet.Unit) (hwf : nfa.WF)
@@ -6287,8 +6177,6 @@ theorem next_ok (nfa : NFA) (kind : MatchKind) (S : State) (u : Alphabet.Unit) (
     (fun r => r.1.toState.Ok nfa) hwf hsz hS hN hN rfl
     (fun s1 s2 stk h1 h2 _ h4 _ => nextTail_ok nfa kind u s1 s2 stk hwf hsz h1 h2 h4)
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.next_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms next_ok
 
 end Leangrep.RegexAutomata.Util.Determinize
@@ -6667,8 +6555,6 @@ theorem recomp_congr (nfa : NFA) (S T : State) (u v : Alphabet.Unit) (hsum : nfa
       exact epsilonClosure_look_agree nfa _ _ hcl id p.1 p.2
     rw [htest, hf]
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.recomp_congr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms recomp_congr
 
 theorem writeU32_eq_append (r : ByteArray) (n : UInt32) : writeU32 r n = r ++ writeU32 ByteArray.empty n := by
@@ -6886,8 +6772,6 @@ theorem nextLoop_lock (nfa : NFA) (kind : MatchKind) (u1 u2 : Alphabet.Unit) (s1
       simp only [h2, Id.run_pure]
       exact LKI.closure hwf hsz hlk hR' nxt (hlt _ (by simp [stepTargets, hs, h1]))
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.nextLoop_lock' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms nextLoop_lock
 
 theorem agree_set_hi {r1 r2 : ByteArray} (h : Agree r1 r2) (i : Nat) (_hi : 9 ≤ i) (hlt : i < r1.size) (v : UInt8) :
@@ -7045,8 +6929,6 @@ theorem addNfaStates_equiv (nfa : NFA) (hsz : nfa.states.size ≤ StateID.LIMIT)
         rw [hdr'.2.2.1]; exact hB'.2.2.1
       rw [e1, e2]; exact hlh l hl
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.addNfaStates_equiv' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms addNfaStates_equiv
 
 theorem behindLook_congr (nfa : NFA) (a b : UInt8) (l : Look) (hl : nfa.lookSetAny.contains l = true)
@@ -7223,16 +7105,12 @@ theorem nextTail_class (nfa : NFA) (kind : MatchKind) (a b : UInt8) (s1 s1' s2 s
   rw [finB_size]
   omega
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.nextTail_class' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms nextTail_class
 
 theorem recomp_equiv (nfa : NFA) (S T : State) (u : Alphabet.Unit) (hsum : nfa.LookSummary) (hS : S.Ok nfa)
     (_hT : T.Ok nfa) (heq : State.Equiv nfa S T) : recomp nfa S u = recomp nfa T u :=
   recomp_congr nfa S T u u hsum hS heq.1 heq.2.2.2.1 heq.2.2.2.2 (Or.inl rfl)
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.recomp_equiv' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms recomp_equiv
 
 set_option maxHeartbeats 2000000 in
@@ -7252,8 +7130,6 @@ theorem next_head_gen (nfa : NFA) (kind : MatchKind) (sparses : SparseSets) (sta
     simp_all [headOf, lookAfter, SparseSets.clear, closure_swap, forIn_id_yield, Id.run, pure]
     try (repeat' split <;> simp_all)
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.next_head_gen' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms next_head_gen
 
 theorem new_big (n : Nat) (h : ¬ n ≤ StateID.LIMIT) : SparseSet.new n = default := by
@@ -7352,8 +7228,6 @@ theorem next_class_big (nfa : NFA) (kind : MatchKind) (S : State) (a b : UInt8)
     intro Z h; simp [State.isMatch, ReprSlice.isMatch, StateBuilderNFA.toState, h]
   exact (equiv_of_nolook nfa X.toState Y.toState ((ids X c1 p1).trans (ids Y c2 p2).symm) (im X z1) (im Y z2) n1 n2).2
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.next_class_big' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms next_class_big
 
 theorem next_class (nfa : NFA) (kind : MatchKind) (S : State) (a b : UInt8) (hwf : nfa.WF)
@@ -7383,8 +7257,6 @@ theorem next_class (nfa : NFA) (kind : MatchKind) (S : State) (a b : UInt8) (hwf
       w2 w2' hm2 k1 k1'
   · exact next_class_big nfa kind S a b hsz
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.next_class' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms next_class
 
 theorem rep_equiv (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S T : State) (mat : Option HalfMatch)
@@ -7410,8 +7282,6 @@ theorem rep_equiv (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S T : Sta
       prefix_last := fun h1 h2 => by rw [← hr] at h2 ⊢; exact hrep.prefix_last h1 h2
       noprefix := fun h1 h2 => by rw [← hr]; exact hrep.noprefix h1 h2 }
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.rep_equiv' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms rep_equiv
 
 end Leangrep.RegexAutomata.Util.Determinize
@@ -7428,8 +7298,6 @@ open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
 theorem unitAt_eq (hay : ByteArray) (k : Nat) (hk : k < hay.size) : unitAt hay k = .u8 hay[k]! := by
   simp [unitAt, hk, getElem!_pos]
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.unitAt_eq' depends on axioms: [propext] -/
-#guard_msgs in
 #print axioms unitAt_eq
 
 /-- The state `nextTail` makes on the byte `b` from the sets `s1`, `s2` and the stack (`next`'s result is `nextTail`'s on
@@ -7509,8 +7377,6 @@ theorem behindLook_sound (nfa : NFA) (input : Input) (k : Nat) (hsum : nfa.LookS
   · split at hb <;> simp_all
   · rw [before_k1 _ _ _ hhs hk hq]; simp_all
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.behindLook_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms behindLook_sound
 
 theorem u32_ne_zero_iff (x : UInt32) : x ≠ 0 ↔ ∃ j, j < 32 ∧ x.toBitVec.getLsbD j = true := by
@@ -7588,8 +7454,6 @@ theorem epsStep_agree (nfa : NFA) (input : Input) (k : Nat) (S : State) (x y : S
   | look l next => simp only [key l next hst]
   | _ => rfl
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.epsStep_agree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms epsStep_agree
 
 end Leangrep.RegexAutomata.Util.Determinize
@@ -7720,8 +7584,6 @@ theorem stepTargets_iff (nfa : NFA) (hay : ByteArray) (hs k : Nat) (b : UInt8) (
       have := (matchesByte_spec sp b' hsort hle tr.next).mpr ⟨tr, ht, hr, rfl⟩
       simp [SparseTransitions.matchesUnit, Alphabet.Unit.asU8, this]
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.stepTargets_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms stepTargets_iff
 end Leangrep.RegexAutomata.Util.Determinize
 namespace Leangrep.RegexAutomata.Util.Determinize
@@ -8058,8 +7920,6 @@ theorem next_stage1 (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Bool)
     obtain ⟨τ, hτ, hle'⟩ := h5 _ (hrtmem _ _ hq hy) x hx
     exact ⟨τ, hτ, by rw [hloopTag hne] at hle'; exact hle'⟩
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.next_stage1' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms next_stage1
 
 end Leangrep.RegexAutomata.Util.Determinize
@@ -8312,8 +8172,6 @@ theorem next_th_same (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Bool
       ((isPrefixState_false_iff nfa _ hne).mpr ⟨hne, hsh.2.2.1⟩) hreL
     exact ⟨τ, (hmemth _).mpr ⟨hτ, hxp, hcx⟩, hle⟩
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.next_th_same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms next_th_same
 
 end Leangrep.RegexAutomata.Util.Determinize
@@ -8580,8 +8438,6 @@ theorem next_th_grow (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Bool
     have hxp := prefix_avoid' nfa _ _ z x hwf hpre hzlt hzp hzxL
     exact ⟨τ', (hmemth (x, τ')).mpr ⟨hτ', hxp, hcx⟩, Nat.le_trans hle' hle⟩
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.next_th_grow' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms next_th_grow
 
 end Leangrep.RegexAutomata.Util.Determinize
@@ -8765,8 +8621,6 @@ theorem next_prefix (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Bool)
       rw [isPrefixState_prefixState nfa hne] at this
       exact absurd this (by decide)
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.next_prefix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms next_prefix
 
 end Leangrep.RegexAutomata.Util.Determinize
@@ -8801,8 +8655,6 @@ theorem rsAfter_spec (nfa : NFA) (th : List (StateID × Nat)) (rs : Option Nat)
       subst hr'
       exact Nfa.Thompson.list_sorted_before hsorted hf t ht
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.rsAfter_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms rsAfter_spec
 
 theorem next_covers (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S : State) (mat : Option HalfMatch)
@@ -8884,8 +8736,6 @@ theorem next_covers (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S : Sta
           have := hmatch.start_le
           exact Or.inr ⟨r', hr', by omega⟩
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.next_covers' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms next_covers
 
 end Leangrep.RegexAutomata.Util.Determinize
@@ -9024,8 +8874,6 @@ theorem next_record (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S : Sta
       · exact hR3' x.2 (by simp [hx]) (q, t.2) hq
       · exact (loop_not_stepped_of_match nfa _ hpre hnd (fun hne => hrep.prefix_last hne) m hmR hmm hls).elim
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.next_record' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms next_record
 
 end Leangrep.RegexAutomata.Util.Determinize
@@ -9103,8 +8951,6 @@ theorem next_rep (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Bool) (k
             closed := hcl', record := hrecord, covers := hcov, look := hlook, accounted := hacc,
             prefix_last := hplast, noprefix := hnopre }
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.next_rep' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms next_rep
 
 end Leangrep.RegexAutomata.Util.Determinize
@@ -9561,8 +9407,6 @@ theorem start_look (nfa : NFA) (input : Input) (nfaStartId : StateID) (stack : S
           have d' : State.lookHave (addNfaStates nfa set2 (setLookbehindFromStart nfa ((StartByteMap.new nfa.lookMatcher).get input.haystack[input.start - 1]!) StateBuilderEmpty.new.intoMatches).intoNfa).toState = lh := d
           rw [d']; exact hlook l hl⟩)
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.start_look' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms start_look
 
 end Leangrep.RegexAutomata.Util.Determinize
@@ -9923,8 +9767,6 @@ theorem startBuilder_rep (nfa : NFA) (input : Input) (anch : Bool) (stack : Stac
     · rw [hLH hl]; exact h
     · exact epsReachL_nolook new hcl (hnl hl) h hsid_new
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.startBuilder_rep' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms startBuilder_rep
 
 end Leangrep.RegexAutomata.Util.Determinize
@@ -9960,8 +9802,6 @@ theorem nextTail_scratch (nfa : NFA) (kind : MatchKind) (u : Alphabet.Unit) (s1 
   rw [l8, finB_congr nfa u _ _ l3, addNfaStates_eq, addNfaStates_eq, SparseSet.iter_toList _ _ l1,
     SparseSet.iter_toList _ _ l2, l3]
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.nextTail_scratch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms nextTail_scratch
 
 theorem next_scratch (nfa : NFA) (kind : MatchKind) (sparses : SparseSets) (stack : Stack) (S : State)
@@ -9989,8 +9829,6 @@ theorem next_scratch (nfa : NFA) (kind : MatchKind) (sparses : SparseSets) (stac
   exact nextTail_scratch nfa kind u s1 s1' s2 s2' k k' hwf hsz w1 w1' (m1.trans m1'.symm) w2 w2'
     (by simp [SparseSet.members, l2, l2']) k1 k1'
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.next_scratch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms next_scratch
 
 end Leangrep.RegexAutomata.Util.Determinize

@@ -42,3 +42,8 @@ jobs:
       # Must print `lint: ok`.
       - name: Lint
         run: SRC/scripts/lint.sh
+
+      # The axiom guard (TESTING.md section 7): every `#print axioms` in the proof library
+      # prints only propext, Classical.choice and Quot.sound. Must print `axioms: ok`.
+      - name: Axioms
+        run: python3 -I SRC/scripts/axioms.py

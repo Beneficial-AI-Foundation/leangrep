@@ -1012,8 +1012,6 @@ theorem LiteralTrie.add_spec {t t' : LiteralTrie} (bytes : ByteArray) (hwf : t.W
       · exact Or.inl h
       · right; simpa using l2
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.LiteralTrie.add_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms LiteralTrie.add_spec
 
 /-- The empty forward trie. -/
@@ -1054,8 +1052,6 @@ theorem LiteralTrie.forward_wf : LiteralTrie.forward.WF ∧ LiteralTrie.forward.
     | here _ st h hm => exact hm (hnone _ st h).2
     | step _ st tr rest h ht _ => rw [(hnone _ st h).1] at ht; simp at ht
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.LiteralTrie.forward_wf' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
 #print axioms LiteralTrie.forward_wf
 
 /-!
@@ -2303,8 +2299,6 @@ theorem LiteralTrie.compile_hir (lm : LookMatcher) (hay : ByteArray) (hs : Nat) 
     · intro tt X hout hag s e
       exact hsem.2 tt X hout hag s e
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.LiteralTrie.compile_hir' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms LiteralTrie.compile_hir
 
 /-- `LiteralTrie.compile` of a well formed trie keeps the pattern frame and adds no `match` state
@@ -2328,8 +2322,6 @@ theorem LiteralTrie.compile_pre (t : LiteralTrie) (hwf : t.WF) : Builder.Pres t.
   subst hs2
   exact hp1.trans hpre
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.LiteralTrie.compile_pre' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms LiteralTrie.compile_pre
 
 namespace LiteralTrie
@@ -2558,10 +2550,6 @@ theorem LiteralTrie.compile_goto (t : LiteralTrie) (hwf : t.WF) {s s' : Builder}
   rw [hlo] at hu1 ⊢
   exact ⟨hb1.closed u st hu1 hst n hn, hg1 u st hu1 hst n hn⟩
 
-/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.LiteralTrie.compile_goto' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms LiteralTrie.compile_goto
 
 -- ===== P20.13t3b: `LiteralTrie.compile` for any `P` with `Leaves P` =====

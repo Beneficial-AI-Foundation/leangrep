@@ -356,16 +356,10 @@ theorem literal_spec (g : Glob) (lit : String) (h : g.literal = some lit) (p : B
     · intro e; exact ByteArray.ext (Array.toList_inj.mp e)
     · rintro rfl; rfl
 
-/-- info: 'Leangrep.Globset.matchesB_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms matchesB_iff
 
-/-- info: 'Leangrep.Globset.matches_literals_iff' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
 #print axioms matches_literals_iff
 
-/-- info: 'Leangrep.Globset.literal_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms literal_spec
 
 /-- A run of literals at the head of a token list consumes exactly its bytes (case-sensitive options). -/
@@ -408,8 +402,6 @@ theorem component_necessary (g : Glob) (run more : List Token) (lit : List UInt8
   obtain ⟨r2, hr2, -⟩ := matches_run_append g.opts ho run more lit hl r hr
   exact ⟨w1, r2, by rw [hw, hr2, List.append_assoc], hpre⟩
 
-/-- info: 'Leangrep.Globset.component_necessary' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
 #print axioms component_necessary
 
 /-! ### P13.18b: the basename lemmas -/
@@ -733,16 +725,10 @@ theorem baseSuffix_spec (g : Glob) (rest : Array Token) (lit : List UInt8) (h : 
     have hs : (47 : UInt8) ∉ s := fun hm => hbase (List.mem_append_left _ hm)
     exact ⟨s, lit, rfl, fun _ => hs, (matches_literals_iff g.opts ho _ lit lit hl).mpr rfl⟩
 
-/-- info: 'Leangrep.Globset.basenameTokens_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms basenameTokens_spec
 
-/-- info: 'Leangrep.Globset.basePrefix_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms basePrefix_spec
 
-/-- info: 'Leangrep.Globset.baseSuffix_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms baseSuffix_spec
 
 /-! ### P13.19: the extractors against the functions P13.20 will call -/
@@ -984,16 +970,10 @@ theorem componentLiteral_spec (g : Glob) (lit : String) (h : g.componentLiteral 
     · exact List.prefix_append _ _
     · rfl
 
-/-- info: 'Leangrep.Globset.basenamePrefix_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms basenamePrefix_spec
 
-/-- info: 'Leangrep.Globset.basenameSuffix_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms basenameSuffix_spec
 
-/-- info: 'Leangrep.Globset.componentLiteral_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms componentLiteral_spec
 
 -- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/Globset/Glob.lean`)
@@ -1147,8 +1127,6 @@ theorem basenameLiteral_spec (g : Glob) (lit : String) (h : g.basenameLiteral = 
     matches_literals_iff g.opts ho rest.toList _ _ hlb]
   exact ⟨fun h => ByteArray.ext (Array.toList_inj.mp h), fun h => by rw [h]⟩
 
-/-- info: 'Leangrep.Globset.basenameLiteral_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms basenameLiteral_spec
 
 
@@ -1481,12 +1459,8 @@ theorem requiredExt_spec (g : Glob) (ext : String) (h : g.requiredExt = some ext
   rw [extract_toList, hE, ← hdrop, hc]
   simp
 
-/-- info: 'Leangrep.Globset.requiredExt_tokens' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms requiredExt_tokens
 
-/-- info: 'Leangrep.Globset.requiredExt_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms requiredExt_spec
 
 /-! ### P13.46: `Glob.ext` -/
@@ -1707,12 +1681,8 @@ theorem ext_spec (g : Glob) (ext : String) (h : g.ext = some ext) (p : ByteArray
   · intro he
     exact ext_suffix p hp _ (by simp) (he ▸ hE)
 
-/-- info: 'Leangrep.Globset.ext_tokens' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms ext_tokens
 
-/-- info: 'Leangrep.Globset.ext_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms ext_spec
 
 /-! ### P13.48: `Glob.prefix`, keyed on the strategy -/
@@ -1900,8 +1870,6 @@ theorem prefix_spec (g : Glob) (pre : String) (h : MatchStrategy.new g = .prefix
     unfold Glob.literal at hlit
     simp [hci, hls, hne', guard] at hlit
 
-/-- info: 'Leangrep.Globset.prefix_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms prefix_spec
 
 /-- `GlobSet.new` drops a strategy whose searcher is `none`; `RabinKarp.new` is `none` only for no
@@ -1909,8 +1877,6 @@ needles or an empty needle, and these never are empty. -/
 theorem prefix_ne_empty (g : Glob) (pre : String) (h : g.prefix = some pre) : pre ≠ "" := by
   exact (prefix_tokens g pre h).2.1
 
-/-- info: 'Leangrep.Globset.prefix_ne_empty' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms prefix_ne_empty
 
 
@@ -2106,12 +2072,8 @@ theorem suffix_spec (g : Glob) (suf : String) (comp : Bool) (h : MatchStrategy.n
     rw [or_iff_right hn, ht, matches_recPrefix_star_suffix _ hci hls, toUTF8_ofList]
     simp
 
-/-- info: 'Leangrep.Globset.suffix_tokens' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms suffix_tokens
 
-/-- info: 'Leangrep.Globset.suffix_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms suffix_spec
 
 /-- primary-spec (globset): for the prefix and suffix strategies, the strategy's test agrees with the glob: the union of
@@ -2123,15 +2085,11 @@ theorem MatchStrategy.new_spec (g : Glob) (p : ByteArray) :
       (GlobMatches g p ↔ (Strategy.endsWith suf.toUTF8 p = true ∨ (comp = true ∧ p = (suf.drop 1).toString.toUTF8)))) :=
   ⟨fun pre h => prefix_spec g pre h p, fun suf comp h => suffix_spec g suf comp h p⟩
 
-/-- info: 'Leangrep.Globset.MatchStrategy.new_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms MatchStrategy.new_spec
 
 theorem suffix_ne_empty (g : Glob) (suf : String) (comp : Bool) (h : g.suffix = some (suf, comp)) : suf ≠ "" := by
   exact (suffix_tokens g suf comp h).2.1
 
-/-- info: 'Leangrep.Globset.suffix_ne_empty' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms suffix_ne_empty
 
 end Leangrep.Globset

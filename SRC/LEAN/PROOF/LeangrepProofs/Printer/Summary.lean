@@ -34,8 +34,6 @@ theorem Sink.matchedRunLines_succ {S : Type} {m : Type → Type} [Monad m] [Lawf
   cases hmem : Memchr.memchr mat.lineTerm.asByte mat.buffer pos mat.bytesRangeInBuffer.end <;>
     (simp only [hmem] at hle; subst hle; simp only [hm, pure_bind])
 
-/-- info: 'Leangrep.Searcher.Sink.matchedRunLines_succ' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Sink.matchedRunLines_succ
 
 end Leangrep.Searcher
@@ -277,8 +275,6 @@ theorem SummarySink.takesRuns {M Caps MErr Cache : Type} [Matcher M Caps MErr Ca
       rw [ite_eq_right hc]
       rfl
 
-/-- info: 'Leangrep.Printer.SummarySink.takesRuns' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms SummarySink.takesRuns
 
 end Leangrep.Printer

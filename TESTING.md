@@ -1508,8 +1508,11 @@ imports. It holds theorems about the port and is not run by any suite.
   kernel. A proof that stops compiling fails the build; that is a failing test (CLAUDE.md "Also").
   Repair the proof or undo the change; never delete or weaken a theorem.
 - **The axiom guard.** Each theorem a task's "done when" line names has, right after it,
-  `#guard_msgs in #print axioms NAME` with the message Lean printed. The build fails if the proof
-  ever depends on anything but `propext`, `Classical.choice` and `Quot.sound` (a `sorryAx` or
+  `#print axioms NAME`. `python3 -I scripts/axioms.py` builds PROOF and fails if one of them prints
+  anything but `propext`, `Classical.choice` and `Quot.sound`, or does not print. (It was
+  `#guard_msgs in #print axioms NAME` with the message Lean printed, which failed the build itself;
+  the VeriApps Lean Comparator does not classify `#guard_msgs`, so the check moved to the script.)
+  The guard fails if the proof ever depends on anything but `propext`, `Classical.choice` and `Quot.sound` (a `sorryAx` or
   `Lean.ofReduceBool` there means the proof is unfinished). No other axiom is allowed: until P13.21
   (session 194) `bv_decide` axioms from `LeangrepProofs/BitMask.lean` were, and the lint check rejects
   the word `bv_decide` in the whole library now.

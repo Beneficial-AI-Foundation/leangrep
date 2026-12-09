@@ -447,8 +447,6 @@ theorem fwdLoop_resume (dfa : DFA) (c₀ : Cache) (input : Input) (pre : Option 
         { c₀ with bytesSearched := b, progress := some ⟨s, upd⟩ } :=
   loop_all dfa c₀ input pre earliest univ b s «at» sid matSid matAt upd
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.fwdLoop_resume' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms fwdLoop_resume
 
 /-- `fwdAfter_resume` with the search's progress at any `upd`. -/
@@ -463,8 +461,6 @@ theorem fwdAfter_resumeU (dfa : DFA) (c₀ : Cache) (input : Input) (pre : Optio
   after_r dfa c₀ input pre earliest univ b s «at» (fun a _ => loop_all dfa c₀ input pre earliest univ b s a)
     hat sid matSid matAt upd
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.fwdAfter_resumeU' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms fwdAfter_resumeU
 
 set_option linter.unusedVariables false in
@@ -478,8 +474,6 @@ theorem fwdAfter_resume (dfa : DFA) (c₀ : Cache) (input : Input) (pre : Option
         { c₀ with bytesSearched := b, progress := some ⟨s, «at»⟩ } :=
   fwdAfter_resumeU dfa c₀ input pre earliest univ b s «at» sid matSid matAt «at» hat
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.fwdAfter_resume' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms fwdAfter_resume
 
 /-! ## Counters -/
@@ -488,31 +482,23 @@ theorem addSearched_add (c : Cache) (a b : Nat) : addSearched (addSearched c a) 
   unfold addSearched
   cases h : c.progress <;> simp [Nat.add_assoc]
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.addSearched_add' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms addSearched_add
 
 theorem searchStart_searchFinish (c : Cache) (s f : Nat) :
     ((do Cache.searchStart s; Cache.searchFinish f : StateM Cache Unit).run c).2 =
       addSearched c ({ start := s, pos := f } : SearchProgress).len := rfl
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.searchStart_searchFinish' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms searchStart_searchFinish
 
 theorem matOf_counters (dfa : DFA) (c : Cache) (bs : Nat) (pr : Option SearchProgress) (ms : LazyStateID) (ma : Nat) :
     matOf dfa { c with bytesSearched := bs, progress := pr } ms ma = matOf dfa c ms ma := rfl
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.matOf_counters' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms matOf_counters
 
 theorem fwdStartRO_counters (dfa : DFA) (c : Cache) (bs : Nat) (pr : Option SearchProgress) (input : Input)
     (pre : Option Util.Prefilter) :
     fwdStartRO dfa { c with bytesSearched := bs, progress := pr } input pre = fwdStartRO dfa c input pre := rfl
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.fwdStartRO_counters' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms fwdStartRO_counters
 
 /-! ## `findFwdImp` from where the read-only start says it begins -/
@@ -621,8 +607,6 @@ theorem findFwdImp_nothing (dfa : DFA) (c : Cache) (input : Input) (pre : Option
         split at hs <;> simp at hs
       · simp [hu] at hs
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.findFwdImp_nothing' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms findFwdImp_nothing
 
 theorem findFwdImpFast_eq (dfa : DFA) (input : Input) (pre : Option Util.Prefilter) (earliest : Bool) :
@@ -644,8 +628,6 @@ theorem findFwdImpFast_eq (dfa : DFA) (input : Input) (pre : Option Util.Prefilt
     simp only [runOn_bind, runOn_lift, searchStart_inProgB]
     exact (loop_all dfa c input pre earliest _ (bytesOf c) at0 at0 sid unknownRO 0 at0).symm
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.findFwdImpFast_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms findFwdImpFast_eq
 
 /-- A search the read-only loops finish is `findFwdImp`'s, and its counters are one `addSearched`. -/
@@ -660,8 +642,6 @@ theorem findFwdImp_done (dfa : DFA) (c : Cache) (input : Input) (pre : Option Ut
   rw [hl, resume_done] at h
   exact h
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.findFwdImp_done' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms findFwdImp_done
 
 /-! ## What the read-only loops read: two caches and two inputs that agree on it -/
@@ -821,8 +801,6 @@ theorem fwdLoopRO_counters (dfa : DFA) (c : Cache) (bs : Nat) (pr : Option Searc
     ⟨rfl, fun _ => rfl, fun _ _ => rfl, rfl, rfl, rfl, fun _ _ => rfl⟩
   loop_s_all hS pre earliest univ «at» (Nat.zero_le _) sid matSid matAt upd
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.fwdLoopRO_counters' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms fwdLoopRO_counters
 
 /-- After both inputs' `haystackStart`, a restart's start configuration reads of the input only its
@@ -859,8 +837,6 @@ theorem fwdLoopRO_input (dfa : DFA) (c : Cache) (i₁ i₂ : Input) (pre : Optio
       fun p hp => fromInputForward_setStart i₁ i₂ p hh he ha (by omega) (by omega)⟩
   loop_s_all hS pre earliest univ «at» (Nat.le_refl _) sid matSid matAt upd
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.fwdLoopRO_input' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms fwdLoopRO_input
 
 /-- The forward lazy DFA's search of an input with a local prefilter is its search of the input's cut. -/
@@ -908,8 +884,6 @@ theorem DFA.trySearchFwd_cut (dfa : DFA) (i : Input) (hE : i.haystackEnd ≤ i.h
     simp only [hu, Bool.not_false, ↓reduceIte]
     rw [findFwd_cut dfa i ⟨he, hE, hs⟩ hl]
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.DFA.trySearchFwd_cut' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms DFA.trySearchFwd_cut
 
 /-! ## `trySearchFwd` and A6's primary theorem (moved from `Hybrid/Search.lean`, PLAN.md P21.18)
@@ -957,8 +931,6 @@ theorem trySearchFwd_inv (dfa : DFA) (input : Input) (c : Cache) (hN : FwdNfa df
     have := findFwdImp_spec dfa input dfa.config.getPrefilter input.getEarliest c hN hno rfl hc
     exact ⟨this.1, fun hFI m hm => this.2 hFI hse m hm⟩
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.trySearchFwd_inv' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms trySearchFwd_inv
 
 /-- `DFA.trySearchFwd_spec`'s proof on the haystack itself, for an input with no end but its size (`Input.ValidH`). -/
@@ -1030,8 +1002,6 @@ theorem DFA.trySearchFwd_spec (comp : Compiler) (hirs : Array RegexSyntax.Hir) (
   have := (hI input.cut c hc hno).2 hv.cut (fun p hp => prefilterSkips_cut.mp (hskip p hp)) m hm
   exact ⟨fun he => NFA.halfSpec_cut.mpr (this.1 he), this.2⟩
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.DFA.trySearchFwd_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms DFA.trySearchFwd_spec
 
 /-- `DFA.trySearchFwd_spec` for an input with no end but its haystack's size (`Input.ValidH`), on the haystack: the
@@ -1068,8 +1038,6 @@ theorem DFA.trySearchFwd_specH (comp : Compiler) (hirs : Array RegexSyntax.Hir) 
     rw [NFA.inputMatch_cut, hcut]
   exact ⟨h1, this.2.trans (exists_congr fun _ => exists_congr fun _ => exists_congr fun _ => h2 _ _ _)⟩
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.DFA.trySearchFwd_specH' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms DFA.trySearchFwd_specH
 
 end

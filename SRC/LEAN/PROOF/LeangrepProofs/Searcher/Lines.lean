@@ -68,8 +68,6 @@ theorem LineStep.next_spec (st : LineStep) (bytes : ByteArray) (h : st.end ≤ b
       intro s e st' hs
       simp at hs
 
-/-- info: 'Leangrep.Searcher.LineStep.next_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms LineStep.next_spec
 
 /-- `locate` on the zero-width range the fast path passes: the line that holds offset `i`. -/
@@ -128,8 +126,6 @@ theorem locate_zero_spec (bytes : ByteArray) (t : UInt8) (i : Nat) (hi : i < byt
   · exact hP j hj1 hji
   · exact hQ j (by omega) hj2
 
-/-- info: 'Leangrep.Searcher.locate_zero_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms locate_zero_spec
 
 /-- A list count over `range (m + 1)` peels its first index. -/
@@ -475,8 +471,6 @@ theorem countFromWords_eq (t : UInt8) (bytes : ByteArray) (stop : USize) (h : st
     · rename_i hi
       rw [Lines.countFrom]; simp [hi]
 
-/-- info: 'Leangrep.Searcher.countFromWords_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms countFromWords_eq
 
 
@@ -502,8 +496,6 @@ theorem countRange_eq (bytes : ByteArray) (t : UInt8) (start stop : Nat) (hsz : 
   · rw [h]; simp
   · rw [h]; simp
 
-/-- info: 'Leangrep.Searcher.countRange_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms countRange_eq
 
 /-- primary-spec (grep-searcher): `Lines.count` is the number of terminator bytes in the buffer.
@@ -514,8 +506,6 @@ theorem count_eq (bytes : ByteArray) (t : UInt8) (hsz : bytes.size < USize.size)
   rw [countRange_eq bytes t 0 bytes.size hsz]
   simp
 
-/-- info: 'Leangrep.Searcher.count_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms count_eq
 
 end Leangrep.Searcher

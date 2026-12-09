@@ -53,9 +53,14 @@ def stdout (colorChoice : Termcolor.ColorChoice) : IO StandardStream := do
 /-- The capacity of Rust's `BufWriter::new`. -/
 def blockCapacity : Nat := 8 * 1024
 
+/- What `initialize` declares, written out (an `@[init]` opaque and its init action): the Lean
+Comparator of the VeriApps certificate parses every command and does not classify `initialize`
+(Core/Messages.lean). -/
+private def mkBlockBuf : IO (IO.Ref ByteArray) := IO.mkRef .empty
+
 /-- The bytes of a block buffered stdout not yet written. As in `BufWriter`, a failed flush
 keeps them, so every later write fails too. -/
-initialize blockBuf : IO.Ref ByteArray ← IO.mkRef .empty
+@[init mkBlockBuf] opaque blockBuf : IO.Ref ByteArray
 
 /-- Write `buf` to Lean's stdout and flush, so a write error is raised here. -/
 private def writeOut (buf : ByteArray) : IO Unit := do

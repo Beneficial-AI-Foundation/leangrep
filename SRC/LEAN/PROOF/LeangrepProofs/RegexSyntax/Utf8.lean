@@ -1211,8 +1211,6 @@ theorem toArray_shape (lo hi : Char) : ∀ s, s ∈ (Utf8Sequences.new lo hi).to
   obtain ⟨ρ, hρ, rfl⟩ := hs
   exact leaf_shape ρ (hleaf ρ hρ)
 
-/-- info: 'Leangrep.RegexSyntax.Utf8.toArray_shape' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms toArray_shape
 
 theorem toArray_first (lo hi : Char) (h : lo ≤ hi) :
@@ -1239,8 +1237,6 @@ theorem toArray_first (lo hi : Char) (h : lo ≤ hi) :
     · rw [hres]; simp
     · exact accepts_of_spans _ _ _ (leaf_spans ρ0 hl0) (leaf_shape ρ0 hl0) lo (Or.inl hstart.symm)
 
-/-- info: 'Leangrep.RegexSyntax.Utf8.toArray_first' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms toArray_first
 
 theorem toArray_last (lo hi : Char) (h : lo ≤ hi) :
@@ -1267,8 +1263,6 @@ theorem toArray_last (lo hi : Char) (h : lo ≤ hi) :
     refine ⟨seqOf ρl, ?_, accepts_of_spans _ _ _ (leaf_spans ρl hl) (leaf_shape ρl hl) hi (Or.inr hend.symm)⟩
     rw [hres]; simp
 
-/-- info: 'Leangrep.RegexSyntax.Utf8.toArray_last' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms toArray_last
 
 theorem toArray_ordered (lo hi : Char) : Ordered (Utf8Sequences.new lo hi).toArray := by
@@ -1289,8 +1283,6 @@ theorem toArray_ordered (lo hi : Char) : Ordered (Utf8Sequences.new lo hi).toArr
     (leaf_shape _ l2) (hb _ _ ⟨l1.1, Nat.le_refl _⟩ ⟨Nat.le_refl _, l2.1⟩)
     (by have := l2.1; have := l2.2.1; omega)
 
-/-- info: 'Leangrep.RegexSyntax.Utf8.toArray_ordered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms toArray_ordered
 
 /-! ### The language of a leaf -/
@@ -1519,8 +1511,6 @@ theorem toArray_accepts_iff (lo hi : Char) (b : ByteArray) :
     simp only [List.mem_map]
     exact ⟨ρ, hρ, rfl⟩
 
-/-- info: 'Leangrep.RegexSyntax.Utf8.toArray_accepts_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms toArray_accepts_iff
 
 /-- primary-spec (regex-syntax): the UTF-8 sequences of a range accept exactly the encodings of its scalar values, and
@@ -1531,8 +1521,6 @@ theorem toArray_accepts_ordered (lo hi : Char) :
     Ordered (Utf8Sequences.new lo hi).toArray :=
   ⟨toArray_accepts_iff lo hi, toArray_ordered lo hi⟩
 
-/-- info: 'Leangrep.RegexSyntax.Utf8.toArray_accepts_ordered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms toArray_accepts_ordered
 
 /-- The half `GrepRegex.nonMatchingBytes` needs: every byte of a member's encoding lies in a
@@ -1555,8 +1543,6 @@ theorem byte_covered (lo hi c : Char) (h1 : lo ≤ c) (h2 : c ≤ hi) (b : UInt8
   rw [getElem!_pos s.asSlice j (by simp [Utf8Sequence.len] at hlen ⊢; omega)]
   simp
 
-/-- info: 'Leangrep.RegexSyntax.Utf8.byte_covered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms byte_covered
 
 /-! ### The sequences of a class (P13.44) -/
@@ -1666,8 +1652,6 @@ theorem classSequences_ordered (rs : Array ClassUnicodeRange) (h : SortedU rs) :
   rw [this]
   exact ordered_of_leaves ρs hleaf hord
 
-/-- info: 'Leangrep.RegexSyntax.Utf8.classSequences_ordered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms classSequences_ordered
 
 /-! ### P18.5a: `toArrayFast` is `toArray`
@@ -1712,8 +1696,6 @@ theorem find_lengthBoundary (r : ScalarRange) :
       · simp [h1, h2, h3, maxScalarValue]
       · simp [h1, h2, h3]
 
-/-- info: 'Leangrep.RegexSyntax.Utf8.find_lengthBoundary' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
 #print axioms find_lengthBoundary
 
 /-- `contSplit` is `splitContinuation`. -/
@@ -1730,8 +1712,6 @@ theorem contSplit_eq (r : ScalarRange) : contSplit r = Utf8Sequences.splitContin
   unfold contSplit
   cases contRound r 0x3F <;> cases contRound r 0xFFF <;> cases contRound r 0x3FFFF <;> rfl
 
-/-- info: 'Leangrep.RegexSyntax.Utf8.contSplit_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms contSplit_eq
 
 /-- A scalar value read back from its `Char`. -/
@@ -1806,8 +1786,6 @@ theorem encodeRange_eq (r : ScalarRange) :
           Utf8Sequence.fromEncodedRange]
       · rfl
 
-/-- info: 'Leangrep.RegexSyntax.Utf8.encodeRange_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms encodeRange_eq
 
 /-- `toArray.go` reads its iterator through `next` only. -/
@@ -1929,8 +1907,6 @@ theorem go_fast_eq (st : Array ScalarRange) (acc : Array Utf8Sequence) :
 theorem toArrayFast_eq (it : Utf8Sequences) : it.toArrayFast = it.toArray :=
   go_fast_eq it.rangeStack #[]
 
-/-- info: 'Leangrep.RegexSyntax.Utf8.toArrayFast_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms toArrayFast_eq
 end
 

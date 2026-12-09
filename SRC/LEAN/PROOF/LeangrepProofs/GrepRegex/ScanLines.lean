@@ -575,8 +575,6 @@ theorem RegexMatcher.scanCandidateLines_eq (m : RegexMatcher) (hay : ByteArray) 
             rw [key]
             rfl
 
-/-- info: 'Leangrep.GrepRegex.RegexMatcher.scanCandidateLines_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms RegexMatcher.scanCandidateLines_eq
 
 open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir Leangrep.RegexAutomata.Util.Look in
@@ -614,8 +612,6 @@ theorem RegexMatcher.matcher_spec (m : RegexMatcher) (hir : Hir) (hb : m.Built h
     fun hay start cache _ s step => RegexMatcher.scanCandidateLines_eq m hay start cache s step,
     fun hay pos stop cache _ s step => RegexMatcher.foldMatchesTo_eq m hay pos stop cache s step⟩
 
-/-- info: 'Leangrep.GrepRegex.RegexMatcher.matcher_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms RegexMatcher.matcher_spec
 
 end Leangrep.GrepRegex

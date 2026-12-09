@@ -354,8 +354,6 @@ theorem memB_negate (a : IntervalSet ClassBytesRange) (ha : CanonB a.ranges) (x 
     exact ⟨by rw [UInt8.le_iff_toNat_le]; simp, by rw [UInt8.le_iff_toNat_le]; have := x.toNat_lt; simp; omega⟩
   · exact memB_negate_ne a ha hne x
 
-/-- info: 'Leangrep.RegexSyntax.Hir.memB_negate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms memB_negate
 
 /-! ### One pair of byte ranges -/
@@ -801,8 +799,6 @@ theorem memU_negate (a : IntervalSet ClassUnicodeRange) (ha : CanonU a.ranges) (
     exact ⟨Nat.zero_le _, by omega⟩
   · exact memU_negate_ne a ha hne x
 
-/-- info: 'Leangrep.RegexSyntax.Hir.memU_negate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms memU_negate
 
 /-- Negation is complement exactly when no range ends at U+D7FF with the next starting at U+E000. -/
@@ -1031,8 +1027,6 @@ theorem canonB_ext (a b : Array ClassBytesRange) (ha : CanonB a) (hb : CanonB b)
     subst h1; subst h2; rfl
   exact Array.toList_inj.mp ((List.map_inj_right (fun x y h => hinj h)).mp key)
 
-/-- info: 'Leangrep.RegexSyntax.Hir.canonB_ext' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
 #print axioms canonB_ext
 
 /-- The values a `Char` can have, as naturals. -/
@@ -1100,8 +1094,6 @@ theorem canonU_ext_of_no_gapPair (a b : Array ClassUnicodeRange) (ha : CanonU a)
     subst e1; subst e2; rfl
   exact Array.toList_inj.mp ((List.map_inj_right (fun x y h => hinj h)).mp key)
 
-/-- info: 'Leangrep.RegexSyntax.Hir.canonU_ext_of_no_gapPair' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms canonU_ext_of_no_gapPair
 
 /-! ### `push` (P13.36)
@@ -1578,16 +1570,12 @@ theorem memB_push (a : IntervalSet ClassBytesRange) (ha : CanonB a.ranges) (r : 
   rw [this]
   simp only [viewB, UInt8.le_iff_toNat_le]
 
-/-- info: 'Leangrep.RegexSyntax.Hir.memB_push' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms memB_push
 
 theorem canonB_push (a : IntervalSet ClassBytesRange) (ha : CanonB a.ranges) (r : ClassBytesRange)
     (hr : r.start ≤ r.end) : CanonB (a.push r).ranges :=
   (canonG_B _).mp (push_spec viewB a ((canonG_B _).mpr ha) r (UInt8.le_iff_toNat_le.mp hr)).2
 
-/-- info: 'Leangrep.RegexSyntax.Hir.canonB_push' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms canonB_push
 
 theorem memU_push (a : IntervalSet ClassUnicodeRange) (ha : CanonU a.ranges) (r : ClassUnicodeRange)
@@ -1598,16 +1586,12 @@ theorem memU_push (a : IntervalSet ClassUnicodeRange) (ha : CanonU a.ranges) (r 
   rw [this]
   simp only [viewU, char_le_iff]
 
-/-- info: 'Leangrep.RegexSyntax.Hir.memU_push' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms memU_push
 
 theorem canonU_push (a : IntervalSet ClassUnicodeRange) (ha : CanonU a.ranges) (r : ClassUnicodeRange)
     (hr : r.start ≤ r.end) : CanonU (a.push r).ranges :=
   (canonG_U _).mp (push_spec viewU a ((canonG_U _).mpr ha) r ((char_le_iff _ _).mp hr)).2
 
-/-- info: 'Leangrep.RegexSyntax.Hir.canonU_push' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms canonU_push
 
 
@@ -2064,8 +2048,6 @@ theorem memB_intersect (a b : IntervalSet ClassBytesRange) (ha : SortedB a.range
   rw [← memArr_B, ← memArr_B, ← memArr_B]
   exact intersect_mem_gen iviewB a b (sortG_B _ ha) (sortG_B _ hb) _
 
-/-- info: 'Leangrep.RegexSyntax.Hir.memB_intersect' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms memB_intersect
 
 
@@ -2073,8 +2055,6 @@ theorem canonB_intersect (a b : IntervalSet ClassBytesRange) (ha : CanonB a.rang
     CanonB (a.intersect b).ranges :=
   canonB_of_canG _ (intersect_canon_gen iviewB a b (canG_B _ ha) (canG_B _ hb))
 
-/-- info: 'Leangrep.RegexSyntax.Hir.canonB_intersect' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms canonB_intersect
 
 
@@ -2083,8 +2063,6 @@ theorem memU_intersect (a b : IntervalSet ClassUnicodeRange) (ha : SortedU a.ran
   rw [← memArr_U, ← memArr_U, ← memArr_U]
   exact intersect_mem_gen iviewU a b (sortG_U _ ha) (sortG_U _ hb) _
 
-/-- info: 'Leangrep.RegexSyntax.Hir.memU_intersect' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms memU_intersect
 
 
@@ -2092,8 +2070,6 @@ theorem canonU_intersect (a b : IntervalSet ClassUnicodeRange) (ha : CanonU a.ra
     CanonU (a.intersect b).ranges :=
   canonU_of_canG _ (intersect_canon_gen iviewU a b (canG_U _ ha) (canG_U _ hb))
 
-/-- info: 'Leangrep.RegexSyntax.Hir.canonU_intersect' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms canonU_intersect
 
 /-! ### `difference` (P13.38)
@@ -2953,16 +2929,12 @@ theorem memB_difference (a b : IntervalSet ClassBytesRange) (ha : SortedB a.rang
   rw [← memArr_B, ← memArr_B, ← memArr_B]
   exact diff_mem_gen iviewB dviewB a b (sortG_B _ ha) (sortG_B _ hb) _ trivial
 
-/-- info: 'Leangrep.RegexSyntax.Hir.memB_difference' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms memB_difference
 
 theorem canonB_difference (a b : IntervalSet ClassBytesRange) (ha : CanonB a.ranges) (hb : CanonB b.ranges) :
     CanonB (a.difference b).ranges :=
   canonB_of_canG _ (diff_canon_gen iviewB dviewB a b (canG_B _ ha) (canG_B _ hb))
 
-/-- info: 'Leangrep.RegexSyntax.Hir.canonB_difference' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms canonB_difference
 
 /-! #### Scalar values -/
@@ -3078,16 +3050,12 @@ theorem memU_difference (a b : IntervalSet ClassUnicodeRange) (ha : SortedU a.ra
   rw [← memArr_U, ← memArr_U, ← memArr_U]
   exact diff_mem_gen iviewU dviewU a b (sortG_U _ ha) (sortG_U _ hb) _ (char_valid x)
 
-/-- info: 'Leangrep.RegexSyntax.Hir.memU_difference' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms memU_difference
 
 theorem canonU_difference (a b : IntervalSet ClassUnicodeRange) (ha : CanonU a.ranges) (hb : CanonU b.ranges) :
     CanonU (a.difference b).ranges :=
   canonU_of_canG _ (diff_canon_gen iviewU dviewU a b (canG_U _ ha) (canG_U _ hb))
 
-/-- info: 'Leangrep.RegexSyntax.Hir.canonU_difference' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms canonU_difference
 
 
@@ -3447,8 +3415,6 @@ theorem canonB_negate (a : IntervalSet ClassBytesRange) (ha : CanonB a.ranges) :
   rw [← hl] at key
   exact canonB_of_pairwise _ key.1 (by simpa using key.2)
 
-/-- info: 'Leangrep.RegexSyntax.Hir.canonB_negate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms canonB_negate
 
 /-- With the pair, the result is sorted and disjoint but not always canonical (run: 31 of 20,000). -/
@@ -3456,8 +3422,6 @@ theorem sortedU_negate (a : IntervalSet ClassUnicodeRange) (ha : CanonU a.ranges
   have k := negU_key a ha 0 (by omega) (by omega)
   exact sortedU_of_pairwise _ k.1 k.2
 
-/-- info: 'Leangrep.RegexSyntax.Hir.sortedU_negate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms sortedU_negate
 
 theorem canonU_negate_of_no_gapPair (a : IntervalSet ClassUnicodeRange) (ha : CanonU a.ranges) (hg : ¬ GapPair a.ranges) :
@@ -3465,8 +3429,6 @@ theorem canonU_negate_of_no_gapPair (a : IntervalSet ClassUnicodeRange) (ha : Ca
   have k := negU_key a ha 1 (Nat.le_refl _) (fun _ => hg)
   exact canonU_of_pairwise _ k.1 k.2
 
-/-- info: 'Leangrep.RegexSyntax.Hir.canonU_negate_of_no_gapPair' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms canonU_negate_of_no_gapPair
 
 
@@ -3758,8 +3720,6 @@ theorem canonB_canonicalize (rs : Array ClassBytesRange) (h : ValidB rs) :
     UInt8.le_iff_toNat_le.mp ((validB_iff rs).mp h k hk)
   exact (canonG_B _).mp (canonicalize_spec viewB rs hv).1
 
-/-- info: 'Leangrep.RegexSyntax.Hir.canonB_canonicalize' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms canonB_canonicalize
 
 theorem memB_canonicalize (rs : Array ClassBytesRange) (h : ValidB rs) (x : UInt8) :
@@ -3770,23 +3730,17 @@ theorem memB_canonicalize (rs : Array ClassBytesRange) (h : ValidB rs) (x : UInt
   rw [memG_B, memG_B] at this
   exact this
 
-/-- info: 'Leangrep.RegexSyntax.Hir.memB_canonicalize' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms memB_canonicalize
 
 theorem canonB_new (rs : Array ClassBytesRange) (h : ValidB rs) : CanonB (IntervalSet.new rs).ranges := by
   exact canonB_canonicalize rs h
 
-/-- info: 'Leangrep.RegexSyntax.Hir.canonB_new' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms canonB_new
 
 theorem memB_new (rs : Array ClassBytesRange) (h : ValidB rs) (x : UInt8) :
     MemB (IntervalSet.new rs).ranges x ↔ MemB rs x := by
   exact memB_canonicalize rs h x
 
-/-- info: 'Leangrep.RegexSyntax.Hir.memB_new' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms memB_new
 
 theorem canonU_canonicalize (rs : Array ClassUnicodeRange) (h : ValidU rs) :
@@ -3795,8 +3749,6 @@ theorem canonU_canonicalize (rs : Array ClassUnicodeRange) (h : ValidU rs) :
     (char_le_iff _ _).mp ((validU_iff rs).mp h k hk)
   exact (canonG_U _).mp (canonicalize_spec viewU rs hv).1
 
-/-- info: 'Leangrep.RegexSyntax.Hir.canonU_canonicalize' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms canonU_canonicalize
 
 theorem memU_canonicalize (rs : Array ClassUnicodeRange) (h : ValidU rs) (x : Char) :
@@ -3807,23 +3759,17 @@ theorem memU_canonicalize (rs : Array ClassUnicodeRange) (h : ValidU rs) (x : Ch
   rw [memG_U, memG_U] at this
   exact this
 
-/-- info: 'Leangrep.RegexSyntax.Hir.memU_canonicalize' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms memU_canonicalize
 
 theorem canonU_new (rs : Array ClassUnicodeRange) (h : ValidU rs) : CanonU (IntervalSet.new rs).ranges := by
   exact canonU_canonicalize rs h
 
-/-- info: 'Leangrep.RegexSyntax.Hir.canonU_new' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms canonU_new
 
 theorem memU_new (rs : Array ClassUnicodeRange) (h : ValidU rs) (x : Char) :
     MemU (IntervalSet.new rs).ranges x ↔ MemU rs x := by
   exact memU_canonicalize rs h x
 
-/-- info: 'Leangrep.RegexSyntax.Hir.memU_new' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms memU_new
 
 theorem memB_append (a b : Array ClassBytesRange) (x : UInt8) : MemB (a ++ b) x ↔ MemB a x ∨ MemB b x := by
@@ -3892,8 +3838,6 @@ theorem memB_union (a b : IntervalSet ClassBytesRange) (ha : ValidB a.ranges) (h
   · show MemB (IntervalSet.canonicalize (a.ranges ++ b.ranges)) x ↔ _
     rw [memB_canonicalize _ (validB_append _ _ ha hb), memB_append]
 
-/-- info: 'Leangrep.RegexSyntax.Hir.memB_union' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms memB_union
 
 theorem canonB_union (a b : IntervalSet ClassBytesRange) (ha : CanonB a.ranges) (hb : CanonB b.ranges) :
@@ -3903,8 +3847,6 @@ theorem canonB_union (a b : IntervalSet ClassBytesRange) (ha : CanonB a.ranges) 
   · exact ha
   · exact canonB_canonicalize _ (validB_append _ _ ha.1 hb.1)
 
-/-- info: 'Leangrep.RegexSyntax.Hir.canonB_union' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms canonB_union
 
 theorem memU_union (a b : IntervalSet ClassUnicodeRange) (ha : ValidU a.ranges) (hb : ValidU b.ranges) (x : Char) :
@@ -3923,8 +3865,6 @@ theorem memU_union (a b : IntervalSet ClassUnicodeRange) (ha : ValidU a.ranges) 
   · show MemU (IntervalSet.canonicalize (a.ranges ++ b.ranges)) x ↔ _
     rw [memU_canonicalize _ (validU_append _ _ ha hb), memU_append]
 
-/-- info: 'Leangrep.RegexSyntax.Hir.memU_union' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms memU_union
 
 theorem canonU_union (a b : IntervalSet ClassUnicodeRange) (ha : CanonU a.ranges) (hb : CanonU b.ranges) :
@@ -3934,8 +3874,6 @@ theorem canonU_union (a b : IntervalSet ClassUnicodeRange) (ha : CanonU a.ranges
   · exact ha
   · exact canonU_canonicalize _ (validU_append _ _ ha.1 hb.1)
 
-/-- info: 'Leangrep.RegexSyntax.Hir.canonU_union' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms canonU_union
 
 /-! ### `caseFoldSimple` (bytes) -/
@@ -4245,8 +4183,6 @@ theorem memB_caseFoldSimple (a : IntervalSet ClassBytesRange) (ha : ValidB a.ran
       · exact Or.inl h
       · exact Or.inr ⟨r, hr, y, hy, h1, h2⟩
 
-/-- info: 'Leangrep.RegexSyntax.Hir.memB_caseFoldSimple' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms memB_caseFoldSimple
 
 /-- primary-spec (regex-syntax): `IntervalSet.new` of valid ranges keeps their members and is canonical, for bytes and
@@ -4258,8 +4194,6 @@ theorem IntervalSet.new_spec :
     (∀ (rs : Array ClassUnicodeRange), ValidU rs → CanonU (IntervalSet.new rs).ranges) :=
   ⟨memB_new, canonB_new, memU_new, canonU_new⟩
 
-/-- info: 'Leangrep.RegexSyntax.Hir.IntervalSet.new_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms IntervalSet.new_spec
 
 /-- primary-spec (regex-syntax): `push` adds exactly the range's members to a canonical set and keeps it canonical, for
@@ -4275,8 +4209,6 @@ theorem IntervalSet.push_spec :
       CanonU (a.push r).ranges) :=
   ⟨memB_push, canonB_push, memU_push, canonU_push⟩
 
-/-- info: 'Leangrep.RegexSyntax.Hir.IntervalSet.push_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms IntervalSet.push_spec
 
 /-- primary-spec (regex-syntax): `canonicalize` of valid ranges keeps their members and is canonical, for bytes and for
@@ -4288,8 +4220,6 @@ theorem IntervalSet.canonicalize_spec :
     (∀ (rs : Array ClassUnicodeRange), ValidU rs → CanonU (IntervalSet.canonicalize rs)) :=
   ⟨memB_canonicalize, canonB_canonicalize, memU_canonicalize, canonU_canonicalize⟩
 
-/-- info: 'Leangrep.RegexSyntax.Hir.IntervalSet.canonicalize_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms IntervalSet.canonicalize_spec
 
 /-- primary-spec (regex-syntax): `union` has the members of either set (valid inputs) and is canonical (canonical
@@ -4303,8 +4233,6 @@ theorem IntervalSet.union_spec :
     (∀ (a b : IntervalSet ClassUnicodeRange), CanonU a.ranges → CanonU b.ranges → CanonU (a.union b).ranges) :=
   ⟨memB_union, canonB_union, memU_union, canonU_union⟩
 
-/-- info: 'Leangrep.RegexSyntax.Hir.IntervalSet.union_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms IntervalSet.union_spec
 
 /-- primary-spec (regex-syntax): `intersect` has the members of both sets (sorted inputs) and is canonical (canonical
@@ -4319,8 +4247,6 @@ theorem IntervalSet.intersect_spec :
     (∀ (a b : IntervalSet ClassUnicodeRange), CanonU a.ranges → CanonU b.ranges → CanonU (a.intersect b).ranges) :=
   ⟨memB_intersect, canonB_intersect, memU_intersect, canonU_intersect⟩
 
-/-- info: 'Leangrep.RegexSyntax.Hir.IntervalSet.intersect_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms IntervalSet.intersect_spec
 
 /-- primary-spec (regex-syntax): `difference` has the members of the first set that are not in the second (sorted
@@ -4335,8 +4261,6 @@ theorem IntervalSet.difference_spec :
     (∀ (a b : IntervalSet ClassUnicodeRange), CanonU a.ranges → CanonU b.ranges → CanonU (a.difference b).ranges) :=
   ⟨memB_difference, canonB_difference, memU_difference, canonU_difference⟩
 
-/-- info: 'Leangrep.RegexSyntax.Hir.IntervalSet.difference_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms IntervalSet.difference_spec
 
 /-- primary-spec (regex-syntax): `negate` of a canonical set has exactly the non-members (for Unicode also U+D7FF and
@@ -4354,8 +4278,6 @@ theorem IntervalSet.negate_spec :
     (∀ (a : IntervalSet ClassUnicodeRange), CanonU a.ranges → ¬ GapPair a.ranges → CanonU a.negate.ranges) :=
   ⟨memB_negate, canonB_negate, memU_negate, sortedU_negate, canonU_negate_of_no_gapPair⟩
 
-/-- info: 'Leangrep.RegexSyntax.Hir.IntervalSet.negate_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms IntervalSet.negate_spec
 
 end Leangrep.RegexSyntax.Hir

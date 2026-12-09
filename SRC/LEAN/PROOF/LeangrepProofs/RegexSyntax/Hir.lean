@@ -531,8 +531,6 @@ theorem matchEndsB_iff (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (h : Hir)
         (fun x hx e => ih x (Array.mem_toList_iff.mp hx) e)]
     simp
 
-/-- info: 'Leangrep.RegexSyntax.Hir.matchEndsB_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms matchEndsB_iff
 
 /-- A match runs forward: `s ≤ e`. After lean-regex's `Expr.Captures.le`
@@ -541,8 +539,6 @@ theorem Matches.le {lm : LookMatcher} {hay : ByteArray} {hs : Nat} {h : Hir} {s 
     (hm : Matches lm hay hs h s e) : s ≤ e := by
   exact (Matches.span hm).1
 
-/-- info: 'Leangrep.RegexSyntax.Hir.Matches.le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Matches.le
 
 /-! ### `props_sound` (P20.3) -/
@@ -1263,8 +1259,6 @@ theorem props_sound (h : Hir) (hwf : h.WF) : PropsSound h := by
   | concat subs _ ih => exact concat_props subs ih
   | alternation subs _ ih => exact alternation_props subs ih
 
-/-- info: 'Leangrep.RegexSyntax.Hir.props_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms props_sound
 
 
@@ -1391,15 +1385,11 @@ theorem eqb_matches_all (lm : LookMatcher) (hay : ByteArray) (hs : Nat) :
       | exact (h1 _ _ _ _ rfl rfl).elim
       | (rw [eqbList.eq_def] at h; simp at h)
 
-/-- info: 'Leangrep.RegexSyntax.Hir.eqb_matches_all' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms eqb_matches_all
 
 theorem eqb_matches (a b : Hir) (h : Hir.eqb a b = true) (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat) :
     Matches lm hay hs a s e ↔ Matches lm hay hs b s e := by exact (eqb_matches_all lm hay hs).1 a b h s e
 
-/-- info: 'Leangrep.RegexSyntax.Hir.eqb_matches' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms eqb_matches
 
 
@@ -1419,8 +1409,6 @@ theorem empty_spec :
   refine ⟨.empty, fun lm hay hs s e => matches_empty_iff⟩
 
 
-/-- info: 'Leangrep.RegexSyntax.Hir.empty_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms empty_spec
 
 /-- primary-spec (regex-syntax): `Hir.look` is well formed and matches exactly the empty spans where its assertion
@@ -1434,8 +1422,6 @@ theorem look_spec (l : Look) :
   exact and_comm
 
 
-/-- info: 'Leangrep.RegexSyntax.Hir.look_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms look_spec
 
 theorem toUTF8_singleton (c : Char) : (String.singleton c).toUTF8.data.toList = String.utf8EncodeChar c := by
@@ -1594,8 +1580,6 @@ theorem class_spec (cls : Class) (hc : cls.Canon) :
           exact ⟨h1, h2⟩
 
 
-/-- info: 'Leangrep.RegexSyntax.Hir.class_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms class_spec
 
 theorem u32_min_toNat (a b : UInt32) : (min a b).toNat = min a.toNat b.toNat := by
@@ -1762,8 +1746,6 @@ theorem repetition_spec (rep : Repetition) (hwf : rep.sub.WF) (hm : ∀ m, rep.m
     exact repetition_core rep hwf hm
 
 
-/-- info: 'Leangrep.RegexSyntax.Hir.repetition_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms repetition_spec
 
 /-- primary-spec (regex-syntax): `Hir.capture` is well formed and matches exactly what its sub-expression matches. -/
@@ -1773,8 +1755,6 @@ theorem capture_spec (cap : Capture) (hwf : cap.sub.WF) :
   exact ⟨.capture cap hwf, fun lm hay hs s e => matches_capture_iff⟩
 
 
-/-- info: 'Leangrep.RegexSyntax.Hir.capture_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms capture_spec
 
 /-- primary-spec (regex-syntax): `Hir.literal` is well formed and matches exactly its bytes. -/
@@ -1784,8 +1764,6 @@ theorem literal_spec (bytes : ByteArray) :
   exact literal_aux bytes
 
 
-/-- info: 'Leangrep.RegexSyntax.Hir.literal_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms literal_spec
 
 
@@ -2127,8 +2105,6 @@ theorem concat_spec (subs : Array Hir) (hwf : ∀ x ∈ subs.toList, x.WF) :
   exact cFinish_spec this
 
 
-/-- info: 'Leangrep.RegexSyntax.Hir.concat_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms concat_spec
 
 namespace Dec
@@ -3693,8 +3669,6 @@ theorem alternation_spec (subs : Array Hir) (hwf : ∀ x ∈ subs.toList, x.WF) 
   exact alternationGo_spec _ subs hwf
 
 
-/-- info: 'Leangrep.RegexSyntax.Hir.alternation_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms alternation_spec
 
 end Leangrep.RegexSyntax.Hir

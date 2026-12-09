@@ -12,9 +12,13 @@ Deliberate differences from the Rust:
 -/
 namespace Leangrep.Core.Messages
 
-initialize messagesRef : IO.Ref Bool ← IO.mkRef false
-initialize ignoreMessagesRef : IO.Ref Bool ← IO.mkRef false
-initialize erroredRef : IO.Ref Bool ← IO.mkRef false
+/- The three flags are what `initialize x : IO.Ref Bool ← IO.mkRef false` declares, written out
+(an `@[init]` opaque and its init action): the Lean Comparator of the VeriApps certificate parses
+every command and does not classify `initialize`. -/
+private def mkFlag : IO (IO.Ref Bool) := IO.mkRef false
+@[init mkFlag] opaque messagesRef : IO.Ref Bool
+@[init mkFlag] opaque ignoreMessagesRef : IO.Ref Bool
+@[init mkFlag] opaque erroredRef : IO.Ref Bool
 
 /-- `eprintln_locked!`: `rg: ` and the message on stderr. -/
 def eprintlnLocked (msg : String) : IO Unit := do

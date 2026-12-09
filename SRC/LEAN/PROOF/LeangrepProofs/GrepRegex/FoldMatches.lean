@@ -15,7 +15,7 @@ import PROOF.LeangrepProofs.GrepRegex.PrefilterCut
 The default body's search of the copy is the prefilter's (`findAt_pre`); every prefilter reads only the span it is
 given, so the copy and the buffer give the same answer (`find_cut`, from `GrepRegex/PrefilterCut.lean` since P21.20): `findByte_cut` (memchr, memchr2, memchr3),
 `byteSetFind_cut`, `memmemFind_cut` (the one-byte search, the rare-byte prefilter `prefilterFind_cut` and the loops of
-Two-Way, private in `Leangrep/Memchr.lean`, reached through the `memTW.*` aliases), `rabinKarpFindAt_cut`,
+Two-Way, private in `Leangrep/Memchr.lean`, reached through the `Leangrep.Memchr.memmem.TwoWay.*` aliases), `rabinKarpFindAt_cut`,
 `findAtSkip_cut` (the Lean body of Teddy) and `ahoCorasickFind_cut` (for every automaton). Two malformed choices
 would read past the end: a memmem finder whose Two-Way critical position is not inside its needle, and a Rabin-Karp
 skip table whose offset is not below the hash length (or a haystack of `USize.size` bytes or more); `preLocal` is
@@ -42,8 +42,6 @@ theorem find_cut (c : Util.Prefilter.Choice) (a : ByteArray) (hc : RegexMatcher.
     exact Choice.find_extract c a hc start e hlt
   · simp only [hlt, ite_false]
 
-/-- info: 'Leangrep.GrepRegex.find_cut' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms find_cut
 
 /-! ## The default body's search on the copy -/
@@ -260,8 +258,6 @@ theorem findAt_core (m : RegexMatcher) (c : Meta.Core) (hst : m.regex.strat = .c
       rw [searchNofail_hybrid, searchNofail_cut c _ hstop]
       rfl
 
-/-- info: 'Leangrep.GrepRegex.findAt_core' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms findAt_core
 
 /-- `coreMatches` on the buffer up to `stop` is the default body's loop on the copy cut there, on the cache split in
@@ -302,8 +298,6 @@ theorem coreMatches_eq (m : RegexMatcher) (c : Meta.Core) (hst : m.regex.strat =
           · rfl
           · exact ih _ _ _ _ _
 
-/-- info: 'Leangrep.GrepRegex.coreMatches_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms coreMatches_eq
 
 /-- `RegexMatcher`'s `foldMatchesTo` answers what the default body answers, the cache and the state included. -/
@@ -335,8 +329,6 @@ theorem RegexMatcher.foldMatchesTo_eq (m : RegexMatcher) (haystack : ByteArray) 
       exact find_cut p.pre haystack hl start _ hle
     · simp only [hl, Bool.false_eq_true, ↓reduceIte]
 
-/-- info: 'Leangrep.GrepRegex.RegexMatcher.foldMatchesTo_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms RegexMatcher.foldMatchesTo_eq
 
 /-- The sinks' iteration on a `RegexMatcher` (`foldMatchesInContext`, through the override) is P21.11's fold
@@ -348,8 +340,6 @@ theorem RegexMatcher.foldMatchesInContext_eq (searcher : Searcher) (m : RegexMat
   Printer.foldMatchesInContext_eq searcher m cache bytes range s step
     (fun pos stop cache s step => RegexMatcher.foldMatchesTo_eq m bytes pos stop cache s step)
 
-/-- info: 'Leangrep.GrepRegex.RegexMatcher.foldMatchesInContext_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms RegexMatcher.foldMatchesInContext_eq
 
 end Leangrep.GrepRegex

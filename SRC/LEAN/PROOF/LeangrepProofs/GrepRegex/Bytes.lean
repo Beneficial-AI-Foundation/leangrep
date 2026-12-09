@@ -99,8 +99,6 @@ theorem nonMatchingBytes_hirBytes (h : Hir) (hwf : h.WF) :
     HirBytes (fun x => (nonMatchingBytes h).contains x = false) h := by
   exact HirBytes.mono (fun b hb => hb Leangrep.Matcher.ByteSet.full) (rmb_bytes h hwf)
 
-/-- info: 'Leangrep.GrepRegex.nonMatchingBytes_hirBytes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms nonMatchingBytes_hirBytes
 theorem f2_all {P : Hir → Hir → Prop} (Q : Hir → Prop) (hPQ : ∀ x c, P x c → Q c) {L L' : List Hir}
     (h : F2 P L L') : ∀ c ∈ L', Q c := by
@@ -253,8 +251,6 @@ theorem stripFromMatchAscii_bytes (h h' : Hir) (hwf : h.WF) (byte : UInt8)
     (hok : stripFromMatchAscii h byte = .ok h') : HirBytes (· ≠ byte) h' := by
   exact strip_bytes_aux byte h hwf h' hok
 
-/-- info: 'Leangrep.GrepRegex.stripFromMatchAscii_bytes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms stripFromMatchAscii_bytes
 
 theorem fixed_bytes (patterns : Array String) (lt : Matcher.LineTerminator)
@@ -357,8 +353,6 @@ theorem ConfiguredHIR.new_bytes (htr : TranslatesWF) (config : Config) (patterns
               cases hlt'
               exact stripFromMatch_bytes hir v hw _ hv
 
-/-- info: 'Leangrep.GrepRegex.ConfiguredHIR.new_bytes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms ConfiguredHIR.new_bytes
 
 /-- The wrapper keeps `HirBytes` (the looks consume nothing). -/
@@ -379,8 +373,6 @@ theorem ConfiguredHIR.wrapped_bytes (P : UInt8 → Prop) (chir : ConfiguredHIR) 
     · exact h
     · exact HirBytes.look _ _
 
-/-- info: 'Leangrep.GrepRegex.ConfiguredHIR.wrapped_bytes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms ConfiguredHIR.wrapped_bytes
 
 end Leangrep.GrepRegex

@@ -141,8 +141,6 @@ theorem updateHash_hashRange (rk : RabinKarp) (hay : ByteArray) (pos : Nat)
   have : pos + 1 + n = pos + (n + 1) := by omega
   rw [this]; grind
 
-/-- info: 'Leangrep.AhoCorasick.Packed.updateHash_hashRange' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms updateHash_hashRange
 
 /-- P13.1's `hash2pow` is `pow2`. -/
@@ -193,8 +191,6 @@ theorem verifyGo_iff (pat hay : ByteArray) (pos : USize) (h : pos.toNat + pat.si
       intro hall
       exact hb (hall j.toNat (Nat.le_refl _) hjn)
 
-/-- info: 'Leangrep.AhoCorasick.Packed.verifyGo_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms verifyGo_iff
 
 /-- `verify` is the function it was before P18.4a: its body with the comparison written as
@@ -220,8 +216,6 @@ theorem verify_eq (rk : RabinKarp) (id : Nat) (hay : ByteArray) (pos stop : Nat)
     · intro hall i _ hi; exact hall i hi
   · rfl
 
-/-- info: 'Leangrep.AhoCorasick.Packed.verify_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms verify_eq
 
 theorem verify_iff (rk : RabinKarp) (id : Nat) (hay : ByteArray) (pos stop : Nat) :
@@ -230,8 +224,6 @@ theorem verify_iff (rk : RabinKarp) (id : Nat) (hay : ByteArray) (pos stop : Nat
   unfold Occurs
   simp [nat_all_eq_true]
 
-/-- info: 'Leangrep.AhoCorasick.Packed.verify_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms verify_iff
 
 /-- The hash of a window depends only on its bytes. -/
@@ -241,8 +233,6 @@ theorem hashRange_congr (a b : ByteArray) (pa pb len : Nat)
   | zero => rw [hashRange_zero, hashRange_zero]
   | succ n ih => rw [hashRange_succ, hashRange_succ, ih (fun j hj => h j (by omega)), h n (by omega)]
 
-/-- info: 'Leangrep.AhoCorasick.Packed.hashRange_congr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms hashRange_congr
 
 /-- The bucket loop of `new` and `newSuffix` as a fold: what the `for` unfolds to. -/
@@ -259,8 +249,6 @@ theorem bucketIndex_lt (h : UInt64) : bucketIndex h < numBuckets := by
   rw [this]
   exact Nat.mod_lt _ (by omega)
 
-/-- info: 'Leangrep.AhoCorasick.Packed.bucketIndex_lt' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
 #print axioms bucketIndex_lt
 
 theorem bucketsOf_zero (patterns : Array ByteArray) (key : ByteArray → UInt64) :
@@ -345,8 +333,6 @@ theorem bucketsOf_spec (patterns : Array ByteArray) (key : ByteArray → UInt64)
         simpa using this
       · exact hsort b hb
 
-/-- info: 'Leangrep.AhoCorasick.Packed.bucketsOf_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms bucketsOf_spec
 
 /-- What `new` returns: the loop is `bucketsOf`, and the guard held. -/
@@ -442,8 +428,6 @@ theorem new_wf (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.new pats
     pats.size (Nat.le_refl _)
   exact ⟨rfl, hpos, hl1, hl2, (repeat_shift_eq_pow2 _), b1, b2, b3, b4⟩
 
-/-- info: 'Leangrep.AhoCorasick.Packed.new_wf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms new_wf
 
 theorem newSuffix_wf (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.newSuffix pats = some rk) :
@@ -454,8 +438,6 @@ theorem newSuffix_wf (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.ne
   obtain ⟨b1, b2, b3, b4⟩ := bucketsOf_spec pats (suffixKey rk0.hashLen) pats.size (Nat.le_refl _)
   exact ⟨hw.patterns_eq, hw.size_pos, hw.hashLen_pos, hw.hashLen_le, hw.hash2pow_eq, b1, b2, b3, b4⟩
 
-/-- info: 'Leangrep.AhoCorasick.Packed.newSuffix_wf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms newSuffix_wf
 
 /-! ### P13.4: `findAt` and `matchAt` -/
@@ -592,8 +574,6 @@ theorem checkBucket_eq_some_iff (rk : RabinKarp) (pats : Array ByteArray)
       simp_all
     rw [← this]; exact hm0
 
-/-- info: 'Leangrep.AhoCorasick.Packed.checkBucket_eq_some_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms checkBucket_eq_some_iff
 
 /-- The leftmost-first match is unique. -/
@@ -696,8 +676,6 @@ theorem findFrom_eq_some_iff (rk : RabinKarp) (pats : Array ByteArray)
     | some m0 => rw [(h1 m0 hf).unique hm]
     | none => exact absurd hm.occurs (h2 hf _ _ hm.start_ge hm.id_lt)
 
-/-- info: 'Leangrep.AhoCorasick.Packed.findFrom_eq_some_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms findFrom_eq_some_iff
 
 /-- A needle that occurs in `hay[pos:stop]` at `p ≥ pos` leaves room for the window at `pos`. -/
@@ -723,8 +701,6 @@ theorem findAt_eq_some_iff (rk : RabinKarp) (pats : Array ByteArray)
   · simp only [hg, ↓reduceIte]
     exact findFrom_eq_some_iff rk pats wf hay _ (Nat.min_le_right _ _) m _ pos rfl (by omega)
 
-/-- info: 'Leangrep.AhoCorasick.Packed.findAt_eq_some_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms findAt_eq_some_iff
 
 theorem findAt_eq_none_iff (rk : RabinKarp) (pats : Array ByteArray)
@@ -747,8 +723,6 @@ theorem findAt_eq_none_iff (rk : RabinKarp) (pats : Array ByteArray)
         have := h1 m0 hf
         exact absurd this.occurs (hno _ _ this.start_ge this.id_lt)
 
-/-- info: 'Leangrep.AhoCorasick.Packed.findAt_eq_none_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms findAt_eq_none_iff
 
 theorem matchAt_eq_some_iff (rk : RabinKarp) (pats : Array ByteArray)
@@ -773,8 +747,6 @@ theorem matchAt_eq_some_iff (rk : RabinKarp) (pats : Array ByteArray)
       exact ⟨hs, h.id_lt, by have := h.stop_eq; omega, by have := h.occurs; rw [hs] at this; exact this,
         by have := h.first; rw [hs] at this; exact this⟩
 
-/-- info: 'Leangrep.AhoCorasick.Packed.matchAt_eq_some_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms matchAt_eq_some_iff
 
 /-- primary-spec (aho-corasick): a searcher that `RabinKarp.new` builds returns exactly the leftmost-first match in the
@@ -785,8 +757,6 @@ theorem findAt_spec (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.new
     rk.findAt hay pos stop = some m ↔ IsLeftmostFirst pats hay pos (min stop hay.size) m :=
   findAt_eq_some_iff rk pats (new_wf pats rk h) hay pos stop m
 
-/-- info: 'Leangrep.AhoCorasick.Packed.findAt_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms findAt_spec
 
 theorem findAt_none_spec (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.new pats = some rk)
@@ -794,8 +764,6 @@ theorem findAt_none_spec (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKar
     rk.findAt hay pos stop = none ↔ NoOccurrence pats hay pos (min stop hay.size) :=
   findAt_eq_none_iff rk pats (new_wf pats rk h) hay pos stop
 
-/-- info: 'Leangrep.AhoCorasick.Packed.findAt_none_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms findAt_none_spec
 
 /-- primary-spec (aho-corasick): `RabinKarp.matchAt` returns exactly the leftmost-first match that starts at the
@@ -806,8 +774,6 @@ theorem matchAt_spec (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.ne
       (m.start = pos ∧ IsLeftmostFirst pats hay pos (min stop hay.size) m) :=
   matchAt_eq_some_iff rk pats (new_wf pats rk h) hay pos stop m
 
-/-- info: 'Leangrep.AhoCorasick.Packed.matchAt_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms matchAt_spec
 
 /-! ### P13.5: `prefixIds` and `suffixIds` -/
@@ -932,8 +898,6 @@ theorem prefixIds_spec (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.
     · intro id hid hocc
       exact prefixKey_of_occurs rk pats wf hay 0 hay.size id hid hocc
 
-/-- info: 'Leangrep.AhoCorasick.Packed.prefixIds_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms prefixIds_spec
 
 theorem suffixIds_spec (pats : Array ByteArray) (rk : RabinKarp)
@@ -971,8 +935,6 @@ theorem suffixIds_spec (pats : Array ByteArray) (rk : RabinKarp)
       rw [e] at this
       exact this.symm
 
-/-- info: 'Leangrep.AhoCorasick.Packed.suffixIds_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms suffixIds_spec
 
 /-! ### P13.7: the skip scan -/
@@ -1170,8 +1132,6 @@ theorem Skip.new_wf (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.new
       simp only [UInt8.toNat_inj]
     · simp at hs
 
-/-- info: 'Leangrep.AhoCorasick.Packed.Skip.new_wf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Skip.new_wf
 
 
@@ -1185,8 +1145,6 @@ theorem set_of_occurs (pats : Array ByteArray) (rk : RabinKarp) (s : Skip) (wf :
   have := h.2 s.k (by have := hk id hid; have := wf.k_lt; omega)
   exact this.symm
 
-/-- info: 'Leangrep.AhoCorasick.Packed.set_of_occurs' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
 #print axioms set_of_occurs
 
 
@@ -1496,8 +1454,6 @@ theorem findAtSkip_eq (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.n
         exact findAt_min rk hay pos stop
   · simp [hsz]
 
-/-- info: 'Leangrep.AhoCorasick.Packed.findAtSkip_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms findAtSkip_eq
 
 end Leangrep.AhoCorasick.Packed

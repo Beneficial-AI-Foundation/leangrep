@@ -60,8 +60,6 @@ theorem scanFwdFast_eq (dfa : DFA) (cache : Cache) (hay : ByteArray) (stop pos :
     scanFwdFast dfa.classes.classes cache.trans hay stop pos sid = scanFwd dfa cache hay stop pos sid :=
   scanFwdFast_eq_aux dfa cache hay _ stop pos sid rfl
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.scanFwdFast_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms scanFwdFast_eq
 
 end Leangrep.RegexAutomata.Hybrid
@@ -190,8 +188,6 @@ theorem wk_step (dfa : DFA) (hN : FwdNfa dfa) (c : Cache) (sid : LazyStateID) (b
     exact hj a hr
 
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.wk_step' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms wk_step
 
 theorem wk_nextEoi (dfa : DFA) (hN : FwdNfa dfa) (c : Cache) (sid : LazyStateID) (hw : FwdWk dfa c sid) :
@@ -216,8 +212,6 @@ theorem wk_eoi (dfa : DFA) (hN : FwdNfa dfa) (input : Input) (c : Cache) (sid : 
   · rw [(eoiFwd_run_ge dfa input sid mat c hlt).1]
     exact wk_nextEoi dfa hN c sid hw
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.wk_eoi' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms wk_eoi
 
 /-- The end of `find_fwd_imp` leaves the cache `FwdOut`. -/
@@ -240,8 +234,6 @@ theorem fwdFinish_out (dfa : DFA) (hN : FwdNfa dfa) (input : Input) (sid : LazyS
     exact ⟨hF1, hF2 _ (hop.2 hw.tags)⟩
 
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.fwdFinish_out' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms fwdFinish_out
 
 /-- An ID of the map, whose state is the one the map has it for, is not the unknown ID: that ID's row holds the dead
@@ -322,8 +314,6 @@ theorem ss_notUnknown (dfa : DFA) (config : Util.Start.Config) (c : Cache) (hdfa
     · rw [ite_eq_right_of_eq_false _ _ (eq_false hq)]; exact core _
 
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.ss_notUnknown' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms ss_notUnknown
 
 theorem setStart_anchored (input : Input) (p : Nat) (h : input.anchored = .no) : (input.setStart p).anchored = .no := by
@@ -359,8 +349,6 @@ theorem wk_restart (dfa : DFA) (hN : FwdNfa dfa) (input : Input) (hno : input.an
     obtain ⟨hI, hH, -⟩ := hR a hr
     exact hw.of_op hop a hI (fun _ => hH) (hU a hr)
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.wk_restart' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms wk_restart
 
 theorem wk_update (dfa : DFA) (c : Cache) (pos : Nat) (sid : LazyStateID) (hw : FwdWk dfa c sid) :
@@ -439,8 +427,6 @@ theorem wk_scan (dfa : DFA) (hN : FwdNfa dfa) (c : Cache) (hay : ByteArray) (sto
 termination_by stop - pos
 
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.wk_scan' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms wk_scan
 
 /-- A tagged ID has one of the five tags. -/
@@ -596,8 +582,6 @@ theorem fwd_out_aux (dfa : DFA) (hN : FwdNfa dfa) (input : Input) (hno : input.a
     · simp only [hat, ↓reduceDIte]
       exact fwdFinish_out dfa hN input sid mat c hw
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.fwd_out_aux' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms fwd_out_aux
 
 /-- `FwdMid` is a weak ID (the quit ID is allowed). -/
@@ -605,8 +589,6 @@ theorem FwdMid.wk {dfa : DFA} {input : Input} {anch : Bool} {c : Cache} {sid : L
     {mat : Option HalfMatch} (h : FwdMid dfa input anch c sid k mat) : FwdWk dfa c sid :=
   ⟨h.cache, h.tags, h.held, h.prog, h.id.1, h.id.2.1⟩
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.FwdMid.wk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms FwdMid.wk
 
 /-- `FwdInv` is a weak ID (the unknown ID is not a row past the sentinels, and not the dead ID). -/
@@ -626,8 +608,6 @@ theorem FwdInv.wk {dfa : DFA} (hdfa : dfa.Wf) {input : Input} {anch : Bool} {c :
     rw [h2] at this
     cases this
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.FwdInv.wk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms FwdInv.wk
 
 /-- **The cache after the loop (PR-57's note)**: for every input that is not anchored and every prefilter, whatever the
@@ -638,8 +618,6 @@ theorem fwdLoop_out (dfa : DFA) (hN : FwdNfa dfa) (input : Input) (hno : input.a
     FwdOut dfa ((Search.fwdLoop dfa input pre earliest univ k sid mat).runOn c).2 :=
   ((fwd_out_aux dfa hN input hno pre earliest univ (input.end - k)).2 k (Nat.le_refl _)) c sid mat hw
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.fwdLoop_out' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms fwdLoop_out
 
 /-- The same for `fwdAfter`, from a weak ID the transition at `k < input.end` gave. -/
@@ -649,8 +627,6 @@ theorem fwdAfter_out (dfa : DFA) (hN : FwdNfa dfa) (input : Input) (hno : input.
     FwdOut dfa ((Search.fwdAfter dfa input pre earliest univ k sid mat hat).runOn c).2 :=
   ((fwd_out_aux dfa hN input hno pre earliest univ (input.end - k)).1 k (Nat.le_refl _)) hat c sid mat hw
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.fwdAfter_out' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms fwdAfter_out
 
 /-- A start-tagged ID the cache holds names an unanchored start state. -/
@@ -691,8 +667,6 @@ theorem start_info {dfa : DFA} (hN : FwdNfa dfa) {input : Input} {anch : Bool} {
     · exact hnd (hid.2.2.2.2.1 h)
     · rw [hnq] at h; cases h
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.start_info' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms start_info
 
 /-- `FwdInv` at `k + 1` from `FwdMid`, for an ID that is neither the quit nor the dead ID. -/
@@ -734,8 +708,6 @@ theorem mid_inv {dfa : DFA} {input : Input} {anch : Bool} {c : Cache} {sid : Laz
       dead := fun _ h => absurd h hd }
 
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.mid_inv' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms mid_inv
 
 theorem lb_eq (input : Input) (hv : input.ValidH) (p : Nat) (hp : p ≤ input.end) (hlt : input.haystackStart < p) :
@@ -804,8 +776,6 @@ theorem restart_spec (dfa : DFA) (hN : FwdNfa dfa) (input : Input) (hno : input.
     rw [hS]
     simp only [DFA.startIdOf, hA]
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.restart_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms restart_spec
 
 /-- Bytes the quit set does not hold are ASCII, when the NFA has a Unicode word look. -/
@@ -856,8 +826,6 @@ theorem jump_inv {dfa : DFA} (hN : FwdNfa dfa) {input : Input} {anch : Bool} {c 
       rw [h, this, Nat.div_self (stride_pos' dfa)] at hrow
       omega }
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.jump_inv' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms jump_inv
 
 theorem fwdAfter_spec (dfa : DFA) (input : Input) (anch : Bool) (pre : Option Util.Prefilter)
@@ -996,8 +964,6 @@ theorem fwdAfter_spec (dfa : DFA) (input : Input) (anch : Bool) (pre : Option Ut
     simp only [Bool.false_eq_true, ↓reduceIte] at this
     exact hL (k + 1) c sid mat (by omega) (by omega) this m hm
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.fwdAfter_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms fwdAfter_spec
 
 /-! ## P20.17n5 (session 433): `fwdLoop_spec` and `fwd_spec`
@@ -1320,8 +1286,6 @@ theorem fwdLoop_spec (dfa : DFA) (input : Input) (anch : Bool) (pre : Option Uti
     exact fwdFinish_post dfa hN input anch hanch c sid mat hinv hv hno m hm
 
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.fwdLoop_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms fwdLoop_spec
 
 theorem fwd_spec (dfa : DFA) (input : Input) (anch : Bool) (pre : Option Util.Prefilter)
@@ -1339,8 +1303,6 @@ theorem fwd_spec (dfa : DFA) (input : Input) (anch : Bool) (pre : Option Util.Pr
     · exact fun h => absurd h hk
 
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.fwd_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms fwd_spec
 
 /-! ## P20.17o2 (session 435): `findFwdImp_spec` and `trySearchFwd_inv`
@@ -1657,8 +1619,6 @@ theorem findFwdImp_spec (dfa : DFA) (input : Input) (pre : Option Util.Prefilter
           exact (fwd_spec dfa input _ (some p) earliest _ hN rfl hno hearly rfl span.start (hle hFI hse) _ sid none
             hinv).2 hFI m hm
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.findFwdImp_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms findFwdImp_spec
 
 end Leangrep.RegexAutomata.Hybrid

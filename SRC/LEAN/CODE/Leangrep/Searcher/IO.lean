@@ -47,9 +47,14 @@ instance : Reader IO.FS.Handle IO where
 `DEFAULT_BUF_SIZE`). -/
 def STDIN_BUF_SIZE : Nat := 8 * 1024
 
+/- What `initialize` declares, written out (an `@[init]` opaque and its init action): the Lean
+Comparator of the VeriApps certificate parses every command and does not classify `initialize`
+(Core/Messages.lean). -/
+private def mkStdinBuf : IO (IO.Ref ByteArray) := IO.mkRef .empty
+
 /-- What Rust's `Stdin` has read ahead and not yet handed out. It belongs to the process, as
 in Rust: what one search of stdin leaves here, the next one reads first (`rg -m1 a - -`). -/
-initialize stdinBuf : IO.Ref ByteArray ← IO.mkRef .empty
+@[init mkStdinBuf] opaque stdinBuf : IO.Ref ByteArray
 
 /-- Rust's `io::stdin()`: the process's standard input behind `stdinBuf`. -/
 structure Stdin

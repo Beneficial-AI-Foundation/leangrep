@@ -598,8 +598,6 @@ theorem byteClassesFromNfa_refines (cfg : Config) (nfa : NFA) (quit : ByteSet) (
 
 
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.byteClassesFromNfa_refines' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms byteClassesFromNfa_refines
 
 /-- Some member of `q` in `[a, b)` is followed by a non-member, when `a` is a member and `b` is not. -/
@@ -709,8 +707,6 @@ theorem byteClassesFromNfa_quit (cfg : Config) (nfa : NFA) (quit : ByteSet) (a b
     rw [h]
 
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.byteClassesFromNfa_quit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms byteClassesFromNfa_quit
 
 theorem buildFromNfa_quit (cfg : Config) (nfa : NFA) (dfa : DFA)
@@ -730,8 +726,6 @@ theorem buildFromNfa_quit (cfg : Config) (nfa : NFA) (dfa : DFA)
     rw [hdq]
     exact quitSetFromNfa_spec _ nfa q hq hw b hb
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.buildFromNfa_quit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms buildFromNfa_quit
 
 end Leangrep.RegexAutomata.Hybrid
@@ -853,8 +847,6 @@ theorem rep_post_dead (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (mat :
     · simp only [Option.isSome_some, true_iff]
       exact ⟨p, r, e0, hmr⟩
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.rep_post_dead' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms rep_post_dead
 
 theorem rep_post_some (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S : State) (mat : Option HalfMatch)
@@ -865,8 +857,6 @@ theorem rep_post_some (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S : S
     simp at hm
   · exact ⟨p, r, e0, hmr⟩
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.rep_post_some' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms rep_post_some
 
 end Leangrep.RegexAutomata.Hybrid
@@ -1629,8 +1619,6 @@ theorem compile_lookSummary (comp : Compiler) (hirs : Array RegexSyntax.Hir) (nf
     rw [NFA.state, getElem!_neg nfa.states q.asUsize h] at hq
     cases hq
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.compile_lookSummary' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms compile_lookSummary
 
 theorem compile_size (comp : Compiler) (hirs : Array RegexSyntax.Hir)
@@ -1641,8 +1629,6 @@ theorem compile_size (comp : Compiler) (hirs : Array RegexSyntax.Hir)
   have := (build_good b a u nfa hbuild).1
   omega
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.compile_size' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms compile_size
 
 theorem compile_byteSummary (comp : Compiler) (hirs : Array RegexSyntax.Hir) (nfa : NFA)
@@ -1651,8 +1637,6 @@ theorem compile_byteSummary (comp : Compiler) (hirs : Array RegexSyntax.Hir) (nf
   obtain ⟨-, hg⟩ := build_good b a u nfa hb
   exact fun x y h => hg.byteEquiv x y h
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.compile_byteSummary' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms compile_byteSummary
 
 end Leangrep.RegexAutomata.Hybrid
@@ -2303,8 +2287,6 @@ theorem buildFromNfa_wf (cfg : Config) (nfa : NFA) (dfa : DFA)
       obtain ⟨cc, rfl⟩ := key
       exact ⟨rfl, rfl, rfl, rfl, hq, rfl, mid, hm⟩
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.buildFromNfa_wf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms buildFromNfa_wf
 
 end Leangrep.RegexAutomata.Hybrid
@@ -2314,7 +2296,7 @@ end Leangrep.RegexAutomata.Hybrid
 `prefilter_find_le`: whatever prefilter, a candidate does not start after the span's end. The kinds, one lemma each:
 `Memchr.memchr*` and `byteSetFind` return an index below the span's end (`memchr_eq_some_iff`), the memmem finder an
 index `r` with `r + needle.size ≤ stop` (`findSmall_le`, `findLarge_le`: induction on the loops of `TwoWay.find`, whose
-helpers are private: `memTW` is an alias for them), Rabin-Karp a match that starts at a scan position at most `stop`
+helpers are public for these proofs), Rabin-Karp a match that starts at a scan position at most `stop`
 (`findFrom_le`, `findSkipFrom_le`), Aho-Corasick a match that ends where the scan is (`findFwdGo_le`). -/
 namespace Leangrep.RegexAutomata.Hybrid
 open Leangrep.RegexAutomata (StateID PatternID MatchKind)
@@ -2324,45 +2306,34 @@ open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
 open Leangrep.RegexSyntax.Hir (LookSet)
 open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
 
-/- FRAGILE: this `run_cmd` reaches into the port's PRIVATE constants `findSmall`, `findLarge`, `smallStep`, `largeStep`,
-`smallStep_ge`, `largeStep_ge` and `matchRight_ge` of `Leangrep.Memchr.memmem.TwoWay` (`Leangrep/Memchr.lean`) by their mangled
-names (`_private.CODE.Leangrep.Memchr.0.…`) and gives them the aliases `memTW.*`. Why: `twoWay_find_le` needs an induction on the
-loops of `TwoWay.find`, and no public lemma about them exists (`Choice.find_memmem_exact` assumes `hTW` instead). Failure mode: a
-rename or a change of privacy in `Leangrep/Memchr.lean` turns the `memTW.*` names into a build error here, not a wrong proof. -/
-open Lean Elab Command in
-run_cmd do
-  let pfx := Name.mkNum (`_private.CODE.Leangrep.Memchr) 0
-  for n in [`findSmall, `findLarge, `smallStep, `largeStep, `smallStep_ge, `largeStep_ge, `matchRight_ge] do
-    modifyEnv fun env => addAlias env (`memTW ++ n) (pfx ++ `Leangrep.Memchr.memmem.TwoWay ++ n)
-
 open Leangrep.Memchr.memmem in
 theorem findSmall_le (self : TwoWay) (pre : Option Prefilter) (hay needle : ByteArray) (stop period : Nat) (r : Nat)
     (hn : 0 < needle.size) (hp : 0 < period) :
     ∀ (m pos shift : Nat) (ps : PrefilterState), stop + 1 - pos ≤ m →
-      memTW.findSmall self pre hay needle stop period pos shift ps hn hp = some r → r + needle.size ≤ stop := by
+      Leangrep.Memchr.memmem.TwoWay.findSmall self pre hay needle stop period pos shift ps hn hp = some r → r + needle.size ≤ stop := by
   intro m
   induction m with
   | zero =>
     intro pos shift ps hm h
-    rw [memTW.findSmall] at h
+    rw [Leangrep.Memchr.memmem.TwoWay.findSmall] at h
     split at h
     · omega
     · cases h
   | succ m ih =>
     intro pos shift ps hm h
-    rw [memTW.findSmall] at h
+    rw [Leangrep.Memchr.memmem.TwoWay.findSmall] at h
     by_cases hc : pos + needle.size ≤ stop
     · rw [if_pos hc] at h
       split at h
       · cases h
       · rename_i pos1 shift1 i ps1 hstep
-        obtain ⟨hp1, hci⟩ := memTW.smallStep_ge hstep
+        obtain ⟨hp1, hci⟩ := Leangrep.Memchr.memmem.TwoWay.smallStep_ge hstep
         split at h
         · cases h
         · rename_i hgt
           split at h
           · exact ih _ _ _ (by omega) h
-          · have hi := memTW.matchRight_ge (hay := hay) (needle := needle) (pos := pos1) (i := i)
+          · have hi := Leangrep.Memchr.memmem.TwoWay.matchRight_ge (hay := hay) (needle := needle) (pos := pos1) (i := i)
             dsimp only at h
             split at h
             · exact ih _ _ _ (by omega) h
@@ -2375,30 +2346,30 @@ open Leangrep.Memchr.memmem in
 theorem findLarge_le (self : TwoWay) (pre : Option Prefilter) (hay needle : ByteArray) (stop shift : Nat) (r : Nat)
     (hn : 0 < needle.size) (hs : 0 < shift) :
     ∀ (m pos : Nat) (ps : PrefilterState), stop + 1 - pos ≤ m →
-      memTW.findLarge self pre hay needle stop shift pos ps hn hs = some r → r + needle.size ≤ stop := by
+      Leangrep.Memchr.memmem.TwoWay.findLarge self pre hay needle stop shift pos ps hn hs = some r → r + needle.size ≤ stop := by
   intro m
   induction m with
   | zero =>
     intro pos ps hm h
-    rw [memTW.findLarge] at h
+    rw [Leangrep.Memchr.memmem.TwoWay.findLarge] at h
     split at h
     · omega
     · cases h
   | succ m ih =>
     intro pos ps hm h
-    rw [memTW.findLarge] at h
+    rw [Leangrep.Memchr.memmem.TwoWay.findLarge] at h
     by_cases hc : pos + needle.size ≤ stop
     · rw [if_pos hc] at h
       split at h
       · cases h
       · rename_i pos1 ps1 hstep
-        have hp1 := memTW.largeStep_ge hstep
+        have hp1 := Leangrep.Memchr.memmem.TwoWay.largeStep_ge hstep
         split at h
         · cases h
         · rename_i hgt
           split at h
           · exact ih _ _ (by omega) h
-          · have hi := memTW.matchRight_ge (hay := hay) (needle := needle) (pos := pos1) (i := self.criticalPos)
+          · have hi := Leangrep.Memchr.memmem.TwoWay.matchRight_ge (hay := hay) (needle := needle) (pos := pos1) (i := self.criticalPos)
             dsimp only at h
             split at h
             · exact ih _ _ (by omega) h
@@ -2731,8 +2702,6 @@ theorem prefilter_find_le (p : Util.Prefilter) (hay : ByteArray) (span sp : Span
       · have := tryFindFwd_le _ hay _ _ _ mm hmm
         omega
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.prefilter_find_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms prefilter_find_le
 
 theorem ustart_prefix (nfa : NFA) (S : State) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT)
@@ -2749,8 +2718,6 @@ theorem ustart_prefix (nfa : NFA) (S : State) (hwf : nfa.WF) (hsz : nfa.states.s
   refine List.mem_filter.mpr ⟨by rw [hX0]; simp, ?_⟩
   simp [NFA.isCaptureState, hpst]
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.ustart_prefix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms ustart_prefix
 
 
@@ -2850,8 +2817,6 @@ theorem ustart_fresh (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S : St
     · exact absurd h h1'.2
     · exact h.toPath
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.ustart_fresh' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms ustart_fresh
 
 theorem jump_none (nfa : NFA) (input : Input) (anch : Bool) (pre : Util.Prefilter) (p0 k : Nat) (S : State)
@@ -2892,8 +2857,6 @@ theorem jump_none (nfa : NFA) (input : Input) (anch : Bool) (pre : Util.Prefilte
   rintro ⟨pid, s, e, h⟩
   exact hnone pid s e h
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.jump_none' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms jump_none
 
 
@@ -3044,8 +3007,6 @@ theorem startRep (nfa : NFA) (input : Input) (anch : Bool) (k2 : Nat) (st : Star
     · rw [hLH hl]; exact h
     · exact epsReachL_nolook new hcl (hnl hl) h hsid_new
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.startRep' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms startRep
 
 end Leangrep.RegexAutomata.Hybrid
@@ -3210,8 +3171,6 @@ theorem epsilonClosure_agree (nfa : NFA) (L L' : LookSet) (stack : Stack) (set :
     revert hm
     cases ecOut nfa L s <;> exact id
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.epsilonClosure_agree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms epsilonClosure_agree
 
 end Leangrep.RegexAutomata.Hybrid
@@ -3789,8 +3748,6 @@ theorem ec_skip_captures (nfa : NFA) (L : LookSet) (root f0 : StateID) (C : List
     exact cap_strip nfa L hwf hsz {} rfl hp hlt _ hN hp.nodup (fun x _ => by rw [hNm]; nofun)
   · rfl
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.ec_skip_captures' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms ec_skip_captures
 
 end Leangrep.RegexAutomata.Hybrid
@@ -4223,8 +4180,6 @@ theorem recomp_start_eq (nfa : NFA) (input : Input) (k : Nat) (st1 st2 : Start) 
     hfin (recomp nfa (startState0 nfa nfa.startUnanchored st2) (unitAt input.haystack k)), e1, e2]
   rw [hmem]
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.recomp_start_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms recomp_start_eq
 
 end Leangrep.RegexAutomata.Hybrid
@@ -4409,8 +4364,6 @@ theorem jump_rep (nfa : NFA) (input : Input) (anch : Bool) (pre : Util.Prefilter
       (by rw [← hS2']; exact hlook2) hold hacc
     exact ⟨th2, none, by rw [hS2']; exact hth2⟩
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.jump_rep' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms jump_rep
 
 end Leangrep.RegexAutomata.Hybrid
@@ -4450,8 +4403,6 @@ theorem nextState_dead (dfa : DFA) (c : Cache) (b : UInt8) (hdfa : dfa.Wf) (hc :
   simp only [deadId_unknown dfa hdfa]
   rfl
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.nextState_dead' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms nextState_dead
 
 theorem succ_match (nfa : NFA) (kind : MatchKind) (S : State) (u : Util.Alphabet.Unit) (hwf : nfa.WF)
@@ -4559,8 +4510,6 @@ theorem step_rep (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid j : 
   · simp only [hm, ↓reduceIte, hpat hm] at hr ⊢; exact hr
   · simp only [hm] at hr ⊢; exact hr
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.step_rep' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms step_rep
 
 theorem ustart_nomatch (nfa : NFA) (S : State) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT)
@@ -4628,8 +4577,6 @@ theorem compileStarts_decompAny (comp : Compiler) (exprs : Array RegexSyntax.Hir
     subst h5
     exact ⟨s0, s1, s2, pr, ca, true, ⟨_, Compiler.setSizeLimit_ok h0⟩, hiff, by simpa using h1, h2, h3, h4a, h4b⟩
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.compileStarts_decompAny' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms compileStarts_decompAny
 
 theorem compileStarts_closedAny (comp : Compiler) (exprs : Array RegexSyntax.Hir)
@@ -4796,8 +4743,6 @@ theorem compileStarts_closedAny (comp : Compiler) (exprs : Array RegexSyntax.Hir
       simp [Nfa.Thompson.Builder.patchState]
     · exact absurd (hanch.2 (Or.inl hpre)) (by simp [haf])
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.compileStarts_closedAny' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms compileStarts_closedAny
 
 theorem build_noPrefix (comp : Compiler) (exprs : Array RegexSyntax.Hir)
@@ -4815,8 +4760,6 @@ theorem build_noPrefix (comp : Compiler) (exprs : Array RegexSyntax.Hir)
   rw [hsa, hsu]
   exact hg.symm
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.build_noPrefix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms build_noPrefix
 
 end Leangrep.RegexAutomata.Hybrid
@@ -4838,8 +4781,6 @@ theorem stateID_zero_of {s : StateID} (h : s.asUsize = 0) : s = StateID.ZERO := 
     exact UInt32.toNat_inj.1 (by simpa using h')
   subst this; rfl
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.stateID_zero_of' does not depend on any axioms -/
-#guard_msgs in
 #print axioms stateID_zero_of
 
 /-- The alternation `cAltIter` leaves, from a state `s1` with no pattern yet: its start is past `s1`'s states and in the range
@@ -4886,8 +4827,6 @@ theorem compileStarts_altFrame (comp : Compiler) (exprs : Array RegexSyntax.Hir)
       (hitS default ByteArray.empty 0) hca
   exact ⟨hAcc.start_mem.1, hAcc.start_mem.2, hF2⟩
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.compileStarts_altFrame' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms compileStarts_altFrame
 
 theorem compileStarts_prefixStates (comp : Compiler) (exprs : Array RegexSyntax.Hir)
@@ -4977,8 +4916,6 @@ theorem compileStarts_prefixStates (comp : Compiler) (exprs : Array RegexSyntax.
       simp [Nfa.Thompson.Builder.patchState] at hu
     · exact absurd haf (by simp)
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.compileStarts_prefixStates' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms compileStarts_prefixStates
 
 end Leangrep.RegexAutomata.Hybrid
@@ -5440,8 +5377,6 @@ theorem compileStarts_alt (comp : Compiler) (exprs : Array RegexSyntax.Hir)
     · exact Or.inr (Or.inl ⟨by rw [← hsize]; exact h0, h1⟩)
     · exact Or.inr (Or.inr ⟨by rw [← hsize]; exact h0, h1⟩)
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.compileStarts_alt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms compileStarts_alt
 
 end Leangrep.RegexAutomata.Hybrid
@@ -5469,8 +5404,6 @@ theorem gotoPath_alt {S : Array Nfa.Thompson.Builder.State} {n0 : Nat} {E : Nat 
       obtain ⟨a1, a2, a3⟩ := hF _ st h1 h2 h3 hx y (Nfa.Thompson.Builder.goto_mem_succs h)
       exact ih a1 a2 a3
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.gotoPath_alt' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
 #print axioms gotoPath_alt
 
 /-- Two `StateID`s with the same index are equal. -/
@@ -5481,8 +5414,6 @@ theorem stateID_ext_asUsize {p q : StateID} (h : p.asUsize = q.asUsize) : p = q 
   have : v = w := UInt32.toNat_inj.1 h'
   subst this; rfl
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.stateID_ext_asUsize' does not depend on any axioms -/
-#guard_msgs in
 #print axioms stateID_ext_asUsize
 
 theorem compile_prefixShape (comp : Compiler) (hirs : Array RegexSyntax.Hir)
@@ -5617,8 +5548,6 @@ theorem compile_prefixShape (comp : Compiler) (hirs : Array RegexSyntax.Hir)
       rw [hSU, hu0', show StateID.ZERO.asUsize = 0 from by decide, hps]
       exact ⟨this.1, this.2⟩
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.compile_prefixShape' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms compile_prefixShape
 
 end Leangrep.RegexAutomata.Hybrid
@@ -6107,8 +6036,6 @@ theorem build_intoNfa (b : Nfa.Thompson.Builder) (a u : StateID) (nfa : NFA) (h 
   obtain ⟨h1, h2, h3, h4⟩ := intoNfa_fields N
   refine ⟨N, hN, ?_, ?_, ?_, ?_⟩ <;> rw [hN] <;> simp [*]
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.build_intoNfa' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms build_intoNfa
 
 theorem intoNfa_prefixAny (N : NFA) (hwf : N.WF) (sid : StateID) (hsid : sid ∈ N.startPatterns.toList)
@@ -6119,8 +6046,6 @@ theorem intoNfa_prefixAny (N : NFA) (hwf : N.WF) (sid : StateID) (hsid : sid ∈
   exact pfxFold_cover N hwf N.startPatterns.toList (fun x hx => hwf.patterns_lt x hx)
     (N.hasEmpty, N.lookSetPrefixAny) sid hsid q l n h hq
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.intoNfa_prefixAny' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms intoNfa_prefixAny
 
 theorem state_eq_of_states {N M : NFA} (h : N.states = M.states) (a : StateID) : N.state a = M.state a := by
@@ -6288,8 +6213,6 @@ theorem compile_prefixLooks (comp : Compiler) (hirs : Array RegexSyntax.Hir)
     · rw [h, hsx] at hn; cases hn
     · exact hA q l n h hn
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.compile_prefixLooks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms compile_prefixLooks
 
 end Leangrep.RegexAutomata.Hybrid
@@ -6573,8 +6496,6 @@ theorem Lazy.initCache_ok (dfa : DFA) (c : Cache) (hdfa : dfa.Wf)
   refine ⟨c', hr, initOk dfa hdfa c' hT hS hst hM (by rw [hsp']; exact hsp)
     (fun id st h => hsv id st (by rw [← hsv']; exact h)), by rw [hS]; rfl, hsp', hsv', hpr, hcc, hbs, hsc, hmi⟩
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.Lazy.initCache_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Lazy.initCache_ok
 
 
@@ -6613,8 +6534,6 @@ theorem Cache.new_ok (dfa : DFA) (hdfa : dfa.Wf) (hsz : dfa.nfa.states.size ≤ 
     · rw [initMap_ne dfa s h] at hj; cases hj
   · intro id st h; rw [hsvn] at h; cases h
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.Cache.new_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Cache.new_ok
 
 
@@ -6648,8 +6567,6 @@ theorem Cache.search_ok (dfa : DFA) (c : Cache) (pos : Nat) (hc : Cache.Ok dfa c
       exact ⟨⟨Cache.Ok.of_bytes dfa c c.bytesSearched _ hc, rfl, fun P h => h⟩, Cache.Ok.of_bytes dfa c _ _ hc, fun P h => h⟩
 
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.Cache.search_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Cache.search_ok
 
 
@@ -6688,8 +6605,6 @@ theorem Cache.IdOk_mono (dfa : DFA) (c c' : Cache) (j : LazyStateID) (hj : Cache
   rw [getCachedState_mono dfa c c' j h2 hst]; exact h3
 
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.Cache.IdOk_mono' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Cache.IdOk_mono
 
 open Classical in
@@ -7045,8 +6960,6 @@ theorem Lazy.pushState_ok (dfa : DFA) (state : State) (id : LazyStateID) (c : Ca
       rw [hc'Sv] at hi
       exact hD i st hi hjs
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.Lazy.pushState_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Lazy.pushState_ok
 
 theorem tryClear_cases (dfa : DFA) (c : Cache) :
@@ -7265,8 +7178,6 @@ theorem Lazy.tryClearCache_spec (dfa : DFA) (c : Cache) (hdfa : dfa.Wf) (hc : Ca
     rw [hr]
     exact ⟨hpres, hkeep, fun x _ => hsaved⟩
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.Lazy.tryClearCache_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Lazy.tryClearCache_spec
 
 
@@ -7284,8 +7195,6 @@ theorem Lazy.tryClearCache_small (dfa : DFA) (c : Cache) (hdfa : dfa.Wf) (hc : C
     rw [hr]
     exact ⟨hsz, hcc, hsv⟩
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.Lazy.tryClearCache_small' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Lazy.tryClearCache_small
 
 /-- What an operation that may clear the cache did to the tables, on an `ok` exit: it did not clear (the count is
@@ -7375,8 +7284,6 @@ theorem Lazy.nextStateId_spec (dfa : DFA) (c : Cache) (hdfa : dfa.Wf) (hc : Cach
     obtain rfl := Except.ok.inj hid
     exact ⟨hu, h1, h2, h3, h4, h5, Or.inr ⟨hcc, by show c'.states.size ≤ 5; omega, hsv⟩, fun h => absurd h (by omega)⟩
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.Lazy.nextStateId_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Lazy.nextStateId_spec
 
 theorem addState_fits (dfa : DFA) (state : State) (idmap : LazyStateID → LazyStateID) (c : Cache)
@@ -7524,8 +7431,6 @@ theorem Lazy.addState_spec (dfa : DFA) (state : State) (idmap : LazyStateID → 
     · show c3.clearCount = c.clearCount
       rw [hcc3, hfit hf hle]
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.Lazy.addState_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Lazy.addState_spec
 
 /-- `addBuilderState` finds the state in the map (the cache is unchanged) or adds it with `addState`. -/
@@ -7612,8 +7517,6 @@ theorem Lazy.addBuilderState_frame (dfa : DFA) (builder : StateBuilderNFA) (idma
     obtain ⟨-, -, -, -, hF, hcc⟩ := hspec j hj
     exact ⟨hF, hcc⟩
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.Lazy.addBuilderState_frame' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Lazy.addBuilderState_frame
 
 theorem Lazy.addState_keeps (dfa : DFA) (state : State) (idmap : LazyStateID → LazyStateID) (c : Cache)
@@ -7632,8 +7535,6 @@ theorem Lazy.addState_keeps (dfa : DFA) (state : State) (idmap : LazyStateID →
     · rw [hid id0]; exact ⟨h0.1, h0.2.1, h0.2.2.1, h0.2.2.2.1, h0.2.2.2.2.1⟩
     · rw [hid id0]; exact h0.2.2.2.2.2
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.Lazy.addState_keeps' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Lazy.addState_keeps
 
 theorem Lazy.addBuilderState_spec (dfa : DFA) (builder : StateBuilderNFA) (idmap : LazyStateID → LazyStateID)
@@ -7666,8 +7567,6 @@ theorem Lazy.addBuilderState_spec (dfa : DFA) (builder : StateBuilderNFA) (idmap
     obtain ⟨h1, h2, h3, -⟩ := hspec j hj
     exact ⟨h1, h2, h3⟩
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.Lazy.addBuilderState_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Lazy.addBuilderState_spec
 
 /-! ## P20.17g2d1 (session 411): `Lazy.cacheNextState_tags` -/
@@ -7828,8 +7727,6 @@ theorem Lazy.cacheNextState_tags (dfa : DFA) (current : LazyStateID) (u : Util.A
     rw [this] at hdq
     rw [hjq] at hdq; cases hdq
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.Lazy.cacheNextState_tags' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Lazy.cacheNextState_tags
 
 
@@ -8314,8 +8211,6 @@ theorem Lazy.cacheNextState_spec (dfa : DFA) (current : LazyStateID) (u : Util.A
       · show dfa.getCachedState c4 j = _
         rw [hS4, hbuild]
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.Lazy.cacheNextState_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Lazy.cacheNextState_spec
 
 theorem quitId_idOk (dfa : DFA) (hdfa : dfa.Wf) (c : Cache) (hc : Cache.Ok dfa c) :
@@ -8478,8 +8373,6 @@ theorem DFA.nextState_spec (dfa : DFA) (sid : LazyStateID) (b : UInt8) (c : Cach
     obtain ⟨htu, htq⟩ := Lazy.cacheNextState_tags dfa sid (.u8 b) c hdfa hwf hsz hc hsid hu hq he j hj
     refine ⟨hI, hH, fun (h : dfa.quitset.contains b = true) => (by rw [hqb] at h; cases h), fun _ => ⟨htq, htu, b, rfl, hqb, hS⟩⟩
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.DFA.nextState_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms DFA.nextState_spec
 
 theorem DFA.nextEoiState_spec (dfa : DFA) (sid : LazyStateID) (c : Cache) (hdfa : dfa.Wf)
@@ -8530,8 +8423,6 @@ theorem DFA.nextEoiState_spec (dfa : DFA) (sid : LazyStateID) (c : Cache) (hdfa 
     rw [hS]
     exact next_eoi _ _ _ _
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.DFA.nextEoiState_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms DFA.nextEoiState_spec
 
 /-! ## P20.17g2f (session 416): `DFA.startState_spec`: the start state of a configuration is in the cache -/
@@ -8837,8 +8728,6 @@ theorem DFA.startState_spec (dfa : DFA) (config : Util.Start.Config) (c : Cache)
       rw [hdfa.2.1]
       exact ssCore_spec dfa config.anchored hanch _ c hdfa hwf hsz hc
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.DFA.startState_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms DFA.startState_spec
 
 /-! ## P20.17i2 (session 417): `trans_res`: a known entry of the table is a `NextRes` -/
@@ -8873,8 +8762,6 @@ theorem trans_res (dfa : DFA) (c : Cache) (sid : LazyStateID) (b : UInt8) (hdfa 
           have hu' : s.toNat = (dfa.classes.get b).toNat := hu
           omega
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.trans_res' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms trans_res
 
 end Leangrep.RegexAutomata.Hybrid
@@ -8997,8 +8884,6 @@ theorem compileStarts_accAny (comp : Compiler) (exprs : Array RegexSyntax.Hir)
     have := hA.hi_le
     omega
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.compileStarts_accAny' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms compileStarts_accAny
 
 end Leangrep.RegexAutomata.Hybrid
@@ -9036,8 +8921,6 @@ theorem compile_matchPids (comp : Nfa.Thompson.Compiler) (hirs : Array RegexSynt
   rw [hpl]
   simpa [Nfa.Thompson.Builder.patternLen, hsz'] using this
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.compile_matchPids' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms compile_matchPids
 
 end Leangrep.RegexAutomata.Hybrid
@@ -9082,8 +8965,6 @@ theorem step_nostart (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid 
   · have hmat : mat.isSome = true := hm.resolve_left hmj
     exact p2 ha hm (ustart_prefix dfa.nfa _ hN.hwf hN.hsz hN.hpre (hne_of ha) hU)
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.step_nostart' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms step_nostart
 
 end Leangrep.RegexAutomata.Hybrid
@@ -9124,8 +9005,6 @@ theorem next_noprefix (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Boo
   exact (next_prefix nfa kind input anch k S mat th rs b s1 s2 stk S' hS' hwf hsz hpre hsum hkind hrev hv hanch hk hb
     h1 h2 h2e hstk hmem hrep).2.2
 
-/-- info: 'Leangrep.RegexAutomata.Util.Determinize.next_noprefix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms next_noprefix
 
 end Leangrep.RegexAutomata.Util.Determinize
@@ -9193,8 +9072,6 @@ theorem step_nostart_nq (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (s
   · rw [hjmT] at hmj; rw [hnm] at hmj; exact absurd hmj (by decide)
   · exact p2 ha hm (ustart_prefix dfa.nfa _ hN.hwf hN.hsz hN.hpre (hne_of ha) hU)
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.step_nostart_nq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms step_nostart_nq
 
 theorem LazyStateID.untagged_flags (s : LazyStateID) (h : s.isTagged = false) :
@@ -9306,8 +9183,6 @@ theorem scanFwd_aux (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (pos :
     exact ⟨by omega, h2, h3, h4⟩
 termination_by input.end - pos
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.scanFwd_aux' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms scanFwd_aux
 
 theorem scanFwd_spec (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (pos : Nat) (sid : LazyStateID)
@@ -9333,8 +9208,6 @@ theorem scanFwd_spec (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (pos 
             (Search.scanFwd dfa c input.haystack input.end pos sid).next)) := by
   exact scanFwd_aux dfa input anch c pos sid mat hN hv hno hanch (Nat.le_of_lt hpos) hinv hu
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.scanFwd_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms scanFwd_spec
 
 /-! ## P20.17l: the end of the span: `final_flag` and `eoiFwd_spec` (session 421; A-53: `hpre`, `hnd`) -/
@@ -9392,8 +9265,6 @@ theorem final_flag (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Bool) 
   · apply h2 t.1 pid _ hst
     rw [hfind, ht]; rfl
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.final_flag' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms final_flag
 
 theorem getElem_eq_bang (a : ByteArray) (i : Nat) (h : i < a.size) : a[i] = a[i]! := by simp [h]
@@ -9671,8 +9542,6 @@ theorem eoiFwd_spec (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid :
     exact eoi_answer dfa input anch c _ sid j (.eoi 0) mat th rs hN hv hno hanch hrep
       (Or.inl (by unfold unitAt; rw [dif_neg hlt])) hI.2.2.1 hT x.2 (by rw [hx2])
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.eoiFwd_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms eoiFwd_spec
 
 /-- `jump_rep` with `hq`'s second conjunct asked only when the start state depends on the look-behind (`lookSetPrefixAny` not empty,
@@ -9810,8 +9679,6 @@ theorem jump_rep_univ (nfa : NFA) (input : Input) (anch : Bool) (pre : Util.Pref
       (by rw [← hS2']; exact hlook2) hold hacc
     exact ⟨th2, none, by rw [hS2']; exact hth2⟩
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.jump_rep_univ' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms jump_rep_univ
 
 
@@ -9846,8 +9713,6 @@ theorem step_match_some (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (s
   obtain ⟨hs1, hs2, hpath⟩ := hrep.threads.2 t htmem
   exact ⟨pid, t.2, k, hs1, by omega, by rw [hno]; exact ⟨t.1, hpath, hpid⟩⟩
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.step_match_some' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms step_match_some
 
 
@@ -9883,8 +9748,6 @@ theorem eoiFwd_dead (dfa : DFA) (input : Input) (c : Cache) (mat : Option HalfMa
     simp only [runOn_bind, runOn_adapt, nextEoiState_deadId dfa c hdfa hc, hdm]
     rfl
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.eoiFwd_dead' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms eoiFwd_dead
 
 
@@ -9940,8 +9803,6 @@ theorem eoiFwd_spec_tagged (dfa : DFA) (input : Input) (anch : Bool) (c : Cache)
     exact eoi_answer dfa input anch c _ sid j (.eoi 0) mat th rs hN hv hno hanch hrep
       (Or.inl (by unfold unitAt; rw [dif_neg hlt])) hI.2.2.1 hT x.2 (by rw [hx2])
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.eoiFwd_spec_tagged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms eoiFwd_spec_tagged
 
 /-! ## P20.17n2: the dead ID after a transition (session 430)
@@ -10158,8 +10019,6 @@ theorem step_dead_post (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (si
         · exact hA (q, s') hmem y m pid' e' hst hp hm'
       · exact h
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.step_dead_post' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms step_dead_post
 
 /-! ## P20.17n3: the start exit that finds no candidate (session 431)
@@ -10467,8 +10326,6 @@ theorem step_start_none (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (s
   rintro ⟨pid, s, e, h⟩
   exact hnoM pid s e h
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.step_start_none' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms step_start_none
 
 /-! ## P20.17n4: the prefilter's jump over a quit byte (session 432)
@@ -10777,8 +10634,6 @@ theorem step_start_jump (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (s
       hanch hk2 (by rw [← hS2']; exact hlook2) hold hacc
     exact ⟨th2, none, by rw [hS2']; exact hth2⟩
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.step_start_jump' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms step_start_jump
 
 /-! ## P20.17o1: the entry (session 434)
@@ -10805,8 +10660,6 @@ theorem start_dead_post (dfa : DFA) (input : Input) (anch : Bool) (hN : FwdNfa d
   rw [hd] at hth
   exact rep_post_dead dfa.nfa input anch input.start none th none hN.hsa hanch hv hno hth
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.start_dead_post' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms start_dead_post
 
 
@@ -10880,16 +10733,12 @@ theorem entry_jump_rep (dfa : DFA) (input : Input) (anch : Bool) (p : Util.Prefi
     (by rw [← hS2']; exact hlook2) hold hacc
   exact ⟨th2, none, by rw [hS2']; exact hth2⟩
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.entry_jump_rep' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms entry_jump_rep
 
 theorem fwdOut_new (dfa : DFA) (hdfa : dfa.Wf) (hsz : dfa.nfa.states.size ≤ StateID.LIMIT) : FwdOut dfa (Cache.new dfa) := by
   obtain ⟨h1, -, h3⟩ := Cache.new_ok dfa hdfa hsz
   exact ⟨h1, h3 _⟩
 
-/-- info: 'Leangrep.RegexAutomata.Hybrid.fwdOut_new' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms fwdOut_new
 
 end Leangrep.RegexAutomata.Hybrid

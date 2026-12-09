@@ -146,8 +146,6 @@ theorem ExactSub.trans (h1 : ExactSub old mid) (h2 : ExactSub mid new) : ExactSu
 theorem Keeps.trans (h1 : Keeps old mid) (h2 : Keeps mid new) : Keeps old new :=
   ⟨h1.1.trans h2.1, h1.2.trans h2.2⟩
 
-/-- info: 'Leangrep.RegexSyntax.Hir.Keeps.trans' depends on axioms: [propext] -/
-#guard_msgs in
 #print axioms Keeps.trans
 
 theorem Refines.trans (h1 : Refines old mid) (h2 : Refines mid new) : Refines old new := by
@@ -156,8 +154,6 @@ theorem Refines.trans (h1 : Refines old mid) (h2 : Refines mid new) : Refines ol
   obtain ⟨n, hn, hp'⟩ := h2.1 m hm
   exact ⟨n, hn, hp'.trans hp⟩
 
-/-- info: 'Leangrep.RegexSyntax.Hir.Refines.trans' depends on axioms: [propext] -/
-#guard_msgs in
 #print axioms Refines.trans
 
 theorem Refines.refl (a : Array Hir.Literal.Literal) : Refines a a :=
@@ -168,8 +164,6 @@ theorem Keeps.refines (h : Keeps old new) : Refines old new :=
     obtain ⟨l', hl', hp, _⟩ := h.1 l hl
     exact ⟨l', hl', hp⟩, h.2⟩
 
-/-- info: 'Leangrep.RegexSyntax.Hir.Keeps.refines' does not depend on any axioms -/
-#guard_msgs in
 #print axioms Keeps.refines
 
 theorem Keeps.covers (h : Keeps old new) (hc : Covers old M) : Covers new M := by
@@ -180,8 +174,6 @@ theorem Keeps.covers (h : Keeps old new) (hc : Covers old M) : Covers new M := b
   obtain ⟨hle, hlb⟩ := hx' he
   exact hlb.trans (hx hle)
 
-/-- info: 'Leangrep.RegexSyntax.Hir.Keeps.covers' depends on axioms: [propext] -/
-#guard_msgs in
 #print axioms Keeps.covers
 
 theorem Refines.prefixCovers (h : Refines old new) (hc : PrefixCovers old M) : PrefixCovers new M := by
@@ -190,8 +182,6 @@ theorem Refines.prefixCovers (h : Refines old new) (hc : PrefixCovers old M) : P
   obtain ⟨l', hl', hp'⟩ := h.1 l hl
   exact ⟨l', hl', hp'.trans hp⟩
 
-/-- info: 'Leangrep.RegexSyntax.Hir.Refines.prefixCovers' depends on axioms: [propext] -/
-#guard_msgs in
 #print axioms Refines.prefixCovers
 
 theorem ExactSub.exactIs (h : ExactSub old new) (hc : ExactIs old P) : ExactIs new P := by
@@ -199,8 +189,6 @@ theorem ExactSub.exactIs (h : ExactSub old new) (hc : ExactIs old P) : ExactIs n
   obtain ⟨l, hl, hle, hlb⟩ := h l' hl' he
   exact hlb ▸ hc l hl hle
 
-/-- info: 'Leangrep.RegexSyntax.Hir.ExactSub.exactIs' does not depend on any axioms -/
-#guard_msgs in
 #print axioms ExactSub.exactIs
 
 theorem SeqRel.trans {R : Array Hir.Literal.Literal → Array Hir.Literal.Literal → Prop}
@@ -211,8 +199,6 @@ theorem SeqRel.trans {R : Array Hir.Literal.Literal → Array Hir.Literal.Litera
   obtain ⟨l, hl, hlm⟩ := h1 m hm
   exact ⟨l, hl, hR hlm hmn⟩
 
-/-- info: 'Leangrep.RegexSyntax.Hir.SeqRel.trans' does not depend on any axioms -/
-#guard_msgs in
 #print axioms SeqRel.trans
 
 theorem SeqRel.refl {R : Array Hir.Literal.Literal → Array Hir.Literal.Literal → Prop}
@@ -230,8 +216,6 @@ theorem SeqRel.covers {s t : Seq} (h : SeqRel Keeps s t) (hc : SeqCovers s M) : 
   obtain ⟨l, hl, hk⟩ := h l' hl'
   exact hk.covers (hc l hl)
 
-/-- info: 'Leangrep.RegexSyntax.Hir.SeqRel.covers' depends on axioms: [propext] -/
-#guard_msgs in
 #print axioms SeqRel.covers
 
 theorem SeqRel.prefixCovers {s t : Seq} (h : SeqRel Refines s t) (hc : SeqPrefixCovers s M) :
@@ -240,8 +224,6 @@ theorem SeqRel.prefixCovers {s t : Seq} (h : SeqRel Refines s t) (hc : SeqPrefix
   obtain ⟨l, hl, hk⟩ := h l' hl'
   exact hk.prefixCovers (hc l hl)
 
-/-- info: 'Leangrep.RegexSyntax.Hir.SeqRel.prefixCovers' depends on axioms: [propext] -/
-#guard_msgs in
 #print axioms SeqRel.prefixCovers
 
 theorem SeqRel.exactIs {s t : Seq} (h : SeqRel Refines s t) (hc : SeqExactIs s P) : SeqExactIs t P := by
@@ -249,15 +231,11 @@ theorem SeqRel.exactIs {s t : Seq} (h : SeqRel Refines s t) (hc : SeqExactIs s P
   obtain ⟨l, hl, hk⟩ := h l' hl'
   exact hk.2.exactIs (hc l hl)
 
-/-- info: 'Leangrep.RegexSyntax.Hir.SeqRel.exactIs' does not depend on any axioms -/
-#guard_msgs in
 #print axioms SeqRel.exactIs
 
 theorem SeqRel.keeps_refines {s t : Seq} (h : SeqRel Keeps s t) : SeqRel Refines s t :=
   h.mono Keeps.refines
 
-/-- info: 'Leangrep.RegexSyntax.Hir.SeqRel.keeps_refines' does not depend on any axioms -/
-#guard_msgs in
 #print axioms SeqRel.keeps_refines
 
 theorem SeqCovers.mono {s : Seq} (h : SeqCovers s M) (hM : ∀ st w, M' st w → M st w) : SeqCovers s M' :=
@@ -318,8 +296,6 @@ theorem seqRel_map (g : Hir.Literal.Literal → Hir.Literal.Literal) (s : Seq)
 theorem makeInexact_keeps (s : Seq) : SeqRel Keeps s s.makeInexact :=
   seqRel_map (fun x => x.makeInexact) s (fun _ => List.prefix_refl _) (fun x h => by simp [Literal.Literal.makeInexact] at h)
 
-/-- info: 'Leangrep.RegexSyntax.Hir.makeInexact_keeps' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
 #print axioms makeInexact_keeps
 
 /-- `Seq.keepFirstBytes` keeps `Covers`: a trimmed literal becomes inexact. -/
@@ -327,8 +303,6 @@ theorem keepFirstBytes_keeps (s : Seq) (n : Nat) : SeqRel Keeps s (s.keepFirstBy
   seqRel_map (fun x => x.keepFirstBytes n) s (keepFirstBytes_prefix · n)
     (fun x h => by rw [keepFirstBytes_exact x n h]; exact ⟨rfl, by rw [← keepFirstBytes_exact x n h]; exact h⟩)
 
-/-- info: 'Leangrep.RegexSyntax.Hir.keepFirstBytes_keeps' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms keepFirstBytes_keeps
 
 /-- Replacing the last element: what stays, and what is new. -/
@@ -469,8 +443,6 @@ theorem dedup_keeps (s : Seq) : SeqRel Keeps s s.dedup := by
     rw [e] at this
     simpa using this
 
-/-- info: 'Leangrep.RegexSyntax.Hir.dedup_keeps' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms dedup_keeps
 
 theorem union_rel {s o : Seq} {l : Array Hir.Literal.Literal} (h : (s.union o).literals = some l) :
@@ -500,8 +472,6 @@ theorem union_covers {s o : Seq} {M M1 M2 : Nat → List UInt8 → Prop} (h1 : S
   · obtain ⟨x, hx, e⟩ := h2 l2 ho st w h
     exact ⟨x, by simp [Array.toList_append, hx], e⟩
 
-/-- info: 'Leangrep.RegexSyntax.Hir.union_covers' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms union_covers
 
 /-- `Seq.union`: an exact literal of the union is an exact literal of one of the two. -/
@@ -516,8 +486,6 @@ theorem union_exactIs {s o : Seq} {P1 P2 : List UInt8 → Prop} (h1 : SeqExactIs
   · exact Or.inl (h1 l1 hs x hx he)
   · exact Or.inr (h2 l2 ho x hx he)
 
-/-- info: 'Leangrep.RegexSyntax.Hir.union_exactIs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms union_exactIs
 
 /-- The literal `crossForward` builds from an exact `a` of `self` and a `b` of `other`. -/
@@ -660,8 +628,6 @@ theorem crossForward_covers {s o : Seq} {M M1 M2 : Nat → List UInt8 → Prop} 
         exact ⟨t, by rw [List.append_assoc, ht]⟩
       · rw [e1, hx hae, hxb (e2 ▸ he)]
 
-/-- info: 'Leangrep.RegexSyntax.Hir.crossForward_covers' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms crossForward_covers
 
 /-- `Seq.crossForward`: an exact literal of the cross is an exact literal of `self` followed by an exact
@@ -689,8 +655,6 @@ theorem crossForward_exactIs {s o : Seq} {P1 P2 : List UInt8 → Prop} (h1 : Seq
       obtain ⟨e1, e2⟩ := crossLit_spec a b
       exact ⟨a.bytes.data.toList, b.bytes.data.toList, e1, h1 l1 hs a ha hae, h2 l2 ho b hb (e2 ▸ he)⟩
 
-/-- info: 'Leangrep.RegexSyntax.Hir.crossForward_exactIs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms crossForward_exactIs
 
 theorem isInexact_iff (s : Seq) :
@@ -704,8 +668,6 @@ theorem isInexact_iff (s : Seq) :
     · intro h x hx; simpa [Literal.Literal.isExact] using h x hx
     · intro h x hx; simp [Literal.Literal.isExact, h x hx]
 
-/-- info: 'Leangrep.RegexSyntax.Hir.isInexact_iff' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
 #print axioms isInexact_iff
 
 theorem infinite_covers (M : Nat → List UInt8 → Prop) : SeqCovers Seq.infinite M := by
@@ -728,8 +690,6 @@ theorem SeqCovers.of_isInexact {s : Seq} {M M' : Nat → List UInt8 → Prop} (h
     (hin : s.isInexact = true) (hM : ∀ st w, M' st w → ∃ w1, w1 <+: w ∧ M st w1) : SeqCovers s M' :=
   fun l hl => (h l hl).of_inexact ((isInexact_iff s).1 hin l hl) hM
 
-/-- info: 'Leangrep.RegexSyntax.Hir.SeqCovers.of_isInexact' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
 #print axioms SeqCovers.of_isInexact
 
 /-- `Seq.makeInexact` covers every extension of what the sequence covers. -/
@@ -738,8 +698,6 @@ theorem makeInexact_covers {s : Seq} {M M' : Nat → List UInt8 → Prop} (h : S
   intro l hl
   refine (makeInexact_keeps s |>.covers h l hl |>.of_inexact (makeInexact_lits hl) hM)
 
-/-- info: 'Leangrep.RegexSyntax.Hir.makeInexact_covers' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
 #print axioms makeInexact_covers
 
 theorem Literal.Extractor.cross_eq (self : Extractor) (hk : self.kind = .«prefix») (s1 s2 : Seq) :
@@ -775,8 +733,6 @@ theorem Literal.Extractor.cross_covers (self : Extractor) (hk : self.kind = .«p
   have h2' : SeqCovers s2' M2 := by rcases hs2 with rfl | rfl; exact h2; exact infinite_covers _
   exact (keepFirstBytes_keeps _ _).covers (crossForward_covers h1 h2' hM)
 
-/-- info: 'Leangrep.RegexSyntax.Hir.Literal.Extractor.cross_covers' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Literal.Extractor.cross_covers
 
 /-- The extractor's `cross` (prefix kind): an exact literal of the result is an exact literal of `s1`
@@ -789,8 +745,6 @@ theorem Literal.Extractor.cross_exactIs (self : Extractor) (hk : self.kind = .«
   have h2' : SeqExactIs s2' P2 := by rcases hs2 with rfl | rfl; exact h2; exact infinite_exactIs _
   exact ((keepFirstBytes_keeps _ _).keeps_refines).exactIs (crossForward_exactIs h1 h2')
 
-/-- info: 'Leangrep.RegexSyntax.Hir.Literal.Extractor.cross_exactIs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Literal.Extractor.cross_exactIs
 
 /-- The extractor's `union` (prefix kind, with its limits: trimming to 4 bytes, then giving up on `s2`)
@@ -806,8 +760,6 @@ theorem Literal.Extractor.union_covers (self : Extractor) (hk : self.kind = .«p
     · exact infinite_covers _
   exact Hir.union_covers (ha.covers h1) h2' hM
 
-/-- info: 'Leangrep.RegexSyntax.Hir.Literal.Extractor.union_covers' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Literal.Extractor.union_covers
 
 /-- The extractor's `union` (prefix kind): an exact literal of the result is one of `s1` or of `s2`. -/
@@ -822,8 +774,6 @@ theorem Literal.Extractor.union_exactIs (self : Extractor) (hk : self.kind = .«
     · exact infinite_exactIs _
   exact Hir.union_exactIs (ha.keeps_refines.exactIs h1) h2'
 
-/-- info: 'Leangrep.RegexSyntax.Hir.Literal.Extractor.union_exactIs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Literal.Extractor.union_exactIs
 
 def TrieInv (lab : Nat → List UInt8) (t : PreferenceTrie) (kept : Array Hir.Literal.Literal) : Prop :=
@@ -1132,8 +1082,6 @@ theorem insert_spec {lab : Nat → List UInt8} {t : PreferenceTrie} {kept : Arra
     rw [hr0.2.1] at hkb
     exact ⟨⟨lab, hr0⟩, k, hk, by rw [hkb]; exact List.nil_prefix⟩
 
-/-- info: 'Leangrep.RegexSyntax.Hir.insert_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms insert_spec
 
 theorem minimize_refines (lits : Array Hir.Literal.Literal) :
@@ -1199,8 +1147,6 @@ theorem minimize_refines (lits : Array Hir.Literal.Literal) :
         fun y hy he => ⟨y, hsub y hy, he, rfl⟩⟩
 
 
-/-- info: 'Leangrep.RegexSyntax.Hir.minimize_refines' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms minimize_refines
 
 theorem minSeq_refines (x : Seq) :
@@ -1322,8 +1268,6 @@ theorem optimizeByPreference_refines (s : Seq) :
                    subst h; exact hXs)
   · exact Qself
 
-/-- info: 'Leangrep.RegexSyntax.Hir.optimizeByPreference_refines' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms optimizeByPreference_refines
 
 /-- `optimizeForPrefixByPreference` (P20.11): a finite result comes from a finite input, and `Refines` it:
@@ -1332,10 +1276,6 @@ exact literal of the input, byte for byte. -/
 theorem optimizeForPrefixByPreference_refines (s : Seq) :
     SeqRel Refines s s.optimizeForPrefixByPreference := optimizeByPreference_refines s
 
-/-- info: 'Leangrep.RegexSyntax.Hir.optimizeForPrefixByPreference_refines' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms optimizeForPrefixByPreference_refines
 
 theorem isExact_iff (s : Seq) :
@@ -1349,8 +1289,6 @@ theorem isExact_iff (s : Seq) :
     · intro h x hx; simpa [Literal.Literal.isExact] using h x hx
     · intro h x hx; simpa [Literal.Literal.isExact] using h x hx
 
-/-- info: 'Leangrep.RegexSyntax.Hir.isExact_iff' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
 #print axioms isExact_iff
 
 theorem empty_covers {M : Nat → List UInt8 → Prop} (h : ∀ st w, ¬ M st w) : SeqCovers Seq.empty M := by
@@ -1360,8 +1298,6 @@ theorem empty_covers {M : Nat → List UInt8 → Prop} (h : ∀ st w, ¬ M st w)
   intro st w hm
   exact absurd hm (h st w)
 
-/-- info: 'Leangrep.RegexSyntax.Hir.empty_covers' depends on axioms: [propext] -/
-#guard_msgs in
 #print axioms empty_covers
 
 theorem empty_exactIs (P : List UInt8 → Prop) : SeqExactIs Seq.empty P := by
@@ -1371,8 +1307,6 @@ theorem empty_exactIs (P : List UInt8 → Prop) : SeqExactIs Seq.empty P := by
   intro x hx
   simp at hx
 
-/-- info: 'Leangrep.RegexSyntax.Hir.empty_exactIs' depends on axioms: [propext] -/
-#guard_msgs in
 #print axioms empty_exactIs
 
 /-- The one exact literal `bytes` covers the matches that are exactly `bytes`. -/
@@ -1386,8 +1320,6 @@ theorem singleton_covers_exact (bytes : ByteArray) {M : Nat → List UInt8 → P
   exact ⟨Literal.Literal.exact? bytes, by simp, by rw [h st w hm]; exact List.prefix_refl _,
     fun _ => (h st w hm).symm⟩
 
-/-- info: 'Leangrep.RegexSyntax.Hir.singleton_covers_exact' depends on axioms: [propext] -/
-#guard_msgs in
 #print axioms singleton_covers_exact
 
 theorem singleton_exactIs (bytes : ByteArray) {P : List UInt8 → Prop} (h : P bytes.data.toList) :
@@ -1400,8 +1332,6 @@ theorem singleton_exactIs (bytes : ByteArray) {P : List UInt8 → Prop} (h : P b
   subst this
   exact h
 
-/-- info: 'Leangrep.RegexSyntax.Hir.singleton_exactIs' depends on axioms: [propext] -/
-#guard_msgs in
 #print axioms singleton_exactIs
 
 theorem push_rel {s : Seq} {lit : Hir.Literal.Literal} {l' : Array Hir.Literal.Literal}
@@ -1453,8 +1383,6 @@ theorem push_covers {s : Seq} {lit : Hir.Literal.Literal} {M M0 M1 : Nat → Lis
     · exact ⟨y, hy, by rw [hyb]; exact e1, fun he => by rw [hyb]; exact e2 (hye ▸ he)⟩
     · exact ⟨x, by simp [Array.toList_push], e1, e2⟩
 
-/-- info: 'Leangrep.RegexSyntax.Hir.push_covers' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms push_covers
 
 /-- `Seq.push`: an exact literal of the result is one of the sequence, or the pushed literal. -/
@@ -1474,8 +1402,6 @@ theorem push_exactIs {s : Seq} {lit : Hir.Literal.Literal} {P : List UInt8 → P
       subst this
       exact hl he
 
-/-- info: 'Leangrep.RegexSyntax.Hir.push_exactIs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms push_exactIs
 
 theorem Literal.Extractor.enforceLiteralLen_keeps (self : Extractor) (hk : self.kind = .«prefix») (s : Seq) :
@@ -1484,10 +1410,6 @@ theorem Literal.Extractor.enforceLiteralLen_keeps (self : Extractor) (hk : self.
   simp only [hk]
   exact keepFirstBytes_keeps s _
 
-/-- info: 'Leangrep.RegexSyntax.Hir.Literal.Extractor.enforceLiteralLen_keeps' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms Literal.Extractor.enforceLiteralLen_keeps
 
 end ops
@@ -2100,8 +2022,6 @@ theorem Literal.Extractor.extract_covers (self : Extractor) (hk : self.kind = .�
     cases hm with
     | alternation _ _ _ _ x hx hr => exact ⟨x, hx, e, hr, rfl⟩
 
-/-- info: 'Leangrep.RegexSyntax.Hir.Literal.Extractor.extract_covers' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Literal.Extractor.extract_covers
 
 /-! ### The extractor's exact literals, without look-around (P20.11) -/
@@ -2437,8 +2357,6 @@ theorem Literal.Extractor.extract_exactIs (self : Extractor) (hk : self.kind = .
     rintro w ⟨x, hx, hw⟩ lm hay hs s hb
     exact .alternation subs _ s _ x hx (hw lm hay hs s hb)
 
-/-- info: 'Leangrep.RegexSyntax.Hir.Literal.Extractor.extract_exactIs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Literal.Extractor.extract_exactIs
 
 open Leangrep.RegexSyntax.Hir.Literal in
@@ -2449,6 +2367,4 @@ theorem Literal.Extractor.extract_spec (self : Extractor) (hk : self.kind = .«p
     (h.props.lookSet.isEmpty = true → SeqExactIs (self.extract h) (Everywhere h)) :=
   ⟨fun lm hay hs => Literal.Extractor.extract_covers self hk lm hay hs hw, Literal.Extractor.extract_exactIs self hk hw⟩
 
-/-- info: 'Leangrep.RegexSyntax.Hir.Literal.Extractor.extract_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Literal.Extractor.extract_spec

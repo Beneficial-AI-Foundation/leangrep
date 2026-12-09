@@ -568,8 +568,6 @@ theorem DFA.fromNoncontiguous_sem (pats : Array ByteArray) (hpos : 0 < pats.size
     rw [R.bc]; exact (lay_unshuffled pats hpos hne).mono
   exact dfa_sem (new_failWF pats hpos hne) (new_sem pats hpos hne) hmono (new_isMatch pats hpos hne)
 
-/-- info: 'Leangrep.AhoCorasick.DFA.fromNoncontiguous_sem' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms DFA.fromNoncontiguous_sem
 
 end Leangrep.AhoCorasick

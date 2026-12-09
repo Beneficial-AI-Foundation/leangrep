@@ -216,8 +216,6 @@ theorem ConfiguredHIR.new_lineTerminator (htr : TranslatesWF) (config : Config) 
               cases hlt'
               exact (stripFromMatch_avoid hir v hw _ hv).2 lm hay hs s e hm j hj1 hj2
 
-/-- info: 'Leangrep.GrepRegex.ConfiguredHIR.new_lineTerminator' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms ConfiguredHIR.new_lineTerminator
 
 end Leangrep.GrepRegex

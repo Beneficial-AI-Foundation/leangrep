@@ -215,8 +215,6 @@ theorem locate_zeroWidth_spec (buf : ByteArray) (lt : UInt8) (i : Nat) (hsz : bu
         (l.start = 0 ∨ buf[l.start - 1]! = lt)) :=
   ⟨locate_spec buf lt i hsz, fun hi => locate_zero_spec buf lt i hi hsz⟩
 
-/-- info: 'Leangrep.Searcher.Core.locate_zeroWidth_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms locate_zeroWidth_spec
 
 variable {M Caps MErr Cache S : Type} {m : Type → Type} [Monad m] [LawfulMonad m] [Matcher M Caps MErr Cache]
@@ -1786,8 +1784,6 @@ theorem Core.matchByLineFast_eq {M Caps MErr Cache S : Type} {m : Type → Type}
       · exact (Core.loop_eq_roundInvert buf se ma abs bbo hsz hlt P hsink hscan hb ha hmax hstop hinv
           (buf.size + 1) rfl pos cache sink count llv hs hm ln llc hPs hok).symm
 
-/-- info: 'Leangrep.Searcher.Core.matchByLineFast_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Core.matchByLineFast_eq
 
 /-- `Core.matchByLineFast_eq` for `IO`, the monad the search worker's sinks run in. -/
@@ -1803,8 +1799,6 @@ theorem Core.matchByLineFast_eq_io {M Caps MErr Cache S : Type}
     Core.matchByLineFast (m := IO) buf c = Core.matchByLineFastLoop buf c :=
   Core.matchByLineFast_eq buf c hsz hscan P hsink hP
 
-/-- info: 'Leangrep.Searcher.Core.matchByLineFast_eq_io' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Core.matchByLineFast_eq_io
 
 end Leangrep.Searcher

@@ -51,8 +51,6 @@ theorem Gitignore.matchedStripped_spec (gi : Gitignore) (path : String) (isDir :
   cases List.find? (fun i => !gi.globs[i]!.isOnlyDir || isDir)
       (gi.set.matchesCandidate (Candidate.new path)).toList.reverse <;> rfl
 
-/-- info: 'Leangrep.Ignore.Gitignore.matchedStripped_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Gitignore.matchedStripped_spec
 
 -- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/Ignore/Gitignore.lean`)
@@ -85,6 +83,4 @@ theorem Gitignore.matchedStripped_lastRule (gi : Gitignore) (path : String) (isD
   unfold lastRule
   rfl
 
-/-- info: 'Leangrep.Ignore.Gitignore.matchedStripped_lastRule' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Gitignore.matchedStripped_lastRule

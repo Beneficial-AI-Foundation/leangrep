@@ -606,8 +606,6 @@ theorem Extractor.extractUntagged_bytes (P : UInt8 → Prop) (h : Hir) (hb : Hir
   · simp [Seq.infinite] at hl
 
 
-/-- info: 'Leangrep.GrepRegex.Extractor.extractUntagged_bytes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Extractor.extractUntagged_bytes
 
 end Leangrep.GrepRegex

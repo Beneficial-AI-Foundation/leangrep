@@ -348,8 +348,6 @@ theorem nonMatchingBytes_spec (h : Hir) (hwf : h.WF) (lm : LookMatcher) (hay : B
     (nonMatchingBytes h).contains hay[j]! = false := by
   exact rmb_spec h hwf lm hay hs s e hm ByteSet.full j hj1 hj2
 
-/-- info: 'Leangrep.GrepRegex.nonMatchingBytes_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms nonMatchingBytes_spec
 
 end Leangrep.GrepRegex

@@ -103,10 +103,15 @@ def stdinKind : IO FdKind := do
   | 6 => return .socket
   | _ => return .other
 
+/- What `initialize` declares, written out (an `@[init]` opaque and its init action): the Lean
+Comparator of the VeriApps certificate parses every command and does not classify `initialize`
+(Core/Messages.lean). -/
+private def mkStdinRaw : IO (IO.Ref Bool) := IO.mkRef false
+
 /-- Whether `readStdin` reads descriptor 0 itself. Off until `Cli.sanitizeStandardFds` finds that
 descriptor 0 was inherited: when it was closed at start, the runtime owns what is there now and
 only the stream `IO.getStdin` returns was replaced (`Cli.lean`'s header). -/
-initialize stdinRaw : IO.Ref Bool ← IO.mkRef false
+@[init mkStdinRaw] opaque stdinRaw : IO.Ref Bool
 
 /-- `read` on stdin's descriptor: at most `n` bytes, as many as are there now (fewer than `n`
 while a pipe's writer is still open), none at the end of the input. Lean's `Handle.read` waits

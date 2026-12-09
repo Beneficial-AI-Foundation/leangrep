@@ -40,8 +40,6 @@ theorem TwoWayAgrees.hTW (htw : TwoWayAgrees) (kind : MatchKind) (needles : Arra
   rw [hf]
   exact htw needles[0]! h start stop hne hsz
 
-/-- info: 'Leangrep.RegexAutomata.Meta.TwoWayAgrees.hTW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms TwoWayAgrees.hTW
 
 -- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/RegexAutomata/Meta/Regex.lean`)
@@ -59,8 +57,6 @@ theorem Choice.find_start_ge (kind : MatchKind) (needles : Array ByteArray) (c :
   obtain ⟨id, _, hocc, _⟩ := (Choice.find_exact kind needles c hc hay span sp hsz hTW).1 h
   exact hocc.1
 
-/-- info: 'Leangrep.RegexAutomata.Util.Choice.find_start_ge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Choice.find_start_ge
 
 
@@ -82,8 +78,6 @@ theorem Prefilter.new_mono (htw : TwoWayAgrees) (kind : MatchKind) (needles : Ar
   obtain ⟨c, hc, rfl⟩ := Option.map_eq_some_iff.1 hpf
   exact Util.Choice.find_start_ge kind needles c hc hay span sp hsz (htw.hTW kind needles c hc) hf
 
-/-- info: 'Leangrep.RegexAutomata.Meta.Prefilter.new_mono' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Prefilter.new_mono
 
 
@@ -144,8 +138,6 @@ theorem prefixPrefilter_skips (htw : TwoWayAgrees) (hirs : Array Hir) (hwf : ∀
     cases hsp
     omega
 
-/-- info: 'Leangrep.RegexAutomata.Meta.prefixPrefilter_skips' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms prefixPrefilter_skips
 
 
@@ -194,8 +186,6 @@ theorem AltDenotes.matches_iff {alt : Hir} {bs : List UInt8} (h : AltDenotes alt
     rw [matches_concat_iff]
     exact hl.seq_iff lm hay hs s e
 
-/-- info: 'Leangrep.RegexAutomata.Meta.AltDenotes.matches_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms AltDenotes.matches_iff
 
 
@@ -381,8 +371,6 @@ theorem Pre.fromPrefixes_half (htw : TwoWayAgrees) (cfg : Config) (hirs : Array 
     rw [hf] at hsp
     cases hsp
 
-/-- info: 'Leangrep.RegexAutomata.Meta.Pre.fromPrefixes_half' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Pre.fromPrefixes_half
 
 /-- `Pre` from `Pre.fromAlternationLiterals` answers a half search as the HIRs' specification says. -/
@@ -465,10 +453,6 @@ theorem Pre.fromAlternationLiterals_half (cfg : Config) (hirs : Array Hir) (pre 
     obtain ⟨-, h1, h2, i, hil, hb, he⟩ := (E pid s e).1 hme
     exact hf s i h1 hil (hO i hil s hb (by omega))
 
-/-- info: 'Leangrep.RegexAutomata.Meta.Pre.fromAlternationLiterals_half' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms Pre.fromAlternationLiterals_half
 
 end Leangrep.RegexAutomata.Meta
@@ -501,8 +485,6 @@ theorem compile_reverse (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈ hi
     (Compiler.compileStarts_G Nfa.Thompson.Compiler.CLeaves.utf comp hrevc hirs hwf _ (a, u) b hcs rfl).2
   rw [hrev, hbr]
 
-/-- info: 'Leangrep.RegexAutomata.Meta.compile_reverse' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms compile_reverse
 
 /-- `DFA.trySearchFwd_spec`'s `hun`: from `compile_spec`'s anchored and unanchored conjuncts. -/
@@ -522,8 +504,6 @@ theorem compile_hun (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.t
     obtain ⟨hp, hm⟩ := (hA hay hs s e pid).1 hacc
     exact ⟨hp, s, h1, h2, hm⟩
 
-/-- info: 'Leangrep.RegexAutomata.Meta.compile_hun' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms compile_hun
 
 /-- The link behind `DFA.trySearchFwd_spec`'s `hapre`: a forward NFA with one start state for both searches was compiled
@@ -593,8 +573,6 @@ theorem compile_starts_eq (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈ 
       rw [← hsh.gotoPath_eq hz, ← hSA, heq, hSU]
     exact hne z hz (hinj _ _ sz _ hsz' hbu hzn hsu h1)
 
-/-- info: 'Leangrep.RegexAutomata.Meta.compile_starts_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms compile_starts_eq
 
 /-- `Start` is bit 0, so a bit set in both words survives the `&&&` (the bit test of `LookSet.contains .start`). -/
@@ -662,10 +640,6 @@ theorem RegexInfo.isAlwaysAnchoredStart_of (config : Config) (hirs : Array Hir) 
     obtain ⟨x, hx, rfl⟩ : ∃ a, a ∈ hirs ∧ a.properties = q := by simpa [Array.toList_map] using hq
     exact h x (by simpa using hx)
 
-/-- info: 'Leangrep.RegexAutomata.Meta.RegexInfo.isAlwaysAnchoredStart_of' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms RegexInfo.isAlwaysAnchoredStart_of
 
 /-- The NFA's `InputMatchH` is the HIRs' (`compile_spec`'s anchored conjunct), for an unanchored search. -/
@@ -683,8 +657,6 @@ theorem NFA.inputMatch_iff (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈
   · rintro ⟨hp, h1, h2, -, hm⟩
     exact ⟨h1, h2, hp, hm⟩
 
-/-- info: 'Leangrep.RegexAutomata.Meta.NFA.inputMatch_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms NFA.inputMatch_iff
 
 /-- A pattern index below `PatternID.LIMIT` survives `PatternID.newUnchecked` and `asUsize`. -/
@@ -722,8 +694,6 @@ theorem NFA.halfSpec_meta (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈ 
     obtain ⟨s, h1, h2⟩ := h
     exact ⟨s, (hiff _ _ _).1 h1, fun pid s' e' hm' => h2 _ s' e' (hback pid s' e' hm')⟩
 
-/-- info: 'Leangrep.RegexAutomata.Meta.NFA.halfSpec_meta' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms NFA.halfSpec_meta
 
 end Leangrep.RegexAutomata.Meta
@@ -853,8 +823,6 @@ theorem strategyNew_cases (cfg : Config) (hirs : Array Hir) (strat : Strategy)
         have hp := Core.new_pre _ _ _ _ hc
         exact Or.inr ⟨core, rfl, by rw [hp]; exact hc, by rw [hp]; exact CorePre.none _ _⟩
 
-/-- info: 'Leangrep.RegexAutomata.Meta.strategyNew_cases' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms strategyNew_cases
 
 /-- The prefix literals of no pattern are no needle, so there is no prefilter. -/
@@ -862,8 +830,6 @@ theorem prefixes_nil (kind : MatchKind) (lits : Array Hir.Literal.Literal)
     (h : (Util.Prefilter.prefixes kind #[]).literals = some lits) : lits = #[] := by 
   exact prefixes_nil_aux kind lits h
 
-/-- info: 'Leangrep.RegexAutomata.Meta.prefixes_nil' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms prefixes_nil
 
 /-- What `Core.new` builds: the compiler's configuration, its NFA, the PikeVM, the lazy DFA's NFA. -/
@@ -898,8 +864,6 @@ theorem Core.new_facts (info : RegexInfo) (pre : Option Util.Prefilter) (hirs : 
           obtain ⟨nr, -, hnr⟩ := Option.bind_eq_some_iff.1 hh
           exact ⟨nr, hnr⟩
 
-/-- info: 'Leangrep.RegexAutomata.Meta.Core.new_facts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Core.new_facts
 
 /-- The forward lazy DFA of `hybridEngineNew` is built from the NFA by `buildFromNfa` with a configuration that has the
@@ -918,8 +882,6 @@ theorem hybridEngineNew_forward (info : RegexInfo) (pre : Option Util.Prefilter)
       exact ⟨_, hf, rfl, rfl⟩
     · cases h
 
-/-- info: 'Leangrep.RegexAutomata.Meta.hybridEngineNew_forward' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms hybridEngineNew_forward
 
 /-- The lazy DFA's `trySearch` leaves the forward cache as its forward search does (the reverse search has a cache of
@@ -943,8 +905,6 @@ theorem Hybrid.Regex.trySearch_forward (hy : Hybrid.Regex) (input : Input) (rc :
         obtain ⟨res2, rc2⟩ := t
         rcases res2 with e | _ | st <;> rfl
 
-/-- info: 'Leangrep.RegexAutomata.Meta.Hybrid.Regex.trySearch_forward' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Hybrid.Regex.trySearch_forward
 
 end Leangrep.RegexAutomata.Meta
@@ -1470,8 +1430,6 @@ theorem Core.spec (htw : TwoWayAgrees) (cfg : Config) (hirs : Array Hir) (hwf : 
         (fun hy' h => by obtain rfl := hyeq hy' h; exact dkeep),
         (fun hy' h => by obtain rfl := hyeq hy' h; exact dspec)⟩
 
-/-- info: 'Leangrep.RegexAutomata.Meta.Core.spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Core.spec
 
 end
@@ -1660,8 +1618,6 @@ theorem Regex.spec (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toLis
       · exact Pre.fromAlternationLiterals_half cfg hirs p h _ input hv hno
   · exact Core.spec htw cfg hirs hwf hutf8 hkind core hcore hpre
 
-/-- info: 'Leangrep.RegexAutomata.Meta.Regex.spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Regex.spec
 
 
@@ -1678,8 +1634,6 @@ theorem Regex.CacheOf.inv (re : Regex) (Inv : Cache → Prop) (hcreate : Inv re.
   | search input hsz c _ hno ih => exact (hkeep input c ih hsz hno).2.2.1
   | searchSlots input hsz slots c _ hno ih => exact (hkeep input c ih hsz hno).2.2.2 slots
 
-/-- info: 'Leangrep.RegexAutomata.Meta.Regex.CacheOf.inv' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Regex.CacheOf.inv
 
 
@@ -1698,8 +1652,6 @@ theorem Regex.searchHalfWith_specImp (cfg : Config) (hirs : Array Hir) (hwf : �
     ⟨r.1, r.2.1, r.2.2.1, r.2.2.2.1⟩) c hc
   exact (hk input c hinv hin.size_lt hno).2.2.2.2.1 hin hearly
 
-/-- info: 'Leangrep.RegexAutomata.Meta.Regex.searchHalfWith_specImp' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Regex.searchHalfWith_specImp
 
 /-- `Regex.isMatchWith_spec`'s proof on the haystack itself (`Input.ValidH`, P21.19). The meta regex's `isMatch` says whether a match exists. Part of `Regex.searchHalfWith_isMatchWith_spec` (A-71). -/
@@ -1715,8 +1667,6 @@ theorem Regex.isMatchWith_specImp (cfg : Config) (hirs : Array Hir) (hwf : ∀ h
     ⟨r.1, r.2.1, r.2.2.1, r.2.2.2.1⟩) c hc
   exact (hk input c hinv hin.size_lt hno).2.2.2.2.2 hin
 
-/-- info: 'Leangrep.RegexAutomata.Meta.Regex.isMatchWith_specImp' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Regex.isMatchWith_specImp
 
 /-- The meta regex's half search finds the end of a match that starts where the leftmost matches start, or says there is
@@ -1732,8 +1682,6 @@ theorem Regex.searchHalfWith_spec (cfg : Config) (hirs : Array Hir) (hwf : ∀ h
   exact halfSpec_cut.mpr
     (Regex.searchHalfWith_specImp cfg hirs hwf re hok hutf8 hkind htw input.cut hin.cut hno hearly c hc)
 
-/-- info: 'Leangrep.RegexAutomata.Meta.Regex.searchHalfWith_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Regex.searchHalfWith_spec
 
 /-- The meta regex's `isMatch` says whether a match exists. Part of `Regex.searchHalfWith_isMatchWith_spec` (A-71). -/
@@ -1747,8 +1695,6 @@ theorem Regex.isMatchWith_spec (cfg : Config) (hirs : Array Hir) (hwf : ∀ h �
   exact (Regex.isMatchWith_specImp cfg hirs hwf re hok hutf8 hkind htw input.cut hin.cut hno c hc).trans
     (exists_congr fun _ => exists_congr fun _ => exists_congr fun _ => inputMatch_cut.symm)
 
-/-- info: 'Leangrep.RegexAutomata.Meta.Regex.isMatchWith_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Regex.isMatchWith_spec
 
 /-- `Regex.searchHalfWith_spec` for an input with no end but its haystack's size (`Input.ValidH`), on the haystack:
@@ -1764,8 +1710,6 @@ theorem Regex.searchHalfWith_specH (cfg : Config) (hirs : Array Hir) (hwf : ∀ 
   rw [halfSpec_cut, Input.cut_eq input hin.noEnd] at h
   exact h
 
-/-- info: 'Leangrep.RegexAutomata.Meta.Regex.searchHalfWith_specH' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
 #print axioms Regex.searchHalfWith_specH
 
 /-- primary-spec (closing): the meta regex's half search finds the end of a match that starts where the leftmost matches
@@ -1783,10 +1727,6 @@ theorem Regex.searchHalfWith_isMatchWith_spec (cfg : Config) (hirs : Array Hir) 
   ⟨fun hearly => Regex.searchHalfWith_spec cfg hirs hwf re hok hutf8 hkind htw input hin hno hearly c hc,
     Regex.isMatchWith_spec cfg hirs hwf re hok hutf8 hkind htw input hin hno c hc⟩
 
-/-- info: 'Leangrep.RegexAutomata.Meta.Regex.searchHalfWith_isMatchWith_spec' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
 #print axioms Regex.searchHalfWith_isMatchWith_spec
 
 
