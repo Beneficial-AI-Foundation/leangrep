@@ -115,9 +115,9 @@ texts that every match contains, none of which contains a byte that can never be
 the line terminator; no match contains the line terminator; and no match contains a byte listed as
 never part of a match. The meaning the other specs give your patterns is the meaning of that parsed
 form. That the parser and translator produce the right parsed form for the pattern text, and that
-the -x and -w wrappings mean whole line and whole word, is tested against Rust's regex crates, not
-proved; so is the assumption made here that the translator always produces a well-formed parsed
-form.
+the -x and -w wrappings mean whole line and whole word, is tested (the parser and translator against
+Rust's regex crates, -x and -w against ripgrep), not proved; so is the assumption made here that the
+translator always produces a well-formed parsed form.
 -/
 def _root_.LeangrepSpec.matcher_built_from_patterns : Prop :=
   ∀ (htr : TranslatesWF) (b : RegexMatcherBuilder) (patterns : Array String) (m : RegexMatcher)

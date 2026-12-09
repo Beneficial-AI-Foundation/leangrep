@@ -210,15 +210,16 @@ open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
 
 /--SECONDARY SPEC
 leangrep's always-available search engine (the PikeVM), built for first-match-wins from a
-well-formed state machine of at most the allowed number of states whose start states have the shape
-the compiler gives them, with byte-level (not character-level) empty matches: its working memory
-stays valid through every search on text whose size fits the computer's address range; on a valid
-search window of the text up to its end that does not require the match to start at its beginning,
-its search for a match end reports the end of a match that starts where the leftmost matches start
-(a match of the state machine: nfa_compiler_correct relates it to the patterns), or nothing exactly
-when no pattern matches (outside stop-at-the-first-hit mode), and its yes/no check is exact. This
-holds provided its optional quick pre-scan never reports a position before the window and never
-skips past a place where a match could start.
+well-formed state machine of at most the allowed number of states such that, when its two start
+states (match here, match here or later) are the same, every match it accepts starts at the search's
+start, with byte-level (not character-level) empty matches: its working memory stays valid through
+every search on text whose size fits the computer's address range; on a valid search window of the
+text up to its end that does not require the match to start at its beginning, its search for a match
+end reports the end of a match that starts where the leftmost matches start (a match of the state
+machine: nfa_compiler_correct relates it to the patterns), or nothing exactly when no pattern
+matches (outside stop-at-the-first-hit mode), and its yes/no check is exact. This holds provided its
+optional quick pre-scan never reports a position before the window and never skips past a place
+where a match could start.
 -/
 def _root_.LeangrepSpec.pikevm_search_correct : Prop :=
   ∀ (cfg : PikeVM.Config) (nfa : NFA) (vm : PikeVM)

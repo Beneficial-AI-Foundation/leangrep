@@ -27129,3 +27129,19 @@ failed, 25968 skipped` (the same as session 489); `difftest-selftest: 26 passed,
 failed`; `lint: ok`; `python3 SRC/packaging/check_axioms.py specs.csv LeangrepProofs PROOF.LeangrepProofs` `axioms ok:
 7 specs`. PORT_MAP.md unchanged (no port module changed status). The uncommitted change to
 `CODE/Leangrep/AhoCorasick/Packed/RabinKarp.lean` in the checkout is not this session's and is not committed.
+
+## Session 490, continued: the review's follow-ups
+
+- **Two verdicts changed by the session, for the user to confirm** (A-87): `ignore_sources_combine` PRIMARY (the
+  table said demote), the three `fast_line_search_same_*` SECONDARY with no merged spec (the table said merge).
+- **English checked against the definitions:** `pikevm_search_correct` now says what `NFA.StartsAnchored` is (when the
+  two start states are the same, every accepted match starts at the search's start); `matcher_built_from_patterns`
+  says -x and -w are tested against ripgrep (difftest), the parser and translator against Rust's regex crates;
+  `gitignore_matching_rule_decides` says a deciding "!" rule makes this file's answer a whitelist, and that "one glob
+  for each rule" is read from `addLine`, not proved (a lemma was tried; `addLine`'s `do` block timed out). Class
+  negation's only callers are in `Hir/Translate.lean` (PR-74's claim checked).
+- **`SRC/scripts/gen-specs-csv.py`** committed (CLAUDE.md "Build and test"); `specs.csv` regenerated with it.
+- **P21.22's note** checked: `git apply --check --exclude='SRC/LEAN/SPEC/*'` of its extracted patch passes on
+  `6001079`, the plain one fails on the two graph files; its pinned counts move to 411 and 413 jobs and 689 guards.
+- **The tested tree** had the foreign uncommitted change to `RabinKarp.lean` in it: a rename of a hypothesis (`hj` to
+  `_hj`, four lines), which changes no behaviour and no count.

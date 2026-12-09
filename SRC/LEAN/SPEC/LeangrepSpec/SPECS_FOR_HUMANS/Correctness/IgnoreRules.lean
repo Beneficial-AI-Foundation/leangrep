@@ -51,11 +51,11 @@ namespace Leangrep.Ignore.GitignoreBuilder
 open Leangrep.Globset
 
 /--PRIMARY SPEC
-For the rules of a .gitignore file that leangrep has built (one glob for each rule, as adding the
-file's lines one by one keeps them), the rule that decides whether a path is ignored is the last rule
-whose glob matches the path and that applies to this kind of entry (a directory-only rule is skipped
-for a file); a "!" rule that decides means the path is not ignored, and no such rule means the file
-decides nothing. The path is relative to the file's directory and has a file name (or is empty). For
+For the rules of a .gitignore file that leangrep has built with one glob for each rule (adding the
+file's lines one by one adds one of each; that is read from the code, not proved), the rule that
+decides whether a path is ignored is the last rule whose glob matches the path and that applies to
+this kind of entry (a directory-only rule is skipped for a file); a deciding "!" rule makes this
+file's answer a whitelist, and no such rule means this file has no answer. The path is relative to the file's directory and has a file name (or is empty). For
 globs checked through their regular expression, this assumes that regular expression decides what the
 glob matches (checked by tests, not proved). Turning a .gitignore line into its glob (anchoring a
 leading "/", adding "**/" to a pattern without "/", a trailing "/" for directories only) is tested,

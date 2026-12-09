@@ -49248,12 +49248,15 @@ index 5d2f8b9..719b2ee 100644
 
 **Re-check first (session 490, A-87, PR-74).** The spec revision landed after this patch was printed. It changed none
 of the patch's PROOF or CODE files, but it changed the SPEC files and the graph: the patch's hunks of
-`SRC/LEAN/SPEC/dependencies.json` and `SRC/LEAN/SPEC/DEPENDENCIES.md` no longer apply. Apply the patch without them
-(`git apply --exclude='SRC/LEAN/SPEC/*' .lake/p21/P21.22.patch`), then regenerate both files with
-`SRC/TOOLS/SpecGraph.lean` (CLAUDE.md "Build and test"): the 14 edges of the patch must be the only change to the
-"Uses" and "Used by" columns, and no spec may change class (the class is now each docstring's marker). The axiom-guard
-count is one higher than printed: 640 before the patch (the new `GitignoreBuilder.build_matchedStripped`), so step 3's
-last line prints `689`, not `688`.
+`SRC/LEAN/SPEC/dependencies.json` and `SRC/LEAN/SPEC/DEPENDENCIES.md` no longer apply. In step 2, apply and check the
+patch without them, from the repository root: `git apply --check --exclude='SRC/LEAN/SPEC/*' .lake/p21/P21.22.patch`
+(checked in session 490 on `6001079`: it passes; the plain `git apply --check` fails on those two files), then the
+same without `--check`; undo with the same `--exclude`. Then regenerate both files with `SRC/TOOLS/SpecGraph.lean`
+(CLAUDE.md "Build and test"): the 14 edges of the patch must be the only change to the "Uses" and "Used by" columns,
+and no spec may change class (the class is now each docstring's marker). The counts moved: `lake build` is **411**
+jobs before the patch and so **413** after it (not 414 and 416: the revision removed four SPEC modules and added
+one); the axiom-guard count is 640 before the patch (the new `GitignoreBuilder.build_matchedStripped`), so step 3's
+last line prints `689`, not `688`. The other counts are unchanged.
 
 **Depends on:** P21.21 `[x]` (this patch is written over P21.21's tree: its proofs read P21.20's
 `DFA.trySearchFwd_cut` and `DFA.trySearchRev_cut` and P21.21's `FoldMatches.lean`; P21.21 `[~]` leaves this task to a

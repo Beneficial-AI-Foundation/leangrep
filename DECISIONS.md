@@ -3141,7 +3141,11 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   - **Order.** The revision goes before P21.22, whose printed patch is re-checked on the new SPEC files and graph (a
     note at the top of P21.22).
   - **The gitignore spec.** The composed statement attempted now: done, `gitignore_matching_rule_decides` (PR-74 item 3).
-  The result: 7 PRIMARY specs (`regex_is_match_correct`, `line_match_check_correct`, `candidate_line_search_correct`,
+  The session applied the definition (the user's review table had `ignore_sources_combine` as "demote" and the three
+  `fast_line_search_same_*` as "merge into one"; under the new definition the first is PRIMARY, since the precedence of
+  overrides, ignore files and types is what a user checks, and the three are SECONDARY, a fast version equal to a plain
+  one, so no merged spec: both changes are the session's, put to the user for confirmation). The result: 7 PRIMARY
+  specs (`regex_is_match_correct`, `line_match_check_correct`, `candidate_line_search_correct`,
   `matcher_built_from_patterns`, `glob_set_matches_exactly`, `gitignore_matching_rule_decides`,
   `ignore_sources_combine`) and 63 SECONDARY; no statement changed, no spec or theorem removed. The 71 `primary-spec`
   markers of A-71 (the proof library's own notion, one a definition) are untouched.
@@ -7227,7 +7231,7 @@ P21.22's patch.
 **What was printed:** P21.22 (PLAN.md, after P21.21), waiting for Q-92. **Left:** the replacer's captures, a brief (step
 5's brief); beside it, the engine's cost a match proper, the later brief it was.
 
-### PR-74 The PRIMARY specs reviewed against the VeriApps page: 7 of 30 kept, the English corrected, the gitignore spec composed (2026-12-09, session 490, status: accepted and done, A-87)
+### PR-74 The PRIMARY specs reviewed against the VeriApps page: 7 of 30 kept, the English corrected, the gitignore spec composed (2026-12-09, session 490, status: accepted and done, A-87; two verdicts of the table changed by the session, for the user to confirm: A-87)
 
 **Why.** The staging page of leangrep (certificate 6137, commit `0ad0dcf`) lists "30 promises" and four headline
 lines of what is proved. Read against the Lean statements (the same 30 at HEAD; only two descriptions reworded since,
