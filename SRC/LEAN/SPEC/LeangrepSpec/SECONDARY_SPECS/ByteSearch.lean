@@ -166,3 +166,29 @@ def _root_.LeangrepSpec.aho_corasick_same_as_rabin_karp : Prop :=
     (AhoCorasick.new kind pats).find hay start stop = rk.findAt hay start stop
 
 end Leangrep.AhoCorasick.AhoCorasick
+
+namespace Leangrep.Memchr
+
+/--SECONDARY SPEC
+leangrep's backward search for either of two bytes finds exactly the last position in the search
+range that holds one of them, on text whose size fits the computer's address range.
+-/
+def _root_.LeangrepSpec.memrchr2_finds_last : Prop :=
+  ∀ (b1 b2 : UInt8) (hay : ByteArray) (start stop i : Nat) (hsz : hay.size < USize.size),
+    memrchr2 b1 b2 hay start stop = some i ↔
+      IsLast (fun x => x == b1 || x == b2) hay start (min stop hay.size) i
+
+end Leangrep.Memchr
+
+namespace Leangrep.Memchr
+
+/--SECONDARY SPEC
+leangrep's backward search for any of three bytes finds exactly the last position in the search
+range that holds one of them, on text whose size fits the computer's address range.
+-/
+def _root_.LeangrepSpec.memrchr3_finds_last : Prop :=
+  ∀ (b1 b2 b3 : UInt8) (hay : ByteArray) (start stop i : Nat) (hsz : hay.size < USize.size),
+    memrchr3 b1 b2 b3 hay start stop = some i ↔
+      IsLast (fun x => x == b1 || x == b2 || x == b3) hay start (min stop hay.size) i
+
+end Leangrep.Memchr

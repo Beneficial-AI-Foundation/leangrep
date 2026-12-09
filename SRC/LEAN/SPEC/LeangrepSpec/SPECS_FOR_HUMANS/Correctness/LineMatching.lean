@@ -44,21 +44,25 @@ import CODE.Leangrep.Searcher.Sink
 # Line matching: which lines match
 
 leangrep decides which lines to print through its matcher. These specs say that the matcher built
-from your patterns finds exactly the lines the patterns match (PLAN.md Phase 20, the closing theorems).
+from your patterns is built from their parsed form, and that its line searches find exactly the
+lines that parsed form matches (PLAN.md Phase 20, the closing theorems). From the parsed form's
+answers to the lines printed (the searcher and the printer) is tested, not proved.
 -/
 
 namespace Leangrep.GrepRegex.RegexMatcher
 open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir Leangrep.RegexAutomata
 
 /--PRIMARY SPEC
-When leangrep looks for the next line that could match, starting at a given position in a block of
-text, it never fails with an error. If it says there is no match, the pattern matches nowhere from
-that position on. If it reports a confirmed match, the match it points at starts where the leftmost
-match starts. If it reports only a candidate position, no match that starts earlier contains the
-byte it was looking for before that position, so no matching line is skipped. This holds for a
-matcher built from a well-formed pattern, for a block of text whose size fits the computer's address
-range, and assuming that the fast single-word search agrees with the simple word search (this last
-point is checked by tests, not proved).
+When leangrep looks for the next line that could match, from a given position in a block of text, it
+never fails with an error. If it reports no match, the pattern matches nowhere from that position
+on. If it reports a confirmed match, the position it gives is the end of a match that starts where
+the leftmost match starts. If it reports only a candidate position, every match that starts before
+that position has no line terminator (and no byte that can never be part of a match) between its
+start and the candidate: when a line terminator is set, such a match starts on the candidate's line,
+so no matching line is skipped. This holds for a matcher built from a well-formed pattern in its
+parsed form (see matcher_built_from_patterns), for a block of text whose size fits the computer's
+address range, and assuming that the fast substring search (Two-Way) finds the same occurrences as
+the simple substring search (checked by tests, not proved).
 -/
 def _root_.LeangrepSpec.candidate_line_search_correct : Prop :=
   ∀ (m : RegexMatcher) (hir : Hir) (hb : m.Built hir) (htw : Meta.TwoWayAgrees) (b : UInt8)
@@ -79,12 +83,13 @@ open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir Leangrep.RegexAutomata
 open Leangrep.RegexAutomata.Util.Look (LookMatcher)
 
 /--PRIMARY SPEC
-When leangrep checks whether a line matches (the check behind its yes/no answers and the
+When leangrep checks whether a line matches (the check behind its yes/no answers and its
 shortest-match search), it never fails with an error; it says "no match" exactly when the pattern
 matches nowhere from the given position on, and otherwise reports the end of a match that starts
-where the leftmost match starts. This holds for a matcher built from a well-formed pattern, for text
-whose size fits the computer's address range, and assuming that the fast single-word search agrees
-with the simple word search (checked by tests, not proved).
+where the leftmost match starts (which of that match's possible ends is not specified). This holds
+for a matcher built from a well-formed pattern in its parsed form (see matcher_built_from_patterns),
+for text whose size fits the computer's address range, and assuming that the fast substring search
+(Two-Way) finds the same occurrences as the simple substring search (checked by tests, not proved).
 -/
 def _root_.LeangrepSpec.line_match_check_correct : Prop :=
   ∀ (m : RegexMatcher) (hir : Hir) (hb : m.Built hir) (htw : Meta.TwoWayAgrees) (hay : ByteArray)
@@ -102,14 +107,17 @@ namespace Leangrep.GrepRegex.RegexMatcherBuilder
 open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir Leangrep.RegexAutomata
 
 /--PRIMARY SPEC
-When leangrep successfully turns your patterns into a matcher, the matcher is faithful to them, with
-the whole-line (-x) or whole-word (-w) wrapping applied when asked: its search engine is built from
-that pattern with ripgrep's settings and a newline line end, its shortcut search (when it has one)
-looks for fixed texts that every match contains, none of those texts contains a byte that can never
-be part of a match or the line terminator, no match crosses the line terminator, and no match
-contains a byte listed as never part of a match. This assumes that the step that turns pattern text
-into leangrep's internal pattern form always produces a well-formed pattern (checked by tests, not
-proved).
+When leangrep successfully turns your patterns into a matcher, the matcher is built from the parsed
+form (HIR) that leangrep's own parser and translator produce for them, wrapped for whole-line (-x)
+or whole-word (-w) search when asked: its search engine is built from that parsed form with
+ripgrep's settings and a newline line end; its shortcut search, when it has one, looks for fixed
+texts that every match contains, none of which contains a byte that can never be part of a match or
+the line terminator; no match contains the line terminator; and no match contains a byte listed as
+never part of a match. The meaning the other specs give your patterns is the meaning of that parsed
+form. That the parser and translator produce the right parsed form for the pattern text, and that
+the -x and -w wrappings mean whole line and whole word, is tested against Rust's regex crates, not
+proved; so is the assumption made here that the translator always produces a well-formed parsed
+form.
 -/
 def _root_.LeangrepSpec.matcher_built_from_patterns : Prop :=
   ∀ (htr : TranslatesWF) (b : RegexMatcherBuilder) (patterns : Array String) (m : RegexMatcher)

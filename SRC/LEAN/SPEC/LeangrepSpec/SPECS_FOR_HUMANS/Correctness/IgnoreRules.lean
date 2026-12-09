@@ -43,34 +43,44 @@ import CODE.Leangrep.Searcher.Sink
 /-!
 # Ignore rules
 
-How the rules of a `.gitignore` file, and the three sources of ignore rules (overrides, ignore files,
-file types), decide whether a path is searched.
+Which rule of a `.gitignore` file decides, by what its glob matches, and how the three sources of
+ignore rules (overrides, ignore files, file types) combine to decide whether a path is searched.
 -/
 
-namespace Leangrep.Ignore.Gitignore
+namespace Leangrep.Ignore.GitignoreBuilder
 open Leangrep.Globset
 
 /--PRIMARY SPEC
-In one .gitignore file, the rule that decides whether a path is ignored is the last rule that
-matches it and that applies to this kind of entry (a directory-only rule is skipped for a file),
-given a set of globs that reports exactly the matching rules in increasing order.
+For the rules of a .gitignore file that leangrep has built (one glob for each rule, as adding the
+file's lines one by one keeps them), the rule that decides whether a path is ignored is the last rule
+whose glob matches the path and that applies to this kind of entry (a directory-only rule is skipped
+for a file); a "!" rule that decides means the path is not ignored, and no such rule means the file
+decides nothing. The path is relative to the file's directory and has a file name (or is empty). For
+globs checked through their regular expression, this assumes that regular expression decides what the
+glob matches (checked by tests, not proved). Turning a .gitignore line into its glob (anchoring a
+leading "/", adding "**/" to a pattern without "/", a trailing "/" for directories only) is tested,
+not proved.
 -/
-def _root_.LeangrepSpec.gitignore_last_rule_decides : Prop :=
-  ∀ (gi : Gitignore) (path : String) (isDir : Bool) (M : Nat → Bool) (hne : gi.isEmpty = false)
-      (hmem : ∀ i, i ∈ (gi.set.matchesCandidate (.new path)).toList ↔ i < gi.globs.size ∧ M i = true)
-      (hsorted : (gi.set.matchesCandidate (.new path)).toList.Pairwise (· < ·)),
-    gi.matchedStripped path isDir = lastRule gi.globs M isDir
+def _root_.LeangrepSpec.gitignore_matching_rule_decides : Prop :=
+  ∀ (b : GitignoreBuilder) (gi : Gitignore) (hb : b.build = .ok gi) (hlen : b.builder.size = b.globs.size)
+      (hre : ∀ i, i < b.builder.size → UsesRegex (MatchStrategy.new b.builder[i]!) → RegexAgrees b.builder[i]!)
+      (path : String) (hp : HasName (Os.encode path)) (isDir : Bool),
+    gi.matchedStripped path isDir =
+      lastRule gi.globs (fun i => @decide (GlobMatches b.builder[i]! (Os.encode path)) (Classical.propDecidable _))
+        isDir
 
-end Leangrep.Ignore.Gitignore
+end Leangrep.Ignore.GitignoreBuilder
 
 namespace Leangrep.Ignore.Ignore
 open Leangrep.Globset
 
 /--PRIMARY SPEC
 leangrep decides whether a path is ignored by combining its three sources of ignore rules this way:
-an override (from --glob and the like) decides alone; otherwise an ignore from the ignore files
-wins, then an ignore from the file types (--type), then a whitelist from the file types, then a
-whitelist from the ignore files. A leading ./ is removed from the path first.
+an answer from the overrides (--glob and the like), when they give one, decides alone; otherwise an
+ignore from the ignore files wins, then an ignore from the file types (--type), then a whitelist
+from the file types, then a whitelist from the ignore files. A leading ./ is removed from the path
+first. What each source answers on its own (for the ignore files: which files apply, from the
+directory and its parents, and in which order) is tested, not proved.
 -/
 def _root_.LeangrepSpec.ignore_sources_combine : Prop :=
   ∀ (self : Ignore) (path : String) (isDir : Bool),

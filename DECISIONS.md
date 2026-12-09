@@ -3131,6 +3131,20 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     `v4.35.0-rc3` again (lean-toolchain, `veriapps-build.toml`, CLAUDE.md). The bump was already on `origin/main`, so
     `main` undoes it with a new commit; merging the branch later does not reapply it (`git revert` the undoing commit
     instead).
+- **A-87 (PR-74; the VeriApps conventions of CLAUDE.md; A-71; 2026-12-09, the user, session 490).** Shown the review of the
+  30 PRIMARY specs against the VeriApps page of certificate 6137 (PR-74), the user asked to make the change, and ruled:
+  - **What PRIMARY means.** "Properties about the big abstractions of the code, things that a human would care about if
+    they were looking for an alternative and would like to check if the implementation is correct." PRIMARY is a
+    judgement, no longer the root of the spec graph: a spec's class is the marker of its docstring, which
+    `SRC/TOOLS/SpecGraph.lean` now reads (`UNMARKED` if neither). A PRIMARY spec may be used by another spec's proof
+    (`glob_set_matches_exactly` is); a SECONDARY spec may be used by none. CLAUDE.md "VeriApps conventions" says so.
+  - **Order.** The revision goes before P21.22, whose printed patch is re-checked on the new SPEC files and graph (a
+    note at the top of P21.22).
+  - **The gitignore spec.** The composed statement attempted now: done, `gitignore_matching_rule_decides` (PR-74 item 3).
+  The result: 7 PRIMARY specs (`regex_is_match_correct`, `line_match_check_correct`, `candidate_line_search_correct`,
+  `matcher_built_from_patterns`, `glob_set_matches_exactly`, `gitignore_matching_rule_decides`,
+  `ignore_sources_combine`) and 63 SECONDARY; no statement changed, no spec or theorem removed. The 71 `primary-spec`
+  markers of A-71 (the proof library's own notion, one a definition) are untouched.
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
 P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):
@@ -7212,3 +7226,59 @@ P21.22's patch.
 
 **What was printed:** P21.22 (PLAN.md, after P21.21), waiting for Q-92. **Left:** the replacer's captures, a brief (step
 5's brief); beside it, the engine's cost a match proper, the later brief it was.
+
+### PR-74 The PRIMARY specs reviewed against the VeriApps page: 7 of 30 kept, the English corrected, the gitignore spec composed (2026-12-09, session 490, status: accepted and done, A-87)
+
+**Why.** The staging page of leangrep (certificate 6137, commit `0ad0dcf`) lists "30 promises" and four headline
+lines of what is proved. Read against the Lean statements (the same 30 at HEAD; only two descriptions reworded since,
+A-80), most of the 30 were PRIMARY only because no other spec's proof used them, and several descriptions said more,
+or other, than their statements.
+
+**1. Kept as PRIMARY (A-87's test):** the yes/no regex check, the matcher's two line searches, the matcher built from
+the patterns, the glob set, the gitignore rule (composed, item 3) and the combination of the ignore sources.
+
+**2. Made SECONDARY (23), with the reason:**
+- `pikevm_search_correct`, `literal_alternation_search_correct`: parts of `regex_is_match_correct`, which covers their
+  paths; the PikeVM's is stated against the state machine, not the patterns.
+- `no_match_contains_line_terminator`: the field `Built.lineTerm` that `matcher_built_from_patterns` already gives.
+- `core_half_search_falls_back`, `core_is_match_falls_back`, `core_search_slots_falls_back`: they assume that the lazy DFA
+  answers as the PikeVM does, which is nearly their conclusion; the forward searches are proved without it
+  (`regex_half_search_correct`, `regex_is_match_correct`), and no proof discharges `HypHalf` or `HypIsMatch`.
+- `utf8_ranges_first`, `utf8_ranges_last`, `utf8_ranges_ordered`: weaker than the SECONDARY `utf8_ranges_exact`.
+- `byte_class_negation_exact`, `char_class_negation_exact`: lemmas of the parser and translator, which are not proved.
+- `runnable_regex_semantics_agrees`, `runnable_glob_semantics_agrees`: both sides are definitions of `SPEC/Defs`.
+- `line_stepper_correct`, `locate_line_correct`, `trim_line_terminator_same`: helpers.
+- `fast_line_search_same_io`, `_summary`, `_drain`: a fast version equal to a plain one (A-71's `_eq`).
+- `search_path_same`, `search_stdin_same`: hold by `rfl` (`searchPathOn` is defined as the right side).
+- `memrchr2_finds_last`, `memrchr3_finds_last`: their only caller is `Dfa/Accel.findRev`, the dense DFA's backward
+  search; leangrep runs the dense DFA forward only (bstr's graphemes, `Printer/Standard.lean`).
+
+**3. New PRIMARY spec `gitignore_matching_rule_decides`.** `gitignore_last_rule_decides` takes an arbitrary predicate
+`M` for "matches"; the new spec puts it together with `glob_set_matches_exactly` for a `Gitignore` that
+`GitignoreBuilder.build` made from a builder with one glob for each rule (`b.builder.size = b.globs.size`, which `new`
+and `addLine` keep): the last rule whose glob matches (`GlobMatches`) decides. Proof:
+`GitignoreBuilder.build_matchedStripped` (`PROOF/LeangrepProofs/Ignore/Gitignore.lean`, one new axiom guard); the old
+spec is SECONDARY and used by it.
+
+**4. The English corrected** (docstrings and `specs.csv`; no statement changed):
+- "the fast single-word search agrees with the simple word search" is `TwoWayAgrees`, memchr's Two-Way **substring**
+  search; it now says so (five specs).
+- `matcher_built_from_patterns` said the matcher is "faithful to" your patterns, with -x and -w "applied": it ties
+  the matcher to the parsed form (HIR) the unproved parser and translator produce, and to what `intoWholeLine` and
+  `intoWord` return. It now says that, and that the parser, the translator and the meaning of -x and -w are tested.
+- "well-formed patterns" means a well-formed parsed form; the regex and line-matching specs say so.
+- `candidate_line_search_correct`: the byte is any line terminator or never-matching byte, the position an end.
+- `pikevm_search_correct`: names its start-state hypothesis (`StartsAnchored`) and that its matches are the machine's.
+- `ignore_sources_combine`: an answer of the overrides decides alone (it may be an ignore for a path no whitelist
+  glob matches, not only a match).
+- `gitignore_last_rule_decides`: the rules the glob set reports, not the rules that match.
+
+**5. The VeriApps page** (not in this repository; for whoever maintains `apps.json`): "answer exactly as the
+patterns' mathematical meaning says" leaves out the unproved parser and translator; "Tested: the fast lazy DFA
+answers as the PikeVM does" is stale for the headline specs (item 2); "the fast word search and the Two-Way substring
+finder" are one assumption; the backward byte searches are not run; the glob line drops `RegexAgrees`. "30 promises"
+and "two C files" describe certificate 6137 and change with the next certificate (7 promises; `leangrep_teddy.c`
+makes three C files at HEAD).
+
+**Left open:** the wanted PRIMARY specs no proof reaches yet (the README's open obligations: the printed lines equal
+rg's, Security, Privacy, Stability).

@@ -41,34 +41,26 @@ import CODE.Leangrep.Searcher.Lines
 import CODE.Leangrep.Searcher.Sink
 
 /-!
-# Searching for bytes and fixed texts
+# Ignore rules
 
-The low-level searches: for one, two or three bytes (forwards and backwards), and for many fixed
-texts at once (Aho-Corasick and Rabin-Karp).
+One `.gitignore` file's rule selection, for any glob set (the PRIMARY spec
+`gitignore_matching_rule_decides` puts it together with the glob set's spec).
 -/
 
-namespace Leangrep.Memchr
+namespace Leangrep.Ignore.Gitignore
+open Leangrep.Globset
 
-/--PRIMARY SPEC
-leangrep's backward search for either of two bytes finds exactly the last position in the search
-range that holds one of them, on text whose size fits the computer's address range.
+/--SECONDARY SPEC
+In one .gitignore file, given a glob set that reports, in increasing order, exactly the rules of
+some chosen set, the rule that decides whether a path is ignored is the last reported rule that
+applies to this kind of entry (a directory-only rule is skipped for a file). Which rules the glob
+set reports is the subject of glob_set_matches_exactly; gitignore_matching_rule_decides puts the two
+together.
 -/
-def _root_.LeangrepSpec.memrchr2_finds_last : Prop :=
-  ∀ (b1 b2 : UInt8) (hay : ByteArray) (start stop i : Nat) (hsz : hay.size < USize.size),
-    memrchr2 b1 b2 hay start stop = some i ↔
-      IsLast (fun x => x == b1 || x == b2) hay start (min stop hay.size) i
+def _root_.LeangrepSpec.gitignore_last_rule_decides : Prop :=
+  ∀ (gi : Gitignore) (path : String) (isDir : Bool) (M : Nat → Bool) (hne : gi.isEmpty = false)
+      (hmem : ∀ i, i ∈ (gi.set.matchesCandidate (.new path)).toList ↔ i < gi.globs.size ∧ M i = true)
+      (hsorted : (gi.set.matchesCandidate (.new path)).toList.Pairwise (· < ·)),
+    gi.matchedStripped path isDir = lastRule gi.globs M isDir
 
-end Leangrep.Memchr
-
-namespace Leangrep.Memchr
-
-/--PRIMARY SPEC
-leangrep's backward search for any of three bytes finds exactly the last position in the search
-range that holds one of them, on text whose size fits the computer's address range.
--/
-def _root_.LeangrepSpec.memrchr3_finds_last : Prop :=
-  ∀ (b1 b2 b3 : UInt8) (hay : ByteArray) (start stop i : Nat) (hsz : hay.size < USize.size),
-    memrchr3 b1 b2 b3 hay start stop = some i ↔
-      IsLast (fun x => x == b1 || x == b2 || x == b3) hay start (min stop hay.size) i
-
-end Leangrep.Memchr
+end Leangrep.Ignore.Gitignore

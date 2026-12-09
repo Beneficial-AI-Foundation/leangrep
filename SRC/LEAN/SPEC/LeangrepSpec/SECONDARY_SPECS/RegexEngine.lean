@@ -59,7 +59,8 @@ fall between the bytes of a character): on a valid search window that does not r
 start at its beginning, and not in stop-at-the-first-hit mode, a reported end belongs to a match
 that starts where the leftmost matches start, and "no match" means no pattern matches in the window.
 This holds on every working memory the search's own operations create and reuse, and assumes that
-the fast single-word search agrees with the simple word search (checked by tests, not proved).
+the fast substring search (Two-Way) finds the same occurrences as the simple substring search
+(checked by tests, not proved).
 -/
 def _root_.LeangrepSpec.regex_half_search_correct : Prop :=
   ∀ (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (re : Regex)
@@ -202,3 +203,92 @@ def _root_.LeangrepSpec.lazy_dfa_fast_find_same : Prop :=
     findFwdImpFast dfa input pre earliest = findFwdImp dfa input pre earliest
 
 end Leangrep.RegexAutomata.Hybrid
+
+namespace Leangrep.RegexAutomata.Nfa.Thompson.PikeVM
+open Util
+open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+
+/--SECONDARY SPEC
+leangrep's always-available search engine (the PikeVM), built for first-match-wins from a
+well-formed state machine of at most the allowed number of states whose start states have the shape
+the compiler gives them, with byte-level (not character-level) empty matches: its working memory
+stays valid through every search on text whose size fits the computer's address range; on a valid
+search window of the text up to its end that does not require the match to start at its beginning,
+its search for a match end reports the end of a match that starts where the leftmost matches start
+(a match of the state machine: nfa_compiler_correct relates it to the patterns), or nothing exactly
+when no pattern matches (outside stop-at-the-first-hit mode), and its yes/no check is exact. This
+holds provided its optional quick pre-scan never reports a position before the window and never
+skips past a place where a match could start.
+-/
+def _root_.LeangrepSpec.pikevm_search_correct : Prop :=
+  ∀ (cfg : PikeVM.Config) (nfa : NFA) (vm : PikeVM)
+      (hok : (PikeVM.Builder.new.configure cfg).buildFromNfa nfa = .ok vm) (hwf : nfa.WF)
+      (hsa : nfa.StartsAnchored) (hutf8 : nfa.utf8 = false)
+      (hkind : cfg.getMatchKind = .leftmostFirst) (hsz : nfa.states.size ≤ StateID.LIMIT)
+      (hmono : ∀ pre, cfg.getPrefilter = some pre → ∀ hay span sp, hay.size < USize.size → pre.find hay span = some sp → span.start ≤ sp.start),
+    ∃ Inv : PikeVM.Cache → Prop, Inv vm.createCache ∧
+      (∀ input slots c, Inv c → input.haystack.size < USize.size → Inv ((vm.searchSlots input slots).run c).2) ∧
+      (∀ input c, Inv c → input.haystack.size < USize.size → Inv ((vm.searchHalf input).run c).2) ∧
+      (∀ input c, Inv c → input.Valid → input.anchored = .no → input.earliest = false →
+        (∀ pre, cfg.getPrefilter = some pre → PrefilterSkips pre input (nfa.Starts input)) →
+        nfa.HalfSpec input ((vm.searchHalf input).run c).1) ∧
+      (∀ input c, Inv c → input.Valid → input.anchored = .no →
+        (∀ pre, cfg.getPrefilter = some pre → PrefilterSkips pre input (nfa.Starts input)) →
+        (((vm.isMatch input).run c).1 = true ↔ ∃ pid s e, nfa.InputMatch input pid s e))
+
+end Leangrep.RegexAutomata.Nfa.Thompson.PikeVM
+
+namespace Leangrep.RegexAutomata.Meta.Core
+open Leangrep.RegexAutomata Leangrep.RegexAutomata.Meta
+
+/--SECONDARY SPEC
+Assuming (an assumption leangrep's tests check, not a proof) that leangrep's fast search engine,
+whenever it answers, reports the same match end as the always-available search engine would, its
+working memory stays valid, and the always-available engine's answer does not depend on which valid
+working memory it runs on: leangrep's combined search for the end of a match returns exactly what
+the always-available engine alone returns, and leaves its working memory valid.
+-/
+def _root_.LeangrepSpec.core_half_search_falls_back : Prop :=
+  ∀ (core : Core) (Valid : Cache → Prop) (hyp : HypHalf core Valid) (input : Input) (c : Cache)
+      (hc : Valid c),
+    ((core.searchHalf input).run c).1 = ((core.searchHalfNofail input).run c).1 ∧
+      Valid ((core.searchHalf input).run c).2
+
+end Leangrep.RegexAutomata.Meta.Core
+
+namespace Leangrep.RegexAutomata.Meta.Core
+open Leangrep.RegexAutomata Leangrep.RegexAutomata.Meta
+
+/--SECONDARY SPEC
+Assuming (an assumption leangrep's tests check, not a proof) that leangrep's fast search engine,
+whenever it answers a yes/no question, answers as the always-available search engine would, its
+working memory stays valid, and the always-available engine's answer does not depend on which valid
+working memory it runs on: leangrep's combined yes/no check returns exactly what the
+always-available engine alone returns, and leaves its working memory valid.
+-/
+def _root_.LeangrepSpec.core_is_match_falls_back : Prop :=
+  ∀ (core : Core) (Valid : Cache → Prop) (hyp : HypIsMatch core Valid) (input : Input) (c : Cache)
+      (hc : Valid c),
+    ((core.isMatch input).run c).1 = ((core.isMatchNofail input).run c).1 ∧
+      Valid ((core.isMatch input).run c).2
+
+end Leangrep.RegexAutomata.Meta.Core
+
+namespace Leangrep.RegexAutomata.Meta.Core
+open Leangrep.RegexAutomata Leangrep.RegexAutomata.Meta
+
+/--SECONDARY SPEC
+Assuming (an assumption leangrep's tests check, not a proof) that leangrep's fast search engines,
+whenever they answer, answer as the always-available search engine would, their working memory stays
+valid, and the always-available engine's answer does not depend on which valid working memory it
+runs on: leangrep's combined search for a match and the positions of its parts returns exactly what
+the always-available engine alone returns, for a correctly sized table of positions, and leaves its
+working memory valid.
+-/
+def _root_.LeangrepSpec.core_search_slots_falls_back : Prop :=
+  ∀ (core : Core) (Valid : Cache → Prop) (hyp : HypSlots core Valid) (input : Input)
+      (slots : Array (Option Nat)) (hs : core.GoodSlots slots) (c : Cache) (hc : Valid c),
+    ((core.searchSlots input slots).run c).1 = ((core.searchSlotsNofail input slots).run c).1 ∧
+      Valid ((core.searchSlots input slots).run c).2
+
+end Leangrep.RegexAutomata.Meta.Core

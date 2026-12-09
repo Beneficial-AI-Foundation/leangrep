@@ -42,7 +42,7 @@ SRC/scripts/bench.sh             # time both on a fixed corpus (not a test)
 The repository follows the VeriApps layout: `SRC/LEAN` is the Lake project, with the port in
 `CODE/`, the named guarantees in `SPEC/` and their proofs in `PROOF/` (CLAUDE.md "Layout" and
 "VeriApps conventions"). `specs.csv` lists, in plain words, the guarantees users see (the PRIMARY
-specs); `SRC/LEAN/SPEC/DEPENDENCIES.md` shows how the specs depend on each other, and each folder
+specs: properties of leangrep's big abstractions, DECISIONS.md A-87); `SRC/LEAN/SPEC/DEPENDENCIES.md` shows how the specs depend on each other, and each folder
 `SRC/LEAN/SPEC/LeangrepSpec/SPECS_FOR_HUMANS/<Category>/README.md` says what is proved there and
 what is not. `veriapps-build.toml` is how VeriLib builds the release binaries (Linux x86_64 and
 macOS on Apple silicon), offline and reproducibly.

@@ -27098,3 +27098,34 @@ The user asked for the bump on a branch and `main` back on rc3. The branch `tool
 (left to the user to create and push: this session's permissions refused `git branch` and `git push`). `main` undoes the
 bump's toolchain lines (lean-toolchain, `veriapps-build.toml`, CLAUDE.md, `SpecGraph.lean`'s comment) with a new
 commit, `5e23d37` being on `origin/main` already; A-86 and D-004 say so.
+
+## Session 490: 2026-12-09: the PRIMARY specs revised (A-87, PR-74)
+
+The user had the 30 PRIMARY specs reviewed against the staging VeriApps page (certificate 6137, `0ad0dcf`) and asked
+for the change (PR-74, A-87). PRIMARY is now a judgement, "properties about the big abstractions of the code, things
+that a human would care about if they were looking for an alternative", not a root of the spec graph; the class is
+each docstring's marker, which `SRC/TOOLS/SpecGraph.lean` now reads. CLAUDE.md "VeriApps conventions" says so.
+
+- **7 PRIMARY, 63 SECONDARY** (was 30 and 39). Kept: `regex_is_match_correct`, `line_match_check_correct`,
+  `candidate_line_search_correct`, `matcher_built_from_patterns`, `glob_set_matches_exactly`, `ignore_sources_combine`,
+  and the new `gitignore_matching_rule_decides`. The other 23 moved to `SECONDARY_SPECS/` (PR-74 item 2 gives each
+  reason); the four emptied `SPECS_FOR_HUMANS/Correctness/` files are gone, `SECONDARY_SPECS/IgnoreRules.lean` is new.
+  No statement changed (checked by comparing every `def` body with HEAD's); no spec or theorem removed.
+- **New spec** `gitignore_matching_rule_decides`: the last rule whose glob matches decides, for a `Gitignore` that
+  `GitignoreBuilder.build` made from a builder with one glob for each rule. Proof `GitignoreBuilder.build_matchedStripped`
+  (`PROOF/LeangrepProofs/Ignore/Gitignore.lean`, from `GlobSet.matchesCandidate_spec` and `matchedStripped_lastRule`),
+  one new axiom guard: `/usr/bin/grep -r '#print axioms' SRC/LEAN/PROOF | wc -l` prints 640.
+- **English corrected** (PR-74 item 4): `TwoWayAgrees` is the Two-Way substring search, not a "single-word search"; the
+  matcher is built from the parsed form the unproved parser and translator produce; and the others listed there.
+  `specs.csv` is now generated from the PRIMARY docstrings (the unchanged `glob_set_matches_exactly` row came out byte
+  for byte as before).
+- **Graph** regenerated: every old edge kept, the new spec's two edges added (`gitignore_last_rule_decides`,
+  `glob_set_matches_exactly`), no spec `UNMARKED`.
+- **P21.22** gains a note: apply its patch without the two SPEC graph hunks, regenerate them, and expect 689 guards.
+- The VeriApps page is not in this repository: PR-74 item 5 lists its wording to change.
+
+Checks: `lake build` `Build completed successfully (411 jobs).`; `lake test` `81 summary lines, 733125 passed, 0
+failed, 25968 skipped` (the same as session 489); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0
+failed`; `lint: ok`; `python3 SRC/packaging/check_axioms.py specs.csv LeangrepProofs PROOF.LeangrepProofs` `axioms ok:
+7 specs`. PORT_MAP.md unchanged (no port module changed status). The uncommitted change to
+`CODE/Leangrep/AhoCorasick/Packed/RabinKarp.lean` in the checkout is not this session's and is not committed.

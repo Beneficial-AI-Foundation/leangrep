@@ -1,21 +1,34 @@
 # Correctness
 
 **Proved here** (one file per topic; `specs.csv` has the plain-language list, and
-`SRC/LEAN/SPEC/DEPENDENCIES.md` shows which specs the others are built on):
+`SRC/LEAN/SPEC/DEPENDENCIES.md` shows which specs the others are built on). A PRIMARY spec is a
+property of one of leangrep's big abstractions that a person weighing leangrep against another grep
+would check (DECISIONS.md A-87):
 
-- **Line matching** (`LineMatching.lean`, 3 specs): the matcher built from your patterns finds exactly the lines they match (the closing theorems of PLAN.md Phase 20).
-- **Regex engine** (`RegexEngine.lean`, 5 specs): the yes/no regex check, the PikeVM, and the fast engine's fallback; the half search, the NFA compiler and the lazy DFA are SECONDARY specs they rest on. A search's text is the haystack up to its end (`Input.haystackEnd`, the haystack's size unless a caller sets it: A-80); the definitions in `SPEC/LeangrepSpec/Defs/` read that text (`Input.logical`).
-- **Regex meaning** (`RegexMeaning.lean`, 6 specs): the executable definition of what a pattern matches agrees with the mathematical one; class negation; UTF-8 byte ranges of character ranges.
-- **Literal shortcuts** (`LiteralShortcuts.lean`, 2 specs): no match contains the line terminator; the search of a pattern that is a long list of fixed texts.
-- **Globs** (`Globs.lean`, 2 specs): the set of globs reports exactly the globs that match a path; the executable glob definition agrees with the mathematical one.
-- **Ignore rules** (`IgnoreRules.lean`, 2 specs): the last matching .gitignore rule decides; how overrides, ignore files and file types combine.
-- **Lines** (`Lines.lean`, 8 specs): cutting text into lines, and the sped-up search loops and output helpers computing what the plain ones compute.
-- **Byte search** (`ByteSearch.lean`, 2 specs): backward search for two or three bytes (the other byte and multi-text searches are SECONDARY specs).
+- **Line matching** (`LineMatching.lean`, 3 specs): the matcher is built from the parsed form of your
+  patterns, and its line searches find exactly the lines that parsed form matches, never failing with
+  an error and never skipping a matching line (the closing theorems of PLAN.md Phase 20).
+- **Regex engine** (`RegexEngine.lean`, 1 spec): the top-level yes/no check answers exactly as the
+  mathematical meaning of the parsed patterns says, through every engine behind it (the lazy DFA and
+  the PikeVM). A search's text is the haystack up to its end (`Input.haystackEnd`, the haystack's
+  size unless a caller sets it: A-80); the definitions in `SPEC/LeangrepSpec/Defs/` read that text
+  (`Input.logical`).
+- **Globs** (`Globs.lean`, 1 spec): the set of globs behind `--glob`, `--type` and ignore files
+  reports exactly the globs that match a path.
+- **Ignore rules** (`IgnoreRules.lean`, 2 specs): in a `.gitignore` file the last rule whose glob
+  matches decides; how overrides, ignore files and file types combine.
 
-There are 30 PRIMARY specs here and 39 SECONDARY specs in `SPEC/LeangrepSpec/SECONDARY_SPECS/`. The specs are the headline theorems of the proof library (PLAN.md Phases 13, 18, 20 and 21): the
-theorems PLAN.md Phase 20 marks `primary-spec`, and the "Main theorems" each proof module names in its
-header. The proof library has about 3,600 more theorems; they are helpers of these and stay in
-`PROOF/` without a spec of their own.
+There are 7 PRIMARY specs here and 63 SECONDARY specs in `SPEC/LeangrepSpec/SECONDARY_SPECS/`: the
+engines and the facts the PRIMARY specs are built on (the NFA compiler, the PikeVM, the lazy DFA,
+the prefilters, literal extraction, the byte searches), equalities between a fast and a plain version
+(the batched line search, the lazy DFA's inner loop), and helpers. A few of them say less than their
+names suggest: `search_path_same` and `search_stdin_same` hold by definition;
+`runnable_regex_semantics_agrees` and `runnable_glob_semantics_agrees` relate two definitions of the
+spec (the executable one is what the test suites compare with Rust's answers), not the program;
+`memrchr2_finds_last` and `memrchr3_finds_last` are about functions only the dense DFA's backward
+search calls, which leangrep does not run. The specs are headline theorems of the proof library
+(PLAN.md Phases 13, 18, 20 and 21). The proof library has about 3,600 more theorems; they are
+helpers of these and stay in `PROOF/` without a spec of their own.
 
 **Assumptions that are tested, not proved.** Some specs carry one of these as an explicit
 hypothesis, and their English says so:
@@ -27,6 +40,9 @@ hypothesis, and their English says so:
   (suite `glob`, `SRC/scripts/difftest.sh`).
 - `Hyp.agrees` and its variants: when the lazy DFA answers, it answers as the PikeVM does (suites
   `automata-hybrid*`, `hybrid-fwd-ro`).
+  Only the SECONDARY specs `core_*_falls_back` rest on it: the PRIMARY regex and line-matching specs
+  prove the forward lazy DFA right (`lazy_dfa_forward_search_correct`) instead. It stays open for the
+  reverse lazy DFA, which finds where a match starts (`-o`, colours, `--column`, `--json`).
 
 **Wanted, not proved (open obligations).** From PLAN.md Phase 20 "What the phase does not prove" and
 the scope of the other phases:

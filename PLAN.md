@@ -49246,6 +49246,15 @@ index 5d2f8b9..719b2ee 100644
 
 ### P21.22 `[ ]` The PikeVM reads the end of `Input`, and `Meta.Regex`'s four searches search the buffer instead of its cut (A-84)
 
+**Re-check first (session 490, A-87, PR-74).** The spec revision landed after this patch was printed. It changed none
+of the patch's PROOF or CODE files, but it changed the SPEC files and the graph: the patch's hunks of
+`SRC/LEAN/SPEC/dependencies.json` and `SRC/LEAN/SPEC/DEPENDENCIES.md` no longer apply. Apply the patch without them
+(`git apply --exclude='SRC/LEAN/SPEC/*' .lake/p21/P21.22.patch`), then regenerate both files with
+`SRC/TOOLS/SpecGraph.lean` (CLAUDE.md "Build and test"): the 14 edges of the patch must be the only change to the
+"Uses" and "Used by" columns, and no spec may change class (the class is now each docstring's marker). The axiom-guard
+count is one higher than printed: 640 before the patch (the new `GitignoreBuilder.build_matchedStripped`), so step 3's
+last line prints `689`, not `688`.
+
 **Depends on:** P21.21 `[x]` (this patch is written over P21.21's tree: its proofs read P21.20's
 `DFA.trySearchFwd_cut` and `DFA.trySearchRev_cut` and P21.21's `FoldMatches.lean`; P21.21 `[~]` leaves this task to a
 planning session). Q-92 answered A (A-85): the patch regenerates the spec graph, which gains edges, and the user

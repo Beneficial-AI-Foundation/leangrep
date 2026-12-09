@@ -163,10 +163,14 @@ downloads from `veriapps-build.toml` and issues the certificate whose "What's ve
 - Every guarantee is `def <name> : Prop` in SPEC with a `/--PRIMARY SPEC` or `/--SECONDARY SPEC`
   English description, and exactly one `theorem <name> : LeangrepSpec.<name>` in PROOF
   (`PROOF/LeangrepProofs/Specs/`, namespace `LeangrepProofs`).
-- PRIMARY = a root of the spec dependency graph (no other spec's proof uses it; isolated specs too):
+- PRIMARY = a property of one of the code's big abstractions (the matcher, the regex engine, globs,
+  ignore rules, ...) that a person weighing leangrep against an alternative would check to judge
+  whether the implementation is correct (A-87; a judgement, not a position in the graph):
   SRC/LEAN/SPEC/LeangrepSpec/SPECS_FOR_HUMANS/<Security|Privacy|Stability|Correctness>/<Group>.lean.
-  SECONDARY = used by another spec's proof: SRC/LEAN/SPEC/LeangrepSpec/SECONDARY_SPECS/<Group>.lean.
-  Regenerate the graph (SRC/TOOLS/SpecGraph.lean) after changing proofs, and reclassify.
+  SECONDARY = every other spec (the parts a PRIMARY spec is built on, internal lemmas, equalities
+  between a fast and a plain version, ...): SRC/LEAN/SPEC/LeangrepSpec/SECONDARY_SPECS/<Group>.lean.
+  The docstring's marker is the class; SRC/TOOLS/SpecGraph.lean reads it. Regenerate the graph after
+  changing proofs.
 - Each category folder has a README saying what is proved and what is not (open obligations).
 - specs.csv at the repository root lists every PRIMARY spec (Folder, Topic, plain-language
   description, Lean name), ordered Security, Privacy, Stability, Correctness. The docstrings and

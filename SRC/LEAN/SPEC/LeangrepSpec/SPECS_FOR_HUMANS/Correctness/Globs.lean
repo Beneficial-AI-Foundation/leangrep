@@ -43,22 +43,10 @@ import CODE.Leangrep.Searcher.Sink
 /-!
 # Glob patterns
 
-What a glob such as `*.rs` or `**/target` matches, the shortcuts leangrep uses for common kinds of
-globs, and the set of globs that `--glob`, `--type` and ignore files are checked against.
+The set of globs that `--glob`, `--type` and ignore files are checked against reports exactly the
+globs that match a path. The shortcuts behind it and the glob definition's executable twin are
+supporting specs (`SECONDARY_SPECS/Globs.lean`).
 -/
-
-namespace Leangrep.Globset
-
-/--PRIMARY SPEC
-leangrep's executable description of what a glob pattern (as in *.rs) matches agrees exactly with
-the mathematical definition the other proofs use, for every glob without {a,b} alternatives.
--/
-def _root_.LeangrepSpec.runnable_glob_semantics_agrees : Prop :=
-  ∀ (o : GlobOptions) (ts : List Token) (h : ∀ t, t ∈ ts → ∀ alts, t ≠ .alternates alts)
-      (w : List UInt8),
-    matchesB o ts w = true ↔ Matches o ts w
-
-end Leangrep.Globset
 
 namespace Leangrep.Globset.GlobSet
 open RegexAutomata AhoCorasick.Packed

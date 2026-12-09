@@ -1,5 +1,6 @@
 import CODE.Leangrep.Ignore.Gitignore
 import PROOF.LeangrepProofs.Basic
+import PROOF.LeangrepProofs.Globset
 import SPEC.LeangrepSpec.Defs.Ignore.Gitignore
 
 /-!
@@ -14,6 +15,9 @@ kind of entry (a directory-only rule is skipped for a file) decides. Main theore
 * `matchedStripped_lastRule`: `matchedStripped` is `lastRule`, the rule selection written with no
   glob set in it, for any glob set that returns the matching indices in ascending order. What the
   set must return is `GlobSet.matchesCandidate_spec` (P13.56, after P13.45 to P13.55).
+* `GitignoreBuilder.build_matchedStripped`: the two together, for the set and the rules
+  `GitignoreBuilder.build` puts in a `Gitignore`: the last rule whose glob matches decides
+  (DECISIONS.md A-87).
 
 Not proved here: the glob set itself (that is the glob half of P13.15), and that each rule's glob
 matches what gitignore says it should (the glob's regex is a tested hypothesis, P13.17).
@@ -88,3 +92,36 @@ theorem Gitignore.matchedStripped_lastRule (gi : Gitignore) (path : String) (isD
 /-- info: 'Leangrep.Ignore.Gitignore.matchedStripped_lastRule' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Gitignore.matchedStripped_lastRule
+
+/-- The last rule the glob set reports (`matchedStripped_lastRule`) is the last rule whose glob
+matches (`GlobSet.matchesCandidate_spec`), for the glob set and the rules `GitignoreBuilder.build`
+puts together, when there is one glob for each rule (A-87). -/
+theorem GitignoreBuilder.build_matchedStripped (b : GitignoreBuilder) (gi : Gitignore) (hb : b.build = .ok gi)
+    (hlen : b.builder.size = b.globs.size)
+    (hre : ∀ i, i < b.builder.size → Globset.UsesRegex (Globset.MatchStrategy.new b.builder[i]!) →
+      Globset.RegexAgrees b.builder[i]!)
+    (path : String) (hp : Globset.HasName (Os.encode path)) (isDir : Bool) :
+    gi.matchedStripped path isDir =
+      lastRule gi.globs (fun i => @decide (Globset.GlobMatches b.builder[i]! (Os.encode path)) (Classical.propDecidable _))
+        isDir := by
+  unfold GitignoreBuilder.build at hb
+  cases hs : Globset.GlobSetBuilder.build b.builder with
+  | error e => simp [hs, Except.mapError, bind, Except.bind] at hb
+  | ok set =>
+    simp only [hs, Except.mapError, bind, Except.bind, pure, Except.pure, Except.ok.injEq] at hb
+    subst hb
+    have hnew : Globset.GlobSet.new b.builder = .ok set := hs
+    have hex := Globset.GlobSet.matchesCandidate_spec b.builder set hnew hre (Os.encode path) hp
+    have hlen' := Globset.GlobSet.new_len b.builder set hnew
+    by_cases he : set.isEmpty = true
+    · have h0 : b.globs.size = 0 := by
+        simp [Globset.GlobSet.isEmpty] at he; omega
+      simp [Gitignore.matchedStripped, Gitignore.isEmpty, he, lastRule, h0]
+    · refine Gitignore.matchedStripped_lastRule _ path isDir _ (by simpa [Gitignore.isEmpty] using he) ?_ hex.2
+      intro i
+      rw [show (Globset.Candidate.new path) = Globset.Candidate.fromBytes (Os.encode path) from rfl, hex.1 i]
+      simp [hlen]
+
+/-- info: 'Leangrep.Ignore.GitignoreBuilder.build_matchedStripped' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms GitignoreBuilder.build_matchedStripped
