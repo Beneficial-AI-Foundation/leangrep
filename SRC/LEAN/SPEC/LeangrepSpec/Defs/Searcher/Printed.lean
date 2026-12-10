@@ -91,6 +91,12 @@ structure Config.PlainLines (c : Config) : Prop where
   lineNumber : c.lineNumber = false
   heapLimit : c.heapLimit = none
 
+/-- `bytes` starts with a byte-order mark that the decoder acts on when BOM sniffing is on: UTF-8
+(`EF BB BF`, dropped) or UTF-16 (`FF FE`, `FE FF`, transcoded). -/
+def StartsWithBom (bytes : ByteArray) : Prop :=
+  (bytes.size ≥ 3 ∧ bytes[0]! = 0xEF ∧ bytes[1]! = 0xBB ∧ bytes[2]! = 0xBF) ∨
+  (bytes.size ≥ 2 ∧ ((bytes[0]! = 0xFF ∧ bytes[1]! = 0xFE) ∨ (bytes[0]! = 0xFE ∧ bytes[1]! = 0xFF)))
+
 end Leangrep.Searcher
 
 namespace Leangrep.Printer
@@ -113,6 +119,14 @@ end Leangrep.Printer
 namespace Leangrep.GrepRegex
 open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
 open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+
+/-- `hir` has no CRLF-aware line anchor (`^` or `$` under the flag `R`, or every `^` and `$` in the
+builder's `crlf` mode). With one, whether rg prints a line depends on the bytes after it: a `$`
+between `\r` and `\n` does not hold in the file, but holds at the end of the line searched alone
+(session 491: `(?mR)\r$` prints no line that ends in `\r\n`). So "the line matches" is a property of
+the line only without them. -/
+def NoCRLFAnchor (hir : Hir) : Prop :=
+  hir.properties.lookSet.contains .startCRLF = false ∧ hir.properties.lookSet.contains .endCRLF = false
 
 /-- `hir` matches somewhere in `line`, searched as a haystack of its own. -/
 def LineMatches (hir : Hir) (line : ByteArray) : Prop :=

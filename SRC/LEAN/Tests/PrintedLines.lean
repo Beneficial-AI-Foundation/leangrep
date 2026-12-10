@@ -88,11 +88,14 @@ def builders : List RegexMatcherBuilder :=
   [{}, { config := { lineTerminator := some (.byte 10) } },
    { config := { lineTerminator := some (.byte 10), word := true } },
    { config := { lineTerminator := some (.byte 10), wholeLine := true } },
-   { config := { word := true } }, { config := { wholeLine := true } }]
+   { config := { word := true } }, { config := { wholeLine := true } },
+   { config := { lineTerminator := some (.byte 10), crlf := true } }, { config := { crlf := true } },
+   { config := { lineTerminator := some (.byte 10), caseInsensitive := true } },
+   { config := { lineTerminator := some (.byte 10), fixedStrings := true } }]
 
 def patterns : List String :=
   ["foo", "\\Afoo", "foo\\z", "(?-m)^foo", "(?-m)foo$", "^$", "x*", "^foo$", "\\bfoo\\b", "$",
-   "(?s).foo", "a+", "[^a]", "\\B", "\\w+", "é"]
+   "(?s).foo", "a+", "[^a]", "\\B", "\\w+", "é", "FOO", "(?mR)$", "(?R)[ab]\\r$", "(?R)a$"]
 
 /-- More than 64 KiB of short lines, then a long line and a last line without a terminator. -/
 def big : ByteArray := Id.run do
@@ -106,22 +109,32 @@ def small : ByteArray :=
 
 def inputs : List ByteArray :=
   ["foo\nfoo\nbar foo\nfoo bar\n\n\nx\n".toUTF8, "foo\r\nbar foo\r\n\r\nfoo\r\n".toUTF8, "foo\nbar\nfoo".toUTF8,
-   "".toUTF8, "\n".toUTF8, "foo".toUTF8, "é\néé foo\n".toUTF8, small, big]
+   "".toUTF8, "\n".toUTF8, "foo".toUTF8, "é\néé foo\n".toUTF8, "a\r\nb\r\nab\r\n\r\nba\r".toUTF8, small, big]
 
 def schedules : List (Array Nat) := [#[1 <<< 30], #[1], #[3, 7, 1], #[8192], #[65536, 5]]
+
+/-- Inputs that start with a byte-order mark. -/
+def bomInputs : List ByteArray :=
+  [⟨#[0xEF, 0xBB, 0xBF]⟩ ++ "foo\nbar\n".toUTF8, ⟨#[0xFF, 0xFE]⟩ ++ "foo\nbar\n".toUTF8,
+   ⟨#[0xFE, 0xFF]⟩ ++ "foo\nbar\n".toUTF8, ⟨#[0xFF, 0xFE, 0x66, 0x00, 0x6F, 0x00, 0x6F, 0x00, 0x0A, 0x00]⟩]
+
+/-- The statement's hypothesis `NoCRLFAnchor`, runnable. -/
+def noCRLFAnchor (hir : RegexSyntax.Hir) : Bool :=
+  !hir.properties.lookSet.contains .startCRLF && !hir.properties.lookSet.contains .endCRLF
 
 /-- What the plain search writes, through `searchReaderWith` with a fresh plain standard sink; the line
 buffer of `capacity` bytes, or the searcher's own. -/
 def searched (b : RegexMatcherBuilder) (pat : String) (input : ByteArray) (sched : Array Nat)
-    (capacity : Option Nat) : Option ByteArray := do
+    (capacity : Option Nat) (sc : Searcher.Config := { lineNumber := false }) (std : StandardConfig := {}) :
+    Option ByteArray := do
   let m ← (b.build pat).toOption
-  let se : Searcher := Config.build { lineNumber := false }
+  let se : Searcher := sc.build
   let c := Matcher.newCache m
   let r : ScheduleReader := { bytes := input, sched := fun i => sched[i % sched.size]! }
   let lb := match capacity with
     | none => se.config.lineBuffer
     | some k => ({ capacity := k } : LineBuffer.Config).build
-  match (se.searchReaderWith m c r ((StandardConfig.build {} {}).sink m c) lb : Id _) with
+  match (se.searchReaderWith m c r ((StandardConfig.build std {}).sink m c) lb : Id _) with
   | .ok (s, _, _) => some s.standard.wtr.wtr.bytes
   | .error _ => none
 
@@ -134,26 +147,57 @@ def run : TestM Unit := do
   let mut n := 0
   let mut bad : List String := []
   let mut controlDiffs := 0
+  let mut crlfDiffs := 0
   for b in builders do
     for p in patterns do
       let .ok chir := b.config.buildMany #[p] | bad := s!"no HIR for {p}" :: bad
       let hir := chir.searchHir
+      let inHyp := noCRLFAnchor hir
       for inp in inputs do
         let expected := printedLinesB hir 10 inp
         let wrong := wrongLinesB hir 10 inp
         let caps : List (Option Nat) := if inp.size ≤ 512 then [none, some 16, some 64] else [none]
         for sc in schedules do
-          if inp.size > 1000 && sc == #[1] then continue
+          if inp.size > 1000 && (sc == #[1] || !inHyp) then continue
           for cap in caps do
-            n := n + 1
             match searched b p inp sc cap with
             | none => bad := s!"error: {p} size={inp.size} sched={sc} cap={cap}" :: bad
             | some out =>
-              if out != expected then bad := s!"{p} size={inp.size} sched={sc} cap={cap}" :: bad
-              if out != wrong then controlDiffs := controlDiffs + 1
-  check "printed-lines/search = printedLinesB" (bad.isEmpty && n ≥ 6000)
-    s!"{n} comparisons, mismatches: {bad.take 5}"
+              if inHyp then
+                n := n + 1
+                if out != expected then bad := s!"{p} size={inp.size} sched={sc} cap={cap}" :: bad
+                if out != wrong then controlDiffs := controlDiffs + 1
+              else if out != expected then crlfDiffs := crlfDiffs + 1
+  -- The fields the hypotheses leave free, on the small inputs: BOMs with sniffing off, binary detection
+  -- on inputs without the byte, the printer's heading and search separator.
+  let rgb : RegexMatcherBuilder := { config := { lineTerminator := some (.byte 10) } }
+  let base : Searcher.Config := { lineNumber := false }
+  let variants : List (Searcher.Config × StandardConfig × List ByteArray) :=
+    [({ base with bomSniffing := false }, {}, bomInputs), ({ base with binary := .quit 0 }, {}, inputs.take 8),
+     ({ base with binary := .convert 0 }, {}, inputs.take 8), (base, { heading := true }, inputs.take 8),
+     (base, { separatorSearch := some "--".toUTF8 }, inputs.take 8)]
+  let mut nv := 0
+  for (sc, std, ins) in variants do
+    for p in ["foo", "x*", "^$", "\\bfoo\\b", "."] do
+      let .ok chir := rgb.config.buildMany #[p] | bad := s!"no HIR for {p}" :: bad
+      for inp in ins do
+        for sched in schedules.take 3 do
+          nv := nv + 1
+          if searched rgb p inp sched none sc std != some (printedLinesB chir.searchHir 10 inp) then
+            bad := s!"variant {p} size={inp.size} sched={sched}" :: bad
+  -- The other hypotheses are needed: a UTF-16 BOM with sniffing on is transcoded, and a matcher whose
+  -- line terminator is not the searcher's is refused.
+  let mut bomDiffs := 0
+  for inp in bomInputs.drop 1 do
+    let .ok chir := rgb.config.buildMany #["foo"] | pure ()
+    if searched rgb "foo" inp #[1 <<< 30] none != some (printedLinesB chir.searchHir 10 inp) then bomDiffs := bomDiffs + 1
+  let nulRefused := (searched { config := { lineTerminator := some (.byte 0) } } "foo" "foo\n".toUTF8 #[1 <<< 30] none).isNone
+  check "printed-lines/search = printedLinesB" (bad.isEmpty && n ≥ 9000 && nv ≥ 400)
+    s!"{n} comparisons and {nv} variants, mismatches: {bad.take 5}"
   check "printed-lines/control" (controlDiffs ≥ 100) s!"{controlDiffs} differences from the wrong statement"
-  IO.println s!"printed-lines: {n} comparisons, {bad.length} mismatches; control: {controlDiffs} differences"
+  check "printed-lines/control/NoCRLFAnchor" (crlfDiffs ≥ 10) s!"{crlfDiffs} differences outside NoCRLFAnchor"
+  check "printed-lines/control/bom" (bomDiffs == 3) s!"{bomDiffs} of 3 UTF-16 BOM inputs differ with sniffing on"
+  check "printed-lines/control/lineTerminator" nulRefused "a NUL line terminator was not refused"
+  IO.println s!"printed-lines: {n} comparisons, {nv} variants, {bad.length} mismatches; controls: {controlDiffs} wrong-statement, {crlfDiffs} CRLF, {bomDiffs} BOM differences"
 
 end Tests.PrintedLines

@@ -27226,3 +27226,35 @@ Checks: `lake build` `Build completed successfully (413 jobs).`; `lake test` `82
 25968 skipped` (`printed-lines: 2 passed, 0 failed, 0 skipped`, 11,904 comparisons, 2,376 control differences);
 `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed`; `lint: ok`. No spec or proof changed, so
 specs.csv and the graph are unchanged. PORT_MAP.md unchanged.
+
+## Session 491, continued (3): Phase 22's statement corrected after sampling its hypotheses (A-89, PR-75, Q-94)
+
+A review of the plan asked whether the statement's free fields had been sampled. They had not, and three hypotheses
+were missing; the PRIMARY statement now has them, with evidence that each is needed:
+
+- `hlt`: the matcher's line terminator, if any, is `\n`. Otherwise `checkConfig` refuses the search (a NUL or CRLF
+  terminator: 27 of 72 cases were `.error`), and the statement's `.ok` is false.
+- `hcrlf : NoCRLFAnchor chir.searchHir` (new definition): no `^` or `$` under the flag `R` or the builder's `crlf`. A
+  `$` between `\r` and `\n` does not hold in the file but holds at the end of the line alone, so "the line matches" is
+  not a property of the line: `searchReaderWith` differs from `printedLinesB` on `(?mR)\r$` and `(?mR)$` with the fast
+  path (18 to 48 cases per configuration), and rg agrees with the port there. `matches_line_local` (P22.3) needs it
+  too: 88 counterexamples without it, 0 in 29,810 starts with it; the fast path does take `(?mR)$`.
+- `hbom : bomSniffing = false ∨ ¬ StartsWithBom input` (new definition, UTF-8 and UTF-16 marks): with sniffing on, a
+  UTF-16 BOM transcodes the input (36 of 48 cases differ), so P22.6's "a UTF-16 BOM passes through" was wrong.
+
+Sampled and needing no hypothesis: `binary := .quit 0` and `.convert 0` on inputs without NUL, `heading`,
+`separatorSearch`, `path := false`, `-i`, `-F`, BOMs with sniffing off. P22.4 and P22.5's `Core.PlainOn` gained
+`crlf`, `lineNumber = none` and `afterContextLeft = 0`, and `lineStart` now allows the end of the buffer (the last
+buffer of a file without a final terminator); they are drafts, type-checked only, and PLAN.md Phase 22 rule 2 now
+says so and has them run on single buffers before proving. Suite `printed-lines` grew to the ten configurations, 20
+patterns and the variants, with three more controls (5 checks). P21.22's counts: 413 jobs before, 415 after; its
+patch still applies with the `--exclude` (checked).
+
+**Q-94 (found by this check):** on `a\r\nb\r\nab\r\n\r\nba\r`, `rg -n '(?R)[ab]\r$'` prints line 5 and leangrep
+lines 1, 2, 3 and 5 (with `-x`: none and lines 1, 2). A port bug, cause not found; no difftest case yet (it would
+fail); a fix is a task of its own.
+
+Checks: `lake build` `Build completed successfully (413 jobs).`; `lake test` `82 summary lines, 733131 passed, 0
+failed, 25968 skipped` (`printed-lines: 5 passed, 0 failed, 0 skipped`: 26,549 comparisons, 540 variants; controls
+3,433, 30, 3); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed`; `lint: ok`. No spec or
+proof changed; PORT_MAP.md unchanged.

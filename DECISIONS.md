@@ -3181,8 +3181,9 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   path** the program runs for a file (`searchReaderWith`, its decoder and line buffer), for every way the reader splits
   the input, not the slice path alone; and **a proposal and plan this session**, the first task if time allows. Planned
   as PLAN.md Phase 22 (P22.1 to P22.8); P22.1 (the statement's definitions and suite `printed-lines`) done in session
-  491. Statuses: PR-75 "accepted (A-89), planned as Phase 22". New open question Q-93 (whether Phase 22 goes before
-  P21.22). Open questions: Q-19, Q-42, Q-43 and Q-93; numbering continues from Q-94.
+  491. Statuses: PR-75 "accepted (A-89), planned as Phase 22". New open questions Q-93 (whether Phase 22 goes before
+  P21.22) and Q-94 (a difference from rg on a CRLF-aware anchor, found while checking the statement). Open questions:
+  Q-19, Q-42, Q-43, Q-93 and Q-94; numbering continues from Q-95.
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
 P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):
@@ -3928,6 +3929,13 @@ the answer.` Numbering continues from Q-74.
 - **Q-93 (A-89, PLAN.md Phase 22).** By the next-task rule, P21.22 (a performance step, printed and not started) comes
   before Phase 22, which stands after Phase 21. Should Phase 22 go first? The two touch different files except
   `SPEC/dependencies.json` and `SPEC/DEPENDENCIES.md`, which both regenerate. Until the answer, the file order holds.
+
+- **Q-94 (A-89, a difference from rg).** On the file `printf 'a\r\nb\r\nab\r\n\r\nba\r'`, `rg -n '(?R)[ab]\r$'` prints
+  line 5 only and leangrep prints lines 1, 2, 3 and 5; with `-x` rg prints nothing and leangrep lines 1 and 2. Every
+  other CRLF-aware pattern session 491 tried agrees (`(?mR)\r$`, `(?mR)$`, `(?R)a$`, `(?R)^$`, `(?mR)^\r?$`, with and
+  without `-w`, `-x`, `--crlf`). The port is wrong (CLAUDE.md); the cause is not yet found. Fix it as a task of its own
+  (a difftest case with the fix), or record the difference as a decision? Phase 22 does not wait: its statement
+  excludes CRLF-aware anchors (`NoCRLFAnchor`).
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -7333,23 +7341,31 @@ the printer's bytes: the searcher's loops, its line buffer, its decoder and the 
 README's open obligation).
 
 **The statement** (type-checked in session 491; PLAN.md Phase 22 prints it, and P22.8 makes it the PRIMARY spec):
-for a matcher built from patterns (`TranslatesWFOn`, `TwoWayAgrees`), a plain searcher and printer configuration
-(`Config.PlainLines`, `StandardConfig.PlainLines`, an output without colour), an input of fewer than `USize.size / 2`
-bytes that does not start with a UTF-8 BOM and has no binary byte the configuration looks for, and any read schedule,
+for a matcher built from patterns (`TranslatesWFOn`, `TwoWayAgrees`) whose line terminator, if any, is `\n` and whose
+HIR has no CRLF-aware anchor (`NoCRLFAnchor`), a plain searcher and printer configuration (`Config.PlainLines`,
+`StandardConfig.PlainLines`, an output without colour), an input of fewer than `USize.size / 2` bytes that does not
+start with a byte-order mark or is searched with BOM sniffing off (`StartsWithBom`: UTF-8 or UTF-16) and has no binary
+byte the configuration looks for, and any read schedule,
 `searchReaderWith` returns `.ok` and the printer's output is what it was, then `printedLines chir.searchHir 10 input`:
 each line whose content (without its terminator) the matcher's HIR matches, searched as a haystack of its own, in
 order, with its terminator.
 
 **Evidence** (scratch programs of session 491, not kept; P22.1's suite keeps the second):
 1. rg and leangrep against a per-line reference (each line searched as a file of its own): 60 cases, no difference,
-   including `\A`, `\z`, `(?-m)^`, `(?-m)$`, `^$`, `x*`, CRLF, a missing last terminator and a 70,000-byte line in a file
-   over 64 KiB. So "matching line" needs no restriction on the patterns.
-2. `searchReaderWith` against the runnable statement: 8,008 cases, no difference; a wrong statement (lines matched with
-   their terminator) differs in 200. Suite `printed-lines`: 11,904 and 2,376.
+   including `\A`, `\z`, `(?-m)^`, `(?-m)$`, `^$`, `x*`, a missing last terminator and a 70,000-byte line in a file over
+   64 KiB. **Not for CRLF-aware anchors** (`^`, `$` under `R` or the builder's `crlf`): a `$` between `\r` and `\n` does
+   not hold in the file but holds at the end of the line searched alone, so rg prints no line ending in `\r\n` for
+   `(?mR)\r$`. Hence `NoCRLFAnchor`; the check also found Q-94.
+2. `searchReaderWith` against the runnable statement: suite `printed-lines`, 26,549 comparisons within the hypotheses
+   (ten matcher configurations, 20 patterns) and 540 variants of the fields they leave free (BOMs with sniffing off,
+   binary detection on inputs without the byte, the printer's heading and search separator), no difference. Its
+   controls: a wrong statement (lines matched with their terminator) differs 3,433 times, CRLF-aware anchors 30 times,
+   UTF-16 BOMs with sniffing on (transcoded) 3 of 3, and a matcher with a NUL line terminator is refused
+   (`checkConfig`); hence each new hypothesis.
 3. The fast path is per-line because a pattern with `\A` or `\z` cannot take it (`ConfiguredHIR.lineTerminator`;
-   `removeMatchingBytes` removes `\n` for every haystack anchor): 132 matchers, no counterexample. For the others a
-   match inside a line of the buffer is a match of the line: 15,132 starts, no counterexample, and 606 on the anchored
-   patterns the lemma excludes.
+   `removeMatchingBytes` removes `\n` for every haystack anchor): 248 matchers, no counterexample. For the others
+   without a CRLF-aware anchor a match inside a line of the buffer is a match of the line: 29,810 starts, no
+   counterexample; 606 on haystack anchors and 88 on CRLF-aware ones (`(?mR)$` takes the fast path).
 4. The `repeat` loops of `ReadByLine.run` and `LineBuffer.fill` unfold (`Lean.Loop.forIn_eq_of_monadTail`; the
    searcher's monad over `Id` has `MonadTail`).
 
@@ -7360,5 +7376,5 @@ the PRIMARY spec with its SECONDARY parts.
 
 **Not proved by it** (its English will say so): the reads of a real file (IO and the C shim), the write to stdout
 (`DrainSink`, A-75), that the flags of `rg PAT FILE` give these configurations (tested by `scripts/difftest.sh`), and
-every option outside plain output (line numbers, paths, `-v`, context, `-c`, `-o`, colour, binary files, BOM, CRLF),
-each a later proposal.
+every option outside plain output (line numbers, paths, `-v`, context, `-c`, `-o`, colour, binary files, BOMs with
+sniffing on, `--crlf` and CRLF-aware anchors), each a later proposal.

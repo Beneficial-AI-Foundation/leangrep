@@ -49256,10 +49256,11 @@ patch without them, from the repository root: `git apply --check --exclude='SRC/
 (checked in session 490 on `6001079`: it passes; the plain `git apply --check` fails on those two files), then the
 same without `--check`; undo with the same `--exclude`. Then regenerate both files with `SRC/TOOLS/SpecGraph.lean`
 (CLAUDE.md "Build and test"): the 14 edges of the patch must be the only change to the "Uses" and "Used by" columns,
-and no spec may change class (the class is now each docstring's marker). The counts moved: `lake build` is **412**
-jobs before the patch and so **414** after it (not 414 and 416: the revision removed four SPEC modules and added
-one, and session 491's A-88 added `SPEC/LeangrepSpec/Defs/GrepRegex/Config.lean`; the patch still applies with the
-`--exclude` on `4d563bc`, checked in session 491); the axiom-guard count is 640 before the patch (the new `GitignoreBuilder.build_matchedStripped`), so step 3's
+and no spec may change class (the class is now each docstring's marker). The counts moved: `lake build` is **413**
+jobs before the patch and so **415** after it (not 414 and 416: the revision removed four SPEC modules and added
+one, and session 491 added `SPEC/LeangrepSpec/Defs/GrepRegex/Config.lean` (A-88) and
+`SPEC/LeangrepSpec/Defs/Searcher/Printed.lean` and `Tests/PrintedLines.lean` (A-89); the patch still applies with the
+`--exclude`, checked in session 491 after both); the axiom-guard count is 640 before the patch (the new `GitignoreBuilder.build_matchedStripped`), so step 3's
 last line prints `689`, not `688`. The other counts are unchanged.
 
 **Depends on:** P21.21 `[x]` (this patch is written over P21.21's tree: its proofs read P21.20's
@@ -52456,12 +52457,13 @@ PRIMARY spec in P22.8 and is not changed without a proposal:
 def _root_.LeangrepSpec.printed_lines_are_matching_lines : Prop :=
   ∀ (b : RegexMatcherBuilder) (patterns : Array String) (htr : TranslatesWFOn b.config patterns)
       (chir : ConfiguredHIR) (hchir : b.config.buildMany patterns = .ok chir)
+      (hlt : ∀ lt, b.config.lineTerminator = some lt → lt = .byte 10) (hcrlf : NoCRLFAnchor chir.searchHir)
       (m : RegexMatcher) (hok : b.buildMany patterns = .ok m) (htw : Meta.TwoWayAgrees)
       (c : RegexCache) (hc : m.CacheOf c)
       (se : Searcher) (hse : se.config.PlainLines)
       (cfg : StandardConfig) (hcfg : cfg.PlainLines) (out : Output) (hout : out.ansi = false)
       (input : ByteArray) (hsz : input.size < USize.size / 2)
-      (hbom : ¬ (input.size ≥ 3 ∧ input[0]! = 0xEF ∧ input[1]! = 0xBB ∧ input[2]! = 0xBF))
+      (hbom : se.config.bomSniffing = false ∨ ¬ StartsWithBom input)
       (hbin : ∀ x, (se.config.binary = .quit x ∨ se.config.binary = .convert x) →
         ∀ i, i < input.size → input[i]! ≠ x)
       (sched : Nat → Nat),
@@ -52471,22 +52473,30 @@ def _root_.LeangrepSpec.printed_lines_are_matching_lines : Prop :=
         s.standard.wtr.wtr.bytes = out.bytes ++ printedLines chir.searchHir 10 input
 ```
 Its definitions (`splitLines`, `lineContent`, `lineWithTerminator`, `ScheduleReader`, `Config.PlainLines`,
-`StandardConfig.PlainLines`, `ConfiguredHIR.searchHir`, `LineMatches`, `printedLines`) are in
+`StartsWithBom`, `StandardConfig.PlainLines`, `ConfiguredHIR.searchHir`, `NoCRLFAnchor`, `LineMatches`,
+`printedLines`) are in
 `SPEC/LeangrepSpec/Defs/Searcher/Printed.lean` (P22.1).
 
 **What session 491 checked before planning** (PROGRESS.md session 491; the scratch programs are not kept):
 - rg and leangrep print exactly the lines that match when each line is searched as a file of its own: 60 cases (`\A`,
-  `\z`, `(?-m)^`, `(?-m)$`, `^$`, `x*`, `\B`, CRLF, a last line without a terminator, a 70,000-byte line in a file over
-  64 KiB), no difference. So the statement needs no hypothesis on the patterns.
-- `searchReaderWith` against `printedLinesB`: 8,008 cases (four matcher configurations, 13 patterns, five read
-  schedules, line buffers of 16 and 64 bytes), no difference; against a wrong statement (lines matched with their
-  terminator), 200 differences. Suite `printed-lines` (P22.1) is that check.
+  `\z`, `(?-m)^`, `(?-m)$`, `^$`, `x*`, `\B`, a last line without a terminator, a 70,000-byte line in a file over
+  64 KiB), no difference.
+- **Except for CRLF-aware anchors** (`^`, `$` under the flag `R`, or the builder's `crlf` mode): there whether rg prints
+  a line depends on the bytes after it. A `$` between `\r` and `\n` does not hold in the file, but holds at the end of
+  the line searched alone: rg prints no line ending in `\r\n` for `(?mR)\r$`. Hence `hcrlf`. (The same check found a
+  port bug: DECISIONS.md Q-94.)
+- `searchReaderWith` against `printedLinesB`: suite `printed-lines` (P22.1), 26,549 comparisons (ten matcher
+  configurations, 20 patterns, ten inputs, five read schedules, line buffers of 16 and 64 bytes) and 540 variants of the
+  fields the hypotheses leave free (BOMs with sniffing off, binary detection on inputs without the byte, the printer's
+  heading and search separator), no difference. Its controls show each new hypothesis is needed: a wrong statement
+  (lines matched with their terminator) differs 3,433 times, CRLF-aware anchors 30 times, a UTF-16 BOM with sniffing on
+  (transcoded) 3 times, and a matcher whose line terminator is not `\n` is refused (`checkConfig`), hence `hlt`.
 - Why the fast path is per-line: `ConfiguredHIR.lineTerminator` is `none` when the HIR has `\A` or `\z`, and
   `removeMatchingBytes` removes `\n` for every `\A`, `\z`, `^` and `$`, so neither way onto the fast path
   (`Core.isLineByLineFast`) is open to a pattern with a haystack anchor; those patterns take the slow path, which
-  searches each line as a haystack of its own. `RegexMatcherBuilder.buildMany_fast_noAnchor` (P22.3) held on 132
-  matchers, and `matches_line_local` (P22.3) on 15,132 starts with no counterexample; on the anchored patterns it
-  excludes, 606 counterexamples, so its hypothesis is needed.
+  searches each line as a haystack of its own. `RegexMatcherBuilder.buildMany_fast_noAnchor` (P22.3) held on 248
+  matchers, and `matches_line_local` (P22.3) on 29,810 starts with no counterexample. Its two hypotheses are needed: on
+  haystack anchors 606 counterexamples, and on CRLF-aware anchors 88 (the fast path is on for `(?mR)$`).
 - `Lean.Loop.forIn_eq_of_monadTail` applies to the searcher's monad (`CoreM` over `Id` and `StateM σ` have
   `Lean.Order.MonadTail`), so `repeat` in `ReadByLine.run` and `LineBuffer.fill` unfolds (memory of session 257).
 
@@ -52500,14 +52510,16 @@ sink), `StandardSink.matched_plain` and `plainBytes` (a plain sink writes fixed 
 - that `DrainSink` writes the printer's bytes to stdout unchanged (A-75);
 - that the flags of `rg PAT FILE` build configurations that satisfy `PlainLines` (`HiArgs`; tested by
   `scripts/difftest.sh`);
-- line numbers, paths, `-v`, context, `-c`, `-o`, colour, binary files, a UTF-8 BOM, CRLF: later tasks, each a
-  proposal.
+- line numbers, paths, `-v`, context, `-c`, `-o`, colour, binary files, BOMs with sniffing on, CRLF (`--crlf`, and
+  CRLF-aware anchors, whose meaning is not per-line): later tasks, each a proposal.
 
 **Rules of the phase.**
 1. No change of behaviour. A port module's internals may change only to make a definition provable (a `private`
    made public, as P22.4 does); the module header says so, and the four commands pass unchanged.
-2. The statement above and those printed in P22.2 to P22.5 are exact. P22.6 and P22.7 print their statements in
-   their first step (PROGRESS.md and this file) and run them in suite `printed-lines` before proving them.
+2. The statement above and those printed in P22.2 and P22.3 are exact: type-checked, and the PRIMARY one and P22.3's
+   sampled by suite `printed-lines`. P22.4 and P22.5 print drafts, type-checked only (P22.4's waits for its port
+   change); P22.6 and P22.7 print their statements in their first step. Each of these four first runs a decidable form
+   of its statement in `printed-lines` (on single buffers for P22.4 and P22.5) and corrects it before proving it.
 3. A task that is too big is split (CLAUDE.md rule 7); a statement found false is a proposal, never a weaker theorem.
 4. Every new theorem has an axiom guard (`#guard_msgs in #print axioms`), as Phase 20's.
 
@@ -52517,11 +52529,14 @@ sink), `StandardSink.matched_plain` and `plainBytes` (a plain sink writes fixed 
 - **Done in session 491.** `SPEC/LeangrepSpec/Defs/Searcher/Printed.lean` (imported by `SPEC/LeangrepSpec/Defs.lean`)
   holds the definitions above; `lineMatchesB` and `printedLinesB` are their runnable forms. The block between
   `-- BEGIN printedLinesB` and `-- END printedLinesB` is one text there and in `Tests/PrintedLines.lean` (the test
-  driver does not import SPEC); `scripts/lint.sh` compares them. Suite `printed-lines` runs `searchReaderWith` for six
-  matcher configurations, 16 patterns, nine inputs (empty to over 64 KiB), five read schedules and line buffers of the
-  default size, 16 and 64 bytes, against `printedLinesB`; the control runs the same against the wrong statement.
-- Done when: `lake test -- printed-lines` prints `printed-lines: 2 passed, 0 failed, 0 skipped` with at least 6,000
-  comparisons and at least 100 control differences (session 491: 11,904 and 2,376); the four commands pass.
+  driver does not import SPEC); `scripts/lint.sh` compares them. Suite `printed-lines` runs `searchReaderWith` for ten
+  matcher configurations, 20 patterns, ten inputs (empty to over 64 KiB), five read schedules and line buffers of the
+  default size, 16 and 64 bytes, against `printedLinesB`, within the statement's hypotheses, and 540 variants of the
+  fields they leave free; four controls show the wrong statement and the excluded cases (CRLF-aware anchors, a UTF-16
+  BOM with sniffing on, a NUL line terminator) differ or are refused.
+- Done when: `lake test -- printed-lines` prints `printed-lines: 5 passed, 0 failed, 0 skipped` with at least 9,000
+  comparisons, 400 variants and 100 wrong-statement differences (session 491: 26,549, 540 and 3,433); the four
+  commands pass.
 
 ### P22.2 `[ ]` The runnable form decides the statement; lines and plain bytes
 
@@ -52574,7 +52589,7 @@ sink), `StandardSink.matched_plain` and `plainBytes` (a plain sink writes fixed 
       chir.searchHir.properties.lookSet.containsAnchorHaystack = false := by sorry
 
   theorem matches_line_local (h : Hir) (hwf : h.WF) (hno : h.properties.lookSet.containsAnchorHaystack = false)
-      (buf : ByteArray) (pos ls le : Nat) (hls : ls = pos ∨ (pos < ls ∧ buf[ls - 1]! = 10))
+      (hcrlf : NoCRLFAnchor h) (buf : ByteArray) (pos ls le : Nat) (hls : ls = pos ∨ (pos < ls ∧ buf[ls - 1]! = 10))
       (hle : le ≤ buf.size) (hle' : le = buf.size ∨ buf[le]! = 10) (hnl : ∀ j, ls ≤ j → j < le → buf[j]! ≠ 10)
       (s e : Nat) (hs : ls ≤ s) (he : e ≤ le) :
       Matches ({} : LookMatcher) buf pos h s e ↔ Matches ({} : LookMatcher) (buf.extract ls le) 0 h (s - ls) (e - ls) := by sorry
@@ -52594,10 +52609,11 @@ sink), `StandardSink.matched_plain` and `plainBytes` (a plain sink writes fixed 
     the end, which every assertion of `LookMatcher.matches` with the default terminator `\n` treats as it treats
     the haystack's edge (check `isStartLF`, `isEndLF`, the four word-boundary kinds and their halves, in ASCII and
     Unicode: `\n` is not a word character, and UTF-8 decoding back from `ls` stops at the ASCII `\n`).
-    `hno` excludes `.start` and `.end` (the HIR's `lookSet` contains every assertion in it: `Hir.props_sound`).
+    `hno` excludes `.start` and `.end`, `hcrlf` excludes `.startCRLF` and `.endCRLF` (false without it: a CRLF `$`
+    between `\r` and `\n`), and the HIR's `lookSet` contains every assertion in it (`Hir.props_sound`).
 - **Run first**: `printed-lines` gains the two checks of session 491 (`buildMany_fast_noAnchor` over the suite's
   builders and patterns; `matches_line_local` by `matchEndsB` on the suite's small inputs, with a floor of 10,000
-  starts, and its control on the anchored patterns, which must find counterexamples).
+  starts, and its controls on haystack anchors and on CRLF-aware anchors, which must each find counterexamples).
 - Done when: the two theorems (and `nonMatchingBytes_anchor`) compile with axiom guards; the four commands pass.
 
 ### P22.4 `[ ]` The slow path prints the matching lines of a buffer
@@ -52605,7 +52621,8 @@ sink), `StandardSink.matched_plain` and `plainBytes` (a plain sink writes fixed 
 - Depends on: P22.2.
 - **Port change** (rule 1): in `CODE/Leangrep/Searcher/Core.lean`, `matchByLineSlow` and `shortestMatch` lose
   `private` (a proof cannot name a private definition of another module); the header says why.
-- **Statements**, in a new module `PROOF/LeangrepProofs/Searcher/Plain.lean` (import
+- **Draft statements** (rule 2: type-checked only once `matchByLineSlow` is public; the first step runs a decidable
+  form on single buffers in `printed-lines`), in a new module `PROOF/LeangrepProofs/Searcher/Plain.lean` (import
   `PROOF.LeangrepProofs.Searcher.Printed`, `PROOF.LeangrepProofs.GrepRegex.LineLocal`,
   `PROOF.LeangrepProofs.Core.Search`):
   ```lean
@@ -52625,9 +52642,12 @@ sink), `StandardSink.matched_plain` and `plainBytes` (a plain sink writes fixed 
     built : c.matcher.Built hir
     fast : ((∃ lt, c.matcher.config.lineTerminator = some lt) ∨ c.matcher.nonMatchingBytes.contains 10 = true) →
       hir.properties.lookSet.containsAnchorHaystack = false
+    crlf : NoCRLFAnchor hir
     cache : c.matcher.CacheOf c.cache
     binary : c.binary = false
-    lineStart : c.pos ≤ buf.size ∧ (c.pos = 0 ∨ buf[c.pos - 1]! = 10)
+    lineNumber : c.lineNumber = none
+    afterContextLeft : c.afterContextLeft = 0
+    lineStart : c.pos ≤ buf.size ∧ (c.pos = 0 ∨ c.pos = buf.size ∨ buf[c.pos - 1]! = 10)
     size : buf.size < USize.size
 
   theorem Core.matchByLineSlow_plain {m : Type → Type} [Monad m] [LawfulMonad m] [MonadClock m]
@@ -52652,7 +52672,8 @@ sink), `StandardSink.matched_plain` and `plainBytes` (a plain sink writes fixed 
 ### P22.5 `[ ]` The fast path, and `matchByLine`, print the matching lines of a buffer
 
 - Depends on: P22.3, P22.4.
-- **Statements**, in `PROOF/LeangrepProofs/Searcher/Plain.lean`:
+- **Draft statements** (rule 2: type-checked, not yet run; the first step runs a decidable form on single buffers in
+  `printed-lines`), in `PROOF/LeangrepProofs/Searcher/Plain.lean`:
   ```lean
   theorem Core.matchByLineFastLoop_plain {m : Type → Type} [Monad m] [LawfulMonad m] [MonadClock m]
       (hir : Hir) (htw : RegexAutomata.Meta.TwoWayAgrees) (buf : ByteArray)
@@ -52692,8 +52713,9 @@ sink), `StandardSink.matched_plain` and `plainBytes` (a plain sink writes fixed 
   - `ScheduleReader.readsAll`: `ReadsAll ({ bytes := input, sched } : ScheduleReader) input`.
   - `DecodeReaderBytes.readsAll`: the decoder `searchReaderWith` builds (`DecodeReaderBytesBuilder` with `stripBom`
     and `bomSniffing` set from `bomSniffing`, `buildWithBuffer _ DECODE_BUFFER_SIZE`) over a reader that
-    `ReadsAll` an input which does not start with `EF BB BF`, builds (`.ok`) and `ReadsAll` the same input (a
-    UTF-16 BOM passes through: `searchReaderWith`'s header, D-028).
+    `ReadsAll` an input, with `bomSniffing = false` or an input that is not `StartsWithBom`, builds (`.ok`) and
+    `ReadsAll` the same input (with sniffing on, a UTF-8 BOM is dropped and a UTF-16 one transcodes the input:
+    session 491's control).
 - **First step** (rule 2): print the exact statements here and in PROGRESS.md, and add to `printed-lines` a check
   that the decoder over `ScheduleReader` returns the input, read by read, for the suite's inputs and schedules.
 - Done when: the definition and the two theorems compile with axiom guards; the four commands pass.
@@ -52733,7 +52755,8 @@ sink), `StandardSink.matched_plain` and `plainBytes` (a plain sink writes fixed 
   - The PRIMARY spec `printed_lines_are_matching_lines` (the statement above) in a new
     `SPEC/LeangrepSpec/SPECS_FOR_HUMANS/Correctness/Printing.lean`, with its English: what is assumed (the
     parser and translator's well-formed output for these patterns, `TranslatesWFOn`; the Two-Way search; the C
-    behind `@[extern]`), and what is not proved (the three items of "What the phase does not prove"). Its proof in
+    behind `@[extern]`), what is excluded and why (CRLF-aware anchors, BOMs with sniffing on, another line
+    terminator), and what is not proved (the three items of "What the phase does not prove"). Its proof in
     `PROOF/LeangrepProofs/Specs/Printing.lean`. SECONDARY specs, in `SECONDARY_SPECS/Printing.lean`, for the
     theorems the proof uses: `printedLinesB_eq` (`runnable_printed_lines_agrees`), `matches_line_local`
     (`match_inside_line_is_line_match`), `matchByLine_plain` (`buffer_search_prints_matching_lines`),
