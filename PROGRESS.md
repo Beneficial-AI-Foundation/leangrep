@@ -27161,3 +27161,10 @@ failed`; `lint: ok`; `python3 SRC/packaging/check_axioms.py specs.csv LeangrepPr
   encoding_rs and lexopt, whose notices it does not carry.
 
 Checks: no Lean file changed; `lake build` `Build completed successfully (411 jobs).`; `lint: ok`.
+- **`LICENSE`** (the user asked): the third-party part now carries the MIT notices of every upstream crate the port
+  derives from, with their copyright lines from `reference/` (ripgrep with globset, ignore and grep-*; memchr;
+  aho-corasick; bstr; walkdir; termcolor; encoding_rs_io; regex, regex-syntax, regex-automata and regex-test;
+  encoding_rs, only its UTF-16 decoder; lexopt) under the one MIT text all thirteen share (checked); the Unicode
+  data license (regex-syntax's `LICENSE-UNICODE`) for `UnicodeTables/` and bstr's grapheme DFA; and the credit to
+  lean-regex (Apache-2.0, `b268c97`) whose proofs eight PROOF modules follow for structure. same-file and cfg-if are
+  not ported (PORT_MAP.md) and are not named.

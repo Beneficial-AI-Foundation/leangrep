@@ -48,7 +48,8 @@ specs: properties of leangrep's big abstractions, DECISIONS.md A-87); `SRC/LEAN/
 what is not. `veriapps-build.toml` is how VeriLib builds the release binaries (Linux x86_64 and
 macOS on Apple silicon), offline and reproducibly.
 
-leangrep is licensed MIT (`LICENSE`, which also carries the notices of ripgrep and the regex crates).
+leangrep is licensed MIT (`LICENSE`, which also carries the notices of the upstream projects it is ported from, the
+Unicode data license of its Unicode tables, and the credit to lean-regex for the structure of some proofs).
 ripgrep and the regex crates are by Andrew Gallant and contributors, licensed MIT or
 Unlicense (ripgrep) and MIT or Apache-2.0 (regex). `SRC/LEAN/testdata/regex/` is converted from the
 regex crate's test data. `SRC/LEAN/testdata/dfa/` holds serialised DFAs copied from bstr (by Andrew
