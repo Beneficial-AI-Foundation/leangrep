@@ -15,7 +15,7 @@ import PROOF.LeangrepProofs.GrepRegex.PrefilterCut
 The default body's search of the copy is the prefilter's (`findAt_pre`); every prefilter reads only the span it is
 given, so the copy and the buffer give the same answer (`find_cut`, from `GrepRegex/PrefilterCut.lean` since P21.20): `findByte_cut` (memchr, memchr2, memchr3),
 `byteSetFind_cut`, `memmemFind_cut` (the one-byte search, the rare-byte prefilter `prefilterFind_cut` and the loops of
-Two-Way, private in `Leangrep/Memchr.lean`, reached through the `memTW.*` aliases), `rabinKarpFindAt_cut`,
+Two-Way in `Leangrep/Memchr.lean`, public for these proofs: A-91), `rabinKarpFindAt_cut`,
 `findAtSkip_cut` (the Lean body of Teddy) and `ahoCorasickFind_cut` (for every automaton). Two malformed choices
 would read past the end: a memmem finder whose Two-Way critical position is not inside its needle, and a Rabin-Karp
 skip table whose offset is not below the hash length (or a haystack of `USize.size` bytes or more); `preLocal` is

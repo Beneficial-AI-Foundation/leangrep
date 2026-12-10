@@ -25,7 +25,8 @@ io_ok='^(CODE/Main\.lean|CODE/Leangrep\.lean|Tests/|CODE/Leangrep/(Core|Cli|Walk
 pure() { files '^CODE/Leangrep(/|\.lean)' | grep -vE "$io_ok" | tr '\n' '|' | sed 's/|$//'; }
 pure_filter="^($(pure))\$"
 
-check "'sorry' is not allowed" '\bsorry\b' .
+# SPEC/Challenge is the certificate's Challenge (A-91): its claims are stated `:= sorry` by format.
+check "'sorry' is not allowed" '\bsorry\b' . '^SPEC/Challenge(\.lean|/)'
 check "panic!/unreachable! needs a trailing '-- unreachable: <why>' comment (no placeholder panics)" \
   '\b(panic|unreachable)!' . '-- unreachable: '
 # Leangrep/Os/IO.lean is the one module with a C shim and no Lean body for its `@[extern]`

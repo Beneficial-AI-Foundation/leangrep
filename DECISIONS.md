@@ -3195,6 +3195,22 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   differs only for CRLF-aware anchors, so the fix asks Rust's question for those patterns only (P22.9 says why not for
   all). The second: `Error.toString` uses Lean's `repr` where Rust uses `{:?}`. Statuses: Q-93 and Q-94 answered;
   Q-94's differences "to be fixed by P22.9". Open questions: Q-19, Q-42 and Q-43; numbering continues from Q-95.
+- **A-91 (the VeriApps certificate's Challenge; 2026-12-10, the user, session 491).** The certificate's Lean
+  Comparator (local_validate `challenge/core`) checks the proofs against a Challenge the project ships, no longer
+  against `specs.csv`: `SRC/LEAN/SPEC/Challenge.lean` imports `SPEC/Challenge/Correctness/<Topic>.lean` (topics in
+  `specs.csv` order), and each topic states one claim per PRIMARY spec, `theorem LeangrepProofs.<name> :
+  LeangrepSpec.<name> := sorry`, under the spec's PRIMARY docstring (the certificate's English for it). The user chose
+  the shape: the Challenge imports the SPEC module of its topic (and through it CODE) and copies only the statements of
+  the `LeangrepProofs/Specs/` theorems; it never imports PROOF, which declares the same names. So a claim's formal
+  statement is the Prop `LeangrepSpec.<name>`, whose meaning is in SPEC. `SPEC/Challenge/` is in no `lean_lib`, so
+  `lake build` and the probe never build it, and `scripts/lint.sh` exempts it from the `sorry` check. Whenever a
+  PRIMARY spec or its docstring changes, the Challenge changes with `specs.csv` (which the comparator no longer reads;
+  kept for the site's readiness check). The comparator parses every file the claimed proofs import and refuses a
+  command it cannot classify, so the two `run_cmd` blocks that aliased Two-Way's private constants as `memTW.*`
+  (`GrepRegex/PrefilterCut.lean`, `RegexAutomata/Hybrid/Dfa.lean`) are gone: `Leangrep/Memchr.lean` makes `preFind`
+  and `TwoWay.matchRight`, `smallStep`, `largeStep`, `findSmall`, `findLarge` public, with the termination lemmas
+  `matchRight_ge`, `smallStep_ge` and `largeStep_ge` (an exception to "a `private` lemma they need": the proofs use
+  them), and the proofs name them directly. The code is unchanged.
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
 P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):

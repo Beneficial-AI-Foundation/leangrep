@@ -27295,3 +27295,24 @@ it is the next task.
 Checks: `lake build` `Build completed successfully (413 jobs).`; `lake test` `82 summary lines, 733131 passed, 0
 failed, 25968 skipped` (`printed-lines: 5 passed, 0 failed, 0 skipped`); `difftest-selftest: 26 passed, 0 failed`,
 `difftest: 2903 passed, 0 failed`; `lint: ok`. PORT_MAP.md unchanged.
+
+## Session 491, continued (6): the VeriApps certificate's Challenge (A-91)
+
+Certificate 226 (VeriLib repo 5595, `7e1545ee`) failed at the Lean Comparator on `specs.csv`. local_validate's
+`challenge/core` branch replaces that check: the comparator reads a Challenge the project ships. Recorded as A-91.
+
+- **The Challenge.** `SRC/LEAN/SPEC/Challenge.lean` imports `SPEC/Challenge/Correctness/{LineMatching,RegexEngine,
+  Globs,IgnoreRules}.lean`; each imports its topic's SPEC module and states its PRIMARY specs as
+  `theorem LeangrepProofs.<name> : LeangrepSpec.<name> := sorry` under the PRIMARY docstring (7 claims, the rows of
+  `specs.csv`). It is in no `lean_lib`; `scripts/lint.sh` exempts it from the `sorry` check.
+- **The `run_cmd` aliases.** The comparator refused `open Lean Elab Command in run_cmd …` in
+  `GrepRegex/PrefilterCut.lean` (every file the claimed proofs import must be classifiable). Both blocks (there and
+  `RegexAutomata/Hybrid/Dfa.lean`) are gone; `Leangrep/Memchr.lean` makes `preFind` and Two-Way's `matchRight`,
+  `smallStep`, `largeStep`, `findSmall`, `findLarge`, `matchRight_ge`, `smallStep_ge`, `largeStep_ge` public, and the
+  proofs use those names for `memTW.*`. No code or proof changed otherwise.
+- **The comparator** (`origin/challenge/hardening` 3f353d3, `run_comparator` on a copy of `SRC/LEAN`): `accepted`, 7
+  claims in page order; warnings only the four topic imports; assumptions only Lean core opaques (`String.hash`,
+  `WellFounded.opaqueFix`, ...).
+
+Checks: `lake build` `Build completed successfully (413 jobs).`; `lake test` `82 summary lines, 733131 passed, 0
+failed, 25968 skipped`; `lint: ok`. PORT_MAP.md unchanged.
