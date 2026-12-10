@@ -593,14 +593,13 @@ theorem RegexMatcher.matcher_spec (m : RegexMatcher) (hir : Hir) (hb : m.Built h
       | .ok (some i) => ∃ s, pos ≤ s ∧ Matches ({} : LookMatcher) hay 0 hir s i ∧
           ∀ s' e', pos ≤ s' → e' ≤ hay.size → Matches ({} : LookMatcher) hay 0 hir s' e' → s ≤ s'
       | .error _ => False) ∧
-    (∀ (b : UInt8),
-        ((∃ lt, m.config.lineTerminator = some lt ∧ lt.asByte = b) ∨ m.nonMatchingBytes.contains b = true) →
-        ∀ (hay : ByteArray) (pos : Nat), pos ≤ hay.size → hay.size < USize.size →
+    (∀ (hay : ByteArray) (pos : Nat), pos ≤ hay.size → hay.size < USize.size →
         ∀ (c : RegexCache), m.CacheOf c →
       match (Matcher.findCandidateLineWindow m hay pos c).2 with
       | .ok none => ∀ s e, ¬ WindowMatch hir hay pos s e
       | .ok (some (.confirmed i)) => ∃ s, WindowMatch hir hay pos s i ∧ ∀ s' e', WindowMatch hir hay pos s' e' → s ≤ s'
       | .ok (some (.candidate i)) => pos ≤ i ∧ i ≤ hay.size ∧
+          ∀ b : UInt8, ((∃ lt, m.config.lineTerminator = some lt ∧ lt.asByte = b) ∨ m.nonMatchingBytes.contains b = true) →
           ∀ s e, WindowMatch hir hay pos s e → s < i → ∀ j, s ≤ j → j < i → hay[j]! ≠ b
       | .error _ => False) ∧
     (∀ (hay : ByteArray) (start : Nat) (cache : RegexCache) {σ : Type} (s : σ) (step : σ → Nat → σ × Option Nat),

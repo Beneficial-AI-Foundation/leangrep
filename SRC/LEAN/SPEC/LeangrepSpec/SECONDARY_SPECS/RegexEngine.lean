@@ -60,7 +60,9 @@ start at its beginning, and not in stop-at-the-first-hit mode, a reported end be
 that starts where the leftmost matches start, and "no match" means no pattern matches in the window.
 This holds on every working memory the search's own operations create and reuse, and assumes that
 the fast substring search (Two-Way) finds the same occurrences as the simple substring search
-(checked by tests, not proved).
+(checked by tests, not proved). It also assumes that the C code the compiled program runs in place
+of the byte and multi-text searches (libc's memchr, leangrep's Teddy) returns what their Lean
+definitions return (checked by tests, not proved).
 -/
 def _root_.LeangrepSpec.regex_half_search_correct : Prop :=
   ∀ (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (re : Regex)
@@ -113,13 +115,17 @@ open Leangrep.RegexAutomata.Util.Determinize
 
 /--SECONDARY SPEC
 leangrep's fastest search engine (the lazy DFA, which builds its state machine while it searches),
-built for first-match-wins from the forward state machine of well-formed patterns: its working
-memory stays valid through every search that does not require the match to start at the beginning of
-the window, and whenever it answers instead of giving up, the answer is right on a valid window: a
-reported end belongs to a match that starts where the leftmost matches start (outside
-stop-at-the-first-hit mode), and it reports a match exactly when one exists. This holds provided its
-optional quick pre-scan never skips past a place where a match could start, and is not used when
-every match must start at the beginning anyway.
+built for first-match-wins from the forward state machine of well-formed patterns, with byte-level
+(not character-level) empty matches as ripgrep configures it, whose start state that lets a match
+begin later accepts exactly the matches of the start state that requires it to begin right there,
+begun at that position or later: its working memory stays valid through every search that does not
+require the match to start at the beginning of the window, and whenever it answers instead of giving
+up, the answer is right on a valid window: a reported end belongs to a match that starts where the
+leftmost matches start (outside stop-at-the-first-hit mode), and it reports a match exactly when one
+exists. This holds provided its optional quick pre-scan never skips past a place where a match could
+start, and is not used when every match must start at the beginning anyway. It also assumes that the
+C code the compiled program runs in place of the byte and multi-text searches (libc's memchr,
+leangrep's Teddy) returns what their Lean definitions return (checked by tests, not proved).
 -/
 def _root_.LeangrepSpec.lazy_dfa_forward_search_correct : Prop :=
   ∀ (comp : Compiler) (hirs : Array RegexSyntax.Hir) (cfg : Config) (nfa : NFA) (dfa : DFA)

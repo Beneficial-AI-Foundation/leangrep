@@ -51,7 +51,9 @@ namespace Leangrep.Memchr
 
 /--SECONDARY SPEC
 leangrep's search for a byte finds exactly the first position in the search range that holds that
-byte, on text whose size fits the computer's address range.
+byte, on text whose size fits the computer's address range. This is proved of the Lean definition.
+The compiled program runs C in its place (libc's memchr or memrchr), and the test suites compare the
+two.
 -/
 def _root_.LeangrepSpec.memchr_finds_first : Prop :=
   ∀ (b : UInt8) (hay : ByteArray) (start stop i : Nat) (hsz : hay.size < USize.size),
@@ -63,7 +65,9 @@ namespace Leangrep.Memchr
 
 /--SECONDARY SPEC
 leangrep's search for a byte reports nothing exactly when the byte does not occur in the search
-range, on text whose size fits the computer's address range.
+range, on text whose size fits the computer's address range. This is proved of the Lean definition.
+The compiled program runs C in its place (libc's memchr or memrchr), and the test suites compare the
+two.
 -/
 def _root_.LeangrepSpec.memchr_none_when_absent : Prop :=
   ∀ (b : UInt8) (hay : ByteArray) (start stop : Nat) (hsz : hay.size < USize.size),
@@ -101,7 +105,9 @@ namespace Leangrep.Memchr
 
 /--SECONDARY SPEC
 leangrep's backward search for a byte finds exactly the last position in the search range that holds
-that byte, on text whose size fits the computer's address range.
+that byte, on text whose size fits the computer's address range. This is proved of the Lean
+definition. The compiled program runs C in its place (libc's memchr or memrchr), and the test suites
+compare the two.
 -/
 def _root_.LeangrepSpec.memrchr_finds_last : Prop :=
   ∀ (b : UInt8) (hay : ByteArray) (start stop i : Nat) (hsz : hay.size < USize.size),
@@ -113,7 +119,9 @@ namespace Leangrep.Memchr
 
 /--SECONDARY SPEC
 leangrep's backward search for a byte reports nothing exactly when the byte does not occur in the
-search range, on text whose size fits the computer's address range.
+search range, on text whose size fits the computer's address range. This is proved of the Lean
+definition. The compiled program runs C in its place (libc's memchr or memrchr), and the test suites
+compare the two.
 -/
 def _root_.LeangrepSpec.memrchr_none_when_absent : Prop :=
   ∀ (b : UInt8) (hay : ByteArray) (start stop : Nat) (hsz : hay.size < USize.size),

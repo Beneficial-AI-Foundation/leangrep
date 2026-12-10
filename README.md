@@ -12,7 +12,7 @@ accounted for (TESTING.md section 5: 300 ported, 33 not applicable). It runs the
 DFA, the PikeVM, the prefilters, Teddy) and is single-threaded: on the benchmark corpus a search takes about 2.2
 times rg's time (geometric mean over 54 cases, PROGRESS.md session 487; `BENCHMARK.md` is an earlier, fuller table).
 Performance work goes on in PLAN.md Phase 21. What is proved is in `specs.csv`: 7 PRIMARY specs about the regex
-engine, line matching, globs and ignore rules, on 63 SECONDARY ones (DECISIONS.md A-87). PROGRESS.md has the state
+engine, line matching, globs and ignore rules, on 64 SECONDARY ones (DECISIONS.md A-87, A-88). PROGRESS.md has the state
 after each session.
 
 The goal is a Lean 4 executable whose output matches `rg` for the features in scope, written

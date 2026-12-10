@@ -14,6 +14,6 @@ theorem gitignore_matching_rule_decides : LeangrepSpec.gitignore_matching_rule_d
   @Leangrep.Ignore.GitignoreBuilder.build_matchedStripped
 
 theorem ignore_sources_combine : LeangrepSpec.ignore_sources_combine :=
-  @Leangrep.Ignore.Ignore.matched_eq_combine
+  fun self path isDir => ⟨Leangrep.Ignore.Ignore.matched_eq_combine self path isDir, rfl⟩
 
 end LeangrepProofs

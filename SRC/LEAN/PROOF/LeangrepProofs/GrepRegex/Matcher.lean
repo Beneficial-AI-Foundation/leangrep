@@ -57,8 +57,8 @@ theorem built_aux (c' : ConfiguredHIR) (cfg0 : Config) (hwf : c'.hir.WF)
   nonMatching := fun lm hay hs s e hm j h1 h2 => nonMatchingBytes_spec c'.hir hwf lm hay hs s e hm j h1 h2
 
 /-- primary-spec (A3, A4): a matcher `buildMany` makes is `Built` from the HIR its configuration gives. -/
-theorem RegexMatcherBuilder.buildMany_built (htr : TranslatesWF) (b : RegexMatcherBuilder) (patterns : Array String)
-    (m : RegexMatcher) (hok : b.buildMany patterns = .ok m) :
+theorem RegexMatcherBuilder.buildMany_built (b : RegexMatcherBuilder) (patterns : Array String)
+    (htr : TranslatesWFOn b.config patterns) (m : RegexMatcher) (hok : b.buildMany patterns = .ok m) :
     ∃ chir : ConfiguredHIR, b.config.buildMany patterns = .ok chir ∧
       m.Built (if chir.config.wholeLine then chir.intoWholeLine.hir
                else if chir.config.word then chir.intoWord.hir else chir.hir) := by
@@ -69,7 +69,7 @@ theorem RegexMatcherBuilder.buildMany_built (htr : TranslatesWF) (b : RegexMatch
   | ok chir =>
     rw [hc] at hok
     have hnew : ConfiguredHIR.new b.config patterns = .ok chir := hc
-    obtain ⟨hwf, _⟩ := ConfiguredHIR.new_wf htr _ _ chir hnew
+    obtain ⟨hwf, _⟩ := ConfiguredHIR.new_wf _ _ htr chir hnew
     refine ⟨chir, rfl, ?_⟩
     dsimp only at hok
     by_cases hw : chir.config.wholeLine = true
@@ -85,7 +85,7 @@ theorem RegexMatcherBuilder.buildMany_built (htr : TranslatesWF) (b : RegexMatch
           refine built_aux chir.intoWholeLine b.config (ConfiguredHIR.wrapped_wf chir hwf _ _) ?_ re hre fre hfre
           intro lt hlt
           exact ConfiguredHIR.wrapped_bytes _ chir hwf _ _
-            (ConfiguredHIR.new_bytes htr _ _ chir hnew lt (lineTerminator_config chir.intoWholeLine lt hlt))
+            (ConfiguredHIR.new_bytes _ _ htr chir hnew lt (lineTerminator_config chir.intoWholeLine lt hlt))
     · by_cases hd : chir.config.word = true
       · simp only [hw, hd, ite_true, Bool.false_eq_true, ite_false] at hok ⊢
         split at hok
@@ -99,7 +99,7 @@ theorem RegexMatcherBuilder.buildMany_built (htr : TranslatesWF) (b : RegexMatch
             refine built_aux chir.intoWord b.config (ConfiguredHIR.wrapped_wf chir hwf _ _) ?_ re hre fre hfre
             intro lt hlt
             exact ConfiguredHIR.wrapped_bytes _ chir hwf _ _
-              (ConfiguredHIR.new_bytes htr _ _ chir hnew lt (lineTerminator_config chir.intoWord lt hlt))
+              (ConfiguredHIR.new_bytes _ _ htr chir hnew lt (lineTerminator_config chir.intoWord lt hlt))
       · simp only [hw, hd, Bool.false_eq_true, ite_false] at hok ⊢
         split at hok
         · cases hok
@@ -111,7 +111,7 @@ theorem RegexMatcherBuilder.buildMany_built (htr : TranslatesWF) (b : RegexMatch
             subst hm
             refine built_aux chir b.config hwf ?_ re hre fre hfre
             intro lt hlt
-            exact ConfiguredHIR.new_bytes htr _ _ chir hnew lt (lineTerminator_config chir lt hlt)
+            exact ConfiguredHIR.new_bytes _ _ htr chir hnew lt (lineTerminator_config chir lt hlt)
 
 /-- info: 'Leangrep.GrepRegex.RegexMatcherBuilder.buildMany_built' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -319,14 +319,14 @@ theorem candidate_core (hir : Hir) (lits : Array ByteArray) (hsound : InnerSound
 /-- The candidate-line search finds the first line with a match, or a candidate no matching line precedes. Part of
 `RegexMatcher.matcher_spec` (A-71). -/
 theorem RegexMatcher.findCandidateLineWindow_spec (m : RegexMatcher) (hir : Hir) (hb : m.Built hir)
-    (htw : Meta.TwoWayAgrees) (b : UInt8)
-    (hlb : (∃ lt, m.config.lineTerminator = some lt ∧ lt.asByte = b) ∨ m.nonMatchingBytes.contains b = true)
+    (htw : Meta.TwoWayAgrees)
     (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) (hsz : hay.size < USize.size)
     (c : RegexCache) (hc : m.CacheOf c) :
     match (Matcher.findCandidateLineWindow m hay pos c).2 with
     | .ok none => ∀ s e, ¬ WindowMatch hir hay pos s e
     | .ok (some (.confirmed i)) => ∃ s, WindowMatch hir hay pos s i ∧ ∀ s' e', WindowMatch hir hay pos s' e' → s ≤ s'
     | .ok (some (.candidate i)) => pos ≤ i ∧ i ≤ hay.size ∧
+        ∀ b : UInt8, ((∃ lt, m.config.lineTerminator = some lt ∧ lt.asByte = b) ∨ m.nonMatchingBytes.contains b = true) →
         ∀ s e, WindowMatch hir hay pos s e → s < i → ∀ j, s ≤ j → j < i → hay[j]! ≠ b
     | .error _ => False := by
   obtain ⟨cfg, hu, hk, hlt, hbuild⟩ := hb.regex
@@ -338,7 +338,7 @@ theorem RegexMatcher.findCandidateLineWindow_spec (m : RegexMatcher) (hir : Hir)
   have hnonMatching := hb.nonMatching
   have hwf := hb.wf
   obtain ⟨config, rg, fl, nm⟩ := m
-  dsimp only at hc1 hc2 hlb hfast hlineTerm hnonMatching hbuild
+  dsimp only at hc1 hc2 hfast hlineTerm hnonMatching hbuild
   cases fl with
   | none =>
     have hspec := Meta.Regex.searchHalfWith_specH cfg #[hir] (by simpa using hwf) rg hbuild hu hk htw _ hv hno he c.regex hc1
@@ -388,7 +388,8 @@ theorem RegexMatcher.findCandidateLineWindow_spec (m : RegexMatcher) (hir : Hir)
       obtain ⟨s0, hs0, hmin⟩ := hspec
       obtain ⟨-, h1, h2, lit0, hl0, hocc0, hoff⟩ := (hIM _ _ s0 hm.offset).1 hs0
       have hsize : lit0.size ≥ 0 := Nat.zero_le _
-      refine ⟨by omega, h2, ?_⟩
+      refine ⟨by omega, h2, fun b hlb => ?_⟩
+      dsimp only at hlb
       have hlit : ∀ lit ∈ lits.toList, ∀ x ∈ lit.data.toList, x ≠ b := by
         intro lit hl x hx
         obtain ⟨hnm, hl2⟩ := hbytes lit hl x hx

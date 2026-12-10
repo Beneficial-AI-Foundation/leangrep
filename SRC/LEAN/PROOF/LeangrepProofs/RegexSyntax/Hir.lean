@@ -16,7 +16,8 @@ is PLAN.md NP-7, not this phase.
 `matchEndsB` (the block between the marker lines; suite `regex-spec` has the same text, and
 `scripts/lint.sh` compares the two) is its runnable form, which the suite runs against the engine;
 `matchEndsB_iff` (P20.2) ties them. `WF` is an HIR as the smart constructors build it; the
-translator's output is one (`TranslatesWF`: tested by `regex-spec`, not proved).
+translator's output is one for the patterns at hand (`GrepRegex.TranslatesWFOn`: tested by `regex-spec`, not proved;
+not for every pattern, A-88).
 
 Structure after lean-regex (`reference/lean-regex`, commit `b268c97`, Apache-2.0):
 `correctness/RegexCorrectness/Data/Expr/Semantics/Captures.lean` (`Expr.Captures`, a relation per
@@ -24,7 +25,7 @@ constructor) and `correctness/RegexCorrectness/Spec.lean` (`SearchProblem`). Not
 semantics is over `String` positions without priority or look-around matchers, and its library needs
 Mathlib (D-020).
 
-Main definitions: `Matches`, `MatchesSeq`, `MatchesRep`, `matchEndsB`, `WF`, `TranslatesWF`.
+Main definitions: `Matches`, `MatchesSeq`, `MatchesRep`, `matchEndsB`, `WF`.
 -/
 namespace Leangrep.RegexSyntax.Hir
 open Leangrep.RegexAutomata.Util.Look (LookMatcher)

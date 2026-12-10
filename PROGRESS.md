@@ -27168,3 +27168,34 @@ Checks: no Lean file changed; `lake build` `Build completed successfully (411 jo
   data license (regex-syntax's `LICENSE-UNICODE`) for `UnicodeTables/` and bstr's grapheme DFA; and the credit to
   lean-regex (Apache-2.0, `b268c97`) whose proofs eight PROOF modules follow for structure. same-file and cfg-if are
   not ported (PORT_MAP.md) and are not named.
+
+## Session 491: 2026-12-10: the spec review's fixes (A-88)
+
+A review of the 7 PRIMARY specs and the 30 SECONDARY specs they rest on (84% accepted) found three statements to
+change and nine docstrings to correct; the user asked to fix them (A-88).
+
+- **`TranslatesWF` was false**, so `matcher_built_from_patterns` and `no_match_contains_line_terminator` held vacuously:
+  `[^\x{D7FF}\x{E000}]` translates, as in Rust, to a class that is not canonical. Both now assume
+  `GrepRegex.TranslatesWFOn config patterns` (new `SPEC/LeangrepSpec/Defs/GrepRegex/Config.lean`), the hypothesis for
+  the one pattern text `ConfiguredHIR.new` translates; `TranslatesWF` is deleted. `ConfiguredHIR.new_wf`, `new_bytes`,
+  `new_lineTerminator`, `new_spec` and `RegexMatcherBuilder.buildMany_built` take it (argument order: config, patterns,
+  hypothesis). Suite `regex-spec` gains `regex-spec/TranslatesWF/counterexample`, which pins the counterexample.
+- **`candidate_line_search_correct`**: the byte `b` is now bound in the candidate branch only
+  (`RegexMatcher.findCandidateLineWindow_spec` and `matcher_spec` strengthened, the proof otherwise unchanged), so a
+  matcher with no terminator and no never-matching byte no longer makes it vacuous; it adds the conjunct that the
+  searcher's batched scan equals the line-at-a-time search, new SECONDARY spec `scan_candidate_lines_same`
+  (`RegexMatcher.scanCandidateLines_eq`).
+- **`ignore_sources_combine`** adds `matchedDirEntry` (the walker's entry: the three sources, then the hidden rule).
+- **English**: the C behind `@[extern]` (libc memchr/memrchr, Teddy) is a named tested assumption in the specs that run
+  it and in the Correctness README; look-around is leangrep's own `LookMatcher`; the lazy DFA's byte-level empty
+  matches and start-state hypothesis; the non-empty `.gitignore`. specs.csv and the graph regenerated: every edge kept,
+  `scan_candidate_lines_same` added (it now carries `lazy_dfa_fast_find_same`'s two uses by the drain and summary
+  specs), no spec `UNMARKED`. 7 PRIMARY, 64 SECONDARY.
+
+Checks: `lake build` `Build completed successfully (412 jobs).`; `lake test` `81 summary lines, 733126 passed, 0
+failed, 25968 skipped` (one more than session 490: the counterexample); `difftest-selftest: 26 passed, 0 failed`,
+`difftest: 2903 passed, 0 failed`; `lint: ok`; `check_axioms.py` (from `SRC/LEAN`) `axioms ok: 7 specs`, and
+`#print axioms` of the 39 changed or reviewed spec theorems shows only the standard three. PORT_MAP.md unchanged (no
+port module changed status). Not done: an independent definition of look-around, a per-finder `TwoWayAgrees`, proofs
+of the searcher and printer. The uncommitted `RabinKarp.lean` change and the untracked `.verilib/`, `BENCHMARK.md`,
+`bench*.txt`, `install.sh` are not this session's and are not committed.

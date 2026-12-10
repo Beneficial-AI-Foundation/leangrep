@@ -51,11 +51,11 @@ namespace Leangrep.Ignore.Gitignore
 open Leangrep.Globset
 
 /--SECONDARY SPEC
-In one .gitignore file, given a glob set that reports, in increasing order, exactly the rules of
-some chosen set, the rule that decides whether a path is ignored is the last reported rule that
-applies to this kind of entry (a directory-only rule is skipped for a file). Which rules the glob
-set reports is the subject of glob_set_matches_exactly; gitignore_matching_rule_decides puts the two
-together.
+In one .gitignore file that has at least one rule, given a glob set that reports, in increasing
+order, exactly the rules of some chosen set, the rule that decides whether a path is ignored is the
+last reported rule that applies to this kind of entry (a directory-only rule is skipped for a file).
+Which rules the glob set reports is the subject of glob_set_matches_exactly;
+gitignore_matching_rule_decides puts the two together.
 -/
 def _root_.LeangrepSpec.gitignore_last_rule_decides : Prop :=
   ∀ (gi : Gitignore) (path : String) (isDir : Bool) (M : Nat → Bool) (hne : gi.isEmpty = false)

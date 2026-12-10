@@ -59,22 +59,30 @@ on. If it reports a confirmed match, the position it gives is the end of a match
 the leftmost match starts. If it reports only a candidate position, every match that starts before
 that position has no line terminator (and no byte that can never be part of a match) between its
 start and the candidate: when a line terminator is set, such a match starts on the candidate's line,
-so no matching line is skipped. This holds for a matcher built from a well-formed pattern in its
-parsed form (see matcher_built_from_patterns), for a block of text whose size fits the computer's
-address range, and assuming that the fast substring search (Two-Way) finds the same occurrences as
-the simple substring search (checked by tests, not proved).
+so no matching line is skipped. The batched scan leangrep's searcher runs over a block (with its
+lazy-DFA and literal fast paths) answers exactly what these searches, made one line at a time, answer.
+This holds for a matcher built from a well-formed pattern in its parsed form (see
+matcher_built_from_patterns), for a block of text whose size fits the computer's address range,
+assuming that the fast substring search (Two-Way) finds the same occurrences as the simple substring
+search, and that the C code the compiled program runs in place of the byte and multi-text searches
+(libc's memchr, leangrep's Teddy) returns what their Lean definitions return (both checked by tests,
+not proved).
 -/
 def _root_.LeangrepSpec.candidate_line_search_correct : Prop :=
-  ∀ (m : RegexMatcher) (hir : Hir) (hb : m.Built hir) (htw : Meta.TwoWayAgrees) (b : UInt8)
-      (hlb : (∃ lt, m.config.lineTerminator = some lt ∧ lt.asByte = b) ∨ m.nonMatchingBytes.contains b = true)
+  (∀ (m : RegexMatcher) (hir : Hir) (hb : m.Built hir) (htw : Meta.TwoWayAgrees)
       (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) (hsz : hay.size < USize.size)
       (c : RegexCache) (hc : m.CacheOf c),
     match (Matcher.findCandidateLineWindow m hay pos c).2 with
     | .ok none => ∀ s e, ¬ WindowMatch hir hay pos s e
     | .ok (some (.confirmed i)) => ∃ s, WindowMatch hir hay pos s i ∧ ∀ s' e', WindowMatch hir hay pos s' e' → s ≤ s'
     | .ok (some (.candidate i)) => pos ≤ i ∧ i ≤ hay.size ∧
+        ∀ b : UInt8, ((∃ lt, m.config.lineTerminator = some lt ∧ lt.asByte = b) ∨ m.nonMatchingBytes.contains b = true) →
         ∀ s e, WindowMatch hir hay pos s e → s < i → ∀ j, s ≤ j → j < i → hay[j]! ≠ b
-    | .error _ => False
+    | .error _ => False) ∧
+  ∀ (m : RegexMatcher) (hay : ByteArray) (start : Nat) (cache : RegexCache) {σ : Type} (s : σ)
+      (step : σ → Nat → σ × Option Nat),
+    Matcher.scanCandidateLines m hay start cache s step =
+      Matcher.scanLines (Matcher.findCandidateLineWindow m hay) hay.size step (hay.size + 1) start cache s
 
 end Leangrep.GrepRegex.RegexMatcher
 
@@ -88,8 +96,10 @@ shortest-match search), it never fails with an error; it says "no match" exactly
 matches nowhere from the given position on, and otherwise reports the end of a match that starts
 where the leftmost match starts (which of that match's possible ends is not specified). This holds
 for a matcher built from a well-formed pattern in its parsed form (see matcher_built_from_patterns),
-for text whose size fits the computer's address range, and assuming that the fast substring search
-(Two-Way) finds the same occurrences as the simple substring search (checked by tests, not proved).
+for text whose size fits the computer's address range, assuming that the fast substring search
+(Two-Way) finds the same occurrences as the simple substring search, and that the C code the compiled
+program runs in place of the byte and multi-text searches (libc's memchr, leangrep's Teddy) returns
+what their Lean definitions return (both checked by tests, not proved).
 -/
 def _root_.LeangrepSpec.line_match_check_correct : Prop :=
   ∀ (m : RegexMatcher) (hir : Hir) (hb : m.Built hir) (htw : Meta.TwoWayAgrees) (hay : ByteArray)
@@ -117,11 +127,13 @@ never part of a match. The meaning the other specs give your patterns is the mea
 form. That the parser and translator produce the right parsed form for the pattern text, and that
 the -x and -w wrappings mean whole line and whole word, is tested (the parser and translator against
 Rust's regex crates, -x and -w against ripgrep), not proved; so is the assumption made here that the
-translator always produces a well-formed parsed form.
+translator produces a well-formed parsed form for your patterns (under any parser and translator
+settings). It does not for a negated class whose ranges meet at the surrogate gap, such as
+[^\x{D7FF}\x{E000}], which this guarantee therefore does not cover.
 -/
 def _root_.LeangrepSpec.matcher_built_from_patterns : Prop :=
-  ∀ (htr : TranslatesWF) (b : RegexMatcherBuilder) (patterns : Array String) (m : RegexMatcher)
-      (hok : b.buildMany patterns = .ok m),
+  ∀ (b : RegexMatcherBuilder) (patterns : Array String) (htr : TranslatesWFOn b.config patterns)
+      (m : RegexMatcher) (hok : b.buildMany patterns = .ok m),
     ∃ chir : ConfiguredHIR, b.config.buildMany patterns = .ok chir ∧
       m.Built (if chir.config.wholeLine then chir.intoWholeLine.hir
                else if chir.config.word then chir.intoWord.hir else chir.hir)

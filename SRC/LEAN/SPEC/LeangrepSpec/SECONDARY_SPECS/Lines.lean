@@ -252,3 +252,20 @@ def _root_.LeangrepSpec.trim_line_terminator_same : Prop :=
       else (.empty, line))
 
 end Leangrep.Printer
+
+namespace Leangrep.GrepRegex.RegexMatcher
+
+/--SECONDARY SPEC
+The batched candidate-line scan leangrep's searcher runs with its regex matcher (with the lazy-DFA and
+literal fast paths that keep their search state from one line to the next) gives exactly the answers,
+working memory included, of looking for candidate lines one at a time with the matcher's own
+candidate-line search (the one candidate_line_search_correct describes), for every matcher, text,
+starting position and working memory.
+-/
+def _root_.LeangrepSpec.scan_candidate_lines_same : Prop :=
+  ∀ (m : RegexMatcher) (hay : ByteArray) (start : Nat) (cache : RegexCache) {σ : Type} (s : σ)
+      (step : σ → Nat → σ × Option Nat),
+    Matcher.scanCandidateLines m hay start cache s step =
+      Matcher.scanLines (Matcher.findCandidateLineWindow m hay) hay.size step (hay.size + 1) start cache s
+
+end Leangrep.GrepRegex.RegexMatcher

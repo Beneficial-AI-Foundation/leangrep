@@ -2,6 +2,7 @@ import SPEC.LeangrepSpec.Defs.AhoCorasick.Packed.RabinKarp
 import SPEC.LeangrepSpec.Defs.Core.Search
 import SPEC.LeangrepSpec.Defs.Globset
 import SPEC.LeangrepSpec.Defs.Globset.Glob
+import SPEC.LeangrepSpec.Defs.GrepRegex.Config
 import SPEC.LeangrepSpec.Defs.GrepRegex.Literal
 import SPEC.LeangrepSpec.Defs.GrepRegex.Matcher
 import SPEC.LeangrepSpec.Defs.Ignore.Dir

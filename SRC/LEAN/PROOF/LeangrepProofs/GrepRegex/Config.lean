@@ -1,5 +1,6 @@
 import PROOF.LeangrepProofs.GrepRegex.Strip
 import CODE.Leangrep.GrepRegex.Config
+import SPEC.LeangrepSpec.Defs.GrepRegex.Config
 
 /-!
 # Proofs about `Leangrep/GrepRegex/Config.lean` (PLAN.md P20.9)
@@ -9,7 +10,7 @@ no match of the configured HIR contains it.
 
 The fixed-strings path: `fixed_aux` reads `isFixedStrings`'s `true` (its `for` loop, `fixed_loop`) as "no
 pattern has a terminator byte" (`hasLineTerminator`, `hasLT_false`), and `fixed_avoid` takes a match of the
-alternation of literals (P20.7) to a match of one literal. The other path: `TranslatesWF` makes the
+alternation of literals (P20.7) to a match of one literal. The other path: `TranslatesWFOn` (A-88) makes the
 translator's HIR well formed, `Ban.check` leaves it as it is, and `stripFromMatch_avoid` is
 `stripFromMatchAscii_spec` (P20.8) once for a one-byte terminator, twice (`\r`, then `\n`, `asByte` of CRLF)
 for CRLF. `mapError_ok` peels `Except.mapError` from the `do` block's binds.
@@ -148,7 +149,7 @@ theorem mapError_ok {ε ε' α : Type} (r : Except ε α) (f : ε → ε') (a : 
   | ok v => cases h; rfl
 
 /-- With a line terminator, no match of the configured HIR contains it. Part of `ConfiguredHIR.new_spec` (A-71). -/
-theorem ConfiguredHIR.new_lineTerminator (htr : TranslatesWF) (config : Config) (patterns : Array String)
+theorem ConfiguredHIR.new_lineTerminator (config : Config) (patterns : Array String) (htr : TranslatesWFOn config patterns)
     (chir : ConfiguredHIR) (hok : ConfiguredHIR.new config patterns = .ok chir) (lt : Matcher.LineTerminator)
     (hlt : chir.lineTerminator = some lt) (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat)
     (hm : Matches lm hay hs chir.hir s e) (j : Nat) (hj1 : s ≤ j) (hj2 : j < e) :
@@ -169,7 +170,7 @@ theorem ConfiguredHIR.new_lineTerminator (htr : TranslatesWF) (config : Config) 
       · cases hok
       · rename_i hir hhir
         have htra := mapError_ok _ _ _ hhir
-        have hw := htr _ _ _ _ _ hpa htra
+        have hw := htr _ _ _ _ hpa htra
         split at hok
         · split at hok
           · cases hok

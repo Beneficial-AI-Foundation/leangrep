@@ -79,16 +79,20 @@ leangrep decides whether a path is ignored by combining its three sources of ign
 an answer from the overrides (--glob and the like), when they give one, decides alone; otherwise an
 ignore from the ignore files wins, then an ignore from the file types (--type), then a whitelist
 from the file types, then a whitelist from the ignore files. A leading ./ is removed from the path
-first. What each source answers on its own (for the ignore files: which files apply, from the
-directory and its parents, and in which order) is tested, not proved.
+first. When none of the three answers, a hidden file is ignored unless --hidden is given (the check
+the directory walk makes on each entry). What each source answers on its own (for the ignore files:
+which files apply, from the directory and its parents, and in which order) is tested, not proved.
 -/
 def _root_.LeangrepSpec.ignore_sources_combine : Prop :=
   ∀ (self : Ignore) (path : String) (isDir : Bool),
     self.matched path isDir =
-      let p := (Pathutil.stripPrefix "./" path).getD path
+      (let p := (Pathutil.stripPrefix "./" path).getD path
       combine
         (if self.inner.overrides.isEmpty then .none else (self.inner.overrides.matched p isDir).map IgnoreMatch.override)
         (if self.hasAnyIgnoreRules then self.matchedIgnore p isDir else .none)
-        (if self.inner.types.isEmpty then .none else (self.inner.types.matched p isDir).map IgnoreMatch.types)
+        (if self.inner.types.isEmpty then .none else (self.inner.types.matched p isDir).map IgnoreMatch.types)) ∧
+    self.matchedDirEntry path isDir =
+      (let m := self.matched path isDir
+      if m.isNone && self.inner.opts.hidden && Pathutil.isHidden path then .ignore .hidden else m)
 
 end Leangrep.Ignore.Ignore

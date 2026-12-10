@@ -10,6 +10,6 @@
 - *Untrusted input (patterns, file contents, file names, configuration files) cannot make leangrep
   do anything but search and print.* Not proved. The pattern parser and translator are not proved
   (their output is checked against Rust's by the golden test corpora, and its well-formedness,
-  `TranslatesWF`, is tested), the three C files in `SRC/LEAN/c/` (the OS shim `leangrep_os.c`, `leangrep_memchr.c` and `leangrep_teddy.c`) are C and
+  `TranslatesWFOn`, is tested: it fails for a few patterns, A-88), the three C files in `SRC/LEAN/c/` (the OS shim `leangrep_os.c`, `leangrep_memchr.c` and `leangrep_teddy.c`) are C and
   not verified, and the size limits (`--regex-size-limit`, `--dfa-size-limit`) are not proved to be
   enforced.

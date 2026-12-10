@@ -7,7 +7,8 @@ would check (DECISIONS.md A-87):
 
 - **Line matching** (`LineMatching.lean`, 3 specs): the matcher is built from the parsed form of your
   patterns, and its line searches find exactly the lines that parsed form matches, never failing with
-  an error and never skipping a matching line (the closing theorems of PLAN.md Phase 20).
+  an error and never skipping a matching line (the closing theorems of PLAN.md Phase 20), including
+  the batched scan the searcher runs (`scan_candidate_lines_same`, A-88).
 - **Regex engine** (`RegexEngine.lean`, 1 spec): the top-level yes/no check answers exactly as the
   mathematical meaning of the parsed patterns says, through every engine behind it (the lazy DFA and
   the PikeVM). A search's text is the haystack up to its end (`Input.haystackEnd`, the haystack's
@@ -18,7 +19,7 @@ would check (DECISIONS.md A-87):
 - **Ignore rules** (`IgnoreRules.lean`, 2 specs): in a `.gitignore` file the last rule whose glob
   matches decides; how overrides, ignore files and file types combine.
 
-There are 7 PRIMARY specs here and 63 SECONDARY specs in `SPEC/LeangrepSpec/SECONDARY_SPECS/`: the
+There are 7 PRIMARY specs here and 64 SECONDARY specs in `SPEC/LeangrepSpec/SECONDARY_SPECS/`: the
 engines and the facts the PRIMARY specs are built on (the NFA compiler, the PikeVM, the lazy DFA,
 the prefilters, literal extraction, the byte searches), equalities between a fast and a plain version
 (the batched line search, the lazy DFA's inner loop), and helpers. A few of them say less than their
@@ -32,12 +33,22 @@ helpers of these and stay in `PROOF/` without a spec of their own.
 
 **Assumptions that are tested, not proved.** Some specs carry one of these as an explicit
 hypothesis, and their English says so:
-- `TranslatesWF`: the translator turns every parsed pattern into a well-formed HIR (suite
-  `regex-spec`).
+- `TranslatesWFOn`: the translator turns the patterns at hand into a well-formed HIR (suite
+  `regex-spec`). Not true of every pattern: a negated class whose ranges meet at the surrogate gap
+  (`[^\x{D7FF}\x{E000}]`) translates, as in Rust, to a class that is not canonical, so the earlier
+  global hypothesis `TranslatesWF` was false and the specs that assumed it held vacuously (A-88).
+  Such patterns are outside `matcher_built_from_patterns`.
 - `TwoWayAgrees` (and the local `hTW`): memchr's Two-Way substring search agrees with the naive search
   on the finders it builds (suites `memchr`, `automata-prefilter`).
 - `RegexAgrees`: a glob's regular expression, run by the regex engine, decides what the glob matches
   (suite `glob`, `SRC/scripts/difftest.sh`).
+- *The C behind `@[extern]`:* `Memchr.memchr` and `memrchr` run as libc's (`c/leangrep_memchr.c`) and
+  `Teddy.find` as hand-written SSSE3/AVX2 C (`c/leangrep_teddy.c`). Every proof is about their Lean
+  bodies; the compiled program runs the C (suites `memchr`, `teddy` compare the two). The prefilters
+  call them, so every regex and line-matching spec rests on this, and their English says so (A-88).
+- *Look-around:* `Matches` decides `^`, `$`, `\b` and their kin with the implementation's own
+  `LookMatcher.matches`, the function the NFA also calls: the meaning of a look-around assertion is
+  that function's (a port of Rust's `look.rs`), not an independent definition.
 - `Hyp.agrees` and its variants: when the lazy DFA answers, it answers as the PikeVM does (suites
   `automata-hybrid*`, `hybrid-fwd-ro`).
   Only the SECONDARY specs `core_*_falls_back` rest on it: the PRIMARY regex and line-matching specs

@@ -3149,6 +3149,32 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   `matcher_built_from_patterns`, `glob_set_matches_exactly`, `gitignore_matching_rule_decides`,
   `ignore_sources_combine`) and 63 SECONDARY; no statement changed, no spec or theorem removed. The 71 `primary-spec`
   markers of A-71 (the proof library's own notion, one a definition) are untouched.
+- **A-88 (the spec review of 2026-12-10; A-87; 2026-12-10, the user, session 491).** A review of the 7 PRIMARY specs and
+  the 30 SECONDARY specs they rest on found, and the user asked to fix:
+  - **`TranslatesWF` is false.** `[^\x{D7FF}\x{E000}]` translates (as in Rust: rg 15.2.0 and leangrep both match U+D7FF,
+    the gap-pair quirk `char_class_negation` states) to the class `[0-D7FE][D7FF-E000][E001-10FFFF]`, which is not
+    `CanonU`, so not `WF`; `¬ TranslatesWF` was proved in a scratch file (with one `native_decide` for the evaluation).
+    `matcher_built_from_patterns` and `no_match_contains_line_terminator` assumed it and so held vacuously. They now
+    assume `GrepRegex.TranslatesWFOn config patterns` (`SPEC/LeangrepSpec/Defs/GrepRegex/Config.lean`): the
+    translator's output for the one pattern text `ConfiguredHIR.new` translates is well formed. A weaker hypothesis,
+    so a stronger theorem; patterns like the one above are outside it, and the English says so. `TranslatesWF` is
+    deleted (nothing used it any more); suite `regex-spec` pins the counterexample.
+  - **`candidate_line_search_correct`** quantified the byte `b` over every branch, so for a matcher with no line
+    terminator and no never-matching byte (`(?s-u:.)` built with no line terminator) it allowed any result, an error
+    included. `b` is now in the candidate branch only (the proof used it there only). The spec also states the batched
+    scan the searcher runs (`scanCandidateLines`) equals the one-line-at-a-time search: new SECONDARY spec
+    `scan_candidate_lines_same` (the theorem `RegexMatcher.scanCandidateLines_eq`, already proved).
+  - **`ignore_sources_combine`** now also states `matchedDirEntry`, the walker's entry point, which adds the hidden-file
+    rule after the three sources.
+  - **English:** the C behind `@[extern]` (libc's memchr and memrchr, Teddy) is named as a tested assumption in every
+    spec whose subject runs it (`regex_is_match_correct`, `line_match_check_correct`, `candidate_line_search_correct`,
+    `regex_half_search_correct`, `lazy_dfa_forward_search_correct`, the four memchr/memrchr specs, the prefilter and
+    literal-alternation specs) and in the Correctness README; `regex_is_match_correct` says look-around is decided by
+    leangrep's own look-around matcher; `lazy_dfa_forward_search_correct` names its byte-level empty matches and its
+    unanchored-start hypothesis; `gitignore_last_rule_decides` its non-empty file.
+  Each statement change makes the theorem stronger or adds a conjunct; none is weakened. Not done: an independent
+  definition of look-around, and a per-finder `TwoWayAgrees` (a compiled fuzz of 2,000,000 cases found no
+  disagreement); the searcher and printer stay unproved (Correctness README).
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
 P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):
