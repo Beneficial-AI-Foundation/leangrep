@@ -27202,3 +27202,27 @@ of the searcher and printer. The uncommitted `RabinKarp.lean` change and the unt
 `bench*.txt`, `install.sh` are not this session's and are not committed.
 Follow-up: TESTING.md names `TranslatesWFOn`; P21.22's note gives the new job counts (412 before its patch, 414 after),
 and its printed patch still applies with the `--exclude` on `4d563bc`.
+
+## Session 491, continued (2): a theorem that the printed lines are the matching lines, planned (A-89, PR-75)
+
+The user asked for a theorem that the printed lines are exactly the matching lines, and chose plain output first, the
+reader path the program runs, and a plan before the proofs (A-89). Planned as PLAN.md Phase 22; P22.1 done.
+
+- **The statement** (PR-75, printed in Phase 22): for a matcher built from patterns, a plain searcher and printer
+  configuration, an input with no UTF-8 BOM and no binary byte, and any read schedule, `searchReaderWith` returns `.ok`
+  and the printer has written `printedLines chir.searchHir 10 input`. Type-checked against the new definitions module,
+  as are the statements printed in P22.2 to P22.5 (with `sorry`, in scratch).
+- **Checked before planning** (scratch programs, not kept): rg and leangrep equal a per-line reference on 60 cases
+  (`\A`, `\z`, `(?-m)^`, CRLF, a missing last terminator, a 70,000-byte line over 64 KiB); `searchReaderWith` equals the
+  runnable statement on 8,008 cases, a wrong statement differs in 200; the fast path never sees a haystack anchor (132
+  matchers) and a match inside a line is a match of the line without one (15,132 starts; 606 counterexamples on the
+  anchored patterns, so the hypothesis is needed); `repeat` unfolds in the searcher's monad over `Id`.
+- **P22.1**: `SPEC/LeangrepSpec/Defs/Searcher/Printed.lean` (the definitions; no spec yet: the PRIMARY spec comes with its
+  proof, P22.8) and suite `printed-lines` (`Tests/PrintedLines.lean`), whose runnable block `scripts/lint.sh` compares
+  with the SPEC module's (a drifted copy makes lint fail: checked). TESTING.md describes the suite.
+- **Q-93**: by the next-task rule P21.22 comes before Phase 22; the user may put Phase 22 first.
+
+Checks: `lake build` `Build completed successfully (413 jobs).`; `lake test` `82 summary lines, 733128 passed, 0 failed,
+25968 skipped` (`printed-lines: 2 passed, 0 failed, 0 skipped`, 11,904 comparisons, 2,376 control differences);
+`difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed`; `lint: ok`. No spec or proof changed, so
+specs.csv and the graph are unchanged. PORT_MAP.md unchanged.

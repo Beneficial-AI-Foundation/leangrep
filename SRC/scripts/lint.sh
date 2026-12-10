@@ -56,6 +56,7 @@ check "SPEC may be imported only by SPEC and PROOF" '^import SPEC' '^(CODE|Tests
 # The files that hold the two runnable semantics (the specs are stated with them).
 GLOB_SEM=SPEC/LeangrepSpec/Defs/Globset/Glob.lean
 HIR_SEM=SPEC/LeangrepSpec/Defs/RegexSyntax/Hir.lean
+PRINTED_SEM=SPEC/LeangrepSpec/Defs/Searcher/Printed.lean
 
 # The runnable glob semantics is one text in two places (PLAN.md P13.17): the proof library
 # proves things about it, suite `glob` runs it, and neither imports the other.
@@ -71,6 +72,14 @@ hblock() { sed -n '/^-- BEGIN matchEndsB/,/^-- END matchEndsB/p' "$1" 2>/dev/nul
 if [ -e "$HIR_SEM" ]; then
   if [ -z "$(hblock Tests/RegexSpec.lean)" ] || [ "$(hblock Tests/RegexSpec.lean)" != "$(hblock "$HIR_SEM")" ]; then
     echo "lint: the matchEndsB block differs between Tests/RegexSpec.lean and $HIR_SEM"
+    status=1
+  fi
+fi
+# The same for the runnable statement of the printed lines (PLAN.md P22.1): suite `printed-lines` runs it.
+pblock() { sed -n '/^-- BEGIN printedLinesB/,/^-- END printedLinesB/p' "$1" 2>/dev/null; }
+if [ -e "$PRINTED_SEM" ]; then
+  if [ -z "$(pblock Tests/PrintedLines.lean)" ] || [ "$(pblock Tests/PrintedLines.lean)" != "$(pblock "$PRINTED_SEM")" ]; then
+    echo "lint: the printedLinesB block differs between Tests/PrintedLines.lean and $PRINTED_SEM"
     status=1
   fi
 fi

@@ -14,6 +14,8 @@ Contents: [how to use](#how-to-use-this-file) · [survey](#survey) ·
 [18](#phase-18-performance-round-two)
 [19](#phase-19-totality-every-partial-def-that-can-be-total)
 [20](#phase-20-the-regex-engine-proved-correct-tier-a-which-lines-rg-prints)
+[21](#phase-21-performance-round-three-the-costs-of-a-run-a-line-and-a-match)
+[22](#phase-22-the-searcher-and-the-printer-the-printed-lines-are-exactly-the-matching-lines)
 
 ## How to use this file
 
@@ -24,7 +26,7 @@ Contents: [how to use](#how-to-use-this-file) · [survey](#survey) ·
   File order is the order of work, not of phase numbers: Phases 14 to 16 (session 80) stand
   before Phase 11, P11.4b stands inside Phase 15, after the task that unblocks it, and Phase
   17 (session 149) stands after Phase 12. Phase 18 (session 220) stands after them, then Phase 19
-  (session 257, A-41), Phase 20 (session 272, A-45), and Phase 21 (session 453, A-59) last: its step 1 is P21.1 to
+  (session 257, A-41), Phase 20 (session 272, A-45), Phase 21 (session 453, A-59), and Phase 22 (session 491, A-89; after P21.22 by this rule unless Q-93 says otherwise) last. Phase 21: its step 1 is P21.1 to
   P21.3, and its later steps are briefs until each has had its planning session (step 2's: session 457 measured it, session
   458 printed P21.4 and the two `Api` changes, A-66; session 460 printed P21.5 to P21.7 and P21.9, A-68; P21.8, a brief after the gate, was planned in session 465, A-69:
   P21.10; step 3's planning sessions printed P21.11, session 468, A-72, and P21.12, session 470, A-74). Each of Phase 18's steps
@@ -156,6 +158,7 @@ is about what the pool does), `lazy.rs`.
 | 19 | Totality (A-41; planned in session 257): every `partial def` that can be total is made total, 78 of 83, in 13 tasks of whole files, each one printed patch; the five that read unbounded input stay, and `scripts/partial-allowed.txt`, which lint checks, lists them. P19.14 times the phase | 14 | 14 (done: sessions 258 to 271) |
 | 20 | The regex engine proved correct, tier A (A-45, PR-29; planned in session 272): what decides which lines rg prints, against one specification, the HIR's semantics over bytes (`Hir.Matches`, with a runnable form run by suite `regex-spec`). Seventeen primary theorems, each marked `primary-spec` in its docstring: the spec's runnable form, the HIR's properties and `isImpossible` (A5), `nonMatchingBytes`, the strip and the configured HIR (A3), the prefix and inner literals (A4), the compiler (A1), the PikeVM (A2), the forward lazy DFA (A6), the meta regex's half search and `isMatch`, and the matcher's candidate-line search and `shortestMatchAt`. Two port changes, each waiting for the user (Q-45: `Hir.eqb`; Q-46: the PikeVM's half search). Three opening tasks write the intermediate statements of the compiler, the PikeVM and the lazy DFA. Tier B is NP-7 | 21, and the tasks P20.13, P20.15 and P20.17 write | not estimated |
 | 21 | Performance, round three (A-59, A-60, PR-62; planned in session 453): the costs of a run, a line and a match. Step 1 is done (sessions 454 to 456), both tasks kept: three constants computed before `main` become functions (P21.1, gated on start-up instructions), the line count of `-n` eight bytes a step, proved equal to the byte loop (P21.2), the step's table (P21.3: 0.936 of before on the geometric mean of the 54 cases, 2.97 times rg, no eligible regression); each a printed patch. Steps 2 to 4 (a line without allocation, the match iterator, the printing sinks) and two probes are briefs, each planned in a session of its own; Q-76 answered (A-62): equality. Step 2 measured in session 457 (PR-63: the read-only search proved equal to `findFwdImp`); Q-79 answered B (A-65: the batched round, two `Api` changes); planned in part in session 458 (A-66): P21.4 printed (the read-only search resumed where it stops, proved), P21.5 to P21.9 for its next planning session; P21.4 done (session 459); Q-80 answered A (A-67: `mayQuit`); planned in session 460 (A-68): P21.5 (the matcher's batch, proved equal to its default), P21.6 (the sink's batch and the laws of a sink that takes runs, proved for the summary sink), P21.7 (the round, proved equal to the loop) and P21.9 (the step's gate) printed; in instructions the step is 0.185 of before on `one_every_line` and 0.921 on the geometric mean of the 54 cases; P21.5 to P21.7 done (sessions 461 to 463); **step 2 done and kept** (P21.9, session 464: 0.930 of before on the geometric mean of the 54 cases, 2.74 times rg; `one_every_line` 435 to 63 ms; no eligible regression); P21.8 planned in session 465 (A-69): P21.10 printed (the step's pair and its `some` gone, the run record updated in place, gated in time on `one_every_line`), the rest DECISIONS.md PR-64, not planned (Q-82 answered B, A-70); P21.10 done and kept (session 466); step 3 planned in session 468 (A-72): P21.11 printed (the match iterator as a pure fold, proved equal to the iteration, gated in time on `one_count_matches_dense`), the rest DECISIONS.md PR-65, accepted (Q-83 and Q-84 answered A, A-73: a `Matcher` method, and an end in `Input` planned with the engine's per-match work), for step 3's next planning session; step 3's second part planned in session 470 (A-74): P21.12 printed (a `Matcher` method for a line's matches, the `Pre` strategy's searches without the copy, proved equal to its default body; gated in time on `one_count_matches_dense`), the end in `Input` with the engine's per-match work a step of its own (DECISIONS.md PR-66) | 11, and briefs | 3 (done: sessions 454 to 456), then a planning session a step |
+| 22 | The searcher and the printer (A-89, PR-75; planned in session 491): the printed lines are exactly the matching lines, for plain output (`rg PAT FILE \| cat`) through the reader path the program runs, for every way the reader splits the input. P22.1 (the statement's definitions, suite `printed-lines`) done in session 491; P22.2 to P22.8 prove it, ending with the PRIMARY spec `printed_lines_are_matching_lines` | 8 | 8 to 12 |
 | later | **Needs planning** (A-43, session 256 continued): six things ripgrep has that the port lacks (the one-pass DFA and the bounded backtracker; SIMD searchers; the reverse strategies of `meta`; Aho-Corasick's contiguous NFA and prefilters; threads and memory maps; and, since A-44, a dense DFA in `meta` that is fast), as briefs NP-1 to NP-6 at the end of this file; and, since A-45, tier B of the regex engine's proof (NP-7). No task: each needs a planning session first | - | - |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
@@ -52435,6 +52438,314 @@ own (A-59) and keeps its status in DECISIONS.md.
   rest step 5's brief). Session 476: the copy
   above is 37% of `json_invert_8m`, 18% of `one_only_matching_dense` and 17% of `one_dense_captures`; its items (a) to (c)
   are its planning session's first work.
+
+## Phase 22: the searcher and the printer: the printed lines are exactly the matching lines
+
+Planned in session 491 from the user's request (DECISIONS.md A-89, PR-75): "I want to be able to write a theorem that
+says that the printed lines are exactly the matching lines". The user chose: **plain output first** (`rg PAT FILE | cat`:
+no path, no line number, no colour, no context, no `-v`, `-c`, `-o`, `-m`, `--replace` or multi-line); **the reader
+path**, the one the program runs for a file (`Searcher.searchReaderWith`: a decoder and a 64 KiB rolling line buffer
+behind a reader), for every way the reader may split the input into reads; and a proposal and plan before the proofs.
+
+**The statement** (PR-75; type-checked in session 491, checked by suite `printed-lines` since P22.1). It becomes the
+PRIMARY spec in P22.8 and is not changed without a proposal:
+```lean
+/--PRIMARY SPEC
+(P22.8 writes the English.)
+-/
+def _root_.LeangrepSpec.printed_lines_are_matching_lines : Prop :=
+  ∀ (b : RegexMatcherBuilder) (patterns : Array String) (htr : TranslatesWFOn b.config patterns)
+      (chir : ConfiguredHIR) (hchir : b.config.buildMany patterns = .ok chir)
+      (m : RegexMatcher) (hok : b.buildMany patterns = .ok m) (htw : Meta.TwoWayAgrees)
+      (c : RegexCache) (hc : m.CacheOf c)
+      (se : Searcher) (hse : se.config.PlainLines)
+      (cfg : StandardConfig) (hcfg : cfg.PlainLines) (out : Output) (hout : out.ansi = false)
+      (input : ByteArray) (hsz : input.size < USize.size / 2)
+      (hbom : ¬ (input.size ≥ 3 ∧ input[0]! = 0xEF ∧ input[1]! = 0xBB ∧ input[2]! = 0xBF))
+      (hbin : ∀ x, (se.config.binary = .quit x ∨ se.config.binary = .convert x) →
+        ∀ i, i < input.size → input[i]! ≠ x)
+      (sched : Nat → Nat),
+    ∃ (s : StandardSink RegexMatcher RegexCache) (lb : LineBuffer) (c' : RegexCache),
+      (se.searchReaderWith m c ({ bytes := input, sched } : ScheduleReader) ((cfg.build out).sink m c)
+          se.config.lineBuffer : Id _) = .ok (s, lb, c') ∧
+        s.standard.wtr.wtr.bytes = out.bytes ++ printedLines chir.searchHir 10 input
+```
+Its definitions (`splitLines`, `lineContent`, `lineWithTerminator`, `ScheduleReader`, `Config.PlainLines`,
+`StandardConfig.PlainLines`, `ConfiguredHIR.searchHir`, `LineMatches`, `printedLines`) are in
+`SPEC/LeangrepSpec/Defs/Searcher/Printed.lean` (P22.1).
+
+**What session 491 checked before planning** (PROGRESS.md session 491; the scratch programs are not kept):
+- rg and leangrep print exactly the lines that match when each line is searched as a file of its own: 60 cases (`\A`,
+  `\z`, `(?-m)^`, `(?-m)$`, `^$`, `x*`, `\B`, CRLF, a last line without a terminator, a 70,000-byte line in a file over
+  64 KiB), no difference. So the statement needs no hypothesis on the patterns.
+- `searchReaderWith` against `printedLinesB`: 8,008 cases (four matcher configurations, 13 patterns, five read
+  schedules, line buffers of 16 and 64 bytes), no difference; against a wrong statement (lines matched with their
+  terminator), 200 differences. Suite `printed-lines` (P22.1) is that check.
+- Why the fast path is per-line: `ConfiguredHIR.lineTerminator` is `none` when the HIR has `\A` or `\z`, and
+  `removeMatchingBytes` removes `\n` for every `\A`, `\z`, `^` and `$`, so neither way onto the fast path
+  (`Core.isLineByLineFast`) is open to a pattern with a haystack anchor; those patterns take the slow path, which
+  searches each line as a haystack of its own. `RegexMatcherBuilder.buildMany_fast_noAnchor` (P22.3) held on 132
+  matchers, and `matches_line_local` (P22.3) on 15,132 starts with no counterexample; on the anchored patterns it
+  excludes, 606 counterexamples, so its hypothesis is needed.
+- `Lean.Loop.forIn_eq_of_monadTail` applies to the searcher's monad (`CoreM` over `Id` and `StateM σ` have
+  `Lean.Order.MonadTail`), so `repeat` in `ReadByLine.run` and `LineBuffer.fill` unfolds (memory of session 257).
+
+**What it rests on, already proved.** `matchByLineFast_standard` (the batched round is the loop, for the standard
+sink), `StandardSink.matched_plain` and `plainBytes` (a plain sink writes fixed bytes per matched line),
+`candidate_line_search_correct`, `line_match_check_correct`, `matcher_built_from_patterns`, `LineStep.next_spec`,
+`locate_zero_spec`.
+
+**What the phase does not prove** (the PRIMARY spec's English and the Correctness README say so):
+- that the program's reads of a file (`Reader IO.FS.Handle IO`, the C shim) return the file's bytes;
+- that `DrainSink` writes the printer's bytes to stdout unchanged (A-75);
+- that the flags of `rg PAT FILE` build configurations that satisfy `PlainLines` (`HiArgs`; tested by
+  `scripts/difftest.sh`);
+- line numbers, paths, `-v`, context, `-c`, `-o`, colour, binary files, a UTF-8 BOM, CRLF: later tasks, each a
+  proposal.
+
+**Rules of the phase.**
+1. No change of behaviour. A port module's internals may change only to make a definition provable (a `private`
+   made public, as P22.4 does); the module header says so, and the four commands pass unchanged.
+2. The statement above and those printed in P22.2 to P22.5 are exact. P22.6 and P22.7 print their statements in
+   their first step (PROGRESS.md and this file) and run them in suite `printed-lines` before proving them.
+3. A task that is too big is split (CLAUDE.md rule 7); a statement found false is a proposal, never a weaker theorem.
+4. Every new theorem has an axiom guard (`#guard_msgs in #print axioms`), as Phase 20's.
+
+### P22.1 `[x]` The statement's definitions and suite `printed-lines`
+
+- Depends on: nothing.
+- **Done in session 491.** `SPEC/LeangrepSpec/Defs/Searcher/Printed.lean` (imported by `SPEC/LeangrepSpec/Defs.lean`)
+  holds the definitions above; `lineMatchesB` and `printedLinesB` are their runnable forms. The block between
+  `-- BEGIN printedLinesB` and `-- END printedLinesB` is one text there and in `Tests/PrintedLines.lean` (the test
+  driver does not import SPEC); `scripts/lint.sh` compares them. Suite `printed-lines` runs `searchReaderWith` for six
+  matcher configurations, 16 patterns, nine inputs (empty to over 64 KiB), five read schedules and line buffers of the
+  default size, 16 and 64 bytes, against `printedLinesB`; the control runs the same against the wrong statement.
+- Done when: `lake test -- printed-lines` prints `printed-lines: 2 passed, 0 failed, 0 skipped` with at least 6,000
+  comparisons and at least 100 control differences (session 491: 11,904 and 2,376); the four commands pass.
+
+### P22.2 `[ ]` The runnable form decides the statement; lines and plain bytes
+
+- Depends on: P22.1.
+- **Statements**, in a new module `PROOF/LeangrepProofs/Searcher/Printed.lean` (import
+  `PROOF.LeangrepProofs.RegexSyntax.Hir`, `PROOF.LeangrepProofs.Searcher.Lines`, `PROOF.LeangrepProofs.Printer.Standard`
+  and `SPEC.LeangrepSpec.Defs.Searcher.Printed`; add it to `PROOF/LeangrepProofs.lean`):
+  ```lean
+  namespace Leangrep.GrepRegex
+  theorem lineMatchesB_iff (hir : Hir) (line : ByteArray) : lineMatchesB hir line = true ↔ LineMatches hir line := by sorry
+  theorem printedLinesB_eq (hir : Hir) (t : UInt8) (input : ByteArray) :
+      printedLinesB hir t input = printedLines hir t input := by sorry
+  open Classical in
+  theorem printedLines_extract_cons (hir : Hir) (t : UInt8) (buf : ByteArray) (pos e : Nat)
+      (hl : Searcher.IsLine t buf buf.size pos e) :
+      printedLines hir t (buf.extract pos buf.size) =
+        (if LineMatches hir (Searcher.lineContent t (buf.extract pos e)) then
+          Searcher.lineWithTerminator t (buf.extract pos e) else .empty) ++ printedLines hir t (buf.extract e buf.size) := by sorry
+  theorem printedLines_extract_size (hir : Hir) (t : UInt8) (buf : ByteArray) :
+      printedLines hir t (buf.extract buf.size buf.size) = .empty := by sorry
+  end Leangrep.GrepRegex
+
+  namespace Leangrep.Searcher
+  theorem plainLine_eq (t : UInt8) (line : ByteArray) (h : 0 < line.size) :
+      Printer.plainLine (.byte t) line = lineWithTerminator t line := by sorry
+  theorem withoutTerminator_byte (t : UInt8) (line : ByteArray) :
+      Lines.withoutTerminator line (.byte t) = lineContent t line := by sorry
+  end Leangrep.Searcher
+  ```
+- **How.** `lineMatchesB_iff` by `Hir.matchEndsB_iff` and `List.any_eq_true` (a match's start is at most its end, so
+  `s ≤ line.size`: `Matches` gives `s ≤ e`). `printedLinesB_eq` by congruence of the filter (`lineMatchesB_iff`,
+  `decide_eq_true_iff`). `printedLines_extract_cons`: `splitLinesAux` on `(buf.extract pos buf.size).toList` takes
+  bytes up to the first terminator, which is `e - 1` or the end (`IsLine`); prove a lemma on `splitLinesAux t cur`
+  with `cur` reversed bytes, by induction on the list. `foldl` of `++` over a list is `++` of the head and the fold
+  of the tail (`List.foldl` with `ByteArray.append_assoc`).
+- Done when: the six theorems compile with axiom guards; the four commands pass.
+
+### P22.3 `[ ]` The fast path has no haystack anchor, and a match inside a line is a match of the line
+
+- Depends on: P22.1.
+- **Statements**, in a new module `PROOF/LeangrepProofs/GrepRegex/LineLocal.lean` (import
+  `PROOF.LeangrepProofs.GrepRegex.Matcher`, `PROOF.LeangrepProofs.GrepRegex.NonMatching` and
+  `SPEC.LeangrepSpec.Defs.Searcher.Printed`):
+  ```lean
+  namespace Leangrep.GrepRegex
+  theorem RegexMatcherBuilder.buildMany_fast_noAnchor (b : RegexMatcherBuilder) (patterns : Array String)
+      (chir : ConfiguredHIR) (hchir : b.config.buildMany patterns = .ok chir)
+      (m : RegexMatcher) (hok : b.buildMany patterns = .ok m)
+      (hfast : (∃ lt, m.config.lineTerminator = some lt) ∨ m.nonMatchingBytes.contains 10 = true) :
+      chir.searchHir.properties.lookSet.containsAnchorHaystack = false := by sorry
+
+  theorem matches_line_local (h : Hir) (hwf : h.WF) (hno : h.properties.lookSet.containsAnchorHaystack = false)
+      (buf : ByteArray) (pos ls le : Nat) (hls : ls = pos ∨ (pos < ls ∧ buf[ls - 1]! = 10))
+      (hle : le ≤ buf.size) (hle' : le = buf.size ∨ buf[le]! = 10) (hnl : ∀ j, ls ≤ j → j < le → buf[j]! ≠ 10)
+      (s e : Nat) (hs : ls ≤ s) (he : e ≤ le) :
+      Matches ({} : LookMatcher) buf pos h s e ↔ Matches ({} : LookMatcher) (buf.extract ls le) 0 h (s - ls) (e - ls) := by sorry
+  end Leangrep.GrepRegex
+  ```
+- **How.**
+  - `buildMany_fast_noAnchor`: `buildMany` sets `m.config.lineTerminator := chir'.lineTerminator` and
+    `m.nonMatchingBytes := nonMatchingBytes chir'.hir` for the wrapped `chir'` (whose HIR is `chir.searchHir`).
+    `ConfiguredHIR.lineTerminator` is `none` when `containsAnchorHaystack`. For the other side prove
+    `nonMatchingBytes_anchor`: if `h.properties.lookSet` contains `.start` or `.end` then
+    `(nonMatchingBytes h).contains 10 = false` (by `Hir.props_sound`'s description of `lookSet` and
+    `removeMatchingBytes`, which removes `\n` at every `.start` and `.end` and only removes bytes).
+  - `matches_line_local`: by induction on `Matches`. Every constructor but `look` is the same on both sides once
+    positions are shifted by `ls` (bytes of `[ls, le)` are equal: `ByteArray.extract`). For `look`: each assertion
+    other than `.start` and `.end` reads at most the bytes next to the position. Inside the line they are the same;
+    at `ls` the byte before is `\n` or the position is the window start `pos`, and at `le` the byte after is `\n` or
+    the end, which every assertion of `LookMatcher.matches` with the default terminator `\n` treats as it treats
+    the haystack's edge (check `isStartLF`, `isEndLF`, the four word-boundary kinds and their halves, in ASCII and
+    Unicode: `\n` is not a word character, and UTF-8 decoding back from `ls` stops at the ASCII `\n`).
+    `hno` excludes `.start` and `.end` (the HIR's `lookSet` contains every assertion in it: `Hir.props_sound`).
+- **Run first**: `printed-lines` gains the two checks of session 491 (`buildMany_fast_noAnchor` over the suite's
+  builders and patterns; `matches_line_local` by `matchEndsB` on the suite's small inputs, with a floor of 10,000
+  starts, and its control on the anchored patterns, which must find counterexamples).
+- Done when: the two theorems (and `nonMatchingBytes_anchor`) compile with axiom guards; the four commands pass.
+
+### P22.4 `[ ]` The slow path prints the matching lines of a buffer
+
+- Depends on: P22.2.
+- **Port change** (rule 1): in `CODE/Leangrep/Searcher/Core.lean`, `matchByLineSlow` and `shortestMatch` lose
+  `private` (a proof cannot name a private definition of another module); the header says why.
+- **Statements**, in a new module `PROOF/LeangrepProofs/Searcher/Plain.lean` (import
+  `PROOF.LeangrepProofs.Searcher.Printed`, `PROOF.LeangrepProofs.GrepRegex.LineLocal`,
+  `PROOF.LeangrepProofs.Core.Search`):
+  ```lean
+  namespace Leangrep.Searcher
+  open Leangrep.Printer Leangrep.GrepRegex Leangrep.RegexSyntax
+
+  /-- The state of a plain search of `buf` whose matcher searches with `hir`: the core's configuration and sink
+  are plain, the writer's search prelude is empty, the cache is one the matcher made, and the position is a line
+  start. -/
+  structure Core.PlainOn (hir : Hir) (buf : ByteArray)
+      (c : Core RegexMatcher RegexCache (StandardSink RegexMatcher RegexCache)) : Prop where
+    config : c.config.PlainLines
+    plain : c.sink.plainRun c.searcher = true
+    path : c.sink.path = none
+    prelude : c.sink.standard.wtr.count = 0 →
+      c.sink.standard.wtr.totalCount = 0 ∨ c.sink.standard.config.separatorSearch = none
+    built : c.matcher.Built hir
+    fast : ((∃ lt, c.matcher.config.lineTerminator = some lt) ∨ c.matcher.nonMatchingBytes.contains 10 = true) →
+      hir.properties.lookSet.containsAnchorHaystack = false
+    cache : c.matcher.CacheOf c.cache
+    binary : c.binary = false
+    lineStart : c.pos ≤ buf.size ∧ (c.pos = 0 ∨ buf[c.pos - 1]! = 10)
+    size : buf.size < USize.size
+
+  theorem Core.matchByLineSlow_plain {m : Type → Type} [Monad m] [LawfulMonad m] [MonadClock m]
+      (hir : Hir) (htw : RegexAutomata.Meta.TwoWayAgrees) (buf : ByteArray)
+      (c : Core RegexMatcher RegexCache (StandardSink RegexMatcher RegexCache)) (hc : c.PlainOn hir buf) :
+      ∃ c', (Core.matchByLineSlow (m := m) buf c : ExceptT SinkError m _) = pure (true, c') ∧ c'.PlainOn hir buf ∧
+        c'.pos = buf.size ∧
+        c'.sink.standard.wtr.wtr.bytes =
+          c.sink.standard.wtr.wtr.bytes ++ printedLines hir 10 (buf.extract c.pos buf.size) := by sorry
+  end Leangrep.Searcher
+  ```
+- **How.** The loop is `for line in stepper.matches buf`: induction on the lines from `c.pos`
+  (`LineStep.next_spec`). Each line: `shortestMatch` of `withoutTerminator` (`withoutTerminator_byte`) is
+  `Matcher.shortestMatchAt _ _ 0` (`isMatch`, `shortestMatch`), which `line_match_check_correct` decides
+  (`.ok none` iff not `LineMatches`; never `.error`), and leaves a cache that is `CacheOf` (constructor
+  `shortestMatchAt`). A matching line: `beforeContextByLine` and the after-context branches do nothing (no context),
+  `sinkMatched`'s `binaryStop` is `false` (`c.binary = false`), `sinkBreakContext` is `true`, and the sink call is
+  `StandardSink.matched_plain`, whose bytes are `plainBytes`: the prelude is empty (`path = none`, no line number,
+  `prelude`), and `plainLine` is `lineWithTerminator` (`plainLine_eq`). Then `printedLines_extract_cons`.
+- Done when: the theorem compiles with its axiom guard; the four commands pass, `printed-lines` unchanged.
+
+### P22.5 `[ ]` The fast path, and `matchByLine`, print the matching lines of a buffer
+
+- Depends on: P22.3, P22.4.
+- **Statements**, in `PROOF/LeangrepProofs/Searcher/Plain.lean`:
+  ```lean
+  theorem Core.matchByLineFastLoop_plain {m : Type → Type} [Monad m] [LawfulMonad m] [MonadClock m]
+      (hir : Hir) (htw : RegexAutomata.Meta.TwoWayAgrees) (buf : ByteArray)
+      (c : Core RegexMatcher RegexCache (StandardSink RegexMatcher RegexCache)) (hc : c.PlainOn hir buf)
+      (hfast : c.isLineByLineFast = true) :
+      ∃ c', (Core.matchByLineFastLoop (m := m) buf c : ExceptT SinkError m _) = pure (.«continue», c') ∧
+        c'.PlainOn hir buf ∧ c'.pos = buf.size ∧
+        c'.sink.standard.wtr.wtr.bytes =
+          c.sink.standard.wtr.wtr.bytes ++ printedLines hir 10 (buf.extract c.pos buf.size) := by sorry
+
+  theorem Core.matchByLine_plain {m : Type → Type} [Monad m] [LawfulMonad m] [MonadClock m]
+      (hir : Hir) (htw : RegexAutomata.Meta.TwoWayAgrees) (buf : ByteArray)
+      (c : Core RegexMatcher RegexCache (StandardSink RegexMatcher RegexCache)) (hc : c.PlainOn hir buf) :
+      ∃ c', (Core.matchByLine (m := m) buf c : ExceptT SinkError m _) = pure (true, c') ∧ c'.PlainOn hir buf ∧
+        c'.pos = buf.size ∧
+        c'.sink.standard.wtr.wtr.bytes =
+          c.sink.standard.wtr.wtr.bytes ++ printedLines hir 10 (buf.extract c.pos buf.size) := by sorry
+  ```
+- **How.** `findByLineFast` returns the first line from `pos` that `LineMatches`, or `none` if there is none:
+  `candidate_line_search_correct` for each window (the byte `b` is `\n`, by `hfast`'s two cases), with
+  `matches_line_local` (the HIR has no haystack anchor: `PlainOn.fast`) to turn a window match inside a line into
+  a match of the line, and the `.candidate` branch's `isMatch` by `line_match_check_correct`; a line between `pos`
+  and the reported one does not match (the leftmost start, `matches_line_local` again). Prove it as
+  `Core.findByLineFast_plain` first. The loop then sinks the line (as P22.4) and goes on from its end; at the end,
+  `afterContextByLine` is `true` and `hasExceededMatchLimit` is `false` (no `--max-count`). `matchByLine_plain`:
+  `matchByLine` runs `matchByLineFast` when `isLineByLineFast` (never `.switchToSlow`: no `--stop-on-nonmatch`),
+  which is the loop (`matchByLineFast_standard`), else `matchByLineSlow` (P22.4).
+- Done when: the two theorems (and `findByLineFast_plain`) compile with axiom guards; the four commands pass.
+
+### P22.6 `[ ]` The readers: the schedule reader and the decoder return the input
+
+- Depends on: P22.1.
+- **What.** A definition, in `PROOF/LeangrepProofs/Searcher/Readers.lean`: `ReadsAll r bytes` for a reader `r` of a
+  type with `Reader R Id`: every read of `n > 0` bytes returns `.ok` with between 1 and `n` of the next bytes of
+  `bytes` while some are left, and a reader that again `ReadsAll` the rest; once none are left, every read returns
+  the empty array (an inductive with these two constructors). Theorems:
+  - `ScheduleReader.readsAll`: `ReadsAll ({ bytes := input, sched } : ScheduleReader) input`.
+  - `DecodeReaderBytes.readsAll`: the decoder `searchReaderWith` builds (`DecodeReaderBytesBuilder` with `stripBom`
+    and `bomSniffing` set from `bomSniffing`, `buildWithBuffer _ DECODE_BUFFER_SIZE`) over a reader that
+    `ReadsAll` an input which does not start with `EF BB BF`, builds (`.ok`) and `ReadsAll` the same input (a
+    UTF-16 BOM passes through: `searchReaderWith`'s header, D-028).
+- **First step** (rule 2): print the exact statements here and in PROGRESS.md, and add to `printed-lines` a check
+  that the decoder over `ScheduleReader` returns the input, read by read, for the suite's inputs and schedules.
+- Done when: the definition and the two theorems compile with axiom guards; the four commands pass.
+
+### P22.7 `[ ]` The line buffer hands the search whole lines, in order, covering the input
+
+- Depends on: P22.6.
+- **What.** For a `LineBufferReader` over a reader that `ReadsAll` the input, with the searcher's line buffer
+  (`Config.lineBuffer` with no heap limit: capacity 64 KiB, no allocation limit) and no binary byte in the input:
+  the buffers `rdr.buffer` that `ReadByLine.run` hands to `matchByLine`, after each `fill`, are consecutive pieces of
+  the input, each ending at a line end (a terminator, or the end of the input for the last), and together they
+  are the whole input. State it as an invariant of `LineBufferReader.fill` (with `consume`, `roll` and
+  `ensureCapacity`): what the buffer holds is the input from the absolute offset of its start to the last
+  terminator read (or to the end, once the reader is exhausted), and the rest of the input is what is left to read
+  plus the partial line after the last terminator. Prove that `fill` returns `.ok` (no heap limit) and that each
+  `fill` that reports `true` adds at least one line, so the search ends.
+- **First step** (rule 2): print the exact statements here and in PROGRESS.md, and add a check of the invariant to
+  `printed-lines` (the buffers each `fill` produces, collected by a run of the loop in the suite, for the suite's
+  inputs, schedules and capacities).
+- Done when: the theorems compile with axiom guards; the four commands pass. Split it (P22.7a, P22.7b) if the
+  invariant and the termination are each a session's work.
+
+### P22.8 `[ ]` The search prints the matching lines: the PRIMARY spec
+
+- Depends on: P22.5, P22.7.
+- **What.**
+  - `ReadByLine.run_plain`: `ReadByLine.run` with a plain core and a reader that `ReadsAll` the input returns
+    `.ok` and the sink's bytes are the old ones and `printedLines` of the input. Induction on the fills (P22.7):
+    `Core.roll` with no context consumes the whole buffer; each `matchByLine` is P22.5's on a buffer whose position
+    is 0; `printedLines` of the input is the concatenation over the buffers (a buffer ends at a line end:
+    `printedLines_extract_cons`); `Core.binaryData` is never called (no binary byte); `Core.begin` and
+    `Core.finish` of the standard sink write nothing on a plain sink with no stats (prove it).
+  - `searchReaderWith_plain`: `checkConfig` is `.ok` (not multi-line), the decoder builds (P22.6), the search is not
+    multi-line (`multiLineWithMatcher` is `false` when `multiLine` is), and `ReadByLine.new`'s core is `PlainOn` at
+    position 0 (`Core.new`: `lineNumber` is `none`, `binary := false`); its `hir` is `chir.searchHir`
+    (`matcher_built_from_patterns`, `buildMany_fast_noAnchor`).
+  - The PRIMARY spec `printed_lines_are_matching_lines` (the statement above) in a new
+    `SPEC/LeangrepSpec/SPECS_FOR_HUMANS/Correctness/Printing.lean`, with its English: what is assumed (the
+    parser and translator's well-formed output for these patterns, `TranslatesWFOn`; the Two-Way search; the C
+    behind `@[extern]`), and what is not proved (the three items of "What the phase does not prove"). Its proof in
+    `PROOF/LeangrepProofs/Specs/Printing.lean`. SECONDARY specs, in `SECONDARY_SPECS/Printing.lean`, for the
+    theorems the proof uses: `printedLinesB_eq` (`runnable_printed_lines_agrees`), `matches_line_local`
+    (`match_inside_line_is_line_match`), `matchByLine_plain` (`buffer_search_prints_matching_lines`),
+    `DecodeReaderBytes.readsAll` and P22.7's invariant; the PRIMARY proof is `searchReaderWith_plain` composed from
+    them, so the graph has the edges ("Spec graph edges follow spec-theorem uses", A-87).
+  - `specs.csv` (`scripts/gen-specs-csv.py`), the graph (`SRC/TOOLS/SpecGraph.lean`), the Correctness README (a
+    "Printing" group; the open obligation "the printed lines equal rg's" narrowed to what is left), README.md's
+    counts.
+- Done when: `printed_lines_are_matching_lines` is proved with only the standard axioms
+  (`python3 SRC/packaging/check_axioms.py specs.csv LeangrepProofs PROOF.LeangrepProofs` from `SRC/LEAN` prints
+  `axioms ok: 8 specs`); no spec `UNMARKED` in the graph; the four commands pass; PROGRESS.md records the phase's
+  close.
 
 ## Needs planning (a later tier, A-43): briefs, not tasks
 

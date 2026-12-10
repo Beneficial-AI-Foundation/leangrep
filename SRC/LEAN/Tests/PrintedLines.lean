@@ -1,0 +1,159 @@
+import Tests.Harness
+import CODE.Leangrep.Searcher
+import CODE.Leangrep.Printer.Standard
+import CODE.Leangrep.GrepRegex.Matcher
+import Tests.RegexSpec
+
+/-!
+Suite `printed-lines` (PLAN.md P22.1; DECISIONS.md PR-75, A-89): the planned PRIMARY spec
+`printed_lines_are_matching_lines` run before it is proved. A plain search through
+`Searcher.searchReaderWith`, as the program reads a file (a line buffer behind a reader), with the
+standard printer's plain sink, writes exactly `GrepRegex.printedLinesB` of the input: each line whose
+content the matcher's HIR (`ConfiguredHIR.searchHir`) matches, in order, with its terminator. Run for
+six matcher configurations (without and with rg's line terminator, which turns the fast path on, and
+`-w`, `-x`), 16 patterns (haystack and line anchors, empty matches, word boundaries, Unicode), inputs
+from empty to over 64 KiB, five ways of splitting the reads (`Searcher.ScheduleReader`), and line
+buffers of 16 and 64 bytes besides the default one (rolling, and lines longer than the buffer).
+
+The runnable statement (`printedLinesB` and the definitions it needs) is the block between `BEGIN
+printedLinesB` and `END printedLinesB`, one text here and in `SPEC/LeangrepSpec/Defs/Searcher/Printed.lean`
+(`scripts/lint.sh` compares them); `Hir.matchEndsB` is suite `regex-spec`'s copy.
+
+The control: the same comparison against a wrong statement (the matcher run on lines with their
+terminator) must find differences, so the comparison can fail.
+-/
+-- BEGIN printedLinesB
+namespace Leangrep.Searcher
+
+/-- The lines of the bytes `bs` for the terminator `t`, each with its terminator if it has one; `cur` is
+the current line so far, reversed. -/
+def splitLinesAux (t : UInt8) : List UInt8 → List UInt8 → List (List UInt8)
+  | cur, [] => if cur.isEmpty then [] else [cur.reverse]
+  | cur, b :: bs => if b = t then (b :: cur).reverse :: splitLinesAux t [] bs else splitLinesAux t (b :: cur) bs
+
+/-- The lines of `bytes` for the terminator `t`, in order, each with its terminator if it has one (the
+last may have none). Their concatenation is `bytes`. -/
+def splitLines (t : UInt8) (bytes : ByteArray) : List ByteArray :=
+  (splitLinesAux t [] bytes.toList).map fun l => ⟨l.toArray⟩
+
+/-- A line without its terminator. -/
+def lineContent (t : UInt8) (line : ByteArray) : ByteArray :=
+  if line.size > 0 ∧ line[line.size - 1]! = t then line.extract 0 (line.size - 1) else line
+
+/-- A line as plain output prints it: its content and the terminator (added if the line has none). -/
+def lineWithTerminator (t : UInt8) (line : ByteArray) : ByteArray :=
+  lineContent t line ++ ByteArray.mk #[t]
+
+/-- A reader of `bytes` whose `i`-th read returns the next `min n (max 1 (sched i))` bytes (`n` the
+size asked for), and nothing once all are read: every way of returning between 1 and `n` bytes a
+read, until the end, is one `sched`. -/
+structure ScheduleReader where
+  bytes : ByteArray
+  sched : Nat → Nat
+  pos : Nat := 0
+  reads : Nat := 0
+
+instance : Reader ScheduleReader Id where
+  read r n :=
+    let stop := min r.bytes.size (r.pos + min n (max 1 (r.sched r.reads)))
+    .ok (r.bytes.extract r.pos stop, { r with pos := stop, reads := r.reads + 1 })
+
+end Leangrep.Searcher
+
+namespace Leangrep.GrepRegex
+open Leangrep.RegexSyntax
+
+/-- The HIR the matcher searches with: the configured HIR, made whole-line (`-x`) or word (`-w`) when
+the configuration says so (as `matcher_built_from_patterns` states it). -/
+def ConfiguredHIR.searchHir (chir : ConfiguredHIR) : Hir :=
+  if chir.config.wholeLine then chir.intoWholeLine.hir
+  else if chir.config.word then chir.intoWord.hir else chir.hir
+
+/-- The runnable form of `LineMatches` (`Hir.matchEndsB` decides `Matches`: `matchEndsB_iff`). -/
+def lineMatchesB (hir : Hir) (line : ByteArray) : Bool :=
+  (List.range (line.size + 1)).any fun s => (Hir.matchEndsB {} line 0 hir s).any (· ≤ line.size)
+
+/-- The runnable form of `printedLines`. -/
+def printedLinesB (hir : Hir) (t : UInt8) (input : ByteArray) : ByteArray :=
+  ((Searcher.splitLines t input).filter fun l => lineMatchesB hir (Searcher.lineContent t l)).foldl
+    (fun out l => out ++ Searcher.lineWithTerminator t l) .empty
+
+end Leangrep.GrepRegex
+-- END printedLinesB
+
+namespace Tests.PrintedLines
+open Leangrep Leangrep.Searcher Leangrep.Printer Leangrep.GrepRegex
+
+def builders : List RegexMatcherBuilder :=
+  [{}, { config := { lineTerminator := some (.byte 10) } },
+   { config := { lineTerminator := some (.byte 10), word := true } },
+   { config := { lineTerminator := some (.byte 10), wholeLine := true } },
+   { config := { word := true } }, { config := { wholeLine := true } }]
+
+def patterns : List String :=
+  ["foo", "\\Afoo", "foo\\z", "(?-m)^foo", "(?-m)foo$", "^$", "x*", "^foo$", "\\bfoo\\b", "$",
+   "(?s).foo", "a+", "[^a]", "\\B", "\\w+", "é"]
+
+/-- More than 64 KiB of short lines, then a long line and a last line without a terminator. -/
+def big : ByteArray := Id.run do
+  let mut s := ByteArray.empty
+  for i in [0:9000] do s := s ++ (if i % 7 == 0 then s!"line {i} foo\n" else s!"line {i}\n").toUTF8
+  return s ++ ⟨Array.replicate 300 97⟩ ++ "foo\nfoo\n\ntail foo".toUTF8
+
+def small : ByteArray :=
+  ("foo\n" ++ String.ofList (List.replicate 150 'a') ++ "foo\nbar\n\nfoo bar\n" ++
+    String.ofList (List.replicate 90 'b') ++ "\nx foo é").toUTF8
+
+def inputs : List ByteArray :=
+  ["foo\nfoo\nbar foo\nfoo bar\n\n\nx\n".toUTF8, "foo\r\nbar foo\r\n\r\nfoo\r\n".toUTF8, "foo\nbar\nfoo".toUTF8,
+   "".toUTF8, "\n".toUTF8, "foo".toUTF8, "é\néé foo\n".toUTF8, small, big]
+
+def schedules : List (Array Nat) := [#[1 <<< 30], #[1], #[3, 7, 1], #[8192], #[65536, 5]]
+
+/-- What the plain search writes, through `searchReaderWith` with a fresh plain standard sink; the line
+buffer of `capacity` bytes, or the searcher's own. -/
+def searched (b : RegexMatcherBuilder) (pat : String) (input : ByteArray) (sched : Array Nat)
+    (capacity : Option Nat) : Option ByteArray := do
+  let m ← (b.build pat).toOption
+  let se : Searcher := Config.build { lineNumber := false }
+  let c := Matcher.newCache m
+  let r : ScheduleReader := { bytes := input, sched := fun i => sched[i % sched.size]! }
+  let lb := match capacity with
+    | none => se.config.lineBuffer
+    | some k => ({ capacity := k } : LineBuffer.Config).build
+  match (se.searchReaderWith m c r ((StandardConfig.build {} {}).sink m c) lb : Id _) with
+  | .ok (s, _, _) => some s.standard.wtr.wtr.bytes
+  | .error _ => none
+
+/-- The control's wrong statement: lines matched with their terminator. -/
+def wrongLinesB (hir : RegexSyntax.Hir) (t : UInt8) (input : ByteArray) : ByteArray :=
+  ((splitLines t input).filter fun l => lineMatchesB hir l).foldl
+    (fun out l => out ++ lineWithTerminator t l) .empty
+
+def run : TestM Unit := do
+  let mut n := 0
+  let mut bad : List String := []
+  let mut controlDiffs := 0
+  for b in builders do
+    for p in patterns do
+      let .ok chir := b.config.buildMany #[p] | bad := s!"no HIR for {p}" :: bad
+      let hir := chir.searchHir
+      for inp in inputs do
+        let expected := printedLinesB hir 10 inp
+        let wrong := wrongLinesB hir 10 inp
+        let caps : List (Option Nat) := if inp.size ≤ 512 then [none, some 16, some 64] else [none]
+        for sc in schedules do
+          if inp.size > 1000 && sc == #[1] then continue
+          for cap in caps do
+            n := n + 1
+            match searched b p inp sc cap with
+            | none => bad := s!"error: {p} size={inp.size} sched={sc} cap={cap}" :: bad
+            | some out =>
+              if out != expected then bad := s!"{p} size={inp.size} sched={sc} cap={cap}" :: bad
+              if out != wrong then controlDiffs := controlDiffs + 1
+  check "printed-lines/search = printedLinesB" (bad.isEmpty && n ≥ 6000)
+    s!"{n} comparisons, mismatches: {bad.take 5}"
+  check "printed-lines/control" (controlDiffs ≥ 100) s!"{controlDiffs} differences from the wrong statement"
+  IO.println s!"printed-lines: {n} comparisons, {bad.length} mismatches; control: {controlDiffs} differences"
+
+end Tests.PrintedLines

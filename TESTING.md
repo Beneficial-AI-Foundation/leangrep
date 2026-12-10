@@ -260,6 +260,24 @@ A mismatch is a false statement or a bug (Phase 13 rule 2), never a reason to ch
 check: `Hir.eqb` against the derived `==`, and the new `searchHalfNofail` against the old. As P20.1 adds it: `regex-spec: 26 passed,
 0 failed, 0 skipped`, in about 30 seconds.
 
+### Suite `printed-lines`: the printed lines against the statement (PLAN.md Phase 22)
+
+Not a port of a Rust test. P22.1 adds it (`Tests/PrintedLines.lean`). It runs the statement of PLAN.md Phase 22 before it is
+proved: a plain search through `Searcher.searchReaderWith` (the reader path the program runs for a file), with the standard
+printer's plain sink, writes exactly `printedLinesB` of the input, each line whose content the matcher's HIR matches, in order,
+with its terminator. The block between `-- BEGIN printedLinesB` and `-- END printedLinesB` is the same text as in
+`SPEC/LeangrepSpec/Defs/Searcher/Printed.lean`, and `scripts/lint.sh` compares the two; `Hir.matchEndsB` is suite
+`regex-spec`'s copy.
+
+**What it runs on.** Six matcher configurations (without and with rg's line terminator, which turns the fast path on, `-w`,
+`-x`), 16 patterns (haystack and line anchors, empty matches, word boundaries, Unicode), nine inputs from empty to over 64 KiB,
+five ways of splitting the reads (`ScheduleReader`), and line buffers of 16 and 64 bytes besides the default one.
+
+**What it checks.** `printed-lines/search = printedLinesB`, with a floor of 6,000 comparisons, and `printed-lines/control`: the
+same search against a wrong statement (lines matched with their terminator) must differ at least 100 times, so the comparison
+can fail. P22.3, P22.6 and P22.7 add checks of their statements. As P22.1 adds it (session 491): `printed-lines: 2 passed, 0
+failed, 0 skipped`, 11,904 comparisons and 2,376 control differences, in about 25 seconds.
+
 ## 3. Golden data from the reference crates
 
 For pure-core layers that have no end-to-end test yet (DECISIONS.md D-012).

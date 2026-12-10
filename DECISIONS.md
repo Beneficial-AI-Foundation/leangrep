@@ -3175,6 +3175,14 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   Each statement change makes the theorem stronger or adds a conjunct; none is weakened. Not done: an independent
   definition of look-around, and a per-finder `TwoWayAgrees` (a compiled fuzz of 2,000,000 cases found no
   disagreement); the searcher and printer stay unproved (Correctness README).
+- **A-89 (PR-75; 2026-12-10, the user, session 491).** The user asked: "I want to be able to write a theorem that says
+  that the printed lines are exactly the matching lines". Shown what exists and what is missing, the user chose: **plain
+  output first** (`rg PAT FILE | cat`: no path, no line number, no colour, no context, no `-v`, `-c`, `-o`); **the reader
+  path** the program runs for a file (`searchReaderWith`, its decoder and line buffer), for every way the reader splits
+  the input, not the slice path alone; and **a proposal and plan this session**, the first task if time allows. Planned
+  as PLAN.md Phase 22 (P22.1 to P22.8); P22.1 (the statement's definitions and suite `printed-lines`) done in session
+  491. Statuses: PR-75 "accepted (A-89), planned as Phase 22". New open question Q-93 (whether Phase 22 goes before
+  P21.22). Open questions: Q-19, Q-42, Q-43 and Q-93; numbering continues from Q-94.
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
 P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):
@@ -3916,6 +3924,10 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
 the answer.` Numbering continues from Q-74.
+
+- **Q-93 (A-89, PLAN.md Phase 22).** By the next-task rule, P21.22 (a performance step, printed and not started) comes
+  before Phase 22, which stands after Phase 21. Should Phase 22 go first? The two touch different files except
+  `SPEC/dependencies.json` and `SPEC/DEPENDENCIES.md`, which both regenerate. Until the answer, the file order holds.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -7312,3 +7324,41 @@ makes three C files at HEAD).
 
 **Left open:** the wanted PRIMARY specs no proof reaches yet (the README's open obligations: the printed lines equal
 rg's, Security, Privacy, Stability).
+
+### PR-75 A theorem that the printed lines are exactly the matching lines: plain output, the reader path (2026-12-10, session 491, status: accepted, A-89; planned as PLAN.md Phase 22)
+
+**Why.** The user wants to state that leangrep prints exactly the lines that match. The regex engine's side is proved
+(Phase 20, `candidate_line_search_correct`, `line_match_check_correct`), but nothing connects the matcher's answers to
+the printer's bytes: the searcher's loops, its line buffer, its decoder and the printer are unproved (the Correctness
+README's open obligation).
+
+**The statement** (type-checked in session 491; PLAN.md Phase 22 prints it, and P22.8 makes it the PRIMARY spec):
+for a matcher built from patterns (`TranslatesWFOn`, `TwoWayAgrees`), a plain searcher and printer configuration
+(`Config.PlainLines`, `StandardConfig.PlainLines`, an output without colour), an input of fewer than `USize.size / 2`
+bytes that does not start with a UTF-8 BOM and has no binary byte the configuration looks for, and any read schedule,
+`searchReaderWith` returns `.ok` and the printer's output is what it was, then `printedLines chir.searchHir 10 input`:
+each line whose content (without its terminator) the matcher's HIR matches, searched as a haystack of its own, in
+order, with its terminator.
+
+**Evidence** (scratch programs of session 491, not kept; P22.1's suite keeps the second):
+1. rg and leangrep against a per-line reference (each line searched as a file of its own): 60 cases, no difference,
+   including `\A`, `\z`, `(?-m)^`, `(?-m)$`, `^$`, `x*`, CRLF, a missing last terminator and a 70,000-byte line in a file
+   over 64 KiB. So "matching line" needs no restriction on the patterns.
+2. `searchReaderWith` against the runnable statement: 8,008 cases, no difference; a wrong statement (lines matched with
+   their terminator) differs in 200. Suite `printed-lines`: 11,904 and 2,376.
+3. The fast path is per-line because a pattern with `\A` or `\z` cannot take it (`ConfiguredHIR.lineTerminator`;
+   `removeMatchingBytes` removes `\n` for every haystack anchor): 132 matchers, no counterexample. For the others a
+   match inside a line of the buffer is a match of the line: 15,132 starts, no counterexample, and 606 on the anchored
+   patterns the lemma excludes.
+4. The `repeat` loops of `ReadByLine.run` and `LineBuffer.fill` unfold (`Lean.Loop.forIn_eq_of_monadTail`; the
+   searcher's monad over `Id` has `MonadTail`).
+
+**The plan** (PLAN.md Phase 22): P22.1 the definitions and the suite (done); P22.2 the runnable form and lines; P22.3
+the fast path's two lemmas; P22.4 the slow path (two `private` definitions made public, no behaviour change); P22.5 the
+fast path and `matchByLine`; P22.6 the readers; P22.7 the line buffer; P22.8 `ReadByLine.run`, `searchReaderWith` and
+the PRIMARY spec with its SECONDARY parts.
+
+**Not proved by it** (its English will say so): the reads of a real file (IO and the C shim), the write to stdout
+(`DrainSink`, A-75), that the flags of `rg PAT FILE` give these configurations (tested by `scripts/difftest.sh`), and
+every option outside plain output (line numbers, paths, `-v`, context, `-c`, `-o`, colour, binary files, BOM, CRLF),
+each a later proposal.
