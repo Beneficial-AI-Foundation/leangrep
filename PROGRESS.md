@@ -27188,9 +27188,10 @@ change and nine docstrings to correct; the user asked to fix them (A-88).
 - **`ignore_sources_combine`** adds `matchedDirEntry` (the walker's entry: the three sources, then the hidden rule).
 - **English**: the C behind `@[extern]` (libc memchr/memrchr, Teddy) is a named tested assumption in the specs that run
   it and in the Correctness README; look-around is leangrep's own `LookMatcher`; the lazy DFA's byte-level empty
-  matches and start-state hypothesis; the non-empty `.gitignore`. specs.csv and the graph regenerated: every edge kept,
-  `scan_candidate_lines_same` added (it now carries `lazy_dfa_fast_find_same`'s two uses by the drain and summary
-  specs), no spec `UNMARKED`. 7 PRIMARY, 64 SECONDARY.
+  matches and start-state hypothesis; the non-empty `.gitignore`. specs.csv and the graph regenerated: the new spec's
+  edges added, and two edges rerouted through it (`fast_line_search_same_drain` and `fast_line_search_same_summary`
+  used `lazy_dfa_fast_find_same` directly and now use `scan_candidate_lines_same`, which uses it), no other change, no
+  spec `UNMARKED`. 7 PRIMARY, 64 SECONDARY.
 
 Checks: `lake build` `Build completed successfully (412 jobs).`; `lake test` `81 summary lines, 733126 passed, 0
 failed, 25968 skipped` (one more than session 490: the counterexample); `difftest-selftest: 26 passed, 0 failed`,
@@ -27199,3 +27200,5 @@ failed, 25968 skipped` (one more than session 490: the counterexample); `difftes
 port module changed status). Not done: an independent definition of look-around, a per-finder `TwoWayAgrees`, proofs
 of the searcher and printer. The uncommitted `RabinKarp.lean` change and the untracked `.verilib/`, `BENCHMARK.md`,
 `bench*.txt`, `install.sh` are not this session's and are not committed.
+Follow-up: TESTING.md names `TranslatesWFOn`; P21.22's note gives the new job counts (412 before its patch, 414 after),
+and its printed patch still applies with the `--exclude` on `4d563bc`.

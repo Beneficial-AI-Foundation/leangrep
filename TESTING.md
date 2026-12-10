@@ -252,7 +252,8 @@ count (about 95% of session 272's). It checks:
 - `isImpossible`, the HIR's properties, `nonMatchingBytes`, the strip, and the prefix and inner literals;
 - the NFA's well-formedness and acceptance from each start state (a breadth-first search over `NFA.Step`);
 - the PikeVM's half search and `isMatch`, the prefilter's skip, and the forward lazy DFA;
-- that the translator's output and the matcher's HIRs are well formed (`TranslatesWF`);
+- that the translator's output and the matcher's HIRs are well formed (`TranslatesWFOn`), and that one pattern's
+  translation is not (`[^\x{D7FF}\x{E000}]`, A-88);
 - the matcher's `buildMany`, `findCandidateLineWindow` and `shortestMatchAt`, on one cache threaded through every call.
 
 A mismatch is a false statement or a bug (Phase 13 rule 2), never a reason to change a floor or a check. P20.6 and P20.15 each add one

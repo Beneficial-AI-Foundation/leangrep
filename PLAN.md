@@ -49253,9 +49253,10 @@ patch without them, from the repository root: `git apply --check --exclude='SRC/
 (checked in session 490 on `6001079`: it passes; the plain `git apply --check` fails on those two files), then the
 same without `--check`; undo with the same `--exclude`. Then regenerate both files with `SRC/TOOLS/SpecGraph.lean`
 (CLAUDE.md "Build and test"): the 14 edges of the patch must be the only change to the "Uses" and "Used by" columns,
-and no spec may change class (the class is now each docstring's marker). The counts moved: `lake build` is **411**
-jobs before the patch and so **413** after it (not 414 and 416: the revision removed four SPEC modules and added
-one); the axiom-guard count is 640 before the patch (the new `GitignoreBuilder.build_matchedStripped`), so step 3's
+and no spec may change class (the class is now each docstring's marker). The counts moved: `lake build` is **412**
+jobs before the patch and so **414** after it (not 414 and 416: the revision removed four SPEC modules and added
+one, and session 491's A-88 added `SPEC/LeangrepSpec/Defs/GrepRegex/Config.lean`; the patch still applies with the
+`--exclude` on `4d563bc`, checked in session 491); the axiom-guard count is 640 before the patch (the new `GitignoreBuilder.build_matchedStripped`), so step 3's
 last line prints `689`, not `688`. The other counts are unchanged.
 
 **Depends on:** P21.21 `[x]` (this patch is written over P21.21's tree: its proofs read P21.20's
