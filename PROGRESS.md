@@ -27145,3 +27145,19 @@ failed`; `lint: ok`; `python3 SRC/packaging/check_axioms.py specs.csv LeangrepPr
   `6001079`, the plain one fails on the two graph files; its pinned counts move to 411 and 413 jobs and 689 guards.
 - **The tested tree** had the foreign uncommitted change to `RabinKarp.lean` in it: a rename of a hypothesis (`hj` to
   `_hj`, four lines), which changes no behaviour and no count.
+
+## Session 490, continued (2): the repository brought in line with the VeriApps page
+
+- **`origin/main` merged** (`652ac7f`): its one new file is `LICENSE` (MIT, with ripgrep's and the regex crates'
+  notices, PR #4). `main` is now ahead of `origin/main` only, ready for the user to push.
+- **README.md:** the status paragraph (dated 2026-11-20, "160 to 1,200 times rg's time") rewritten for today: the
+  flags, the 2,903 difftest cases, the 333 `rgtest!` cases (300 ported, 33 not applicable), about 2.2 times rg's time
+  (session 487's geometric mean over 54 cases), the 7 PRIMARY specs; "the one C file" corrected to the three C files
+  (`memchr`/`memrchr` and Teddy have Lean bodies the proofs are about, the OS shim has none; all three are trusted);
+  a line on the license.
+- **`Security/README.md`:** names `leangrep_teddy.c` with the other two C files.
+- Not changed, for the user: `LICENSE` names ripgrep and the regex crates only; the port also derives from memchr,
+  aho-corasick, bstr (whose grapheme DFA is embedded in `Leangrep/Bstr/Unicode/Fsm/`), walkdir, termcolor,
+  encoding_rs and lexopt, whose notices it does not carry.
+
+Checks: no Lean file changed; `lake build` `Build completed successfully (411 jobs).`; `lint: ok`.

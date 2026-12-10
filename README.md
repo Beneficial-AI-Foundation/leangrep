@@ -2,24 +2,25 @@
 
 A port of [ripgrep](https://github.com/BurntSushi/ripgrep) 15.2.0 from Rust to Lean 4.
 
-**Status (2026-11-20, P12.2):** the core tier works (PLAN.md Phases 1 to 10R)
-and so does every later-tier feature of SCOPE.md (Phase 11, P11.1 to P11.15): the `leangrep`
-binary searches files and directories like `rg -j1 --no-mmap` for the 91 core and later flags,
-including UTF-16 BOM transcoding and file names and arguments that are not valid UTF-8, checked
-against rg 15.2.0 by `scripts/difftest.sh`. The 13 skip-tier flags (PCRE2, `--encoding`, `-z`,
-`--pre`, `--one-file-system`, hyperlinks, `--generate`) are recognised and rejected, except
-`--hyperlink-format` with an empty value or `none`, which is accepted and changes nothing. The reverse
-NFA and the DFA engines are ported (Phases 14 to 16). All 333 of ripgrep's `rgtest!` cases are
-accounted for (TESTING.md section 5): 300 ported, 33 not applicable, 0 waiting. Phase 11 is done.
-Phase 12 (performance) has started: on a 15.6 MB corpus a search takes 160 to 1,200 times rg's
-time (P12.1, `scripts/bench.sh`), and PLAN.md lists the tasks its profiles call for. P12.2 made
-printing linear in the output (`-n -v` over 15.6 MB: 180 s before, 6.2 s after). Phase 12 is
-done as far as planned (session 148); the next phase is the lazy DFA rg searches with (PLAN.md
-Phase 17, planned in session 149). PROGRESS.md has the state after each session.
+**Status (2026-12-09, session 490):** the `leangrep` binary searches files and directories like
+`rg -j1 --no-mmap` for the 91 core and later-tier flags of SCOPE.md, including UTF-16 BOM transcoding and file names
+and arguments that are not valid UTF-8. The 13 skip-tier flags (PCRE2, `--encoding`, `-z`, `--pre`,
+`--one-file-system`, hyperlinks, `--generate`) are recognised and rejected, except `--hyperlink-format` with an empty
+value or `none`, which is accepted and changes nothing. Checked against rg 15.2.0: all 2,903 differential test cases
+of `SRC/scripts/difftest.sh` give the same output and exit code, and all 333 of ripgrep's `rgtest!` cases are
+accounted for (TESTING.md section 5: 300 ported, 33 not applicable). It runs the same regex engines as rg (the lazy
+DFA, the PikeVM, the prefilters, Teddy) and is single-threaded: on the benchmark corpus a search takes about 2.2
+times rg's time (geometric mean over 54 cases, PROGRESS.md session 487; `BENCHMARK.md` is an earlier, fuller table).
+Performance work goes on in PLAN.md Phase 21. What is proved is in `specs.csv`: 7 PRIMARY specs about the regex
+engine, line matching, globs and ignore rules, on 63 SECONDARY ones (DECISIONS.md A-87). PROGRESS.md has the state
+after each session.
 
 The goal is a Lean 4 executable whose output matches `rg` for the features in scope, written
-in Lean (the one C file is `SRC/LEAN/c/leangrep_os.c`, the OS shim of DECISIONS.md A-18), with the regex, glob and gitignore core kept free of IO so it can be
-verified later.
+in Lean, with the regex, glob and gitignore core kept free of IO so it can be verified. Three small C files sit
+beside it in `SRC/LEAN/c/`: `leangrep_os.c`, the OS shim that lists, opens and `stat`s files by their bytes
+(DECISIONS.md A-18); `leangrep_memchr.c`, libc's `memchr` and `memrchr` (A-26); and `leangrep_teddy.c`, the Teddy
+search for many fixed texts at once (A-77). `memchr`, `memrchr` and Teddy also have Lean definitions, which the
+proofs are about; the C of all three files is trusted, not verified.
 
 - `PLAN.md`: survey of the Rust code, phases, tasks.
 - `SCOPE.md`: which rg flags are in scope.
@@ -47,6 +48,7 @@ specs: properties of leangrep's big abstractions, DECISIONS.md A-87); `SRC/LEAN/
 what is not. `veriapps-build.toml` is how VeriLib builds the release binaries (Linux x86_64 and
 macOS on Apple silicon), offline and reproducibly.
 
+leangrep is licensed MIT (`LICENSE`, which also carries the notices of ripgrep and the regex crates).
 ripgrep and the regex crates are by Andrew Gallant and contributors, licensed MIT or
 Unlicense (ripgrep) and MIT or Apache-2.0 (regex). `SRC/LEAN/testdata/regex/` is converted from the
 regex crate's test data. `SRC/LEAN/testdata/dfa/` holds serialised DFAs copied from bstr (by Andrew
