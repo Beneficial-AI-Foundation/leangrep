@@ -125,16 +125,16 @@ def noCRLFAnchor (hir : RegexSyntax.Hir) : Bool :=
 /-- What the plain search writes, through `searchReaderWith` with a fresh plain standard sink; the line
 buffer of `capacity` bytes, or the searcher's own. -/
 def searched (b : RegexMatcherBuilder) (pat : String) (input : ByteArray) (sched : Array Nat)
-    (capacity : Option Nat) (sc : Searcher.Config := { lineNumber := false }) (std : StandardConfig := {}) :
-    Option ByteArray := do
-  let m ← (b.build pat).toOption
+    (capacity : Option Nat) (sc : Searcher.Config := { lineNumber := false }) (std : StandardConfig := {})
+    (pats : Array String := #[pat]) (out : Output := {}) : Option ByteArray := do
+  let m ← (b.buildMany pats).toOption
   let se : Searcher := sc.build
   let c := Matcher.newCache m
   let r : ScheduleReader := { bytes := input, sched := fun i => sched[i % sched.size]! }
   let lb := match capacity with
     | none => se.config.lineBuffer
     | some k => ({ capacity := k } : LineBuffer.Config).build
-  match (se.searchReaderWith m c r ((StandardConfig.build std {}).sink m c) lb : Id _) with
+  match (se.searchReaderWith m c r ((StandardConfig.build std out).sink m c) lb : Id _) with
   | .ok (s, _, _) => some s.standard.wtr.wtr.bytes
   | .error _ => none
 
@@ -175,7 +175,10 @@ def run : TestM Unit := do
   let variants : List (Searcher.Config × StandardConfig × List ByteArray) :=
     [({ base with bomSniffing := false }, {}, bomInputs), ({ base with binary := .quit 0 }, {}, inputs.take 8),
      ({ base with binary := .convert 0 }, {}, inputs.take 8), (base, { heading := true }, inputs.take 8),
-     (base, { separatorSearch := some "--".toUTF8 }, inputs.take 8)]
+     (base, { separatorSearch := some "--".toUTF8 }, inputs.take 8),
+     (base, { colors := ColorSpecs.defaultWithColor }, inputs.take 8),
+     (base, { perMatchOneLine := true, maxColumnsPreview := true, separatorContext := none,
+              separatorFieldContext := "~".toUTF8, separatorPath := some 47, pathTerminator := some 0 }, inputs.take 8)]
   let mut nv := 0
   for (sc, std, ins) in variants do
     for p in ["foo", "x*", "^$", "\\bfoo\\b", "."] do
@@ -185,6 +188,19 @@ def run : TestM Unit := do
           nv := nv + 1
           if searched rgb p inp sched none sc std != some (printedLinesB chir.searchHir 10 inp) then
             bad := s!"variant {p} size={inp.size} sched={sched}" :: bad
+  -- Pattern arrays of other shapes, and an output that already holds bytes.
+  let shapes : List (Array String) := [#["foo", "bar"], #["x*", "^$"], #["\\bfoo\\b", "é", "a+"], #[]]
+  let prefixed : Output := { bytes := "before\n".toUTF8 }
+  for b in builders do
+    for pats in shapes do
+      let .ok chir := b.config.buildMany pats | bad := s!"no HIR for {pats}" :: bad
+      if !noCRLFAnchor chir.searchHir then continue
+      for inp in inputs.take 8 do
+        for (std, out) in [(({} : StandardConfig), ({} : Output)), ({ separatorSearch := some "--".toUTF8 }, prefixed)] do
+          nv := nv + 1
+          if searched b "" inp #[3, 7, 1] none {lineNumber := false} std pats out !=
+              some (out.bytes ++ printedLinesB chir.searchHir 10 inp) then
+            bad := s!"shape {pats} size={inp.size}" :: bad
   -- The other hypotheses are needed: a UTF-16 BOM with sniffing on is transcoded, and a matcher whose
   -- line terminator is not the searcher's is refused.
   let mut bomDiffs := 0
@@ -192,7 +208,7 @@ def run : TestM Unit := do
     let .ok chir := rgb.config.buildMany #["foo"] | pure ()
     if searched rgb "foo" inp #[1 <<< 30] none != some (printedLinesB chir.searchHir 10 inp) then bomDiffs := bomDiffs + 1
   let nulRefused := (searched { config := { lineTerminator := some (.byte 0) } } "foo" "foo\n".toUTF8 #[1 <<< 30] none).isNone
-  check "printed-lines/search = printedLinesB" (bad.isEmpty && n ≥ 9000 && nv ≥ 400)
+  check "printed-lines/search = printedLinesB" (bad.isEmpty && n ≥ 9000 && nv ≥ 900)
     s!"{n} comparisons and {nv} variants, mismatches: {bad.take 5}"
   check "printed-lines/control" (controlDiffs ≥ 100) s!"{controlDiffs} differences from the wrong statement"
   check "printed-lines/control/NoCRLFAnchor" (crlfDiffs ≥ 10) s!"{crlfDiffs} differences outside NoCRLFAnchor"

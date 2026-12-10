@@ -52486,9 +52486,10 @@ Its definitions (`splitLines`, `lineContent`, `lineWithTerminator`, `ScheduleRea
   the line searched alone: rg prints no line ending in `\r\n` for `(?mR)\r$`. Hence `hcrlf`. (The same check found a
   port bug: DECISIONS.md Q-94.)
 - `searchReaderWith` against `printedLinesB`: suite `printed-lines` (P22.1), 26,549 comparisons (ten matcher
-  configurations, 20 patterns, ten inputs, five read schedules, line buffers of 16 and 64 bytes) and 540 variants of the
-  fields the hypotheses leave free (BOMs with sniffing off, binary detection on inputs without the byte, the printer's
-  heading and search separator), no difference. Its controls show each new hypothesis is needed: a wrong statement
+  configurations, 20 patterns, ten inputs, five read schedules, line buffers of 16 and 64 bytes) and 1,420 variants of
+  the fields the hypotheses leave free (BOMs with sniffing off, binary detection on inputs without the byte, pattern
+  arrays of other sizes, an output that already holds bytes, colours, and every printer field `PlainLines` does not
+  pin), no difference. Its controls show each new hypothesis is needed: a wrong statement
   (lines matched with their terminator) differs 3,433 times, CRLF-aware anchors 30 times, a UTF-16 BOM with sniffing on
   (transcoded) 3 times, and a matcher whose line terminator is not `\n` is refused (`checkConfig`), hence `hlt`.
 - Why the fast path is per-line: `ConfiguredHIR.lineTerminator` is `none` when the HIR has `\A` or `\z`, and
@@ -52517,8 +52518,9 @@ sink), `StandardSink.matched_plain` and `plainBytes` (a plain sink writes fixed 
 1. No change of behaviour. A port module's internals may change only to make a definition provable (a `private`
    made public, as P22.4 does); the module header says so, and the four commands pass unchanged.
 2. The statement above and those printed in P22.2 and P22.3 are exact: type-checked, and the PRIMARY one and P22.3's
-   sampled by suite `printed-lines`. P22.4 and P22.5 print drafts, type-checked only (P22.4's waits for its port
-   change); P22.6 and P22.7 print their statements in their first step. Each of these four first runs a decidable form
+   sampled by suite `printed-lines` (all of them re-type-checked as printed here after the session's corrections).
+   P22.4 and P22.5 print drafts, type-checked only (P22.4's theorem waits for its port change; its `Core.PlainOn` is
+   checked); P22.6 and P22.7 print their statements in their first step. Each of these four first runs a decidable form
    of its statement in `printed-lines` (on single buffers for P22.4 and P22.5) and corrects it before proving it.
 3. A task that is too big is split (CLAUDE.md rule 7); a statement found false is a proposal, never a weaker theorem.
 4. Every new theorem has an axiom guard (`#guard_msgs in #print axioms`), as Phase 20's.
@@ -52531,11 +52533,12 @@ sink), `StandardSink.matched_plain` and `plainBytes` (a plain sink writes fixed 
   `-- BEGIN printedLinesB` and `-- END printedLinesB` is one text there and in `Tests/PrintedLines.lean` (the test
   driver does not import SPEC); `scripts/lint.sh` compares them. Suite `printed-lines` runs `searchReaderWith` for ten
   matcher configurations, 20 patterns, ten inputs (empty to over 64 KiB), five read schedules and line buffers of the
-  default size, 16 and 64 bytes, against `printedLinesB`, within the statement's hypotheses, and 540 variants of the
-  fields they leave free; four controls show the wrong statement and the excluded cases (CRLF-aware anchors, a UTF-16
+  default size, 16 and 64 bytes, against `printedLinesB`, within the statement's hypotheses, and 1,420 variants of the
+  fields they leave free (pattern arrays of two, three and no patterns, an output that already holds bytes, colours
+  with `ansi = false`, and every printer field `PlainLines` does not pin); four controls show the wrong statement and the excluded cases (CRLF-aware anchors, a UTF-16
   BOM with sniffing on, a NUL line terminator) differ or are refused.
 - Done when: `lake test -- printed-lines` prints `printed-lines: 5 passed, 0 failed, 0 skipped` with at least 9,000
-  comparisons, 400 variants and 100 wrong-statement differences (session 491: 26,549, 540 and 3,433); the four
+  comparisons, 900 variants and 100 wrong-statement differences (session 491: 26,549, 1,420 and 3,433); the four
   commands pass.
 
 ### P22.2 `[ ]` The runnable form decides the statement; lines and plain bytes

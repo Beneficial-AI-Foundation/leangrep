@@ -272,15 +272,16 @@ with its terminator. The block between `-- BEGIN printedLinesB` and `-- END prin
 **What it runs on.** Ten matcher configurations (without and with rg's line terminator, which turns the fast path on, `-w`,
 `-x`, `crlf`, `-i`, `-F`), 20 patterns (haystack, line and CRLF-aware anchors, empty matches, word boundaries, Unicode), ten
 inputs from empty to over 64 KiB, five ways of splitting the reads (`ScheduleReader`), and line buffers of 16 and 64 bytes
-besides the default one; then 540 variants of the fields the statement's hypotheses leave free (BOMs with sniffing off, binary
-detection on inputs without the byte, the printer's heading and search separator).
+besides the default one; then 1,420 variants of the fields the statement's hypotheses leave free (BOMs with sniffing off, binary
+detection on inputs without the byte, the printer's heading, separators, colours with `ansi = false` and its other unpinned
+fields, pattern arrays of two, three and no patterns, an output that already holds bytes).
 
 **What it checks.** `printed-lines/search = printedLinesB` within the statement's hypotheses, with floors of 9,000 comparisons
-and 400 variants. Four controls, so that the comparison and each hypothesis can fail: `printed-lines/control`, a wrong
+and 900 variants. Four controls, so that the comparison and each hypothesis can fail: `printed-lines/control`, a wrong
 statement (lines matched with their terminator) must differ at least 100 times; `control/NoCRLFAnchor`, the patterns with a
 CRLF-aware anchor must differ at least 10 times; `control/bom`, the three UTF-16 BOM inputs with sniffing on must all differ;
 `control/lineTerminator`, a matcher with a NUL line terminator must be refused. P22.3 to P22.7 add checks of their statements.
-As of session 491: `printed-lines: 5 passed, 0 failed, 0 skipped`, 26,549 comparisons, 540 variants, and 3,433, 30 and 3
+As of session 491: `printed-lines: 5 passed, 0 failed, 0 skipped`, 26,549 comparisons, 1,420 variants, and 3,433, 30 and 3
 control differences, in about a minute.
 
 ## 3. Golden data from the reference crates

@@ -27258,3 +27258,18 @@ Checks: `lake build` `Build completed successfully (413 jobs).`; `lake test` `82
 failed, 25968 skipped` (`printed-lines: 5 passed, 0 failed, 0 skipped`: 26,549 comparisons, 540 variants; controls
 3,433, 30, 3); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed`; `lint: ok`. No spec or
 proof changed; PORT_MAP.md unchanged.
+
+## Session 491, continued (4): Phase 22's free fields and statements re-checked (A-89, PR-75, Q-94)
+
+- `Searcher.Config` has no encoding field: each field is pinned by `PlainLines` or covered by `hbin` or `hbom`.
+- Suite `printed-lines` now also runs every printer field `PlainLines` leaves free (colours with `ansi = false`,
+  `perMatchOneLine`, `maxColumnsPreview`, the context, field and path separators, `pathTerminator`), pattern arrays
+  of two, three and no patterns, and an output that already holds bytes: 1,420 variants, no difference.
+- Every Lean statement PLAN.md Phase 22 prints, as printed, type-checks with `sorry` (scratch): the PRIMARY one,
+  P22.2, P22.3, `Core.PlainOn` and P22.5's two (10 theorems); P22.4's theorem waits for its port change.
+- Q-94 corrected: with `--crlf` and a pattern holding `\r`, rg and leangrep both refuse with the same exit status,
+  but leangrep's message says `"\x0d"` where rg's says `"\r"`; a second, smaller difference.
+
+Checks: `lake build` `Build completed successfully (413 jobs).`; `lake test` `82 summary lines, 733131 passed, 0
+failed, 25968 skipped` (`printed-lines: 5 passed, 0 failed, 0 skipped`); `difftest-selftest: 26 passed, 0 failed`,
+`difftest: 2903 passed, 0 failed`; `lint: ok`. PORT_MAP.md unchanged.

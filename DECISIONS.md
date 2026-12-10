@@ -3932,8 +3932,10 @@ the answer.` Numbering continues from Q-74.
 
 - **Q-94 (A-89, a difference from rg).** On the file `printf 'a\r\nb\r\nab\r\n\r\nba\r'`, `rg -n '(?R)[ab]\r$'` prints
   line 5 only and leangrep prints lines 1, 2, 3 and 5; with `-x` rg prints nothing and leangrep lines 1 and 2. Every
-  other CRLF-aware pattern session 491 tried agrees (`(?mR)\r$`, `(?mR)$`, `(?R)a$`, `(?R)^$`, `(?mR)^\r?$`, with and
-  without `-w`, `-x`, `--crlf`). The port is wrong (CLAUDE.md); the cause is not yet found. Fix it as a task of its own
+  other CRLF-aware pattern session 491 tried agrees in its output (`(?mR)\r$`, `(?mR)$`, `(?R)a$`, `(?R)^$`,
+  `(?mR)^\r?$`, with and without `-w`, `-x`, `--crlf`). A second, smaller difference: with `--crlf`, a pattern holding
+  `\r` is refused by both with the same exit status, but rg's message says `the literal "\r"` and leangrep's
+  `the literal "\x0d"`. The port is wrong in both (CLAUDE.md); the causes are not yet found. Fix it as a task of its own
   (a difftest case with the fix), or record the difference as a decision? Phase 22 does not wait: its statement
   excludes CRLF-aware anchors (`NoCRLFAnchor`).
 
@@ -7357,8 +7359,9 @@ order, with its terminator.
    not hold in the file but holds at the end of the line searched alone, so rg prints no line ending in `\r\n` for
    `(?mR)\r$`. Hence `NoCRLFAnchor`; the check also found Q-94.
 2. `searchReaderWith` against the runnable statement: suite `printed-lines`, 26,549 comparisons within the hypotheses
-   (ten matcher configurations, 20 patterns) and 540 variants of the fields they leave free (BOMs with sniffing off,
-   binary detection on inputs without the byte, the printer's heading and search separator), no difference. Its
+   (ten matcher configurations, 20 patterns) and 1,420 variants of the fields they leave free (BOMs with sniffing off,
+   binary detection on inputs without the byte, pattern arrays of other sizes, an output that already holds bytes,
+   colours, every printer field `PlainLines` does not pin), no difference. Its
    controls: a wrong statement (lines matched with their terminator) differs 3,433 times, CRLF-aware anchors 30 times,
    UTF-16 BOMs with sniffing on (transcoded) 3 of 3, and a matcher with a NUL line terminator is refused
    (`checkConfig`); hence each new hypothesis.
