@@ -3184,6 +3184,17 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   491. Statuses: PR-75 "accepted (A-89), planned as Phase 22". New open questions Q-93 (whether Phase 22 goes before
   P21.22) and Q-94 (a difference from rg on a CRLF-aware anchor, found while checking the statement). Open questions:
   Q-19, Q-42, Q-43, Q-93 and Q-94; numbering continues from Q-95.
+- **A-90 (Q-93, Q-94; PLAN.md Phase 22, P22.9; 2026-12-10, the user, session 491).** To Q-93 (whether Phase 22 goes
+  before P21.22) the user said "lets do phase 22 first": Phase 22 is done before P21.22, whatever the file order. To
+  Q-94 (two differences from rg: `(?R)[ab]\r$` prints lines rg does not, and the "literal not allowed" message
+  writes `\r` as `\x0d`) the user said "lets make a fix be one of the tasks on their own": planned as P22.9, after
+  P22.1 and before P22.2. Session 491 then found both causes. The first: Rust's grep-regex extracts no inner literals
+  when the regex is accelerated, and Rust counts as accelerated the reverse strategies the port lacks (D-006) and
+  Teddy with needles of 3 bytes or more, which the port's `isFast` does not; the port's inner-literal regex then
+  confirms each candidate line without its terminator, where a CRLF-aware `$` after a consumed `\r` holds. Output
+  differs only for CRLF-aware anchors, so the fix asks Rust's question for those patterns only (P22.9 says why not for
+  all). The second: `Error.toString` uses Lean's `repr` where Rust uses `{:?}`. Statuses: Q-93 and Q-94 answered;
+  Q-94's differences "to be fixed by P22.9". Open questions: Q-19, Q-42 and Q-43; numbering continues from Q-95.
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
 P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):
@@ -3925,19 +3936,6 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
 the answer.` Numbering continues from Q-74.
-
-- **Q-93 (A-89, PLAN.md Phase 22).** By the next-task rule, P21.22 (a performance step, printed and not started) comes
-  before Phase 22, which stands after Phase 21. Should Phase 22 go first? The two touch different files except
-  `SPEC/dependencies.json` and `SPEC/DEPENDENCIES.md`, which both regenerate. Until the answer, the file order holds.
-
-- **Q-94 (A-89, a difference from rg).** On the file `printf 'a\r\nb\r\nab\r\n\r\nba\r'`, `rg -n '(?R)[ab]\r$'` prints
-  line 5 only and leangrep prints lines 1, 2, 3 and 5; with `-x` rg prints nothing and leangrep lines 1 and 2. Every
-  other CRLF-aware pattern session 491 tried agrees in its output (`(?mR)\r$`, `(?mR)$`, `(?R)a$`, `(?R)^$`,
-  `(?mR)^\r?$`, with and without `-w`, `-x`, `--crlf`). A second, smaller difference: with `--crlf`, a pattern holding
-  `\r` is refused by both with the same exit status, but rg's message says `the literal "\r"` and leangrep's
-  `the literal "\x0d"`. The port is wrong in both (CLAUDE.md); the causes are not yet found. Fix it as a task of its own
-  (a difftest case with the fix), or record the difference as a decision? Phase 22 does not wait: its statement
-  excludes CRLF-aware anchors (`NoCRLFAnchor`).
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is

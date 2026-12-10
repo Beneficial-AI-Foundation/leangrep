@@ -27273,3 +27273,25 @@ proof changed; PORT_MAP.md unchanged.
 Checks: `lake build` `Build completed successfully (413 jobs).`; `lake test` `82 summary lines, 733131 passed, 0
 failed, 25968 skipped` (`printed-lines: 5 passed, 0 failed, 0 skipped`); `difftest-selftest: 26 passed, 0 failed`,
 `difftest: 2903 passed, 0 failed`; `lint: ok`. PORT_MAP.md unchanged.
+
+## Session 491, continued (5): Phase 22 first; Q-94's causes found, its fix planned as P22.9 (A-90)
+
+The user answered Q-93 ("lets do phase 22 first": before P21.22) and Q-94 ("lets make a fix be one of the tasks on
+their own"). Recorded as A-90; PLAN.md's order sentence and Phase 22 updated, and P22.9 printed after P22.1 so that
+it is the next task.
+
+- **Q-94's first cause.** Rust's grep-regex extracts no inner literals from an accelerated regex. For
+  `(?mR)[ab]\r$` Rust's `meta::Regex` picks `ReverseSuffix` and says accelerated (a scratch probe built from the
+  reference crates, offline); the port has no reverse strategies (D-006) and calls Teddy never fast, so it builds an
+  inner-literal regex and confirms each candidate line without its terminator, where `$` after the `\r` holds. Of 18
+  CRLF-aware patterns the two answers differ on 11 (table in P22.9), and rg and leangrep differ on five shapes. Output
+  differs only for CRLF-aware anchors; P22.9 asks Rust's question for those patterns only, keeping the port's inner
+  literals (its stand-in for Rust's reverse searches) for the others.
+- **Q-94's second cause.** `GrepRegex.Error.toString` uses `repr` (`\x0d`) where Rust uses `{:?}` (`\r`);
+  `Lexopt.debugString` is the Rust escaper already in the port.
+- Suite `printed-lines` gains the CLI's own matcher configuration (`HiArgs.matcherBuilder` always sets
+  `multiLine`), plain and with `-w`: 31,275 comparisons, 1,548 variants, no mismatch.
+
+Checks: `lake build` `Build completed successfully (413 jobs).`; `lake test` `82 summary lines, 733131 passed, 0
+failed, 25968 skipped` (`printed-lines: 5 passed, 0 failed, 0 skipped`); `difftest-selftest: 26 passed, 0 failed`,
+`difftest: 2903 passed, 0 failed`; `lint: ok`. PORT_MAP.md unchanged.

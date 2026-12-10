@@ -26,7 +26,7 @@ Contents: [how to use](#how-to-use-this-file) · [survey](#survey) ·
   File order is the order of work, not of phase numbers: Phases 14 to 16 (session 80) stand
   before Phase 11, P11.4b stands inside Phase 15, after the task that unblocks it, and Phase
   17 (session 149) stands after Phase 12. Phase 18 (session 220) stands after them, then Phase 19
-  (session 257, A-41), Phase 20 (session 272, A-45), Phase 21 (session 453, A-59), and Phase 22 (session 491, A-89; after P21.22 by this rule unless Q-93 says otherwise) last. Phase 21: its step 1 is P21.1 to
+  (session 257, A-41), Phase 20 (session 272, A-45), Phase 21 (session 453, A-59), and Phase 22 (session 491, A-89) last, except that Phase 22 is done before P21.22 (A-90: the user's answer to Q-93). Phase 21: its step 1 is P21.1 to
   P21.3, and its later steps are briefs until each has had its planning session (step 2's: session 457 measured it, session
   458 printed P21.4 and the two `Api` changes, A-66; session 460 printed P21.5 to P21.7 and P21.9, A-68; P21.8, a brief after the gate, was planned in session 465, A-69:
   P21.10; step 3's planning sessions printed P21.11, session 468, A-72, and P21.12, session 470, A-74). Each of Phase 18's steps
@@ -158,7 +158,7 @@ is about what the pool does), `lazy.rs`.
 | 19 | Totality (A-41; planned in session 257): every `partial def` that can be total is made total, 78 of 83, in 13 tasks of whole files, each one printed patch; the five that read unbounded input stay, and `scripts/partial-allowed.txt`, which lint checks, lists them. P19.14 times the phase | 14 | 14 (done: sessions 258 to 271) |
 | 20 | The regex engine proved correct, tier A (A-45, PR-29; planned in session 272): what decides which lines rg prints, against one specification, the HIR's semantics over bytes (`Hir.Matches`, with a runnable form run by suite `regex-spec`). Seventeen primary theorems, each marked `primary-spec` in its docstring: the spec's runnable form, the HIR's properties and `isImpossible` (A5), `nonMatchingBytes`, the strip and the configured HIR (A3), the prefix and inner literals (A4), the compiler (A1), the PikeVM (A2), the forward lazy DFA (A6), the meta regex's half search and `isMatch`, and the matcher's candidate-line search and `shortestMatchAt`. Two port changes, each waiting for the user (Q-45: `Hir.eqb`; Q-46: the PikeVM's half search). Three opening tasks write the intermediate statements of the compiler, the PikeVM and the lazy DFA. Tier B is NP-7 | 21, and the tasks P20.13, P20.15 and P20.17 write | not estimated |
 | 21 | Performance, round three (A-59, A-60, PR-62; planned in session 453): the costs of a run, a line and a match. Step 1 is done (sessions 454 to 456), both tasks kept: three constants computed before `main` become functions (P21.1, gated on start-up instructions), the line count of `-n` eight bytes a step, proved equal to the byte loop (P21.2), the step's table (P21.3: 0.936 of before on the geometric mean of the 54 cases, 2.97 times rg, no eligible regression); each a printed patch. Steps 2 to 4 (a line without allocation, the match iterator, the printing sinks) and two probes are briefs, each planned in a session of its own; Q-76 answered (A-62): equality. Step 2 measured in session 457 (PR-63: the read-only search proved equal to `findFwdImp`); Q-79 answered B (A-65: the batched round, two `Api` changes); planned in part in session 458 (A-66): P21.4 printed (the read-only search resumed where it stops, proved), P21.5 to P21.9 for its next planning session; P21.4 done (session 459); Q-80 answered A (A-67: `mayQuit`); planned in session 460 (A-68): P21.5 (the matcher's batch, proved equal to its default), P21.6 (the sink's batch and the laws of a sink that takes runs, proved for the summary sink), P21.7 (the round, proved equal to the loop) and P21.9 (the step's gate) printed; in instructions the step is 0.185 of before on `one_every_line` and 0.921 on the geometric mean of the 54 cases; P21.5 to P21.7 done (sessions 461 to 463); **step 2 done and kept** (P21.9, session 464: 0.930 of before on the geometric mean of the 54 cases, 2.74 times rg; `one_every_line` 435 to 63 ms; no eligible regression); P21.8 planned in session 465 (A-69): P21.10 printed (the step's pair and its `some` gone, the run record updated in place, gated in time on `one_every_line`), the rest DECISIONS.md PR-64, not planned (Q-82 answered B, A-70); P21.10 done and kept (session 466); step 3 planned in session 468 (A-72): P21.11 printed (the match iterator as a pure fold, proved equal to the iteration, gated in time on `one_count_matches_dense`), the rest DECISIONS.md PR-65, accepted (Q-83 and Q-84 answered A, A-73: a `Matcher` method, and an end in `Input` planned with the engine's per-match work), for step 3's next planning session; step 3's second part planned in session 470 (A-74): P21.12 printed (a `Matcher` method for a line's matches, the `Pre` strategy's searches without the copy, proved equal to its default body; gated in time on `one_count_matches_dense`), the end in `Input` with the engine's per-match work a step of its own (DECISIONS.md PR-66) | 11, and briefs | 3 (done: sessions 454 to 456), then a planning session a step |
-| 22 | The searcher and the printer (A-89, PR-75; planned in session 491): the printed lines are exactly the matching lines, for plain output (`rg PAT FILE \| cat`) through the reader path the program runs, for every way the reader splits the input. P22.1 (the statement's definitions, suite `printed-lines`) done in session 491; P22.2 to P22.8 prove it, ending with the PRIMARY spec `printed_lines_are_matching_lines` | 8 | 8 to 12 |
+| 22 | The searcher and the printer (A-89, PR-75; planned in session 491): the printed lines are exactly the matching lines, for plain output (`rg PAT FILE \| cat`) through the reader path the program runs, for every way the reader splits the input. P22.1 (the statement's definitions, suite `printed-lines`) done in session 491; P22.9 (Q-94's two differences from rg, fixed; A-90) next; P22.2 to P22.8 prove it, ending with the PRIMARY spec `printed_lines_are_matching_lines` | 9 | 9 to 13 |
 | later | **Needs planning** (A-43, session 256 continued): six things ripgrep has that the port lacks (the one-pass DFA and the bounded backtracker; SIMD searchers; the reverse strategies of `meta`; Aho-Corasick's contiguous NFA and prefilters; threads and memory maps; and, since A-44, a dense DFA in `meta` that is fast), as briefs NP-1 to NP-6 at the end of this file; and, since A-45, tier B of the regex engine's proof (NP-7). No task: each needs a planning session first | - | - |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
@@ -52485,12 +52485,12 @@ Its definitions (`splitLines`, `lineContent`, `lineWithTerminator`, `ScheduleRea
   a line depends on the bytes after it. A `$` between `\r` and `\n` does not hold in the file, but holds at the end of
   the line searched alone: rg prints no line ending in `\r\n` for `(?mR)\r$`. Hence `hcrlf`. (The same check found a
   port bug: DECISIONS.md Q-94.)
-- `searchReaderWith` against `printedLinesB`: suite `printed-lines` (P22.1), 26,549 comparisons (ten matcher
-  configurations, 20 patterns, ten inputs, five read schedules, line buffers of 16 and 64 bytes) and 1,420 variants of
+- `searchReaderWith` against `printedLinesB`: suite `printed-lines` (P22.1), 31,275 comparisons (twelve matcher
+  configurations, among them the CLI's own, 20 patterns, ten inputs, five read schedules, line buffers of 16 and 64 bytes) and 1,548 variants of
   the fields the hypotheses leave free (BOMs with sniffing off, binary detection on inputs without the byte, pattern
   arrays of other sizes, an output that already holds bytes, colours, and every printer field `PlainLines` does not
-  pin), no difference. Its controls show each new hypothesis is needed: a wrong statement
-  (lines matched with their terminator) differs 3,433 times, CRLF-aware anchors 30 times, a UTF-16 BOM with sniffing on
+  pin), no difference. Its controls show each new hypothesis is needed: a
+  wrong statement (lines matched with their terminator) differs 4,099 times, CRLF-aware anchors 60 times, a UTF-16 BOM with sniffing on
   (transcoded) 3 times, and a matcher whose line terminator is not `\n` is refused (`checkConfig`), hence `hlt`.
 - Why the fast path is per-line: `ConfiguredHIR.lineTerminator` is `none` when the HIR has `\A` or `\z`, and
   `removeMatchingBytes` removes `\n` for every `\A`, `\z`, `^` and `$`, so neither way onto the fast path
@@ -52515,8 +52515,9 @@ sink), `StandardSink.matched_plain` and `plainBytes` (a plain sink writes fixed 
   CRLF-aware anchors, whose meaning is not per-line): later tasks, each a proposal.
 
 **Rules of the phase.**
-1. No change of behaviour. A port module's internals may change only to make a definition provable (a `private`
-   made public, as P22.4 does); the module header says so, and the four commands pass unchanged.
+1. No change of behaviour, except P22.9 (a fix, A-90). A port module's internals may change only to make a
+   definition provable (a `private` made public, as P22.4 does); the module header says so, and the four commands
+   pass unchanged.
 2. The statement above and those printed in P22.2 and P22.3 are exact: type-checked, and the PRIMARY one and P22.3's
    sampled by suite `printed-lines` (all of them re-type-checked as printed here after the session's corrections).
    P22.4 and P22.5 print drafts, type-checked only (P22.4's theorem waits for its port change; its `Core.PlainOn` is
@@ -52531,15 +52532,88 @@ sink), `StandardSink.matched_plain` and `plainBytes` (a plain sink writes fixed 
 - **Done in session 491.** `SPEC/LeangrepSpec/Defs/Searcher/Printed.lean` (imported by `SPEC/LeangrepSpec/Defs.lean`)
   holds the definitions above; `lineMatchesB` and `printedLinesB` are their runnable forms. The block between
   `-- BEGIN printedLinesB` and `-- END printedLinesB` is one text there and in `Tests/PrintedLines.lean` (the test
-  driver does not import SPEC); `scripts/lint.sh` compares them. Suite `printed-lines` runs `searchReaderWith` for ten
-  matcher configurations, 20 patterns, ten inputs (empty to over 64 KiB), five read schedules and line buffers of the
+  driver does not import SPEC); `scripts/lint.sh` compares them. Suite `printed-lines` runs `searchReaderWith` for twelve
+  matcher configurations (with the CLI's own, `multiLine` on), 20 patterns, ten inputs (empty to over 64 KiB), five read schedules and line buffers of the
   default size, 16 and 64 bytes, against `printedLinesB`, within the statement's hypotheses, and 1,420 variants of the
   fields they leave free (pattern arrays of two, three and no patterns, an output that already holds bytes, colours
   with `ansi = false`, and every printer field `PlainLines` does not pin); four controls show the wrong statement and the excluded cases (CRLF-aware anchors, a UTF-16
   BOM with sniffing on, a NUL line terminator) differ or are refused.
 - Done when: `lake test -- printed-lines` prints `printed-lines: 5 passed, 0 failed, 0 skipped` with at least 9,000
-  comparisons, 900 variants and 100 wrong-statement differences (session 491: 26,549, 1,420 and 3,433); the four
+  comparisons, 900 variants and 100 wrong-statement differences (session 491: 31,275, 1,548 and 4,099); the four
   commands pass.
+
+### P22.9 `[ ]` grep-regex asks Rust's "accelerated?" for CRLF-aware anchors, and the "literal not allowed" message escapes as Rust's (Q-94, A-90)
+
+- Depends on: nothing. Independent of P22.2 to P22.8; it stands here, after P22.1, so that it is done first (A-90).
+  Phase 22's rule 1 does not apply to it: it changes behaviour, to rg's.
+- **The two differences** (DECISIONS.md Q-94, found in session 491):
+  1. On `printf 'a\r\nb\r\nab\r\n\r\nba\r'`, `rg -n '(?R)[ab]\r$'` prints line 5 and leangrep lines 1, 2, 3 and 5 (with
+     `-x`: nothing, and lines 1 and 2). Also `(?R)(?:abc|xyz)\r$` and `(?R)\w\r$` on
+     `printf 'abc\r\nxyz\r\nq abc\r\nlast xyz\r'` (rg line 4, leangrep lines 1 to 4), `(?R)(?:q abc|last xyz)\r$` on the
+     same file (rg line 4, leangrep lines 3 and 4), and `(?R)\w+ Error \w+\r$` on
+     `printf 'a Error b\r\nx Error y\r\nfoo Error1\r\n'` (rg nothing, leangrep lines 1 and 2).
+  2. With `--crlf`, a pattern holding `\r` is refused by both with the same exit status, but rg says
+     `the literal "\r" is not allowed in a regex` and leangrep `the literal "\x0d" is not allowed in a regex`.
+- **Cause of 1.** Rust's `InnerLiterals::new` (`reference/ripgrep/crates/regex/src/literal.rs`, line 54) extracts no
+  inner literals when `re.is_accelerated()`. Rust's answer (`regex-automata-0.4.15/src/meta/strategy.rs`): `Core` and
+  `Pre` say their prefilter's `is_fast` (Teddy: `minimum_len >= 3`, `util/prefilter/teddy.rs` line 130; Aho-Corasick and
+  `ByteSet`: false); `ReverseAnchored` says true (line 997); `ReverseSuffix` (line 1122) and `ReverseInner` (line 1503)
+  are chosen only with a fast prefilter, so they say true. The port has only `Pre` and `Core` (D-006), and its
+  `Choice.isFast` (`Leangrep/RegexAutomata/Util/Prefilter.lean`) is false for Teddy, so for these patterns it says
+  false, builds an inner-literal regex, and confirms each candidate line without its terminator (`Core.isMatch`, as
+  Rust does). There a CRLF-aware `$` after a consumed `\r` holds; in the buffer it does not. Without CRLF-aware anchors
+  the two agree on every line (session 491: 29,810 starts, no counterexample), so elsewhere only speed differs.
+  `Leangrep/GrepRegex/Literal.lean`'s header says "only the speed differs": correct it. Rust and the port on the CLI's
+  configuration (`multiLine`, line terminator `\n`; Rust's column from `meta::Regex::new` of regex-automata 0.4.15 with
+  default features, by a scratch probe of session 491):
+
+  | Pattern | Rust `is_accelerated` (strategy) | Port `isAccelerated` | Port inner-literal regex |
+  |---|---|---|---|
+  | `(?mR)[ab]\r$` | true (ReverseSuffix) | false | yes |
+  | `(?mR)\w\r$` | true (ReverseSuffix) | false | yes |
+  | `(?mR)(?:abc\|xyz)\r$` | true (Core, Teddy) | false | yes |
+  | `(?mR)(?:ab\|xy)\r$` | true (Core, Teddy) | false | yes |
+  | `(?mR)[ab]\r` | false (Pre) | false | yes |
+  | `(?mR)a$` | true (Core) | true | no |
+  | `(?mR)\r$` | true (Core) | true | no |
+  | `(?mR)b\r$` | true (Core) | true | no |
+  | `(?mR)\w+\s+Error\s+\w+\r$` | true (ReverseSuffix) | false | yes |
+  | `(?mR)(?:q abc\|last xyz)\r$` | true (Core, Teddy) | false | yes |
+  | `(?mR)^$` | false (Core) | false | no |
+  | `(?mR)^\w+$` | false (Core) | false | no |
+  | `(?mR)x\d+\r?$` | true (Core) | true | no |
+  | `(?mR)\s(?:foo\|bar)\r$` | true (ReverseSuffix) | false | yes |
+  | `(?mR)[0-9]{3}-\w\r$` | true (ReverseSuffix) | false | no |
+  | `(?mR)\w+ Error \w+$` | true (ReverseInner) | false | yes |
+  | `(?mR)^\w+Error\w*$` | true (ReverseInner) | false | yes |
+  | `(?mR)[a-z]+Error[0-9]+\r?$` | true (ReverseInner) | false | yes |
+
+- **The fix of 1 (narrow, A-90).** Add `Meta.Regex.isAcceleratedRust : Regex → Bool`, Rust's answer without Rust's
+  reverse searches: the core prefilter is fast by Rust's rule (Teddy with every needle of 3 bytes or more fast), or
+  `ReverseAnchored::new`'s conditions hold, or `ReverseSuffix::new`'s (suffixes of the HIRs, their longest common
+  suffix non-empty, a prefilter built from it and fast by Rust's rule), or `ReverseInner::new`'s
+  (`meta/reverse_inner.rs`'s `extract`, ported for this, and a fast prefilter; where Rust needs a lazy or full DFA,
+  use the port's `Core` equivalent). `InnerLiterals.new` uses it in place of `re.isAccelerated` when the HIR's
+  `lookSet` contains `.startCRLF` or `.endCRLF`, and is unchanged otherwise. Not everywhere: the port has no reverse
+  searches, and its inner literals stand in for them (P12.6); turning them off for every pattern Rust accelerates
+  would slow shapes like `\w+\s+Error\s+\w+` (ReverseInner in Rust) with no change in output. Log the deliberate
+  difference in both module headers and in PROGRESS.md. If the task is too big, split it (CLAUDE.md rule 7), with
+  `ReverseInner` last.
+- **The fix of 2.** `GrepRegex.Error.toString`'s `.notAllowed` uses Rust's `{:?}` of a string instead of `repr`:
+  `Lexopt.debugString` (`Leangrep/Lexopt.lean`) is that escaper; move it to a module both may import, or import it.
+- **Tests.**
+  1. A new difftest file `testdata/diff/later-crlf-anchors.sh` with the three files above and the patterns of the
+     table without `(?m)` (rg turns it on), each with `-n`, `-x`, `-w` and `-c`, plus `--crlf` on the first file. Run it
+     on the binary before the fix and record in PROGRESS.md that the rows of difference 1 fail (its teeth).
+  2. Suite `grep-regex`: `isAcceleratedRust` of each table pattern, built with `HiArgs.matcherBuilder`'s settings
+     (`multiLine := true`, line terminator `\n`), equals the table's Rust column (18 checks); `Error.toString` of
+     `.notAllowed "\r"` is `the literal "\r" is not allowed in a regex`, and of `.notAllowed "\x01"` uses `\u{1}`.
+- **Performance.** Only patterns with a CRLF-aware anchor change, and `scripts/bench.sh` has none (checked in session
+  491): no timing is needed; say so in PROGRESS.md.
+- Done when: `SRC/scripts/difftest.sh SRC/LEAN/testdata/diff/later-crlf-anchors.sh` passes in full, after a recorded
+  run on the unfixed binary in which the rows of difference 1 fail; `lake test -- grep-regex` passes with the 20 new
+  checks; `lake test -- printed-lines` passes unchanged; the four commands pass; DECISIONS.md Q-94's status says fixed
+  (A-90).
 
 ### P22.2 `[ ]` The runnable form decides the statement; lines and plain bytes
 

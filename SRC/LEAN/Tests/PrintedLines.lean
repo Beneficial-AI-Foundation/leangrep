@@ -91,7 +91,10 @@ def builders : List RegexMatcherBuilder :=
    { config := { word := true } }, { config := { wholeLine := true } },
    { config := { lineTerminator := some (.byte 10), crlf := true } }, { config := { crlf := true } },
    { config := { lineTerminator := some (.byte 10), caseInsensitive := true } },
-   { config := { lineTerminator := some (.byte 10), fixedStrings := true } }]
+   { config := { lineTerminator := some (.byte 10), fixedStrings := true } },
+   -- The CLI's own configuration (`HiArgs.matcherBuilder`: `multiLine` always on), plain and with `-w`.
+   { config := { lineTerminator := some (.byte 10), multiLine := true } },
+   { config := { lineTerminator := some (.byte 10), multiLine := true, word := true } }]
 
 def patterns : List String :=
   ["foo", "\\Afoo", "foo\\z", "(?-m)^foo", "(?-m)foo$", "^$", "x*", "^foo$", "\\bfoo\\b", "$",
