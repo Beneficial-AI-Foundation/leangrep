@@ -3175,6 +3175,42 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   Each statement change makes the theorem stronger or adds a conjunct; none is weakened. Not done: an independent
   definition of look-around, and a per-finder `TwoWayAgrees` (a compiled fuzz of 2,000,000 cases found no
   disagreement); the searcher and printer stay unproved (Correctness README).
+- **A-89 (PR-75; 2026-12-10, the user, session 491).** The user asked: "I want to be able to write a theorem that says
+  that the printed lines are exactly the matching lines". Shown what exists and what is missing, the user chose: **plain
+  output first** (`rg PAT FILE | cat`: no path, no line number, no colour, no context, no `-v`, `-c`, `-o`); **the reader
+  path** the program runs for a file (`searchReaderWith`, its decoder and line buffer), for every way the reader splits
+  the input, not the slice path alone; and **a proposal and plan this session**, the first task if time allows. Planned
+  as PLAN.md Phase 22 (P22.1 to P22.8); P22.1 (the statement's definitions and suite `printed-lines`) done in session
+  491. Statuses: PR-75 "accepted (A-89), planned as Phase 22". New open questions Q-93 (whether Phase 22 goes before
+  P21.22) and Q-94 (a difference from rg on a CRLF-aware anchor, found while checking the statement). Open questions:
+  Q-19, Q-42, Q-43, Q-93 and Q-94; numbering continues from Q-95.
+- **A-90 (Q-93, Q-94; PLAN.md Phase 22, P22.9; 2026-12-10, the user, session 491).** To Q-93 (whether Phase 22 goes
+  before P21.22) the user said "lets do phase 22 first": Phase 22 is done before P21.22, whatever the file order. To
+  Q-94 (two differences from rg: `(?R)[ab]\r$` prints lines rg does not, and the "literal not allowed" message
+  writes `\r` as `\x0d`) the user said "lets make a fix be one of the tasks on their own": planned as P22.9, after
+  P22.1 and before P22.2. Session 491 then found both causes. The first: Rust's grep-regex extracts no inner literals
+  when the regex is accelerated, and Rust counts as accelerated the reverse strategies the port lacks (D-006) and
+  Teddy with needles of 3 bytes or more, which the port's `isFast` does not; the port's inner-literal regex then
+  confirms each candidate line without its terminator, where a CRLF-aware `$` after a consumed `\r` holds. Output
+  differs only for CRLF-aware anchors, so the fix asks Rust's question for those patterns only (P22.9 says why not for
+  all). The second: `Error.toString` uses Lean's `repr` where Rust uses `{:?}`. Statuses: Q-93 and Q-94 answered;
+  Q-94's differences "to be fixed by P22.9". Open questions: Q-19, Q-42 and Q-43; numbering continues from Q-95.
+- **A-91 (the VeriApps certificate's Challenge; 2026-12-10, the user, session 491).** The certificate's Lean
+  Comparator (local_validate `challenge/core`) checks the proofs against a Challenge the project ships, no longer
+  against `specs.csv`: `SRC/LEAN/SPEC/Challenge.lean` imports `SPEC/Challenge/Correctness/<Topic>.lean` (topics in
+  `specs.csv` order), and each topic states one claim per PRIMARY spec, `theorem LeangrepProofs.<name> :
+  LeangrepSpec.<name> := sorry`, under the spec's PRIMARY docstring (the certificate's English for it). The user chose
+  the shape: the Challenge imports the SPEC module of its topic (and through it CODE) and copies only the statements of
+  the `LeangrepProofs/Specs/` theorems; it never imports PROOF, which declares the same names. So a claim's formal
+  statement is the Prop `LeangrepSpec.<name>`, whose meaning is in SPEC. `SPEC/Challenge/` is in no `lean_lib`, so
+  `lake build` and the probe never build it, and `scripts/lint.sh` exempts it from the `sorry` check. Whenever a
+  PRIMARY spec or its docstring changes, the Challenge changes with `specs.csv` (which the comparator no longer reads;
+  kept for the site's readiness check). The comparator parses every file the claimed proofs import and refuses a
+  command it cannot classify, so the two `run_cmd` blocks that aliased Two-Way's private constants as `memTW.*`
+  (`GrepRegex/PrefilterCut.lean`, `RegexAutomata/Hybrid/Dfa.lean`) are gone: `Leangrep/Memchr.lean` makes `preFind`
+  and `TwoWay.matchRight`, `smallStep`, `largeStep`, `findSmall`, `findLarge` public, with the termination lemmas
+  `matchRight_ge`, `smallStep_ge` and `largeStep_ge` (an exception to "a `private` lemma they need": the proofs use
+  them), and the proofs name them directly. The code is unchanged.
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
 P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):
@@ -7312,3 +7348,50 @@ makes three C files at HEAD).
 
 **Left open:** the wanted PRIMARY specs no proof reaches yet (the README's open obligations: the printed lines equal
 rg's, Security, Privacy, Stability).
+
+### PR-75 A theorem that the printed lines are exactly the matching lines: plain output, the reader path (2026-12-10, session 491, status: accepted, A-89; planned as PLAN.md Phase 22)
+
+**Why.** The user wants to state that leangrep prints exactly the lines that match. The regex engine's side is proved
+(Phase 20, `candidate_line_search_correct`, `line_match_check_correct`), but nothing connects the matcher's answers to
+the printer's bytes: the searcher's loops, its line buffer, its decoder and the printer are unproved (the Correctness
+README's open obligation).
+
+**The statement** (type-checked in session 491; PLAN.md Phase 22 prints it, and P22.8 makes it the PRIMARY spec):
+for a matcher built from patterns (`TranslatesWFOn`, `TwoWayAgrees`) whose line terminator, if any, is `\n` and whose
+HIR has no CRLF-aware anchor (`NoCRLFAnchor`), a plain searcher and printer configuration (`Config.PlainLines`,
+`StandardConfig.PlainLines`, an output without colour), an input of fewer than `USize.size / 2` bytes that does not
+start with a byte-order mark or is searched with BOM sniffing off (`StartsWithBom`: UTF-8 or UTF-16) and has no binary
+byte the configuration looks for, and any read schedule,
+`searchReaderWith` returns `.ok` and the printer's output is what it was, then `printedLines chir.searchHir 10 input`:
+each line whose content (without its terminator) the matcher's HIR matches, searched as a haystack of its own, in
+order, with its terminator.
+
+**Evidence** (scratch programs of session 491, not kept; P22.1's suite keeps the second):
+1. rg and leangrep against a per-line reference (each line searched as a file of its own): 60 cases, no difference,
+   including `\A`, `\z`, `(?-m)^`, `(?-m)$`, `^$`, `x*`, a missing last terminator and a 70,000-byte line in a file over
+   64 KiB. **Not for CRLF-aware anchors** (`^`, `$` under `R` or the builder's `crlf`): a `$` between `\r` and `\n` does
+   not hold in the file but holds at the end of the line searched alone, so rg prints no line ending in `\r\n` for
+   `(?mR)\r$`. Hence `NoCRLFAnchor`; the check also found Q-94.
+2. `searchReaderWith` against the runnable statement: suite `printed-lines`, 26,549 comparisons within the hypotheses
+   (ten matcher configurations, 20 patterns) and 1,420 variants of the fields they leave free (BOMs with sniffing off,
+   binary detection on inputs without the byte, pattern arrays of other sizes, an output that already holds bytes,
+   colours, every printer field `PlainLines` does not pin), no difference. Its
+   controls: a wrong statement (lines matched with their terminator) differs 3,433 times, CRLF-aware anchors 30 times,
+   UTF-16 BOMs with sniffing on (transcoded) 3 of 3, and a matcher with a NUL line terminator is refused
+   (`checkConfig`); hence each new hypothesis.
+3. The fast path is per-line because a pattern with `\A` or `\z` cannot take it (`ConfiguredHIR.lineTerminator`;
+   `removeMatchingBytes` removes `\n` for every haystack anchor): 248 matchers, no counterexample. For the others
+   without a CRLF-aware anchor a match inside a line of the buffer is a match of the line: 29,810 starts, no
+   counterexample; 606 on haystack anchors and 88 on CRLF-aware ones (`(?mR)$` takes the fast path).
+4. The `repeat` loops of `ReadByLine.run` and `LineBuffer.fill` unfold (`Lean.Loop.forIn_eq_of_monadTail`; the
+   searcher's monad over `Id` has `MonadTail`).
+
+**The plan** (PLAN.md Phase 22): P22.1 the definitions and the suite (done); P22.2 the runnable form and lines; P22.3
+the fast path's two lemmas; P22.4 the slow path (two `private` definitions made public, no behaviour change); P22.5 the
+fast path and `matchByLine`; P22.6 the readers; P22.7 the line buffer; P22.8 `ReadByLine.run`, `searchReaderWith` and
+the PRIMARY spec with its SECONDARY parts.
+
+**Not proved by it** (its English will say so): the reads of a real file (IO and the C shim), the write to stdout
+(`DrainSink`, A-75), that the flags of `rg PAT FILE` give these configurations (tested by `scripts/difftest.sh`), and
+every option outside plain output (line numbers, paths, `-v`, context, `-c`, `-o`, colour, binary files, BOMs with
+sniffing on, `--crlf` and CRLF-aware anchors), each a later proposal.

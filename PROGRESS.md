@@ -27202,3 +27202,117 @@ of the searcher and printer. The uncommitted `RabinKarp.lean` change and the unt
 `bench*.txt`, `install.sh` are not this session's and are not committed.
 Follow-up: TESTING.md names `TranslatesWFOn`; P21.22's note gives the new job counts (412 before its patch, 414 after),
 and its printed patch still applies with the `--exclude` on `4d563bc`.
+
+## Session 491, continued (2): a theorem that the printed lines are the matching lines, planned (A-89, PR-75)
+
+The user asked for a theorem that the printed lines are exactly the matching lines, and chose plain output first, the
+reader path the program runs, and a plan before the proofs (A-89). Planned as PLAN.md Phase 22; P22.1 done.
+
+- **The statement** (PR-75, printed in Phase 22): for a matcher built from patterns, a plain searcher and printer
+  configuration, an input with no UTF-8 BOM and no binary byte, and any read schedule, `searchReaderWith` returns `.ok`
+  and the printer has written `printedLines chir.searchHir 10 input`. Type-checked against the new definitions module,
+  as are the statements printed in P22.2 to P22.5 (with `sorry`, in scratch).
+- **Checked before planning** (scratch programs, not kept): rg and leangrep equal a per-line reference on 60 cases
+  (`\A`, `\z`, `(?-m)^`, CRLF, a missing last terminator, a 70,000-byte line over 64 KiB); `searchReaderWith` equals the
+  runnable statement on 8,008 cases, a wrong statement differs in 200; the fast path never sees a haystack anchor (132
+  matchers) and a match inside a line is a match of the line without one (15,132 starts; 606 counterexamples on the
+  anchored patterns, so the hypothesis is needed); `repeat` unfolds in the searcher's monad over `Id`.
+- **P22.1**: `SPEC/LeangrepSpec/Defs/Searcher/Printed.lean` (the definitions; no spec yet: the PRIMARY spec comes with its
+  proof, P22.8) and suite `printed-lines` (`Tests/PrintedLines.lean`), whose runnable block `scripts/lint.sh` compares
+  with the SPEC module's (a drifted copy makes lint fail: checked). TESTING.md describes the suite.
+- **Q-93**: by the next-task rule P21.22 comes before Phase 22; the user may put Phase 22 first.
+
+Checks: `lake build` `Build completed successfully (413 jobs).`; `lake test` `82 summary lines, 733128 passed, 0 failed,
+25968 skipped` (`printed-lines: 2 passed, 0 failed, 0 skipped`, 11,904 comparisons, 2,376 control differences);
+`difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed`; `lint: ok`. No spec or proof changed, so
+specs.csv and the graph are unchanged. PORT_MAP.md unchanged.
+
+## Session 491, continued (3): Phase 22's statement corrected after sampling its hypotheses (A-89, PR-75, Q-94)
+
+A review of the plan asked whether the statement's free fields had been sampled. They had not, and three hypotheses
+were missing; the PRIMARY statement now has them, with evidence that each is needed:
+
+- `hlt`: the matcher's line terminator, if any, is `\n`. Otherwise `checkConfig` refuses the search (a NUL or CRLF
+  terminator: 27 of 72 cases were `.error`), and the statement's `.ok` is false.
+- `hcrlf : NoCRLFAnchor chir.searchHir` (new definition): no `^` or `$` under the flag `R` or the builder's `crlf`. A
+  `$` between `\r` and `\n` does not hold in the file but holds at the end of the line alone, so "the line matches" is
+  not a property of the line: `searchReaderWith` differs from `printedLinesB` on `(?mR)\r$` and `(?mR)$` with the fast
+  path (18 to 48 cases per configuration), and rg agrees with the port there. `matches_line_local` (P22.3) needs it
+  too: 88 counterexamples without it, 0 in 29,810 starts with it; the fast path does take `(?mR)$`.
+- `hbom : bomSniffing = false ∨ ¬ StartsWithBom input` (new definition, UTF-8 and UTF-16 marks): with sniffing on, a
+  UTF-16 BOM transcodes the input (36 of 48 cases differ), so P22.6's "a UTF-16 BOM passes through" was wrong.
+
+Sampled and needing no hypothesis: `binary := .quit 0` and `.convert 0` on inputs without NUL, `heading`,
+`separatorSearch`, `path := false`, `-i`, `-F`, BOMs with sniffing off. P22.4 and P22.5's `Core.PlainOn` gained
+`crlf`, `lineNumber = none` and `afterContextLeft = 0`, and `lineStart` now allows the end of the buffer (the last
+buffer of a file without a final terminator); they are drafts, type-checked only, and PLAN.md Phase 22 rule 2 now
+says so and has them run on single buffers before proving. Suite `printed-lines` grew to the ten configurations, 20
+patterns and the variants, with three more controls (5 checks). P21.22's counts: 413 jobs before, 415 after; its
+patch still applies with the `--exclude` (checked).
+
+**Q-94 (found by this check):** on `a\r\nb\r\nab\r\n\r\nba\r`, `rg -n '(?R)[ab]\r$'` prints line 5 and leangrep
+lines 1, 2, 3 and 5 (with `-x`: none and lines 1, 2). A port bug, cause not found; no difftest case yet (it would
+fail); a fix is a task of its own.
+
+Checks: `lake build` `Build completed successfully (413 jobs).`; `lake test` `82 summary lines, 733131 passed, 0
+failed, 25968 skipped` (`printed-lines: 5 passed, 0 failed, 0 skipped`: 26,549 comparisons, 540 variants; controls
+3,433, 30, 3); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed`; `lint: ok`. No spec or
+proof changed; PORT_MAP.md unchanged.
+
+## Session 491, continued (4): Phase 22's free fields and statements re-checked (A-89, PR-75, Q-94)
+
+- `Searcher.Config` has no encoding field: each field is pinned by `PlainLines` or covered by `hbin` or `hbom`.
+- Suite `printed-lines` now also runs every printer field `PlainLines` leaves free (colours with `ansi = false`,
+  `perMatchOneLine`, `maxColumnsPreview`, the context, field and path separators, `pathTerminator`), pattern arrays
+  of two, three and no patterns, and an output that already holds bytes: 1,420 variants, no difference.
+- Every Lean statement PLAN.md Phase 22 prints, as printed, type-checks with `sorry` (scratch): the PRIMARY one,
+  P22.2, P22.3, `Core.PlainOn` and P22.5's two (10 theorems); P22.4's theorem waits for its port change.
+- Q-94 corrected: with `--crlf` and a pattern holding `\r`, rg and leangrep both refuse with the same exit status,
+  but leangrep's message says `"\x0d"` where rg's says `"\r"`; a second, smaller difference.
+
+Checks: `lake build` `Build completed successfully (413 jobs).`; `lake test` `82 summary lines, 733131 passed, 0
+failed, 25968 skipped` (`printed-lines: 5 passed, 0 failed, 0 skipped`); `difftest-selftest: 26 passed, 0 failed`,
+`difftest: 2903 passed, 0 failed`; `lint: ok`. PORT_MAP.md unchanged.
+
+## Session 491, continued (5): Phase 22 first; Q-94's causes found, its fix planned as P22.9 (A-90)
+
+The user answered Q-93 ("lets do phase 22 first": before P21.22) and Q-94 ("lets make a fix be one of the tasks on
+their own"). Recorded as A-90; PLAN.md's order sentence and Phase 22 updated, and P22.9 printed after P22.1 so that
+it is the next task.
+
+- **Q-94's first cause.** Rust's grep-regex extracts no inner literals from an accelerated regex. For
+  `(?mR)[ab]\r$` Rust's `meta::Regex` picks `ReverseSuffix` and says accelerated (a scratch probe built from the
+  reference crates, offline); the port has no reverse strategies (D-006) and calls Teddy never fast, so it builds an
+  inner-literal regex and confirms each candidate line without its terminator, where `$` after the `\r` holds. Of 18
+  CRLF-aware patterns the two answers differ on 11 (table in P22.9), and rg and leangrep differ on five shapes. Output
+  differs only for CRLF-aware anchors; P22.9 asks Rust's question for those patterns only, keeping the port's inner
+  literals (its stand-in for Rust's reverse searches) for the others.
+- **Q-94's second cause.** `GrepRegex.Error.toString` uses `repr` (`\x0d`) where Rust uses `{:?}` (`\r`);
+  `Lexopt.debugString` is the Rust escaper already in the port.
+- Suite `printed-lines` gains the CLI's own matcher configuration (`HiArgs.matcherBuilder` always sets
+  `multiLine`), plain and with `-w`: 31,275 comparisons, 1,548 variants, no mismatch.
+
+Checks: `lake build` `Build completed successfully (413 jobs).`; `lake test` `82 summary lines, 733131 passed, 0
+failed, 25968 skipped` (`printed-lines: 5 passed, 0 failed, 0 skipped`); `difftest-selftest: 26 passed, 0 failed`,
+`difftest: 2903 passed, 0 failed`; `lint: ok`. PORT_MAP.md unchanged.
+
+## Session 491, continued (6): the VeriApps certificate's Challenge (A-91)
+
+Certificate 226 (VeriLib repo 5595, `7e1545ee`) failed at the Lean Comparator on `specs.csv`. local_validate's
+`challenge/core` branch replaces that check: the comparator reads a Challenge the project ships. Recorded as A-91.
+
+- **The Challenge.** `SRC/LEAN/SPEC/Challenge.lean` imports `SPEC/Challenge/Correctness/{LineMatching,RegexEngine,
+  Globs,IgnoreRules}.lean`; each imports its topic's SPEC module and states its PRIMARY specs as
+  `theorem LeangrepProofs.<name> : LeangrepSpec.<name> := sorry` under the PRIMARY docstring (7 claims, the rows of
+  `specs.csv`). It is in no `lean_lib`; `scripts/lint.sh` exempts it from the `sorry` check.
+- **The `run_cmd` aliases.** The comparator refused `open Lean Elab Command in run_cmd …` in
+  `GrepRegex/PrefilterCut.lean` (every file the claimed proofs import must be classifiable). Both blocks (there and
+  `RegexAutomata/Hybrid/Dfa.lean`) are gone; `Leangrep/Memchr.lean` makes `preFind` and Two-Way's `matchRight`,
+  `smallStep`, `largeStep`, `findSmall`, `findLarge`, `matchRight_ge`, `smallStep_ge`, `largeStep_ge` public, and the
+  proofs use those names for `memTW.*`. No code or proof changed otherwise.
+- **The comparator** (`origin/challenge/hardening` 3f353d3, `run_comparator` on a copy of `SRC/LEAN`): `accepted`, 7
+  claims in page order; warnings only the four topic imports; assumptions only Lean core opaques (`String.hash`,
+  `WellFounded.opaqueFix`, ...).
+
+Checks: `lake build` `Build completed successfully (413 jobs).`; `lake test` `82 summary lines, 733131 passed, 0
+failed, 25968 skipped`; `lint: ok`. PORT_MAP.md unchanged.

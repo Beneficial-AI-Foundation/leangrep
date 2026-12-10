@@ -55,6 +55,7 @@ import Tests.HiArgs
 import Tests.Memchr
 import Tests.RegexSuite
 import Tests.RegexSpec
+import Tests.PrintedLines
 import Tests.FlagsConfig
 import Tests.FlagsParse
 import Tests.CliPattern
@@ -121,6 +122,7 @@ def suites : List (String × Tests.TestM Unit) := [
   ("flags-parse", Tests.FlagsParse.run),
   ("regex", Tests.RegexSuite.run),
   ("regex-spec", Tests.RegexSpec.run),
+  ("printed-lines", Tests.PrintedLines.run),
   ("cli-pattern", Tests.CliPattern.run),
   ("encoding-rs", Tests.EncodingRs.run),
   ("encoding-rs-io", Tests.EncodingRsIo.run),

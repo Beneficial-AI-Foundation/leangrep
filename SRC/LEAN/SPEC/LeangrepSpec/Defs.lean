@@ -17,6 +17,7 @@ import SPEC.LeangrepSpec.Defs.RegexSyntax.Hir
 import SPEC.LeangrepSpec.Defs.RegexSyntax.Hir.Interval
 import SPEC.LeangrepSpec.Defs.RegexSyntax.Utf8
 import SPEC.LeangrepSpec.Defs.Searcher.Lines
+import SPEC.LeangrepSpec.Defs.Searcher.Printed
 import SPEC.LeangrepSpec.Defs.Searcher.Sink
 
 /-! The definitions the specs are stated with (see each module). -/

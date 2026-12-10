@@ -382,7 +382,7 @@ def MIN_SKIP_BYTES : Nat := 8
 end PrefilterState
 
 /-- `Pre::find`: the prefilter's candidate in `[pos, stop)`, recording how far it skipped. -/
-@[inline] private def preFind (pre : Prefilter) (ps : PrefilterState) (hay : ByteArray)
+@[inline] def preFind (pre : Prefilter) (ps : PrefilterState) (hay : ByteArray)
     (pos stop : Nat) : Option Nat × PrefilterState :=
   let r := pre.find hay pos stop
   (r, ps.update ((r.map (· - pos)).getD (stop - pos)))
@@ -435,12 +435,12 @@ def reverse (needle : ByteArray) : TwoWay :=
     shift := Shift.reverse needle periodLowerBound criticalPos }
 
 /-- `needle[i..]` against `hay[pos + i..]`: the first `i` that differs, or the needle's size. -/
-private def matchRight (hay needle : ByteArray) (pos i : Nat) : Nat :=
+def matchRight (hay needle : ByteArray) (pos i : Nat) : Nat :=
   if i < needle.size && needle[i]! == hay[pos + i]! then matchRight hay needle pos (i + 1) else i
 termination_by needle.size - i
 decreasing_by grind
 
-private theorem matchRight_ge (hay needle : ByteArray) (pos i : Nat) :
+theorem matchRight_ge (hay needle : ByteArray) (pos i : Nat) :
     i ≤ matchRight hay needle pos i := by
   rw [matchRight]
   split
@@ -452,7 +452,7 @@ decreasing_by grind
 /-- The prefilter's part of a round of `findSmall`: the window to try, the shift and the first
 `i` to compare, or `none` when the prefilter finds no candidate. Lean only: the loop's
 termination names it (`smallStep_ge`). -/
-@[inline] private def smallStep (self : TwoWay) (pre : Option Prefilter) (hay : ByteArray)
+@[inline] def smallStep (self : TwoWay) (pre : Option Prefilter) (hay : ByteArray)
     (stop pos shift : Nat) (ps : PrefilterState) : Option (Nat × Nat × Nat × PrefilterState) :=
   -- The prefilter, while it pays.
   let (eff, ps) := if pre.isSome then ps.isEffective else (false, ps)
@@ -463,7 +463,7 @@ termination names it (`smallStep_ge`). -/
     | (some pos, ps) => some (pos, 0, self.criticalPos, ps)
   | _, _ => some (pos, shift, max self.criticalPos shift, ps)
 
-private theorem smallStep_ge {self : TwoWay} {pre : Option Prefilter} {hay : ByteArray}
+theorem smallStep_ge {self : TwoWay} {pre : Option Prefilter} {hay : ByteArray}
     {stop pos shift pos' shift' i : Nat} {ps ps' : PrefilterState}
     (h : smallStep self pre hay stop pos shift ps = some (pos', shift', i, ps')) :
     pos ≤ pos' ∧ self.criticalPos ≤ i := by
@@ -479,7 +479,7 @@ private theorem smallStep_ge {self : TwoWay} {pre : Option Prefilter} {hay : Byt
         exact ⟨Prefilter.find_ge _ _ _ _ _ hfind.1, Nat.le_refl _⟩
 
 /-- The prefilter's part of a round of `findLarge`, as `smallStep`. -/
-@[inline] private def largeStep (pre : Option Prefilter) (hay : ByteArray) (stop pos : Nat)
+@[inline] def largeStep (pre : Option Prefilter) (hay : ByteArray) (stop pos : Nat)
     (ps : PrefilterState) : Option (Nat × PrefilterState) :=
   let (eff, ps) := if pre.isSome then ps.isEffective else (false, ps)
   match pre, eff with
@@ -489,7 +489,7 @@ private theorem smallStep_ge {self : TwoWay} {pre : Option Prefilter} {hay : Byt
     | (some pos, ps) => some (pos, ps)
   | _, _ => some (pos, ps)
 
-private theorem largeStep_ge {pre : Option Prefilter} {hay : ByteArray} {stop pos pos' : Nat}
+theorem largeStep_ge {pre : Option Prefilter} {hay : ByteArray} {stop pos pos' : Nat}
     {ps ps' : PrefilterState} (h : largeStep pre hay stop pos ps = some (pos', ps')) :
     pos ≤ pos' := by
   unfold largeStep preFind at h
@@ -505,7 +505,7 @@ private theorem largeStep_ge {pre : Option Prefilter} {hay : ByteArray} {stop po
 
 /-- `find_small_imp` on `[pos, stop)`; `needle` has at least one byte (`hn`) and the period is
 positive (`hp`). -/
-private def findSmall (self : TwoWay) (pre : Option Prefilter) (hay needle : ByteArray)
+def findSmall (self : TwoWay) (pre : Option Prefilter) (hay needle : ByteArray)
     (stop period : Nat) (pos shift : Nat) (ps : PrefilterState) (hn : 0 < needle.size)
     (hp : 0 < period) : Option Nat :=
   let n := needle.size
@@ -537,7 +537,7 @@ decreasing_by
 
 /-- `find_large_imp` on `[pos, stop)`; `needle` has at least one byte (`hn`) and the shift is
 positive (`hs`). -/
-private def findLarge (self : TwoWay) (pre : Option Prefilter) (hay needle : ByteArray)
+def findLarge (self : TwoWay) (pre : Option Prefilter) (hay needle : ByteArray)
     (stop shift : Nat) (pos : Nat) (ps : PrefilterState) (hn : 0 < needle.size)
     (hs : 0 < shift) : Option Nat :=
   let n := needle.size

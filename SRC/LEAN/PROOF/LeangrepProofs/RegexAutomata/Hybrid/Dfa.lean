@@ -2314,7 +2314,7 @@ end Leangrep.RegexAutomata.Hybrid
 `prefilter_find_le`: whatever prefilter, a candidate does not start after the span's end. The kinds, one lemma each:
 `Memchr.memchr*` and `byteSetFind` return an index below the span's end (`memchr_eq_some_iff`), the memmem finder an
 index `r` with `r + needle.size ≤ stop` (`findSmall_le`, `findLarge_le`: induction on the loops of `TwoWay.find`, whose
-helpers are private: `memTW` is an alias for them), Rabin-Karp a match that starts at a scan position at most `stop`
+helpers `Leangrep/Memchr.lean` makes public for this: A-91), Rabin-Karp a match that starts at a scan position at most `stop`
 (`findFrom_le`, `findSkipFrom_le`), Aho-Corasick a match that ends where the scan is (`findFwdGo_le`). -/
 namespace Leangrep.RegexAutomata.Hybrid
 open Leangrep.RegexAutomata (StateID PatternID MatchKind)
@@ -2324,45 +2324,34 @@ open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
 open Leangrep.RegexSyntax.Hir (LookSet)
 open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
 
-/- FRAGILE: this `run_cmd` reaches into the port's PRIVATE constants `findSmall`, `findLarge`, `smallStep`, `largeStep`,
-`smallStep_ge`, `largeStep_ge` and `matchRight_ge` of `Leangrep.Memchr.memmem.TwoWay` (`Leangrep/Memchr.lean`) by their mangled
-names (`_private.CODE.Leangrep.Memchr.0.…`) and gives them the aliases `memTW.*`. Why: `twoWay_find_le` needs an induction on the
-loops of `TwoWay.find`, and no public lemma about them exists (`Choice.find_memmem_exact` assumes `hTW` instead). Failure mode: a
-rename or a change of privacy in `Leangrep/Memchr.lean` turns the `memTW.*` names into a build error here, not a wrong proof. -/
-open Lean Elab Command in
-run_cmd do
-  let pfx := Name.mkNum (`_private.CODE.Leangrep.Memchr) 0
-  for n in [`findSmall, `findLarge, `smallStep, `largeStep, `smallStep_ge, `largeStep_ge, `matchRight_ge] do
-    modifyEnv fun env => addAlias env (`memTW ++ n) (pfx ++ `Leangrep.Memchr.memmem.TwoWay ++ n)
-
 open Leangrep.Memchr.memmem in
 theorem findSmall_le (self : TwoWay) (pre : Option Prefilter) (hay needle : ByteArray) (stop period : Nat) (r : Nat)
     (hn : 0 < needle.size) (hp : 0 < period) :
     ∀ (m pos shift : Nat) (ps : PrefilterState), stop + 1 - pos ≤ m →
-      memTW.findSmall self pre hay needle stop period pos shift ps hn hp = some r → r + needle.size ≤ stop := by
+      Leangrep.Memchr.memmem.TwoWay.findSmall self pre hay needle stop period pos shift ps hn hp = some r → r + needle.size ≤ stop := by
   intro m
   induction m with
   | zero =>
     intro pos shift ps hm h
-    rw [memTW.findSmall] at h
+    rw [Leangrep.Memchr.memmem.TwoWay.findSmall] at h
     split at h
     · omega
     · cases h
   | succ m ih =>
     intro pos shift ps hm h
-    rw [memTW.findSmall] at h
+    rw [Leangrep.Memchr.memmem.TwoWay.findSmall] at h
     by_cases hc : pos + needle.size ≤ stop
     · rw [if_pos hc] at h
       split at h
       · cases h
       · rename_i pos1 shift1 i ps1 hstep
-        obtain ⟨hp1, hci⟩ := memTW.smallStep_ge hstep
+        obtain ⟨hp1, hci⟩ := Leangrep.Memchr.memmem.TwoWay.smallStep_ge hstep
         split at h
         · cases h
         · rename_i hgt
           split at h
           · exact ih _ _ _ (by omega) h
-          · have hi := memTW.matchRight_ge (hay := hay) (needle := needle) (pos := pos1) (i := i)
+          · have hi := Leangrep.Memchr.memmem.TwoWay.matchRight_ge (hay := hay) (needle := needle) (pos := pos1) (i := i)
             dsimp only at h
             split at h
             · exact ih _ _ _ (by omega) h
@@ -2375,30 +2364,30 @@ open Leangrep.Memchr.memmem in
 theorem findLarge_le (self : TwoWay) (pre : Option Prefilter) (hay needle : ByteArray) (stop shift : Nat) (r : Nat)
     (hn : 0 < needle.size) (hs : 0 < shift) :
     ∀ (m pos : Nat) (ps : PrefilterState), stop + 1 - pos ≤ m →
-      memTW.findLarge self pre hay needle stop shift pos ps hn hs = some r → r + needle.size ≤ stop := by
+      Leangrep.Memchr.memmem.TwoWay.findLarge self pre hay needle stop shift pos ps hn hs = some r → r + needle.size ≤ stop := by
   intro m
   induction m with
   | zero =>
     intro pos ps hm h
-    rw [memTW.findLarge] at h
+    rw [Leangrep.Memchr.memmem.TwoWay.findLarge] at h
     split at h
     · omega
     · cases h
   | succ m ih =>
     intro pos ps hm h
-    rw [memTW.findLarge] at h
+    rw [Leangrep.Memchr.memmem.TwoWay.findLarge] at h
     by_cases hc : pos + needle.size ≤ stop
     · rw [if_pos hc] at h
       split at h
       · cases h
       · rename_i pos1 ps1 hstep
-        have hp1 := memTW.largeStep_ge hstep
+        have hp1 := Leangrep.Memchr.memmem.TwoWay.largeStep_ge hstep
         split at h
         · cases h
         · rename_i hgt
           split at h
           · exact ih _ _ (by omega) h
-          · have hi := memTW.matchRight_ge (hay := hay) (needle := needle) (pos := pos1) (i := self.criticalPos)
+          · have hi := Leangrep.Memchr.memmem.TwoWay.matchRight_ge (hay := hay) (needle := needle) (pos := pos1) (i := self.criticalPos)
             dsimp only at h
             split at h
             · exact ih _ _ (by omega) h

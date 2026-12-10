@@ -5,8 +5,8 @@ import PROOF.LeangrepProofs.RegexAutomata.Hybrid.Dfa
 
 A prefilter's search of the copy `a[..e]` is its search of `a` for a span ending at `e` (`Choice.find_extract`), when
 it is `Util.Prefilter.Choice.isLocal` on `a`: `findByte_cut` (memchr, memchr2, memchr3), `byteSetFind_cut`,
-`memmemFind_cut` (the one-byte search, the rare-byte prefilter `prefilterFind_cut` and the loops of Two-Way, private in
-`Leangrep/Memchr.lean`, reached through the `memTW.*` aliases), `rabinKarpFindAt_cut`, `findAtSkip_cut` (the Lean body
+`memmemFind_cut` (the one-byte search, the rare-byte prefilter `prefilterFind_cut` and the loops of Two-Way in
+`Leangrep/Memchr.lean`, public for these proofs: A-91), `rabinKarpFindAt_cut`, `findAtSkip_cut` (the Lean body
 of Teddy) and `ahoCorasickFind_cut` (for every automaton). P21.12 and P21.17 proved them in
 `GrepRegex/FoldMatches.lean` for the matcher's override; P21.20 moved them here, below the lazy DFA's proofs, which
 read them for the end of `Input` (`Hybrid/SearchEnd.lean`). `find_cut` stays in `FoldMatches.lean`, from
@@ -85,21 +85,6 @@ theorem byteSetFind_cut (set a : ByteArray) (e : Nat) (he : e ≤ a.size) :
 
 /-! ### memmem: the one-byte search, the rare-byte prefilter and Two-Way -/
 
-/- FRAGILE: this `run_cmd` reaches into the port's PRIVATE constants `matchRight`, `findSmall.left` and `findLarge.leftOk`
-of `Leangrep.Memchr.memmem.TwoWay` and `preFind` of `Leangrep.Memchr.memmem` (`Leangrep/Memchr.lean`) by their mangled
-names (`_private.CODE.Leangrep.Memchr.0.…`) and gives them the aliases `memTW.*`, next to the ones
-`LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` adds (`memTW.findSmall`, `memTW.findLarge`, `memTW.smallStep`,
-`memTW.largeStep`, `memTW.smallStep_ge`, `memTW.largeStep_ge`, `memTW.matchRight_ge`), which this file reuses. Why:
-`twoWayFind_cut` needs an induction on the loops of `TwoWay.find`, and no public lemma about them exists. Failure mode: a
-rename or a change of privacy in `Leangrep/Memchr.lean` turns the `memTW.*` names into a build error here, not a wrong
-proof. -/
-open Lean Elab Command in
-run_cmd do
-  let pfx := Name.mkNum (`_private.CODE.Leangrep.Memchr) 0
-  for n in [`matchRight, `findSmall.left, `findLarge.leftOk] do
-    modifyEnv fun env => addAlias env (`memTW ++ n) (pfx ++ `Leangrep.Memchr.memmem.TwoWay ++ n)
-  modifyEnv fun env => addAlias env `memTW.preFind (pfx ++ `Leangrep.Memchr.memmem.preFind)
-
 private theorem memchr_cut (b : UInt8) (a : ByteArray) (start e : Nat) (he : e ≤ a.size) :
     Memchr.memchr b (a.extract 0 e) start e = Memchr.memchr b a start e := by
   simp only [Memchr.memchr, findByte_cut _ a start e he]
@@ -144,66 +129,66 @@ theorem prefilterFind_cut (pf : Memchr.memmem.Prefilter) (a : ByteArray) (pos e 
 
 private theorem matchRight_cut (a needle : ByteArray) (e pos : Nat) (he : e ≤ a.size) (hp : pos + needle.size ≤ e) :
     ∀ (k i : Nat), needle.size - i = k →
-      memTW.matchRight (a.extract 0 e) needle pos i = memTW.matchRight a needle pos i := by
+      Leangrep.Memchr.memmem.TwoWay.matchRight (a.extract 0 e) needle pos i = Leangrep.Memchr.memmem.TwoWay.matchRight a needle pos i := by
   intro k
   induction k with
   | zero =>
     intro i hk
-    conv => lhs; rw [memTW.matchRight]
-    conv => rhs; rw [memTW.matchRight]
+    conv => lhs; rw [Leangrep.Memchr.memmem.TwoWay.matchRight]
+    conv => rhs; rw [Leangrep.Memchr.memmem.TwoWay.matchRight]
     simp [show ¬ i < needle.size by omega]
   | succ k ih =>
     intro i hk
-    conv => lhs; rw [memTW.matchRight]
-    conv => rhs; rw [memTW.matchRight]
+    conv => lhs; rw [Leangrep.Memchr.memmem.TwoWay.matchRight]
+    conv => rhs; rw [Leangrep.Memchr.memmem.TwoWay.matchRight]
     rw [getElem!_extract a e (pos + i) (by omega) he, ih (i + 1) (by omega)]
 
 private theorem left_cut (a needle : ByteArray) (e pos shift : Nat) (he : e ≤ a.size)
     (hp : pos + needle.size ≤ e) :
     ∀ j, j < needle.size →
-      memTW.findSmall.left (a.extract 0 e) needle pos shift j = memTW.findSmall.left a needle pos shift j := by
+      Leangrep.Memchr.memmem.TwoWay.findSmall.left (a.extract 0 e) needle pos shift j = Leangrep.Memchr.memmem.TwoWay.findSmall.left a needle pos shift j := by
   intro j
   induction j with
   | zero =>
     intro hj
-    conv => lhs; rw [memTW.findSmall.left]
-    conv => rhs; rw [memTW.findSmall.left]
+    conv => lhs; rw [Leangrep.Memchr.memmem.TwoWay.findSmall.left]
+    conv => rhs; rw [Leangrep.Memchr.memmem.TwoWay.findSmall.left]
     simp
   | succ j ih =>
     intro hj
-    conv => lhs; rw [memTW.findSmall.left]
-    conv => rhs; rw [memTW.findSmall.left]
+    conv => lhs; rw [Leangrep.Memchr.memmem.TwoWay.findSmall.left]
+    conv => rhs; rw [Leangrep.Memchr.memmem.TwoWay.findSmall.left]
     rw [getElem!_extract a e (pos + (j + 1)) (by omega) he]
     simp only [Nat.add_sub_cancel, ih (by omega)]
 
 private theorem leftOk_cut (a needle : ByteArray) (e pos : Nat) (he : e ≤ a.size) (hp : pos + needle.size ≤ e) :
     ∀ j, j ≤ needle.size →
-      memTW.findLarge.leftOk (a.extract 0 e) needle pos j = memTW.findLarge.leftOk a needle pos j := by
+      Leangrep.Memchr.memmem.TwoWay.findLarge.leftOk (a.extract 0 e) needle pos j = Leangrep.Memchr.memmem.TwoWay.findLarge.leftOk a needle pos j := by
   intro j
   induction j with
-  | zero => intro; simp only [memTW.findLarge.leftOk]
+  | zero => intro; simp only [Leangrep.Memchr.memmem.TwoWay.findLarge.leftOk]
   | succ j ih =>
     intro hj
-    simp only [memTW.findLarge.leftOk, getElem!_extract a e (pos + j) (by omega) he, ih (by omega)]
+    simp only [Leangrep.Memchr.memmem.TwoWay.findLarge.leftOk, getElem!_extract a e (pos + j) (by omega) he, ih (by omega)]
 
 open Memchr.memmem in
 private theorem smallStep_cut (tw : TwoWay) (pre : Option Prefilter) (a : ByteArray) (e pos shift : Nat)
     (ps : PrefilterState) (he : e ≤ a.size) :
-    memTW.smallStep tw pre (a.extract 0 e) e pos shift ps = memTW.smallStep tw pre a e pos shift ps := by
-  simp only [memTW.smallStep, memTW.preFind, prefilterFind_cut _ a pos e he]
+    Leangrep.Memchr.memmem.TwoWay.smallStep tw pre (a.extract 0 e) e pos shift ps = Leangrep.Memchr.memmem.TwoWay.smallStep tw pre a e pos shift ps := by
+  simp only [Leangrep.Memchr.memmem.TwoWay.smallStep, Leangrep.Memchr.memmem.preFind, prefilterFind_cut _ a pos e he]
 
 open Memchr.memmem in
 private theorem largeStep_cut (pre : Option Prefilter) (a : ByteArray) (e pos : Nat)
     (ps : PrefilterState) (he : e ≤ a.size) :
-    memTW.largeStep pre (a.extract 0 e) e pos ps = memTW.largeStep pre a e pos ps := by
-  simp only [memTW.largeStep, memTW.preFind, prefilterFind_cut _ a pos e he]
+    Leangrep.Memchr.memmem.TwoWay.largeStep pre (a.extract 0 e) e pos ps = Leangrep.Memchr.memmem.TwoWay.largeStep pre a e pos ps := by
+  simp only [Leangrep.Memchr.memmem.TwoWay.largeStep, Leangrep.Memchr.memmem.preFind, prefilterFind_cut _ a pos e he]
 
 open Memchr.memmem in
 private theorem smallStep_shift {tw : TwoWay} {pre : Option Prefilter} {hay : ByteArray}
     {stop pos shift pos' shift' i : Nat} {ps ps' : PrefilterState}
-    (h : memTW.smallStep tw pre hay stop pos shift ps = some (pos', shift', i, ps')) :
+    (h : Leangrep.Memchr.memmem.TwoWay.smallStep tw pre hay stop pos shift ps = some (pos', shift', i, ps')) :
     shift' = 0 ∨ shift' = shift := by
-  simp only [memTW.smallStep, memTW.preFind] at h
+  simp only [Leangrep.Memchr.memmem.TwoWay.smallStep, Leangrep.Memchr.memmem.preFind] at h
   repeat' split at h
   all_goals simp only [Option.some.injEq, Prod.mk.injEq, reduceCtorEq] at h
   all_goals omega
@@ -212,19 +197,19 @@ open Memchr.memmem in
 private theorem findSmall_cut (tw : TwoWay) (pre : Option Prefilter) (a needle : ByteArray) (e period : Nat)
     (hn : 0 < needle.size) (hp : 0 < period) (he : e ≤ a.size) (hc : tw.criticalPos < needle.size) :
     ∀ (m pos shift : Nat) (ps : PrefilterState), e + 1 - pos ≤ m → shift < needle.size →
-      memTW.findSmall tw pre (a.extract 0 e) needle e period pos shift ps hn hp =
-        memTW.findSmall tw pre a needle e period pos shift ps hn hp := by
+      Leangrep.Memchr.memmem.TwoWay.findSmall tw pre (a.extract 0 e) needle e period pos shift ps hn hp =
+        Leangrep.Memchr.memmem.TwoWay.findSmall tw pre a needle e period pos shift ps hn hp := by
   intro m
   induction m with
   | zero =>
     intro pos shift ps hm hsh
-    conv => lhs; rw [memTW.findSmall]
-    conv => rhs; rw [memTW.findSmall]
+    conv => lhs; rw [Leangrep.Memchr.memmem.TwoWay.findSmall]
+    conv => rhs; rw [Leangrep.Memchr.memmem.TwoWay.findSmall]
     simp [show ¬ pos + needle.size ≤ e by omega]
   | succ m ih =>
     intro pos shift ps hm hsh
-    conv => lhs; rw [memTW.findSmall]
-    conv => rhs; rw [memTW.findSmall]
+    conv => lhs; rw [Leangrep.Memchr.memmem.TwoWay.findSmall]
+    conv => rhs; rw [Leangrep.Memchr.memmem.TwoWay.findSmall]
     by_cases hc0 : pos + needle.size ≤ e
     · simp only [hc0, ↓reduceIte]
       split
@@ -242,13 +227,13 @@ private theorem findSmall_cut (tw : TwoWay) (pre : Option Prefilter) (a needle :
           rw [hs1] at hs2
           simp only [Option.some.injEq, Prod.mk.injEq] at hs2
           obtain ⟨rfl, rfl, rfl, rfl⟩ := hs2
-          obtain ⟨hp1, hci⟩ := memTW.smallStep_ge hs1
+          obtain ⟨hp1, hci⟩ := Leangrep.Memchr.memmem.TwoWay.smallStep_ge hs1
           have hsh1 := smallStep_shift hs1
           by_cases hgt : pos1 + needle.size > e
           · simp only [hgt, ↓reduceIte]
           · simp only [hgt, ↓reduceIte]
             have hle : pos1 + needle.size ≤ e := by omega
-            have hmr := memTW.matchRight_ge a needle pos1 i1
+            have hmr := Leangrep.Memchr.memmem.TwoWay.matchRight_ge a needle pos1 i1
             rw [getElem!_extract a e (pos1 + needle.size - 1) (by omega) he,
               matchRight_cut a needle e pos1 he hle _ i1 rfl,
               left_cut a needle e pos1 shift1 he hle _ hc,
@@ -260,19 +245,19 @@ open Memchr.memmem in
 private theorem findLarge_cut (tw : TwoWay) (pre : Option Prefilter) (a needle : ByteArray) (e shift : Nat)
     (hn : 0 < needle.size) (hs : 0 < shift) (he : e ≤ a.size) (hc : tw.criticalPos < needle.size) :
     ∀ (m pos : Nat) (ps : PrefilterState), e + 1 - pos ≤ m →
-      memTW.findLarge tw pre (a.extract 0 e) needle e shift pos ps hn hs =
-        memTW.findLarge tw pre a needle e shift pos ps hn hs := by
+      Leangrep.Memchr.memmem.TwoWay.findLarge tw pre (a.extract 0 e) needle e shift pos ps hn hs =
+        Leangrep.Memchr.memmem.TwoWay.findLarge tw pre a needle e shift pos ps hn hs := by
   intro m
   induction m with
   | zero =>
     intro pos ps hm
-    conv => lhs; rw [memTW.findLarge]
-    conv => rhs; rw [memTW.findLarge]
+    conv => lhs; rw [Leangrep.Memchr.memmem.TwoWay.findLarge]
+    conv => rhs; rw [Leangrep.Memchr.memmem.TwoWay.findLarge]
     simp [show ¬ pos + needle.size ≤ e by omega]
   | succ m ih =>
     intro pos ps hm
-    conv => lhs; rw [memTW.findLarge]
-    conv => rhs; rw [memTW.findLarge]
+    conv => lhs; rw [Leangrep.Memchr.memmem.TwoWay.findLarge]
+    conv => rhs; rw [Leangrep.Memchr.memmem.TwoWay.findLarge]
     by_cases hc0 : pos + needle.size ≤ e
     · simp only [hc0, ↓reduceIte]
       split
@@ -290,12 +275,12 @@ private theorem findLarge_cut (tw : TwoWay) (pre : Option Prefilter) (a needle :
           rw [hs1] at hs2
           simp only [Option.some.injEq, Prod.mk.injEq] at hs2
           obtain ⟨rfl, rfl⟩ := hs2
-          have hp1 := memTW.largeStep_ge hs1
+          have hp1 := Leangrep.Memchr.memmem.TwoWay.largeStep_ge hs1
           by_cases hgt : pos1 + needle.size > e
           · simp only [hgt, ↓reduceIte]
           · simp only [hgt, ↓reduceIte]
             have hle : pos1 + needle.size ≤ e := by omega
-            have hmr := memTW.matchRight_ge a needle pos1 tw.criticalPos
+            have hmr := Leangrep.Memchr.memmem.TwoWay.matchRight_ge a needle pos1 tw.criticalPos
             rw [getElem!_extract a e (pos1 + needle.size - 1) (by omega) he,
               matchRight_cut a needle e pos1 he hle _ _ rfl,
               leftOk_cut a needle e pos1 he hle _ (by omega)]
