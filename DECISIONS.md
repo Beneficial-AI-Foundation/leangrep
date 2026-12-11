@@ -3211,6 +3211,32 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   and `TwoWay.matchRight`, `smallStep`, `largeStep`, `findSmall`, `findLarge` public, with the termination lemmas
   `matchRight_ge`, `smallStep_ge` and `largeStep_ge` (an exception to "a `private` lemma they need": the proofs use
   them), and the proofs name them directly. The code is unchanged.
+- **A-92 (the two reviews of 2026-12-11; A-88, A-91; 2026-12-11, the user).** Two reviews of commit 94ee307
+  (`claude-review-2-leangrep.md`, a spec review, and `reverse-lamport-leangrep.md`, a reverse-Lamport audit, both
+  untracked) were checked against HEAD. Several of their findings were already fixed by A-88. The user asked to fix
+  the English that still says something other than the Lean or the binary; no statement or proof changes:
+  - `regex_is_match_correct`: "the regex engine's yes/no check (regex-automata's is_match)", not "leangrep's
+    top-level" one, since only glob regexes run it (`Regex.isMatch`, called from `Globset`); the settings are any with
+    `utf8Empty` off and leftmost-first; its working memory is the one the regex's own *unanchored* searches leave
+    (every `Regex.CacheOf` constructor has `hno : input.anchored = .no`).
+  - `candidate_line_search_correct`: the bytes are those the matcher *lists* as never part of a match (the Lean's
+    `nonMatchingBytes`), not every byte that cannot be in a match. It and `line_match_check_correct` now name their
+    `RegexMatcher.CacheOf` hypothesis.
+  - `matcher_built_from_patterns`: the parsed form is the translator's output with the line terminator removed
+    (`stripFromMatch`, as rg): for `abc\sxyz` the translator's HIR matches `abc\nxyz` and the matcher's does not.
+    Several patterns are joined into one text (`(?:p1)|(?:p2)`, as rg), and a pattern that closes its group changes
+    the others: with `-e 'a)(?x)(?:' -e 'c d'` rg 15.2.0 and leangrep both match `cd`, not `c d` (run). Not proved;
+    added to the Correctness README's open obligations. The wiring of `-x`, `-w` and `HiArgs.matcher` is named as
+    read from the code.
+  - `glob_set_matches_exactly`: globs match by their parsed form; glob text parsing is tested, not proved.
+  - README.md: parity "apart from" TESTING.md's known divergences (D-022 shown with `-o`: rg prints `.` twice,
+    leangrep `bar..`, run); `--hyperlink-format` by its last value, and `--help`/`--version` print as in rg (both run:
+    the same as rg); difftest's elapsed times are normalised; a subset of rg's engines (no dense DFA, one-pass,
+    backtracker or reverse strategies: D-006, D-022).
+  Declined: the spec review's Lean restatements on `HiArgs.matcher` (a definitional step; and they assume
+  `TranslatesWF`, which A-88 proved false, so as written they would be vacuous and no longer elaborate) and its
+  reading-rule verdicts; the audit's hyperlink and `--help` counterexamples (leangrep does what rg does). Left for a
+  proposal: the specs `every_pattern_kept` and `gitignore_add_line_aligned` the spec review drafts.
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
 P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):

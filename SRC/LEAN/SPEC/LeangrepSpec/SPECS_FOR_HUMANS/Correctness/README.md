@@ -9,9 +9,10 @@ would check (DECISIONS.md A-87):
   patterns, and its line searches find exactly the lines that parsed form matches, never failing with
   an error and never skipping a matching line (the closing theorems of PLAN.md Phase 20), including
   the batched scan the searcher runs (`scan_candidate_lines_same`, A-88).
-- **Regex engine** (`RegexEngine.lean`, 1 spec): the top-level yes/no check answers exactly as the
-  mathematical meaning of the parsed patterns says, through every engine behind it (the lazy DFA and
-  the PikeVM). A search's text is the haystack up to its end (`Input.haystackEnd`, the haystack's
+- **Regex engine** (`RegexEngine.lean`, 1 spec): the regex engine's yes/no check (`is_match`) answers
+  exactly as the mathematical meaning of the parsed patterns says, through every engine behind it (the
+  lazy DFA and the PikeVM). leangrep runs it on glob regexes; the line search uses the half search of
+  `line_match_check_correct`. A search's text is the haystack up to its end (`Input.haystackEnd`, the haystack's
   size unless a caller sets it: A-80); the definitions in `SPEC/LeangrepSpec/Defs/` read that text
   (`Input.logical`).
 - **Globs** (`Globs.lean`, 1 spec): the set of globs behind `--glob`, `--type` and ignore files
@@ -66,6 +67,9 @@ the scope of the other phases:
   the iteration over matches: PLAN.md NP-7 ("tier B").
 - *The pattern parser and translator are correct.* Not proved; the HIR is the specification, and the
   golden corpora compare the parser and translator with Rust's.
+- *Several patterns keep their meaning when joined.* `Config.buildMany` joins the `-e`/`-f` patterns
+  into one pattern text as alternatives, as rg does; a pattern that closes its group can change the
+  others (`-e 'a)(?x)(?:' -e 'c d'`: the second matches `cd`, in rg too). Not proved (A-92).
 - Anchored searches and the "earliest" half search are outside the closing theorems (ripgrep's line
   path uses neither); so are the configuration `utf8Empty = true` and match kinds other than
   leftmost-first.

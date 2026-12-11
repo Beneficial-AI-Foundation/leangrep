@@ -2,15 +2,20 @@
 
 A port of [ripgrep](https://github.com/BurntSushi/ripgrep) 15.2.0 from Rust to Lean 4.
 
-**Status (2026-12-09, session 490):** the `leangrep` binary searches files and directories like
-`rg -j1 --no-mmap` for the 91 core and later-tier flags of SCOPE.md, including UTF-16 BOM transcoding and file names
-and arguments that are not valid UTF-8. The 13 skip-tier flags (PCRE2, `--encoding`, `-z`, `--pre`,
-`--one-file-system`, hyperlinks, `--generate`) are recognised and rejected, except `--hyperlink-format` with an empty
-value or `none`, which is accepted and changes nothing. Checked against rg 15.2.0: all 2,903 differential test cases
-of `SRC/scripts/difftest.sh` give the same output and exit code, and all 333 of ripgrep's `rgtest!` cases are
-accounted for (TESTING.md section 5: 300 ported, 33 not applicable). It runs the same regex engines as rg (the lazy
-DFA, the PikeVM, the prefilters, Teddy) and is single-threaded: on the benchmark corpus a search takes about 2.2
-times rg's time (geometric mean over 54 cases, PROGRESS.md session 487; `BENCHMARK.md` is an earlier, fuller table).
+**Status (2026-12-09, session 490):** the `leangrep` binary searches files and directories like `rg -j1 --no-mmap` for
+the 91 core and later-tier flags of SCOPE.md, including UTF-16 BOM transcoding and file names and arguments that are
+not valid UTF-8, apart from the divergences TESTING.md lists under "Known divergences" (most are D-022: where rg's
+reverse-suffix strategy reports a match other than the leftmost-first one, the match bounds differ, as `-o`,
+`--column`, colours, `--json` and `-U` show). The 13 skip-tier flags (PCRE2, `--encoding`, `-z`, `--pre`,
+`--one-file-system`, hyperlinks, `--generate`) are recognised and rejected, except `--hyperlink-format` whose last
+value is empty or `none`, which is accepted and changes nothing (with `--help` or `--version` nothing is rejected: as
+rg does, leangrep prints and exits). Checked against rg 15.2.0: all 2,903 differential test cases of
+`SRC/scripts/difftest.sh` give the same output (elapsed times aside, which `difftest.sh` normalises) and exit code,
+and all 333 of ripgrep's `rgtest!` cases are accounted for (TESTING.md section 5: 300 ported, 33 not applicable). It
+runs a subset of rg's regex engines (the lazy DFA, the PikeVM, the prefilters, Teddy; not rg's dense-DFA, one-pass,
+backtracking or reverse strategies: D-006, D-022) and is single-threaded: on the benchmark corpus a search takes about
+2.2 times rg's time (geometric mean over 54 cases, PROGRESS.md session 487; `BENCHMARK.md` is an earlier, fuller
+table).
 Performance work goes on in PLAN.md Phase 21. What is proved is in `specs.csv`: 7 PRIMARY specs about the regex
 engine, line matching, globs and ignore rules, on 64 SECONDARY ones (DECISIONS.md A-87, A-88). PROGRESS.md has the state
 after each session.
