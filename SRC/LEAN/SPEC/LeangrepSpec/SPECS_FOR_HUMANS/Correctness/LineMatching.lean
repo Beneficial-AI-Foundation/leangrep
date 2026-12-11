@@ -57,16 +57,16 @@ When leangrep looks for the next line that could match, from a given position in
 never fails with an error. If it reports no match, the pattern matches nowhere from that position
 on. If it reports a confirmed match, the position it gives is the end of a match that starts where
 the leftmost match starts. If it reports only a candidate position, every match that starts before
-that position has no line terminator (and no byte that can never be part of a match) between its
-start and the candidate: when a line terminator is set, such a match starts on the candidate's line,
-so no matching line is skipped. The batched scan leangrep's searcher runs over a block (with its
-lazy-DFA and literal fast paths) answers exactly what these searches, made one line at a time, answer.
-This holds for a matcher built from a well-formed pattern in its parsed form (see
-matcher_built_from_patterns), for a block of text whose size fits the computer's address range,
-assuming that the fast substring search (Two-Way) finds the same occurrences as the simple substring
-search, and that the C code the compiled program runs in place of the byte and multi-text searches
-(libc's memchr, leangrep's Teddy) returns what their Lean definitions return (both checked by tests,
-not proved).
+that position has no line terminator (and no byte the matcher lists as never part of a match)
+between its start and the candidate: when a line terminator is set, such a match starts on the
+candidate's line, so no matching line is skipped. The batched scan leangrep's searcher runs over a
+block (with its lazy-DFA and literal fast paths) answers exactly what these searches, made one line
+at a time, answer. This holds for a matcher built from a well-formed pattern in its parsed form (see
+matcher_built_from_patterns), for a block of text whose size fits the computer's address range, on
+every working memory the matcher's own searches create and reuse, assuming that the fast substring
+search (Two-Way) finds the same occurrences as the simple substring search, and that the C code the
+compiled program runs in place of the byte and multi-text searches (libc's memchr, leangrep's Teddy)
+returns what their Lean definitions return (both checked by tests, not proved).
 -/
 def _root_.LeangrepSpec.candidate_line_search_correct : Prop :=
   (∀ (m : RegexMatcher) (hir : Hir) (hb : m.Built hir) (htw : Meta.TwoWayAgrees)
@@ -96,10 +96,11 @@ shortest-match search), it never fails with an error; it says "no match" exactly
 matches nowhere from the given position on, and otherwise reports the end of a match that starts
 where the leftmost match starts (which of that match's possible ends is not specified). This holds
 for a matcher built from a well-formed pattern in its parsed form (see matcher_built_from_patterns),
-for text whose size fits the computer's address range, assuming that the fast substring search
-(Two-Way) finds the same occurrences as the simple substring search, and that the C code the compiled
-program runs in place of the byte and multi-text searches (libc's memchr, leangrep's Teddy) returns
-what their Lean definitions return (both checked by tests, not proved).
+for text whose size fits the computer's address range, on every working memory the matcher's own
+searches create and reuse, assuming that the fast substring search (Two-Way) finds the same
+occurrences as the simple substring search, and that the C code the compiled program runs in place
+of the byte and multi-text searches (libc's memchr, leangrep's Teddy) returns what their Lean
+definitions return (both checked by tests, not proved).
 -/
 def _root_.LeangrepSpec.line_match_check_correct : Prop :=
   ∀ (m : RegexMatcher) (hir : Hir) (hb : m.Built hir) (htw : Meta.TwoWayAgrees) (hay : ByteArray)
@@ -118,18 +119,24 @@ open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir Leangrep.RegexAutomata
 
 /--PRIMARY SPEC
 When leangrep successfully turns your patterns into a matcher, the matcher is built from the parsed
-form (HIR) that leangrep's own parser and translator produce for them, wrapped for whole-line (-x)
-or whole-word (-w) search when asked: its search engine is built from that parsed form with
-ripgrep's settings and a newline line end; its shortcut search, when it has one, looks for fixed
-texts that every match contains, none of which contains a byte that can never be part of a match or
-the line terminator; no match contains the line terminator; and no match contains a byte listed as
-never part of a match. The meaning the other specs give your patterns is the meaning of that parsed
-form. That the parser and translator produce the right parsed form for the pattern text, and that
-the -x and -w wrappings mean whole line and whole word, is tested (the parser and translator against
-Rust's regex crates, -x and -w against ripgrep), not proved; so is the assumption made here that the
-translator produces a well-formed parsed form for your patterns (under any parser and translator
-settings). It does not for a negated class whose ranges meet at the surrogate gap, such as
-[^\x{D7FF}\x{E000}], which this guarantee therefore does not cover.
+form (HIR) that leangrep's own parser and translator produce for them, with the line terminator
+removed from what it can match (as ripgrep does), wrapped for whole-line (-x) or whole-word (-w)
+search when asked: its search engine is built from that parsed form with ripgrep's settings and a
+newline line end; its shortcut search, when it has one, looks for fixed texts that every match
+contains, none of which contains a byte that can never be part of a match or the line terminator; no
+match contains the line terminator; and no match contains a byte listed as never part of a match.
+The meaning the other specs give your patterns is the meaning of that parsed form. Several patterns
+(-e, -f) are first joined into one pattern text, each wrapped in its own group, as ripgrep does.
+That each pattern keeps its own meaning in the joined text is not proved, and it does not when a
+pattern closes its group and sets a flag for the patterns after it (with -e 'a)(?x)(?:' -e 'c d',
+the second pattern matches "cd", not "c d", in ripgrep too). That -x and -w ask for these wrappings,
+and that leangrep searches with the matcher built here, is read from the code, not proved. That the
+parser and translator produce the right parsed form for the pattern text, and that the -x and -w
+wrappings mean whole line and whole word, is tested (the parser and translator against Rust's regex
+crates, -x and -w against ripgrep), not proved; so is the assumption made here that the translator
+produces a well-formed parsed form for your patterns (under any parser and translator settings). It
+does not for a negated class whose ranges meet at the surrogate gap, such as [^\x{D7FF}\x{E000}],
+which this guarantee therefore does not cover.
 -/
 def _root_.LeangrepSpec.matcher_built_from_patterns : Prop :=
   ∀ (b : RegexMatcherBuilder) (patterns : Array String) (htr : TranslatesWFOn b.config patterns)

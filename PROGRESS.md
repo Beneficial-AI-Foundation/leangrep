@@ -27316,3 +27316,30 @@ Certificate 226 (VeriLib repo 5595, `7e1545ee`) failed at the Lean Comparator on
 
 Checks: `lake build` `Build completed successfully (413 jobs).`; `lake test` `82 summary lines, 733131 passed, 0
 failed, 25968 skipped`; `lint: ok`. PORT_MAP.md unchanged.
+
+## Session 491, continued (7): the docstrings and README after the two reviews of 2026-12-11 (A-92)
+
+Two reviews of 94ee307 (`claude-review-2-leangrep.md`, `reverse-lamport-leangrep.md`, untracked) were checked
+against HEAD; the user asked to fix the English that still differs from the Lean or the binary. Recorded as A-92.
+No statement or proof changed (checked: the six SPEC and Challenge files are equal with doc comments removed).
+
+- **PRIMARY docstrings** (and their `SPEC/Challenge/` copies, word for word; `specs.csv` regenerated, 5 rows):
+  `regex_is_match_correct` is the regex engine's `is_match` (run on glob regexes, not by the line search), on
+  working memory left by unanchored searches; `candidate_line_search_correct` names the *listed* never-matching
+  bytes; both line specs name their working-memory hypothesis; `matcher_built_from_patterns` says the line
+  terminator is removed from the parsed form, that several patterns are joined into one text (with
+  `-e 'a)(?x)(?:' -e 'c d'` rg and leangrep both match `cd`, run), and that the `-x`/`-w`/`HiArgs.matcher` wiring is
+  read from the code; `glob_set_matches_exactly` matches by the parsed form, glob parsing tested.
+- **Correctness README:** the regex engine bullet; a new open obligation, patterns joined.
+- **README.md:** parity apart from TESTING.md's known divergences (`-o -e '(?:\w+\.)?\.'` on `bar..`: rg `.` twice,
+  leangrep `bar..`, run); `--hyperlink-format` by its last value, `--help`/`--version` as in rg (run: the same);
+  elapsed times normalised by difftest; a subset of rg's engines.
+- **Declined** (A-92 says why): the spec review's Lean restatements (they assume `TranslatesWF`, false since A-88),
+  the audit's hyperlink and `--help` counterexamples. Left for a proposal: `every_pattern_kept`,
+  `gitignore_add_line_aligned`.
+
+Checks: `lake build` `Build completed successfully (413 jobs).`; the four `SPEC/Challenge/Correctness/` files
+elaborate (`lake env lean`, only the `sorry` warnings); `lake test` `82 summary lines, 733131 passed, 0 failed,
+25968 skipped`; `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed`; `lint: ok`. The tree
+held another session's uncommitted `RabinKarp.lean` change during these runs; it is not in this commit. PORT_MAP.md
+unchanged.
