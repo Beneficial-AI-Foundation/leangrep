@@ -1196,7 +1196,7 @@ def help_and_version : TestM Unit := do
     checkEq s!"special {argv} exit" code 0
     checkEq s!"special {argv} stdout" out (text.trimAsciiEnd.toString ++ "\n")
     checkEq s!"special {argv} stderr" err ""
-  check "version names leangrep" (Doc.Version.generateShort.startsWith "leangrep 0.1.0")
+  check "version names leangrep" (Doc.Version.generateShort.startsWith "leangrep 0.1.0-poc.1 ")
 
 def run : TestM Unit := do
   test_case_sensitive

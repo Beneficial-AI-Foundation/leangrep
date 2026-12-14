@@ -12,7 +12,7 @@ Deliberate differences from the Rust:
   kept here so the `core` modules call `Logger.debug` as before.
 - `Logger::init` is `init`: it installs `log` with `Log.setLogger`. `parse_low` calls it first,
   as in Rust; it cannot fail.
-- A line is printed with `Messages.eprintlnLocked`, as `eprintln_locked!` does, so `rg: ` comes
+- A line is printed with `Messages.eprintlnLocked`, as `eprintln_locked!` does, so `leangrep: ` comes
   first. It does not look at `--no-messages`: `rg --debug --no-messages` still logs. Rust's
   `log::Record` always has a file and a line here, so only the first of `Logger::log`'s three
   shapes is written.
@@ -21,7 +21,7 @@ namespace Leangrep.Core.Logger
 
 abbrev Level := Log.Level
 
-/-- `Logger::log`: `"{LEVEL}|{target}|{file}:{line}: {msg}"`, without the `rg: ` that printing
+/-- `Logger::log`: `"{LEVEL}|{target}|{file}:{line}: {msg}"`, without the `leangrep: ` that printing
 adds. -/
 def format (level : Level) (target file : String) (line : Nat) (msg : String) : String :=
   s!"{level}|{target}|{file}:{line}: {msg}"

@@ -191,7 +191,7 @@ def test_log_lines : TestM Unit := do
   let p := path.toString
   let cwd := (← IO.currentDir).toString
   let line (level target file : String) (n : Nat) (msg : String) : String :=
-    s!"rg: {level}|rg::{target}|crates/core/{file}:{n}: {msg}\n"
+    s!"leangrep: {level}|rg::{target}|crates/core/{file}:{n}: {msg}\n"
   let common :=
     line "DEBUG" "flags::parse" "flags/parse.rs" 89
       "not reading config files because --no-config is present"
@@ -211,7 +211,7 @@ def test_log_lines : TestM Unit := do
   checkEq "--trace stderr" err
     (common ++ line "TRACE" "search" "search.rs" 255
       s!"{p}: binary detection: BinaryDetection(Convert(0))"
-    ++ s!"rg: TRACE|grep_searcher::searcher|crates/searcher/src/searcher/mod.rs:711: \
+    ++ s!"leangrep: TRACE|grep_searcher::searcher|crates/searcher/src/searcher/mod.rs:711: \
       Some({Logger.debugStr p}): searching using generic reader\n")
   -- `--debug` after `--trace` lowers the level: no trace line.
   let (_, _, err) ← capture ["--trace", "--debug", "--no-config", "--no-ignore-global", "hello", p]
@@ -231,12 +231,12 @@ def test_log_lines : TestM Unit := do
   let (code, out, err) ← capture ["--debug", "-m", "x"]
   checkEq "--debug -m x exit" code 2
   checkEq "--debug -m x stdout" out ""
-  check "--debug -m x stderr" (err.startsWith "rg: " && (err.splitOn "DEBUG").length == 1) err
+  check "--debug -m x stderr" (err.startsWith "leangrep: " && (err.splitOn "DEBUG").length == 1) err
   -- An unrecognised flag: the error with the suggestion, exit 2.
   let (code, _, err) ← capture ["--colour", "hello", p]
   checkEq "--colour exit" code 2
   checkEq "--colour stderr" err
-    "rg: unrecognized flag --colour\n\nsimilar flags that are available: --color\n"
+    "leangrep: unrecognized flag --colour\n\nsimilar flags that are available: --color\n"
   IO.FS.removeFile path
   -- Put the level back: `main` set it from the last line it parsed.
   Logger.setMaxLevel .warn
@@ -270,11 +270,11 @@ def test_facade_log_lines : TestM Unit := do
       ["|grep_cli|", "|ignore::", "|grep_searcher"].any fun t => (l.splitOn t).length > 1
     return "\n".intercalate ((err.splitOn "\n").filter keep)
   let walk (line : Nat) (what path m : String) : String :=
-    s!"rg: DEBUG|ignore::walk|crates/ignore/src/walk.rs:{line}: {what} ./{path}: {m}"
+    s!"leangrep: DEBUG|ignore::walk|crates/ignore/src/walk.rs:{line}: {what} ./{path}: {m}"
   let ign (path m : String) := walk 2011 "ignoring" path s!"Ignore(IgnoreMatch({m}))"
   let wl (path m : String) := walk 2014 "whitelisting" path s!"Whitelist(IgnoreMatch({m}))"
   let opened (path : String) :=
-    s!"rg: DEBUG|ignore::gitignore|crates/ignore/src/gitignore.rs:409: opened gitignore file: ./{path}"
+    s!"leangrep: DEBUG|ignore::gitignore|crates/ignore/src/gitignore.rs:409: opened gitignore file: ./{path}"
   let gi (orig act : String) (wl : Bool) :=
     s!"Gitignore(Glob \{ from: Some(\"./.ignore\"), original: \"{orig}\", actual: \"{act}\", \
       is_whitelist: {wl}, is_only_dir: false })"
@@ -286,7 +286,7 @@ def test_facade_log_lines : TestM Unit := do
       opened ".ignore",
       ign ".hid" "Hidden",
       ign ".ignore" "Hidden",
-      "rg: DEBUG|ignore::walk|crates/ignore/src/walk.rs:1998: ignoring ./big.txt: 8 bytes",
+      "leangrep: DEBUG|ignore::walk|crates/ignore/src/walk.rs:1998: ignoring ./big.txt: 8 bytes",
       wl "keep.log" (gi "!keep.log" "**/keep.log" true),
       opened "sub/.ignore",
       ign "sub/.ignore" "Hidden",
@@ -313,7 +313,7 @@ def test_facade_log_lines : TestM Unit := do
       ign "sub/.ignore" un, ign "sub/s.txt" un, ign "x.log" un]
     -- The searcher: a file read by the generic reader, and a multi-line search.
     let mod (line : Nat) (msg : String) :=
-      s!"rg: TRACE|grep_searcher::searcher|crates/searcher/src/searcher/mod.rs:{line}: \
+      s!"leangrep: TRACE|grep_searcher::searcher|crates/searcher/src/searcher/mod.rs:{line}: \
         Some(\"a.txt\"): {msg}"
     checkEq "--trace a.txt" (← run ["--trace", "hit", "a.txt"])
       (mod 711 "searching using generic reader")
@@ -333,7 +333,7 @@ def test_facade_log_lines : TestM Unit := do
 closed stdin and a terminal (no line) were compared with rg by hand (PROGRESS.md session 132). -/
 def test_stdin_log_line : TestM Unit := do
   let line (fifo : Bool) :=
-    s!"rg: DEBUG|grep_cli|crates/cli/src/lib.rs:209: for heuristic stdin detection on Unix, \
+    s!"leangrep: DEBUG|grep_cli|crates/cli/src/lib.rs:209: for heuristic stdin detection on Unix, \
       found that is_file=false, is_fifo={fifo} and is_socket=false, and thus concluded that \
       is_stdin_readable={fifo}\n"
   for (name, stdin, fifo) in [("pipe", IO.Process.Stdio.piped, true), ("/dev/null", .null, false)] do

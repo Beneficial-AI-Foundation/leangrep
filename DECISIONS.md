@@ -3237,6 +3237,15 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   `TranslatesWF`, which A-88 proved false, so as written they would be vacuous and no longer elaborate) and its
   reading-rule verdicts; the audit's hyperlink and `--help` counterexamples (leangrep does what rg does). Left for a
   proposal: the specs `every_pattern_kept` and `gitignore_add_line_aligned` the spec review drafts.
+- **A-93 (the Linux test report of 2026-12-09; D-015, A-3; 2026-12-14, the user, session 492).** A VeriApps test
+  report on the 0.1.0-poc.1 Linux download ran 74 checks: 72 passed (36 command lines byte-identical to rg) and two
+  failed. (1) `--version` printed `0.1.0`, not the release's `0.1.0-poc.1`. The user chose `0.1.0-poc.1`:
+  `Version.generateDigits` and `lakefile.lean` carry the release tag's version and are bumped with every tag (the
+  offline release build cannot see the tag). (2) Every stderr line started with `rg: `. It now starts with
+  `leangrep: ` (`Messages.eprintlnLocked`, the one place every message, error and log line goes through), a
+  deliberate difference from Rust's `messages.rs` within D-015, which compares no stderr text. The log targets
+  (`rg::flags::parse`, ...) keep Rust's module paths. Committed on `main`, after A-91 and A-92 (merged from
+  `veriapps-challenge`, PRs #5 and #10).
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
 P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):

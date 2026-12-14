@@ -15,7 +15,7 @@ executable by the `extern_lib`s, without debug information and with the build fo
 
 package leangrep where
   testDriver := "leangrep_test"
-  version := v!"0.1.0"
+  version := v!"0.1.0-poc.1"
 
 -- The standard VeriApps layout (AGENTS.md): this folder is the Lake project, with three layers.
 -- CODE: the port itself (module layout: CLAUDE.md and PORT_MAP.md). It imports neither SPEC

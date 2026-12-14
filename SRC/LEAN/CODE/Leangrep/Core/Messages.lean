@@ -9,6 +9,8 @@ Deliberate differences from the Rust:
   formatted message.
 - `eprintln_locked!` does not lock stdout (the port is single-threaded) and ignores a failed
   write to stderr, where Rust exits with 0 (broken pipe) or 2.
+- Every line starts with `leangrep: `, where Rust writes `rg: ` (A-93: the Linux test report of
+  2026-12-09; D-015 compares no stderr text).
 -/
 namespace Leangrep.Core.Messages
 
@@ -16,11 +18,11 @@ initialize messagesRef : IO.Ref Bool ← IO.mkRef false
 initialize ignoreMessagesRef : IO.Ref Bool ← IO.mkRef false
 initialize erroredRef : IO.Ref Bool ← IO.mkRef false
 
-/-- `eprintln_locked!`: `rg: ` and the message on stderr. -/
+/-- `eprintln_locked!`: `leangrep: ` and the message on stderr. -/
 def eprintlnLocked (msg : String) : IO Unit := do
   let stderr ← IO.getStderr
   try
-    stderr.putStr s!"rg: {msg}\n"
+    stderr.putStr s!"leangrep: {msg}\n"
     stderr.flush
   catch _ => pure ()
 

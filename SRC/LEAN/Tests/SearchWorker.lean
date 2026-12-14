@@ -377,7 +377,7 @@ def recoverableError : TestM Unit := do
     checkEq "failure: the output is a's, then b's first match, then c's"
       out (alone[0]! ++ (partialB.map (· ++ "\n") |> String.join) ++ alone[2]!)
     checkEq "failure: stderr is the message, with the path" err
-      s!"rg: {p "b.txt"}: injected read error\n"
+      s!"leangrep: {p "b.txt"}: injected read error\n"
     checkEq "failure: the exit code is 2" code 2
     -- The driver handed over its worker without keeping it, before the failing file and after.
     let hs ← seen.get
@@ -393,7 +393,7 @@ def recoverableError : TestM Unit := do
     let (code, out, err) ← mainWith (base ++ [p "b.txt", p "a.txt", p "c.txt"]) (failingStep seen)
     checkEq "failure first: the output" out
       ((partialB.map (· ++ "\n") |> String.join) ++ alone[0]! ++ alone[2]!)
-    checkEq "failure first: stderr" err s!"rg: {p "b.txt"}: injected read error\n"
+    checkEq "failure first: stderr" err s!"leangrep: {p "b.txt"}: injected read error\n"
     checkEq "failure first: exit code" code 2
 
 /-- The worker `searchWith` gives back after a failure: usable, with caches that work on the next

@@ -27343,3 +27343,19 @@ elaborate (`lake env lean`, only the `sorry` warnings); `lake test` `82 summary 
 25968 skipped`; `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed`; `lint: ok`. The tree
 held another session's uncommitted `RabinKarp.lean` change during these runs; it is not in this commit. PORT_MAP.md
 unchanged.
+
+## Session 492: 2026-12-14: the Linux test report's two findings fixed (A-93)
+
+A VeriApps test report on the 0.1.0-poc.1 Linux download (74 checks, 72 passed) found two problems; both fixed on
+`main`, as the user chose (A-93).
+
+- **`--version` said `0.1.0`.** `Version.generateDigits` (and so `--help`'s first line) and `lakefile.lean` are now
+  `0.1.0-poc.1`, the release tag's version; bump both with every tag. Suite `flags` checks the full string.
+- **Messages said `rg: `.** `Messages.eprintlnLocked`, which every error, message and log line goes through, now
+  writes `leangrep: ` (a deliberate difference from `messages.rs`, in the module header). Suites `flags-parse` and
+  `search-worker` expect the new prefix; log targets keep Rust's `rg::` module paths.
+
+Checks: `lake build` `Build completed successfully (413 jobs).`; `lake test` `82 summary lines, 733131 passed, 0
+failed, 25968 skipped`; `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed`; `lint: ok`. By
+hand: `leangrep --version` prints `leangrep 0.1.0-poc.1 (port of ripgrep 15.2.0)`; `leangrep -P hello .` prints
+`leangrep: -P: flag is not supported`, exit 2. PORT_MAP.md: the notes of `flags/doc/version.rs` and `messages.rs`.

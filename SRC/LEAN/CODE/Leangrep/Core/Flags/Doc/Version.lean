@@ -11,8 +11,9 @@ Deliberate differences from the Rust (D-015, A-3: our own `--version` text):
 -/
 namespace Leangrep.Core.Flags.Doc.Version
 
-/-- `generate_digits`: the numerical part of the version. Keep in step with `lakefile.lean`. -/
-def generateDigits : String := "0.1.0"
+/-- `generate_digits`: the version. Keep in step with `lakefile.lean` and the VeriApps release tag
+(A-93): the offline release build does not see the tag. -/
+def generateDigits : String := "0.1.0-poc.1"
 
 /-- `generate_short`. -/
 def generateShort : String := s!"leangrep {generateDigits} (port of ripgrep 15.2.0)"

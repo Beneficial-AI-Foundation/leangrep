@@ -10,7 +10,7 @@ types, and choose the exit code.
 Deliberate differences from the Rust:
 
 - Single-threaded only (D-009): `search_parallel` and `files_parallel` are not ported.
-- `run` and the modes are in `ExceptT String IO`; an error is printed with `rg: ` and exits 2.
+- `run` and the modes are in `ExceptT String IO`; an error is printed with `leangrep: ` and exits 2.
   A write error on stdout is an `IO.Error` thrown by `Cli.StandardStream.write`; `search`
   and `files` catch it where Rust matches on `BrokenPipe`, and `main` catches the rest, as
   `main.rs` does. Lean reports `EPIPE` as `resourceVanished` with code 32
