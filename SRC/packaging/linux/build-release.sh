@@ -30,8 +30,9 @@ python3 "$root/SRC/packaging/check_axioms.py" "$root/specs.csv" LeangrepProofs P
 dist="$work/dist/leangrep"
 mkdir -p "$dist/bin"
 cp .lake/build/bin/leangrep "$dist/bin/"
-[ -f "$root/LICENSE" ] && cp "$root/LICENSE" "$dist/"
-cp "$root/README.md" "$dist/"
+# The license (with the upstream notices) and a short README for users (A-94), not the repository's.
+cp "$root/LICENSE" "$dist/"
+cp "$root/SRC/packaging/README.release.md" "$dist/README.md"
 strip "$dist/bin/leangrep"
 
 # 4. Pack deterministically.

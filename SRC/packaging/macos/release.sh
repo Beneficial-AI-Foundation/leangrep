@@ -36,8 +36,9 @@ python3 "$ROOT/SRC/packaging/check_axioms.py" "$ROOT/specs.csv" LeangrepProofs P
 # Stage, sign ad hoc (VeriLib adds its own signature to the release), pack.
 STAGE="$WORK/dist/leangrep"; mkdir -p "$STAGE/bin"
 cp .lake/build/bin/leangrep "$STAGE/bin/"
-[ -f "$ROOT/LICENSE" ] && cp "$ROOT/LICENSE" "$STAGE/"
-cp "$ROOT/README.md" "$STAGE/"
+# The license (with the upstream notices) and a short README for users (A-94), not the repository's.
+cp "$ROOT/LICENSE" "$STAGE/"
+cp "$ROOT/SRC/packaging/README.release.md" "$STAGE/README.md"
 strip -S "$STAGE/bin/leangrep"
 codesign --force --sign - "$STAGE/bin/leangrep"
 otool -l "$STAGE/bin/leangrep" | grep -A3 LC_BUILD_VERSION | grep -q 'minos 14.0' || fail "does not target macOS 14.0"

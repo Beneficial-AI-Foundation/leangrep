@@ -281,7 +281,7 @@ def search (self : SearchWorker) (haystack : Haystack) : IO (SearchWorker × Sea
         else self.config.binaryImplicit
       -- `enabled` first: the message is built for every haystack otherwise.
       if ← Logger.enabled .trace then
-        Logger.trace "rg::search" "crates/core/search.rs" 255
+        Logger.trace "Leangrep.Core.Search" "SRC/LEAN/CODE/Leangrep/Core/Search.lean" 284
           s!"{path}: binary detection: {debugBinaryDetection bin}"
       pure (Except.ok bin)
     catch e => pure (Except.error e)

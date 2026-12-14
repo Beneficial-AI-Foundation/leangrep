@@ -151,7 +151,7 @@ def skipFilesize (maxFilesize : Nat) (dent : DirEntry) : IO Bool := do
   | .ok md =>
     let fs := md.byteSize.toNat
     if fs > maxFilesize then
-      Log.debug "ignore::walk" "crates/ignore/src/walk.rs" 1998 s!"ignoring {dent.path}: {fs} bytes"
+      Log.debug "Leangrep.Ignore.IO.Walk" "SRC/LEAN/CODE/Leangrep/Ignore/IO/Walk.lean" 154 s!"ignoring {dent.path}: {fs} bytes"
       return true
     return false
   | .error _ => return false
@@ -186,12 +186,12 @@ def shouldSkipEntry (ig : Ignore) (dent : DirEntry) : IO Bool := do
   match m with
   | .ignore _ =>
     if ← Log.enabled .debug then
-      Log.debug "ignore::walk" "crates/ignore/src/walk.rs" 2011
+      Log.debug "Leangrep.Ignore.IO.Walk" "SRC/LEAN/CODE/Leangrep/Ignore/IO/Walk.lean" 189
         s!"ignoring {dent.path}: {debugMatch m}"
     return true
   | .whitelist _ =>
     if ← Log.enabled .debug then
-      Log.debug "ignore::walk" "crates/ignore/src/walk.rs" 2014
+      Log.debug "Leangrep.Ignore.IO.Walk" "SRC/LEAN/CODE/Leangrep/Ignore/IO/Walk.lean" 194
         s!"whitelisting {dent.path}: {debugMatch m}"
     return false
   | .none => return false

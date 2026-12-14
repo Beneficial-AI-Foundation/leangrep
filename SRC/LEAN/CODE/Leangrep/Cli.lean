@@ -63,7 +63,7 @@ searches it instead of `./` when given no paths. -/
 def isReadableStdin : IO Bool := do
   let found (isFile isFifo isSocket : Bool) : IO Bool := do
     let isReadable := isFile || isFifo || isSocket
-    Log.debug "grep_cli" "crates/cli/src/lib.rs" 209
+    Log.debug "Leangrep.Cli" "SRC/LEAN/CODE/Leangrep/Cli.lean" 66
       s!"for heuristic stdin detection on Unix, found that is_file={isFile}, \
          is_fifo={isFifo} and is_socket={isSocket}, and thus concluded that \
          is_stdin_readable={isReadable}"
@@ -73,7 +73,7 @@ def isReadableStdin : IO Bool := do
   if ← (← IO.getStdin).isTty then return false
   match ← (Os.IO.stdinKind).toBaseIO with
   | .error err =>
-    Log.debug "grep_cli" "crates/cli/src/lib.rs" 196
+    Log.debug "Leangrep.Cli" "SRC/LEAN/CODE/Leangrep/Cli.lean" 76
       s!"for heuristic stdin detection on Unix, could not get file metadata for stdin \
          (thus assuming stdin is not readable): {err}"
     return false

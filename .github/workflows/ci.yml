@@ -42,3 +42,7 @@ jobs:
       # Must print `lint: ok`.
       - name: Lint
         run: SRC/scripts/lint.sh
+
+      # specs.csv must say what the PRIMARY docstrings say (A-87, A-94).
+      - name: specs.csv matches the PRIMARY docstrings
+        run: python3 -I SRC/scripts/gen-specs-csv.py --check SRC/LEAN/SPEC specs.csv

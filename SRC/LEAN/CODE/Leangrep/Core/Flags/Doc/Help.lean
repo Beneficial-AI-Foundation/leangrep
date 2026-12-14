@@ -7,7 +7,8 @@ Port of `ripgrep/crates/core/flags/doc/help.rs`: the `-h` and `--help` text.
 Deliberate differences from the Rust (D-015, A-3: our own help text):
 
 - Only supported (core-tier) flags are listed, so the help never offers a flag that
-  `checkSupported` rejects. A category with no supported flag is left out.
+  `checkSupported` rejects. A category with no supported flag is left out. A paragraph of the
+  template names the refused ones instead (`refusedText`, A-94).
 - `doc_long` is not ported (Flags.lean), so `generate_long` is `generate_short`, and
   `generate_long_flag`, `remove_roff` and `render_custom_markup` (`doc/mod.rs`) are not ported.
 - The template is our own, built in code (`templateShort`), instead of `template.short.help`.
@@ -22,6 +23,28 @@ def categories : List (Category × String) :=
    (.output, "OUTPUT OPTIONS"), (.outputModes, "OUTPUT MODES"),
    (.logging, "LOGGING OPTIONS"), (.otherBehaviors, "OTHER BEHAVIORS")]
 
+/-- `text` wrapped at 80 columns, at spaces. -/
+def wrap (text : String) : String := Id.run do
+  let mut lines : Array String := #[]
+  let mut cur := ""
+  for w in text.splitOn " " do
+    if cur.isEmpty then cur := w
+    else if cur.length + 1 + w.length > 80 then
+      lines := lines.push cur
+      cur := w
+    else cur := cur ++ " " ++ w
+  return "\n".intercalate (lines.push cur).toList
+
+/-- The flags leangrep recognises and refuses with an error (`supported := false` in `Defs`), in
+`Defs.FLAGS` order, each as its short name, a slash and its long name, or the long name alone
+(A-94, so users read it here rather than find it out). -/
+def refusedText : String :=
+  let names := (Defs.FLAGS.filter (!·.supported)).toList.map fun f =>
+    (f.nameShort.map (s!"-{·}/")).getD "" ++ s!"--{f.nameLong}"
+  wrap s!"Recognised and refused with an error: {", ".intercalate names}, \
+    --hyperlink-format with a value other than an empty one or none, and --sort or \
+    --sortr created."
+
 /-- Our replacement for `template.short.help`, up to the first category. -/
 def templateShort : String :=
   s!"leangrep {Version.generateDigits}
@@ -30,6 +53,7 @@ A port of ripgrep 15.2.0 to Lean 4.
 leangrep recursively searches the current directory for lines matching a regex
 pattern. By default, it respects gitignore rules and automatically skips hidden
 files/directories and binary files. Only the flags listed below are supported.
+{refusedText}
 
 USAGE:
   leangrep [OPTIONS] PATTERN [PATH ...]

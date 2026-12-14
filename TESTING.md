@@ -19,6 +19,11 @@ Run everything from the repository root.
   and runs the `leangrep_test` executable.
 - `lake test -- regex syntax` runs the suites whose names start with `regex` or `syntax`. A
   filter that matches nothing is an error.
+- A quick look for a reviewer (about 30 seconds once built, not the hour the whole run takes on a
+  small machine): `lake test -- memchr flags glob printer searcher` runs the byte search, the command
+  line, globs, the printer and the searcher (19 suites, 308,782 checks on 2026-12-14). Lines inside a suite that report failures marked "failures
+  expected" check that a statement is false, and pass when it is; the suite's summary line is
+  what counts.
 - `Tests/Harness.lean` provides `check name cond msg`, `checkEq name actual expected`, `skip n`
   and the per-suite summary line `NAME: P passed, F failed, S skipped`. The exit code is 1 if
   anything failed.

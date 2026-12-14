@@ -69,7 +69,7 @@ def currentDir : ExceptT String IO String := do
 /-- `State::new`. -/
 def State.new : ExceptT String IO State := do
   let cwd ← currentDir
-  Logger.debug "rg::flags::hiargs" "crates/core/flags/hiargs.rs" 954
+  Logger.debug "Leangrep.Core.Flags.HiArgs" "SRC/LEAN/CODE/Leangrep/Core/Flags/HiArgs.lean" 72
     s!"read CWD from environment: {cwd}"
   return { isTerminalStdout := ← (← IO.getStdout).isTty, cwd }
 
@@ -87,7 +87,7 @@ def Patterns.fromLowArgs (state : State) (low : LowArgs) :
   unless low.mode matches .search _ do return (⟨#[]⟩, state, low)
   if low.patterns.isEmpty then
     let some ospat := low.positional[0]?
-      | throw "ripgrep requires at least one pattern to execute a search"
+      | throw "leangrep requires at least one pattern to execute a search"
     -- `into_string`: the text, which is not the OS string when it holds U+10FF80 to U+10FFFF.
     let some pat := Os.toStr? ospat
       | throw "pattern given is not valid UTF-8"
@@ -143,25 +143,25 @@ def Paths.fromLowArgs (state : State) (_ : Patterns) (low : LowArgs) :
       throw "error: attempted to read patterns from stdin while also searching stdin"
     paths := paths.push path
   let low := { low with positional := #[] }
-  Logger.debug "rg::flags::hiargs" "crates/core/flags/hiargs.rs" 1092
+  Logger.debug "Leangrep.Core.Flags.HiArgs" "SRC/LEAN/CODE/Leangrep/Core/Flags/HiArgs.lean" 146
     s!"number of paths given to search: {paths.size}"
   if !paths.isEmpty then
     let isOneFile := paths.size == 1 && (paths[0]! == "-" || !(← Os.IO.isDir paths[0]!))
-    Logger.debug "rg::flags::hiargs" "crates/core/flags/hiargs.rs" 1103
+    Logger.debug "Leangrep.Core.Flags.HiArgs" "SRC/LEAN/CODE/Leangrep/Core/Flags/HiArgs.lean" 150
       s!"is_one_file? {isOneFile}"
     return ({ paths, hasImplicitPath := false, isOneFile }, low)
   let isReadableStdin ← state.readableStdin
   let useCwd := !isReadableStdin || state.stdinConsumed || !(low.mode matches .search _)
-  Logger.debug "rg::flags::hiargs" "crates/core/flags/hiargs.rs" 1117
+  Logger.debug "Leangrep.Core.Flags.HiArgs" "SRC/LEAN/CODE/Leangrep/Core/Flags/HiArgs.lean" 155
     s!"using heuristics to determine whether to read from stdin or search ./ \
        (is_readable_stdin={isReadableStdin}, stdin_consumed={state.stdinConsumed}, \
        mode={debugMode low.mode})"
   let (path, isOneFile) ← if useCwd then do
-      Logger.debug "rg::flags::hiargs" "crates/core/flags/hiargs.rs" 1127
+      Logger.debug "Leangrep.Core.Flags.HiArgs" "SRC/LEAN/CODE/Leangrep/Core/Flags/HiArgs.lean" 160
         "heuristic chose to search ./"
       pure ("./", false)
     else do
-      Logger.debug "rg::flags::hiargs" "crates/core/flags/hiargs.rs" 1130
+      Logger.debug "Leangrep.Core.Flags.HiArgs" "SRC/LEAN/CODE/Leangrep/Core/Flags/HiArgs.lean" 164
         "heuristic chose to search stdin"
       pure ("-", true)
   return ({ paths := #[path], hasImplicitPath := true, isOneFile }, low)
@@ -324,7 +324,7 @@ def fromLowArgs (state : State) (low0 : LowArgs) : ExceptT String IO HiArgs := d
   let quitAfterMatch := stats.isNone && low.quiet
   -- D-009: the port is single-threaded, whatever `-j` says.
   let threads := 1
-  Logger.debug "rg::flags::hiargs" "crates/core/flags/hiargs.rs" 175 s!"using {threads} thread(s)"
+  Logger.debug "Leangrep.Core.Flags.HiArgs" "SRC/LEAN/CODE/Leangrep/Core/Flags/HiArgs.lean" 327 s!"using {threads} thread(s)"
   let withFilename := low.withFilename.getD (low.vimgrep || !paths.isOneFile)
 
   let fileSeparator := match low.mode with

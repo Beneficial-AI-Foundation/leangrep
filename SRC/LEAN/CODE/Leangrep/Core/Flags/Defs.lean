@@ -811,7 +811,7 @@ def pcre2Version : Flag where
   isSwitch := true
   nameLong := "pcre2-version"
   docCategory := .otherBehaviors
-  docShort := "Print the version of PCRE2 that ripgrep uses."
+  docShort := "Print the version of PCRE2 that leangrep uses."
   supported := false
   update _ args := .ok args -- skip tier (SCOPE.md): never ported
 
@@ -1073,7 +1073,7 @@ def version : Flag where
   nameShort := some 'V'
   nameLong := "version"
   docCategory := .otherBehaviors
-  docShort := "Print ripgrep's version."
+  docShort := "Print leangrep's version."
   update _ args := .ok args -- -V and --version are special cases in the parser
 
 /-- `--vimgrep` -/

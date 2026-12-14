@@ -16,6 +16,10 @@ Deliberate differences from the Rust:
   first. It does not look at `--no-messages`: `rg --debug --no-messages` still logs. Rust's
   `log::Record` always has a file and a line here, so only the first of `Logger::log`'s three
   shapes is written.
+- A record names the Lean code that logs, not the Rust it ports (A-94): the target is the Lean
+  module (`Leangrep.Core.Flags.Parse`, where Rust has `rg::flags::parse`) and the file and line are
+  the call's own (`SRC/LEAN/CODE/Leangrep/Core/Flags/Parse.lean:260`). Every call writes them as
+  literals, and `scripts/lint.sh` checks that they are the call's own module, file and line.
 -/
 namespace Leangrep.Core.Logger
 

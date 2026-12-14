@@ -174,7 +174,8 @@ def Counter.add (t : Counter) (hyp : Bool) (concl : Bool) (msg : Unit → String
   else { t with held := t.held + 1, bad := t.bad + 1, first := if t.first == "" then msg () else t.first }
 
 def report (t : Counter) (expectFailures : Bool := false) : TestM Unit := do
-  IO.println s!"  [P13.16] {t.name}: {t.held} runs, {t.bad} failures"
+  let note := if expectFailures then " (failures expected: this checks that the statement is false)" else ""
+  IO.println s!"  [P13.16] {t.name}: {t.held} runs, {t.bad} failures{note}"
   if expectFailures then check t.name (t.bad > 0) "no counterexample found"
   else check t.name (t.bad == 0 && t.held > 0) s!"{t.bad} failures; first: {t.first}"
 

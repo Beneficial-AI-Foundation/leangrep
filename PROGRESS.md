@@ -27359,3 +27359,38 @@ Checks: `lake build` `Build completed successfully (413 jobs).`; `lake test` `82
 failed, 25968 skipped`; `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed`; `lint: ok`. By
 hand: `leangrep --version` prints `leangrep 0.1.0-poc.1 (port of ripgrep 15.2.0)`; `leangrep -P hello .` prints
 `leangrep: -P: flag is not supported`, exit 2. PORT_MAP.md: the notes of `flags/doc/version.rs` and `messages.rs`.
+
+## Session 493: 2026-12-14: the leangrep half of the VeriApps review leangrep_feedback.pdf (A-94)
+
+The review (20 findings on the store page, certificate 5501 and the Linux download) was split, as the user chose:
+the site's half is `veriapps-site-plan.md` and VAL-2 is `val2-categories-plan.md` (both untracked, at the root).
+leangrep's half, all on `main`:
+
+- **Version `0.1.0-poc.2`** (`Version.generateDigits`, `lakefile.lean`; suite `flags`).
+- **leangrep never presents itself as rg or ripgrep.** The no-pattern and nothing-searched messages and the `-V`
+  and `--pcre2-version` descriptions say leangrep. Log records name the Lean code that logs:
+  `DEBUG|Leangrep.Core.Flags.Parse|SRC/LEAN/CODE/Leangrep/Core/Flags/Parse.lean:260: ...` (23 calls, module, file and
+  line as literals; Lean 4.35 has no source-line built-in usable without `import Lean`). `scripts/lint.sh` checks
+  every call's literals (it prints the expected ones) and refuses a CODE string naming rg or ripgrep, the "port of
+  ripgrep 15.2.0" attribution aside; both checks were seen to fire on a planted line. Suite `flags-parse` masks the
+  line numbers (`unpin`).
+- **Error texts match rg 15.2.0's** (compared by hand, identical apart from `leangrep: `): `RegexSyntax/Error.lean`
+  ports `error.rs`'s `Formatter` (carets, `~` lines for a pattern over several lines; `error.rs`'s two tests ported
+  into `syntax-ast`, with the multi-line and auxiliary-span shapes); `Os.IO.displayError` prints an `IO.Error` as
+  Rust's `io::Error` (`No such file or directory (os error 2)`; the 4.35 runtime lower-cases the first letter of the
+  strerror text, so it is capitalised back). `flags-parse` pins the three texts. Suite `os`'s check that a
+  `resolveEntries` error names the entry's path reads the error's file name, since the text no longer carries it.
+- `--help` names the refused flags (generated from `supported := false`; suite `flags`). The release archives carry
+  `SRC/packaging/README.release.md` as `README.md` and require `LICENSE`. Expected failures are labelled where
+  `syntax-utf8` and `syntax-interval` print them; TESTING.md names a quick subset (31 s). `gen-specs-csv.py --check`
+  runs in CI.
+- The spec graph regenerated unchanged (`dependencies.json`, `DEPENDENCIES.md`).
+- A power cut mid-session left `.lake/build` with damaged files (`Core/Search.olean`, six Tests oleans, the test
+  driver): their outputs were deleted and rebuilt. No source file was affected.
+
+Checks: `lake build` `Build completed successfully (413 jobs).`; `lake test` 82 summary lines, 733167 passed, 0
+failed, 25968 skipped (the full run had 1 failure, the `os` check above, fixed and rerun: `os: 270 passed, 0 failed,
+0 skipped`); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed`; `lint: ok`.
+`SOURCE_DATE_EPOCH=0 SRC/packaging/linux/build-release.sh` packs `LICENSE`, `README.md` and `bin/leangrep`; `axioms ok:
+7 specs`. PORT_MAP.md: the notes of regex-syntax and grep-regex `error.rs`, walkdir `error.rs`, `flags/doc/help.rs`,
+`flags/doc/version.rs` and `logger.rs`.

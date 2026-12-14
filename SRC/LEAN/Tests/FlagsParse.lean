@@ -120,11 +120,11 @@ def test_unrecognized : TestM Unit := do
 /-- `Logger.format`: `"{LEVEL}|{target}|{file}:{line}: {msg}"`, for both levels. -/
 def test_logger_format : TestM Unit := do
   checkEq "format debug"
-    (Logger.format .debug "rg::flags::config" "crates/core/flags/config.rs" 19 "a message")
-    "DEBUG|rg::flags::config|crates/core/flags/config.rs:19: a message"
+    (Logger.format .debug "Leangrep.Core.Flags.Config" "SRC/LEAN/CODE/Leangrep/Core/Flags/Config.lean" 59 "a message")
+    "DEBUG|Leangrep.Core.Flags.Config|SRC/LEAN/CODE/Leangrep/Core/Flags/Config.lean:59: a message"
   checkEq "format trace"
-    (Logger.format .trace "rg::search" "crates/core/search.rs" 255 "h: binary detection: x")
-    "TRACE|rg::search|crates/core/search.rs:255: h: binary detection: x"
+    (Logger.format .trace "Leangrep.Core.Search" "SRC/LEAN/CODE/Leangrep/Core/Search.lean" 284 "h: binary detection: x")
+    "TRACE|Leangrep.Core.Search|SRC/LEAN/CODE/Leangrep/Core/Search.lean:284: h: binary detection: x"
   -- The message is written as given, whatever it holds.
   checkEq "format multi-line"
     (Logger.format .debug "t" "f.rs" 1 "a\nb: c|d")
@@ -180,47 +180,59 @@ def capture (argv : List String) : IO (UInt32 × String × String) := do
     return String.fromUTF8! (← r.get).data
   return (code, ← text out, ← text err)
 
+/-- A log record's line number replaced by `N` (`….lean:260:` becomes `….lean:N:`).
+`scripts/lint.sh` checks that every log call names its own line (A-94), so these tests do not
+pin the numbers and an edit above a call does not break them. -/
+def unpin (s : String) : String :=
+  "\n".intercalate <| (s.splitOn "\n").map fun l =>
+    match l.splitOn ".lean:" with
+    | [a, b] => a ++ ".lean:N" ++ String.ofList (b.toList.dropWhile Char.isDigit)
+    | _ => l
+
+/-- A log record as leangrep prints it: the level, the Lean module that logs and its file
+(`Core.Flags.Parse` gives `Leangrep.Core.Flags.Parse|SRC/LEAN/CODE/Leangrep/Core/Flags/Parse.lean`),
+the line as `N` (`unpin`), then the message. -/
+def logLine (level mod msg : String) : String :=
+  s!"leangrep: {level}|Leangrep.{mod}|SRC/LEAN/CODE/Leangrep/{mod.replace "." "/"}.lean:N: {msg}"
+
 /-- The lines `--debug` and `--trace` write for a search of one file, through `Core.main`
-(`--no-config`, so the environment's `RIPGREP_CONFIG_PATH` does not matter): rg's text,
-targets, files and line numbers (compared with rg 15.2.0 by hand, session 104; difftest compares
-only whether stderr is empty). Only the `core` crate's lines are logged (D-027). -/
+(`--no-config`, so the environment's `RIPGREP_CONFIG_PATH` does not matter). The messages and
+the `LEVEL|target|file:line: msg` format are rg's (compared with rg 15.2.0 by hand, session 104);
+the target, file and line name the Lean code that logs (A-94). difftest compares only whether
+stderr is empty. Only the `core` crate's lines are logged (D-027). -/
 def test_log_lines : TestM Unit := do
   let (h, path) ← IO.FS.createTempFile
   h.putStr "hello\nworld\n"
   h.flush
   let p := path.toString
   let cwd := (← IO.currentDir).toString
-  let line (level target file : String) (n : Nat) (msg : String) : String :=
-    s!"leangrep: {level}|rg::{target}|crates/core/{file}:{n}: {msg}\n"
+  let line (level mod msg : String) : String := logLine level mod msg ++ "\n"
   let common :=
-    line "DEBUG" "flags::parse" "flags/parse.rs" 89
-      "not reading config files because --no-config is present"
-    ++ line "DEBUG" "flags::hiargs" "flags/hiargs.rs" 954 s!"read CWD from environment: {cwd}"
-    ++ line "DEBUG" "flags::hiargs" "flags/hiargs.rs" 1092 "number of paths given to search: 1"
-    ++ line "DEBUG" "flags::hiargs" "flags/hiargs.rs" 1103 "is_one_file? true"
-    ++ line "DEBUG" "flags::hiargs" "flags/hiargs.rs" 175 "using 1 thread(s)"
+    line "DEBUG" "Core.Flags.Parse" "not reading config files because --no-config is present"
+    ++ line "DEBUG" "Core.Flags.HiArgs" s!"read CWD from environment: {cwd}"
+    ++ line "DEBUG" "Core.Flags.HiArgs" "number of paths given to search: 1"
+    ++ line "DEBUG" "Core.Flags.HiArgs" "is_one_file? true"
+    ++ line "DEBUG" "Core.Flags.HiArgs" "using 1 thread(s)"
   -- `--no-ignore-global`: the global excludes file, if the machine has one, would add its
   -- `gitignore.rs:409` line (P11.18).
   let (code, out, err) ← capture ["--debug", "--no-config", "--no-ignore-global", "hello", p]
   checkEq "--debug exit" code 0
   checkEq "--debug stdout" out "hello\n"
-  checkEq "--debug stderr" err common
+  checkEq "--debug stderr" (unpin err) common
   let (code, out, err) ← capture ["--trace", "--no-config", "--no-ignore-global", "hello", p]
   checkEq "--trace exit" code 0
   checkEq "--trace stdout" out "hello\n"
-  checkEq "--trace stderr" err
-    (common ++ line "TRACE" "search" "search.rs" 255
-      s!"{p}: binary detection: BinaryDetection(Convert(0))"
-    ++ s!"leangrep: TRACE|grep_searcher::searcher|crates/searcher/src/searcher/mod.rs:711: \
-      Some({Logger.debugStr p}): searching using generic reader\n")
+  checkEq "--trace stderr" (unpin err)
+    (common ++ line "TRACE" "Core.Search" s!"{p}: binary detection: BinaryDetection(Convert(0))"
+    ++ line "TRACE" "Searcher.IO" s!"Some({Logger.debugStr p}): searching using generic reader")
   -- `--debug` after `--trace` lowers the level: no trace line.
   let (_, _, err) ← capture ["--trace", "--debug", "--no-config", "--no-ignore-global", "hello", p]
-  checkEq "--trace --debug stderr" err common
+  checkEq "--trace --debug stderr" (unpin err) common
   -- Without either flag nothing is logged. `--no-messages` does not hide the log.
   let (_, _, err) ← capture ["--no-config", "hello", p]
   checkEq "no flag stderr" err ""
   let (_, _, err) ← capture ["--debug", "--no-messages", "--no-config", "--no-ignore-global", "hello", p]
-  checkEq "--debug --no-messages stderr" err common
+  checkEq "--debug --no-messages stderr" (unpin err) common
   -- A special mode returns before anything is logged.
   for argv in [["--debug", "--version"], ["--debug", "-h"], ["--debug", "--help"],
       ["--trace", "-V"]] do
@@ -267,14 +279,14 @@ def test_facade_log_lines : TestM Unit := do
   let run (args : List String) : IO String := do
     let (_, _, err) ← capture (["--no-config", "--no-ignore-global", "--no-ignore-parent", "--sort", "path"] ++ args)
     let keep (l : String) :=
-      ["|grep_cli|", "|ignore::", "|grep_searcher"].any fun t => (l.splitOn t).length > 1
-    return "\n".intercalate ((err.splitOn "\n").filter keep)
-  let walk (line : Nat) (what path m : String) : String :=
-    s!"leangrep: DEBUG|ignore::walk|crates/ignore/src/walk.rs:{line}: {what} ./{path}: {m}"
-  let ign (path m : String) := walk 2011 "ignoring" path s!"Ignore(IgnoreMatch({m}))"
-  let wl (path m : String) := walk 2014 "whitelisting" path s!"Whitelist(IgnoreMatch({m}))"
+      ["|Leangrep.Cli|", "|Leangrep.Ignore.", "|Leangrep.Searcher."].any fun t => (l.splitOn t).length > 1
+    return unpin ("\n".intercalate ((err.splitOn "\n").filter keep))
+  let walk (what path m : String) : String :=
+    logLine "DEBUG" "Ignore.IO.Walk" s!"{what} ./{path}: {m}"
+  let ign (path m : String) := walk "ignoring" path s!"Ignore(IgnoreMatch({m}))"
+  let wl (path m : String) := walk "whitelisting" path s!"Whitelist(IgnoreMatch({m}))"
   let opened (path : String) :=
-    s!"leangrep: DEBUG|ignore::gitignore|crates/ignore/src/gitignore.rs:409: opened gitignore file: ./{path}"
+    logLine "DEBUG" "Ignore.IO.Dir" s!"opened gitignore file: ./{path}"
   let gi (orig act : String) (wl : Bool) :=
     s!"Gitignore(Glob \{ from: Some(\"./.ignore\"), original: \"{orig}\", actual: \"{act}\", \
       is_whitelist: {wl}, is_only_dir: false })"
@@ -286,7 +298,7 @@ def test_facade_log_lines : TestM Unit := do
       opened ".ignore",
       ign ".hid" "Hidden",
       ign ".ignore" "Hidden",
-      "leangrep: DEBUG|ignore::walk|crates/ignore/src/walk.rs:1998: ignoring ./big.txt: 8 bytes",
+      logLine "DEBUG" "Ignore.IO.Walk" "ignoring ./big.txt: 8 bytes",
       wl "keep.log" (gi "!keep.log" "**/keep.log" true),
       opened "sub/.ignore",
       ign "sub/.ignore" "Hidden",
@@ -312,14 +324,12 @@ def test_facade_log_lines : TestM Unit := do
       opened "sub/.ignore",
       ign "sub/.ignore" un, ign "sub/s.txt" un, ign "x.log" un]
     -- The searcher: a file read by the generic reader, and a multi-line search.
-    let mod (line : Nat) (msg : String) :=
-      s!"leangrep: TRACE|grep_searcher::searcher|crates/searcher/src/searcher/mod.rs:{line}: \
-        Some(\"a.txt\"): {msg}"
+    let mod (msg : String) := logLine "TRACE" "Searcher.IO" s!"Some(\"a.txt\"): {msg}"
     checkEq "--trace a.txt" (← run ["--trace", "hit", "a.txt"])
-      (mod 711 "searching using generic reader")
+      (mod "searching using generic reader")
     checkEq "--trace -U a.txt" (← run ["--trace", "-U", "hit\\n", "a.txt"]) <| "\n".intercalate [
-      mod 697 "reading entire file on to heap for multiline",
-      mod 702 "searching via multiline strategy"]
+      mod "reading entire file on to heap for multiline",
+      mod "searching via multiline strategy"]
     -- `--trace` only: `--debug` shows no searcher line.
     checkEq "--debug a.txt" (← run ["--debug", "hit", "a.txt"]) ""
   finally
@@ -327,15 +337,16 @@ def test_facade_log_lines : TestM Unit := do
     IO.FS.removeDirAll td
     Logger.setMaxLevel .warn
 
-/-- `is_readable_stdin`'s line (`cli/src/lib.rs:209`) for a pipe and for `/dev/null`, as rg
-15.2.0 prints it (session 132). The test driver runs itself with `LEANGREP_TEST_STDIN_LOG` set
-(`Tests/Main.lean`), which only calls `Cli.isReadableStdin` at `--debug`. A regular file, a
-closed stdin and a terminal (no line) were compared with rg by hand (PROGRESS.md session 132). -/
+/-- `is_readable_stdin`'s line (`cli/src/lib.rs:209`) for a pipe and for `/dev/null`: rg 15.2.0's
+message (session 132), with the target and file of the Lean code that logs (A-94). The test driver
+runs itself with `LEANGREP_TEST_STDIN_LOG` set (`Tests/Main.lean`), which only calls
+`Cli.isReadableStdin` at `--debug`. A regular file, a closed stdin and a terminal (no line) were
+compared with rg by hand (PROGRESS.md session 132). -/
 def test_stdin_log_line : TestM Unit := do
   let line (fifo : Bool) :=
-    s!"leangrep: DEBUG|grep_cli|crates/cli/src/lib.rs:209: for heuristic stdin detection on Unix, \
+    logLine "DEBUG" "Cli" s!"for heuristic stdin detection on Unix, \
       found that is_file=false, is_fifo={fifo} and is_socket=false, and thus concluded that \
-      is_stdin_readable={fifo}\n"
+      is_stdin_readable={fifo}" ++ "\n"
   for (name, stdin, fifo) in [("pipe", IO.Process.Stdio.piped, true), ("/dev/null", .null, false)] do
     let child ← IO.Process.spawn {
       cmd := (← IO.appPath).toString, stdin, stderr := .piped,
@@ -344,9 +355,28 @@ def test_stdin_log_line : TestM Unit := do
     let err ← child.stderr.readToEnd
     let code ← child.wait
     checkEq s!"{name} exit" code 0
-    checkEq s!"{name} stderr" err (line fifo)
+    checkEq s!"{name} stderr" (unpin err) (line fifo)
+
+/-- Error texts as rg 15.2.0 prints them, `leangrep: ` in place of `rg: ` and never naming rg
+(A-94; compared with rg by hand, session 493): no pattern, a file that does not exist (Rust's
+`io::Error` text, one line), and a regex that does not parse (the pattern with a `^` under the
+error, then the message). -/
+def test_error_texts : TestM Unit := do
+  let (code, _, err) ← capture []
+  checkEq "no pattern exit" code 2
+  checkEq "no pattern stderr" err "leangrep: leangrep requires at least one pattern to execute a search\n"
+  let missing := "/nonexistent-leangrep-test/x.txt"
+  -- The error sets the process-wide `errored`; clear it so later runs in this process exit 0.
+  let (code, _, err) ← try capture ["--no-config", "x", missing] finally Messages.erroredRef.set false
+  checkEq "missing file exit" code 2
+  checkEq "missing file stderr" err
+    s!"leangrep: {missing}: IO error for operation on {missing}: No such file or directory (os error 2)\n"
+  let (code, _, err) ← capture ["--no-config", "(a|b", "/dev/null"]
+  checkEq "regex error exit" code 2
+  checkEq "regex error stderr" err "leangrep: regex parse error:\n    (?:(a|b)\n    ^\nerror: unclosed group\n"
 
 def run : TestM Unit := do
+  test_error_texts
   test_ngrams
   test_jaccard_index
   test_find_similar_names

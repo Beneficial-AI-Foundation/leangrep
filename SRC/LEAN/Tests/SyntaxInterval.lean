@@ -539,7 +539,11 @@ def intervalStatementsU (rounds : Nat) : Array Tally := Id.run do
 def reportTallies (ts : Array Tally) (what : String) : TestM Unit := do
   for t in ts do
     let counts := s!"{t.held} runs, {t.bad} failures"
-    IO.println s!"  [{what}] {t.name}: {counts}"
+    let note :=
+      if t.name.startsWith "canonU_ext without" then " (failures expected: this checks that the statement is false)"
+      else if t.name.startsWith "(sets whose flag lies" then " (failures counted, not checked)"
+      else ""
+    IO.println s!"  [{what}] {t.name}: {counts}{note}"
     if t.name.startsWith "canonU_ext without" then
       -- the statement without `¬ GapPair` is false; the run must find that
       check s!"{what} {t.name}" (t.bad > 0) "no counterexample found"

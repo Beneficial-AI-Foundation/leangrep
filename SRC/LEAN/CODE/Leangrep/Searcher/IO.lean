@@ -77,13 +77,11 @@ def searchFileMaybePath (self : Searcher) (matcher : M) (cache : Cache)
     let p := match path with
       | some p => s!"Some({Log.debugStr p.toString})"
       | none => "None"
-    let trace (line : Nat) (msg : String) :=
-      Log.trace "grep_searcher::searcher" "crates/searcher/src/searcher/mod.rs" line s!"{p}: {msg}"
     if self.multiLineWithMatcher matcher then
-      trace 697 "reading entire file on to heap for multiline"
-      trace 702 "searching via multiline strategy"
+      Log.trace "Leangrep.Searcher.IO" "SRC/LEAN/CODE/Leangrep/Searcher/IO.lean" 81 s!"{p}: reading entire file on to heap for multiline"
+      Log.trace "Leangrep.Searcher.IO" "SRC/LEAN/CODE/Leangrep/Searcher/IO.lean" 82 s!"{p}: searching via multiline strategy"
     else
-      trace 711 "searching using generic reader"
+      Log.trace "Leangrep.Searcher.IO" "SRC/LEAN/CODE/Leangrep/Searcher/IO.lean" 84 s!"{p}: searching using generic reader"
   self.searchReaderWith matcher cache file writeTo lineBuffer
 
 /-- Search an open file and report to the sink. -/

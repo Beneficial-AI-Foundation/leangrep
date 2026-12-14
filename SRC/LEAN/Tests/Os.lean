@@ -608,9 +608,12 @@ def resolveTests (dir : String) : TestM Unit := do
   -- A directory path that ends in `/` is joined as Rust's `Path::join` does.
   let slash ← Os.IO.resolveEntries (dir ++ "/") #[("ok", 4)]
   check "resolveEntries: a directory path ending in a slash" (isTy slash[0]!.2 .file) ""
-  -- The error is the one `lstat` gives: the vanished entry's `IO.Error` names its path.
+  -- The error is the one `lstat` gives: the vanished entry's `IO.Error` names its path (in the
+  -- error's file name; its text is Rust's `io::Error`, which has none: A-94).
   match (got[6]!).2 with
-  | .error e => check "resolveEntries: the error names the entry's path" ((toString e).contains "missing") (toString e)
+  | .error e@(.noFileOrDirectory fn _ _) =>
+    check "resolveEntries: the error names the entry's path" (fn.contains "missing") (toString e)
+  | .error e => check "resolveEntries: the error names the entry's path" false (toString e)
   | .ok _ => check "resolveEntries: the error names the entry's path" false ""
 
 /-- `readDirEntries` over the fixture: the same names and types as `readDir`, every type found. -/

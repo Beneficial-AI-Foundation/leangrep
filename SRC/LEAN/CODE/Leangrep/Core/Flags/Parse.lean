@@ -257,14 +257,14 @@ def parseLow (rawargs : List String) : IO (ParseResult LowArgs) := do
   if let some special := low.special then return .special special
   -- If the end user says no config, then respect it.
   if low.noConfig then
-    Logger.debug "rg::flags::parse" "crates/core/flags/parse.rs" 89
+    Logger.debug "Leangrep.Core.Flags.Parse" "SRC/LEAN/CODE/Leangrep/Core/Flags/Parse.lean" 260
       "not reading config files because --no-config is present"
     return finish low
   -- If the file gave nothing (it is empty, or `RIPGREP_CONFIG_PATH` is not set), there is no
   -- need to parse again.
   let configArgs ← Config.args
   if configArgs.isEmpty then
-    Logger.debug "rg::flags::parse" "crates/core/flags/parse.rs" 97
+    Logger.debug "Leangrep.Core.Flags.Parse" "SRC/LEAN/CODE/Leangrep/Core/Flags/Parse.lean" 267
       "no extra arguments found from configuration file"
     return finish low
   -- The final arguments are the command line's, after the configuration's.

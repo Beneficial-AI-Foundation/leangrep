@@ -78,7 +78,7 @@ namespace GitignoreBuilder
 def addPath (self : GitignoreBuilder) (path : String) : IO (GitignoreBuilder × Option Error) := do
   try
     let file ← Os.IO.openRead path
-    Log.debug "ignore::gitignore" "crates/ignore/src/gitignore.rs" 409
+    Log.debug "Leangrep.Ignore.IO.Gitignore" "SRC/LEAN/CODE/Leangrep/Ignore/IO/Gitignore.lean" 81
       s!"opened gitignore file: {path}"
     return self.add path (← file.readBinToEnd)
   catch e => return (self, some (.withPath path (.io (toString e))))

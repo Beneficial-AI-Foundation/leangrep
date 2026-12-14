@@ -56,7 +56,7 @@ variable is unset or empty; a file that cannot be read is a message and none. -/
 def args : IO (Array String) := do
   let path ← match ← Os.IO.getEnvOs "RIPGREP_CONFIG_PATH" with
     | none =>
-      Logger.debug "rg::flags::config" "crates/core/flags/config.rs" 19
+      Logger.debug "Leangrep.Core.Flags.Config" "SRC/LEAN/CODE/Leangrep/Core/Flags/Config.lean" 59
         "RIPGREP_CONFIG_PATH environment variable is not set, \
          therefore not reading any config file"
       return #[]
@@ -68,7 +68,7 @@ def args : IO (Array String) := do
     return #[]
   | .ok (args, errs) =>
     for err in errs do Messages.message s!"{path}:{err}"
-    Logger.debug "rg::flags::config" "crates/core/flags/config.rs" 47
+    Logger.debug "Leangrep.Core.Flags.Config" "SRC/LEAN/CODE/Leangrep/Core/Flags/Config.lean" 71
       s!"{path}: arguments loaded from config file: {Logger.debugStrs args}"
     return args
 

@@ -3246,6 +3246,38 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   deliberate difference from Rust's `messages.rs` within D-015, which compares no stderr text. The log targets
   (`rg::flags::parse`, ...) keep Rust's module paths. Committed on `main`, after A-91 and A-92 (merged from
   `veriapps-challenge`, PRs #5 and #10).
+- **A-94 (leangrep_feedback.pdf, a VeriApps review of 13-14 Dec 2026; A-93, D-015; 2026-12-14, the user,
+  session 493).** The review (untracked, at the repository root) had 20 findings on the store page, the certificate
+  (5501, commit `80cb8a85`) and the Linux download. The site's half is planned in `veriapps-site-plan.md` and VAL-2
+  (no Security, Privacy or Stability specs) is deferred to `val2-categories-plan.md` (both untracked, at the root).
+  The user's choices for leangrep's half:
+  - **The next release is `0.1.0-poc.2`**: `Version.generateDigits` and `lakefile.lean` say so (A-93's rule: they
+    carry the release tag's version).
+  - **leangrep never presents itself as rg or ripgrep.** The messages that said "ripgrep" now say leangrep (no
+    pattern, nothing searched, the `-V` and `--pcre2-version` descriptions). The attribution "port of ripgrep 15.2.0"
+    stays (`--version`, `--help`), and `RIPGREP_CONFIG_PATH` stays (rg's config interface). A log record
+    (`--debug`, `--trace`) names the Lean code that logs, "the Lean pattern, pointing at the correct file" in the
+    user's words: `DEBUG|Leangrep.Core.Flags.Parse|SRC/LEAN/CODE/Leangrep/Core/Flags/Parse.lean:260: ...` where it
+    was `DEBUG|rg::flags::parse|crates/core/flags/parse.rs:89: ...`. The format and messages stay rg's. Lean 4.35 has
+    no source-line built-in and an elaborator would need `import Lean` in CODE, so each call writes its module, file
+    and line as literals, and `scripts/lint.sh` checks them (and that no string in CODE names rg or ripgrep, the
+    attribution aside). The log tests mask the line numbers (`unpin`), which lint checks for every call.
+  - **Error texts match rg's** (LIN-2, LIN-3): `RegexSyntax/Error.lean` ports `error.rs`'s `Formatter` (the pattern
+    with `^` under the error, `~` lines for a pattern over several lines), and an `IO.Error` prints as Rust's
+    `io::Error` (`No such file or directory (os error 2)`, one line: `Os.IO.displayError`, an instance above the
+    standard library's). The v4.35 runtime lower-cases the first letter of the `strerror` text; `displayError`
+    capitalises it back (every glibc text starts with a capital). Compared with rg 15.2.0 by hand: identical apart from
+    the `leangrep: ` prefix. D-015 still compares no stderr text; the Lean suites pin these.
+  - Also: `--help` names the refused flags (LIN-4, generated from `supported := false`); the release archives carry
+    `SRC/packaging/README.release.md` as their README, not the repository's (STORE-6), and require `LICENSE`;
+    expected failures are labelled where a suite prints them (VAL-6) and TESTING.md names a quick subset;
+    `gen-specs-csv.py --check` runs in CI (VAL-3).
+  - **Accepted deviations from the VeriApps Guide** (review lines G1, G16): the working files (CLAUDE.md, PLAN.md,
+    PROGRESS.md, ...) stay at the root, and the C files stay in `SRC/LEAN/c` (the lakefile and lint name that
+    folder), not `SRC/NATIVE`.
+  - Already done before the review was written, released with the next certificate: LICENSE with the upstream
+    notices (STORE-1, LIN-5), the full version and the `leangrep: ` prefix (STORE-9, LIN-1; A-93), and 7 PRIMARY specs
+    in place of 30 (VAL-1, VAL-4; A-87, A-88).
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
 P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):

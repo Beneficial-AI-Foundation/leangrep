@@ -78,7 +78,7 @@ def build (self : HaystackBuilder) (dent : DirEntry) : IO (Option Haystack) := d
   -- We got nothing. Emit a debug message, but only if this isn't a directory. Otherwise,
   -- emitting messages for directories is just noisy.
   unless ← hay.isDir do
-    Logger.debug "rg::haystack" "crates/core/haystack.rs" 70
+    Logger.debug "Leangrep.Core.Haystack" "SRC/LEAN/CODE/Leangrep/Core/Haystack.lean" 81
       s!"ignoring {hay.dent.path}: failed to pass haystack filter: \
          file type: {debugFileType hay.dent.fileType}, metadata: not shown"
   return none

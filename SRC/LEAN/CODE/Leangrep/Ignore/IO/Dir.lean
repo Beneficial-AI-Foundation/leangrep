@@ -26,7 +26,7 @@ instance : FileSystem IO where
       let file ← Os.IO.openRead p
       let name := (p.splitOn "/").getLast!
       if name != ".git" && name != "commondir" then
-        Log.debug "ignore::gitignore" "crates/ignore/src/gitignore.rs" 409
+        Log.debug "Leangrep.Ignore.IO.Dir" "SRC/LEAN/CODE/Leangrep/Ignore/IO/Dir.lean" 29
           s!"opened gitignore file: {p}"
       return .ok (← file.readBinToEnd)
     catch e => return .error (toString e)

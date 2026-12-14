@@ -54,6 +54,27 @@ check "SPEC/PROOF: bv_decide is not allowed (it adds an axiom per lemma; prove b
 check "PROOF may be imported only by PROOF" '^import PROOF' '^(CODE|SPEC|Tests|tools)/'
 check "SPEC may be imported only by SPEC and PROOF" '^import SPEC' '^(CODE|Tests|tools)/'
 
+# leangrep never presents itself as rg or ripgrep (DECISIONS.md A-94): no string in CODE names
+# them, apart from the attribution "port of ripgrep 15.2.0" (`--version`; `--help` says it too).
+check "a string in CODE names rg or ripgrep (leangrep never presents itself as rg, A-94)" \
+  '"[^"]*\b(rg|ripgrep)\b' '^CODE/' ':[0-9]+:\s*(--|/-)|-- [^"]*\b(rg|ripgrep)\b[^"]*$|port of ripgrep 15\.2\.0'
+# A log record names the Lean code that logs (A-94): every `Log.`/`Logger.` warn, debug or trace
+# call in CODE gives literally its module, its path from the repository root and its own line.
+check "a log call's target, file and line must be literals (see the next check)" \
+  '\b(Log|Logger)\.(warn|debug|trace) ' '^CODE/' '\b(Log|Logger)\.(warn|debug|trace) "[^"]*" "[^"]*" [0-9]+'
+logs=$(files '^CODE/' | xargs -r awk '
+  match($0, /(Log|Logger)\.(warn|debug|trace) "[^"]*" "[^"]*" [0-9]+/) {
+    mod = FILENAME; sub(/^CODE\//, "", mod); sub(/\.lean$/, "", mod); gsub(/\//, ".", mod)
+    want = "\"" mod "\" \"SRC/LEAN/" FILENAME "\" " FNR
+    got = substr($0, RSTART, RLENGTH); sub(/^[^ ]+ /, "", got)
+    if (got != want) print FILENAME ":" FNR ": " got "  should be  " want
+  }' /dev/null)
+if [ -n "$logs" ]; then
+  echo "lint: a log call does not name its own module, file and line (A-94):"
+  echo "$logs" | sed 's/^/  /'
+  status=1
+fi
+
 # The files that hold the two runnable semantics (the specs are stated with them).
 GLOB_SEM=SPEC/LeangrepSpec/Defs/Globset/Glob.lean
 HIR_SEM=SPEC/LeangrepSpec/Defs/RegexSyntax/Hir.lean

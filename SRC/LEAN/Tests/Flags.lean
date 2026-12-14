@@ -1182,6 +1182,8 @@ def help_and_version : TestM Unit := do
         let all := long :: (short.toList ++ flag.aliases.toList.map (s!"--{·}") ++
           flag.nameNegated.toList.map (s!"--{·}"))
         for name in all do check s!"{n} omits {name}" (!names.contains name)
+        -- ... but the paragraph of refused flags names it (A-94).
+        check s!"{n} names refused {long}" ((Doc.Help.refusedText.splitOn long).length > 1)
     -- Nothing else is listed: as many names as core flags' long and short names.
     let core := Defs.FLAGS.filter (·.supported)
     checkEq s!"{n} name count" names.length
@@ -1196,7 +1198,10 @@ def help_and_version : TestM Unit := do
     checkEq s!"special {argv} exit" code 0
     checkEq s!"special {argv} stdout" out (text.trimAsciiEnd.toString ++ "\n")
     checkEq s!"special {argv} stderr" err ""
-  check "version names leangrep" (Doc.Version.generateShort.startsWith "leangrep 0.1.0-poc.1 ")
+  check "version names leangrep" (Doc.Version.generateShort.startsWith "leangrep 0.1.0-poc.2 ")
+  -- The refused flags are named in the help text itself, and no line of it is over 80 columns.
+  check "help names refused flags" ((Doc.Help.generateShort.splitOn Doc.Help.refusedText).length > 1)
+  check "refused text fits 80 columns" ((Doc.Help.refusedText.splitOn "\n").all (·.length ≤ 80))
 
 def run : TestM Unit := do
   test_case_sensitive

@@ -32,7 +32,7 @@ open Leangrep.Core.Flags
 
 /-- `eprint_nothing_searched`. -/
 def eprintNothingSearched : IO Unit :=
-  Messages.errMessage "No files were searched, which means ripgrep probably applied a filter \
+  Messages.errMessage "No files were searched, which means leangrep probably applied a filter \
     you didn't expect.\nRunning with --debug will show why files are being skipped."
 
 /-- The walker of `walk_builder()?.build()`, printing the `add_ignore` errors as

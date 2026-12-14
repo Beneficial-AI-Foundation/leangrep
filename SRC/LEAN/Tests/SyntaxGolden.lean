@@ -196,7 +196,46 @@ def printTests : List (String × Bool × List String × List String) := [
     "\\p{X!=Y}", "\\P{X!=Y}"])
 ]
 
+/-- The tests of `error.rs`, ported literally (A-94: `Formatter` is ported). `assert_panic_message`
+parses with `ast::parse::Parser::new()` and compares the error's `to_string`. -/
+def assertPanicMessage (name pattern expected : String) : TestM Unit :=
+  match Ast.parse {} pattern with
+  | .ok _ => check name false "regex should not have parsed"
+  | .error e => checkEq name (toString (Error.parse e)) expected.trimAscii.toString
+
+def errorTests : TestM Unit := do
+  -- regression_464: the formatter does not panic on a pattern that ends in `\n`.
+  let ok := match Ast.parse {} "a{\n" with
+    | .ok _ => false
+    | .error e => !(toString (Error.parse e)).isEmpty
+  check "error/regression_464" ok "parsed, or an empty message"
+  assertPanicMessage "error/repetition_quantifier_expects_a_valid_decimal" "\\\\u{[^}]*}" "
+regex parse error:
+    \\\\u{[^}]*}
+        ^
+error: repetition quantifier expects a valid decimal
+"
+  -- Not in Rust: the two other shapes, as rg 15.2.0 prints them (session 493): a pattern over
+  -- two lines (numbered lines between `~` lines), and an error with an auxiliary span.
+  let divider := String.ofList (List.replicate 79 '~')
+  assertPanicMessage "error/multi-line" "(?:a\n(b)" s!"
+regex parse error:
+{divider}
+1: (?:a
+   ^
+2: (b)
+{divider}
+error: unclosed group
+"
+  assertPanicMessage "error/auxiliary span" "(?:(?i)(?i-i)" "
+regex parse error:
+    (?:(?i)(?i-i)
+             ^ ^
+error: duplicate flag
+"
+
 def runAst : TestM Unit := do
+  errorTests
   let records ← load
   IO.println s!"syntax-ast: {records.size} golden records loaded"
   let errors := records.filter (·.ast matches .error _)

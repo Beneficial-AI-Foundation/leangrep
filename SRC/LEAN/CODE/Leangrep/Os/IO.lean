@@ -30,8 +30,30 @@ Deliberate differences from Rust and from the standard library:
 - `readStdin` is `read(2)` on descriptor 0 (the one shim function that takes no path), for
   Rust's `Stdin` (`Searcher/IO.lean`): Lean's stream waits for a full read. `withReadFd` is the
   same `read(2)` on a file it opened, for `-f` (`Cli/Pattern.lean`, P12R.2d).
+- An `IO.Error` prints as Rust's `io::Error` does (`displayError`, A-94): `No such file or
+  directory (os error 2)` on one line, where Lean's own text is `no such file or directory (error
+  code: 2)` with the file name on a second line. Every module that shows an `IO.Error` imports this
+  one, so the instance below is the one `toString` and `s!"{e}"` use throughout the port.
 -/
 namespace Leangrep.Os.IO
+
+/-- Rust's `Display` of an `io::Error`: an OS error is its `strerror` text and code,
+`"{strerror} (os error {code})"`. Lean's `details` is that `strerror` text
+(`lean_decode_io_error`) with its first letter made lower case by the v4.35 runtime; every glibc
+`strerror` text starts with a capital, so `capitalize` gives it back. A Lean user error is its
+message. -/
+def displayError : IO.Error → String
+  | .alreadyExists _ c d | .otherError c d | .resourceBusy c d | .resourceVanished c d
+  | .unsupportedOperation c d | .hardwareFault c d | .unsatisfiedConstraints c d
+  | .illegalOperation c d | .protocolError c d | .timeExpired c d | .interrupted _ c d
+  | .noFileOrDirectory _ c d | .invalidArgument _ c d | .permissionDenied _ c d
+  | .resourceExhausted _ c d | .inappropriateType _ c d | .noSuchThing _ c d =>
+    s!"{d.capitalize} (os error {c})"
+  | .unexpectedEof => "unexpected end of file"
+  | .userError msg => msg
+
+/-- Above the standard library's instance, so every `IO.Error` the port shows is in Rust's form. -/
+instance (priority := high) instToStringIOError : ToString IO.Error := ⟨displayError⟩
 
 /-- `std::env::args_os()` without the program name: the OS strings of the arguments.
 
