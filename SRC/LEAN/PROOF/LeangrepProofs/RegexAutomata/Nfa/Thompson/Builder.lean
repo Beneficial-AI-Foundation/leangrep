@@ -3007,7 +3007,9 @@ theorem Shaped.accepts_iff {S : Array Builder.State} {nfa : NFA} {rm : Array Sta
 
 end Builder
 
-/-- `Builder.build` keeps the paths: the built NFA accepts from its start states exactly what the builder
+/-- primary-spec (regex-automata): `Builder.build` gives a well-formed NFA that accepts from its start states exactly
+what the builder accepts from the states they came from.
+`Builder.build` keeps the paths: the built NFA accepts from its start states exactly what the builder
 accepts from the states they came from, and it is `NFA.WF`. -/
 theorem Builder.build_spec (b : Builder) (a u : StateID) (nfa : NFA) (h : b.build a u = .ok nfa)
     (hcl : Builder.Closed b.states) (hge : Builder.GotoEnds b.states) (hsz : b.states.size ≤ StateID.LIMIT)

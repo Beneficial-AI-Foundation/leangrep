@@ -2440,3 +2440,15 @@ theorem Literal.Extractor.extract_exactIs (self : Extractor) (hk : self.kind = .
 /-- info: 'Leangrep.RegexSyntax.Hir.Literal.Extractor.extract_exactIs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Literal.Extractor.extract_exactIs
+
+open Leangrep.RegexSyntax.Hir.Literal in
+/-- primary-spec (regex-syntax): the prefix extractor's literals cover every match, and are exact when the expression
+has no look-around: the union of `extract_covers` and `extract_exactIs`; the suffix extractor is not covered. -/
+theorem Literal.Extractor.extract_spec (self : Extractor) (hk : self.kind = .«prefix») {h : Hir} (hw : WF h) :
+    (∀ (lm : LookMatcher) (hay : ByteArray) (hs : Nat), SeqCovers (self.extract h) (MR hay (Matches lm hay hs h))) ∧
+    (h.props.lookSet.isEmpty = true → SeqExactIs (self.extract h) (Everywhere h)) :=
+  ⟨fun lm hay hs => Literal.Extractor.extract_covers self hk lm hay hs hw, Literal.Extractor.extract_exactIs self hk hw⟩
+
+/-- info: 'Leangrep.RegexSyntax.Hir.Literal.Extractor.extract_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Literal.Extractor.extract_spec

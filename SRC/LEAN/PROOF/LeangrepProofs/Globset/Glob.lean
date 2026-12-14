@@ -134,6 +134,8 @@ private theorem any_range_iff (n : Nat) (P : Nat → Bool) :
 private theorem notSep_iff (ls : Bool) (b : UInt8) :
     (!(ls && b == 47)) = true ↔ (ls = true → b ≠ 47) := by cases ls <;> simp
 
+/-- primary-spec (globset): the runnable glob matcher `matchesB` decides the glob semantics, for tokens without
+alternates. -/
 theorem matchesB_iff (o : GlobOptions) (ts : List Token) (h : ∀ t, t ∈ ts → ∀ alts, t ≠ .alternates alts)
     (w : List UInt8) : matchesB o ts w = true ↔ Matches o ts w := by 
   induction ts generalizing w with
@@ -321,6 +323,7 @@ theorem literalString_eq (ts : Array Token) (s : String) (h : literalString ts =
   rw [hl', hs]
   simp
 
+/-- primary-spec (globset): a glob whose literal is `lit` matches exactly the path `lit`. -/
 theorem literal_spec (g : Glob) (lit : String) (h : g.literal = some lit) (p : ByteArray) :
     GlobMatches g p ↔ p = lit.toUTF8 := by
   have gf : (guard False : Option Unit) = none := rfl
@@ -1130,6 +1133,7 @@ theorem basename_of_hasName (p : ByteArray) (hp : HasName p) :
         exact absurd hd' hd
       · rfl
 
+/-- primary-spec (globset): a glob whose basename literal is `lit` matches exactly the paths whose basename is `lit`. -/
 theorem basenameLiteral_spec (g : Glob) (lit : String) (h : g.basenameLiteral = some lit) (p : ByteArray)
     (hp : HasName p) : GlobMatches g p ↔ (Candidate.fromBytes p).basename = lit.toUTF8 := by
   obtain ⟨rest, hr, hl⟩ : ∃ rest, g.basenameTokens = some rest ∧ literalString rest = some lit := by
@@ -1650,6 +1654,7 @@ theorem ext_suffix (p : ByteArray) (hp : HasName p) (X : List UInt8) (hX : X ≠
       rw [extract_toList] at h
       exact ⟨pre0 ++ c.data.toList.take i, by rw [← h, hp0, List.append_assoc, List.take_append_drop]⟩
 
+/-- primary-spec (globset): a glob whose extension is `ext` matches exactly the paths whose extension is `ext`. -/
 theorem ext_spec (g : Glob) (ext : String) (h : g.ext = some ext) (p : ByteArray) (hp : HasName p) :
     GlobMatches g p ↔ (Candidate.fromBytes p).ext = ext.toUTF8 := by
   obtain ⟨hci, pre, rest, hpre, htok, hd, hs, hext⟩ := ext_tokens g ext h
@@ -2108,6 +2113,19 @@ theorem suffix_spec (g : Glob) (suf : String) (comp : Bool) (h : MatchStrategy.n
 /-- info: 'Leangrep.Globset.suffix_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms suffix_spec
+
+/-- primary-spec (globset): for the prefix and suffix strategies, the strategy's test agrees with the glob: the union of
+`prefix_spec` and `suffix_spec`; the other eight strategies are not covered here. -/
+theorem MatchStrategy.new_spec (g : Glob) (p : ByteArray) :
+    (∀ (pre : String), MatchStrategy.new g = .prefix pre →
+      (GlobMatches g p ↔ Strategy.startsWith pre.toUTF8 p = true)) ∧
+    (∀ (suf : String) (comp : Bool), MatchStrategy.new g = .suffix suf comp →
+      (GlobMatches g p ↔ (Strategy.endsWith suf.toUTF8 p = true ∨ (comp = true ∧ p = (suf.drop 1).toString.toUTF8)))) :=
+  ⟨fun pre h => prefix_spec g pre h p, fun suf comp h => suffix_spec g suf comp h p⟩
+
+/-- info: 'Leangrep.Globset.MatchStrategy.new_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms MatchStrategy.new_spec
 
 theorem suffix_ne_empty (g : Glob) (suf : String) (comp : Bool) (h : g.suffix = some (suf, comp)) : suf ≠ "" := by
   exact (suffix_tokens g suf comp h).2.1

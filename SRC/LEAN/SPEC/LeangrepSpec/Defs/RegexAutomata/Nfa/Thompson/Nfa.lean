@@ -88,15 +88,16 @@ end Leangrep.RegexAutomata.Nfa.Thompson
 namespace Leangrep.RegexAutomata.Nfa.Thompson
 open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
 open Leangrep.RegexAutomata.Util.Look (LookMatcher)
-/-- Pattern `pid` of `nfa` matches `[s, e)` inside the search `input`: from the anchored start
-state, or from the pattern's own in a search anchored to it. -/
+/-- Pattern `pid` of `nfa` matches `[s, e)` inside the search `input`, in its haystack up to its end
+(`input.logical`, A-80): from the anchored start state, or from the pattern's own in a search anchored
+to it. -/
 def NFA.InputMatch (nfa : NFA) (input : Input) (pid : PatternID) (s e : Nat) : Prop :=
   input.start ≤ s ∧ e ≤ input.end ∧
     match input.anchored with
-    | .no => NFA.AcceptsFrom nfa input.haystack input.haystackStart nfa.startAnchored pid s e
-    | .yes => s = input.start ∧ NFA.AcceptsFrom nfa input.haystack input.haystackStart nfa.startAnchored pid s e
+    | .no => NFA.AcceptsFrom nfa input.logical input.haystackStart nfa.startAnchored pid s e
+    | .yes => s = input.start ∧ NFA.AcceptsFrom nfa input.logical input.haystackStart nfa.startAnchored pid s e
     | .pattern p => s = input.start ∧ pid = p ∧
-        ∃ sid, nfa.startPattern p = some sid ∧ NFA.AcceptsFrom nfa input.haystack input.haystackStart sid pid s e
+        ∃ sid, nfa.startPattern p = some sid ∧ NFA.AcceptsFrom nfa input.logical input.haystackStart sid pid s e
 
 end Leangrep.RegexAutomata.Nfa.Thompson
 
@@ -126,9 +127,11 @@ end Leangrep.RegexAutomata.Nfa.Thompson
 namespace Leangrep.RegexAutomata.Nfa.Thompson
 open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
 open Leangrep.RegexAutomata.Util.Look (LookMatcher)
-/-- What a search needs of its input. -/
+/-- What a search needs of its input: the span ends at or before the haystack's end, which is at
+or before the haystack's size (A-80). -/
 structure _root_.Leangrep.RegexAutomata.Input.Valid (input : Input) : Prop where
-  end_le : input.end ≤ input.haystack.size
+  end_le : input.end ≤ input.haystackEnd
+  hend_le : input.haystackEnd ≤ input.haystack.size
   hs_le : input.haystackStart ≤ input.start
   size_lt : input.haystack.size < USize.size
 
@@ -138,10 +141,11 @@ namespace Leangrep.RegexAutomata.Nfa.Thompson
 open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
 open Leangrep.RegexAutomata.Util.Look (LookMatcher)
 /-- What the searches' skip needs of a prefilter, on one input: from any position, none means no
-match starts from there on, and a candidate is not after the first position where a match starts. -/
+match starts from there on, and a candidate is not after the first position where a match starts.
+It reads the haystack up to its end (`input.logical`, A-80). -/
 def PrefilterSkips (pre : Util.Prefilter) (input : Input) (Starts : Nat → Prop) : Prop :=
   ∀ pos, input.start ≤ pos → pos ≤ input.end →
-    match pre.find input.haystack ⟨pos, input.end⟩ with
+    match pre.find input.logical ⟨pos, input.end⟩ with
     | none => ∀ p, pos ≤ p → ¬ Starts p
     | some sp => pos ≤ sp.start ∧ ∀ p, pos ≤ p → p < sp.start → ¬ Starts p
 

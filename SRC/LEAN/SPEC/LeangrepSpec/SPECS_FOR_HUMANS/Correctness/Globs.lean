@@ -43,31 +43,20 @@ import CODE.Leangrep.Searcher.Sink
 /-!
 # Glob patterns
 
-What a glob such as `*.rs` or `**/target` matches, the shortcuts leangrep uses for common kinds of
-globs, and the set of globs that `--glob`, `--type` and ignore files are checked against.
+The set of globs that `--glob`, `--type` and ignore files are checked against reports exactly the
+globs that match a path. The shortcuts behind it and the glob definition's executable twin are
+supporting specs (`SECONDARY_SPECS/Globs.lean`).
 -/
-
-namespace Leangrep.Globset
-
-/--PRIMARY SPEC
-leangrep's executable description of what a glob pattern (as in *.rs) matches agrees exactly with
-the mathematical definition the other proofs use, for every glob without {a,b} alternatives.
--/
-def _root_.LeangrepSpec.runnable_glob_semantics_agrees : Prop :=
-  ∀ (o : GlobOptions) (ts : List Token) (h : ∀ t, t ∈ ts → ∀ alts, t ≠ .alternates alts)
-      (w : List UInt8),
-    matchesB o ts w = true ↔ Matches o ts w
-
-end Leangrep.Globset
 
 namespace Leangrep.Globset.GlobSet
 open RegexAutomata AhoCorasick.Packed
 
 /--PRIMARY SPEC
 For a set of globs leangrep has built, and a path that has a file name (or is empty), the set
-reports exactly the globs that match the path, in increasing order without repeats. For globs
-checked through their regular expression, this assumes that regular expression decides what the glob
-matches (checked by tests, not proved).
+reports exactly the globs whose parsed form matches the path, in increasing order without repeats.
+For the globs of the set checked through their regular expression, this assumes that each one's
+regular expression decides what its glob matches (checked by tests, not proved). Turning glob text
+(--glob, --type, a .gitignore line) into its parsed form is tested, not proved.
 -/
 def _root_.LeangrepSpec.glob_set_matches_exactly : Prop :=
   ∀ (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs = .ok set)

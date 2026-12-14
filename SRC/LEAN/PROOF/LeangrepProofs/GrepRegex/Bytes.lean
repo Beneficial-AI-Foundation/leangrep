@@ -292,7 +292,7 @@ theorem stripFromMatch_bytes (h h' : Hir) (hwf : h.WF) (lt : Matcher.LineTermina
       rw [hb]
       exact stripFromMatchAscii_bytes h1' h' hw1 _ hok
 
-theorem ConfiguredHIR.new_bytes (htr : TranslatesWF) (config : Config) (patterns : Array String)
+theorem ConfiguredHIR.new_bytes (config : Config) (patterns : Array String) (htr : TranslatesWFOn config patterns)
     (chir : ConfiguredHIR) (hok : ConfiguredHIR.new config patterns = .ok chir) (lt : Matcher.LineTerminator)
     (hlt : chir.config.lineTerminator = some lt) : HirBytes (· ≠ lt.asByte) chir.hir := by
   have hlt' := hlt
@@ -310,7 +310,7 @@ theorem ConfiguredHIR.new_bytes (htr : TranslatesWF) (config : Config) (patterns
       · cases hok
       · rename_i hir hhir
         have htra := mapError_ok _ _ _ hhir
-        have hw := htr _ _ _ _ _ hpa htra
+        have hw := htr _ _ _ _ hpa htra
         split at hok
         · split at hok
           · cases hok

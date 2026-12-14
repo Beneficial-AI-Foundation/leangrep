@@ -36,6 +36,9 @@ Decisions that bind every session. Three parts:
     in `Leangrep/Memchr.lean`, on the FFI policy's terms (the Lean body stays the definition,
     differential tests) and on the user's condition that no theorem of `LeangrepProofs` breaks.
     SIMD stays out of scope everywhere else.
+  - **Amended 2026-12-04 (A-77, Q-86).** SIMD is also allowed for Teddy (the packed searcher of
+    `aho-corasick`), on the same terms: C behind `@[extern]` with a Lean body that stays the
+    definition, differential tests, and no theorem of `LeangrepProofs` broken.
 - **Correctness before performance.** A slow but correct engine is fine.
 
 ## 2. Made during planning (2026-11-17)
@@ -110,6 +113,9 @@ without `reference/`.
   were evaluated and rejected for the port itself (D-020). Adding a dependency needs a
   proposal in part 3.
 - Changing the toolchain is a proposal too: it can change behaviour and build times.
+- Commit `376f82f` (2026-12-03) moved the pin to `v4.35.0-rc3`, the toolchain VeriLib's builders pinned;
+  the user moved it to `v4.35.0` on 2026-12-08 and then back to `v4.35.0-rc3` on `main`, the bump kept on the
+  branch `toolchain/v4.35.0` (A-86).
 
 ### D-005 Layout: one library, modules mirror the Rust crates, IO fenced by path
 
@@ -2815,7 +2821,422 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     are not planned either. Step 2 ends with P21.10; PR-64 stays as the record of what a line still allocates after it.
   - Statuses: Q-82 answered here and off the list. PR-64 "closed, option B (A-70): not planned, kept as the record".
     Open questions: Q-19, Q-42, Q-43 and Q-81; numbering continues from Q-83.
+- **A-71 (PLAN.md Phase 20 rule 2; A-54; 2026-12-03, the user, session 467).** The user ruled that a primary spec is
+  the theorem that proves a definition correct, one a definition: when two theorems are needed, a new theorem that is
+  their union is the definition's primary spec. They asked for the unions to be written and the primary specs marked.
+  - **The rule applied.** A definition's primary spec states that its output is right against an independent
+    description. Equalities to older code (`_eq`), invariants used inside other proofs, and corollaries (`_none_spec`
+    after `_some_iff`) are not primary specs, and neither is a theorem that only uses the definition to state
+    something about another one. A union holds what the repo's own specs already bundle (the output's well-formedness,
+    as `stripFromMatchAscii_spec` and `compile_spec` do), not the syntactic `HirBytes` facts or the NFA shape facts
+    (`compile_size`, ...). A one-directional statement counts where the definition over-approximates on purpose
+    (`isImpossible`, `nonMatchingBytes`, prefilters, literal extraction).
+  - **Decided: 71 markers** (`/usr/bin/grep -rn '^/-- primary-spec (' LeangrepProofs | wc -l`). Ten of the seventeen
+    keep theirs (`matchEndsB_iff`, `props_sound`, `RegexInfo.isImpossible_spec`, `Compiler.compile_spec`,
+    `PikeVM.search_spec`, `DFA.trySearchFwd_spec`, `nonMatchingBytes_spec`, `stripFromMatchAscii_spec`,
+    `RegexMatcherBuilder.buildMany_built`, `Extractor.extractUntagged_sound`). The other seven become parts of four
+    unions that carry the marker, with their Phase 20 block: `Regex.searchHalfWith_isMatchWith_spec` (closing),
+    `prefixes_spec` (A4), `ConfiguredHIR.new_spec` (A3, with `ConfiguredHIR.new_wf`) and `RegexMatcher.matcher_spec`
+    (closing, with `RegexMatcher.scanCandidateLines_eq`). Eleven more unions: `Literal.Extractor.extract_spec`,
+    `toArray_accepts_ordered`, `IntervalSet.new_spec`, `push_spec`, `canonicalize_spec`, `union_spec`,
+    `intersect_spec`, `difference_spec` and `negate_spec`, `Core.locate_zeroWidth_spec` and `MatchStrategy.new_spec`.
+    46 existing theorems are newly marked, with the crate as the block (`memchr`, `aho-corasick`, `regex-syntax`,
+    `regex-automata`, `grep-regex`, `grep-searcher`, `globset`, `ignore`). Each marker's sentence says only what is
+    proved, and names what is not covered where the theorem is partial.
+  - **What changes in the code.** Proof modules only: the fifteen unions (each proved by the anonymous constructor of
+    its parts) and their axiom guards, a guard for `eqb_matches_all`, which had none, and doc comments. A doc comment
+    of its own keeps its text after the marker line. The seven parts keep their statements and proofs; their doc
+    comments now say "Part of `<union>` (A-71)". No theorem is deleted or weakened; the port does not change.
+  - **Consequences.** Phase 20 rule 2's count is now 71 (the rule carries a note). The printed blocks of the closed
+    tasks that hold the seven parts' doc comments (P20.9, P20.11, P20.19, P20.20, P20.20a) no longer match the module
+    text on those doc lines, so `verify-printed.py` reports them; their "done when" lines are left as they were. The
+    theorems are added outside a Phase 13 task, at the user's request.
+  - **Left to the user.** Whether the `HirBytes` facts join the unions. probe-lean (0.25.0) attaches a marked theorem
+    to every definition its statement names, so it still reports 35 definitions that two marked theorems name (20 of
+    them have no correctness theorem of their own), and its name-order tie-break gives three definitions the wrong
+    theorem: `RabinKarp.new` gets `prefixIds_spec`, `GlobSet.matchesCandidate` gets `Gitignore.matchedStripped_lastRule`
+    and `Extractor.extractUntagged` gets `InnerLiterals.oneRegex_spec`. A marker that names its definitions would be a
+    probe-lean change.
+  - Statuses: open questions unchanged (Q-19, Q-42, Q-43 and Q-81).
+- **A-72 (PR-62 item 5; PLAN.md Phase 21, step 3; 2026-12-03, the user, session 468).** The user: "This is a planning
+  only session. I want you to check the current benchmarks we have and Step 3 of the PLAN.md. the goal is to optimize this
+  implementation as much as we can, possibly surpassing ripgrep's performance."
+  - **What the session did with it** (its reading, for the user to overrule). It took the request as step 3's planning
+    session, on A-64's and A-69's pattern: no file under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `scripts/` or `c/`
+    changed on `main`; the prototypes ran in a scratch worktree of `7e4c9cc` with the collaborator's rename in
+    `RabinKarp.lean` applied (base binary `cbeb2850e8379b71`, P21.10's B). "As much as we can" was read as: every cost of
+    the iterator measured and prototyped, but a task printed only where it needs no `Api` change, is proved, and shows
+    the 8% gain on an eligible case in a planning schedule (Phase 18 rule 4; the bar was not waived). "Surpassing rg" was
+    read as the direction, not a gate: PR-65 says how far each piece takes the cases and what is left.
+  - **The benchmarks.** The current table is session 466's (P21.10, binary `cbeb2850`): 2.71 times rg on the geometric
+    mean of the 54 cases, 2.60 on the first 47, no case at rg. The untracked `BENCHMARK.md` is one step behind (2.74,
+    P21.9's binary); `bench.txt` and `bench-ctl.txt` are from 2026-11-25. None was changed.
+  - **Found** (PLAN.md "What session 468 found", findings 22 to 26; PR-65): the iterator copies the buffer from its
+    start for every matched line (6.34 GB on `one_count_matches_dense`); a match costs 4,019 instructions on the `Pre`
+    path and 15,748 on the lazy DFA's (rg 319 and 1,298). Four prototypes; R and W together take
+    `one_count_matches_dense` to 0.436 of its instructions (327 to 122 ms; rg 29).
+  - **Printed: P21.11** (the iteration as a pure fold, the copy kept, no `Api` change; 0.856 of the instructions on
+    `one_count_matches_dense`), built, proved (`foldIterGo_eq`, `foldIterAtInContext_eq`; P21.6's statements unchanged; its
+    run-first check a suite of `Tests/PrinterUtil.lean`) and run through the four commands on the scratch tree, then extracted from PLAN.md and checked with `git apply
+    --check`. One schedule of its gate, run by the session on the same two binaries, named `one_count_matches_dense`
+    an eligible gain (328.0 to 275.0 ms on the medians, −16.16%) and no eligible regression; 0.988 of before on the
+    geometric mean of the 54 cases, 2.69 times rg.
+  - **Proposed: PR-65, with Q-83 and Q-84**: the copy's removal and the direct searches need a `Matcher` method (an `Api`
+    change); the removal on the lazy DFA's path is not exact for its cache.
+  - Statuses: PR-65 open, with Q-83 and Q-84. Open questions: Q-19, Q-42, Q-43, Q-81, Q-83 and Q-84; numbering continues
+    from Q-85.
+- **A-73 (Q-83; Q-84; PR-65; PR-21 candidate 3; A-42; PLAN.md Phase 21, step 3; 2026-12-03, the user, session 468, after the
+  planning).** The user asked why Q-84 recommended C rather than A. The session answered that Q-84 had left out A-42, which
+  accepted PR-21's candidate 3 ("the end bound in `Input`") "together with the search-entry work", that its "266 places"
+  was not a checked count, and that A removes the copy for every pattern where W did so only for a regex with no
+  look-around; and it recommended A, built together with the engine's per-match work rather than on its own now. The user:
+  "ok lets go with both recommendations in this case for Q-83 (yes) and Q-84 (A)".
+  - **Decided: Q-83 A.** The class `Matcher` gains a method for a line's matches up to an end (`foldMatchesTo`, with
+    `findAtTo`, as PR-65 item 3's prototype R named them), whose default body is P21.11's fold on the copy; `RegexMatcher`
+    overrides it: the `Pre` strategy on the buffer with the line's end as the span's end (exact, through a locality lemma
+    for `Choice.find`), every other strategy by `searchWith` on the copy, one `Input` a match. Each override is proved
+    equal to the default, the cache included (A-62). An `Api` change, allowed here; the planning session prints it before
+    anything is built.
+  - **Decided: Q-84 A.** An end of the haystack in `Input` (the twin of `haystackStart`), honoured by every engine, so
+    that a search ends at a line's end without a copy and reads the end of input there: exact for every pattern,
+    look-around included, and on every path (the lazy DFA's, the PikeVM's, the replacer's). It confirms A-42's acceptance
+    of PR-21's candidate 3. As recommended, it is planned together with the engine's per-match work (PR-65 item 5;
+    PR-22's candidate 2, accepted in A-42), not before it, so that the search loops both change are proved once.
+  - **The session's reading, for the user to overrule** (PLAN.md has each where it applies): step 3's next planning
+    session plans both, Q-83's method first (its default body is P21.11's fold, so its tasks need P21.11 `[x]`); it
+    decides whether the end of `Input` with the engine's per-match work stays in step 3 or becomes a step of its own, and
+    whether Q-83's locality lemma for `Pre` is still needed once `Input` has an end. PR-21's candidate 3 leaves step 4's
+    brief, which keeps candidate 4.
+  - **Corrections to Q-84 as written** (its text is this file at commit `66d6ef5`): it did not cite A-42; "`Input` is in 266
+    places" is not a checked count: `haystackStart`, the field A would twin, appears 327 times in 26 files, 11 of them
+    proof files, and the proofs under `LeangrepProofs/RegexAutomata` state facts about `haystack.size` 119 times in 8
+    files (the PikeVM's, the lazy DFA's, the read-only search's, determinization's, `meta`'s). And A is not only the lazy
+    DFA's piece: it also removes the copy on `one_dense_captures` (`(f)n\b`), where `memcpy` is about 17% of the samples.
+  - Statuses: Q-83 and Q-84 answered here and off the list. PR-65 "accepted, Q-83 A and Q-84 A (A-73)". Open questions:
+    Q-19, Q-42, Q-43 and Q-81; numbering continues from Q-85.
+- **A-74 (A-73; PR-65; PR-66; PLAN.md Phase 21, step 3; 2026-12-03, the user, session 470).** The user: "This is a planning
+  only session. I want you to check the current benchmarks we have and the second part of Step 3 of the PLAN.md. the goal
+  is to optimize this implementation as much as we can, possibly surpassing ripgrep's performance."
+  - **What the session did with it** (its reading, for the user to overrule). It took "the second part of step 3" as
+    A-73's two decisions and step 3's next planning session, items (a) to (c) of its brief, on A-72's pattern: no file
+    under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `scripts/` or `c/` changed on `main`; the work ran in a scratch
+    worktree of `f27a2c9` with the collaborator's rename in `RabinKarp.lean` applied (base binary `a4d87454c94b765b`,
+    P21.11's B). "Surpassing rg" was read as the direction, not a gate.
+  - **The benchmarks.** The current table is session 469's (P21.11's gate, binary `a4d87454`): 2.71 times rg on the
+    geometric mean of the 54 cases, 2.61 on the first 47, no case at rg. The untracked `BENCHMARK.md` (2.74, P21.9's
+    binary) is two tasks behind; `bench.txt` and `bench-ctl.txt` are from 2026-11-25. None was changed or re-timed.
+  - **Printed: P21.12** (A-73's (1), Q-83 A): the `Matcher` method `foldMatchesTo`, its default body P21.11's fold on
+    the copy, and `RegexMatcher`'s override for the `Pre` strategy, proved equal to the default with no hypothesis, the
+    cache included (`RegexMatcher.foldMatchesTo_eq`), and put together with the printer's equality
+    (`RegexMatcher.foldMatchesInContext_eq`). 0.555 of P21.11's instructions on `one_count_matches_dense`.
+  - **Narrower than A-73 says, on purpose** (each with its number): (i) the `Core` strategy keeps the default body, where
+    A-73 has "every other strategy by `searchWith` on the copy, one `Input` a match": prototype R's version of it was
+    worth about 2% of P21.11's instructions on `one_only_matching_dense` (0.931 against F's 0.947 over the base), and the
+    copy and the engine's cost there are A-73's (2); (ii) the window (no copy) covers four of the seven prefilters
+    (`memchr`, `memchr2`, `memchr3`, a byte set), whose locality is proved without a hypothesis; memmem, Rabin-Karp and
+    Aho-Corasick are called directly on the copy (exact, no locality needed): `ml_dense_4m` (memmem, `x\n`) 0.887 of
+    P21.11 against prototype R's 0.858. Their locality is PR-66's.
+  - **A-73's (2), the end of `Input` with the engine's per-match work: its own step** (A-73 left the call to this
+    session). Surveyed, not prototyped: PR-66.
+  - **Proposed: Q-85** (whether `foldMatchesTo_eq` joins A-71's union `RegexMatcher.matcher_spec`).
+  - Statuses: PR-66 open. Open questions: Q-19, Q-42, Q-43, Q-81 and Q-85; numbering continues from Q-86.
+- **A-75 (PR-62 item 6; PR-21 candidates 2 and 4; A-42; PR-66; Q-81; Q-85; PLAN.md Phase 21, step 4; 2026-12-03, the user,
+  session 472).** The user: "This is a planning only session. I want you to check the current benchmarks we have and the
+  second part of Step 4 of the PLAN.md. the goal is to optimize this implementation as much as we can, possibly surpassing
+  ripgrep's performance." Step 4 had only a brief, so the session asked what to plan; the user answered eight questions:
+  - **Scope: "Both, step 4 first".** Step 4 (the printing sinks) is planned first; PR-66 (step 3's second part, the end of
+    `Input` and the engine's cost a match) after it, as far as the session reaches (its item (a), the prototype, first).
+  - **Design: "Batched printing".** Step 4's main item is not PR-21 candidate 4 alone (a direct path for one printed line)
+    but step 2's batched round for the standard printer: `StandardSink` overrides `matchedRun` and `mayQuit`, and the
+    round (`roundKind`) takes searches with line numbers, a run's first line number counted by the round. A run of n
+    printed lines is one sink event. Measured before the question (binary `ae34b5cc`, `one.txt`, 797,435 lines, `-a`):
+    `-v zzzzqqqq` 3.96 G instructions:u against rg's 0.37 G (about 4,970 a printed line against 470), `-n -v` 5.06 G
+    against 0.77 G; the flat profile of `-v`: allocation and freeing about 45%, `StandardSink.matched` 13%, the invert
+    loop 9%, the stdout `IO.Ref` copy (PR-21 candidate 1) about 5%. `StandardSink` keeps the class's defaults today
+    (`mayQuit` true, no `matchedRun`), so the round never runs for it, and `roundKind` refuses line numbers.
+  - **JSON: "Standard first, JSON later task".** The JSON sink's `matchedRun` (with a profile of its encoder) is a later
+    task of the same step, after the standard sink's; JSON `-v` is 15.3 G instructions against rg's 7.3 G.
+  - **A drain once a run: "Accept for runs".** `DrainSink` takes and writes once a run event, not once a line. This amends
+    A-42's "no" to PR-21 candidate 2 for that case only: the output of a successful run is the same bytes; on a terminal the
+    lines of one run appear together; on a failed write (a full disk) the bytes written before the error may differ from
+    rg's. Draining across events or across searches stays rejected (A-42). The difftest cases of `/dev/full` and of a
+    broken pipe must still pass. (Read by the session, for the user to overrule: a matcher error part way through a run
+    loses the run's lines that the per-line path would have written, the other half of candidate 2's objection, and the
+    question did not put it; so the standard sink answers `mayQuit` false only for a configuration whose run needs no
+    matcher call: no match granularity, no replacement. A wider round is a new question.)
+  - **Q-81: "B: re-plan for the loop's searches".** P18.3b is not closed: a later planning session measures the loop's
+    cost on the searches that keep it (context, `-m`, `--passthru`, the configurations that need match positions) and
+    prints P18.3b again if it clears rule 4's bar. Its printed text stays stale until then and is not a task to take.
+  - **Q-85: "A: add it".** `RegexMatcher.foldMatchesTo_eq` joins A-71's union `RegexMatcher.matcher_spec` as a fourth part,
+    by a task; step 4's standard-sink override, if it brings a theorem of the same kind, joins the same way.
+  - **The session's plan: "Print P21.13 + P21.14".** The two tasks of the standard sink written with their proofs and
+    run-first checks, the four commands run on both, and printed into PLAN.md; PR-66 not reached this session (it stays
+    proposed). Printed: **P21.13** (the round takes line numbers; `StandardSink.plainRun`, and `mayQuit` is
+    `!plainRun`; `Core.matchByLineFast_eq` proved for every core, line numbers included, its statement unchanged;
+    `StandardSink.takesRuns`; `matchByLineFast_standard`), **P21.14** (`matchedRun` writes a plain run at once, proved
+    equal to the default: `StandardSink.matchedRun_eq`) and **P21.15** (Q-85's task). `StandardSink.matchedRun_eq` is a
+    theorem about the sink, not the matcher, so it does not join `RegexMatcher.matcher_spec`; it is part of
+    `StandardSink.takesRuns`. Instructions over P21.12's binary: `one_invert` 0.652 after P21.13 and 0.135 after P21.14
+    (0.70 G against rg's 0.77 G).
+  - **The `IO` equality: "Add a later task for IO".** In `IO` the standard sink sits under `DrainSink`, whose
+    `matchedRun` writes once a run where the loop writes once a line (the answer "Accept for runs" above), so
+    `matchByLineFast_drain` has no twin for the standard sink: the round and the loop write the same bytes in other
+    pieces. Proved now: the run law (`StandardSink.matchedRun_eq`) and the round's equality in every lawful monad
+    (`matchByLineFast_standard`); checked: `Tests/SinkRuns.lean` compares the drained write with the per-line writes
+    joined. A later task (a brief under PLAN.md step 4) states and proves the equality where writes join.
+  - Statuses: Q-81 and Q-85 answered here and off the list. PR-21 "candidate 2 accepted for a run event only (A-75)". PR-66
+    open. Open questions: Q-19, Q-42 and Q-43; numbering continues from Q-86.
+- **A-76 (PR-62 item 8; PR-21; PR-26; PR-65; PR-66; PLAN.md Phase 21, "Beside the steps"; 2026-12-04, the user,
+  session 476).** After session 476's benchmark and profile (PROGRESS.md "Session 476"), the user: "ok so lets plan out the
+  PR-62 now. Make sure to add all mentioned PRs to the plan file as "not planned" as well (except for PR-62, which we're
+  going to run a planning session now on." Asked which of PR-62's unplanned items (items 1 to 6 are Phase 21's steps 1 to
+  4), the user answered **"Item 8 only"**: the word-at-a-time scan for small needle sets, whose brief asks first for a
+  probe of the whole search, candidates verified. Items 9 (system calls per file) and the two start-up briefs stay
+  briefs. The other proposals session 476's report named (PR-21, PR-26, PR-65's remainder, PR-66) are listed in PLAN.md
+  under "Beside the steps" as **not planned**: no marker, no task; each keeps its status here.
+- **A-77 (Q-86; PR-67; PR-62 item 8; NP-2; Phase 18 rule 9; the FFI policy as amended by A-26; 2026-12-04, the user,
+  session 476).** Asked Q-86 after the probe of PR-62 item 8 (PR-67: the best pure-Lean variant leaves the eight skip-scan
+  cases 2.0 to 4.7 times rg), the user answered **"B: allow SIMD (Teddy in C)"**. Phase 18 rule 9 and section 1's "SIMD stays
+  out of scope everywhere else" are amended for one more searcher: **Teddy** (`aho-corasick-1.1.4/src/packed/teddy/`), as C
+  behind `@[extern]` with a Lean body, on A-26's terms: the Lean body is the definition and what the proofs are about, the C
+  is checked against it by differential tests, and no theorem of `LeangrepProofs` breaks. Nothing else is allowed by it (no
+  other SIMD, no other C). Where the module lives, the C file, the lint fence's new exception and the build are its planning
+  session's to print. That session probes first: a C Teddy on PR-67's five needle sets, timed as PR-67's B was, against
+  rg. The pure-Lean variant of PR-67 (option A) is not planned; its `memchr` half may ride with the Teddy step if the probe
+  shows it helps where Teddy does not apply (one-byte sets). PR-67 answered; Q-86 off the list.
+- **A-78 (Q-87; PR-68; PR-62 item 8; A-77; 2026-12-04, the user, session 477).** Asked Q-87 after the C Teddy probe (PR-68:
+  the middle bar met, rg's order not; with rg's choice of searcher every eligible case 15.6% to 72.0% faster, only
+  `one_needles_long` within 1.5 times rg), the user answered **"A: plan Teddy step"**: the next planning session writes the
+  Teddy step in exact text, as PR-68's "What a step would be" sketches it (slim 128-bit and 256-bit and fat, rg's choice at
+  run time; `Leangrep/AhoCorasick/Packed/Teddy.lean` with an `@[extern]` whose Lean body is `findAt`; `c/leangrep_teddy.c`;
+  the lint fence's exception; a differential suite; a proof repaired, no theorem's statement changed). Option B's further
+  probes (item 9, start-up under `-i`, the per-match cost) are not planned by this answer. PR-68 accepted; Q-87 off the list.
+- **A-79 (PR-66; A-73; A-74; PLAN.md Phase 21, "The steps", step 5; 2026-12-05, the user, session 480).** With every printed
+  task of Phase 21 `[x]` (P21.16 kept in session 479), the user asked for PR-66's planning session: "get me a prompt to start the
+  planning session for PR 66". PR-66 is A-73's (2), the end of `Input` (the twin of `haystackStart`) with the engine's cost a
+  match, which A-74 made a step of its own. **What the session did with it** (its reading, for the user to overrule): it took
+  PR-66's three items in its order, (a) the prototype, (b) the semantics question, (c) the prefilters' locality, on A-72's
+  pattern (nothing under `SRC/LEAN/CODE/`, `PROOF/`, `SPEC/`, `Tests/`, `c/` or `SRC/scripts/` changed on `main`; the work ran in
+  scratch worktrees of `71892d5` with the collaborator's uncommitted rename in `RabinKarp.lean` applied); it calls the step
+  **step 5** in PLAN.md's table (after step 4, as A-74 said "a step of its own after step 3"); it printed the two coherent
+  pieces that need no `Api` change first (P21.17, P21.18) and left the end of `Input` itself to a brief, with its semantics
+  route and its question (Q-88). PR-70 has the measurements and where the plan departs from PR-66.
+  - Statuses: PR-66 "planned in part (A-79, PR-70)". PR-70 "planned". New open question: Q-88. Open questions: Q-19, Q-42,
+    Q-43 and Q-88; numbering continues from Q-89.
+- **A-80 (Q-88; PR-70 item 3; PR-66; A-79; PLAN.md Phase 21, step 5; 2026-12-05, the user, session 480).** Asked Q-88
+  (how the specifications follow an end in `Input`), the user answered **"lets do A"**: the specifications' definitions read
+  the cut. In `SPEC/LeangrepSpec/Defs/` the four definitions that read `input.haystack` (the NFA's `AcceptsFrom` in its
+  search specification, `Matches` in the strategy's, `PrefilterSkips`, and `Input.Valid`, whose `end_le` becomes
+  `input.end ≤ input.haystackEnd` with `input.haystackEnd ≤ input.haystack.size`) read `input.logical :=
+  input.haystack.extract 0 input.haystackEnd`; no PRIMARY statement's text changes; each spec is proved from the same spec
+  on the cut and one congruence lemma per engine; `specs.csv` and the category READMEs say "the haystack up to its end".
+  Options B and C are not taken. The end of `Input` stays a brief (PLAN.md "Step 5"): its planning session prints it on
+  this answer, after P21.17 and P21.18 are built. Q-88 off the list; open questions: Q-19, Q-42 and Q-43.
+- **A-81 (A-80; A-79; A-73; PR-66; PR-70; PLAN.md Phase 21, step 5; 2026-12-05, the user, session 483).** With P21.17 and
+  P21.18 built and kept (sessions 481 and 482), the user asked for the end of `Input`'s planning session: "get me a prompt
+  to start the planning session for the end of Input part of PLAN.md". **What the session did with it** (its reading, for
+  the user to overrule): it took A-80 as the specifications' semantics and split the end of `Input` by CLAUDE.md rule 7
+  into pieces that each pass the four commands on their own, and printed the first, **P21.19**: the field `haystackEnd`,
+  every search entry of `meta`, the PikeVM and the lazy DFA on `Input.toEnd` (the input cut at its end, a copy, when the
+  end is below the haystack's size), `isImpossible` reading the end, the four definitions of `SPEC/LeangrepSpec/Defs/` on
+  `input.logical` as A-80 says, and every spec re-proved from its proof on the cut, with no statement's text changed and
+  the spec graph unchanged. It is behaviour-neutral (nothing sets an end). The engines' own reads of the end, the end set
+  by the matcher (`coreMatches` on the buffer) and the replacer's captures stay a brief of step 5, measured on a
+  prototype. PR-71 has the evidence and where the plan departs from A-80's and PR-70's wording.
+  - Statuses: PR-66 "planned in part (A-79, PR-70; A-81, PR-71)". PR-70 "planned; its end of `Input` planned in part
+    (A-81, PR-71)". PR-71 "planned". No new question; open questions: Q-19, Q-42 and Q-43; numbering continues from Q-89.
+- **A-82 (A-81; A-80; A-73; PR-66; PR-70; PR-71; PLAN.md Phase 21, step 5; 2026-12-07, the user, session 485).** With
+  P21.19 built and kept (session 484), the user asked for the planning session of "the rest of PLAN.md Phase 21, step 5:
+  the engines' own reads of the end of `Input`", items (2) and (3) of step 5's brief, with the replacer's captures, an
+  `Api` change, to be measured, prototyped and put to the user as a question ("Do not decide it yourself"). **What the
+  session did with it** (its reading, for the user to overrule): it printed item (2) as two tasks over P21.19, each
+  passing the four commands on its own: **P21.20**, the lazy DFA reads the end (`eoiFwd`, `fwdFinishRO` and the reverse
+  start stop at `min haystackEnd hay.size`; `trySearchFwd` and `trySearchRev` search the input itself through
+  `DFA.endInput`, which keeps the cut in three cases; the congruence lemmas `DFA.trySearchFwd_cut` and
+  `DFA.trySearchRev_cut`; behaviour-neutral, no SPEC file touched, the spec graph unchanged), and **P21.21**, the matcher
+  sets the end (`coreFind` and `coreMatches` on the buffer with `haystackEnd := stop`, no `Matcher.cutAt`;
+  `one_only_matching_dense` 0.876 of P21.20's instructions). It did not print item (3), the PikeVM's own reads: split
+  off by rule 7, and an all-native prototype showed it has no gain of its own (1.026 of P21.19's instructions on two
+  Unicode word-boundary cases, which the PikeVM searches; it pays only through the replacer). The replacer's captures
+  are **Q-89**. PR-72 has the evidence and where the plan departs from PR-71.
+  - Statuses: PR-66 "planned in part (A-79, PR-70; A-81, PR-71; A-82, PR-72)". PR-70 "planned; its end of `Input`
+    planned in part (A-81, PR-71; A-82, PR-72)". PR-71 "planned; P21.19 done and kept; its item (2) planned as P21.20
+    and P21.21 (A-82, PR-72), its item (3) a brief waiting on Q-89". PR-72 "planned". New open questions: Q-89 and Q-90 (P21.20's
+    gate on `ml_dense_4m`, PR-72 item 6). Open questions: Q-19, Q-42, Q-43, Q-89 and Q-90; numbering continues from
+    Q-91.
 
+- **A-83 (Q-89, Q-90; A-82; PR-72 items 5 and 6; A-63; PLAN.md P21.20, step 5's brief; 2026-12-07, the user, session
+  485).** Asked Q-89 (the replacer's captures up to an end) and Q-90 (P21.20's gate on `ml_dense_4m`), the user
+  answered **"Q-89 A, Q-90 B"**.
+  - **Q-89, A.** grep-matcher's `Matcher` gains a method `capturesAtTo` (haystack, at, end, captures) whose default body
+    cuts (`capturesAt` of `Matcher.cutAt haystack end`), as P21.12 added `foldMatchesTo` (A-73); `RegexMatcher`
+    overrides it with an `Input` whose `haystackEnd` is the end, proved equal to the default; the replacer
+    (`Printer/Util.lean`) calls it and no longer extracts. This is the `Api` change CLAUDE.md rule 4 asks the user for.
+    Options B and C are not taken. Step 5's item (3) (the PikeVM's own reads, `meta`'s entries without `toEnd`) and the
+    replacer are planned together by their planning session, each a task passing the four commands on its own, over
+    P21.21 `[x]`.
+  - **Q-90, B.** P21.20's gate is read as P21.2's was (A-63), in the session's reading (its own): the schedule is run and
+    recorded; an eligible regression on one of the nine cases of the task's step 2 script whose `B/A` there is between
+    0.99 and 1.01 (the same instructions) is **exempt**, recorded and not a failure, and needs no confirmation
+    schedule; any other eligible regression is read by Phase 18's rules ("One confirmation schedule"). `ml_dense_4m` is
+    expected to be exempt. P21.21's gate stays as printed (measured against P21.20, on which `ml_dense_4m` does not
+    move). The exemption is for P21.20 only. Options A and C are not taken; the extra cycles stay a performance note.
+  - PLAN.md: P21.20's step 4, step 6, "Gate" line and "Measured" paragraph say so; step 5's brief and row 5 of "The
+    steps" carry Q-89's answer. Statuses: PR-72 "planned; Q-89 and Q-90 answered (A-83)". Q-89 and Q-90 off the list;
+    open questions: Q-19, Q-42 and Q-43; numbering continues from Q-91.
+
+- **A-84 (A-83; A-82; PR-66; PR-72; PLAN.md Phase 21, step 5; 2026-12-07, the user, session 488).** With P21.21 built
+  and kept (session 487), the user asked for the planning session of "the rest of PLAN.md Phase 21, step 5 (the
+  PikeVM's own reads and meta's entries without toEnd, and the replacer's captures through capturesAtTo, A-83)":
+  item (3) of step 5's brief and Q-89's answer, each piece its own task passing the four commands on its own, the
+  order decided from what is measured, a gate that cannot hold put to the user as Q-91. **What the session did with
+  it** (its reading, for the user to overrule): it printed item (3) as one task, **P21.22** (the PikeVM's byte and
+  sparse transitions and its look-around read the end, `LookMatcher.matchesTo`; `PikeVM.endInput` and
+  `Meta.Regex.endInput` keep the cut only where a search could read past the end; the PikeVM's internal theorems
+  restated on `input.logical`, a congruence over `searchImp`, and `meta`'s four searches proved equal on an input and
+  its cut; behaviour-neutral outside; no statement, docstring, README or `specs.csv` changes, but the regenerated spec
+  graph gains 14 edges, **Q-92**, on which P21.22 waits). It comes first because the replacer needs it (without it
+  `meta`'s `toEnd` copies the buffer at each capture search). It did not print the replacer's captures: **split off by
+  rule 7** (PLAN.md step 5's brief keeps it, with its measurements): Phase 18 rule 1 asks for a theorem that the new
+  `replaceAll` equals the old, and the prototype's interpolation and `bytes.extract` read the buffer where the old read
+  the copy, which needs clamps to the end, not yet written. Neither piece reaches Phase 18 rule 4's gain on the
+  measurements: **Q-91**. PR-73 has the evidence and where the plan departs from the brief.
+  - Statuses: PR-66 "planned in part (A-79, PR-70; A-81, PR-71; A-82, PR-72; A-84, PR-73)". PR-70 "planned; its end of
+    `Input` planned in part (A-81, PR-71; A-82, PR-72; A-84, PR-73)". PR-71 "planned; P21.19 done and kept; its item
+    (2) planned as P21.20 and P21.21 (A-82, PR-72), both done and kept; its item (3) planned as P21.22 (A-84, PR-73)".
+    PR-72 "planned; Q-89 and Q-90 answered (A-83); P21.20 and P21.21 done and kept; its brief planned in part as
+    P21.22 (A-84, PR-73), the replacer's captures a brief". PR-73 "planned". New open questions: Q-91 and Q-92. Open
+    questions: Q-19, Q-42, Q-43, Q-91 and Q-92; numbering continues from Q-93.
+- **A-85 (Q-91, Q-92; A-84; PR-73 items 6 and 7; PLAN.md P21.22, step 5's brief; 2026-12-07, the user, session 488).**
+  Asked Q-91 (how to read the gates of P21.22 and of the replacer's captures) and Q-92 (P21.22's regenerated spec graph,
+  14 edges more), the user answered **"Q-92 A, Q-91 B"**.
+  - **Q-92, A.** The spec graph's change is accepted: P21.22 as printed, its patch carrying the regenerated
+    `SPEC/dependencies.json` and `SPEC/DEPENDENCIES.md` (`regex_is_match_correct` and `regex_half_search_correct` gain
+    `lazy_dfa_fast_find_same` and the three memchr specs, the two `fast_line_search_same_*` the three memchr specs; no
+    class changes, no statement, docstring, README or `specs.csv` change). P21.22 no longer waits. Option B is not
+    taken.
+  - **Q-91, B.** The rules as they stand: P21.22 is kept on "no eligible regression" (preparation, Phase 18 rule 4); the
+    replacer's second task names `one_dense_captures` as its target and needs an eligible gain, and if it has none it
+    is `[~]` and undone while P21.22 stays, its cost recorded under "Performance notes". Options A and C are not taken.
+  - PLAN.md: P21.22's "Depends on", "Gate" and "Done when" lines, the task sentence, row 5 of "The steps" and step 5's
+    brief say so. Statuses: PR-73 "planned; Q-91 and Q-92 answered B and A (A-85)". Q-91 and Q-92 off the list; open
+    questions: Q-19, Q-42 and Q-43; numbering continues from Q-93.
+- **A-86 (D-004; 2026-12-08, the user, session 489).** The user asked to move the toolchain from `v4.35.0-rc3` to
+  `v4.35.0`. Asked whether to do so although commit `376f82f` recorded that VeriLib's builders pin `v4.35.0-rc3` (and
+  `v4.36.0` on Linux only) but not `v4.35.0`, the user answered **"Bump everything"**: `SRC/LEAN/lean-toolchain` and
+  both `lean_toolchain` lines of `veriapps-build.toml` name `leanprover/lean4:v4.35.0`. If VeriLib's builders still
+  lack `v4.35.0`, a release build fails until they pin it; the port's own build and tests do not depend on it.
+  - **Undone on `main` the same day (the user).** The user then asked for the bump on a branch of its own and `main`
+    back on `v4.35.0-rc3`: the bump is commit `5e23d37`, kept on the branch `toolchain/v4.35.0`; `main` names
+    `v4.35.0-rc3` again (lean-toolchain, `veriapps-build.toml`, CLAUDE.md). The bump was already on `origin/main`, so
+    `main` undoes it with a new commit; merging the branch later does not reapply it (`git revert` the undoing commit
+    instead).
+- **A-87 (PR-74; the VeriApps conventions of CLAUDE.md; A-71; 2026-12-09, the user, session 490).** Shown the review of the
+  30 PRIMARY specs against the VeriApps page of certificate 6137 (PR-74), the user asked to make the change, and ruled:
+  - **What PRIMARY means.** "Properties about the big abstractions of the code, things that a human would care about if
+    they were looking for an alternative and would like to check if the implementation is correct." PRIMARY is a
+    judgement, no longer the root of the spec graph: a spec's class is the marker of its docstring, which
+    `SRC/TOOLS/SpecGraph.lean` now reads (`UNMARKED` if neither). A PRIMARY spec may be used by another spec's proof
+    (`glob_set_matches_exactly` is); a SECONDARY spec may be used by none. CLAUDE.md "VeriApps conventions" says so.
+  - **Order.** The revision goes before P21.22, whose printed patch is re-checked on the new SPEC files and graph (a
+    note at the top of P21.22).
+  - **The gitignore spec.** The composed statement attempted now: done, `gitignore_matching_rule_decides` (PR-74 item 3).
+  The session applied the definition (the user's review table had `ignore_sources_combine` as "demote" and the three
+  `fast_line_search_same_*` as "merge into one"; under the new definition the first is PRIMARY, since the precedence of
+  overrides, ignore files and types is what a user checks, and the three are SECONDARY, a fast version equal to a plain
+  one, so no merged spec: both changes are the session's, put to the user for confirmation). The result: 7 PRIMARY
+  specs (`regex_is_match_correct`, `line_match_check_correct`, `candidate_line_search_correct`,
+  `matcher_built_from_patterns`, `glob_set_matches_exactly`, `gitignore_matching_rule_decides`,
+  `ignore_sources_combine`) and 63 SECONDARY; no statement changed, no spec or theorem removed. The 71 `primary-spec`
+  markers of A-71 (the proof library's own notion, one a definition) are untouched.
+- **A-88 (the spec review of 2026-12-10; A-87; 2026-12-10, the user, session 491).** A review of the 7 PRIMARY specs and
+  the 30 SECONDARY specs they rest on found, and the user asked to fix:
+  - **`TranslatesWF` is false.** `[^\x{D7FF}\x{E000}]` translates (as in Rust: rg 15.2.0 and leangrep both match U+D7FF,
+    the gap-pair quirk `char_class_negation` states) to the class `[0-D7FE][D7FF-E000][E001-10FFFF]`, which is not
+    `CanonU`, so not `WF`; `¬ TranslatesWF` was proved in a scratch file (with one `native_decide` for the evaluation).
+    `matcher_built_from_patterns` and `no_match_contains_line_terminator` assumed it and so held vacuously. They now
+    assume `GrepRegex.TranslatesWFOn config patterns` (`SPEC/LeangrepSpec/Defs/GrepRegex/Config.lean`): the
+    translator's output for the one pattern text `ConfiguredHIR.new` translates is well formed. A weaker hypothesis,
+    so a stronger theorem; patterns like the one above are outside it, and the English says so. `TranslatesWF` is
+    deleted (nothing used it any more); suite `regex-spec` pins the counterexample.
+  - **`candidate_line_search_correct`** quantified the byte `b` over every branch, so for a matcher with no line
+    terminator and no never-matching byte (`(?s-u:.)` built with no line terminator) it allowed any result, an error
+    included. `b` is now in the candidate branch only (the proof used it there only). The spec also states the batched
+    scan the searcher runs (`scanCandidateLines`) equals the one-line-at-a-time search: new SECONDARY spec
+    `scan_candidate_lines_same` (the theorem `RegexMatcher.scanCandidateLines_eq`, already proved).
+  - **`ignore_sources_combine`** now also states `matchedDirEntry`, the walker's entry point, which adds the hidden-file
+    rule after the three sources.
+  - **English:** the C behind `@[extern]` (libc's memchr and memrchr, Teddy) is named as a tested assumption in every
+    spec whose subject runs it (`regex_is_match_correct`, `line_match_check_correct`, `candidate_line_search_correct`,
+    `regex_half_search_correct`, `lazy_dfa_forward_search_correct`, the four memchr/memrchr specs, the prefilter and
+    literal-alternation specs) and in the Correctness README; `regex_is_match_correct` says look-around is decided by
+    leangrep's own look-around matcher; `lazy_dfa_forward_search_correct` names its byte-level empty matches and its
+    unanchored-start hypothesis; `gitignore_last_rule_decides` its non-empty file.
+  Each statement change makes the theorem stronger or adds a conjunct; none is weakened. Not done: an independent
+  definition of look-around, and a per-finder `TwoWayAgrees` (a compiled fuzz of 2,000,000 cases found no
+  disagreement); the searcher and printer stay unproved (Correctness README).
+- **A-89 (PR-75; 2026-12-10, the user, session 491).** The user asked: "I want to be able to write a theorem that says
+  that the printed lines are exactly the matching lines". Shown what exists and what is missing, the user chose: **plain
+  output first** (`rg PAT FILE | cat`: no path, no line number, no colour, no context, no `-v`, `-c`, `-o`); **the reader
+  path** the program runs for a file (`searchReaderWith`, its decoder and line buffer), for every way the reader splits
+  the input, not the slice path alone; and **a proposal and plan this session**, the first task if time allows. Planned
+  as PLAN.md Phase 22 (P22.1 to P22.8); P22.1 (the statement's definitions and suite `printed-lines`) done in session
+  491. Statuses: PR-75 "accepted (A-89), planned as Phase 22". New open questions Q-93 (whether Phase 22 goes before
+  P21.22) and Q-94 (a difference from rg on a CRLF-aware anchor, found while checking the statement). Open questions:
+  Q-19, Q-42, Q-43, Q-93 and Q-94; numbering continues from Q-95.
+- **A-90 (Q-93, Q-94; PLAN.md Phase 22, P22.9; 2026-12-10, the user, session 491).** To Q-93 (whether Phase 22 goes
+  before P21.22) the user said "lets do phase 22 first": Phase 22 is done before P21.22, whatever the file order. To
+  Q-94 (two differences from rg: `(?R)[ab]\r$` prints lines rg does not, and the "literal not allowed" message
+  writes `\r` as `\x0d`) the user said "lets make a fix be one of the tasks on their own": planned as P22.9, after
+  P22.1 and before P22.2. Session 491 then found both causes. The first: Rust's grep-regex extracts no inner literals
+  when the regex is accelerated, and Rust counts as accelerated the reverse strategies the port lacks (D-006) and
+  Teddy with needles of 3 bytes or more, which the port's `isFast` does not; the port's inner-literal regex then
+  confirms each candidate line without its terminator, where a CRLF-aware `$` after a consumed `\r` holds. Output
+  differs only for CRLF-aware anchors, so the fix asks Rust's question for those patterns only (P22.9 says why not for
+  all). The second: `Error.toString` uses Lean's `repr` where Rust uses `{:?}`. Statuses: Q-93 and Q-94 answered;
+  Q-94's differences "to be fixed by P22.9". Open questions: Q-19, Q-42 and Q-43; numbering continues from Q-95.
+- **A-91 (the VeriApps certificate's Challenge; 2026-12-10, the user, session 491).** The certificate's Lean
+  Comparator (local_validate `challenge/core`) checks the proofs against a Challenge the project ships, no longer
+  against `specs.csv`: `SRC/LEAN/SPEC/Challenge.lean` imports `SPEC/Challenge/Correctness/<Topic>.lean` (topics in
+  `specs.csv` order), and each topic states one claim per PRIMARY spec, `theorem LeangrepProofs.<name> :
+  LeangrepSpec.<name> := sorry`, under the spec's PRIMARY docstring (the certificate's English for it). The user chose
+  the shape: the Challenge imports the SPEC module of its topic (and through it CODE) and copies only the statements of
+  the `LeangrepProofs/Specs/` theorems; it never imports PROOF, which declares the same names. So a claim's formal
+  statement is the Prop `LeangrepSpec.<name>`, whose meaning is in SPEC. `SPEC/Challenge/` is in no `lean_lib`, so
+  `lake build` and the probe never build it, and `scripts/lint.sh` exempts it from the `sorry` check. Whenever a
+  PRIMARY spec or its docstring changes, the Challenge changes with `specs.csv` (which the comparator no longer reads;
+  kept for the site's readiness check). The comparator parses every file the claimed proofs import and refuses a
+  command it cannot classify, so the two `run_cmd` blocks that aliased Two-Way's private constants as `memTW.*`
+  (`GrepRegex/PrefilterCut.lean`, `RegexAutomata/Hybrid/Dfa.lean`) are gone: `Leangrep/Memchr.lean` makes `preFind`
+  and `TwoWay.matchRight`, `smallStep`, `largeStep`, `findSmall`, `findLarge` public, with the termination lemmas
+  `matchRight_ge`, `smallStep_ge` and `largeStep_ge` (an exception to "a `private` lemma they need": the proofs use
+  them), and the proofs name them directly. The code is unchanged.
+- **A-92 (the two reviews of 2026-12-11; A-88, A-91; 2026-12-11, the user).** Two reviews of commit 94ee307
+  (`claude-review-2-leangrep.md`, a spec review, and `reverse-lamport-leangrep.md`, a reverse-Lamport audit, both
+  untracked) were checked against HEAD. Several of their findings were already fixed by A-88. The user asked to fix
+  the English that still says something other than the Lean or the binary; no statement or proof changes:
+  - `regex_is_match_correct`: "the regex engine's yes/no check (regex-automata's is_match)", not "leangrep's
+    top-level" one, since only glob regexes run it (`Regex.isMatch`, called from `Globset`); the settings are any with
+    `utf8Empty` off and leftmost-first; its working memory is the one the regex's own *unanchored* searches leave
+    (every `Regex.CacheOf` constructor has `hno : input.anchored = .no`).
+  - `candidate_line_search_correct`: the bytes are those the matcher *lists* as never part of a match (the Lean's
+    `nonMatchingBytes`), not every byte that cannot be in a match. It and `line_match_check_correct` now name their
+    `RegexMatcher.CacheOf` hypothesis.
+  - `matcher_built_from_patterns`: the parsed form is the translator's output with the line terminator removed
+    (`stripFromMatch`, as rg): for `abc\sxyz` the translator's HIR matches `abc\nxyz` and the matcher's does not.
+    Several patterns are joined into one text (`(?:p1)|(?:p2)`, as rg), and a pattern that closes its group changes
+    the others: with `-e 'a)(?x)(?:' -e 'c d'` rg 15.2.0 and leangrep both match `cd`, not `c d` (run). Not proved;
+    added to the Correctness README's open obligations. The wiring of `-x`, `-w` and `HiArgs.matcher` is named as
+    read from the code.
+  - `glob_set_matches_exactly`: globs match by their parsed form; glob text parsing is tested, not proved.
+  - README.md: parity "apart from" TESTING.md's known divergences (D-022 shown with `-o`: rg prints `.` twice,
+    leangrep `bar..`, run); `--hyperlink-format` by its last value, and `--help`/`--version` print as in rg (both run:
+    the same as rg); difftest's elapsed times are normalised; a subset of rg's engines (no dense DFA, one-pass,
+    backtracker or reverse strategies: D-006, D-022).
+  Declined: the spec review's Lean restatements on `HiArgs.matcher` (a definitional step; and they assume
+  `TranslatesWF`, which A-88 proved false, so as written they would be vacuous and no longer elaborate) and its
+  reading-rule verdicts; the audit's hyperlink and `--help` counterexamples (leangrep does what rg does). Left for a
+  proposal: the specs `every_pattern_kept` and `gitignore_add_line_aligned` the spec review drafts.
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
 P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):
@@ -3582,22 +4003,19 @@ the answer.` Numbering continues from Q-74.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
-- **Q-81 (A-42; A-68; PLAN.md P18.3b; Phase 21, step 2).** P18.3b (the fast path's loop written as a recursion) was to ride
-  with the step of PR-25 (A-42). That step is Phase 21's step 2, and it takes P18.3b's two targets: `one_every_line` and
-  `one_count_dense` are searches P21.7's round runs in place of the loop (0.185 and 0.380 of the instructions before, where
-  P18.3b measured 6.8% and 8.0% in time). What P18.3b could still give is on the searches that keep the loop (line numbers,
-  context, the printing sinks); nobody has measured it there. Its printed text is also stale: it rewrites a loop P21.7
-  renames, creates a proof file P21.7 creates, and declares two instances P21.6 declares. **(A)** Close P18.3b as overtaken
-  once P21.9 keeps the step (recommended: its measured gain is the round's now, and the loop's cost on the printing searches
-  is step 4's subject). **(B)** Plan it again after P21.9, for the searches that keep the loop; a planning session measures
-  first. If P21.9 undoes the step, P18.3b stands as A-42 left it. Nothing waits on the answer: P18.3b is skipped meanwhile.
 Q-35 was settled for this phase in A-33.
 Q-74, Q-75 and Q-78 were answered as A-59 (their text is this file at commit `92605a1`); Q-76 and Q-77 were rewritten there.
 Q-77 was answered as A-60 (its text is this file at commit `c47cc15`).
+Q-88 was answered as A-80 (its text is this file at commit `c510e2d`).
+Q-89 and Q-90 were answered as A-83 (their text is this file at commit `e36430c`).
+Q-91 and Q-92 were answered as A-85 (their text is this file at commit `5540a37`).
 Q-76 was answered as A-62 (its text is this file at commit `5ff6807`).
 Q-79 was answered as A-65 (its text is this file at commit `41cd8d5`).
 Q-80 was answered as A-67 (its text is this file at commit `d6030d6`).
 Q-82 was answered as A-70 (its text is this file at commit `65afcdc`).
+Q-83 and Q-84 were answered as A-73 (their text is this file at commit `66d6ef5`; A-73 corrects Q-84's).
+Q-81 and Q-85 were answered as A-75 (their text is this file at commit `ad7b8ff`).
+Q-87 was answered as A-78 (its text is this file at commit `7d75c08`).
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
 Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-45 and Q-46 as A-46 (their text is this file at commit `e780601`); Q-47 to Q-53 as A-47 (their text is this file at commit `c837517`); Q-54 to Q-61 as A-48 (their text is this file at commit `aeb44c4`); Q-62 as A-49 (its text is PR-47's); Q-63 to Q-68 as A-50 (their text is this file at commit `faa7396`); Q-69 as A-51 (its text is PR-54's); Q-70 as A-52 (its text is PR-55's); Q-71 as A-56 (its text is PR-58's); Q-72 and Q-73 as A-58 (their text is PR-60's and PR-61's); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
@@ -4157,7 +4575,7 @@ times rg on the geometric mean; the 47 earlier cases 3.61.
 Aho-Corasick port (D-013); the gain rule; new bench cases. **What still needs it**: variant B of candidate 1 if Phase 18's rule 7 says so
 (an `Api` change), and anything a step's plan finds that touches an `Api.lean`, the FFI policy or SCOPE.md.
 
-### PR-21 The sink and printer path after P18.2: four candidates that are not planned (2026-11-25, session 221, status: answered, A-42: candidate 4 accepted, a prototype first; candidate 3 accepted, with the step of PR-25; candidates 1 and 2 rejected; none planned)
+### PR-21 The sink and printer path after P18.2: four candidates that are not planned (2026-11-25, session 221, status: answered, A-42: candidate 4 accepted, a prototype first; candidate 3 accepted, with the step of PR-25; candidates 1 and 2 rejected; none planned; A-75: candidate 2 accepted for a run event only, and candidate 4 taken into step 4's batched printing)
 
 Found while planning P18.2 (A-30) and measured in that session's scratch worktree (PROGRESS.md session 221; binaries and outputs in
 `/home/semar/.cache/leangrep-baselines/phase18-p18.2/`). None is in PLAN.md. Each needs something only the user can give, or a prototype that was
@@ -6120,3 +6538,886 @@ as A-59 amended it) and shows no gain in time; it is not proposed.
 **Recommendation** (Q-82): B, close step 2 with P21.10. What D gives is on one case, two of its four readings there (0.913,
 0.927) are at the bar or above it, and it needs its second search removed by a design not yet made; steps 3 and 4 hold the larger per-line costs of
 PR-62.
+
+### PR-65 Phase 21's step 3 measured: the iterator copies the buffer for every matched line; a fold proved equal to the iteration; a `Matcher` method for the rest (2026-12-03, session 468, status: accepted, Q-83 A and Q-84 A, A-73; F planned as PLAN.md P21.11, the rest for step 3's next planning session)
+
+Asked by the user (A-72), as the end of step 3's planning for whatever does not become a task. Evidence (not a
+dependency): `/home/semar/.cache/leangrep-baselines/phase21-step3-plan/` (`bin/` the binaries, `proto/` the prototypes'
+patches, `prof/` the profiles, `all4.txt`, `q-R.txt` and `f2c.txt` the instruction tables). Base: `7e4c9cc` with the
+collaborator's rename in `RabinKarp.lean`, binary `cbeb2850e8379b71` (P21.10's B). Instructions are `perf stat -e
+instructions:u`, three runs, the mean; times are `perf stat`'s task clock or hyperfine medians at a 1-minute load of 1.7 to
+9 (estimates, not a gate).
+
+**1. The copy** (PLAN.md finding 22). `findIterAtInContext` (`Leangrep/Printer/Util.lean`) cuts the haystack at the line's
+end with `bytes.extract 0 m.end` before it iterates; `Replacer.replaceAll` does the same. `extract` copies, from the
+buffer's start: on `--count-matches e` that is 6.34 GB in 192,056 calls (33 KB a call, 400 times the 15.6 MB file), 99.6%
+of the bytes the run copies (gdb on `lean_byte_array_copy_slice` and `lean_copy_sarray`). `memcpy` is 27 to 30% of the
+samples there, 17% on `-c -o '[A-Z]\w+'` and on `-o -r '$1' '(f)n\b'`. Rust's `&buf[..end]` is free. The cut matters to
+the search: for a regex with look-around, the copy's end is the end of input.
+
+**2. A match's cost** (finding 23), the line search subtracted (`-c PAT` from `--count-matches PAT` or `-c -o PAT`):
+
+| pattern | the search | base | RW (below) | rg |
+|---|---|---:|---:|---:|
+| `e` | `Pre` (`memchr`) | 4,019 | 1,493 | 319 |
+| `[A-Z]\w+` | `Core`: the lazy DFA forward, then reverse | 15,748 | 12,413 | 1,298 |
+
+rg counts on `one.txt`: 746,226 matches of `e` on 192,056 lines; 322,147 of `[A-Z]\w+`.
+
+**3. The prototypes** (finding 24), each on the base:
+- **F**: the iteration as a pure recursion with the state as its arguments (`foldIterGo`, `foldIterAtInContext`), called
+  by the three sinks; the copy kept. No `Api` change. It is P21.11.
+- **R**: F, and a `Matcher` method `foldMatchesTo` (with `findAtTo`) whose default is F's fold on the copy;
+  `RegexMatcher` overrides it: for the `Pre` strategy, the prefilter's `find` called directly in a loop (with the
+  `minimumLen` check of `isImpossible`); for the rest, `searchWith` on the cache's main half with one `Input` a match;
+  the copy kept.
+- **W**: no copy for a regex whose look set is empty: the search runs on the buffer with the line's end as the span's
+  end (`Input.setRange`).
+- **RW**: R and W.
+
+| case | base instructions | F | W | R | RW |
+|---|---:|---:|---:|---:|---:|
+| `one_count_matches_dense` | 3,371,065,251 | 0.856 | 0.818 | 0.640 | **0.436** |
+| `one_only_matching_dense` | 6,059,752,152 | 0.947 | 0.898 | 0.931 | **0.823** |
+| `ml_dense_4m` | 1,537,635,485 | 0.938 | 1.007 | 0.805 | 0.804 |
+| `ml_dense_1m` | 390,233,322 | 0.939 | | 0.807 | 0.807 |
+| `json_invert_2m` | 1,207,850,284 | 0.939 | | | 0.842 |
+| `one_dense_captures` | 764,193,050 | 0.979 | 1.050 | 0.973 | 0.973 |
+
+In time (task clock, ms): `one_count_matches_dense` base 327, F 285 (in the planning schedule of P21.11, 328.0 to 275.0
+on the medians, −16.16%), RW 122 (rg 29); `one_only_matching_dense` 542, F
+502, RW 405 (rg 65); `ml_dense_4m` 105, RW 86 (rg 16). Over all 57 cases F's geometric mean is 0.991 and no case is above
+1.005; R's and RW's 0.976 and 0.966, no case above 1.006 (both measured with the window on the JSON sink's path too, which
+takes `json_invert_*` to 0.84: R's mean without it is somewhat higher). W alone raises `one_dense_captures` 5%: its text copies once a
+match there (an artefact, gone in RW). Every output equal but the two `--json` cases (their elapsed time).
+
+**4. What each costs in proof** (finding 25).
+- **F: proved** (P21.11). `foldIterGo_eq`: `Matcher.findIterAt` run in `StateM σ`, its callback the `modifyGet` of a
+  step, is `foldIterGo` on fuel `size + 2`; `foldIterAtInContext_eq` lifts it through the cut. Standard axioms. Run first
+  natively before the proof: 760 comparisons, 0 differences.
+- **R**: an `Api` change (the class `Matcher` gains a method with a default body), with `RegexMatcher`'s override proved
+  equal to the default, the cache included, as P21.5's `scanCandidateLines` was (A-62's equality). On the copy the proof
+  is unfolding: the same `Input`s, the same searches, `isImpossible` written out for the span. Not written.
+- **W for the `Pre` strategy**: exact, the cache included (the prefilter does not touch the cache). Its proof needs a
+  locality lemma: `Choice.find` on the buffer with the span `[at, end)` equals `Choice.find` on the buffer cut at `end`.
+  P13.26's `find_exact` characterises `find` by `OccursIn`, under `hay.size < USize.size` and the Two-Way hypothesis for
+  `memmem` (PR-17); the lemma follows from it on both haystacks, or by congruence on each searcher. Not written.
+- **W for the `Core` strategy: not exact.** At the span's end the lazy DFA's last step reads `haystack[end]` where the copy
+  reads the end of input, so it computes, and caches, another transition. For a regex with no look-around the matches
+  are the same; the cache is not, so P21.5's and A-62's equality "the cache included" fails. `one_only_matching_dense`'s
+  0.931 (R) to 0.823 (RW) is this piece.
+
+**5. What is left after RW** (finding 26). The lazy DFA's path: 12,413 instructions a match; in the flat profile of
+`-c -o '[A-Z]\w+'` about half the samples are allocation and freeing (`lean_alloc_small_object_core` 18%, `mi_free`
+16%, `lean_dec_ref_cold` 10%). Who allocates (gdb on `lean_alloc_small_object_core`, every 997th call, six frames, on RW
+and the first 1.5 MB of `one.txt`, 23,851 matches; the whole file's run did not finish under the session's load): 2.35 M
+objects, 53% (about 52 a match) in the lazy DFA's search: `fwdAfter` 11.6% (about 11 a match, two for each of a match's 6.1
+bytes: the `some (HalfMatch ..)` of PR-22 item 2), `trySearch` 7.2%, `findFwdImp` 6.2%, `revAfter` 4.9%, `fwdLoop` 4.7%,
+`findRevImp` 3.5%, `fromInputReverse` 2.0%, `eoiFwd` 1.5%, `Match.new` 1.2%; `metaMatches` (the prototype's wrapper)
+3.2%; determinization (the cache's filling, larger on a short prefix) 20%; the line search and the sink 10%; 17% in
+sites below the 45 listed. It is the engine's cost a match, not the iterator's. The `Pre` path: `lean_dec_ref_cold` 17%, and two per-line costs of the summary sink:
+`SinkMatch.lines` copies each matched line to count its lines (about 9.8 MB), and `trimLineTerminator` allocates a
+one-byte array a line. `Lines.countRange` (P21.6) counts without the copy.
+
+**How far each takes the cases** (the session's estimate, nothing binding): `one_count_matches_dense` RW 122 ms against
+rg's 29, of which the line search is 31 (rg's 10: step 2's ground); `one_only_matching_dense` RW 405 against 65, most of
+it item 5's engine cost; `ml_dense_4m` 86 against 16 (multi-line's loop, and `memmem`'s prefilter: NP-2);
+`one_dense_captures` unmoved (the PikeVM's captures: NP-1). Nothing here reaches rg; RW takes the two iterator cases 2.6
+and 1.3 times closer.
+
+**Options.**
+- **Q-83**: (A) the `Matcher` method of R, with W for the `Pre` strategy only (exact): one planning session prints it
+  (the method, its default, the override and its equality, the locality lemma), then two or three tasks; measured
+  0.436 on `one_count_matches_dense` and 0.805 on `ml_dense_4m`, 0.931 on `one_only_matching_dense`. (B) no: P21.11
+  alone.
+- **Q-84**: W for the `Core` strategy (0.931 to 0.823 on `one_only_matching_dense`). (A) an end of the haystack in
+  `Input`, the twin of `haystackStart` (P12.8b's): exact, but `haystackStart` is in 26 files (11 of them proofs) and the
+  proofs of the engines state facts about `haystack.size` (corrected by A-73; this said "266 places"); (B) weaken the cache obligation for this search to "the same matches" (A-60's kind of weakening; the lazy
+  DFA's cache then differs by transitions after a line's end); (C) not now: the engine's own cost a match (item 5) is
+  larger, and is the next thing to plan.
+
+**Recommendation**: Q-83 A, Q-84 C; revised to Q-84 A after the user's question (A-42 had accepted it), built with the
+engine's per-match work. **Answered** (A-73): Q-83 A, Q-84 A, as recommended.
+
+### PR-66 Phase 21's step 3, second part: the end of `Input` and the engine's cost a match, surveyed; a step of its own (2026-12-03, session 470, status: planned in part in session 480 (A-79, PR-70): item (c) and the engine's cost on the copy printed as PLAN.md P21.17 and P21.18; the end of `Input` planned in part in session 483 (A-81, PR-71) as P21.19 and in session 485 (A-82, PR-72) as P21.20 and P21.21, and in session 488 (A-84, PR-73) as P21.22, its rest (the replacer's captures) a brief of step 5, Q-89 answered A (A-83); Q-88 answered A, A-80; A-74)
+
+Asked by the user (A-74). A-73 decided (2): an end of the haystack in `Input`, the twin of `haystackStart`, planned with
+the engine's per-match work (PR-65 item 5; PR-22 candidate 2, A-42), and left to this session whether it stays in step 3.
+Evidence (not a dependency): `/home/semar/.cache/leangrep-baselines/phase21-step3b/`.
+
+**1. What an end in `Input` touches in the port** (read in `f27a2c9`; `haystack.size` read as the end of input; found by
+a grep for `haystack.size` in `Leangrep/RegexAutomata` and by reading, so a lower bound, not a checked count):
+- the lazy DFA's end of input: `Hybrid/Search.lean` `eoiFwd` (`sp.end < hay.size`, then the byte after the span or
+  `nextEoiState`) and the read-only loop's copy of it (P21.4, `if sp.end < hay.size`);
+- the dense DFA's: `Dfa/Search.lean` `eoiFwd` (two reads);
+- the reverse search's start: `Util/Start.lean` `fromInputReverse` (`input.haystack[input.end]?`, the byte after the
+  span as the look-behind);
+- the PikeVM: `Nfa/Thompson/PikeVM.lean` (the byte at `pos`, and every look through `LookMatcher.matches`, which takes
+  `haystackStart` and would take the end too);
+- look-around: `Util/Look.lean`, nine reads (`isEnd`, `isEndLF`, `isEndCRLF`, the four word-boundary tests and their
+  half forms);
+- `Meta/Strategy.lean` `isImpossible` (`input.end < input.haystack.size` for an always-anchored end);
+- `Util/Search.lean` `setSpan`'s check and `setRange`'s default end;
+- the prefilters take the haystack and the span (`Choice.find`): an end in `Input` does **not** make memmem, Rabin-Karp
+  or Aho-Corasick read only below it. Their locality (a congruence over each one's loop, as P21.12's `findByte_cut` is
+  for `memchr`) is part of (2)'s proof cost either way.
+
+**2. What it touches in the proofs.** `haystackStart` appears 247 times in eleven proof files (`Util/Determinize.lean` 82,
+`Hybrid/Dfa.lean` 70, `Nfa/Thompson/PikeVM.lean` 51, `GrepRegex/Matcher.lean` 12, `Meta/Regex.lean` 9,
+`Hybrid/Search.lean` 8, `Meta/Strategy.lean` 5, `Hybrid/SearchRO.lean` 5, `Nfa/Thompson/Nfa.lean` 4,
+`RegexSyntax/Hir.lean` 2, `GrepRegex/ScanLines.lean` 1), `haystack.size` 121 times in nine (119 of them in the eight
+under `LeangrepProofs/RegexAutomata`, A-73's count). The HIR's semantics,
+`Matches lm hay start hir s e`, takes the window's start; an end needs either an end in `Matches` (every primary spec of
+the engines restated) or, likely cheaper, one locality lemma of the semantics (`Matches` on the buffer with an end is
+`Matches` on the cut) and each engine proved equal to itself on the cut. Which of the two is the planning session's first
+design question.
+
+**3. The engine's cost a match** (PR-65 item 5, on the first 1.5 MB, not re-measured): about 52 objects a match on the
+lazy DFA's path, 53% of the objects: `fwdAfter`'s `some (HalfMatch ..)` for every byte read in a match state (PR-22 item
+2), `trySearch`, `findFwdImp`, `revAfter`, `fwdLoop`, `findRevImp`, `fromInputReverse`, `eoiFwd`, `Match.new`. The search
+loops these touch are the ones an end in `Input` changes (`eoiFwd`, `fromInputReverse`), which is A-73's reason to plan
+them together.
+
+**4. Not done here: the prototype** A-73 asked for (the per-match allocations with the end in `Input`, timed on
+`one_only_matching_dense` and `one_dense_captures`). The session spent itself on P21.12 and its proofs. It is the next
+planning session's first item.
+
+**5. Where it leaves the cases** (estimates, nothing binding): after P21.12, `one_count_matches_dense` is about 0.55 of
+P21.11's instructions (P21.11's schedule: 268 ms, rg 30), of which the line search is about 31 ms (rg 10, step 2's
+ground); `one_only_matching_dense` (502 ms, rg 66), `one_dense_captures` (94, rg 11) and `ml_dense_4m` are this
+proposal's: the lazy DFA's and the PikeVM's cost a match, and the copy for look-around and memmem.
+
+**Recommendation.** A step of its own after step 3 ("step 3b", or step 5), planned by a session of its own, whose first
+items are, in order: (a) the prototype of section 4 on the lazy DFA alone (the `HalfMatch` option of `fwdAfter`, the
+end in `Input` read by `eoiFwd` and `fromInputReverse`), timed on `one_only_matching_dense`; (b) the semantics question of
+section 2, as a run-first statement on the patterns of `Tests/RegexSpec.lean`; (c) the three prefilters' locality.
+Nothing here needs the user's answer before that session; the step's `Api` (the field of `Input`) is A-73's.
+
+### PR-67 PR-62 item 8 probed: the skip scan by words, by `memchr` and with a second offset; none reaches rg's order (2026-12-04, session 476, status: answered, Q-86 B, A-77: Teddy in C, a probe first)
+
+Asked by the user (A-76: "Item 8 only"). The brief (PLAN.md Phase 21, "Beside the steps") asked first for a probe of the
+whole search, candidates verified, on the cases that run the Rabin-Karp skip scan, and said: if it reaches rg's order a step
+is planned from it; if not, the question of SIMD goes to the user. **No file under `CODE/`, `PROOF/` or `Tests/` changed.**
+Evidence (not a dependency): `/home/semar/.cache/leangrep-baselines/session476-rk/` (`Dump.lean`, `Probe.lean`,
+`probe.patch`, `instr.txt`, `bench.{A,B}.{1,2}.txt`, `instr.sh`, `run.sh`).
+
+**The criterion, fixed before measuring.** "rg's order": every eligible case (median at least 30 ms) within 1.5 times rg. A
+middle outcome: at least 25% faster than now on two eligible cases, short of that. Either of the two misses goes to the user.
+
+**1. The needle sets** (`Dump.lean`: each case's matcher built as the CLI builds it, `one.txt`, 15,593,146 bytes). Eight
+cases, five sets:
+
+| Set (cases) | Needles | `hashLen` | Bytes at `k` | Candidates at `k` | With the best second offset |
+|---|---:|---:|---:|---:|---:|
+| `-i Utf8Sequences` (`one_literal_casei`, `tree_literal_casei`) | 8 | 4 | 1 (`8`) | 74,749 (0.5%) | 2,257 |
+| the four alternates (`one_alternate`, `tree_alternates`) | 4 | 9 | 4 | 159,681 (1.0%) | 3,822 |
+| the same under `-i` (`one_alternate_casei`, `tree_alternates_casei`) | 34 | 3 | 9 | 1,225,070 (7.9%) | 224,404 |
+| `-i -e fn -e fo -e fi` (`one_needles_dense`) | 12 | 2 | 2 | 216,704 (1.4%) | 54,470 |
+| 60 `e`s, 60 spaces (`one_needles_long`) | 2 | 60 | 2 | 4,062,077 (26%) | 1,083,951 |
+
+**2. In process** (`Probe.lean`, every match, best of seven): only the one-byte set gains much: `findAtSkip` 6.9 ms, the
+scan by libc `memchr` 2.1, with a second offset 1.6. Eight bytes a step (any of two to four bytes, the test of PR-62's
+prototype 2) gains 1.5 ms on the four alternates (7.5 to 6.0) and nothing on the rest; with nine bytes or dense candidates
+it is slower. The cost that is left is per candidate (the call, the second test, the verification), not per byte.
+
+**3. The whole search** (`probe.patch` on `ae7d935`: `Skip` gains `one`, the set's byte when it has one, scanned by
+`Memchr.memchr`, and `two`, a second offset chosen by `offsetCost` without the haystack, tested before `candidate`; the
+proofs not updated; switches by environment, so one binary is A, both off, and B, both on). Every count agrees with rg's.
+Instructions (`perf stat`, user space, five runs; M):
+
+| Case | rg | A (now) | `memchr` only | second offset only | B (both) |
+|---|---:|---:|---:|---:|---:|
+| `one_literal_casei` | 25.1 | 169.8 | 88.9 | 156.3 | 75.5 |
+| `tree_literal_casei` | 51.2 | 309.0 | 227.9 | 295.6 | 214.4 |
+| `one_alternate` | 26.5 | 184.7 | 184.7 | 164.5 | 164.5 |
+| `tree_alternates` | 48.7 | 286.8 | 286.8 | 266.5 | 266.5 |
+| `one_alternate_casei` | 64.8 | 526.2 | 526.2 | 360.6 | 360.6 |
+| `tree_alternates_casei` | 87.2 | 631.7 | 631.7 | 464.6 | 464.6 |
+| `one_needles_dense` | 58.7 | 580.7 | 580.7 | 561.6 | 561.6 |
+| `one_needles_long` | 97.3 | 1059.0 | 1059.0 | 835.9 | 835.9 |
+
+Time (`scripts/bench.sh -n 9` through a wrapper for A and for B, schedule A, B, A, B, 18 samples a binary a case; medians, ms;
+survey quality: the 1-minute load was 3 to 6, from other work on the machine):
+
+| Case | rg | A | B | B ÷ A | A ÷ rg | B ÷ rg |
+|---|---:|---:|---:|---:|---:|---:|
+| `tree_literal_casei` | 18.0 | 50.2 | 45.3 | 0.903 | 2.79 | 2.52 |
+| `tree_alternates` | 17.2 | 47.4 | 46.8 | 0.988 | 2.76 | 2.72 |
+| `tree_alternates_casei` | 21.3 | 76.9 | 66.6 | 0.866 | 3.61 | 3.13 |
+| `one_literal_casei` | 8.4 | 21.1 | 17.1 | 0.808 | 2.51 | 2.03 |
+| `one_alternate` | 8.3 | 20.7 | 20.2 | 0.976 | 2.50 | 2.44 |
+| `one_alternate_casei` | 12.0 | 46.3 | 38.3 | 0.828 | 3.85 | 3.19 |
+| `one_needles_dense` | 12.3 | 60.2 | 57.2 | 0.951 | 4.90 | 4.66 |
+| `one_needles_long` | 15.6 | 73.0 | 61.9 | 0.849 | 4.66 | 3.96 |
+
+**Reading.** Neither bar is met: B leaves every case 2.0 to 4.7 times rg, and its best eligible gains are 17.2%
+(`one_alternate_casei`) and 15.1% (`one_needles_long`). Four eligible cases clear Phase 18's 8% bar (`tree_literal_casei`,
+`tree_alternates_casei`, `one_alternate_casei`, `one_needles_long`). What is left is not the scan: the tree cases carry the
+per-file cost (`tree_literal`, with no skip scan, is 166 M instructions against rg's 38 M: PR-62 item 9), and on `one.txt` B
+leaves 53 M instructions above the floor of a run that only reads (`one_miss`, 22.6 M) where rg spends 13 M above its own.
+rg's Teddy tests a fingerprint of three bytes for 16 or 32 positions at once, so its candidates are few; a scalar scan
+either tests one offset (many candidates) or pays per candidate for the second.
+
+**Options** (Q-86):
+- **(A) The pure-Lean step, as probed.** Two changes to `RabinKarp.lean`, each proved so that `findAtSkip_eq` keeps its
+  statement: the one-byte set scanned by `Memchr.memchr` (equal to `scanSet` when the set has one byte; `memchr`'s Lean
+  body is its specification, A-26) and the second offset (a needle at `pos` has its own byte at `k2`, as the existing proof
+  argues for `k`). Expected: the B column, 5% to 19% on six cases (four eligible ones by more than 8%); no case reaches rg.
+- **(B) SIMD for the needle sets** (Phase 18 rule 9 amended): a Teddy in C behind an `@[extern]` with a Lean body, as
+  `Memchr.memchr` is (A-26), proved by the same route (the Lean body is the specification). The only option measured
+  elsewhere to reach rg on these cases (rg itself); its cost is a C port of Teddy (`aho-corasick-1.1.4/src/packed/teddy/`)
+  and a differential suite for it. Not probed.
+- **(C) Neither now**: item 8 stays a brief with this proposal as its record.
+
+### PR-68 PR-62 item 8, the Teddy probe (A-77): a C Teddy wired in place of the skip scan; the middle bar met, rg's order not (2026-12-04, session 477, status: accepted, Q-87 A, A-78: the Teddy step, for its planning session; planned in session 478 as PLAN.md P21.16, PR-69)
+
+Asked by the user (A-77: "B: allow SIMD (Teddy in C)", a probe first). **No file under `CODE/`, `PROOF/`, `SPEC/`, `Tests/` or
+`c/` changed**; the probe ran in a detached scratch worktree (`leangrep-s477teddy`, removed). Evidence (not a dependency):
+`/home/semar/.cache/leangrep-baselines/session477-teddy/` (`teddy.c`, `glue.c`, `harness.c`, `Needles.lean`, `needles.txt`,
+`probe.patch`, `criterion.txt`, `instr.sh`, `instr2.txt`, `instr3.txt`, `instr-real.txt`, `run.sh`, `run2.sh`,
+`bench.{A,B,C}.{1,2}.txt`, `bench2.{A,D}.{1,2}.txt`, `load.txt`, `load2.txt`, `medians.py`, `medians2.py`, `medians.txt`,
+`medians2.txt`, `difftest.{B,C,D}.txt`).
+
+**The criterion, fixed before timing** (`criterion.txt`, as PR-67's): eligible is a median of A (today) of at least 30 ms;
+"rg's order" is every eligible case within 1.5 times rg; the middle outcome is at least 25% faster than A on two eligible
+cases. Anything short of rg's order goes to the user. Slim 256-bit timed beside slim 128-bit; fat Teddy only if the scan
+still dominated the 34-needle set after slim. It did (62% of B's profile), so fat was added (section 5).
+
+**1. The C Teddy** (`teddy.c`, about 300 lines): Rust's `Slim<V, BYTES>` for `BYTES` 1 to 4 (`mask_len = min(4, shortest
+needle)`), `Teddy<8>` (`Teddy::new`'s bucket assignment by the low nybbles of the first `mask_len` bytes, `7 - id % 8` for a
+new key; `verify64`, `verify_bucket`) and `SlimMaskBuilder`, for 128-bit (SSSE3) and 256-bit (AVX2) vectors, and Rust's
+`Fat<V, BYTES>` (`Teddy<16>`, `FatMaskBuilder`, 16 buckets in a 256-bit vector, 16 bytes a step), each behind
+`__attribute__((target))`; a scalar scan below Teddy's minimum span (`16 + mask_len - 1`, or 32 for 256-bit), where Rust
+falls back to Rabin-Karp (`api.rs:537`). Its answer is `findAt`'s: the least position, then the least ID (needles that match
+at one position share their first `mask_len` bytes, hence a bucket, in ID order; Rust's comment in `Teddy::new` says this
+is needed for correctness). The searcher is a flat blob built once (`teddy_build`). Verification compares inline: through
+libc's `memcmp` it was a third of `one_alternate_casei`'s instructions.
+- **Checked against brute force** (`harness.c`, before any timing): 22,656,295 random checks (alphabets with case pairs, 1 to
+  64 needles, needles that are prefixes of others up to 63 IDs apart, every span length 0 to 40, `stop` inside the haystack)
+  over five widths (scalar, slim 128, slim 256, fat, rg's choice), 0 mismatches; and every match of a find-iteration over `one.txt` for the five needle sets of
+  PR-67 (dumped again by `Needles.lean`), 0 mismatches.
+
+**2. Wired into leangrep** (`probe.patch` on `b020f95`): `Skip` gains `teddy : ByteArray` (the blob, empty when the switch
+`TEDDY` is unset or 0; `TEDDY=1` slim 128-bit, `2` slim 256-bit, `3` fat, `4` rg's choice on this machine: fat above 32
+needles, else slim 256-bit, as `builder.rs` chooses with AVX2), built in `Skip.new` by an `@[extern]`; `Choice.find` calls
+`teddyFind` (an `@[extern]` whose Lean body is `findAt`) when the blob is not empty, else `findAtSkip` as today;
+`c/leangrep_teddy.c` with a `lakefile.lean` target like `leangrep_memchr`'s. One binary is A, B, C and D:
+`b6ede611010299cd` (slim only) for section 4, `4c0c81105a9547ac` (with fat) for sections 3 and 5. With the switch off it is
+today's binary to 0.1% (instructions of `17e566b21f90b817`, the binary of `main`: `instr-real.txt`). `scripts/difftest.sh` on
+B, C and D: `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed`.
+
+**3. Instructions** (`instr.sh`, `instr3.txt`: `perf stat`, user space, five runs, M; every output agrees with rg's; D is
+rg's choice: fat for the 34 needles of the `-i` alternates, slim 256-bit for the rest):
+
+| Case | rg | A (today) | B (slim 128) | C (slim 256) | D (rg's choice) | D ÷ A |
+|---|---:|---:|---:|---:|---:|---:|
+| `one_literal_casei` | 25.1 | 183.4 | 103.1 | 74.9 | 74.9 | 0.408 |
+| `tree_literal_casei` | 51.1 | 322.8 | 242.2 | 213.9 | 213.8 | 0.662 |
+| `one_alternate` | 26.6 | 196.1 | 102.9 | 74.7 | 74.7 | 0.381 |
+| `tree_alternates` | 48.6 | 298.2 | 204.7 | 176.4 | 176.4 | 0.592 |
+| `one_alternate_casei` | 64.8 | 511.6 | 333.5 | 313.3 | 162.8 | 0.318 |
+| `tree_alternates_casei` | 87.2 | 616.9 | 437.1 | 416.9 | 265.5 | 0.430 |
+| `one_needles_dense` | 58.7 | 590.2 | 467.9 | 451.5 | 451.3 | 0.765 |
+| `one_needles_long` | 97.3 | 969.3 | 125.1 | 97.9 | 97.9 | 0.101 |
+| control `tree_literal` | 37.4 | 161.3 | 161.3 | 161.3 | 161.3 | 1 |
+| control `one_miss` | 11.5 | 22.4 | 22.4 | 22.4 | 22.4 | 1 |
+
+**4. Time** (`scripts/bench.sh -n 9` through `A.sh`, `B.sh`, `C.sh`, schedule A, B, C, A, B, C: 18 samples a binary a case,
+rg 54; medians, ms; survey quality: the 1-minute load was 3.7 to 4.9, from other work on the machine):
+
+| Case | rg | A | B | C | B ÷ A | C ÷ A | A ÷ rg | B ÷ rg | C ÷ rg | eligible |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| `tree_literal_casei` | 18.1 | 54.0 | 46.7 | 45.9 | 0.864 | 0.850 | 2.99 | 2.58 | 2.54 | yes |
+| `tree_alternates` | 17.9 | 50.2 | 43.5 | 42.9 | 0.867 | 0.854 | 2.81 | 2.44 | 2.40 | yes |
+| `tree_alternates_casei` | 21.8 | 74.7 | 60.8 | 60.4 | 0.813 | 0.808 | 3.43 | 2.79 | 2.77 | yes |
+| `one_alternate_casei` | 12.0 | 46.0 | 31.1 | 31.1 | 0.676 | 0.676 | 3.83 | 2.59 | 2.59 | yes |
+| `one_needles_dense` | 12.6 | 59.6 | 50.5 | 51.1 | 0.847 | 0.857 | 4.74 | 4.02 | 4.07 | yes |
+| `one_needles_long` | 15.4 | 70.2 | 19.5 | 19.8 | 0.278 | 0.282 | 4.56 | 1.27 | 1.28 | yes |
+| `one_literal_casei` | 8.5 | 22.2 | 17.5 | 16.2 | 0.787 | 0.729 | 2.62 | 2.06 | 1.91 | no |
+| `one_alternate` | 8.5 | 22.7 | 16.0 | 14.5 | 0.707 | 0.642 | 2.66 | 1.88 | 1.71 | no |
+| control `tree_literal` | 16.8 | 42.4 | 42.1 | 40.3 | 0.992 | 0.949 | 2.52 | 2.50 | 2.39 | (control) |
+| control `one_miss` | 7.1 | 11.6 | 11.6 | 11.5 | 1.000 | 0.986 | 1.64 | 1.64 | 1.62 | (control) |
+
+**5. Fat Teddy, then rg's choice timed** (`scripts/bench.sh -n 9` through `A.sh` and `D.sh`, schedule A, D, A, D: 18 samples a
+binary a case, rg 36; medians, ms; the 1-minute load 2.5 to 3.5). Slim puts all 34 needles of the `-i` alternates into one
+bucket: their five keys (low nybbles of the first three bytes) first appear at IDs 0, 8, 16, 24 and 32, and `7 - id % 8` is 7
+for each; every candidate verifies against all 34. Fat's `15 - id % 16` splits them 18 and 16, and its 16-byte step filters
+each half by its own masks. In process, the iteration over `one.txt` falls from 13.0 to 4.1 ms.
+
+| Case | rg | A | D | D ÷ A | A ÷ rg | D ÷ rg | eligible |
+|---|---:|---:|---:|---:|---:|---:|---|
+| `tree_literal_casei` | 17.2 | 51.6 | 43.5 | 0.844 | 3.00 | 2.53 | yes |
+| `tree_alternates` | 17.6 | 48.3 | 40.7 | 0.842 | 2.75 | 2.31 | yes |
+| `tree_alternates_casei` | 20.5 | 73.0 | 49.8 | 0.681 | 3.56 | 2.43 | yes |
+| `one_alternate_casei` | 11.7 | 44.3 | 21.8 | 0.491 | 3.78 | 1.86 | yes |
+| `one_needles_dense` | 12.4 | 58.8 | 49.4 | 0.839 | 4.73 | 3.97 | yes |
+| `one_needles_long` | 15.2 | 67.4 | 18.9 | 0.280 | 4.43 | 1.24 | yes |
+| `one_literal_casei` | 8.4 | 22.4 | 16.0 | 0.714 | 2.66 | 1.90 | no |
+| `one_alternate` | 8.4 | 22.3 | 14.6 | 0.653 | 2.65 | 1.73 | no |
+| control `tree_literal` | 16.1 | 41.2 | 41.5 | 1.006 | 2.55 | 2.57 | (control) |
+| control `one_miss` | 7.0 | 11.6 | 11.8 | 1.015 | 1.65 | 1.68 | (control) |
+
+**Reading.** **The middle outcome is met** (slim 128: `one_needles_long` 0.278, `one_alternate_casei` 0.676; rg's choice:
+0.280 and 0.491, and `tree_alternates_casei` 0.681); **rg's order is not**: only `one_needles_long` is within 1.5 times rg
+(1.24 with D); with D the other five eligible cases stay 1.86 to 3.97 times rg. Every eligible case gains more than PR-67's
+best pure-Lean variant did (B 13.3% to 72.2%, D 15.6% to 72.0%, against 1.2% to 17.2%), and all six clear Phase 18's 8% bar.
+Slim 256-bit adds little in time over slim 128 (the non-eligible `one_*` cases 6% to 9%; none on the eligible ones); fat
+is what moves the `-i` alternates. What keeps the rest from rg is no longer the scan:
+- **The tree cases carry the per-file cost**: `tree_literal`, with no skip scan, is 42.4 ms against rg's 16.8 (161 M
+  instructions against 37 M) and does not move; no searcher can bring `tree_*` within 1.5 times rg alone (PR-62 item 9).
+- **`one_needles_dense`**: Teddy is 8% of B's profile; the rest is the work of each of its 54,470 matched lines in Lean
+  (allocation and reference counts, the round, `candidateLine`).
+- **`one_alternate_casei`**: with slim, Teddy is 62% of B's profile (179 K candidates for 25,681 matches, all in one bucket:
+  section 5), and `-n`'s line count 13% (`Lines.countRange`). Fat halves its instructions (333 to 163 M; rg 65) and leaves it
+  1.86 times rg.
+- **Start-up under `-i`** (`one_literal_casei`: B 103 M, of which the scan is about 34 M; the case-folding table's decode is
+  the "Start-up under `-i`" brief).
+- PR-67's `memchr` half (one-byte sets) is not needed: Teddy covers every set of 2 to 64 needles PR-67 found it for.
+
+**What a step would be** (for the planning session, if planned; not printed here):
+- **Which searcher**: rg's choice (`builder.rs`) on x86-64: fat (AVX2) above 32 needles, slim 256-bit with AVX2, slim
+  128-bit with SSSE3 only, the scalar scan otherwise; chosen once, when the searcher is built.
+- **Module** `Leangrep/AhoCorasick/Packed/Teddy.lean` (pure core): a `Teddy` structure holding the `RabinKarp`, the blob
+  built **in Lean** from the needles (masks and buckets, a few dozen lines; the probe built it in C) and a proof that the
+  blob is the builder's, so that the C `find` can only see a consistent blob; `Teddy.find : Teddy → ByteArray → Nat → Nat
+  → Option Match` as `@[extern "leangrep_teddy_find"]` with the Lean body `t.rk.findAt hay pos stop`. `Choice.find`'s
+  `.rabinKarp rk (some s)` branch calls it; one proof in `LeangrepProofs/RegexAutomata/Util/Prefilter.lean` (the line that
+  rewrites by `findAtSkip_eq`) is repaired, no theorem's statement changes. `findAtSkip` and its proof stay (the Lean body
+  could be either it or `findAt`; equal by `findAtSkip_eq`).
+- **C** `c/leangrep_teddy.c`: the probe's `teddy.c` without the builder, dispatched once by `__builtin_cpu_supports`
+  ("avx2", "ssse3"), with the scalar scan as the fallback and the only path where `__x86_64__` is not defined (VeriLib
+  also builds macOS and Windows releases, `veriapps-build.toml`). A `lakefile.lean` target and `extern_lib` like
+  `leangrep_memchr`'s.
+- **Lint**: the `@[extern]` fence gains `Leangrep/AhoCorasick/Packed/Teddy.lean`; CLAUDE.md's C paragraph names the third
+  C file.
+- **Tests**: a suite `teddy` comparing the compiled `Teddy.find` with `findAt` (the Lean body run directly) as suite
+  `memchr` does, on random needle sets and haystacks (the harness's generator, ported) and on the corpus; difftest as today.
+- **Not changed**: `isFast` stays false for the packed searcher (rg's Teddy is fast for needles of three bytes or more;
+  changing it changes which literals grep-regex extracts: D-013, a question of its own).
+
+**Options** (Q-87):
+- **(A) Plan the Teddy step as probed** (slim 128 and 256 and fat, rg's choice among them at run time, the design above):
+  expected the D column of section 5, 15.6% to 72.0% on the six eligible cases and 28.6% to 34.7% on the two below 30 ms; no
+  case but `one_needles_long` reaches rg's order.
+- **(B) (A), and plan next what keeps the rest from rg**: PR-62 item 9 (system calls per file, for the tree cases), the
+  "Start-up under `-i`" brief, and the per-match cost of `one_needles_dense` (PR-66 item 3); each needs its own probe first.
+- **(C) Neither now**: item 8 stays a brief with PR-67 and this proposal as its record.
+
+### PR-69 The Teddy step as planned (P21.16): where it departs from PR-68's sketch (2026-12-04, session 478, status: planned, A-78; PLAN.md P21.16)
+
+Session 478 wrote the step PR-68's "What a step would be" sketched (A-78) and built it in a scratch worktree. Five
+points depart from the sketch; none changes what A-77 allows (C behind `@[extern]` with a Lean body, differential tests,
+no theorem of `LeangrepProofs` broken), and none changes a theorem, an `Api.lean`, a decision or a scope tier.
+
+1. **Two Lean modules, not one.** `Skip` must hold the searcher: the theorem `Choice.new_eq_rabinKarp` (and the private
+   `rabinKarpNew_eq` under it) fixes the choice as `.rabinKarp rk skip` with `skip = Skip.new rk` (`skip : Option Skip`), so
+   neither a new `Choice` constructor (every proof that cases on `Choice` would gain an arm) nor a new type for `skip`
+   (its statement would change) is free. `Skip` is in `Packed/RabinKarp.lean`, and `Teddy.find`'s body needs
+   `findAtSkip` from the same file: one module would be an import cycle. So `Packed/Teddy/Builder.lean` (Rust's
+   `teddy/builder.rs` and the building half of `generic.rs`; imported by `RabinKarp.lean`) holds the blob, its builder
+   and the structure `Teddy`, and `Packed/Teddy.lean` (imported by `Util/Prefilter.lean`) holds the `@[extern]`. Lint's
+   fence names only `Packed/Teddy.lean`.
+2. **The structure ties the blob to its needles, not to the `RabinKarp`.** `Teddy` is `{patterns, blob, h : blob =
+   Teddy.build patterns}`, and the C reads the needles from `t.patterns`, so every blob the C sees is the builder's for
+   the needles it reads (no out-of-range ID whatever the caller passes). `Skip.new rk` sets `teddy := .new rk.patterns`.
+3. **The Lean body is `findAtSkip`, not `findAt`.** `Teddy.find t rk s hay pos stop := rk.findAtSkip s hay pos stop`,
+   so `Choice.find`'s new branch (`Teddy.find s.teddy rk s ...`) unfolds to the old one: no proof changes (`git diff` of
+   `PROOF/` empty, as P13.12 kept it). The C answers `findAt`; the two are equal for every table `Skip.new` builds
+   (`findAtSkip_eq`), and `Choice.new` holds no other (`Choice.new_eq_rabinKarp`). A body of `findAt` would need two
+   proof repairs (`Choice.find_rabinKarp_eq_some_iff`, the `findAtSkip_le` step of `Hybrid/Dfa.lean`) for the same
+   binary.
+4. **The builder avoids `Classical.choice`.** Keyed by `List UInt8` (the first form), `Teddy::new`'s bucket map made
+   `Teddy.build` depend on `Classical.choice`; through `Skip`'s type that reached `set_of_occurs`, whose axiom guard
+   (`[propext, Quot.sound]`) failed. Keyed by a `Nat` (the low nybbles as base-16 digits), `Teddy.build` depends on
+   `[propext, Quot.sound]` and every guard holds unchanged.
+5. **A second entry, `Teddy.findWith w`**, with the same Lean body and the searcher forced (the scalar scan, slim 128,
+   slim 256, fat), so suite `teddy` tests each searcher on any machine that has it; nothing else calls it.
+
+Also: below Teddy's minimum span, for `maskLen` 1 with more than 16 needles (where `builder.rs` declines Teddy), without
+SSSE3 and off x86-64, the C scans with the slim masks (a scalar Teddy: each position's first `maskLen` bytes through the
+masks, then the buckets that pass), not by brute force as the probe did; Rust falls back to Rabin-Karp there. The macOS
+arm64 release (`veriapps-build.toml`) compiles only that path (checked with `clang --target=aarch64-linux-gnu`),
+so there it replaces the Lean skip scan everywhere; **its speed is not measured** (every timing here is x86-64 with AVX2,
+and the gate cannot see it; suite `teddy` checks its answers through `findWith 0`). `veriapps-build.toml` builds
+linux/amd64 and macOS arm64 only, not Windows (its header: the OS shim is POSIX), though the brief and PR-68
+named Windows too.
+And the gate script of Phase 19 (`P19-gate`, reused by Phase 21 as `.lake/p21/gate.sh`) still named `scripts/bench.sh`
+and `scripts/mean-table.py` from the repository root after the layout move; its three lines now name `SRC/scripts/`
+(PLAN.md "The gate script" under Phase 19), and P21.16 extracts it again.
+
+
+### PR-70 PR-66 planned: the prefilters on the buffer and the lazy DFA's cost a match on the copy printed; the end of `Input` measured and checked, its semantics a question (2026-12-05, session 480, status: planned, A-79; PLAN.md P21.17 and P21.18, step 5's brief; Q-88, answered A: A-80; the end of `Input` planned in part in session 483: P21.19, A-81, PR-71; in session 485: P21.20 and P21.21, A-82, PR-72; and in session 488: P21.22, A-84, PR-73)
+
+Asked by the user (A-79). Evidence (not a dependency): `/home/semar/.cache/leangrep-baselines/session480-pr66/` (`bin/` the
+binaries, `proto/` the prototypes' patches, `instr*.txt` and `all57.txt` the instruction tables, `runfirst/` the
+congruence check, `stmt/` the statement, `P21.17.patch`, `P21.18-on17.patch` (P21.18 as printed, over P21.17) and `combined.patch`; `e2e/` the end-to-end check). Base: `71892d5` with the collaborator's
+rename in `RabinKarp.lean`, binary `e1b1128446e3c130` (P21.16's B). Instructions are `perf stat -e instructions:u`, five
+runs (three for the 57 cases), the mean; every output was compared with rg's and none differs.
+
+**1. The pieces, measured one by one** (PR-66 section 4; instructions ÷ the base):
+
+| piece | `json_invert_8m` | `json_invert_2m` | `one_only_matching_dense` | `one_dense_captures` | `one_only_matching` |
+|---|---:|---:|---:|---:|---:|
+| pre: memmem, Rabin-Karp (Teddy's body) and Aho-Corasick search the buffer (no copy) | 0.803 | 0.816 | 1.000 | 1.000 | 1.000 |
+| H: `findFwd` runs `findFwdImpFast` (no `some (HalfMatch ..)` a byte in a match state) | 1.000 | 1.000 | 0.929 | 0.983 | 0.994 |
+| H and D on the copy: the `Core` override holds the lazy DFA's cache across a line's matches | 1.000 | | 0.883 | 0.970 | |
+| pre and E: an end in `Input` read by the lazy DFA; the `Core` override searches the buffer to it | 0.803 | 0.816 | 0.892 | 0.953 | 0.981 |
+| pre, E and H | 0.803 | | 0.821 | 0.936 | |
+| pre, E, H and D | 0.803 | 0.816 | 0.775 | 0.923 | 0.971 |
+
+Over the 57 cases (pre, H, pre-and-E, pre-E-H-D) no case rises above 1.007 (`one_every_line`, `ctl_short_lines`: E's
+extra field) and none falls but these. **`ml_dense_4m` and `one_count_matches_dense` do not move** (1.000 to 1.003; 0.998):
+the first is the multi-line loop and memmem's own speed (`-U -c` asks for no match positions, so no copy is made), the
+second already searches the buffer (P21.12). In time (quick A, B, B, A pairs of `perf stat -r 10`, task clock, a 1-minute
+load of 1.3 to 4: estimates): H alone takes `one_only_matching_dense` from about 486 to 455 ms (−6.4%, under the 8% bar);
+H and D on the copy from about 481 to 424 ms (−11.9%).
+
+**2. Where the copy and the cost are** (flat profile of pre-E-H, `one_only_matching_dense`): allocation and freeing are
+still 43% of the samples (`lean_alloc_small_object_core` 16%, `mi_free` 13%, `lean_dec_ref_cold` 9%), the scan 10%;
+what is left is the lazy DFA's search in `LazyM` (a `FwdRO` and an `Except` a search, the reverse search's `some
+(HalfMatch ..)`, the `Match` and the tuples), the engine's cost a match proper: 4,453 M instructions against rg's 679 M.
+The replacer's copy (`Replacer.replaceAll`, `one_dense_captures`) needs a search of captures up to an end (`capturesAt`
+has no end): a search on the buffer without one ran past the line and cost 22% more (an unsound probe, discarded), so
+that piece is not measured.
+
+**3. The semantics question (PR-66 section 2): decided by a run-first check, with a question.** The end was extended,
+in a prototype, to every place that reads past a span's end: the lazy DFA's `eoiFwd` and `fwdFinishRO`, the reverse
+start's look-behind byte (`Start.Config.fromInputReverse`), `RegexInfo.isImpossible`, `Input.isCharBoundary` (for
+`Util.Empty`'s split check), and the PikeVM: its byte transitions at `pos` (`ByteRange.matchesAt`, `sparseMatchesAt`) and
+its look-around (`LookMatcher.matches`, given the cut in the check). Then `Meta.Regex`'s four searches (`searchWith`,
+`searchHalfWith`, `searchSlotsWith`, `isMatchWith`) on the buffer with the end were compared with the same searches on
+the copy cut at the end, two caches threaded through every span of each buffer, every cache field compared (the lazy
+DFA's tables, starts, counters and progress; the PikeVM's stack, sets and slot tables; the captures): 61 patterns (`$`,
+`(?m)$`, `\z`, CRLF `(?mR)$`, `\b`, `\B`, `\b{end-half}`, ASCII and Unicode word looks, empty matches, multi-byte needles,
+Unicode classes) on 14 buffers (CRLF, non-ASCII, invalid UTF-8, a truncated scalar at the end), with and without
+`haystackStart`: **74,176 span comparisons, 0 differences**, 19,366 searches on the PikeVM (the lazy DFA quits on a
+Unicode word look over non-ASCII bytes). **Teeth**: without the PikeVM's end, 1,734 differences; with `eoiFwd` reading the
+byte after the end, 42,930. So the statement each engine needs is the congruence `searchWith i = searchWith i.cut`,
+result and cache, with `i.cut` the input on `haystack.extract 0 haystackEnd` (compiled in the scratch tree as
+`SearchCut`, with `Input.logical`, `Input.cut`, `logical_eq` (the cut is the haystack when the end is its size),
+`cut_logical` and `validE_cut`: `stmt/Stmt.lean`). A field with a default changes nothing for the inputs the port makes
+today; but every theorem that quantifies over an `Input` then also speaks of inputs with an end, for which a
+specification reading `input.haystack` is false. **Q-88** asks how the specifications follow (A: their definitions read
+the cut, no PRIMARY statement's text changes, recommended; B: an end in `Matches`; C: a hypothesis). Count of what A
+touches: the four definitions in `SPEC/LeangrepSpec/Defs/`; in the proofs, `haystack.size` 126 lines in 12 files,
+`haystackStart` (the twin) 249 in 13, `eoiFwd` 49 in 3, `isImpossible` 27 in 7, the look matcher 31 in 7,
+`sparseMatchesAt` 19 in 1.
+
+**4. The prefilters' locality (PR-66 item (c)).** memmem (`Finder.find`: Two-Way, its rare-byte prefilter, `memchr` for one
+byte), Rabin-Karp (`findAt`; with a skip table, `Teddy.find`, whose Lean body is `findAtSkip`, equal to `findAt`) and
+Aho-Corasick (`tryFindFwd` over either automaton) read only below the span's end: proved in the scratch tree, each with
+its axiom guard (`prefilterFind_cut`, `memmemFind_cut`, `rabinKarpFindAt_cut`, `findAtSkip_cut`, `ahoCorasickFind_cut`,
+from 21 lemmas over the loops; P21.17). **But not for every `Choice`**: `find_cut` with no hypothesis, which PR-66 and
+P21.12's `ponytail` line expected, is false for two choices built by hand (checked by `#eval`): a Two-Way finder whose
+critical position lies past its needle (`findSmall.left` reads `hay[pos+j]` for `j` up to it), and a Rabin-Karp skip
+table whose offset `k` is not below the hash length (its scan limit `stop - hashLen + k + 1` passes `stop`; and
+`findAtSkip` branches on `hay.size < USize.size`, so the copy and the buffer could take different branches).
+`RegexMatcher.foldMatchesTo_eq` is stated for every matcher and `Pre` carries no invariant, so the override keeps a
+constant-time test, `preLocal c haystack` (false only for those two), and the copy for them. `Skip.new` builds no such
+table (`Skip.new_wf`); that `Finder.new` builds no such finder is checked by suite `printer-util`, not proved (the
+`ponytail` line's upgrade path). The C of `Teddy.find` ends its last chunk at `stop` and verifies a candidate against
+`stop` (`is_prefix`), and suite `teddy` already compares it with the Lean body on random ranges whose `stop` is below the
+haystack's size, with needles planted across it; no proof covers the C (A-77's terms), so the equality on the buffer rests
+on that suite.
+
+**What was printed, and where it departs from PR-66.**
+- **P21.17** (item (c), no `Api` change): every prefilter of the `Pre` strategy searches the buffer, but for the two
+  malformed choices of item 4; `find_cut` keeps a hypothesis, `preLocal` with a new meaning (**departs from PR-66**,
+  which expected the lemma unconditional). Target `json_invert_8m` (0.805 of the instructions as printed; 0.818 on
+  `json_invert_2m`; nothing else moves). Suite `printer-util` gains seven patterns whose needles straddle a range's end
+  and four checks (733,121 to 733,125 passed).
+- **P21.18** (the engine's cost a match, on the copy, no `Api` change): H and D, written over P21.17. Target
+  `one_only_matching_dense` (0.886 of P21.17's instructions as printed; `one_dense_captures` 0.971, `one_only_matching`
+  0.990). Two theorems move file (`trySearchFwd_inv`, `DFA.trySearchFwd_spec`, statements unchanged) and the spec graph
+  gains one edge (`lazy_dfa_forward_search_correct` uses `lazy_dfa_fast_find_same`; no spec changes class).
+  **Departs from PR-66**, which planned the per-match work *with* the end (A-73: "so that the search loops both change are
+  proved once"): neither H nor D changes a loop the end changes (H swaps `findFwdImp` for its proved twin, D is a loop of
+  the matcher's), and both pay before the end exists (PR-66's estimate put them after it).
+- **Not printed: the end of `Input`** (step 5's brief): the field (the `Api` change A-73 decided), the reads listed in
+  item 3, the congruence lemmas, the specifications by Q-88's answer, then D on the buffer (the copy gone for the `Core`
+  strategy: 0.892 on `one_only_matching_dense` over pre alone, 0.878 over P21.18) and a captures search up to an end for
+  the replacer. It waits for Q-88 and for its own planning session: its proofs touch the lazy DFA's, the PikeVM's and
+  determinization's (more than one session).
+- **The per-match cost proper** (43% allocation after all of it) is left as found: a later brief, the lazy DFA's search
+  without `LazyM`'s cells (as P21.4 did for the read-only half).
+
+### PR-71 The end of `Input` planned: P21.19 printed (the field, every search entry on its cut, the specifications on A-80); the engines' own reads a brief (2026-12-05, session 483, status: planned, A-81; PLAN.md P21.19, step 5's brief; P21.19 done and kept, session 484; its item (2) planned in session 485 as P21.20 and P21.21, A-82, PR-72, both done and kept; its item (3) planned in session 488 as P21.22, A-84, PR-73)
+
+Asked by the user (A-81). Evidence (not a dependency): `/home/semar/.cache/leangrep-baselines/session483-end-of-input/`
+(`runfirst/` the `#eval` and congruence checks, `proto/native-end.patch` the native reads, `bins/` the binaries,
+`instr-*.txt` the instruction tables, `P21.19.patch`, `p2119/` a first run of the four commands on a tree still being
+edited (not the record), `e2e/` the end-to-end check (the record), `gate/` the timing). Base: `c7a6caa` with the collaborator's rename in `RabinKarp.lean` applied in the scratch worktrees (it is
+in no patch), binary `35489f54dab3b5f7` (P21.18's B). Instructions are `perf stat -e instructions:u`, five runs, the
+mean; every output was compared with rg's and none differs.
+
+**1. The prototype at HEAD.** PR-70's field and reads, ported over P21.17 and P21.18 (`eoiFwd`, `fwdFinishRO`, the
+reverse start's look-behind, `isImpossible`, `isCharBoundary`, the PikeVM's bytes and looks, and P21.18's
+`findFwdImpFast`), re-checked (`runfirst/Cong483.lean`): 61 patterns, 74,176 span comparisons of `Meta.Regex`'s four
+searches on the buffer with an end against the cut, 0 differences; `findFwdImpFast = findFwdImp` on 690,828 inputs.
+**An end past the haystack's size** (which `Input.Valid` excludes but nothing in the code does) differed on 1,394 spans
+until `eoiFwd` and `fwdFinishRO` stopped at `min haystackEnd hay.size`; with it, 27,968 comparisons, 0 differences.
+**A malformed prefilter breaks the congruence** (`runfirst/BadPre.lean`): a Two-Way finder whose critical position lies
+outside its needle (P21.17's `preLocal` case) makes the PikeVM or the lazy DFA on the buffer differ from the cut at
+5,676 (finder, haystack, end) triples. An engine that reads the end natively must call its prefilter on the cut when
+the prefilter is not local, or `Prefilter.find` must be made local.
+
+**2. The definitions, by `#eval` first** (`runfirst/Defs483.lean`, before any proof): `logical`, `cut` and `toEnd` on
+inputs with an end below, at and past the size (past it, no cut); `Input.Valid`'s two bounds; the prefilter's search on
+the logical bytes; and the searches on the cut: a `\b` at the end is the end of input (`b\b` matches `ab|c` cut at 2 and
+not `abc`), a match past the end is not seen.
+
+**3. The split (rule 7).** The four definitions of `Defs/` are shared by every engine's specification, so an engine
+still blind to the end would make its spec false the moment they read `input.logical`. The native reads therefore
+cannot land one engine at a time unless the others are made correct first. **P21.19 does that cheaply**: every search
+entry runs on `Input.toEnd` (the cut when an end is below the size), which makes every spec true by its proof on the
+cut (`Input.toEnd_eq_cut`, the rfl bridges `NFA.inputMatch_cut` and siblings, `Valid.cut`); each later task replaces
+one engine's cut with its own reads and one congruence lemma. Proof sites measured with `/usr/bin/grep` for those
+tasks: `haystack.size` 132 lines in 10 files of `PROOF/LeangrepProofs/`, `eoiFwd`/`fwdFinishRO` 56 in 4,
+`isImpossible` 28 in 6, the look matcher 57 in 15, `sparseMatchesAt` 19 in 1.
+
+**4. Where the plan departs from A-80 and PR-70.**
+- **The entry cut** (`Input.toEnd`, a `ponytail:` line) is new: A-80 and PR-70's brief put the field, the reads and the
+  congruence lemmas in one first task. Here the first task is behaviour-neutral scaffolding and the reads come after.
+- **The old definitions kept under `H` names** in `PROOF/` (`NFA.InputMatchH`, `HalfSpecH`, `StartsH`,
+  `PrefilterSkipsH`, `Meta.InputMatchH`, `HalfSpecH`, `Input.ValidH` with `noEnd : haystackEnd = haystack.size`), so the
+  engines' internal proofs keep their meaning under a rename; A-80 spoke only of the four definitions.
+- **The spec graph unchanged on purpose**: a first version proved the `meta` and matcher proofs from the `H` forms and
+  turned `lazy_dfa_forward_search_correct` and `regex_half_search_correct` from SECONDARY into PRIMARY; the `H` forms are
+  now derived from the spec theorems (`DFA.trySearchFwd_specH`, `Regex.searchHalfWith_specH`) and the graph regenerates
+  to the same bytes.
+- **`specs.csv` and the README**: A-80 asked for "the haystack up to its end"; the two PRIMARY rows that speak of a
+  search window (`regex_is_match_correct`, `pikevm_search_correct`) say "a valid search window of the text up to its
+  end", with their docstrings; the Correctness README says what the text is. No other row speaks of the haystack.
+- **`isImpossible` compares `input.end` with `min haystackEnd haystack.size`**, not `haystackEnd`, for the same reason
+  as item 1's end past the size.
+- **The dense DFA (`Dfa/Search.lean`) is left out**: only bstr's grapheme machines run it, on whole haystacks.
+- **Internal theorems on `Input.ValidH`**: every internal theorem that took `Input.Valid` takes `ValidH` (the old
+  `Valid` with `noEnd : haystackEnd = haystack.size`). Formally a stronger hypothesis, but before P21.19 `Input` had no
+  end, so the inputs those theorems covered are exactly the `noEnd` ones; inputs with an end are covered by the spec
+  theorems through the cut. The mechanical rename also moves `NFA.InputMatch.not_done` and `start_le` to
+  `NFA.InputMatchH.*`, statements unchanged but the definition's name. No axiom guard is removed.
+- **The SECONDARY docstrings keep "a valid search window"** (`SECONDARY_SPECS/RegexEngine.lean`,
+  `LiteralShortcuts.lean`): `Input.Valid` now bounds the window by the end, so the words stay true; A-80 asked only
+  for `specs.csv` and the READMEs.
+
+**5. Measured.** P21.19 as printed ÷ P21.18 (`0d633b2611a0faaf` ÷ `35489f54dab3b5f7`): 1.000 to 1.011 on the nine lines
+of P21.17's script (`ml_dense_4m` 1.011, `one_only_matching_dense` 1.006, `one_dense_captures` 1.005: `toEnd`'s test a
+search, presumably: not profiled). The prototype `proto2` (`proto/proto2.patch`: the native reads of item 1 and `coreMatches`/`coreFind` on the buffer with
+`haystackEnd := stop`, over P21.18's tree, without P21.19's cut; `4b8bcf2bcfd46b6f`) ÷ P21.18: `one_only_matching_dense`
+0.877, `one_dense_captures` 0.953, `one_only_matching` 0.985, the other six 0.996 to 1.003. Session 480's estimate for
+the matcher's end over P21.18 was 0.878.
+
+**What was printed:** P21.19 (PLAN.md, after P21.18). **Left as a brief** (step 5): (2) the lazy DFA's own reads with
+its congruence lemma and the prefilter's locality, then the matcher's end (`coreMatches` on the buffer) and P21.12's
+override for the strategies that still cut; (3) the PikeVM's own reads with its congruence lemma, then `meta`'s entries
+without `toEnd`, then the replacer's captures up to an end. **(3)'s gain is not measured**: the replacer's copy is in
+`Printer/Util.lean`'s `replaceAll`, and grep-matcher's `Matcher.capturesAt` takes no end, so the search there needs an
+`Api` change of grep-matcher's, which this session did not prototype; `proto2`'s 0.953 on `one_dense_captures` is the
+matcher's end and the engines' reads. Beside them, the engine's cost a match proper stays the later brief it was.
+
+### PR-72 The lazy DFA's reads of the end and the matcher's end printed; the PikeVM's reads measured, a brief; the replacer's captures a question (2026-12-07, session 485, status: planned, A-82; PLAN.md P21.20 and P21.21, step 5's brief; Q-89 and Q-90 answered A and B, A-83; P21.20 and P21.21 done and kept; its brief planned in part in session 488 as P21.22, A-84, PR-73, the replacer's captures a brief)
+
+Asked by the user (A-82). Evidence (not a dependency): `/home/semar/.cache/leangrep-baselines/session485-end-of-input/`
+(`runfirst/` the congruence checks, `Cong485.lean` and its output `cong485-T2f.txt`; `proto/` the printed patches as
+drafted, `native-all.patch` every engine's own reads and `native-all-replacer.patch` the replacer's end, both without
+proofs; `bins/` the binaries; `instr/` the instruction tables; `e2e/` the end-to-end check of the printed tasks (the
+record); `gate/` the timing). Base: `f6f4332` with the collaborator's rename in `RabinKarp.lean` applied in the scratch
+worktrees (it is in no patch). Instructions are `perf stat -e instructions:u`, five runs, the mean; every output was
+compared with rg's and none differs.
+
+**1. The reads, by `#eval` first** (`runfirst/Cong485.lean`, on the objects of P21.20 and P21.21): `Meta.Regex`'s four
+searches on the buffer with an end against the cut, 61 patterns on 14 buffers, every span and every end, the caches
+field by field: 74,176 comparisons, 0 differences; the lazy DFA alone (`trySearchFwd`, `trySearchRev`), 120,144
+comparisons, 0 differences, 12 patterns with a prefilter; an end past the size, 27,968 comparisons, 0 differences;
+`findFwdImpFast = findFwdImp` on 690,828 inputs; a malformed Two-Way finder (critical position past its needle), 0
+ends where the buffer and the cut differ (session 483's prototype, which called it on the buffer, differed at 5,676).
+
+**2. The proofs.** Two new modules, `Hybrid/SearchEnd.lean` (the lazy DFA's congruence: two inputs that agree below the
+end search alike, forward and reverse, by strong induction over the loops, `FwdSame` and `RevSame`) and
+`GrepRegex/PrefilterCut.lean` (the prefilter's `_cut` lemmas, moved). No SPEC file changes and the spec graph
+regenerates to the same bytes (`graph-same`, `md-same`) after each task. Axiom guards: 634 to 639, none removed. 44 new
+internal theorems (40 and 4), none removed; restated: `trySearchFwd_inv`, `eoiFwd_run_lt`, `eoiFwd_run_ge`,
+`fwdLoopRO_input` (and `RoSame`), `findAt_core`, `coreMatches_eq`, each covering every input it covered.
+
+**3. Where the plan departs from PR-71 and step 5's brief.**
+- **`trySearchFwd` and `trySearchRev` keep the cut in three cases** (`DFA.endInput`) instead of dropping `toEnd`: in
+  UTF-8 mode for a regex that can match the empty string (`skipSplits` reads `Input.isCharBoundary` of the haystack,
+  which PR-70's prototype made read the end; that read is shared with the PikeVM and `meta`, so it goes with item (3)),
+  for a span that ends past the end (`Hybrid.Regex.trySearch` builds the reverse input from the forward match's end,
+  which no theorem bounds by the end; no valid input has such a span), and for a prefilter that is not local.
+- **The prefilter: "the native search cut by `preLocal`"**, the first of the brief's two ways: `preLocal`'s body moved
+  to `Util.Prefilter.Choice.isLocal` (the lazy DFA reads it), with the `USize` test, which was the Rabin-Karp case's, now
+  first for every choice (the lazy DFA's lemmas need the bound for every prefilter; no haystack that size exists, so no
+  search changes). `Prefilter.find` is not made local: that needs a proof that `Finder.new` builds a local finder.
+- **The prefilter's `_cut` lemmas moved** from `FoldMatches.lean` to the new `PrefilterCut.lean`, unchanged, because the
+  lazy DFA's proofs need them and `FoldMatches.lean` imports `SearchRO.lean`.
+- **The lemmas are on `Input.EndOk`** (`end_le`, `hend_le`, `hs_le`), not `Input.Valid`: the reverse inputs
+  `Hybrid.Regex.trySearch` builds are not known to be valid, and `size_lt` is not needed.
+- **The matcher's end comes before the PikeVM's reads**: `coreFind`'s PikeVM fallback (a quit or a give-up of the lazy
+  DFA) goes through `Input.toEnd`, the copy, so the gain is the lazy DFA's. P21.12's override keeps the copy for the
+  other strategies, as the brief said.
+- **Item (3) is not printed**: split off by rule 7, and measured with no gain of its own (item 4).
+
+**4. Measured** (A is P21.19's binary, `0d633b2611a0faaf`). P21.20 as printed (`411a373edd3f5941`) ÷ A: 1.000 to 1.007
+on the nine lines of P21.17's script (`one_only_matching_dense` and `one_dense_captures` 1.007). P21.21 as printed
+(`4de6347868c3a70b`) ÷ P21.20: `one_only_matching_dense` **0.876**, `one_dense_captures` 0.951, `one_only_matching`
+0.980, the other six 1.000 to 1.001; on `one.txt`, `-o -c '\b\w{12}\b'` and `--count-matches` of it 0.996, `-o -r x
+'\b[A-Z]\w+'` 0.972. Session 483's `proto2` gave 0.877, 0.953 and 0.985 over P21.18. The all-native prototype
+(`native-all.patch`: P21.20 and P21.21's reads, the PikeVM's byte transitions and look-around reading the end
+(`LookMatcher.matchesTo`), the PikeVM's and `meta`'s entries without `toEnd` but in `DFA.endInput`'s cases;
+`39751415fe3ae2bc`) ÷ A: `one_only_matching_dense` 0.881, `one_dense_captures`
+0.963, `one_only_matching` 0.987, `ml_dense_4m` 1.008, the two `\b\w{12}\b` cases **1.026**, `-o -r x '\b[A-Z]\w+'`
+0.988; the PikeVM's reads of the end cost more there than the copy they save (not profiled).
+
+**5. The replacer's captures (Q-89).** `native-all-replacer.patch` over the all-native prototype: grep-matcher's
+`Matcher` gains `capturesAtTo` with a default body that cuts, `RegexMatcher` overrides it with `haystackEnd := stop`,
+`Printer/Util.lean`'s `replaceWithCapturesInContext` takes the end and `replaceAll` no longer extracts
+(`2e92fa26750ddf0c`) ÷ the all-native prototype: `-r Z 'the'` **0.834**, `-o -r x '\b[A-Z]\w+'` 0.954, `-r '$1'
+'(\w+)ing\b'` 0.955, `tree -r X 'fn [a-z_]+'` 0.935; every output rg's. It is an `Api` change, so it is Q-89's, and
+item (3) is planned with it or not at all.
+
+**6. The time estimate** (`gate/` of the evidence; one schedule A, B, B, A of P21.20's gate as printed, after the
+end-to-end check; batch start loads 1.98, 1.69, 1.90 and 1.81, rising to 2.4 to 4.0 within the batches from another
+session's processes): every exit 0, `Checks passed` in both files; the controls `ELIGIBLE REGRESSIONS: none.`; the 54
+cases one eligible regression, **`ml_dense_4m`** (85.4 to 95.3 ms on the medians, +11.6%: 83 ms in both A batches, 93
+and 90 ms in the B batches, rg steady at 15 ms), and two eligible "gains" (`one_invert` −33.5%, `one_every_line`
+−27.3%) from the fourth batch (A), in which rg's and GNU grep's own times doubled on `one_invert`. `ml_dense_4m`'s
+instructions are the same in A and B (1,286.6 M), its cycles are not: 352 to 363 M for A, 371 to 385 M for P21.20's B
+and 372 to 375 M for P21.21's (`perf stat -e cycles:u`, ten runs a reading), so the change is presumably code layout,
+not work, and P21.21 neither adds to it nor takes it back. Re-measured at a quiet load (1-minute load 1.7 to 2.6):
+cycles 347 to 352 M (A) against 373 to 392 M (P21.20) and 370 to 382 M (P21.21); wall time 85 to 86 ms against 90 to
+93 ms and 87 to 93 ms, so about 6%, less than the schedule's 11.6% but the same sign. Under Phase 18's rules the
+building session would probably run one confirmation schedule for it; a confirmed regression makes P21.20 `[~]` (its
+step 6) and stops P21.21. Whether that rule applies here is **Q-90**.
+
+**What was printed:** P21.20 and P21.21 (PLAN.md, after P21.19). **Left:** step 5's item (3) and the replacer, a brief
+waiting on Q-89; beside them, the engine's cost a match proper, the later brief it was.
+
+### PR-73 The PikeVM's reads of the end and `meta`'s entries without `toEnd` printed (P21.22); the replacer's captures a brief; the gates and the spec graph questions (2026-12-07, session 488, status: planned, A-84; PLAN.md P21.22, step 5's brief; Q-91 and Q-92 answered B and A, A-85)
+
+Asked by the user (A-84). Evidence (not a dependency): `/home/semar/.cache/leangrep-baselines/session488-step5-rest/`
+(`runfirst/` the congruence checks, `Cong488.lean`, `build.sh` (its native build) and its outputs; `proto/` the
+patches: `P21.22.patch` as printed, `T2-replacer-code.patch` the replacer alone, without proofs; `bins/` the binaries;
+`instr/` the instruction tables; `teeth/` the breaks, `run-teeth.sh` and a directory a break; `e2e/` the end-to-end
+check of the printed task; `gate/` the timing). Base: `a712a0f` with the collaborator's rename in `RabinKarp.lean`
+applied in the scratch worktree (it is in no patch). Instructions are `perf stat -e instructions:u`, five runs, the
+mean; every output was compared with rg's and none differs.
+
+**1. The reads, by `#eval` first** (`runfirst/Cong488.lean`, built natively on this patch's objects): (1)
+`Meta.Regex`'s four searches on the buffer with an end against the cut, 61 patterns on 14 buffers, every span, every
+end from one below the span's end to the size, anchored and not, `haystackStart` 0, the span's start and one past it,
+the caches field by field: 1,133,502 comparisons, 0 differences; (5) the PikeVM alone (`searchSlots`, `searchHalf`,
+`isMatch`), UTF-8 and not: 755,668 comparisons, 0 differences; (6) `LookMatcher.matchesTo` against `matches` on the
+extract, the eighteen looks, every position, start and end, two line terminators: 496,872 comparisons, 0 differences.
+The run prints out-of-bounds panics (a `[i]!` past the size, which returns a default: 440,932, 43,794 and 124,656), all
+from inputs outside the engines' domain (a span past the end, a `haystackStart` past the span's start, a position past
+the end); restricted to the domain, the three sections compare 610,732, 610,732 and 90,108 times, with 0 panics and 0
+differences. **Teeth** (`teeth/`, each break alone over the patch, the
+binary rebuilt): `IsWordChar.afterTo` decoding to the size, 4,738, 9,118 and 194 differences in the domain, and
+`lake build` stops at `afterTo_eq`; the byte transition without its end test, 4 and 3,656, stopping at
+`PikeVM.next_spec`; `PikeVM.endInput` without its prefilter test and `Regex.endInput` without its anchored or its
+`haystackStart` test, 0 differences (no input of the check reaches those cases with another answer: those cuts are for
+the proofs), stopping at `PikeVM.searchImp_endInput` and `Regex.strat_endInput`.
+
+**2. The proofs.** Option G of the session: the PikeVM's semantic definitions and theorems read `input.logical` (the
+haystack up to its end) where they read `input.haystack`, which covers every input they covered (for an input with no
+end below its size the two are equal, `Input.logical_eq`); the theorems with `hv : input.ValidH` bridge the two where
+they meet the lazy DFA's paths (`Determinize`, 13 lines; `Hybrid/Dfa.lean`, 24). A congruence (`PikeSame`,
+`PikeVM.searchImp_same`): two inputs with the same logical haystack, bounds and flags are searched alike, the cache
+included, each `partial_fixpoint` loop by `delta` and `congr` on its functional. Then `PikeVM.searchImp_endInput` (a
+new module, `PikeVMEnd.lean`, after `Hybrid/SearchEnd.lean` where the prefilter's locality is proved), and in `Meta`
+the strategy's searches on an input and its cut, from which `Regex.searchWith_run` and the other entries keep their
+statements on `input.toEnd`. `lake build` 416 jobs; 49 new axiom guards, one a new theorem (639 to 688; corrected in session 488, continued (4),
+from 47 and 686), none removed, every one
+`[propext, Classical.choice, Quot.sound]` or fewer; no spec theorem's statement changes.
+
+**3. Where the plan departs from step 5's brief.**
+- **Item (3) is one task**, as the brief has it (the PikeVM's reads and `meta`'s entries are proved together: `meta`'s
+  `Core` strategy reads the PikeVM's `searchSlots_toEnd`).
+- **The PikeVM and `meta` keep the cut in some cases**, as P21.20's lazy DFA does: the PikeVM in `DFA.endInput`'s three
+  (a UTF-8 regex that can match the empty string, a span past the end, a prefilter that is not local); `meta` for a
+  span past the end or starting before `haystackStart` (P21.20's lemmas assume `haystackStart ≤ start`) and for the
+  `Pre` strategy when its prefilter is not local or the search is anchored (`Choice.prefix` has no locality lemma).
+- **The PikeVM's internal theorems are restated on `input.logical`** instead of being given a hypothesis that the input
+  has no end: a hypothesis would cover fewer inputs than they covered; `input.logical` covers them all.
+  `Determinize`'s `StepOf` and `CoversNC` and `Hybrid/Dfa.lean`'s `match_cut`, `match_cut'` and `match_cut''`, which
+  hold the PikeVM's `Useful` and `Threads`, follow.
+- **`searchSlots_eq`, `searchHalf_eq`, `isMatch_eq` and `PikeVM.search_spec` move to a new module**
+  (`PikeVMEnd.lean`, statements unchanged): the prefilter's locality (`Hybrid.prefilter_cut`, `GrepRegex.Choice`'s
+  lemmas) is proved in modules that import the PikeVM's proofs.
+- **The replacer's captures are not printed** (A-84): split off by rule 7. Its prototype needs, by Phase 18 rule 1, a
+  theorem that the new `replaceAll` equals the old; its interpolation and `bytes.extract` read the buffer where the old
+  read the copy. The brief names the way: `capturesAtTo` with its override proved equal to the default (as
+  `foldMatchesTo_eq`, through `input_cutAt` and `Regex.searchSlotsWith`'s statement on `toEnd`), the replacer's loop
+  through it, and the replacer's own reads clamped to the end (a copy of `haystack.extract 0 stop` read at `[a, b)` is
+  the buffer read at `[a, min b stop)`), which needs no bound on the captures and no `Api` change but the method.
+
+**4. Measured.** P21.22 over P21.21 (A `bins/HEAD`, B `bins/P21.22-B`, both built in the scratch worktree with the
+rename; the printed hashes are the end-to-end check's):
+
+A `4de6347868c3a70b` (P21.21's B), B `2aafc8cdcb147a0c`:
+
+| case | rg | A | B | B/A |
+|---|---:|---:|---:|---:|
+| json_invert_8m | 5331.9 | 8536.0 | 8536.0 | 1.000 |
+| json_invert_2m | 540.8 | 894.2 | 894.2 | 1.000 |
+| one_only_matching_dense | 679.2 | 4516.1 | 4516.1 | 1.000 |
+| one_dense_captures | 62.7 | 699.5 | 701.0 | 1.002 |
+| one_only_matching | 87.1 | 326.4 | 328.0 | 1.005 |
+| one_count_matches_dense | 327.5 | 1603.1 | 1603.1 | 1.000 |
+| ml_dense_4m | 168.0 | 1291.7 | 1292.5 | 1.001 |
+| ctl_one_literal | 11.8 | 22.8 | 22.8 | 1.000 |
+| ctl_tree_literal | 37.8 | 162.4 | 162.4 | 1.000 |
+| one_unicode_boundary | 2093.1 | 9903.3 | 10133.6 | 1.023 |
+| x_unicode_b_o | 2118.2 | 10165.1 | 10395.6 | 1.023 |
+| x_unicode_b_count | 2118.2 | 10165.1 | 10395.6 | 1.023 |
+| x_unicode_b_r | 1881.4 | 13616.1 | 13752.1 | 1.010 |
+| x_r_lines | 90.5 | 1067.1 | 1067.4 | 1.000 |
+| x_r_caps | 179.8 | 2344.2 | 2360.6 | 1.007 |
+| x_r_tree | 91.2 | 662.1 | 662.2 | 1.000 |
+
+**5. The replacer's captures** (the prototype `proto/T2-replacer-code.patch` over P21.22 as printed, code only):
+
+A is P21.22's binary (`2aafc8cdcb147a0c`), B the prototype's (`742c545fbc48ab8c`):
+
+| case | rg | A | B | B/A |
+|---|---:|---:|---:|---:|
+| json_invert_8m | 5331.9 | 8536.0 | 8531.9 | 1.000 |
+| json_invert_2m | 540.8 | 894.2 | 893.8 | 1.000 |
+| one_only_matching_dense | 679.3 | 4516.1 | 4516.1 | 1.000 |
+| one_dense_captures | 62.7 | 701.0 | 651.2 | 0.929 |
+| one_only_matching | 87.1 | 328.0 | 318.7 | 0.972 |
+| one_count_matches_dense | 327.5 | 1603.1 | 1604.0 | 1.001 |
+| ml_dense_4m | 168.0 | 1292.5 | 1293.3 | 1.001 |
+| ctl_one_literal | 11.8 | 22.8 | 22.8 | 1.000 |
+| ctl_tree_literal | 37.8 | 162.5 | 162.5 | 1.000 |
+| one_unicode_boundary | 2093.1 | 10133.6 | 10133.6 | 1.000 |
+| x_unicode_b_o | 2118.3 | 10395.6 | 10395.6 | 1.000 |
+| x_unicode_b_count | 2118.3 | 10395.6 | 10395.6 | 1.000 |
+| x_unicode_b_r | 1881.4 | 13752.1 | 13187.0 | 0.959 |
+| x_r_lines | 90.5 | 1067.4 | 910.5 | 0.853 |
+| x_r_caps | 179.8 | 2360.6 | 2265.6 | 0.960 |
+| x_r_tree | 91.3 | 662.4 | 623.8 | 0.942 |
+
+Over P21.21 (P21.22 and the replacer together): `one_dense_captures` 0.931, `one_only_matching` 0.976,
+`x_unicode_b_r` 0.968, `x_r_lines` 0.853, `x_r_caps` 0.966, `x_r_tree` 0.942; `one_unicode_boundary` 1.023 (P21.22's).
+
+**6. The gates (Q-91).** P21.22 has no target and costs 1.023 of the instructions on the Unicode word-boundary cases (1.010 for `x_unicode_b_r`); the replacer's gain on the
+bench's one replacer case, `one_dense_captures`, is 0.929 of the instructions, expected near −7% on the medians, short of
+rule 4's −8%. Q-91 asks how to read the two gates; the plan is printed with the rules as they stand (B).
+
+**7. The spec graph (Q-92).** `SRC/TOOLS/SpecGraph.lean` over P21.22's proofs gives 14 new edges and no other change
+(no edge removed, no class changed; `specs.csv`, the statements, the docstrings and the READMEs untouched; no README
+or docstring names what these proofs rest on): `regex_is_match_correct` and `regex_half_search_correct` gain
+`lazy_dfa_fast_find_same` and the three memchr specs, `fast_line_search_same_drain` and `fast_line_search_same_summary`
+the three memchr specs. Probed constant by constant (a copy of `SpecGraph.lean`'s walk from a named lemma):
+`Hybrid.DFA.trySearchFwd_cut` (P21.20) reaches the four specs; `Meta.Core.isMatch_cut` reaches them through it, and so
+`Regex.isMatchWith_run`; `Meta.Pre.search_cut`, `PikeVM.searchImp_endInput`, `Hybrid.prefilter_cut_le` and
+`Regex.isImpossible_endInput` reach none. The proposal: accept the edges (Q-92 A), the two regenerated files in
+P21.22's patch.
+
+**What was printed:** P21.22 (PLAN.md, after P21.21), waiting for Q-92. **Left:** the replacer's captures, a brief (step
+5's brief); beside it, the engine's cost a match proper, the later brief it was.
+
+### PR-74 The PRIMARY specs reviewed against the VeriApps page: 7 of 30 kept, the English corrected, the gitignore spec composed (2026-12-09, session 490, status: accepted and done, A-87; two verdicts of the table changed by the session, for the user to confirm: A-87)
+
+**Why.** The staging page of leangrep (certificate 6137, commit `0ad0dcf`) lists "30 promises" and four headline
+lines of what is proved. Read against the Lean statements (the same 30 at HEAD; only two descriptions reworded since,
+A-80), most of the 30 were PRIMARY only because no other spec's proof used them, and several descriptions said more,
+or other, than their statements.
+
+**1. Kept as PRIMARY (A-87's test):** the yes/no regex check, the matcher's two line searches, the matcher built from
+the patterns, the glob set, the gitignore rule (composed, item 3) and the combination of the ignore sources.
+
+**2. Made SECONDARY (23), with the reason:**
+- `pikevm_search_correct`, `literal_alternation_search_correct`: parts of `regex_is_match_correct`, which covers their
+  paths; the PikeVM's is stated against the state machine, not the patterns.
+- `no_match_contains_line_terminator`: the field `Built.lineTerm` that `matcher_built_from_patterns` already gives.
+- `core_half_search_falls_back`, `core_is_match_falls_back`, `core_search_slots_falls_back`: they assume that the lazy DFA
+  answers as the PikeVM does, which is nearly their conclusion; the forward searches are proved without it
+  (`regex_half_search_correct`, `regex_is_match_correct`), and no proof discharges `HypHalf` or `HypIsMatch`.
+- `utf8_ranges_first`, `utf8_ranges_last`, `utf8_ranges_ordered`: weaker than the SECONDARY `utf8_ranges_exact`.
+- `byte_class_negation_exact`, `char_class_negation_exact`: lemmas of the parser and translator, which are not proved.
+- `runnable_regex_semantics_agrees`, `runnable_glob_semantics_agrees`: both sides are definitions of `SPEC/Defs`.
+- `line_stepper_correct`, `locate_line_correct`, `trim_line_terminator_same`: helpers.
+- `fast_line_search_same_io`, `_summary`, `_drain`: a fast version equal to a plain one (A-71's `_eq`).
+- `search_path_same`, `search_stdin_same`: hold by `rfl` (`searchPathOn` is defined as the right side).
+- `memrchr2_finds_last`, `memrchr3_finds_last`: their only caller is `Dfa/Accel.findRev`, the dense DFA's backward
+  search; leangrep runs the dense DFA forward only (bstr's graphemes, `Printer/Standard.lean`).
+
+**3. New PRIMARY spec `gitignore_matching_rule_decides`.** `gitignore_last_rule_decides` takes an arbitrary predicate
+`M` for "matches"; the new spec puts it together with `glob_set_matches_exactly` for a `Gitignore` that
+`GitignoreBuilder.build` made from a builder with one glob for each rule (`b.builder.size = b.globs.size`, which `new`
+and `addLine` keep): the last rule whose glob matches (`GlobMatches`) decides. Proof:
+`GitignoreBuilder.build_matchedStripped` (`PROOF/LeangrepProofs/Ignore/Gitignore.lean`, one new axiom guard); the old
+spec is SECONDARY and used by it.
+
+**4. The English corrected** (docstrings and `specs.csv`; no statement changed):
+- "the fast single-word search agrees with the simple word search" is `TwoWayAgrees`, memchr's Two-Way **substring**
+  search; it now says so (five specs).
+- `matcher_built_from_patterns` said the matcher is "faithful to" your patterns, with -x and -w "applied": it ties
+  the matcher to the parsed form (HIR) the unproved parser and translator produce, and to what `intoWholeLine` and
+  `intoWord` return. It now says that, and that the parser, the translator and the meaning of -x and -w are tested.
+- "well-formed patterns" means a well-formed parsed form; the regex and line-matching specs say so.
+- `candidate_line_search_correct`: the byte is any line terminator or never-matching byte, the position an end.
+- `pikevm_search_correct`: names its start-state hypothesis (`StartsAnchored`) and that its matches are the machine's.
+- `ignore_sources_combine`: an answer of the overrides decides alone (it may be an ignore for a path no whitelist
+  glob matches, not only a match).
+- `gitignore_last_rule_decides`: the rules the glob set reports, not the rules that match.
+
+**5. The VeriApps page** (not in this repository; for whoever maintains `apps.json`): "answer exactly as the
+patterns' mathematical meaning says" leaves out the unproved parser and translator; "Tested: the fast lazy DFA
+answers as the PikeVM does" is stale for the headline specs (item 2); "the fast word search and the Two-Way substring
+finder" are one assumption; the backward byte searches are not run; the glob line drops `RegexAgrees`. "30 promises"
+and "two C files" describe certificate 6137 and change with the next certificate (7 promises; `leangrep_teddy.c`
+makes three C files at HEAD).
+
+**Left open:** the wanted PRIMARY specs no proof reaches yet (the README's open obligations: the printed lines equal
+rg's, Security, Privacy, Stability).
+
+### PR-75 A theorem that the printed lines are exactly the matching lines: plain output, the reader path (2026-12-10, session 491, status: accepted, A-89; planned as PLAN.md Phase 22)
+
+**Why.** The user wants to state that leangrep prints exactly the lines that match. The regex engine's side is proved
+(Phase 20, `candidate_line_search_correct`, `line_match_check_correct`), but nothing connects the matcher's answers to
+the printer's bytes: the searcher's loops, its line buffer, its decoder and the printer are unproved (the Correctness
+README's open obligation).
+
+**The statement** (type-checked in session 491; PLAN.md Phase 22 prints it, and P22.8 makes it the PRIMARY spec):
+for a matcher built from patterns (`TranslatesWFOn`, `TwoWayAgrees`) whose line terminator, if any, is `\n` and whose
+HIR has no CRLF-aware anchor (`NoCRLFAnchor`), a plain searcher and printer configuration (`Config.PlainLines`,
+`StandardConfig.PlainLines`, an output without colour), an input of fewer than `USize.size / 2` bytes that does not
+start with a byte-order mark or is searched with BOM sniffing off (`StartsWithBom`: UTF-8 or UTF-16) and has no binary
+byte the configuration looks for, and any read schedule,
+`searchReaderWith` returns `.ok` and the printer's output is what it was, then `printedLines chir.searchHir 10 input`:
+each line whose content (without its terminator) the matcher's HIR matches, searched as a haystack of its own, in
+order, with its terminator.
+
+**Evidence** (scratch programs of session 491, not kept; P22.1's suite keeps the second):
+1. rg and leangrep against a per-line reference (each line searched as a file of its own): 60 cases, no difference,
+   including `\A`, `\z`, `(?-m)^`, `(?-m)$`, `^$`, `x*`, a missing last terminator and a 70,000-byte line in a file over
+   64 KiB. **Not for CRLF-aware anchors** (`^`, `$` under `R` or the builder's `crlf`): a `$` between `\r` and `\n` does
+   not hold in the file but holds at the end of the line searched alone, so rg prints no line ending in `\r\n` for
+   `(?mR)\r$`. Hence `NoCRLFAnchor`; the check also found Q-94.
+2. `searchReaderWith` against the runnable statement: suite `printed-lines`, 26,549 comparisons within the hypotheses
+   (ten matcher configurations, 20 patterns) and 1,420 variants of the fields they leave free (BOMs with sniffing off,
+   binary detection on inputs without the byte, pattern arrays of other sizes, an output that already holds bytes,
+   colours, every printer field `PlainLines` does not pin), no difference. Its
+   controls: a wrong statement (lines matched with their terminator) differs 3,433 times, CRLF-aware anchors 30 times,
+   UTF-16 BOMs with sniffing on (transcoded) 3 of 3, and a matcher with a NUL line terminator is refused
+   (`checkConfig`); hence each new hypothesis.
+3. The fast path is per-line because a pattern with `\A` or `\z` cannot take it (`ConfiguredHIR.lineTerminator`;
+   `removeMatchingBytes` removes `\n` for every haystack anchor): 248 matchers, no counterexample. For the others
+   without a CRLF-aware anchor a match inside a line of the buffer is a match of the line: 29,810 starts, no
+   counterexample; 606 on haystack anchors and 88 on CRLF-aware ones (`(?mR)$` takes the fast path).
+4. The `repeat` loops of `ReadByLine.run` and `LineBuffer.fill` unfold (`Lean.Loop.forIn_eq_of_monadTail`; the
+   searcher's monad over `Id` has `MonadTail`).
+
+**The plan** (PLAN.md Phase 22): P22.1 the definitions and the suite (done); P22.2 the runnable form and lines; P22.3
+the fast path's two lemmas; P22.4 the slow path (two `private` definitions made public, no behaviour change); P22.5 the
+fast path and `matchByLine`; P22.6 the readers; P22.7 the line buffer; P22.8 `ReadByLine.run`, `searchReaderWith` and
+the PRIMARY spec with its SECONDARY parts.
+
+**Not proved by it** (its English will say so): the reads of a real file (IO and the C shim), the write to stdout
+(`DrainSink`, A-75), that the flags of `rg PAT FILE` give these configurations (tested by `scripts/difftest.sh`), and
+every option outside plain output (line numbers, paths, `-v`, context, `-c`, `-o`, colour, binary files, BOMs with
+sniffing on, `--crlf` and CRLF-aware anchors), each a later proposal.

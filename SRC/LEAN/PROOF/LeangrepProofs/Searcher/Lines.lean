@@ -29,6 +29,8 @@ open Leangrep.Matcher
 
 -- (a definition the specs are stated with: moved to `SPEC/LeangrepSpec/Defs/Searcher/Lines.lean`)
 
+/-- primary-spec (grep-searcher): `LineStep.next` returns the next line of the range and moves past it, or `none`
+exactly when the range is used up. -/
 theorem LineStep.next_spec (st : LineStep) (bytes : ByteArray) (h : st.end ≤ bytes.size)
     (hsz : bytes.size < USize.size) :
     (st.next bytes = none ↔ st.end ≤ st.pos) ∧
@@ -478,6 +480,7 @@ theorem countFromWords_eq (t : UInt8) (bytes : ByteArray) (stop : USize) (h : st
 #print axioms countFromWords_eq
 
 
+/-- primary-spec (grep-searcher): `Lines.countRange` is the number of terminator bytes in the range. -/
 theorem countRange_eq (bytes : ByteArray) (t : UInt8) (start stop : Nat) (hsz : bytes.size < USize.size) :
     Lines.countRange bytes t start stop =
       ((List.range (min stop bytes.size - start)).filter fun d => bytes[start + d]! == t).length := by
@@ -503,7 +506,8 @@ theorem countRange_eq (bytes : ByteArray) (t : UInt8) (start stop : Nat) (hsz : 
 #guard_msgs in
 #print axioms countRange_eq
 
-/-- For P13.11, where `count` becomes `countRange`: a `USize` loop, exact below `USize.size`. -/
+/-- primary-spec (grep-searcher): `Lines.count` is the number of terminator bytes in the buffer.
+For P13.11, where `count` becomes `countRange`: a `USize` loop, exact below `USize.size`. -/
 theorem count_eq (bytes : ByteArray) (t : UInt8) (hsz : bytes.size < USize.size) :
     Lines.count bytes t = ((List.range bytes.size).filter fun i => bytes[i]! == t).length := by
   show Lines.countRange bytes t = _

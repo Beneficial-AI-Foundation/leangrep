@@ -258,7 +258,7 @@ t --stop-on-nonmatch -U -n 'two\nthree' m
 # is when it is inside one (D-025). `hay` has it at offset 77041, in `abcdef\0\n`.
 hay() { # a fresh directory holding HAY as `hay`
   scratch
-  cp "$root/testdata/rgtest-data/sherlock-nul.txt" "$dir/hay"
+  cp "$root/LEAN/testdata/rgtest-data/sherlock-nul.txt" "$dir/hay"
 }
 hay
 t -U -n 'But here we\nare, and' hay

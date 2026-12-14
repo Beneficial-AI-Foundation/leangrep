@@ -263,6 +263,8 @@ theorem rfindByte_eq_none_iff (p : UInt8 → Bool) (hay : ByteArray) (start stop
         exact absurd hr (Nat.lt_irrefl _)
     · rfl
 
+/-- primary-spec (memchr): `memchr` returns exactly the first position in the range that holds the byte (so `none` when
+none does). -/
 theorem memchr_eq_some_iff (b : UInt8) (hay : ByteArray) (start stop i : Nat)
     (hsz : hay.size < USize.size) :
     memchr b hay start stop = some i ↔ IsFirst (· == b) hay start (min stop hay.size) i := by
@@ -284,6 +286,7 @@ theorem memchr_eq_none_iff (b : UInt8) (hay : ByteArray) (start stop : Nat)
 #guard_msgs in
 #print axioms memchr_eq_none_iff
 
+/-- primary-spec (memchr): `memchr2` returns exactly the first position in the range that holds either byte. -/
 theorem memchr2_eq_some_iff (b1 b2 : UInt8) (hay : ByteArray) (start stop i : Nat)
     (hsz : hay.size < USize.size) :
     memchr2 b1 b2 hay start stop = some i ↔
@@ -295,6 +298,8 @@ theorem memchr2_eq_some_iff (b1 b2 : UInt8) (hay : ByteArray) (start stop i : Na
 #guard_msgs in
 #print axioms memchr2_eq_some_iff
 
+/-- primary-spec (memchr): `memchr3` returns exactly the first position in the range that holds one of the
+three bytes. -/
 theorem memchr3_eq_some_iff (b1 b2 b3 : UInt8) (hay : ByteArray) (start stop i : Nat)
     (hsz : hay.size < USize.size) :
     memchr3 b1 b2 b3 hay start stop = some i ↔
@@ -306,6 +311,8 @@ theorem memchr3_eq_some_iff (b1 b2 b3 : UInt8) (hay : ByteArray) (start stop i :
 #guard_msgs in
 #print axioms memchr3_eq_some_iff
 
+/-- primary-spec (memchr): `memrchr` returns exactly the last position in the range that holds the byte (so `none` when
+none does). -/
 theorem memrchr_eq_some_iff (b : UInt8) (hay : ByteArray) (start stop i : Nat)
     (hsz : hay.size < USize.size) :
     memrchr b hay start stop = some i ↔ IsLast (· == b) hay start (min stop hay.size) i := by
@@ -327,6 +334,7 @@ theorem memrchr_eq_none_iff (b : UInt8) (hay : ByteArray) (start stop : Nat)
 #guard_msgs in
 #print axioms memrchr_eq_none_iff
 
+/-- primary-spec (memchr): `memrchr2` returns exactly the last position in the range that holds either byte. -/
 theorem memrchr2_eq_some_iff (b1 b2 : UInt8) (hay : ByteArray) (start stop i : Nat)
     (hsz : hay.size < USize.size) :
     memrchr2 b1 b2 hay start stop = some i ↔
@@ -338,6 +346,8 @@ theorem memrchr2_eq_some_iff (b1 b2 : UInt8) (hay : ByteArray) (start stop i : N
 #guard_msgs in
 #print axioms memrchr2_eq_some_iff
 
+/-- primary-spec (memchr): `memrchr3` returns exactly the last position in the range that holds one of the
+three bytes. -/
 theorem memrchr3_eq_some_iff (b1 b2 b3 : UInt8) (hay : ByteArray) (start stop i : Nat)
     (hsz : hay.size < USize.size) :
     memrchr3 b1 b2 b3 hay start stop = some i ↔
@@ -353,7 +363,9 @@ end Leangrep.Memchr
 
 namespace Leangrep.Memchr.memmem
 
-/-- The packed-pair prefilter's candidate is not after the first occurrence: if the needle occurs at
+/-- primary-spec (memchr): the packed-pair prefilter of a well-formed pair returns a candidate at or before the needle's
+first occurrence, so it never skips one.
+The packed-pair prefilter's candidate is not after the first occurrence: if the needle occurs at
 `p ≥ pos` inside `hay[pos:stop]` and `pf` is a well-formed pair of the needle (two indices inside it,
 two bytes the needle's), `Prefilter.find` returns some `c` with `pos ≤ c ≤ p`. -/
 theorem Prefilter.find_le_of_occurs (pf : Prefilter) (needle hay : ByteArray) (pos stop p : Nat)
@@ -482,6 +494,8 @@ theorem Prefilter.fallback_wf (pair : Pair) (needle : ByteArray) (pf : Prefilter
 #guard_msgs in
 #print axioms Prefilter.fallback_wf
 
+/-- primary-spec (memchr): the prefilter that `Finder.new` builds never skips an occurrence of the needle; the finder's
+own search is not covered (it is assumed, `TwoWayAgrees`). -/
 theorem Finder.new_find_le_of_occurs (needle : ByteArray) (tw : TwoWay) (pf : Prefilter)
     (hk : (Finder.new needle).kind = .twoWay tw (some pf)) (hay : ByteArray) (pos stop p : Nat)
     (hsz : hay.size < USize.size) (hstop : stop ≤ hay.size)

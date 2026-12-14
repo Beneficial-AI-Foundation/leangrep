@@ -234,7 +234,7 @@ hash() { sha256sum | cut -c1-16; } # stdin
 treehash() { # DIR: a hash of every file's path and contents under DIR
   (cd "$1" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | hash)
 }
-dirty=$(git -C "$root" status --porcelain -- Leangrep Main.lean c lakefile.lean 2>/dev/null | head -c1)
+dirty=$(git -C "$root" status --porcelain -- LEAN/CODE LEAN/c LEAN/lakefile.lean 2>/dev/null | head -c1)
 echo "rg: $RG (sha256 $(hash < "$RG"))"
 echo "leangrep: $LEANGREP (sha256 $(hash < "$LEANGREP"); tree HEAD $(git -C "$root" rev-parse --short HEAD 2>/dev/null)${dirty:++changes})"
 echo "tree: $(stats "$tree")sha256 $(treehash "$tree")"

@@ -2388,7 +2388,9 @@ theorem strat_complete (globs : Array Glob) (set : GlobSet) (h : GlobSet.new glo
     exact ⟨_, hrs, (regex_hits_iff globs rs ((GlobSet.new_strats_regex globs set h hne).1 rs hrs)
       (fun j hj hn => hre j hj (by simp [UsesRegex, hn])) p i).mpr ⟨hi, hn, hm⟩⟩
 
-/-- **Primary.** A glob set returns exactly the indices of the globs that match, ascending, each
+/-- primary-spec (globset): a glob set returns exactly the indices of the globs that match, ascending, each once, given
+that the regex agrees for the globs a regex decides.
+**Primary.** A glob set returns exactly the indices of the globs that match, ascending, each
 once: given that the regex agrees for the globs a regex decides. -/
 theorem GlobSet.matchesCandidate_spec (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs = .ok set)
     (hre : ∀ i, i < globs.size → UsesRegex (MatchStrategy.new globs[i]!) → RegexAgrees globs[i]!)

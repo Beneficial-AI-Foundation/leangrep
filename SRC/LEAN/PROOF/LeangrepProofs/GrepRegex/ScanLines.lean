@@ -2,6 +2,7 @@ import CODE.Leangrep.GrepRegex.Matcher
 import PROOF.LeangrepProofs.GrepRegex.Matcher
 import PROOF.LeangrepProofs.RegexAutomata.Hybrid.SearchRO
 import PROOF.LeangrepProofs.RegexAutomata.Meta.Regex
+import PROOF.LeangrepProofs.GrepRegex.FoldMatches
 
 /-!
 # Proofs about `scanCandidateLines` of `Leangrep/GrepRegex/Matcher.lean` (PLAN.md P21.5)
@@ -32,6 +33,15 @@ theorem window_eq (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) :
   unfold RegexMatcher.window
   rw [setRange_eq hay pos hpos]
 
+/-- The line's window has no end before its haystack's (P21.19): the search entries' `toEnd` is the window. -/
+theorem window_toEnd (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) :
+    (RegexMatcher.window hay pos).toEnd = RegexMatcher.window hay pos := by
+  rw [window_eq hay pos hpos]; exact Input.toEnd_self _ (Nat.le_refl _)
+
+theorem window_endInput (dfa : Hybrid.DFA) (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) :
+    dfa.endInput (RegexMatcher.window hay pos) = RegexMatcher.window hay pos := by
+  rw [window_eq hay pos hpos]; exact Hybrid.DFA.endInput_self dfa _ (Nat.le_refl _)
+
 /-- `impossibleAt` is `isImpossible` of the line's window. -/
 theorem impossibleAt_eq (info : Meta.RegexInfo) (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) :
     info.isImpossible (RegexMatcher.window hay pos) = RegexMatcher.impossibleAt info hay.size pos := by
@@ -39,7 +49,7 @@ theorem impossibleAt_eq (info : Meta.RegexInfo) (hay : ByteArray) (pos : Nat) (h
   unfold Meta.RegexInfo.isImpossible RegexMatcher.impossibleAt
   simp only [Id.run, pure, Input.start, Input.end, Input.getSpan, Span.len, Meta.RegexInfo.isAnchoredStart,
     Input.getAnchored, Anchored.isAnchored, Nat.lt_irrefl, gt_iff_lt, decide_false, Bool.false_and,
-    Bool.false_eq_true, ↓reduceIte, Bool.false_or]
+    Bool.false_eq_true, ↓reduceIte, Bool.false_or, Nat.min_self]
   cases info.propsUnion.minimumLen with
   | none => rfl
   | some minlen =>
@@ -81,7 +91,7 @@ theorem find_impossible (m : RegexMatcher) (hfl : m.fastLineRegex = none) (hay :
     (cache : RegexCache) :
     Matcher.findCandidateLineWindow m hay pos cache = (cache, .ok none) := by
   obtain ⟨regex, fastLine⟩ := cache
-  rw [fclw_eq, candidateLine_none m hfl, Meta.Regex.searchHalfWith_run, impossibleAt_eq _ _ _ hpos, himp]
+  rw [fclw_eq, candidateLine_none m hfl, Meta.Regex.searchHalfWith_run, window_toEnd hay pos hpos, impossibleAt_eq _ _ _ hpos, himp]
   rfl
 
 /-- The `Pre` strategy's search of one line: the prefilter's, the cache untouched. -/
@@ -92,7 +102,7 @@ theorem find_pre (m : RegexMatcher) (hfl : m.fastLineRegex = none) (p : Meta.Pre
       (cache, .ok ((p.pre.find hay ⟨pos, hay.size⟩).map fun sp =>
         Matcher.LineMatchKind.confirmed (if sp.start ≤ sp.end then sp.end else (Match.new PatternID.ZERO sp).end))) := by
   obtain ⟨regex, fastLine⟩ := cache
-  rw [fclw_eq, candidateLine_none m hfl, Meta.Regex.searchHalfWith_run, impossibleAt_eq _ _ _ hpos, himp, hst,
+  rw [fclw_eq, candidateLine_none m hfl, Meta.Regex.searchHalfWith_run, window_toEnd hay pos hpos, impossibleAt_eq _ _ _ hpos, himp, hst,
     window_eq hay pos hpos]
   simp only [Bool.false_eq_true, ↓reduceIte, Meta.Strategy.searchHalf, Meta.Pre.search, Input.isDone,
     Input.getAnchored, Anchored.isAnchored, Input.getSpan]
@@ -152,7 +162,7 @@ theorem trySearchFwd_window (dfa : Hybrid.DFA) (hu : (dfa.nfa.hasEmpty && dfa.nf
   have key : (dfa.trySearchFwd (RegexMatcher.window hay pos)).runOn c =
       (findFwd dfa (RegexMatcher.window hay pos)).runOn c := by
     unfold DFA.trySearchFwd
-    simp only [hu, runOn_bind]
+    simp only [hu, runOn_bind, window_endInput dfa hay pos hpos]
     generalize (Search.findFwd dfa _).runOn c = r
     obtain ⟨r1, c1⟩ := r
     cases r1 with
@@ -161,7 +171,7 @@ theorem trySearchFwd_window (dfa : Hybrid.DFA) (hu : (dfa.nfa.hasEmpty && dfa.nf
   rw [key, window_eq hay pos hpos]
   unfold findFwd
   have hd : ¬ pos > hay.size := by omega
-  simp [Input.isDone, Input.getAnchored, Anchored.isAnchored, Input.getEarliest, hd]
+  simp [findFwdImpFast_eq, Input.isDone, Input.getAnchored, Anchored.isAnchored, Input.getEarliest, hd]
 
 /-- The lazy DFA's search of one line: `findFwdImp` on the forward cache, and the PikeVM on an error. -/
 theorem find_core (m : RegexMatcher) (hfl : m.fastLineRegex = none) (c : Meta.Core) (hst : m.regex.strat = .core c)
@@ -182,7 +192,7 @@ theorem find_core (m : RegexMatcher) (hfl : m.fastLineRegex = none) (c : Meta.Co
           .ok (((c.searchHalfNofail (RegexMatcher.window hay pos)).run
               { capmatches, pikevm, hybrid := some { forward := f, reverse }, nofail }).1.map
             fun x => Matcher.LineMatchKind.confirmed x.offset)) := by
-  rw [fclw_eq, candidateLine_none m hfl, Meta.Regex.searchHalfWith_run, impossibleAt_eq _ _ _ hpos, himp, hst]
+  rw [fclw_eq, candidateLine_none m hfl, Meta.Regex.searchHalfWith_run, window_toEnd hay pos hpos, impossibleAt_eq _ _ _ hpos, himp, hst]
   simp only [Bool.false_eq_true, ↓reduceIte, Meta.Strategy.searchHalf]
   rw [Meta.Core.searchHalf_run_some c h hh _ _ ⟨forward, reverse⟩ rfl, trySearchFwd_window _ hu _ _ hpos]
   generalize (findFwdImp h.forward (RegexMatcher.window hay pos) h.forward.config.getPrefilter false).runOn forward = p
@@ -389,7 +399,7 @@ theorem fwdLoopRO_virt (dfa : Hybrid.DFA) (forward : Hybrid.Cache) (acc : Nat) (
     | false => rfl
     | true => exact fwdLoopRO_counters dfa forward _ none _ pre false univ at0 sid unknownRO 0 at0
   rw [hc, window_eq hay pos hpos]
-  exact fwdLoopRO_input dfa forward _ _ pre false univ at0 sid unknownRO 0 at0 rfl rfl rfl h1 (Nat.zero_le _)
+  exact fwdLoopRO_input dfa forward _ _ pre false univ at0 sid unknownRO 0 at0 rfl rfl rfl rfl h1 (Nat.zero_le _)
 
 set_option hygiene false in
 /-- A goal of the slow path's shape, both sides a match on one `findFwdImp` run. -/
@@ -568,5 +578,43 @@ theorem RegexMatcher.scanCandidateLines_eq (m : RegexMatcher) (hay : ByteArray) 
 /-- info: 'Leangrep.GrepRegex.RegexMatcher.scanCandidateLines_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms RegexMatcher.scanCandidateLines_eq
+
+open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir Leangrep.RegexAutomata.Util.Look in
+/-- primary-spec (closing): of the matcher's methods, `shortestMatchAt` meets the HIR's specification, the
+candidate-line search finds the first line with a match or a candidate no matching line precedes,
+`scanCandidateLines` is the default body over that search, and `foldMatchesTo` is the default body over `findAt`: the
+union of `shortestMatchAt_spec`, `findCandidateLineWindow_spec`, `scanCandidateLines_eq` and `foldMatchesTo_eq`;
+`findAt`, `findWindow`, `capturesAt` and `findCandidateLine` are not covered. -/
+theorem RegexMatcher.matcher_spec (m : RegexMatcher) (hir : Hir) (hb : m.Built hir) (htw : Meta.TwoWayAgrees) :
+    (∀ (hay : ByteArray) (pos : Nat), pos ≤ hay.size → hay.size < USize.size →
+        ∀ (c : RegexCache), m.CacheOf c →
+      match (Matcher.shortestMatchAt m hay pos c).2 with
+      | .ok none => ∀ s e, pos ≤ s → e ≤ hay.size → ¬ Matches ({} : LookMatcher) hay 0 hir s e
+      | .ok (some i) => ∃ s, pos ≤ s ∧ Matches ({} : LookMatcher) hay 0 hir s i ∧
+          ∀ s' e', pos ≤ s' → e' ≤ hay.size → Matches ({} : LookMatcher) hay 0 hir s' e' → s ≤ s'
+      | .error _ => False) ∧
+    (∀ (hay : ByteArray) (pos : Nat), pos ≤ hay.size → hay.size < USize.size →
+        ∀ (c : RegexCache), m.CacheOf c →
+      match (Matcher.findCandidateLineWindow m hay pos c).2 with
+      | .ok none => ∀ s e, ¬ WindowMatch hir hay pos s e
+      | .ok (some (.confirmed i)) => ∃ s, WindowMatch hir hay pos s i ∧ ∀ s' e', WindowMatch hir hay pos s' e' → s ≤ s'
+      | .ok (some (.candidate i)) => pos ≤ i ∧ i ≤ hay.size ∧
+          ∀ b : UInt8, ((∃ lt, m.config.lineTerminator = some lt ∧ lt.asByte = b) ∨ m.nonMatchingBytes.contains b = true) →
+          ∀ s e, WindowMatch hir hay pos s e → s < i → ∀ j, s ≤ j → j < i → hay[j]! ≠ b
+      | .error _ => False) ∧
+    (∀ (hay : ByteArray) (start : Nat) (cache : RegexCache) {σ : Type} (s : σ) (step : σ → Nat → σ × Option Nat),
+      Matcher.scanCandidateLines m hay start cache s step =
+        Matcher.scanLines (Matcher.findCandidateLineWindow m hay) hay.size step (hay.size + 1) start cache s) ∧
+    (∀ (hay : ByteArray) (pos stop : Nat) (cache : RegexCache) {σ : Type} (s : σ) (step : σ → Matcher.Match → σ × Bool),
+      Matcher.foldMatchesTo m hay pos stop cache s step =
+        Matcher.foldLoop (Matcher.findAt m (Matcher.cutAt hay stop)) (Matcher.cutAt hay stop).size step
+          ((Matcher.cutAt hay stop).size + 2) pos none cache s) :=
+  ⟨RegexMatcher.shortestMatchAt_spec m hir hb htw, RegexMatcher.findCandidateLineWindow_spec m hir hb htw,
+    fun hay start cache _ s step => RegexMatcher.scanCandidateLines_eq m hay start cache s step,
+    fun hay pos stop cache _ s step => RegexMatcher.foldMatchesTo_eq m hay pos stop cache s step⟩
+
+/-- info: 'Leangrep.GrepRegex.RegexMatcher.matcher_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RegexMatcher.matcher_spec
 
 end Leangrep.GrepRegex

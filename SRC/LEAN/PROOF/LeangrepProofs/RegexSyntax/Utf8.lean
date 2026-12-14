@@ -1523,6 +1523,18 @@ theorem toArray_accepts_iff (lo hi : Char) (b : ByteArray) :
 #guard_msgs in
 #print axioms toArray_accepts_iff
 
+/-- primary-spec (regex-syntax): the UTF-8 sequences of a range accept exactly the encodings of its scalar values, and
+are in order: the union of `toArray_accepts_iff` and `toArray_ordered`. -/
+theorem toArray_accepts_ordered (lo hi : Char) :
+    (∀ b : ByteArray, (∃ s, s ∈ (Utf8Sequences.new lo hi).toArray.toList ∧ Accepts s b) ↔
+      ∃ c : Char, lo ≤ c ∧ c ≤ hi ∧ b = enc c) ∧
+    Ordered (Utf8Sequences.new lo hi).toArray :=
+  ⟨toArray_accepts_iff lo hi, toArray_ordered lo hi⟩
+
+/-- info: 'Leangrep.RegexSyntax.Utf8.toArray_accepts_ordered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms toArray_accepts_ordered
+
 /-- The half `GrepRegex.nonMatchingBytes` needs: every byte of a member's encoding lies in a
 range of a sequence, so removing all ranges removes every byte a match can hold. -/
 theorem byte_covered (lo hi c : Char) (h1 : lo ≤ c) (h2 : c ≤ hi) (b : UInt8) (hb : b ∈ String.utf8EncodeChar c) :
@@ -1635,7 +1647,9 @@ theorem ordered_of_leaves (ρs : List ScalarRange) (hleaf : ∀ ρ, ρ ∈ ρs �
     (leaf_shape _ l2) (hb _ _ ⟨l1.1, Nat.le_refl _⟩ ⟨Nat.le_refl _, l2.1⟩)
     (by have := l2.1; have := l2.2.1; omega)
 
-/-- Sorted and disjoint class ranges are enough (run: canonical, adjacent, and the results of
+/-- primary-spec (regex-syntax): the UTF-8 sequences of a sorted class are in order; what they accept is not stated
+here.
+Sorted and disjoint class ranges are enough (run: canonical, adjacent, and the results of
 `negate` with the D7FF|E000 pair). Unsorted or overlapping ranges are not (3,320 of 6,000 fail). -/
 theorem classSequences_ordered (rs : Array ClassUnicodeRange) (h : SortedU rs) : Ordered (classSequences rs) := by
   have hp : rs.toList.Pairwise fun a b => a.end.toNat < b.start.toNat := by

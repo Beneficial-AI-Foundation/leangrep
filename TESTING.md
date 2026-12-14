@@ -252,12 +252,37 @@ count (about 95% of session 272's). It checks:
 - `isImpossible`, the HIR's properties, `nonMatchingBytes`, the strip, and the prefix and inner literals;
 - the NFA's well-formedness and acceptance from each start state (a breadth-first search over `NFA.Step`);
 - the PikeVM's half search and `isMatch`, the prefilter's skip, and the forward lazy DFA;
-- that the translator's output and the matcher's HIRs are well formed (`TranslatesWF`);
+- that the translator's output and the matcher's HIRs are well formed (`TranslatesWFOn`), and that one pattern's
+  translation is not (`[^\x{D7FF}\x{E000}]`, A-88);
 - the matcher's `buildMany`, `findCandidateLineWindow` and `shortestMatchAt`, on one cache threaded through every call.
 
 A mismatch is a false statement or a bug (Phase 13 rule 2), never a reason to change a floor or a check. P20.6 and P20.15 each add one
 check: `Hir.eqb` against the derived `==`, and the new `searchHalfNofail` against the old. As P20.1 adds it: `regex-spec: 26 passed,
 0 failed, 0 skipped`, in about 30 seconds.
+
+### Suite `printed-lines`: the printed lines against the statement (PLAN.md Phase 22)
+
+Not a port of a Rust test. P22.1 adds it (`Tests/PrintedLines.lean`). It runs the statement of PLAN.md Phase 22 before it is
+proved: a plain search through `Searcher.searchReaderWith` (the reader path the program runs for a file), with the standard
+printer's plain sink, writes exactly `printedLinesB` of the input, each line whose content the matcher's HIR matches, in order,
+with its terminator. The block between `-- BEGIN printedLinesB` and `-- END printedLinesB` is the same text as in
+`SPEC/LeangrepSpec/Defs/Searcher/Printed.lean`, and `scripts/lint.sh` compares the two; `Hir.matchEndsB` is suite
+`regex-spec`'s copy.
+
+**What it runs on.** Twelve matcher configurations (without and with rg's line terminator, which turns the fast path on, `-w`,
+`-x`, `crlf`, `-i`, `-F`, and the CLI's own, `multiLine` on, plain and with `-w`), 20 patterns (haystack, line and CRLF-aware anchors, empty matches, word boundaries, Unicode), ten
+inputs from empty to over 64 KiB, five ways of splitting the reads (`ScheduleReader`), and line buffers of 16 and 64 bytes
+besides the default one; then 1,548 variants of the fields the statement's hypotheses leave free (BOMs with sniffing off, binary
+detection on inputs without the byte, the printer's heading, separators, colours with `ansi = false` and its other unpinned
+fields, pattern arrays of two, three and no patterns, an output that already holds bytes).
+
+**What it checks.** `printed-lines/search = printedLinesB` within the statement's hypotheses, with floors of 9,000 comparisons
+and 900 variants. Four controls, so that the comparison and each hypothesis can fail: `printed-lines/control`, a wrong
+statement (lines matched with their terminator) must differ at least 100 times; `control/NoCRLFAnchor`, the patterns with a
+CRLF-aware anchor must differ at least 10 times; `control/bom`, the three UTF-16 BOM inputs with sniffing on must all differ;
+`control/lineTerminator`, a matcher with a NUL line terminator must be refused. P22.3 to P22.7 add checks of their statements.
+As of session 491: `printed-lines: 5 passed, 0 failed, 0 skipped`, 31,275 comparisons, 1,548 variants, and 4,099, 60 and 3
+control differences, in about a minute.
 
 ## 3. Golden data from the reference crates
 

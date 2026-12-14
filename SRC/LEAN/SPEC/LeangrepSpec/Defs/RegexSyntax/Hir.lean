@@ -136,7 +136,8 @@ namespace Leangrep.RegexSyntax.Hir
 open Leangrep.RegexAutomata.Util.Look (LookMatcher)
 /-- An HIR as the smart constructors build it: each node's properties are the ones its constructor
 computes, each class is canonical (`CanonB`, `CanonU`, P13.33), a repetition's minimum is at most its
-maximum. The translator's output is (`TranslatesWF`, tested); the smart constructors keep it (P20.4). -/
+maximum. The translator's output is, for the patterns a spec names (`GrepRegex.TranslatesWFOn`, tested), but not
+for every pattern (`[^\x{D7FF}\x{E000}]`, A-88); the smart constructors keep it (P20.4). -/
 inductive WF : Hir → Prop
   | empty : WF ⟨.empty, Properties.empty⟩
   | literal (lit : Literal) : WF ⟨.literal lit, Properties.ofLiteral lit⟩
@@ -151,15 +152,6 @@ inductive WF : Hir → Prop
   | concat (subs : Array Hir) (h : ∀ x ∈ subs.toList, WF x) : WF ⟨.concat subs, Properties.concat subs⟩
   | alternation (subs : Array Hir) (h : ∀ x ∈ subs.toList, WF x) :
       WF ⟨.alternation subs, Properties.alternation subs⟩
-
-end Leangrep.RegexSyntax.Hir
-
-namespace Leangrep.RegexSyntax.Hir
-open Leangrep.RegexAutomata.Util.Look (LookMatcher)
-/-- The translator's output, from the parser's, is well formed: tested (suite `regex-spec`), not proved. -/
-def TranslatesWF : Prop :=
-  ∀ (pc : ParserConfig) (tc : TranslatorConfig) (pattern : String) (ast : Ast) (h : Hir),
-    Ast.parse pc pattern = .ok ast → tc.build.translate pattern ast = .ok h → h.WF
 
 end Leangrep.RegexSyntax.Hir
 

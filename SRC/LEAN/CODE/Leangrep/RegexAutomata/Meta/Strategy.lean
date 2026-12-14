@@ -87,7 +87,7 @@ def isAnchoredStart (self : RegexInfo) (input : Input) : Bool :=
 /-- The search cannot match, from the patterns' anchors and lengths alone. -/
 def isImpossible (self : RegexInfo) (input : Input) : Bool := Id.run do
   if input.start > input.haystackStart && self.isAlwaysAnchoredStart then return true
-  if input.end < input.haystack.size && self.isAlwaysAnchoredEnd then return true
+  if input.end < min input.haystackEnd input.haystack.size && self.isAlwaysAnchoredEnd then return true
   let some minlen := self.propsUnion.minimumLen | return false
   if input.getSpan.len < minlen then return true
   if self.isAnchoredStart input && self.isAlwaysAnchoredEnd then

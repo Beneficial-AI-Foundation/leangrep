@@ -1,4 +1,4 @@
-import PROOF.LeangrepProofs.RegexAutomata.Hybrid.Search
+import PROOF.LeangrepProofs.RegexAutomata.Hybrid.SearchEnd
 
 /-!
 # The forward search on a cache it only reads (PLAN.md Phase 21, step 2)
@@ -10,7 +10,9 @@ import PROOF.LeangrepProofs.RegexAutomata.Hybrid.Search
 Main theorems: `fwdLoop_resume` and `fwdAfter_resume` (`fwdLoop` is the read-only loops then
 `resumeFwd`, on a cache whose search progress is at the `upd` they are given), `findFwdImpFast_eq`,
 `findFwdImp_done`, `findFwdImp_nothing`; the counters: `addSearched_add`, `searchStart_searchFinish`,
-`fwdLoopRO_counters`, `fwdStartRO_counters`, `matOf_counters`; and `fwdLoopRO_input`.
+`fwdLoopRO_counters`, `fwdStartRO_counters`, `matOf_counters`; and `fwdLoopRO_input`. At the end, moved
+from `Hybrid/Search.lean` when `Search.findFwd` came to run `findFwdImpFast` (PLAN.md P21.18): `trySearchFwd_inv` and
+`DFA.trySearchFwd_spec` (A6's primary theorem), which read `findFwdImpFast_eq`.
 The induction is that of session 457's probe of the shape without a resume (PLAN.md P21.4): strong induction on `input.end - at`
 (`LoopR`/`AfterR`, `loop_all`). Its claim holds for every `upd` (`fwdAfter_resumeU`): `resumeFwd`
 overwrites the search's position before it reads the cache (`resume_pos`). `fwdLoopRO_counters` and
@@ -116,25 +118,6 @@ theorem startStateForward_known (dfa : DFA) (c : Cache) (inp : Input)
 
 /-! ## The forward scan -/
 
-/-- A public copy of `Search.scanFwdFast_stopped` (private there). -/
-theorem scanFwdFast_stopped' (classes : ByteArray) (trans : Array LazyStateID)
-    (hay : ByteArray) (stop pos : Nat) (sid : LazyStateID)
-    (h : (scanFwdFast classes trans hay stop pos sid).stopped = true) :
-    pos ≤ (scanFwdFast classes trans hay stop pos sid).pos ∧
-      (scanFwdFast classes trans hay stop pos sid).pos < stop := by
-  rw [scanFwdFast] at h ⊢
-  split
-  · rename_i hlt
-    dsimp only
-    split
-    · exact ⟨Nat.le_refl _, hlt⟩
-    · rename_i htag
-      simp only [hlt, ↓reduceIte, htag] at h
-      have := scanFwdFast_stopped' classes trans hay stop (pos + 1) _ h
-      omega
-  · rename_i hlt
-    simp [hlt] at h
-termination_by stop - pos
 
 /-- A stopped scan, run again from where it stopped, stops there again. -/
 theorem scanFwdFast_rescan (classes : ByteArray) (trans : Array LazyStateID)
@@ -258,7 +241,7 @@ theorem fwdFinish_resume (dfa : DFA) (c₀ : Cache) (input : Input) (pre : Optio
   have e : input.getSpan.end = input.end := rfl
   unfold fwdFinishRO
   dsimp only
-  by_cases hlt : input.getSpan.end < input.haystack.size
+  by_cases hlt : input.getSpan.end < min input.haystackEnd input.haystack.size
   · simp only [hlt, ↓reduceIte]
     by_cases hu : (nextStateRO dfa c₀ sid input.haystack[input.getSpan.end]!).isUnknown = true
     · simp only [hu, Bool.true_or, ↓reduceIte]
@@ -270,7 +253,8 @@ theorem fwdFinish_resume (dfa : DFA) (c₀ : Cache) (input : Input) (pre : Optio
     unfold fwdFinish eoiFwd
     dsimp only
     rw [dite_eq_left_of_eq_true (eq_true hlt)]
-    have hb : input.haystack[input.getSpan.end] = input.haystack[input.getSpan.end]! := getElem_eq_bang _ _ hlt
+    have hb : input.haystack[input.getSpan.end] = input.haystack[input.getSpan.end]! :=
+      getElem_eq_bang _ _ (Nat.lt_of_lt_of_le hlt (Nat.min_le_right _ _))
     rw [hb]
     have hu' : (nextStateRO dfa (inProgB c₀ b s upd) sid input.haystack[input.getSpan.end]!).isUnknown = false := by
       simpa [nextStateRO_inProgB] using hu
@@ -689,6 +673,7 @@ structure RoSame (dfa : DFA) (c c' : Cache) (i i' : Input) (lo : Nat) : Prop whe
   mat : ∀ ms ma, matOf dfa c ms ma = matOf dfa c' ms ma
   hay : i.haystack = i'.haystack
   «end» : i.end = i'.end
+  hend : i.haystackEnd = i'.haystackEnd
   restart : ∀ p, lo < p →
     Util.Start.Config.fromInputForward (i.setStart p) = Util.Start.Config.fromInputForward (i'.setStart p)
 
@@ -701,7 +686,7 @@ theorem RoSame.finish {dfa : DFA} {c c' : Cache} {i i' : Input} {lo : Nat} (h : 
     fwdFinishRO dfa c i sid ms ma upd = fwdFinishRO dfa c' i' sid ms ma upd := by
   have he : i.getSpan.end = i'.getSpan.end := h.end
   unfold fwdFinishRO
-  simp only [he, h.hay, h.next, h.mat, h.trans, h.end]
+  simp only [he, h.hay, h.next, h.mat, h.trans, h.end, h.hend]
 
 /-- The loop's claim at `«at»`. -/
 def LoopS (dfa : DFA) (c c' : Cache) (i i' : Input) (pre : Option Util.Prefilter) (earliest univ : Bool)
@@ -833,7 +818,7 @@ theorem fwdLoopRO_counters (dfa : DFA) (c : Cache) (bs : Nat) (pr : Option Searc
     fwdLoopRO dfa { c with bytesSearched := bs, progress := pr } input pre earliest univ «at» sid matSid matAt upd =
       fwdLoopRO dfa c input pre earliest univ «at» sid matSid matAt upd :=
   have hS : RoSame dfa { c with bytesSearched := bs, progress := pr } c input input 0 :=
-    ⟨rfl, fun _ => rfl, fun _ _ => rfl, rfl, rfl, fun _ _ => rfl⟩
+    ⟨rfl, fun _ => rfl, fun _ _ => rfl, rfl, rfl, rfl, fun _ _ => rfl⟩
   loop_s_all hS pre earliest univ «at» (Nat.zero_le _) sid matSid matAt upd
 
 /-- info: 'Leangrep.RegexAutomata.Hybrid.fwdLoopRO_counters' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -865,17 +850,228 @@ the read-only loops read of `input` only its haystack, end and anchored mode, on
 after both inputs' `haystackStart`. -/
 theorem fwdLoopRO_input (dfa : DFA) (c : Cache) (i₁ i₂ : Input) (pre : Option Util.Prefilter) (earliest univ : Bool)
     («at» : Nat) (sid matSid : LazyStateID) (matAt upd : Nat)
-    (hh : i₁.haystack = i₂.haystack) (he : i₁.end = i₂.end) (ha : i₁.anchored = i₂.anchored)
-    (h₁ : i₁.haystackStart ≤ «at») (h₂ : i₂.haystackStart ≤ «at») :
+    (hh : i₁.haystack = i₂.haystack) (he : i₁.end = i₂.end) (hE : i₁.haystackEnd = i₂.haystackEnd)
+    (ha : i₁.anchored = i₂.anchored) (h₁ : i₁.haystackStart ≤ «at») (h₂ : i₂.haystackStart ≤ «at») :
     fwdLoopRO dfa c i₁ pre earliest univ «at» sid matSid matAt upd =
       fwdLoopRO dfa c i₂ pre earliest univ «at» sid matSid matAt upd :=
   have hS : RoSame dfa c c i₁ i₂ «at» :=
-    ⟨rfl, fun _ => rfl, fun _ _ => rfl, hh, he,
+    ⟨rfl, fun _ => rfl, fun _ _ => rfl, hh, he, hE,
       fun p hp => fromInputForward_setStart i₁ i₂ p hh he ha (by omega) (by omega)⟩
   loop_s_all hS pre earliest univ «at» (Nat.le_refl _) sid matSid matAt upd
 
 /-- info: 'Leangrep.RegexAutomata.Hybrid.fwdLoopRO_input' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms fwdLoopRO_input
+
+/-- The forward lazy DFA's search of an input with a local prefilter is its search of the input's cut. -/
+theorem findFwd_cut (dfa : DFA) (i : Input) (hv : i.EndOk)
+    (hl : Util.Prefilter.isLocalOpt dfa.config.getPrefilter i.haystack = true) : findFwd dfa i.cut = findFwd dfa i := by
+  unfold findFwd
+  have hd : i.cut.isDone = i.isDone := rfl
+  rw [hd]
+  by_cases h : i.isDone = true
+  · simp only [h, ↓reduceIte]
+  · simp only [h, Bool.false_eq_true, ↓reduceIte, findFwdImpFast_eq]
+    have hse : i.start ≤ i.end := by simpa [Input.isDone, Input.start, Input.end] using h
+    have hl' : Util.Prefilter.isLocalOpt (if i.getAnchored.isAnchored then none else dfa.config.getPrefilter)
+        i.haystack = true := by
+      split
+      · rfl
+      · exact hl
+    exact findFwdImp_cut dfa i _ i.getEarliest hv hse hl'
+
+/-- The forward lazy DFA's search of an input whose end is at most its haystack's size, and whose start is at or
+after the haystack's, is its search of the input's cut. -/
+theorem DFA.trySearchFwd_cut (dfa : DFA) (i : Input) (hE : i.haystackEnd ≤ i.haystack.size)
+    (hs : i.haystackStart ≤ i.start) : dfa.trySearchFwd i.cut = dfa.trySearchFwd i := by
+  unfold DFA.trySearchFwd
+  rw [DFA.endInput_cut]
+  by_cases hc : (dfa.nfa.hasEmpty && dfa.nfa.isUtf8 || decide (i.haystackEnd < i.end) ||
+      !Util.Prefilter.isLocalOpt dfa.config.getPrefilter i.haystack) = true
+  · have : dfa.endInput i = i.cut := by
+      unfold DFA.endInput; simp only [hc, ↓reduceIte]; exact Input.toEnd_eq_cut i hE
+    rw [this]
+  · have hu : (dfa.nfa.hasEmpty && dfa.nfa.isUtf8) = false := by
+      cases hx : (dfa.nfa.hasEmpty && dfa.nfa.isUtf8)
+      · rfl
+      · exfalso; apply hc; simp [hx]
+    have he : i.end ≤ i.haystackEnd := by
+      by_cases h : i.haystackEnd < i.end
+      · exfalso; apply hc; simp [h]
+      · omega
+    have hl : Util.Prefilter.isLocalOpt dfa.config.getPrefilter i.haystack = true := by
+      cases hx : Util.Prefilter.isLocalOpt dfa.config.getPrefilter i.haystack
+      · exfalso; apply hc; simp [hx]
+      · rfl
+    have : dfa.endInput i = i := by unfold DFA.endInput; simp only [hc, Bool.false_eq_true, ↓reduceIte]
+    rw [this]
+    simp only [hu, Bool.not_false, ↓reduceIte]
+    rw [findFwd_cut dfa i ⟨he, hE, hs⟩ hl]
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.DFA.trySearchFwd_cut' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms DFA.trySearchFwd_cut
+
+/-! ## `trySearchFwd` and A6's primary theorem (moved from `Hybrid/Search.lean`, PLAN.md P21.18)
+
+`Search.findFwd` runs `findFwdImpFast`, so the two theorems that unfold it read `findFwdImpFast_eq`. -/
+
+section
+open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA PrefilterSkipsH PrefilterSkips prefilterSkips_cut Compiler)
+open Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+
+theorem trySearchFwd_inv (dfa : DFA) (input : Input) (c : Cache) (hN : FwdNfa dfa) (hutf8 : dfa.nfa.utf8 = false)
+    (hno : input.anchored = .no) (hc : FwdOut dfa c) :
+    FwdOut dfa ((dfa.trySearchFwd input).runOn c).2 ∧
+      (FwdIn dfa (dfa.endInput input) dfa.config.getPrefilter → ∀ m, ((dfa.trySearchFwd input).runOn c).1 = .ok m →
+        FwdPost dfa.nfa (dfa.endInput input) m) := by
+  have hu : (dfa.nfa.hasEmpty && dfa.nfa.isUtf8) = false := by
+    simp [NFA.isUtf8, hutf8]
+  have key : (dfa.trySearchFwd input).runOn c = (Search.findFwd dfa (dfa.endInput input)).runOn c := by
+    unfold DFA.trySearchFwd
+    simp only [hu, runOn_bind]
+    generalize (Search.findFwd dfa (dfa.endInput input)).runOn c = r
+    obtain ⟨r1, c1⟩ := r
+    cases r1 with
+    | error e => rfl
+    | ok x => cases x <;> rfl
+  rw [key]
+  have hno' : (dfa.endInput input).anchored = .no := by rw [DFA.endInput_anchored]; exact hno
+  generalize dfa.endInput input = input at hno' ⊢
+  clear hno
+  have hno := hno'
+  unfold Search.findFwd
+  simp only [findFwdImpFast_eq]
+  by_cases hd : input.isDone = true
+  · simp only [hd, ↓reduceIte, runOn_pure]
+    refine ⟨hc, fun _ m hm => ?_⟩
+    have := Except.ok.inj hm
+    subst this
+    exact done_post _ _ (by simpa [Input.isDone, Input.start, Input.end] using hd)
+  · have hse : input.start ≤ input.end := by simpa [Input.isDone, Input.start, Input.end] using hd
+    have hpre : (if input.getAnchored.isAnchored then none else dfa.config.getPrefilter) = dfa.config.getPrefilter := by
+      simp [Input.getAnchored, hno, Anchored.isAnchored]
+    simp only [hd, Bool.false_eq_true, ↓reduceIte, hpre]
+    have := findFwdImp_spec dfa input dfa.config.getPrefilter input.getEarliest c hN hno rfl hc
+    exact ⟨this.1, fun hFI m hm => this.2 hFI hse m hm⟩
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.trySearchFwd_inv' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms trySearchFwd_inv
+
+/-- `DFA.trySearchFwd_spec`'s proof on the haystack itself, for an input with no end but its size (`Input.ValidH`). -/
+theorem DFA.trySearchFwd_specImp (comp : Compiler) (hirs : Array RegexSyntax.Hir) (cfg : Config) (nfa : NFA) (dfa : DFA)
+    (hcomp : comp.compile hirs = .ok nfa) (hwfh : ∀ h ∈ hirs.toList, h.WF)
+    (hrevc : comp.config.getReverse = false) (hok : (Builder.new.configure cfg).buildFromNfa nfa = .ok dfa)
+    (hwf : nfa.WF) (hsa : nfa.StartsAnchored)
+    (hapre : nfa.startAnchored = nfa.startUnanchored → cfg.getPrefilter = none)
+    (hutf8 : nfa.utf8 = false) (hrev : nfa.reverse = false) (hkind : cfg.getMatchKind = .leftmostFirst)
+    (hun : ∀ (hay : ByteArray) (hs s0 e : Nat) (pid : PatternID), hs ≤ s0 →
+      (NFA.AcceptsFrom nfa hay hs nfa.startUnanchored pid s0 e ↔
+        ∃ s, s0 ≤ s ∧ (s = s0 ∨ s ≤ hay.size) ∧ NFA.AcceptsFrom nfa hay hs nfa.startAnchored pid s e)) :
+    ∃ Inv : Cache → Prop, Inv (Cache.new dfa) ∧
+      ∀ input c, Inv c → input.anchored = .no →
+        Inv ((dfa.trySearchFwd input).run c).2 ∧
+        (input.ValidH →
+          (∀ pre, cfg.getPrefilter = some pre → PrefilterSkipsH pre input (nfa.StartsH input)) →
+          ∀ m, ((dfa.trySearchFwd input).run c).1 = .ok m →
+            (input.earliest = false → nfa.HalfSpecH input m) ∧
+            (m.isSome ↔ ∃ pid s e, nfa.InputMatchH input pid s e)) := by
+  obtain ⟨hnfa, hcfg, hdfaW⟩ := buildFromNfa_wf cfg nfa dfa hok
+  have hq := buildFromNfa_quit cfg nfa dfa hok
+  have hsz := compile_size comp hirs hwfh hrevc nfa hcomp
+  have hpre := compile_prefixShape comp hirs hwfh hrevc nfa hcomp
+  have hsum := compile_lookSummary comp hirs nfa hcomp
+  have hpl := compile_prefixLooks comp hirs hwfh hrevc nfa hcomp
+  have hbyte := compile_byteSummary comp hirs nfa hcomp
+  have hpid := compile_matchPids comp hirs hwfh hrevc nfa hcomp
+  subst hnfa
+  subst hcfg
+  have hN : FwdNfa dfa := ⟨hdfaW, hwf, hsz, hpre, hsum, hpl, hbyte, hrev, hkind, hsa, hpid, hq⟩
+  refine ⟨FwdOut dfa, fwdOut_new dfa hdfaW hsz, ?_⟩
+  intro input c hc hno
+  obtain ⟨h1, h2⟩ := trySearchFwd_inv dfa input c hN hutf8 hno hc
+  refine ⟨h1, fun hv hskip m hm => ?_⟩
+  rw [DFA.endInput_self dfa input (Nat.le_of_eq hv.noEnd.symm)] at h2
+  have hFI : FwdIn dfa input dfa.config.getPrefilter :=
+    ⟨hv, hno, hskip,
+      fun p hp pos sp _ hpos hf =>
+        prefilter_find_le p input.haystack ⟨pos, input.end⟩ sp hv.end_le hv.size_lt hf,
+      fun ha => hapre ((stateID_beq_iff _ _).mp ha)⟩
+  exact h2 hFI m hm
+
+/-- primary-spec (A6): when the forward lazy DFA answers, its answer meets the NFA's specification. The search
+runs on the input's cut (`Input.toEnd_eq_cut`), where the specification is `DFA.trySearchFwd_specImp`'s. -/
+theorem DFA.trySearchFwd_spec (comp : Compiler) (hirs : Array RegexSyntax.Hir) (cfg : Config) (nfa : NFA) (dfa : DFA)
+    (hcomp : comp.compile hirs = .ok nfa) (hwfh : ∀ h ∈ hirs.toList, h.WF)
+    (hrevc : comp.config.getReverse = false) (hok : (Builder.new.configure cfg).buildFromNfa nfa = .ok dfa)
+    (hwf : nfa.WF) (hsa : nfa.StartsAnchored)
+    (hapre : nfa.startAnchored = nfa.startUnanchored → cfg.getPrefilter = none)
+    (hutf8 : nfa.utf8 = false) (hrev : nfa.reverse = false) (hkind : cfg.getMatchKind = .leftmostFirst)
+    (hun : ∀ (hay : ByteArray) (hs s0 e : Nat) (pid : PatternID), hs ≤ s0 →
+      (NFA.AcceptsFrom nfa hay hs nfa.startUnanchored pid s0 e ↔
+        ∃ s, s0 ≤ s ∧ (s = s0 ∨ s ≤ hay.size) ∧ NFA.AcceptsFrom nfa hay hs nfa.startAnchored pid s e)) :
+    ∃ Inv : Cache → Prop, Inv (Cache.new dfa) ∧
+      ∀ input c, Inv c → input.anchored = .no →
+        Inv ((dfa.trySearchFwd input).run c).2 ∧
+        (input.Valid →
+          (∀ pre, cfg.getPrefilter = some pre → PrefilterSkips pre input (nfa.Starts input)) →
+          ∀ m, ((dfa.trySearchFwd input).run c).1 = .ok m →
+            (input.earliest = false → nfa.HalfSpec input m) ∧
+            (m.isSome ↔ ∃ pid s e, nfa.InputMatch input pid s e)) := by
+  obtain ⟨Inv, h0, hI⟩ := DFA.trySearchFwd_specImp comp hirs cfg nfa dfa hcomp hwfh hrevc hok hwf hsa hapre hutf8 hrev
+    hkind hun
+  refine ⟨Inv, h0, fun input c hc hno => ⟨(hI input c hc hno).1, fun hv hskip m hm => ?_⟩⟩
+  have key : (dfa.trySearchFwd input).run c = (dfa.trySearchFwd input.cut).run c := by
+    rw [DFA.trySearchFwd_cut dfa input hv.hend_le hv.hs_le]
+  rw [key] at hm
+  have := (hI input.cut c hc hno).2 hv.cut (fun p hp => prefilterSkips_cut.mp (hskip p hp)) m hm
+  exact ⟨fun he => NFA.halfSpec_cut.mpr (this.1 he), this.2⟩
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.DFA.trySearchFwd_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms DFA.trySearchFwd_spec
+
+/-- `DFA.trySearchFwd_spec` for an input with no end but its haystack's size (`Input.ValidH`), on the haystack: the
+form the `meta` proofs read. -/
+theorem DFA.trySearchFwd_specH (comp : Compiler) (hirs : Array RegexSyntax.Hir) (cfg : Config) (nfa : NFA) (dfa : DFA)
+    (hcomp : comp.compile hirs = .ok nfa) (hwfh : ∀ h ∈ hirs.toList, h.WF)
+    (hrevc : comp.config.getReverse = false) (hok : (Builder.new.configure cfg).buildFromNfa nfa = .ok dfa)
+    (hwf : nfa.WF) (hsa : nfa.StartsAnchored)
+    (hapre : nfa.startAnchored = nfa.startUnanchored → cfg.getPrefilter = none)
+    (hutf8 : nfa.utf8 = false) (hrev : nfa.reverse = false) (hkind : cfg.getMatchKind = .leftmostFirst)
+    (hun : ∀ (hay : ByteArray) (hs s0 e : Nat) (pid : PatternID), hs ≤ s0 →
+      (NFA.AcceptsFrom nfa hay hs nfa.startUnanchored pid s0 e ↔
+        ∃ s, s0 ≤ s ∧ (s = s0 ∨ s ≤ hay.size) ∧ NFA.AcceptsFrom nfa hay hs nfa.startAnchored pid s e)) :
+    ∃ Inv : Cache → Prop, Inv (Cache.new dfa) ∧
+      ∀ input c, Inv c → input.anchored = .no →
+        Inv ((dfa.trySearchFwd input).run c).2 ∧
+        (input.ValidH →
+          (∀ pre, cfg.getPrefilter = some pre → PrefilterSkipsH pre input (nfa.StartsH input)) →
+          ∀ m, ((dfa.trySearchFwd input).run c).1 = .ok m →
+            (input.earliest = false → nfa.HalfSpecH input m) ∧
+            (m.isSome ↔ ∃ pid s e, nfa.InputMatchH input pid s e)) := by
+  obtain ⟨Inv, h0, hI⟩ := DFA.trySearchFwd_spec comp hirs cfg nfa dfa hcomp hwfh hrevc hok hwf hsa hapre hutf8 hrev
+    hkind hun
+  refine ⟨Inv, h0, fun input c hc hno => ⟨(hI input c hc hno).1, fun hv hskip m hm => ?_⟩⟩
+  have hcut : input.cut = input := Input.cut_eq input hv.noEnd
+  have hsk : ∀ pre, cfg.getPrefilter = some pre → PrefilterSkips pre input (nfa.Starts input) := by
+    intro p hp
+    rw [prefilterSkips_cut, NFA.starts_cut, hcut]
+    exact hskip p hp
+  have := (hI input c hc hno).2 hv.valid hsk m hm
+  have h1 : input.earliest = false → nfa.HalfSpecH input.cut m := fun he => NFA.halfSpec_cut.mp (this.1 he)
+  rw [hcut] at h1
+  have h2 : ∀ pid s e, nfa.InputMatch input pid s e ↔ nfa.InputMatchH input pid s e := fun _ _ _ => by
+    rw [NFA.inputMatch_cut, hcut]
+  exact ⟨h1, this.2.trans (exists_congr fun _ => exists_congr fun _ => exists_congr fun _ => h2 _ _ _)⟩
+
+/-- info: 'Leangrep.RegexAutomata.Hybrid.DFA.trySearchFwd_specH' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms DFA.trySearchFwd_specH
+
+end
 
 end Leangrep.RegexAutomata.Hybrid

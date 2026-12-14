@@ -382,7 +382,8 @@ theorem not_noOccurrence_of_isLeftmostFirst {pats : Array ByteArray} {hay : Byte
     {m : Match} (h : IsLeftmostFirst pats hay pos stop m) : ¬ NoOccurrence pats hay pos stop :=
   fun hno => hno m.start m.id h.start_ge h.id_lt h.occurs
 
-/-- **The search of an automaton with `Sem` returns exactly the leftmost-first match**: the smallest
+/-- primary-spec (aho-corasick): the search of an automaton with `Sem` returns exactly the leftmost-first match.
+**The search of an automaton with `Sem` returns exactly the leftmost-first match**: the smallest
 start at or after `start`, then the smallest needle index, the needle ending by `min stop hay.size`. -/
 theorem tryFindFwd_spec {A : Type} [Automaton A] (aut : A) (pats : Array ByteArray)
     (Lab : Nat → ByteArray → Nat → Nat → Prop) (sem : Sem aut pats Lab)

@@ -1,18 +1,15 @@
 import SPEC.LeangrepSpec.Defs
 import SPEC.LeangrepSpec.SECONDARY_SPECS.ByteSearch
 import SPEC.LeangrepSpec.SECONDARY_SPECS.Globs
+import SPEC.LeangrepSpec.SECONDARY_SPECS.IgnoreRules
 import SPEC.LeangrepSpec.SECONDARY_SPECS.Lines
 import SPEC.LeangrepSpec.SECONDARY_SPECS.LiteralShortcuts
 import SPEC.LeangrepSpec.SECONDARY_SPECS.RegexEngine
 import SPEC.LeangrepSpec.SECONDARY_SPECS.RegexMeaning
-import SPEC.LeangrepSpec.SPECS_FOR_HUMANS.Correctness.ByteSearch
 import SPEC.LeangrepSpec.SPECS_FOR_HUMANS.Correctness.Globs
 import SPEC.LeangrepSpec.SPECS_FOR_HUMANS.Correctness.IgnoreRules
 import SPEC.LeangrepSpec.SPECS_FOR_HUMANS.Correctness.LineMatching
-import SPEC.LeangrepSpec.SPECS_FOR_HUMANS.Correctness.Lines
-import SPEC.LeangrepSpec.SPECS_FOR_HUMANS.Correctness.LiteralShortcuts
 import SPEC.LeangrepSpec.SPECS_FOR_HUMANS.Correctness.RegexEngine
-import SPEC.LeangrepSpec.SPECS_FOR_HUMANS.Correctness.RegexMeaning
 
 /-!
 # LeangrepSpec

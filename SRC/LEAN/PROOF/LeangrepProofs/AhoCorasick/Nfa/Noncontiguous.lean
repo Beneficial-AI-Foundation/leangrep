@@ -5495,7 +5495,9 @@ theorem new_maxSpecialId (pats : Array ByteArray) :
     (NFA.new pats).special.maxSpecialId = (NFA.new pats).special.maxMatchId := by
   simp only [NFA.new]
 
-/-- P18.6f: the NFA `NFA.new` returns has `Sem`, with its own labels: its search is the
+/-- primary-spec (aho-corasick): the noncontiguous NFA that `NFA.new` builds has `Sem`, so its search is the
+leftmost-first match (`tryFindFwd_spec`).
+P18.6f: the NFA `NFA.new` returns has `Sem`, with its own labels: its search is the
 leftmost-first match (`tryFindFwd_spec`). -/
 theorem new_sem (pats : Array ByteArray) (hpos : 0 < pats.size)
     (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) :

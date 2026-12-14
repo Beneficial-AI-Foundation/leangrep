@@ -106,7 +106,9 @@ theorem foldlM_lit (f : ByteArray → Hir → Option ByteArray)
     rw [hl, toList_eq_data, toList_eq_data, toList_eq_data]
     simp
 
-/-- A successful extraction: one pattern, an alternation of at least 3,000 alternates, and the literal
+/-- primary-spec (regex-automata): when `alternationLiterals` succeeds, the pattern is one alternation of at least 3,000
+alternates and the literal at each index is what that alternate denotes.
+A successful extraction: one pattern, an alternation of at least 3,000 alternates, and the literal
 at each index is the bytes that the alternate at that index denotes (order and duplicates kept). The
 equation is the only hypothesis. -/
 theorem alternationLiterals_spec (info : RegexInfo) (hirs : Array Hir) (lits : Array ByteArray)
@@ -218,7 +220,9 @@ theorem Pre.fromAlternationLiterals_spec (info : RegexInfo) (hirs : Array Hir) (
 #guard_msgs in
 #print axioms Pre.fromAlternationLiterals_spec
 
-/-- The statement of both: for a `Pre` from `Pre.fromAlternationLiterals`, the alternation's alternates
+/-- primary-spec (regex-automata): the prefilter of `Pre.fromAlternationLiterals` returns exactly the span of the
+leftmost-first match of the literals that the alternation's alternates denote.
+The statement of both: for a `Pre` from `Pre.fromAlternationLiterals`, the alternation's alternates
 denote the literals `lits` and `find` returns exactly the span of the leftmost-first match of `lits`
 on the clipped range. -/
 theorem Pre.fromAlternationLiterals_find (info : RegexInfo) (hirs : Array Hir) (pre : Pre)

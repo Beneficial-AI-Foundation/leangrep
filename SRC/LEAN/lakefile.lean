@@ -4,9 +4,10 @@ open System Lake DSL
 
 /-!
 The build of `SRC/LEAN`, the Lake project of the repository, as `lakefile.toml` had it (P11.15b turned it into this file because the TOML format
-cannot build C, D-028), plus the two C files of the port: `c/leangrep_os.c`, the C side of
-`Leangrep/Os/IO.lean` (DECISIONS.md A-18), and `c/leangrep_memchr.c`, the C side of
-`Memchr.memchr` and `Memchr.memrchr` (P13.12, A-26). They are built with the system C compiler
+cannot build C, D-028), plus the three C files of the port: `c/leangrep_os.c`, the C side of
+`Leangrep/Os/IO.lean` (DECISIONS.md A-18), `c/leangrep_memchr.c`, the C side of
+`Memchr.memchr` and `Memchr.memrchr` (P13.12, A-26), and `c/leangrep_teddy.c`, the C side of
+`Teddy.find` (P21.16, A-77). They are built with the system C compiler
 (`cc`, with libc headers: the toolchain's own clang has none, D-028) and linked into every
 executable by the `extern_lib`s, without debug information and with the build folder mapped to
 `/build`, so that the release binary does not depend on where it was built.
@@ -67,6 +68,20 @@ target leangrep_memchr.o pkg : FilePath := do
 extern_lib leangrep_memchr pkg := do
   let o ← leangrep_memchr.o.fetch
   buildStaticLib (pkg.staticLibDir / nameToStaticLib "leangrep_memchr") #[o]
+
+-- `c/leangrep_teddy.c`: Teddy behind `Teddy.find` (P21.16, DECISIONS.md A-77). Built like the files
+-- above, plus `-DNDEBUG` (as Lean builds its own C: `lean.h`'s accessors assert their object's kind,
+-- once a candidate here); its vector code is x86-64 only, under `#if` and `target` attributes, so no
+-- `-m` flag.
+target leangrep_teddy.o pkg : FilePath := do
+  let oFile := pkg.buildDir / "c" / "leangrep_teddy.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "leangrep_teddy.c"
+  let weakArgs := #["-I", (← getLeanIncludeDir).toString, s!"-ffile-prefix-map={pkg.dir}=/build"]
+  buildO oFile srcJob weakArgs #["-fPIC", "-O2", "-g0", "-DNDEBUG"] "cc"
+
+extern_lib leangrep_teddy pkg := do
+  let o ← leangrep_teddy.o.fetch
+  buildStaticLib (pkg.staticLibDir / nameToStaticLib "leangrep_teddy") #[o]
 
 -- P12.12's experiment: not built by default, not part of the port.
 lean_exe dfa_probe where root := `DfaProbe; srcDir := "tools/dfaprobe"

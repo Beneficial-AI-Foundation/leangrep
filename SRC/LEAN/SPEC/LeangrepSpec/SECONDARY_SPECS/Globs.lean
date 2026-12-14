@@ -108,3 +108,16 @@ def _root_.LeangrepSpec.glob_suffix_strategy : Prop :=
     GlobMatches g p ↔ (Strategy.endsWith suf.toUTF8 p = true ∨ (comp = true ∧ p = (suf.drop 1).toString.toUTF8))
 
 end Leangrep.Globset
+
+namespace Leangrep.Globset
+
+/--SECONDARY SPEC
+leangrep's executable description of what a glob pattern (as in *.rs) matches agrees exactly with
+the mathematical definition the other proofs use, for every glob without {a,b} alternatives.
+-/
+def _root_.LeangrepSpec.runnable_glob_semantics_agrees : Prop :=
+  ∀ (o : GlobOptions) (ts : List Token) (h : ∀ t, t ∈ ts → ∀ alts, t ≠ .alternates alts)
+      (w : List UInt8),
+    matchesB o ts w = true ↔ Matches o ts w
+
+end Leangrep.Globset

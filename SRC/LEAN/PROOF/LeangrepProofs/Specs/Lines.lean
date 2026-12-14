@@ -1,4 +1,5 @@
 import PROOF.LeangrepProofs.Core.Search
+import PROOF.LeangrepProofs.GrepRegex.ScanLines
 import PROOF.LeangrepProofs.Printer.Summary
 import PROOF.LeangrepProofs.Printer.Util
 import PROOF.LeangrepProofs.Searcher.Core
@@ -27,6 +28,9 @@ theorem search_path_same : LeangrepSpec.search_path_same :=
 
 theorem search_stdin_same : LeangrepSpec.search_stdin_same :=
   @Leangrep.Core.SearchWorker.searchStdinOn_eq
+
+theorem scan_candidate_lines_same : LeangrepSpec.scan_candidate_lines_same :=
+  @Leangrep.GrepRegex.RegexMatcher.scanCandidateLines_eq
 
 theorem drain_sink_takes_runs : LeangrepSpec.drain_sink_takes_runs :=
   @Leangrep.Core.SearchWorker.DrainSink.takesRuns

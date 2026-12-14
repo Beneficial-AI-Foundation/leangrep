@@ -1,7 +1,7 @@
 import CODE.Leangrep.RegexSyntax.Hir.Literal
 import CODE.Leangrep.RegexAutomata.Util.Search
 import CODE.Leangrep.Memchr
-import CODE.Leangrep.AhoCorasick.Packed.RabinKarp
+import CODE.Leangrep.AhoCorasick.Packed.Teddy
 import CODE.Leangrep.AhoCorasick.Ahocorasick
 
 /-!
@@ -29,7 +29,9 @@ Deliberate differences from Rust:
   the skip scan (`RabinKarp.findAtSkip`, A-24: a byte-set skip, then the packed search's
   verification; proved equal to `findAt` by `findAtSkip_eq`, P13.7) when `Skip.new` builds its
   table, and for more than 64 needles Aho-Corasick finds (`find_ahoCorasick_eq_rabinKarp`: the same spans as
-  the rolling scan `findAt`, which it replaced and which remains above the byte budget).
+  the rolling scan `findAt`, which it replaced and which remains above the byte budget). Since P21.16
+  (A-78) the skip scan is the Lean body of `Teddy.find`, whose compiled code is Teddy in C
+  (`AhoCorasick/Packed/Teddy.lean`): `find` is the same function, and the binary runs Teddy.
 - `prefix` of the single-byte prefilters also checks that the span is not empty. Rust reads
   `haystack.get(span.start)` and ignores `span.end`; `meta::Regex` never asks with a span
   shorter than the needle (`RegexInfo.isImpossible`), so only direct calls can tell.
@@ -118,9 +120,9 @@ def rabinKarpNew (needles : Array ByteArray) : Option Choice :=
     | some table => .rabinKarp rk (some table)
     | none => fromRabinKarp rk
 
--- ponytail: no Teddy: a skip scan over a byte set (P13.8) for at most 64 needles, and above that Aho-Corasick (the DFA up to 500
+-- ponytail: Teddy (C, P21.16) for at most 64 needles, and above that Aho-Corasick (the DFA up to 500
 -- needles within the entry budget, else the noncontiguous NFA; rg builds the contiguous NFA above 500, not ported),
--- with the rolling hash on the shortest needle's length above the byte budget; a Teddy port if measurements rank such sets.
+-- with the rolling hash on the shortest needle's length above the byte budget.
 
 /-- `Choice::new`: the first prefilter that applies, in Rust's order; `none` for no needles
 or an empty needle. The match kind is unused, as in every prefilter Rust tries here. -/
@@ -151,7 +153,7 @@ def find (self : Choice) (haystack : ByteArray) (span : Span) : Option Span :=
   | .rabinKarp rk skip =>
     let stop := min span.end haystack.size
     let m : Option AhoCorasick.Packed.Match := match skip with
-      | some s => rk.findAtSkip s haystack span.start stop
+      | some s => AhoCorasick.Packed.Teddy.find s.teddy rk s haystack span.start stop
       | none => rk.findAt haystack span.start stop
     m.map fun m => ⟨m.start, m.stop⟩
   | .ahoCorasick ac _ =>
@@ -184,6 +186,24 @@ def isFast : Choice → Bool
   | .byteSet _ | .rabinKarp .. | .ahoCorasick .. => false
   | _ => true
 
+/-- Whether `find` reads only the span it is given, so that its search of `haystack` up to an end answers what its
+search of the copy cut there answers (`LeangrepProofs/GrepRegex/PrefilterCut.lean`, `Choice.find_extract`). False
+only for a memmem finder whose Two-Way critical position is not inside its needle, and for a Rabin-Karp skip table
+whose offset is not below the hash length: those would read past the end.
+`Skip.new` builds no such table (`Skip.new_wf`, `SkipWF.k_lt`); that `Finder.new` builds no such finder is checked by
+suite `printer-util`, not proved. False too for a haystack of `USize.size` bytes or more (it cannot be indexed by a
+`USize`). Constant time. Not Rust's (PLAN.md P21.20; `GrepRegex.RegexMatcher.preLocal`
+before). -/
+def isLocal (self : Choice) (haystack : ByteArray) : Bool :=
+  haystack.usize.toNat == haystack.size &&
+  match self with
+  | .memmem f =>
+    match f.kind with
+    | .twoWay tw _ => tw.criticalPos < f.needle.size
+    | _ => true
+  | .rabinKarp rk (some s) => s.k < rk.hashLen
+  | _ => true
+
 end Choice
 
 end Prefilter
@@ -211,6 +231,12 @@ def find (self : Prefilter) (haystack : ByteArray) (span : Span) : Option Span :
 
 def «prefix» (self : Prefilter) (haystack : ByteArray) (span : Span) : Option Span :=
   self.pre.«prefix» haystack span
+
+/-- `Choice.isLocal` of an optional prefilter (none reads nothing). -/
+def isLocalOpt (pre : Option Prefilter) (haystack : ByteArray) : Bool :=
+  match pre with
+  | none => true
+  | some p => p.pre.isLocal haystack
 
 /-- The literals of a sequence as byte arrays (Rust: `Seq::literals` given to `Prefilter::new`). -/
 def needles (lits : Array RegexSyntax.Hir.Literal.Literal) : Array ByteArray :=

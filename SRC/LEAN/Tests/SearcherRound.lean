@@ -8,8 +8,9 @@ core compared (`LeangrepProofs/Searcher/Core.lean` proves them equal). The match
 answers from a table, so that its answers are any the theorem allows: a line before the search's
 start, in the middle of a line, at or beyond the buffer's end, candidates confirmed and rejected,
 errors; its cache is the log of its calls, so equal cores made the same calls in the same order. The
-sink records its events and takes runs (`mayQuit` answers `false`). Floors keep the suite from passing
-vacuously.
+sink records its events and takes runs (`mayQuit` answers `false`). Since P21.13 the cores number
+their lines too, the last line counted before, at or after the search's start, so that a run that
+begins before it goes line by line (`Core.runByLine`). Floors keep the suite from passing vacuously.
 -/
 namespace Tests.SearcherRound
 open Leangrep Leangrep.Searcher Leangrep.Matcher
@@ -99,6 +100,8 @@ structure Tally where
   joined : Nat := 0
   /-- Cases whose loop ran out of rounds: more events than the buffer has bytes. -/
   spent : Nat := 0
+  /-- Cases a round ran on with lines numbered (P21.13). -/
+  numbered : Nat := 0
   bad : Nat := 0
   firstBad : Array String := #[]
 
@@ -110,6 +113,8 @@ def one (buf : ByteArray) (c : C) (tl : Tally) (what : String) : Tally :=
     | some false => { tl with rounds := tl.rounds + 1 }
     | some true => { tl with inverts := tl.inverts + 1 }
     | none => { tl with loops := tl.loops + 1 }
+  let tl := if (Core.roundKind (m := Id) c buf).isSome && c.lineNumber.isSome then
+    { tl with numbered := tl.numbered + 1 } else tl
   -- What the loop did, counted where a round ran.
   let tl := if (Core.roundKind (m := Id) c buf).isNone then tl else match b with
     | .error _ => { tl with errors := tl.errors + 1 }
@@ -143,10 +148,18 @@ def onBuffer (buf0 : ByteArray) (seeds : Nat) (tl : Tally) (name : String) (wild
         for pos in [0:buf.size + 2] do
           if !wild && invert && 0 < pos && pos < buf.size && buf[pos - 1]! != lineTerm.asByte then continue
           let dirty := (seed + pos) % 3 == 0
+          -- Lines numbered or not (P21.13), the last line counted before, at or after the start.
+          let (lineNumber, lastLineCounted) := match (seed * 5 + pos) % 6 with
+            | 0 => ((none : Option Nat), 0)
+            | 1 => (some 1, 0)
+            | 2 => (some 5, pos)
+            | 3 => (some 9, min (pos + 3) buf.size)
+            | 4 => (some 2, buf.size)
+            | _ => (some 4, pos / 2)
           let c : C := { Core.new searcher m (if dirty then #[5, 5] else #[]) ({} : RecSink) false with
             pos, absoluteByteOffset := if dirty then 1000 else 0, count := if dirty then 7 else 0,
             hasSunk := dirty, hasMatched := (seed + pos) % 2 == 0,
-            lastLineVisited := if dirty then pos else 0 }
+            lastLineVisited := if dirty then pos else 0, lineNumber, lastLineCounted }
           tl := one buf c tl s!"{name} seed={seed} mode={mode} invert={invert} pos={pos}"
   return tl
 
@@ -172,10 +185,10 @@ def run : TestM Unit := do
     g := g3
     let buf := ByteArray.mk (if cut == 1 then bytes.pop else bytes)
     tl := onBuffer buf 6 tl s!"long {n}"
-  IO.println s!"searcher-round: cases {tl.cases}, rounds {tl.rounds}, invert rounds {tl.inverts}, loop only {tl.loops}, errors {tl.errors}, events {tl.events}, joined {tl.joined}, out of rounds {tl.spent}, differ {tl.bad}"
+  IO.println s!"searcher-round: cases {tl.cases}, rounds {tl.rounds}, invert rounds {tl.inverts}, loop only {tl.loops}, errors {tl.errors}, events {tl.events}, joined {tl.joined}, out of rounds {tl.spent}, numbered {tl.numbered}, differ {tl.bad}"
   for x in tl.firstBad do IO.println s!"  {x}"
   check "searcher-round differ" (tl.bad == 0)
   check "searcher-round floor" (tl.rounds ≥ 20000 && tl.inverts ≥ 20000 && tl.loops ≥ 80000 && tl.errors ≥ 2000 &&
-    tl.events ≥ 80000 && tl.joined ≥ 40000 && tl.spent ≥ 3)
+    tl.events ≥ 80000 && tl.joined ≥ 40000 && tl.spent ≥ 3 && tl.numbered ≥ 40000)
 
 end Tests.SearcherRound

@@ -1,4 +1,5 @@
 import CODE.Leangrep.RegexSyntax.Rank
+import CODE.Leangrep.AhoCorasick.Packed.Teddy.Builder
 
 /-!
 Port of `aho-corasick-1.1.4/src/packed/rabinkarp.rs` with the parts of `packed/pattern.rs` it
@@ -23,7 +24,9 @@ Deliberate differences from Rust:
   many needles with Teddy, which is SIMD and out of scope here; the skip scan tests one byte offset
   of each window against a 256-entry table in a tight loop and verifies only the positions that
   pass. A-24 accepts the deviation. Nothing calls them until P13.8; P13.7 proves `findAtSkip` equals
-  `findAt`.
+  `findAt`. Since P21.16 (A-78) a `Skip` also holds the Teddy searcher of its needles
+  (`Teddy/Builder.lean`), and the prefilter searches with `Teddy.find` (`Packed/Teddy.lean`, C), whose
+  Lean body is `findAtSkip`.
 - Not ported: `memory_usage`, and the packed searcher's 128-pattern limit (it belongs to
   Teddy's builder, not to this module).
 - `verify` compares through `verifyGo` (P18.4a): a loop over machine-word indices whose reads are
@@ -168,6 +171,8 @@ structure Skip where
   groups : Array (Array Nat)
   /-- Verify a candidate by its window hash (short windows) and not needle by needle. -/
   byHash : Bool
+  /-- The Teddy searcher of the same needles (P21.16): what the C of `Teddy.find` reads. -/
+  teddy : Teddy
 
 def offsetSet (patterns : Array ByteArray) (k : Nat) : ByteArray :=
   patterns.foldl (fun set p => set.set! p[k]!.toNat 1) (ByteArray.mk (.replicate 256 0))
@@ -190,7 +195,8 @@ def Skip.new (rk : RabinKarp) : Option Skip :=
     (fun best k => if offsetCost rk.patterns k < offsetCost rk.patterns best then k else best) 0
   let set := offsetSet rk.patterns k
   if hs : set.size = 256 then
-    some { k, set, hs, groups := offsetGroups rk.patterns k, byHash := rk.hashLen ≤ 8 }
+    some { k, set, hs, groups := offsetGroups rk.patterns k, byHash := rk.hashLen ≤ 8,
+           teddy := .new rk.patterns }
   else none
 
 /-- The first `j` in `[i, lim)` whose byte is in `set`, or `lim`. -/

@@ -134,8 +134,10 @@ namespace Leangrep.RegexAutomata.Util.Choice
 leangrep's quick pre-scan for a set of fixed texts, of whichever kind it chose, finds exactly the
 leftmost occurrence of one of the texts in the search window (and, among texts occurring at that
 position, the first in the list), on text whose size fits the computer's address range, assuming the
-fast single-word search agrees with the simple word search when that kind is used (checked by tests,
-not proved).
+fast substring search (Two-Way) finds the same occurrences as the simple substring search when that
+kind is used (checked by tests, not proved). This is proved of the Lean definition. The compiled
+program runs C in its place (leangrep's Teddy for the multi-text search, libc's memchr for one
+byte), and the test suites compare the two.
 -/
 def _root_.LeangrepSpec.prefilter_find_exact : Prop :=
   ∀ (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
@@ -155,7 +157,9 @@ namespace Leangrep.RegexAutomata.Util.Choice
 /--SECONDARY SPEC
 If one of the fixed texts occurs at some position in the search window, leangrep's quick pre-scan
 finds an occurrence at or before that position, so it never skips past a place where a match could
-start. Same conditions as the exact pre-scan guarantee.
+start. Same conditions as the exact pre-scan guarantee. This is proved of the Lean definition. The
+compiled program runs C in its place (leangrep's Teddy for the multi-text search, libc's memchr for
+one byte), and the test suites compare the two.
 -/
 def _root_.LeangrepSpec.prefilter_never_skips_occurrence : Prop :=
   ∀ (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
@@ -190,7 +194,9 @@ open Leangrep.RegexSyntax Leangrep.RegexAutomata Leangrep.AhoCorasick.Packed
 /--SECONDARY SPEC
 When leangrep builds the dedicated search for a pattern that is a plain list of fixed texts, it uses
 a Rabin-Karp multi-text search over exactly that list, and the search's answers are exactly that
-Rabin-Karp search's answers in the window.
+Rabin-Karp search's answers in the window. This is proved of the Lean definition. The compiled
+program runs C in its place (leangrep's Teddy for the multi-text search), and the test suites
+compare the two.
 -/
 def _root_.LeangrepSpec.literal_alternation_prefilter_built : Prop :=
   ∀ (info : RegexInfo) (hirs : Array Hir) (pre : Pre)
@@ -202,5 +208,47 @@ def _root_.LeangrepSpec.literal_alternation_prefilter_built : Prop :=
         (rk.findAt hay span.start (min span.end hay.size)).map fun m => (⟨m.start, m.stop⟩ : Span)) ∧
       (∀ (hay : ByteArray) (span : Span), pre.pre.«prefix» hay span =
         (rk.matchAt hay span.start (min span.end hay.size)).map fun m => (⟨m.start, m.stop⟩ : Span))
+
+end Leangrep.RegexAutomata.Meta.Pre
+
+namespace Leangrep.GrepRegex.ConfiguredHIR
+open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+
+/--SECONDARY SPEC
+When leangrep prepares a search pattern that has a line terminator, no match of the prepared pattern
+ever contains the line terminator byte. This assumes that the step that turns pattern text into
+leangrep's internal pattern form produces a well-formed pattern for these patterns (checked by
+tests, not proved; it does not for a negated class whose ranges meet at the surrogate gap, such as
+[^\x{D7FF}\x{E000}]).
+-/
+def _root_.LeangrepSpec.no_match_contains_line_terminator : Prop :=
+  ∀ (config : Config) (patterns : Array String) (htr : TranslatesWFOn config patterns) (chir : ConfiguredHIR)
+      (hok : ConfiguredHIR.new config patterns = .ok chir) (lt : Matcher.LineTerminator)
+      (hlt : chir.lineTerminator = some lt) (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat)
+      (hm : Matches lm hay hs chir.hir s e) (j : Nat) (hj1 : s ≤ j) (hj2 : j < e),
+    hay[j]! ≠ lt.asByte
+
+end Leangrep.GrepRegex.ConfiguredHIR
+
+namespace Leangrep.RegexAutomata.Meta.Pre
+open Leangrep.RegexSyntax Leangrep.RegexAutomata Leangrep.AhoCorasick.Packed
+
+/--SECONDARY SPEC
+When leangrep builds the dedicated search for a pattern that is a plain list of 3,000 or more fixed
+texts, the pattern is a single alternation whose alternatives are exactly those texts, and the
+search reports exactly the leftmost-first occurrence of one of the texts in the search window. This
+is proved of the Lean definition. The compiled program runs C in its place (leangrep's Teddy for the
+multi-text search), and the test suites compare the two.
+-/
+def _root_.LeangrepSpec.literal_alternation_search_correct : Prop :=
+  ∀ (info : RegexInfo) (hirs : Array Hir) (pre : Pre)
+      (h : Pre.fromAlternationLiterals info hirs = some pre),
+    ∃ (hir : Hir) (alts : Array Hir) (lits : Array ByteArray), hirs = #[hir] ∧ hir.kind = .alternation alts ∧
+      lits.size = alts.size ∧ 3000 ≤ alts.size ∧
+      (∀ (i : Nat) (hi : i < alts.size) (hl : i < lits.size), AltDenotes alts[i] lits[i].toList) ∧
+      ∀ (hay : ByteArray) (span : Span) (sp : Span),
+        pre.pre.find hay span = some sp ↔
+          ∃ m, IsLeftmostFirst lits hay span.start (min span.end hay.size) m ∧ sp = ⟨m.start, m.stop⟩
 
 end Leangrep.RegexAutomata.Meta.Pre

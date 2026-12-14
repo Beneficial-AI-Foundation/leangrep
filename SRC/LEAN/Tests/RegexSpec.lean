@@ -555,8 +555,10 @@ def engineTests (tests : Array RegexTest) : TestM Unit := do
   report "DFA.trySearchFwd_spec/half" dfaHalf 6900
   report "DFA.trySearchFwd_spec/exists" dfaExists 14100
 
-/-- `TranslatesWF` and the well-formedness the smart constructors keep: the translator's output, the
-strip's, the matcher's HIR with `-w` and `-x`, and the alternation of its inner literals. -/
+/-- `TranslatesWFOn` on the suite's patterns and the well-formedness the smart constructors keep: the translator's
+output, the strip's, the matcher's HIR with `-w` and `-x`, and the alternation of its inner literals. And the pattern
+that refutes the old global hypothesis `TranslatesWF` (A-88): a negated class whose ranges meet at the surrogate gap
+translates, as in Rust, to a class that is not canonical, so the specs assume `TranslatesWFOn` of their own patterns. -/
 def wfTests (tests : Array RegexTest) : TestM Unit := do
   let mut wf : Tally := {}
   let mut pats : Array (String × Bool × Bool) := #[]
@@ -577,7 +579,15 @@ def wfTests (tests : Array RegexTest) : TestM Unit := do
       wf := wf.add chir.hir.wfB s!"configured {repr p} {k}"
       if let some lits := (GrepRegex.Extractor.new.extractUntagged chir.hir).literals then
         wf := wf.add (Hir.alternation (lits.map (Hir.literal ·.bytes))).wfB s!"inner {repr p}"
-  report "TranslatesWF" wf 35400
+  report "TranslatesWFOn" wf 35400
+  let gap := "[^\\x{D7FF}\\x{E000}]"
+  let notWF := match RegexSyntax.Ast.parse {} gap with
+    | .ok ast => match ({} : RegexSyntax.TranslatorConfig).build.translate gap ast with
+      | .ok h => !h.wfB
+      | .error _ => false
+    | .error _ => false
+  check "regex-spec/TranslatesWF/counterexample" notWF
+    s!"{gap} translates to a well-formed HIR: A-88's counterexample to the global hypothesis no longer holds"
 
 /-- P20.6: `Hir.eqb` is the derived `==` it replaces in `liftCommonPrefixGo`, on every pair of
 sub-expressions of a pattern, and of those against the last ones seen. -/
