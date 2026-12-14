@@ -1,10 +1,9 @@
 # Changelog
 
-## 0.1.0-poc.2 (2026-12-14)
+## Unreleased (planned 0.1.0-poc.2)
 
-- macOS download for Apple silicon, built by VeriLib next to the Linux one, signed with the Beneficial AI
-  Foundation Apple Developer ID and notarized by Apple. No change to the code or its proofs.
-
+- macOS download for Apple silicon, next to the Linux one: not published yet. The macOS release recipe (`SRC/packaging/macos/release.sh`) is unchanged. VeriLib first
+  needs Developer ID signing of a command-line archive (its Apple signing step takes only an .app bundle). No change to the code or its proofs.
 ## 0.1.0-poc.1
 
 - The Linux release VeriApps listed before.
