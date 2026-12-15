@@ -3313,6 +3313,20 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     run in IO; the regex, glob and ignore core is pure).
   - **G16:** README.md has an architecture figure: how a search runs, which modules have proved specs, the three
     trusted C files, CODE/SPEC/PROOF.
+- **A-96 (the 0.1.0-poc.2 release; A-93, A-94, A-95; 2026-12-14, the user, session 495).** VeriApps releases leangrep
+  from `main`: the site's `releases/sources.json` is to track `main`, not `veriapps/standard-layout`. That branch
+  (avrevic's PRs #11 to #13) was `main` at `5a43a76` plus `CHANGELOG.md` only, so it was merged into `main` with no
+  conflict, keeping his commits. Its 0.1.0-poc.2 entry said the release adds only the Mac download, with "no change to
+  the code or its proofs"; after A-93 to A-95 that is false, so the entry now lists the review's fixes as well and
+  keeps his Mac bullet. The user's choices:
+  - **Linux and macOS.** 0.1.0-poc.2 ships both; the user checks the Mac download (Developer ID signature,
+    notarization) on a Mac. `veriapps-build.toml` is unchanged: its `signing` line describes the recipe's own ad hoc
+    signature, which VeriLib replaces with its Developer ID signature (to be confirmed by avrevic).
+  - **No `v*` tag is pushed.** `.github/workflows/release.yml` would publish a second, unsigned Linux binary on
+    GitHub; the VeriApps download is VeriLib's.
+  - The error texts the entry describes were compared with rg 15.2.0 by hand on 2026-12-14: no pattern, a missing
+    file (`… No such file or directory (os error 2)`) and an unclosed group (the pattern with `^` under it) print
+    the same apart from the `leangrep: ` prefix.
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
 P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):

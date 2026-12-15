@@ -27426,3 +27426,25 @@ Checks: `lake build` `Build completed successfully (413 jobs).`; `lake test` 82 
 failed, 25968 skipped; `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed`; `lint: ok`;
 `gen-specs-csv.py --check`: `specs.csv: matches the PRIMARY docstrings`, `SPEC/Challenge: 7 claims match the PRIMARY
 specs`; the release script: `axioms ok: 7 specs`. PORT_MAP.md: no row changes (a comment in `Core/Main.lean` only).
+
+## Session 495: 2026-12-14: the 0.1.0-poc.2 release commit (A-96)
+
+VeriApps will release leangrep from `main`. avrevic's `veriapps/standard-layout` (`main` at `5a43a76` plus
+`CHANGELOG.md`, PRs #11 to #13) is merged into `main` with no conflict (`7a86191`), keeping his commits. Its
+0.1.0-poc.2 entry said "no change to the code or its proofs". `CHANGELOG.md` now lists the review's fixes (A-93 to
+A-95): LICENSE with the upstream notices, the user README in the archives, the full version, the `leangrep: ` prefix,
+rg's error texts, the refused flags in `--help`, and the 7 Challenge claims in place of 30. It keeps his macOS bullet
+word for word. 0.1.0-poc.2 ships Linux and macOS. `veriapps-build.toml` is unchanged. No code changed.
+
+The error texts were compared with rg 15.2.0 by hand: no pattern, a missing file and `(a|b` print the same apart from
+the prefix. `leangrep --version` prints `leangrep 0.1.0-poc.2 (port of ripgrep 15.2.0)`.
+
+Checks:
+- `lake build`: `Build completed successfully (413 jobs).`
+- `lake test`: 82 summary lines, 733167 passed, 0 failed, 25968 skipped.
+- `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`.
+- `lint: ok`.
+- `gen-specs-csv.py --check`: `specs.csv: matches the PRIMARY docstrings`, `SPEC/Challenge: 7 claims match the
+  PRIMARY specs`.
+
+PORT_MAP.md: no row changes.
