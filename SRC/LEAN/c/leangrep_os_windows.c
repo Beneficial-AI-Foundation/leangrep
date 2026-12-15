@@ -285,6 +285,12 @@ LEAN_EXPORT lean_obj_res leangrep_os_stat(b_lean_obj_arg path, uint8_t follow) {
     HANDLE h = open_existing(path, FILE_READ_ATTRIBUTES,
                              FILE_FLAG_BACKUP_SEMANTICS | (follow ? 0 : FILE_FLAG_OPEN_REPARSE_POINT));
     if (h == INVALID_HANDLE_VALUE) return path_error(path, errno);
+    /* A device such as NUL has no file information: Rust's `metadata` fails on it (ERROR_INVALID_FUNCTION),
+     * and so rg's search of it. Only a descriptor (`fd_stat`) may be a console or a pipe. */
+    if (GetFileType(h) != FILE_TYPE_DISK) {
+        CloseHandle(h);
+        return path_error(path, errno_of(ERROR_INVALID_FUNCTION));
+    }
     lean_obj_res r = stat_handle(h);
     if (r == NULL) r = path_error(path, errno_of(GetLastError()));
     CloseHandle(h);
