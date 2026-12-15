@@ -31,9 +31,12 @@ function Dep([string] $Pattern) {
     if ($hit.Count -ne 1) { throw "expected one $Pattern in $Deps, found $($hit.Count)" }
     $hit[0].FullName
 }
+# `rd`, since Remove-Item cannot delete the long paths that test_windows.py makes.
+function Clear-Work { if (Test-Path $Work) { & $env:ComSpec /c rd /s /q "\\?\$Work" } }
 function New-Dir([string] $Path) { New-Item -ItemType Directory -Force $Path | Out-Null; $Path }
 
-if (Test-Path $Work) { Remove-Item -Recurse -Force $Work }
+Clear-Work
+if (Test-Path $Work) { throw "cannot empty $Work" }
 $null = New-Dir $Work
 
 # The tools.
@@ -88,4 +91,4 @@ Run python -X utf8 "$Root\SRC\packaging\windows\test_windows.py" "$Work\unpacked
 
 Set-Location $env:SystemRoot
 (Get-FileHash -Algorithm SHA256 "$Out\$Output").Hash.ToLower() + "  $Output"
-Remove-Item -Recurse -Force $Work -ErrorAction SilentlyContinue
+Clear-Work
