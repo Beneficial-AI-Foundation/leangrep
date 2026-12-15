@@ -590,7 +590,7 @@ theorem RegexMatcher.matcher_spec (m : RegexMatcher) (hir : Hir) (hb : m.Built h
         ∀ (c : RegexCache), m.CacheOf c →
       match (Matcher.shortestMatchAt m hay pos c).2 with
       | .ok none => ∀ s e, pos ≤ s → e ≤ hay.size → ¬ Matches ({} : LookMatcher) hay 0 hir s e
-      | .ok (some i) => ∃ s, pos ≤ s ∧ Matches ({} : LookMatcher) hay 0 hir s i ∧
+      | .ok (some i) => ∃ s, pos ≤ s ∧ i ≤ hay.size ∧ Matches ({} : LookMatcher) hay 0 hir s i ∧
           ∀ s' e', pos ≤ s' → e' ≤ hay.size → Matches ({} : LookMatcher) hay 0 hir s' e' → s ≤ s'
       | .error _ => False) ∧
     (∀ (hay : ByteArray) (pos : Nat), pos ≤ hay.size → hay.size < USize.size →

@@ -420,7 +420,7 @@ theorem RegexMatcher.shortestMatchAt_spec (m : RegexMatcher) (hir : Hir) (hb : m
     (c : RegexCache) (hc : m.CacheOf c) :
     match (Matcher.shortestMatchAt m hay pos c).2 with
     | .ok none => ∀ s e, pos ≤ s → e ≤ hay.size → ¬ Matches ({} : LookMatcher) hay 0 hir s e
-    | .ok (some i) => ∃ s, pos ≤ s ∧ Matches ({} : LookMatcher) hay 0 hir s i ∧
+    | .ok (some i) => ∃ s, pos ≤ s ∧ i ≤ hay.size ∧ Matches ({} : LookMatcher) hay 0 hir s i ∧
         ∀ s' e', pos ≤ s' → e' ≤ hay.size → Matches ({} : LookMatcher) hay 0 hir s' e' → s ≤ s'
     | .error _ => False := by
   obtain ⟨cfg, hu, hk, hlt, hbuild⟩ := hb.regex
@@ -441,7 +441,7 @@ theorem RegexMatcher.shortestMatchAt_spec (m : RegexMatcher) (hir : Hir) (hb : m
   | some hm =>
     obtain ⟨s, hs, hmin⟩ := hspec
     obtain ⟨hp, h1, h2, h3⟩ := (inputMatch_range_iff _ _ hay pos hpos _ s hm.offset).1 hs
-    refine ⟨s, h1, h3, fun s' e' a b c' => ?_⟩
+    refine ⟨s, h1, h2, h3, fun s' e' a b c' => ?_⟩
     exact hmin 0 s' e' ((inputMatch_range_iff _ _ hay pos hpos 0 s' e').2 ⟨rfl, a, b, c'⟩)
 
 /-- info: 'Leangrep.GrepRegex.RegexMatcher.shortestMatchAt_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/

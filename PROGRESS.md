@@ -27394,3 +27394,35 @@ failed, 25968 skipped (the full run had 1 failure, the `os` check above, fixed a
 `SOURCE_DATE_EPOCH=0 SRC/packaging/linux/build-release.sh` packs `LICENSE`, `README.md` and `bin/leangrep`; `axioms ok:
 7 specs`. PORT_MAP.md: the notes of regex-syntax and grep-regex `error.rs`, walkdir `error.rs`, `flags/doc/help.rs`,
 `flags/doc/version.rs` and `logger.rs`.
+
+## Session 494: 2026-12-14: the review items left open (A-95)
+
+A check of the four reviews against `main` (`6143475`) found seven items with no fix, no record and no plan
+(DECISIONS.md A-95 lists them). The links that stay tested, not proved, are written up as briefs U1 to U8 in
+`unproved-assumptions-plan.md` (untracked, at the root). As the user chose:
+
+- **Deferred** to that file as U9: `gitignore_add_line_aligned` (discharges `hlen`) and `every_pattern_kept` (the
+  literal case to be PRIMARY, the general case with U4).
+- **`line_match_check_correct`** states `i ≤ hay.size` in its `some i` branch, which makes it stronger. The same
+  goes for `shortestMatchAt_spec` and `matcher_spec`. The proof already had the bound. Suite `regex-spec` checks it.
+- **The 7 PRIMARY descriptions** are a claim followed by "Holds for:", "Assumes (checked by tests, not proved):" and
+  "Not proved:" lists (G19). They are the same in SPEC, the Challenge and `specs.csv`.
+  `matcher_built_from_patterns` names `LEANGREP_NO_INNER_LITERALS`, and the comment at the switch
+  (`Core/Main.lean`) points to it.
+- **The Challenge is the standard** for the certificate's claims; `specs.csv` is kept alongside it for now (the
+  user). `SRC/scripts/gen-specs-csv.py` also checks the Challenge: one claim per PRIMARY spec in its topic's file,
+  the same docstring, every topic file imported. On a scratch copy it was seen to fail on an edited SPEC docstring,
+  an edited Challenge docstring, a deleted claim and a removed import. The Challenge's four topic files elaborate
+  with only the 7 expected `sorry` warnings. The root `SPEC/Challenge.lean`, with the topics compiled into the
+  scratchpad, elaborates with no error. CLAUDE.md's VeriApps conventions say so.
+- **README.md** has an architecture figure (G16), and names the Challenge.
+- **DECISIONS.md A-95** records G11–G13 as accepted deviations, and G6 as superseded by the Challenge.
+- The spec graph regenerated unchanged.
+- A first try at rewriting the docstrings with a regex spanned from one spec's docstring to the next spec's `def`,
+  and deleted a statement. It was undone from a saved patch before anything was built on it; the script that was
+  applied checks that every file keeps its count of `def`, `theorem`, `namespace` and `end`.
+
+Checks: `lake build` `Build completed successfully (413 jobs).`; `lake test` 82 summary lines, 733167 passed, 0
+failed, 25968 skipped; `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed`; `lint: ok`;
+`gen-specs-csv.py --check`: `specs.csv: matches the PRIMARY docstrings`, `SPEC/Challenge: 7 claims match the PRIMARY
+specs`; the release script: `axioms ok: 7 specs`. PORT_MAP.md: no row changes (a comment in `Core/Main.lean` only).

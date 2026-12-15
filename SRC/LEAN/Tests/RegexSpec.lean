@@ -683,7 +683,7 @@ def matcherTests : TestM Unit := do
       let s00 := minStart (ms0.map (·.1))
       let ok := match r with
         | .ok none => ms0.isEmpty
-        | .ok (some i) => ms0.any fun (s, e) => some s == s00 && e == i
+        | .ok (some i) => i ≤ hay.size && ms0.any fun (s, e) => some s == s00 && e == i
         | .error _ => false
       shortest := shortest.add ok s!"{repr pat} pos={pos}"
       let (cache', _) := Matcher.findAt m hay pos cache

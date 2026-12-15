@@ -16,8 +16,9 @@ runs a subset of rg's regex engines (the lazy DFA, the PikeVM, the prefilters, T
 backtracking or reverse strategies: D-006, D-022) and is single-threaded: on the benchmark corpus a search takes about
 2.2 times rg's time (geometric mean over 54 cases, PROGRESS.md session 487; `BENCHMARK.md` is an earlier, fuller
 table).
-Performance work goes on in PLAN.md Phase 21. What is proved is in `specs.csv`: 7 PRIMARY specs about the regex
-engine, line matching, globs and ignore rules, on 64 SECONDARY ones (DECISIONS.md A-87, A-88). PROGRESS.md has the state
+Performance work goes on in PLAN.md Phase 21. What is proved is in the VeriApps Challenge (`SRC/LEAN/SPEC/Challenge/`,
+the certificate's claims) and in `specs.csv`, which say the same: 7 PRIMARY specs about the regex engine, line
+matching, globs and ignore rules, on 64 SECONDARY ones (DECISIONS.md A-87, A-88, A-95). PROGRESS.md has the state
 after each session.
 
 The goal is a Lean 4 executable whose output matches `rg` for the features in scope, written
@@ -26,6 +27,28 @@ beside it in `SRC/LEAN/c/`: `leangrep_os.c`, the OS shim that lists, opens and `
 (DECISIONS.md A-18); `leangrep_memchr.c`, libc's `memchr` and `memrchr` (A-26); and `leangrep_teddy.c`, the Teddy
 search for many fixed texts at once (A-77). `memchr`, `memrchr` and Teddy also have Lean definitions, which the
 proofs are about; the C of all three files is trusted, not verified.
+
+```
+How a search runs: modules under SRC/LEAN/CODE/Leangrep/   [P] has proved specs (SPEC)   [T] tested, not proved
+
+  Main -> Core: flags, config [T]
+            |
+            +-> walker: Ignore, Walkdir [T] --------> which paths are ignored: Ignore, Globset [P]
+            |     | each file to search
+            |     v
+            +-> searcher: Searcher [T] -------------> matcher: GrepRegex [P]
+                  | the matching lines                 -> RegexSyntax: pattern parser, translator [T]
+                  v                                    -> RegexAutomata: PikeVM, lazy DFA, prefilters [P]
+                printer: Printer [T] -> stdout         -> Memchr, AhoCorasick (Teddy) [P]
+
+  Files are listed, opened and read through Os.IO. Three C files are trusted (tested against the
+  Lean definitions the proofs are about, not proved):
+    c/leangrep_os.c (Os.IO)    c/leangrep_memchr.c (Memchr)    c/leangrep_teddy.c (Teddy)
+
+  SRC/LEAN/CODE    the port above; it imports neither SPEC nor PROOF
+  SRC/LEAN/SPEC    the claims, one `def <name> : Prop` each; SPEC/Challenge lists the certificate's claims
+  SRC/LEAN/PROOF   one theorem for each claim
+```
 
 - `PLAN.md`: survey of the Rust code, phases, tasks.
 - `SCOPE.md`: which rg flags are in scope.

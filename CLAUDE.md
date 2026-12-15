@@ -87,7 +87,7 @@ Run `lake` from `SRC/LEAN` (the Lake project) and the scripts from the repositor
 | `SRC/scripts/lint.sh` | Checks rules 3, the pure-core fence and the CODE/SPEC/PROOF import fence. Must print `lint: ok`. |
 | `scripts/bench.sh [--controls] [-n RUNS] [-t SECS] [-g] [-p \| -P N] [CASE...]` | Times rg and `leangrep` on a fixed corpus (`BENCH_DIR`, on the disk), checking every run's output, which is written under `BENCH_RUNS` (a RAM disk, default `/dev/shm/leangrep-bench-UID`; exit 2 if not tmpfs); `--controls` runs the three supplementary rows, `-g` times GNU grep, `-p` profiles, `-P N` sums N profiled runs (TESTING.md section 6). Not a test; Phase 12 records its numbers. |
 | `python3 -I scripts/mean-table.py BASE.txt NEW.txt [BASE_LABEL NEW_LABEL]` | Prints the table of means of two `scripts/bench.sh -g -n N` outputs, with geometric means over all cases and over the first 47 (TESTING.md section 6; PLAN.md Phase 18 rule 6). Not a test. |
-| `python3 -I scripts/gen-specs-csv.py SRC/LEAN/SPEC specs.csv` | Regenerates `specs.csv` from the PRIMARY docstrings (A-87). Whenever a PRIMARY spec or its docstring changes; then make `SRC/LEAN/SPEC/Challenge/` state the same claims with the same docstrings (A-91). With `--check` first it writes nothing and exits 1 if `specs.csv` differs (CI runs it, A-94). |
+| `python3 -I scripts/gen-specs-csv.py SRC/LEAN/SPEC specs.csv` | Regenerates `specs.csv` from the PRIMARY docstrings (A-87). Whenever a PRIMARY spec or its docstring changes; then make `SRC/LEAN/SPEC/Challenge/` state the same claims with the same docstrings, by hand (A-91). Both modes also compare the Challenge with the PRIMARY specs and exit 1 on a difference; with `--check` first it writes nothing and exits 1 if `specs.csv` differs too (CI runs it, A-94, A-95). |
 | `python3 -I scripts/gen-regex-testdata.py` | Regenerates `testdata/regex/` from `reference/`. Only when the reference changes. |
 | `python3 -I scripts/gen-unicode-tables.py` | Regenerates `Leangrep/RegexSyntax/UnicodeTables/` from `reference/` and stamps their hash into `UnicodeTables.lean` (Lake does not track `include_str` files). |
 | `scripts/gen-golden.sh [NAME...]` | Rebuilds `tools/oracle` and regenerates `testdata/golden/`. Only when the reference or a corpus changes. |
@@ -156,8 +156,9 @@ veriapps-build.toml      how VeriLib builds the release (offline, pinned sources
 ## VeriApps conventions
 
 leangrep is published on VeriApps (https://veriapps.org): VeriLib checks every proof, builds the
-downloads from `veriapps-build.toml` and issues the certificate whose "What's verified" section is
-`specs.csv`. Every change keeps these rules:
+downloads from `veriapps-build.toml` and issues the certificate whose claims are the Challenge
+(`SRC/LEAN/SPEC/Challenge.lean`, A-91: the standard), with `specs.csv` kept alongside it. Every change keeps these
+rules:
 
 - Layout: SRC/LEAN is the Lake project with CODE (implementation), SPEC (statements) and PROOF
   (proofs). CODE imports neither SPEC nor PROOF; SPEC imports CODE only.
@@ -173,9 +174,13 @@ downloads from `veriapps-build.toml` and issues the certificate whose "What's ve
   The docstring's marker is the class; SRC/TOOLS/SpecGraph.lean reads it. Regenerate the graph after
   changing proofs.
 - Each category folder has a README saying what is proved and what is not (open obligations).
+- The Challenge (`SRC/LEAN/SPEC/Challenge/<Category>/<Topic>.lean`, imported by `SPEC/Challenge.lean`) states
+  each PRIMARY spec as `theorem <name> : LeangrepSpec.<name> := sorry` under the same docstring: it is the
+  standard for the certificate's claims (A-91, A-95), and it is written by hand.
 - specs.csv at the repository root lists every PRIMARY spec (Folder, Topic, plain-language
-  description, Lean name), ordered Security, Privacy, Stability, Correctness. The docstrings and
-  specs.csv say the same thing: `SRC/scripts/gen-specs-csv.py` writes it from the docstrings.
+  description, Lean name), ordered Security, Privacy, Stability, Correctness. It is kept alongside the
+  Challenge for now. The docstrings, the Challenge and specs.csv say the same thing:
+  `SRC/scripts/gen-specs-csv.py` writes specs.csv from the docstrings, and its `--check` (in CI) checks both.
 - Never weaken a statement to make it provable; never describe a guarantee as proved without a
   checked proof; no sorry/admit; only the axioms propext, Classical.choice, Quot.sound.
 - veriapps-build.toml builds offline from pinned [[source]] files only; no URLs, no downloads.

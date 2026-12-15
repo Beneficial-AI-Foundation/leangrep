@@ -3278,6 +3278,41 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   - Already done before the review was written, released with the next certificate: LICENSE with the upstream
     notices (STORE-1, LIN-5), the full version and the `leangrep: ` prefix (STORE-9, LIN-1; A-93), and 7 PRIMARY specs
     in place of 30 (VAL-1, VAL-4; A-87, A-88).
+- **A-95 (the review check of 2026-12-14; A-92, A-94; 2026-12-14, the user, session 494).** The four reviews
+  (`review-1.md`, `claude-review-2-leangrep.md`, `reverse-lamport-leangrep.md`, `leangrep_feedback.pdf`, all untracked)
+  were checked against `main` (`6143475`). Seven items had no fix, no record and no plan:
+  1. the Guide's architecture figure (G16);
+  2. long, technical spec descriptions (G19);
+  3. G11–G13;
+  4. the `specs_csv.py` name (G6);
+  5. `line_match_check_correct` omitting `i ≤ hay.size` (reverse-lamport, S02);
+  6. `gitignore_add_line_aligned` and `every_pattern_kept` (review 2, "left for a proposal" by A-92);
+  7. `LEANGREP_NO_INNER_LITERALS` unnamed in `matcher_built_from_patterns` (review 2).
+
+  The links that stay tested, not proved (`TwoWayAgrees`, `RegexAgrees`, `TranslatesWFOn`, the parser and translator,
+  the walker, glob and .gitignore text, the trusted C, tier B) were written up as briefs U1 to U8 in
+  `unproved-assumptions-plan.md` (untracked, at the root). The user's choices:
+  - **Deferred to that file as U9:** `gitignore_add_line_aligned` (a SECONDARY spec discharging `hlen`) and
+    `every_pattern_kept`. Its literal-only case is to be PRIMARY; its general case goes with U4 (the parser).
+  - **G19:** each PRIMARY description is now a claim, then "Holds for:", "Assumes (checked by tests, not proved):" and
+    "Not proved:" lists. Same content, plainer words; no statement changed by it.
+  - **G6, and the Challenge as the standard:** the Challenge (`SPEC/Challenge.lean`, A-91) is the standard for the
+    certificate's claims, and `specs.csv` is maintained alongside it "for now"; both must be right. So the generator
+    is not moved to `SRC/TOOLS/specs_csv.py`. Instead `SRC/scripts/gen-specs-csv.py` (both modes, `--check` in CI) also
+    checks that the Challenge has one `theorem <name> : LeangrepSpec.<name> := sorry` per PRIMARY spec in its topic's
+    file, under the same docstring, and that `SPEC/Challenge.lean` imports every topic file. CLAUDE.md's VeriApps
+    conventions say so.
+  - **`line_match_check_correct`'s `some i` branch now states `i ≤ hay.size`.** The proof had the bound already
+    (`inputMatch_range_iff`), so this is a stronger statement, as are `shortestMatchAt_spec` and `matcher_spec`. Its
+    description says "a match inside the text", which the Lean now gives.
+  - **`matcher_built_from_patterns`'s description names `LEANGREP_NO_INNER_LITERALS`.** With it set, the program
+    searches with the matcher minus its shortcut regex, which is still `Built`: the `fast` field holds trivially and
+    no other field reads `fastLineRegex`.
+  - **Accepted deviations from the VeriApps Guide:** G11–G12 (the port keeps ripgrep's structure: searcher, sinks,
+    printer, not one state type with one command function; D-005) and G13 (walking, reading, searching and printing
+    run in IO; the regex, glob and ignore core is pure).
+  - **G16:** README.md has an architecture figure: how a search runs, which modules have proved specs, the three
+    trusted C files, CODE/SPEC/PROOF.
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
 P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):
