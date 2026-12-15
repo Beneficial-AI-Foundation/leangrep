@@ -12,8 +12,8 @@ Deliberate differences from the Rust:
   `UserColorSpec`, which hold them; the `FromStr` impls of the three come before
   `UserColorSpec`'s, which calls them; `ColorSpecs::new` and `default_with_color` come last.
 - `default_color_specs` writes the four values out instead of parsing four strings and
-  unwrapping (suite `printer-color` checks that they are the parsed strings). Not Windows
-  (D-014): the path is magenta.
+  unwrapping (suite `printer-color` checks that they are the parsed strings). The path is
+  magenta, and cyan on Windows, as in rg.
 - `ColorSpecs`' getters are its fields. `merge_into` returns the new `ColorSpec`.
 - `OutType::Match` is `OutType.«match»` (D-021).
 -/
@@ -174,7 +174,7 @@ def UserColorSpec.fromStr (s : String) : Except ColorError UserColorSpec := do
 
 /-- The default colour specifications. Specifications added after these override them. -/
 def defaultColorSpecs : Array UserColorSpec := #[
-  { ty := .path, value := .fg .magenta },
+  { ty := .path, value := .fg (if System.Platform.isWindows then .cyan else .magenta) },
   { ty := .line, value := .fg .green },
   { ty := .match, value := .fg .red },
   { ty := .match, value := .style .bold }]

@@ -45,14 +45,14 @@ now, or what is there was opened by this process (see the header). -/
 def closedAtStart (fd : Nat) : IO Bool := do
   match ← (IO.FS.readFile s!"/proc/self/fdinfo/{fd}").toBaseIO with
   | .ok fdinfo => return closeOnExec fdinfo
-  -- Without `/proc` (macOS: the port targets Linux, D-014) nothing can be told, so the
-  -- descriptor is taken as inherited rather than every stream becoming `/dev/null`.
-  | .error _ => return ← System.FilePath.pathExists "/proc/self/fdinfo"
+  -- Without `/proc`: Windows can tell; on macOS nothing can be told (D-014), so the descriptor
+  -- is taken as inherited rather than every stream becoming `/dev/null`.
+  | .error _ => return (← Os.IO.isClosedFd fd) || (← System.FilePath.pathExists "/proc/self/fdinfo")
 
 /-- `sanitize_standard_fds`: a standard stream that was closed at startup becomes
 `/dev/null`. Call it first in `main`. -/
 def sanitizeStandardFds : IO Unit := do
-  let null (mode : IO.FS.Mode) := IO.FS.Stream.ofHandle <$> IO.FS.Handle.mk "/dev/null" mode
+  let null (mode : IO.FS.Mode) := IO.FS.Stream.ofHandle <$> IO.FS.Handle.mk Os.IO.nullDevice mode
   if ← closedAtStart 0 then discard <| IO.setStdin (← null .read)
   else Os.IO.stdinRaw.set true
   if ← closedAtStart 1 then discard <| IO.setStdout (← null .write)

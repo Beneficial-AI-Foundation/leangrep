@@ -166,6 +166,14 @@ def stdinKind : IO FdKind := do
   | 6 => return .socket
   | _ => return .other
 
+/-- Whether nothing is open at descriptor `fd`, as far as Windows can tell (there is no `/proc`
+to ask, and the runtime puts nothing there); `false` elsewhere. -/
+def isClosedFd (fd : Nat) : IO Bool := do
+  if !isWindows then return false
+  return (← (sysFdKind fd.toUInt32).toBaseIO) matches .error _
+
+def nullDevice : System.FilePath := if isWindows then "NUL" else "/dev/null"
+
 /-- Whether `readStdin` reads descriptor 0 itself. Off until `Cli.sanitizeStandardFds` finds that
 descriptor 0 was inherited: when it was closed at start, the runtime owns what is there now and
 only the stream `IO.getStdin` returns was replaced (`Cli.lean`'s header). -/

@@ -69,7 +69,7 @@ Copy-Item "$Root\SRC\LEAN\lakefile.lean", "$Root\SRC\LEAN\lake-manifest.json", "
 # Build CODE, SPEC and PROOF (every proof is checked) and the executable; fail on a sorry.
 Set-Location "$Src\SRC\LEAN"
 Run lake build
-if ($script:Printed -match "declaration uses 'sorry'") { throw 'sorry in the build' }
+if ($script:Printed -match 'declaration uses .sorry') { throw 'sorry in the build' }
 Run lake build leangrep
 Run python "$Root\SRC\packaging\check_axioms.py" "$Root\specs.csv" LeangrepProofs PROOF.LeangrepProofs
 # The Lean test suites are not run here: they take about an hour (CI runs them on Linux), and many

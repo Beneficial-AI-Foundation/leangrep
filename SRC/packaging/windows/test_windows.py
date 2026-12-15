@@ -160,6 +160,7 @@ with open('tree/out.txt', 'wb') as f:
 check('the file it writes to is not searched', (0, Path('tree/out.txt').read_bytes(), ''), 0, A + B + C)
 os.remove('tree/out.txt')
 check('--color always', run('--color', 'always', 'two', 'sub\\b.txt'), 0, b'needle \x1b[0m\x1b[1m\x1b[31mtwo\x1b[0m\n')
+check('path colour', run('--color', 'always', '-l', 'two', 'sub\\b.txt'), 0, b'\x1b[0m\x1b[36msub\\b.txt\x1b[0m\n')
 check('no colour in a pipe', run('--color', 'auto', 'two', 'sub\\b.txt'), 0, 'needle two\n')
 put('big/big.txt', b'needle\n' * 200000)
 for args, first, code in (['needle', 'big.txt'], 'needle\n', 1), (['--type-list'], 'ada: *', 0):   # rg's exit codes
