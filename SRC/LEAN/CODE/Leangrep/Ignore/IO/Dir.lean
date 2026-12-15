@@ -31,10 +31,6 @@ instance : FileSystem IO where
       return .ok (← file.readBinToEnd)
     catch e => return .error (toString e)
   fileKind p := do
-    -- Windows: `addParents` goes from `C:/a` to `C:` and then to the empty path, which is no
-    -- directory there (the probes would be of the current one): nothing is in it. No other probe has
-    -- no `/` in it, or is of `.git/info/exclude` itself.
-    if System.Platform.isWindows && (!p.contains '/' || p == ".git/info/exclude") then return none
     try
       let md ← Os.IO.metadata p
       return some (match md.type with

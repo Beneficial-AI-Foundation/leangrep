@@ -92,9 +92,10 @@ def pathIsSymlink (d : DirEntry) : Bool := d.ty == .symlink || d.followLink
 /-- `is_dir`. -/
 def isDir (d : DirEntry) : Bool := d.ty == .dir
 
-/-- `file_name`: the final component, or the whole path if it has none. -/
+/-- `file_name`: the final component, or the whole path if it has none (either separator ends a
+component on Windows: `Os.IO.slashed`). -/
 def fileName (d : DirEntry) : String :=
-  let name := (d.path.splitOn "/").reverse.find? (!·.isEmpty) |>.getD d.path
+  let name := ((Os.IO.slashed d.path).splitOn "/").reverse.find? (!·.isEmpty) |>.getD d.path
   if name == "." || name == ".." then d.path else name
 
 /-- `from_path`: stat the path, following a symbolic link if `follow`. -/
@@ -105,9 +106,8 @@ def fromPath (depth : Nat) (path : String) (follow : Bool) : IO (Except Error Di
 
 end DirEntry
 
-/-- `Path::join` of a directory and an entry name. -/
-private def join (dir name : String) : String :=
-  if dir.endsWith "/" then dir ++ name else dir ++ "/" ++ name
+/-- `Path::join` of a directory and an entry name (`\` on Windows: `Os.IO.join`). -/
+private def join (dir name : String) : String := Os.IO.join dir name
 
 /-- `WalkDirOptions`, with the defaults of `WalkDir::new` (`follow_root_links` is always on). -/
 structure WalkDirOptions where

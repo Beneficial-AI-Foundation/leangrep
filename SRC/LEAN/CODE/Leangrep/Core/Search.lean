@@ -233,7 +233,7 @@ def searchWith (self : SearchWorker) (path : String)
       let (bytes, json) := sink.json.takeOutput
       (bytes, { sink with json })
     let r ← try
-        pure (Except.ok (← run (DrainSink.mk (p.sinkWithPath matcher sinkCache (Os.IO.toNative path)) take write)
+        pure (Except.ok (← run (DrainSink.mk (p.sinkWithPath matcher sinkCache path) take write)
           searcherCache lineBuffer))
       catch e => pure (Except.error e)
     match r with

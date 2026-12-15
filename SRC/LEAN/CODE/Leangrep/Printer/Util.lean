@@ -91,11 +91,13 @@ namespace PrinterPath
 
 def new (path : String) : PrinterPath := { bytes := Os.encode path }
 
-/-- Replace every `/` with `sep`, if given (Linux only, D-014: `\` is not a separator). -/
+/-- Replace every `/` with `sep`, if given, and on Windows every `\` too (Rust's
+`cfg!(windows) && *b == b'\\'`); elsewhere `\` is not a separator. -/
 def withSeparator (self : PrinterPath) (sep : Option UInt8) : PrinterPath :=
   match sep with
   | none => self
-  | some sep => { bytes := ⟨self.bytes.data.map fun b => if b == '/'.toUInt8 then sep else b⟩ }
+  | some sep => { bytes := ⟨self.bytes.data.map fun b =>
+      if b == '/'.toUInt8 || (System.Platform.isWindows && b == '\\'.toUInt8) then sep else b⟩ }
 
 def asBytes (self : PrinterPath) : ByteArray := self.bytes
 

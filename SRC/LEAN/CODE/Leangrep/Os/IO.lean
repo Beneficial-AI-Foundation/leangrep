@@ -37,9 +37,9 @@ Deliberate differences from Rust and from the standard library:
 
 Windows has a shim of its own, `c/leangrep_os_windows.c` (the same functions over the Win32 API;
 its header says how a path is represented). What differs there is here and nowhere below the I/O
-layer: the ported core sees Unix paths, with `/`. `fromNative` turns a path argument into one, the
-printers' separator is `\` (`nativeSeparator`), and the arguments, the environment and the current
-directory come from the shim instead of `/proc`. `System.Platform.isWindows` guards each of them, so
+layer: paths are Windows' own, as rg's are (a path argument as typed, `\` where the walker joins a
+name: `join`), and the matchers (globs, ignore rules, file names) take a copy with `/` (`slashed`); the
+arguments, the environment and the current directory come from the shim instead of `/proc`. `System.Platform.isWindows` guards each of them, so
 Linux and macOS do what they did.
 -/
 namespace Leangrep.Os.IO
@@ -70,20 +70,12 @@ instance (priority := high) instToStringIOError : ToString IO.Error := ⟨displa
 @[extern "leangrep_os_process_text"] private opaque sysProcessText (environment : Bool) : IO ByteArray
 @[extern "leangrep_os_enable_ansi"] private opaque sysEnableAnsi : IO Unit
 
-/-- A path given by the user, as the port holds paths: on Windows every `\` becomes `/`, and a bare
-drive `C:` (the current directory of that drive) becomes `C:.`, so that a `/` can follow it. -/
-def fromNative (path : String) : String :=
-  if !isWindows then path
-  else
-    let path := path.map fun c => if c == '\\' then '/' else c
-    if path.length == 2 && path.endsWith ":" then path ++ "." else path
-
-/-- The other way, for a path that is printed as it is (`--json`). -/
-def toNative (path : String) : String :=
-  if isWindows then path.map fun c => if c == '/' then '\\' else c else path
-
-/-- The separator the printers write for `/` when `--path-separator` is not given: `\` on Windows. -/
-def nativeSeparator : Option UInt8 := if isWindows then some '\\'.toUInt8 else none
+/-- The path as the matchers (globs, ignore rules, file names) take it: on Windows each `\` made
+`/`, since they split paths on `/` only (as on Unix); elsewhere the path itself. Rust's globset does
+the same on Windows (`normalize_path`), and its `Path` methods take either separator there. The
+walker's own paths keep their `\`, which is how rg prints them. -/
+def slashed (path : String) : String :=
+  if isWindows then path.map fun c => if c == '\\' then '/' else c else path
 
 /-- The variable that names the home directory. -/
 def homeVar : String := if isWindows then "USERPROFILE" else "HOME"
@@ -294,9 +286,14 @@ def parseDirEntries (raw : ByteArray) : Array (String × Nat) := Id.run do
     i := j + 1
   return out
 
-/-- `Path::join` of a directory and an entry name, as walkdir builds `ent.path()`. -/
-private def joinName (dir name : String) : String :=
-  if dir.endsWith "/" then dir ++ name else dir ++ "/" ++ name
+/-- `Path::join` of a directory and an entry name, as walkdir builds `ent.path()`. On Windows the
+separator is `\` (`MAIN_SEPARATOR`), none is added after `/` or `\`, and none after a bare drive
+(`C:` and `c.txt` make `C:c.txt`, a name in that drive's current directory). -/
+def join (dir name : String) : String :=
+  if isWindows then
+    let bareDrive := match dir.toList with | [d, ':'] => d.isAlpha | _ => false
+    if bareDrive || dir.endsWith "/" || dir.endsWith "\\" then dir ++ name else dir ++ "\\" ++ name
+  else if dir.endsWith "/" then dir ++ name else dir ++ "/" ++ name
 
 /-- The file type of each entry: the shim's `d_type`, or, for kind 4 (the file system leaves
 `d_type` unknown), `lstat` of the entry, whose failure is the error of that entry alone. Public
@@ -305,7 +302,7 @@ def resolveEntries (dir : String) (entries : Array (String × Nat)) :
     IO (Array (String × Except IO.Error IO.FS.FileType)) :=
   entries.mapM fun (name, kind) => do
     if kind != 4 then return (name, .ok (fileType kind))
-    match ← (symlinkMetadata (joinName dir name)).toBaseIO with
+    match ← (symlinkMetadata (join dir name)).toBaseIO with
     | .ok md => return (name, .ok md.type)
     | .error e => return (name, .error e)
 
