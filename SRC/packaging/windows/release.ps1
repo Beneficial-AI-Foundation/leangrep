@@ -27,7 +27,7 @@ function Run([string] $Exe) {
     if ($LASTEXITCODE -ne 0) { throw "$Exe $($args): exit $LASTEXITCODE" }
 }
 function Dep([string] $Pattern) {
-    $hit = @(Get-ChildItem -LiteralPath $Deps -Filter $Pattern)
+    $hit = @(Get-ChildItem -LiteralPath $Deps | Where-Object { $_.Name -like $Pattern })
     if ($hit.Count -ne 1) { throw "expected one $Pattern in $Deps, found $($hit.Count)" }
     $hit[0].FullName
 }
@@ -51,7 +51,7 @@ foreach ($part in @('headers', 'clang64/include'), @('clang', 'clang64/lib/clang
 
 # Nothing else from the machine: the toolchain and Windows itself.
 $env:PATH = "$Lean\bin;$Python;$env:SystemRoot\System32;$env:SystemRoot"
-$env:TZ = 'UTC'; $env:LC_ALL = 'C'; $env:PYTHONUTF8 = '1'
+$env:TZ = 'UTC'; $env:LC_ALL = 'C'
 foreach ($v in 'CC', 'CFLAGS', 'CPATH', 'C_INCLUDE_PATH', 'LEAN_PATH', 'LEAN_SYSROOT', 'LEAN_CC') {
     Remove-Item "env:$v" -ErrorAction SilentlyContinue
 }
@@ -71,7 +71,7 @@ Set-Location "$Src\SRC\LEAN"
 Run lake build
 if ($script:Printed -match 'declaration uses .sorry') { throw 'sorry in the build' }
 Run lake build leangrep
-Run python "$Root\SRC\packaging\check_axioms.py" "$Root\specs.csv" LeangrepProofs PROOF.LeangrepProofs
+Run python -X utf8 "$Root\SRC\packaging\check_axioms.py" "$Root\specs.csv" LeangrepProofs PROOF.LeangrepProofs
 # The Lean test suites are not run here: they take about an hour (CI runs them on Linux), and many
 # of them need POSIX (permissions, FIFOs, names that are not UTF-8).
 
@@ -82,9 +82,9 @@ Copy-Item .lake\build\bin\leangrep.exe "$Stage\bin"
 Copy-Item "$Root\LICENSE" $Stage
 Copy-Item "$Root\SRC\packaging\README.release.md" "$Stage\README.md"
 Copy-Item "$Root\SRC\packaging\windows\WINDOWS.md" $Stage
-Run python "$Root\SRC\packaging\pack_zip.py" $Stage "$Out\$Output"
+Run python -X utf8 "$Root\SRC\packaging\pack_zip.py" $Stage "$Out\$Output"
 Run $Tar -xf "$Out\$Output" -C (New-Dir "$Work\unpacked")
-Run python "$Root\SRC\packaging\windows\test_windows.py" "$Work\unpacked\leangrep\bin\leangrep.exe" (New-Dir "$Work\t")
+Run python -X utf8 "$Root\SRC\packaging\windows\test_windows.py" "$Work\unpacked\leangrep\bin\leangrep.exe" (New-Dir "$Work\t")
 
 Set-Location $env:SystemRoot
 (Get-FileHash -Algorithm SHA256 "$Out\$Output").Hash.ToLower() + "  $Output"
