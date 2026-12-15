@@ -89,7 +89,8 @@ structure PrinterPath where
 
 namespace PrinterPath
 
-def new (path : String) : PrinterPath := { bytes := Os.encode path }
+/-- The path's bytes; on Windows a lone surrogate is printed as U+FFFD, as rg does. -/
+def new (path : String) : PrinterPath := { bytes := Os.encode (Os.lossyOnWindows path) }
 
 /-- Replace every `/` with `sep`, if given, and on Windows every `\` too (Rust's
 `cfg!(windows) && *b == b'\\'`); elsewhere `\` is not a separator. -/

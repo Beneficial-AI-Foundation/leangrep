@@ -84,6 +84,22 @@ This is not `s` itself: a valid argument with U+10FFFF in it is four escape char
 and one character in the result. -/
 def toStr? (s : String) : Option String := String.fromUTF8? (encode s)
 
+/-- Windows' `OsStr::to_string_lossy`, which rg prints paths with: each lone surrogate (its three
+WTF-8 bytes `ED A0..BF xx`) becomes U+FFFD. Elsewhere `s` itself. -/
+def lossyOnWindows (s : String) : String := Id.run do
+  if !System.Platform.isWindows then return s
+  let b := encode s
+  let mut out := ByteArray.empty
+  let mut i := 0
+  while i < b.size do
+    if b[i]! == 0xED && i + 2 < b.size && b[i+1]! ≥ 0xA0 && b[i+1]! ≤ 0xBF then
+      out := out.push 0xEF |>.push 0xBF |>.push 0xBD
+      i := i + 3
+    else
+      out := out.push b[i]!
+      i := i + 1
+  return decode out
+
 /-- `std::env::var_os(name)`, over the bytes of a process's environment block (the contents of
 `/proc/self/environ`: `NAME=value` entries, each ended by a NUL): the value of the first entry
 named `name`, as an OS string. `getenv` returns the first of two entries with one name, and so
