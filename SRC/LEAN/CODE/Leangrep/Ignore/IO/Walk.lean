@@ -194,7 +194,12 @@ def shouldSkipEntry (ig : Ignore) (dent : DirEntry) : IO Bool := do
       Log.debug "Leangrep.Ignore.IO.Walk" "SRC/LEAN/CODE/Leangrep/Ignore/IO/Walk.lean" 194
         s!"whitelisting {dent.path}: {debugMatch m}"
     return false
-  | .none => return false
+  | .none =>
+    if ig.inner.opts.hidden && (← Os.IO.hiddenAttribute dent.path) then
+      Log.debug "Leangrep.Ignore.IO.Walk" "SRC/LEAN/CODE/Leangrep/Ignore/IO/Walk.lean" 199
+        s!"ignoring {dent.path}: {debugMatch (.ignore .hidden)}"
+      return true
+    return false
 
 namespace Walk
 

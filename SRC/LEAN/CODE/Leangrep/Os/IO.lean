@@ -34,8 +34,17 @@ Deliberate differences from Rust and from the standard library:
   directory (os error 2)` on one line, where Lean's own text is `no such file or directory (error
   code: 2)` with the file name on a second line. Every module that shows an `IO.Error` imports this
   one, so the instance below is the one `toString` and `s!"{e}"` use throughout the port.
+
+Windows has a shim of its own, `c/leangrep_os_windows.c` (the same functions over the Win32 API;
+its header says how a path is represented). What differs there is here and nowhere below the I/O
+layer: the ported core sees Unix paths, with `/`. `fromNative` turns a path argument into one, the
+printers' separator is `\` (`nativeSeparator`), and the arguments, the environment and the current
+directory come from the shim instead of `/proc`. `System.Platform.isWindows` guards each of them, so
+Linux and macOS do what they did.
 -/
 namespace Leangrep.Os.IO
+
+open System.Platform (isWindows)
 
 /-- Rust's `Display` of an `io::Error`: an OS error is its `strerror` text and code,
 `"{strerror} (os error {code})"`. Lean's `details` is that `strerror` text
@@ -55,6 +64,36 @@ def displayError : IO.Error → String
 /-- Above the standard library's instance, so every `IO.Error` the port shows is in Rust's form. -/
 instance (priority := high) instToStringIOError : ToString IO.Error := ⟨displayError⟩
 
+/-! ### Windows only (`c/leangrep_os_windows.c`) -/
+
+@[extern "leangrep_os_reopen"] private opaque sysReopen (h : @& IO.FS.Handle) (path : @& ByteArray) : IO Unit
+@[extern "leangrep_os_process_text"] private opaque sysProcessText (environment : Bool) : IO ByteArray
+@[extern "leangrep_os_enable_ansi"] private opaque sysEnableAnsi : IO Unit
+
+/-- A path given by the user, as the port holds paths: on Windows every `\` becomes `/`, and a bare
+drive `C:` (the current directory of that drive) becomes `C:.`, so that a `/` can follow it. -/
+def fromNative (path : String) : String :=
+  if !isWindows then path
+  else
+    let path := path.map fun c => if c == '\\' then '/' else c
+    if path.length == 2 && path.endsWith ":" then path ++ "." else path
+
+/-- The other way, for a path that is printed as it is (`--json`). -/
+def toNative (path : String) : String :=
+  if isWindows then path.map fun c => if c == '/' then '\\' else c else path
+
+/-- The separator the printers write for `/` when `--path-separator` is not given: `\` on Windows. -/
+def nativeSeparator : Option UInt8 := if isWindows then some '\\'.toUInt8 else none
+
+/-- The variable that names the home directory. -/
+def homeVar : String := if isWindows then "USERPROFILE" else "HOME"
+
+/-- Any file that surely exists, with the times the file system keeps (`SortMode.supported`). -/
+def selfExe : String := if isWindows then "." else "/proc/self/exe"
+
+/-- Let the Windows console obey colour escape sequences. -/
+def enableAnsi : IO Unit := if isWindows then sysEnableAnsi else pure ()
+
 /-- `std::env::args_os()` without the program name: the OS strings of the arguments.
 
 Lean's `main` decodes its arguments lossily (a byte that is not UTF-8 becomes U+FFFD, D-028),
@@ -69,7 +108,8 @@ their own lists, and it would read the test driver's command line instead. The r
 `Main.lean` calls it. -/
 def argsOs (argv : List String) : IO (List String) := do
   let fallback := argv.map fun s => Os.decode s.toUTF8
-  let raw ← match ← (IO.FS.readBinFile "/proc/self/cmdline").toBaseIO with
+  let cmdline := if isWindows then sysProcessText false else IO.FS.readBinFile "/proc/self/cmdline"
+  let raw ← match ← cmdline.toBaseIO with
     | .ok raw => pure raw
     | .error _ => return fallback
   let mut pieces : Array ByteArray := #[]
@@ -83,7 +123,7 @@ def argsOs (argv : List String) : IO (List String) := do
   -- The data ends with a NUL, so `cur` is empty here; one that is not has no terminator.
   if !cur.isEmpty then pieces := pieces.push cur
   let args := pieces.toList.drop 1
-  if args.length != argv.length then return fallback
+  if args.length != argv.length && !isWindows then return fallback
   return args.map Os.decode
 
 /-- `std::env::var_os(name)`: the value of an environment variable as an OS string. `main`'s
@@ -93,7 +133,8 @@ environment the process started with, which is all Lean can have (it has no `set
 `IO.getEnv` is the fallback when that file cannot be read; its UTF-8 is then `decode`d, so the
 result is an OS string in both cases. -/
 def getEnvOs (name : String) : IO (Option String) := do
-  match ← (IO.FS.readBinFile "/proc/self/environ").toBaseIO with
+  let environ := if isWindows then sysProcessText true else IO.FS.readBinFile "/proc/self/environ"
+  match ← environ.toBaseIO with
   | .ok environ => return Os.environLookup environ name
   | .error _ => return (← IO.getEnv name).map fun s => Os.decode s.toUTF8
 
@@ -182,6 +223,14 @@ false. -/
 def fileId (path : String) (follow : Bool := true) : IO FileId :=
   return parseFileId (← sysStat (Os.encode path) follow)
 
+/-- Windows' hidden attribute, which `is_hidden` (`pathutil.rs`) counts too: the tenth word of that
+shim's `lstat`. `false` elsewhere, and when the file cannot be asked. -/
+def hiddenAttribute (path : String) : IO Bool := do
+  if !isWindows then return false
+  match ← (sysStat (Os.encode path) false).toBaseIO with
+  | .ok b => return word b 72 != 0
+  | .error _ => return false
+
 /-- `fstat` of descriptor 1: its type and identity. -/
 def stdoutStat : IO (IO.FS.FileType × FileId) := do
   let b ← sysFdStat 1
@@ -192,6 +241,10 @@ library opens `/proc/self/fd/<n>` (Linux only, D-014) and the descriptor is clos
 no handle of a descriptor, and this gives a handle that `Handle.read` and `getLine` use as
 for any file. `openRead` is the one to call; this is its second half, public for the tests. -/
 def openReadShim (path : String) : IO IO.FS.Handle := do
+  if isWindows then
+    let h ← IO.FS.Handle.mk "NUL" .read
+    sysReopen h (Os.encode path)
+    return h
   let fd ← sysOpen (Os.encode path)
   try IO.FS.Handle.mk s!"/proc/self/fd/{fd}" .read
   finally sysClose fd
@@ -200,7 +253,7 @@ def openReadShim (path : String) : IO IO.FS.Handle := do
 the standard library opens as it did before this module existed; one with a NUL goes to the
 shim, which refuses it (the standard library would cut the path at the NUL). -/
 def openRead (path : String) : IO IO.FS.Handle :=
-  if path.any fun c => Os.isEscape c || c == '\x00' then openReadShim path
+  if isWindows || path.any fun c => Os.isEscape c || c == '\x00' then openReadShim path
   else IO.FS.Handle.mk path .read
 
 /-- `std::fs::metadata`: the metadata of the file `path` names, following links, so the type is
@@ -273,7 +326,7 @@ argument. `/proc/self/cwd` resolved by the shim is the directory `getcwd` names,
 bytes (Linux only, D-014); `IO.currentDir` is the fallback when it cannot be resolved (a
 deleted directory, where `getcwd` fails too), and its failure is this one's. -/
 def currentDirOs : IO String := do
-  match ← (realPath "/proc/self/cwd").toBaseIO with
+  match ← (realPath (if isWindows then "." else "/proc/self/cwd")).toBaseIO with
   | .ok cwd => return cwd
   | .error _ => return Os.decode (← IO.currentDir).toString.toUTF8
 

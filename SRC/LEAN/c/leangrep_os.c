@@ -249,3 +249,17 @@ LEAN_EXPORT lean_obj_res leangrep_os_read(uint32_t fd, size_t n) {
     lean_sarray_set_size(r, (size_t)k);
     return lean_io_result_mk_ok(r);
 }
+
+/* The three functions only Windows needs (c/leangrep_os_windows.c); never called elsewhere. */
+static lean_obj_res windows_only(void) {
+    return lean_io_result_mk_error(lean_decode_io_error(ENOSYS, NULL));
+}
+LEAN_EXPORT lean_obj_res leangrep_os_reopen(b_lean_obj_arg handle, b_lean_obj_arg path) {
+    (void)handle, (void)path;
+    return windows_only();
+}
+LEAN_EXPORT lean_obj_res leangrep_os_process_text(uint8_t environment) {
+    (void)environment;
+    return windows_only();
+}
+LEAN_EXPORT lean_obj_res leangrep_os_enable_ansi(void) { return windows_only(); }

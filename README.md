@@ -73,8 +73,9 @@ The repository follows the VeriApps layout: `SRC/LEAN` is the Lake project, with
 "VeriApps conventions"). `specs.csv` lists, in plain words, the guarantees users see (the PRIMARY
 specs: properties of leangrep's big abstractions, DECISIONS.md A-87); `SRC/LEAN/SPEC/DEPENDENCIES.md` shows how the specs depend on each other, and each folder
 `SRC/LEAN/SPEC/LeangrepSpec/SPECS_FOR_HUMANS/<Category>/README.md` says what is proved there and
-what is not. `veriapps-build.toml` is how VeriLib builds the release binaries (Linux x86_64 and
-macOS on Apple silicon), offline and reproducibly.
+what is not. `veriapps-build.toml` is how VeriLib builds the release binaries (Linux x86_64,
+macOS on Apple silicon and Windows x86_64), offline and reproducibly. `SRC/packaging/windows/WINDOWS.md` says what
+is particular to Windows.
 
 leangrep is licensed MIT (`LICENSE`, which also carries the notices of the upstream projects it is ported from, the
 Unicode data license of its Unicode tables, and the credit to lean-regex for the structure of some proofs).

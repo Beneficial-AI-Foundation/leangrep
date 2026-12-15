@@ -49,7 +49,8 @@ lean_exe leangrep_test where root := `Tests.Main
 
 target leangrep_os.o pkg : FilePath := do
   let oFile := pkg.buildDir / "c" / "leangrep_os.o"
-  let srcJob ← inputTextFile <| pkg.dir / "c" / "leangrep_os.c"
+  -- Windows has its own: the same functions over the Win32 API.
+  let srcJob ← inputTextFile <| pkg.dir / "c" / (if Platform.isWindows then "leangrep_os_windows.c" else "leangrep_os.c")
   let weakArgs := #["-I", (← getLeanIncludeDir).toString, s!"-ffile-prefix-map={pkg.dir}=/build"]
   buildO oFile srcJob weakArgs #["-fPIC", "-O2", "-g0"] "cc"
 

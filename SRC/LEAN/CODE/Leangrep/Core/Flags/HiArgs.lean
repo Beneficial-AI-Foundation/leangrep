@@ -141,7 +141,7 @@ def Paths.fromLowArgs (state : State) (_ : Patterns) (low : LowArgs) :
   for path in low.positional do
     if state.stdinConsumed && path == "-" then
       throw "error: attempted to read patterns from stdin while also searching stdin"
-    paths := paths.push path
+    paths := paths.push (Os.IO.fromNative path)
   let low := { low with positional := #[] }
   Logger.debug "Leangrep.Core.Flags.HiArgs" "SRC/LEAN/CODE/Leangrep/Core/Flags/HiArgs.lean" 146
     s!"number of paths given to search: {paths.size}"
@@ -367,7 +367,7 @@ def fromLowArgs (state : State) (low0 : LowArgs) : ExceptT String IO HiArgs := d
     noIgnoreGlobal := low.noIgnoreGlobal, noIgnoreParent := low.noIgnoreParent,
     noIgnoreVcs := low.noIgnoreVcs, noRequireGit := low.noRequireGit,
     noUnicode := low.noUnicode, nullData := low.nullData, onlyMatching := low.onlyMatching,
-    globs, pathSeparator := low.pathSeparator, pathTerminator, quiet := low.quiet,
+    globs, pathSeparator := low.pathSeparator <|> Os.IO.nativeSeparator, pathTerminator, quiet := low.quiet,
     quitAfterMatch, regexSizeLimit := low.regexSizeLimit, replace := low.replace,
     sort := low.sort, stats, stopOnNonmatch := low.stopOnNonmatch, threads, trim := low.trim,
     types, vimgrep := low.vimgrep, withFilename }
