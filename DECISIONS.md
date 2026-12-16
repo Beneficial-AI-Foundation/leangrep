@@ -434,6 +434,9 @@ strategy only), Aho-Corasick (used only by those fast paths, so the whole crate 
 *Amended by A-40 (2026-11-27, session 256): macOS is a target. "Linux only", here and wherever a file cites this decision, is the state of
 the code and the tests until the tasks of that answer land; Q-42 asks what the target covers.*
 
+*Amended by A-97 (2026-12-15, session 496): Windows x86-64 is a target too, with a shim of its own; what is ported
+for it and what is not is listed there.*
+
 Lean's `IO.FS.Metadata` has no device or inode number and its `FileType` has only `dir`,
 `file`, `symlink`, `other`. Measured on Linux with v4.35.0:
 
@@ -3327,6 +3330,34 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   - The error texts the entry describes were compared with rg 15.2.0 by hand on 2026-12-14: no pattern, a missing
     file (`… No such file or directory (os error 2)`) and an unclosed group (the pattern with `^` under it) print
     the same apart from the `leangrep: ` prefix.
+- **A-97 (Windows x86-64; D-014, D-030, A-40; 2026-12-15, the user, session 496).** leangrep builds and runs on
+  Windows 10 1903 and later, x86-64 (PR #15). What differs there is in the IO layer and the C shims; nothing in SPEC or
+  PROOF changed, and every Lean change is under `System.Platform.isWindows`, so Linux and macOS do what they did.
+  - **Shim.** `c/leangrep_os_windows.c` replaces `c/leangrep_os.c` on Windows (lakefile): the same functions over the
+    wide Win32 API, plus three only Windows needs (reopening a Lean handle on a path, the process's arguments and
+    environment in place of `/proc`, ANSI colours on a console). Names are WTF-8, so a lone surrogate can be listed
+    and opened again; paths get the `\\?\` prefix, so 260 characters do not limit them. A name-surrogate reparse
+    point (symbolic link, junction) is a symlink, as in Rust's std; inode = file index, device = volume serial. `stat`
+    of a path that is not a disk file (NUL) fails, as Rust's `metadata` does.
+  - **Paths are Windows' own, as rg's.** An argument is kept as typed and the walker joins names with `\`
+    (`Os.IO.join`, Rust's `Path::join`: none after `/`, `\` or a bare drive, so `C:` gives `C:c.txt`). The proved
+    matchers split on `/` only, so they get a copy with `/` (`Os.IO.slashed`: walker entries, `add_parents`,
+    `add_child`, the current directory, `--sort path` components), as globset's `normalize_path` does off Unix.
+    `--path-separator` replaces `\` too (`printer/src/util.rs`). `Ignore/Pathutil.parent` (no spec or proof uses it)
+    takes a drive as a root, as `Path::parent` does: `C:`, `C:/`, `//?/C:/` and the shim's network root `?:/` have no
+    parent. A lone surrogate is printed as U+FFFD (`to_string_lossy`), in `--json` too.
+  - **rg's Windows branches:** the hidden attribute hides a file (`is_hidden`); `path_equals` has no inode shortcut
+    (`never_equal` is `false` off Unix); the path colour is cyan; a missing `TERM` counts as a console; a closed
+    standard stream is detected through the shim; `ERROR_NO_DATA` (`EINVAL` in the C runtime) is a broken pipe; git's
+    home is `%USERPROFILE%`.
+  - **Checked** on a Windows 11 VM against rg 15.2.0's `x86_64-pc-windows-msvc` build:
+    `SRC/packaging/windows/test_windows.py` (56 checks, expected output that of rg.exe, which passes them all but three
+    error texts) and 50 cases of `testdata/fixtures/tree` compared with rg.exe (stdout, exit code, presence of stderr).
+    `lake test` and `difftest.sh` run on Linux only.
+  - **Not ported:** error texts are the C library's, not Windows' (`Permission denied (os error 13)` for rg's
+    `os error 32`; D-015 compares no stderr); hyperlinks' Windows forms; `lake test` is not run on Windows.
+  - **Release:** `veriapps-build.toml` builds `windows-x86_64` with `SRC/packaging/windows/release.ps1` (Lean's own
+    clang, the MinGW-w64 headers unpacked from MSYS2 packages), and checks it with `test_windows.py`.
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
 P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):

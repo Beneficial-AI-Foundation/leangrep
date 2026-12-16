@@ -1,7 +1,9 @@
 """What is Windows' own in leangrep, checked on the program itself.
     python test_windows.py <leangrep.exe> <empty work folder>
 The searches and their expected output are written out here; nothing is downloaded and no rg is
-needed. Creating symbolic links needs a privilege: without it that one check is reported as skipped."""
+needed. The expected output is rg.exe 15.2.0's, but for the error texts (leangrep's are the C
+library's). Creating symbolic links needs a privilege: without it that one check is reported as
+skipped."""
 import _winapi, ctypes, json, os, subprocess, sys
 from pathlib import Path
 
@@ -10,6 +12,7 @@ ENV = {k: v for k, v in os.environ.items() if k.upper() not in
        ('RIPGREP_CONFIG_PATH', 'XDG_CONFIG_HOME', 'GIT_CONFIG_GLOBAL', 'GIT_CONFIG_SYSTEM', 'TERM', 'NO_COLOR')}
 ENV['USERPROFILE'] = os.path.join(WORK, 'home')
 passed, failed, skipped = 0, [], []
+sys.stdout.reconfigure(encoding='utf-8', errors='backslashreplace')  # a failure may hold any name
 
 
 def long(path):
@@ -61,10 +64,11 @@ hide('tree/attrdir')
 # ---- paths ----
 A, B, C = 'a.txt:one needle\n', 'sub\\b.txt:needle two\n', 'sub\\deep\\c.txt:needle three\n'
 S = ('--sort', 'path')
-check('the current folder', run('needle', *S, './'), 0, ''.join('.\\' + x for x in (A, B, C)))
+check('the current folder', run('needle', *S, './'), 0, ''.join('./' + x for x in (A, B, C)))
 check('no path given', run('needle', '--files-with-matches', *S), 0, 'a.txt\nsub\\b.txt\nsub\\deep\\c.txt\n')
 check('a path with \\', run('needle', *S, 'sub\\deep'), 0, C)
-check('a path with /', run('needle', *S, 'sub/deep/'), 0, C)
+check('a path with /', run('needle', *S, 'sub/deep/'), 0, 'sub/deep/c.txt:needle three\n')
+check('--files of a path with /', run('--files', *S, 'sub/'), 0, 'sub/b.txt\nsub/deep\\c.txt\n')
 check('--path-separator /', run('needle', *S, '--path-separator', '/', '.\\sub'), 0,
       './sub/b.txt:needle two\n./sub/deep/c.txt:needle three\n')
 check('..', run('needle', *S, '..\\deep', cwd='tree/sub/deep'), 0, '..\\deep\\c.txt:needle three\n')
@@ -72,16 +76,18 @@ full = os.path.join(WORK, 'tree', 'sub')
 check('an absolute path', run('needle', *S, full), 0, f'{full}\\b.txt:needle two\n{full}\\deep\\c.txt:needle three\n')
 drive = full[:2]
 check('a folder of the current drive', run('needle', full[2:] + '\\b.txt', '-H'), 0, f'{full[2:]}\\b.txt:needle two\n')
-check('the current folder of a drive', run('needle', *S, drive, cwd='tree/sub/deep'), 0, f'{drive}.\\c.txt:needle three\n')
+check('the current folder of a drive', run('needle', *S, drive, cwd='tree/sub/deep'), 0, f'{drive}c.txt:needle three\n')
 check('an extended path', run('needle', *S, '\\\\?\\' + full + '\\deep'), 0, f'\\\\?\\{full}\\deep\\c.txt:needle three\n')
 check('--files', run('--files', *S), 0, 'a.txt\nsub\\b.txt\nsub\\deep\\c.txt\n')
 check('-g with /', run('--files', *S, '-g', '/sub/*.txt'), 0, 'sub\\b.txt\n')
 check('-g that excludes', run('--files', *S, '-g', '!deep'), 0, 'a.txt\nsub\\b.txt\n')
 check('a * is not expanded', run('needle', '*.txt'), 2, '', '*.txt: No such file or directory (os error 2)')
-check('a missing file', run('needle', 'no\\such'), 2, '', 'no/such: No such file or directory (os error 2)')
+check('a missing file', run('needle', 'no\\such'), 2, '', 'no\\such: No such file or directory (os error 2)')
 r = run('--json', 'needle', 'sub\\b.txt')
 check('--json', (r[0], json.loads(r[1].splitlines()[0])['data']['path']['text'].encode(), r[2]), 0, 'sub\\b.txt')
-check('NUL', run('needle', 'NUL'), 1, '')
+r = run('--json', *S, 'needle', 'sub/')
+check('--json of a path with /', (r[0], json.loads(r[1].splitlines()[0])['data']['path']['text'].encode(), r[2]), 0, 'sub/b.txt')
+check('NUL', run('needle', 'NUL'), 2, '', 'NUL: ')
 
 # ---- hidden ----
 check('--hidden', run('--files', *S, '--hidden'), 0,
@@ -121,8 +127,12 @@ check('-f -', run('-f', '-', 'a.txt', stdin=b'needle\n'), 0, 'one needle\n')
 name = '\u017elica \u65e5\u672c \U0001f600.txt'
 put('names/' + name, 'po\u010detak \u65e5\u672c\n')
 put('names/lone\ud800.txt', 'lone needle\n')
+put('names/last\U0010ffff.txt', 'last needle\n')
 check('an argument and a name that are not ASCII', run('\u010det.* \u65e5', name, '-H', cwd='names'), 0, name + ':po\u010detak \u65e5\u672c\n')
-check('a name that is not valid Unicode', run('lone', cwd='names'), 0, 'lone\ud800.txt:lone needle\n')
+check('a name that is not valid Unicode', run('lone', cwd='names'), 0, 'lone\ufffd.txt:lone needle\n')
+check('a name with U+10FFFF', run('last needle', cwd='names'), 0, 'last\U0010ffff.txt:last needle\n')
+r = run('--json', 'lone', cwd='names')
+check('such a name in --json', (r[0], json.loads(r[1].splitlines()[0])['data']['path']['text'].encode(), r[2]), 0, 'lone\ufffd.txt')
 check('-i', run('-i', '-c', 'PO\u010cETAK', name, cwd='names'), 0, '1\n')
 deep = '\\'.join(['d' * 100] * 4)
 put('names/' + deep + '/long.txt', 'long needle\n')
@@ -137,7 +147,7 @@ check('-L follows it', run('--files', *S, '-L', cwd='links'), 0, 'joint\\f.txt\n
 check('a junction that is named', run('needle', 'joint', cwd='links'), 0, 'joint\\f.txt:needle\n')
 _winapi.CreateJunction(os.path.abspath('links'), os.path.abspath('links/real/loop'))
 check('-L finds a loop', run('--files', *S, '-L', 'real', cwd='links'), 2, 'real\\f.txt\nreal\\loop\\real\\f.txt\n',
-      'File system loop found: real/loop/joint points to an ancestor real')
+      'File system loop found: real\\loop\\joint points to an ancestor real')
 os.rmdir('links/real/loop')
 try:
     os.symlink('real\\f.txt', 'links\\s.txt')

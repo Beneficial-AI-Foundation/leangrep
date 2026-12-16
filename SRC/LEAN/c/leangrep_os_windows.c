@@ -3,10 +3,9 @@
  * there (lakefile.lean). Same functions, same results (the layouts are in that file's header),
  * over the wide Win32 API, plus the two functions only Windows needs, at the end.
  *
- * Paths. Inside leangrep a path has `/` between its components on every system, because the
- * ported core (globs, ignore rules, the walker) is the Unix one: `Os.IO.fromNative` turns the `\`
- * of a path argument into `/`, and the printers write `\` again. Here both separators are
- * accepted and `/` is returned. The bytes are WTF-8: UTF-8, with a lone surrogate (which an NTFS
+ * Paths. A path is Windows' own, as in rg: an argument as it was typed, with `\` where the walker
+ * joins a name (`Os.IO.join`); the matchers (globs, ignore rules) take a copy with `/`
+ * (`Os.IO.slashed`). Here both separators are accepted, and `realpath` returns `/`. The bytes are WTF-8: UTF-8, with a lone surrogate (which an NTFS
  * name may hold) as its three bytes, so every name can be listed and opened again.
  * Every path becomes absolute with the `\\?\` prefix, so MAX_PATH does not limit it. A network
  * path's resolved form is `?:/server/share/...` (`?` cannot be in a name), so that its parents
