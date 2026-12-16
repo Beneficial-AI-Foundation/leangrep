@@ -4,8 +4,8 @@
 #
 # leangrep has no Lake dependencies and needs no third-party source: the three C files in SRC/LEAN/c are
 # part of the repository and are compiled by the lakefile with the system C compiler (leangrep_teddy.c's
-# vector code is x86-64 only, under #if: the macOS arm64 build compiles its scalar scan). Windows is
-# not built: the OS shim (SRC/LEAN/c/leangrep_os.c) is POSIX (dirent, lstat, /proc/self/fd).
+# vector code is x86-64 only, under #if: the macOS arm64 build compiles its scalar scan). Windows has
+# its own OS shim (SRC/LEAN/c/leangrep_os_windows.c) in place of the POSIX one (leangrep_os.c).
 
 [app]
 slug = "leangrep"
@@ -46,3 +46,45 @@ output = "leangrep-macos-arm64.zip"
 reproducible = true
 signing = "ad hoc (codesign --sign -); VeriLib signs the release"
 steps = ["bash SRC/packaging/macos/release.sh /deps /out"]
+
+# Windows: Lean's own toolchain compiles and links everything, the C files too; they only need the
+# MinGW-w64 and clang headers, which Lean's Windows release leaves out. MSYS2 is here for its zstd, to
+# unpack those two packages; Python runs the checks. All of it is unpacked in C:\lgb, none installed.
+[platform.windows-x86_64]
+platform = "windows/amd64"
+os = "Windows Server 2022 x86_64 (the program runs on Windows 10 1903 and later)"
+lean_toolchain = "leanprover/lean4:v4.35.0-rc3"
+requires = ["powershell 5.1", "tar.exe"]
+output = "leangrep-windows-x86_64.zip"
+reproducible = true
+steps = ['powershell -NoProfile -ExecutionPolicy Bypass -File SRC\packaging\windows\release.ps1 -Deps "{deps}" -Out "{out}"']
+
+[[platform.windows-x86_64.source]]
+name = "lean"
+version = "4.35.0-rc3"
+file = "lean-4.35.0-rc3-windows.zip"
+sha256 = "60dc217df401fda0878efd0d5fdead952e4c7459ecab6d02f8348d7bfa12cf97"
+
+[[platform.windows-x86_64.source]]
+name = "python"
+version = "3.12.10"
+file = "python-3.12.10-embed-amd64.zip"
+sha256 = "4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3"
+
+[[platform.windows-x86_64.source]]
+name = "msys2-base"
+version = "20261120"
+file = "msys2-base-x86_64-20261120.sfx.exe"
+sha256 = "4f6dadfdb2c9be5fc1938e30b635cb72bb4344c35e8b6fd225bc3250fcab5897"
+
+[[platform.windows-x86_64.source]]
+name = "mingw-w64-clang-x86_64-headers"
+version = "14.0.0.r757.g7dceb7d77-1"
+file = "mingw-w64-clang-x86_64-headers-14.0.0.r757.g7dceb7d77-1-any.pkg.tar.zst"
+sha256 = "797cc480c5348dc7319392d15c7207a7b999158421a08edd8cb13b25f751165a"
+
+[[platform.windows-x86_64.source]]
+name = "mingw-w64-clang-x86_64-clang"
+version = "23.1.6-2"
+file = "mingw-w64-clang-x86_64-clang-23.1.6-2-any.pkg.tar.zst"
+sha256 = "892980a364ce21ab7fca91314a251cd4be3e59a2f13e74220e49794f8e274b57"

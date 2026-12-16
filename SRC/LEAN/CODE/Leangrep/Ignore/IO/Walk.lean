@@ -131,17 +131,22 @@ def stdoutHandle : IO (Option Os.IO.FileId) := do
 
 /-- `path_equals`: is the entry the file `handle`? Its own inode must match first (the `stat` of
 a link that is not followed is of the link, so it never does); then the path is `stat`ed, and
-that failing is the entry's error. A first `stat` that fails (a dangling link) is `false`. -/
+that failing is the entry's error. A first `stat` that fails (a dangling link) is `false`.
+Windows has no inode shortcut (Rust's `never_equal` is `false` off Unix): every entry is
+`stat`ed, following links. -/
 def pathEquals (dent : DirEntry) (handle : Os.IO.FileId) : IO (Except Error Bool) := do
   if dent.isStdin then return .ok false
+  let full : IO (Except Error Bool) := do
+    match ← (Os.IO.fileId dent.path).toBaseIO with
+    | .ok h => return .ok (h == handle)
+    | .error e => return .error (.withDepth dent.depth (.withPath dent.path (.io (toString e))))
+  if System.Platform.isWindows then return ← full
   let follow := dent.fileType != some .symlink
   match ← (Os.IO.fileId dent.path follow).toBaseIO with
   | .error _ => return .ok false
   | .ok id =>
     if id.ino != handle.ino then return .ok false
-    match ← (Os.IO.fileId dent.path).toBaseIO with
-    | .ok h => return .ok (h == handle)
-    | .error e => return .error (.withDepth dent.depth (.withPath dent.path (.io (toString e))))
+    full
 
 /-- `skip_filesize`: is the file larger than `maxFilesize`? Unreadable metadata is not. -/
 def skipFilesize (maxFilesize : Nat) (dent : DirEntry) : IO Bool := do
@@ -151,7 +156,7 @@ def skipFilesize (maxFilesize : Nat) (dent : DirEntry) : IO Bool := do
   | .ok md =>
     let fs := md.byteSize.toNat
     if fs > maxFilesize then
-      Log.debug "Leangrep.Ignore.IO.Walk" "SRC/LEAN/CODE/Leangrep/Ignore/IO/Walk.lean" 154 s!"ignoring {dent.path}: {fs} bytes"
+      Log.debug "Leangrep.Ignore.IO.Walk" "SRC/LEAN/CODE/Leangrep/Ignore/IO/Walk.lean" 159 s!"ignoring {dent.path}: {fs} bytes"
       return true
     return false
   | .error _ => return false
@@ -182,19 +187,24 @@ def debugMatch (m : Match IgnoreMatch) : String :=
 
 /-- `should_skip_entry`: do the ignore rules ignore the entry? -/
 def shouldSkipEntry (ig : Ignore) (dent : DirEntry) : IO Bool := do
-  let m := ig.matchedDirEntry dent.path dent.isDir
+  let m := ig.matchedDirEntry (Os.IO.slashed dent.path) dent.isDir
   match m with
   | .ignore _ =>
     if ← Log.enabled .debug then
-      Log.debug "Leangrep.Ignore.IO.Walk" "SRC/LEAN/CODE/Leangrep/Ignore/IO/Walk.lean" 189
+      Log.debug "Leangrep.Ignore.IO.Walk" "SRC/LEAN/CODE/Leangrep/Ignore/IO/Walk.lean" 194
         s!"ignoring {dent.path}: {debugMatch m}"
     return true
   | .whitelist _ =>
     if ← Log.enabled .debug then
-      Log.debug "Leangrep.Ignore.IO.Walk" "SRC/LEAN/CODE/Leangrep/Ignore/IO/Walk.lean" 194
+      Log.debug "Leangrep.Ignore.IO.Walk" "SRC/LEAN/CODE/Leangrep/Ignore/IO/Walk.lean" 199
         s!"whitelisting {dent.path}: {debugMatch m}"
     return false
-  | .none => return false
+  | .none =>
+    if ig.inner.opts.hidden && (← Os.IO.hiddenAttribute dent.path) then
+      Log.debug "Leangrep.Ignore.IO.Walk" "SRC/LEAN/CODE/Leangrep/Ignore/IO/Walk.lean" 204
+        s!"ignoring {dent.path}: {debugMatch (.ignore .hidden)}"
+      return true
+    return false
 
 namespace Walk
 
@@ -228,7 +238,7 @@ partial def next (self : Walk) : IO (Option (Except Error DirEntry) × Walk) := 
     | (path, some it) :: rest =>
       let self := { self with its := rest, it := some it }
       if ← Os.IO.isDir path then
-        let (ig, err, parentCache) ← self.igRoot.addParents path self.parentCache
+        let (ig, err, parentCache) ← self.igRoot.addParents (Os.IO.slashed path) self.parentCache
         let self := { self with ig, parentCache }
         if let some err := err then return (some (.error err), self)
         next self
@@ -245,10 +255,10 @@ partial def next (self : Walk) : IO (Option (Except Error DirEntry) × Walk) := 
     | .ok true =>
       -- Still push a matcher: the directory's exit event pops one. Its errors do not matter.
       let it := self.it.map fun w => { w with it := w.it.skipCurrentDir }
-      let (ig, _) ← self.ig.addChild ent.path
+      let (ig, _) ← self.ig.addChild (Os.IO.slashed ent.path)
       next { self with it, ig }
     | .ok false =>
-      let (ig, err) ← self.ig.addChild ent.path
+      let (ig, err) ← self.ig.addChild (Os.IO.slashed ent.path)
       return (some (.ok { ent with err }), { self with ig })
   | some (.ok (.file d)) =>
     let ent := DirEntry.newWalkdir d none
@@ -276,6 +286,7 @@ def WalkConfig.build (c : WalkConfig) (overrides : Override) (tys : Types) :
   let cwd ← match c.currentDir with
     | some d => pure (some d)
     | none => pure (← Os.IO.currentDirOs.toBaseIO).toOption
+  let cwd := cwd.map Os.IO.slashed
   let mut explicitIgnores := #[]
   let mut errs := #[]
   for path in c.ignoreFiles do

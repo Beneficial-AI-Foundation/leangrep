@@ -32,14 +32,25 @@ def isCurDir (s : String) : Bool :=
 
 /-- `Path::parent`: drop trailing `/`, then the last component; `none` for the empty path and
 for `/`. The parent of a one-component path is the empty path, or `/` if it is absolute.
+On Windows (where the walker hands the matchers its paths with `/`) a drive is a root, as there:
+`C:`, `C:/`, `//?/C:/` and the shim's network root `?:/` have no parent, and the parent of `C:/a`
+is `C:/`.
 -- ponytail: textual; `.` components inside the path are not skipped as `Path::parent` skips
 them (`a/.` has parent `` in Rust, `a` here); normalise first if the walker ever yields them. -/
 def parent (path : String) : Option String :=
   let comps := (path.splitOn "/").reverse.dropWhile String.isEmpty |>.reverse
+  if isDrive ("/".intercalate comps) then none else
   match comps.dropLast with
   | [] => if comps.isEmpty then none else some ""
   | ps =>
     let p := "/".intercalate (ps.reverse.dropWhile String.isEmpty |>.reverse)
-    some (if p.isEmpty && path.startsWith "/" then "/" else p)
+    some (if p.isEmpty && path.startsWith "/" then "/" else if isDrive p then p ++ "/" else p)
+where
+  /-- A Windows drive, `C:` (`?:` is the shim's network root), alone or after `//?/` or `//./`;
+  never one elsewhere, where `C:` is a file name. -/
+  isDrive (c : String) : Bool :=
+    System.Platform.isWindows && match c.toList with
+      | [d, ':'] | ['/', '/', '?', '/', d, ':'] | ['/', '/', '.', '/', d, ':'] => d.isAlpha || d == '?'
+      | _ => false
 
 end Leangrep.Ignore.Pathutil

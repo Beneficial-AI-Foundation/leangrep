@@ -22,8 +22,8 @@ Deliberate differences from Rust:
 -/
 namespace Leangrep.Ignore
 
-/-- `home_dir`: `$HOME`, if set. -/
-def homeDir : IO (Option String) := Os.IO.getEnvOs "HOME"
+/-- `home_dir`: `$HOME` (`%USERPROFILE%` on Windows), if set. -/
+def homeDir : IO (Option String) := Os.IO.getEnvOs Os.IO.homeVar
 
 /-- The contents of a file, or `none` if it cannot be read. -/
 private def readContents (path : String) : IO (Option ByteArray) := do

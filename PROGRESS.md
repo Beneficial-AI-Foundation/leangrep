@@ -27448,3 +27448,29 @@ Checks:
   PRIMARY specs`.
 
 PORT_MAP.md: no row changes.
+
+## Session 496: 2026-12-15: Windows x86-64 (A-97)
+
+PR #15 (Windows x86-64: `c/leangrep_os_windows.c`, the release recipe in `SRC/packaging/windows`) reviewed against rg
+15.2.0's own Windows build, and made to print as it does: a path argument is kept as typed and the walker joins with
+`\` (`Os.IO.join`), the matchers take a copy with `/` (`Os.IO.slashed`), so `--files src/` prints `src/main.rs` and `C:`
+gives `C:c.txt`; `--path-separator` replaces `\` too; a drive is a root for `Ignore/Pathutil.parent`; `path_equals` has
+no inode shortcut on Windows; `NUL` is an error (exit 2); a lone surrogate prints as U+FFFD (`--json` too). Nothing in
+SPEC or PROOF changed. DECISIONS.md A-97 records the port and its gaps.
+
+Checks on Windows (a Windows 11 VM, rg 15.2.0 `x86_64-pc-windows-msvc` as the oracle):
+- `test_windows.py`: `55 passed, 0 failed, 0 skipped`. The same script run on rg.exe: 52 passed, the 3 others differ
+  only in the error text (Windows' messages, where leangrep has the C library's).
+- 50 cases on `testdata/fixtures/tree` (walk, parent `.gitignore`, `-L` over a symlink loop, globs with either
+  separator, `-t`, `-f`, `--json`, `--sort`, `--path-separator`, `C:`, `\\?\` paths, `NUL`, stdin from a pipe, binary,
+  CRLF, errors): stdout, exit code and presence of stderr the same as rg.exe's.
+
+Checks on Linux:
+- `lake build`: `Build completed successfully (413 jobs).`, 666 warning lines, as before.
+- `lake test`: 82 summary lines, 733167 passed, 0 failed, 25968 skipped.
+- `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`.
+- `lint: ok`.
+- `gen-specs-csv.py --check`: `specs.csv: matches the PRIMARY docstrings`, `SPEC/Challenge: 7 claims match the
+  PRIMARY specs`.
+
+PORT_MAP.md: no row changes.

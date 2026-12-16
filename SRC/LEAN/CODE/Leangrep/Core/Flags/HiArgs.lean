@@ -543,8 +543,9 @@ inductive PathComponent where
 
 /-- `Path::components` on Unix: a leading `/` is `RootDir` (repeated ones count once); empty
 components and every `.` are dropped, except a `.` at the very start of a path with no root,
-which is `CurDir`; `..` is `ParentDir`. -/
+which is `CurDir`; `..` is `ParentDir`. On Windows `\` separates components too. -/
 def pathComponents (p : String) : List PathComponent :=
+  let p := Os.IO.slashed p
   let parts := p.splitOn "/"
   let lead : List PathComponent :=
     if p.startsWith "/" then [.rootDir] else if parts.head? == some "." then [.curDir] else []

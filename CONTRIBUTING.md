@@ -21,10 +21,12 @@ You also need a C compiler: the lakefile builds two small shims
 (`SRC/LEAN/c/leangrep_os.c`, the OS interface, and `SRC/LEAN/c/leangrep_memchr.c`) with the system
 `cc`.
 
-> **Linux only.** leangrep behaves like `rg -j1 --no-mmap` on Linux
-> (`DECISIONS.md` D-014, `SCOPE.md`). It reads `/proc/self/cmdline` and other
-> Linux-specific interfaces, so it does not build or run on macOS or Windows yet.
-> CI and releases are Linux x86_64 only.
+> **Platforms.** leangrep behaves like `rg -j1 --no-mmap` on Linux (`DECISIONS.md` D-014,
+> `SCOPE.md`), where CI runs. Releases are also built for macOS (Apple silicon) and Windows
+> (x86_64), which has its own OS shim, `SRC/LEAN/c/leangrep_os_windows.c`. On Windows the C files
+> need a `cc` with the MinGW-w64 headers (an MSYS2 CLANG64 shell has one); the release build
+> (`SRC/packaging/windows/release.ps1`) uses Lean's own clang. `lake test` and `difftest.sh` need
+> Linux; `SRC/packaging/windows/test_windows.py` checks the Windows program.
 
 ## Building
 

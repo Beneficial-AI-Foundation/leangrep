@@ -1,3 +1,4 @@
+import CODE.Leangrep.Os.IO
 import CODE.Leangrep.Termcolor
 
 /-!
@@ -33,9 +34,13 @@ structure StandardStream where
   ansi : Bool
   deriving BEq, Repr, Inhabited
 
-/-- `ColorChoice::should_attempt_color`, with the environment it reads. -/
-private def shouldAttemptColor (colorChoice : Termcolor.ColorChoice) : IO Bool :=
-  return colorChoice.shouldAttemptColor (← IO.getEnv "TERM") (← IO.getEnv "NO_COLOR")
+/-- `ColorChoice::should_attempt_color`, with the environment it reads. On Windows an unset `TERM`
+is no reason against colour (termcolor), and the console must be told to obey the escapes. -/
+private def shouldAttemptColor (colorChoice : Termcolor.ColorChoice) : IO Bool := do
+  let term := (← IO.getEnv "TERM") <|> (if System.Platform.isWindows then some "windows" else none)
+  let yes := colorChoice.shouldAttemptColor term (← IO.getEnv "NO_COLOR")
+  if yes then Os.IO.enableAnsi
+  return yes
 
 /-- `stdout_buffered_line`. -/
 def stdoutBufferedLine (colorChoice : Termcolor.ColorChoice) : IO StandardStream :=
@@ -96,9 +101,12 @@ def finish : IO Unit := do
   try (← IO.getStdout).flush catch _ => pure ()
 
 /-- `err.kind() == io::ErrorKind::BrokenPipe`: `EPIPE`, which Lean reports as
-`resourceVanished` with that code (Linux, D-014). -/
+`resourceVanished` with that code (Linux, D-014). The Windows C runtime says `EINVAL` when the
+reader of a pipe is gone (it has no code for `ERROR_NO_DATA`); the shim never gives that code
+without a file name, so it is a write to stdout. -/
 def isBrokenPipe : IO.Error → Bool
   | .resourceVanished 32 _ => true
+  | .invalidArgument none 22 _ => System.Platform.isWindows
   | _ => false
 
 end Leangrep.Cli

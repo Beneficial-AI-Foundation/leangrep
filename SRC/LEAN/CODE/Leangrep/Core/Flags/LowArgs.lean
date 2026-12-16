@@ -183,7 +183,7 @@ structure SortMode where
 /-- `SortMode::supported`: whether this system can sort by the chosen criterion; if not, the
 error says why. The times are read from the metadata of the running executable, as a check
 that the file system keeps them. -/
-def SortMode.supported (self : SortMode) (exe : String := "/proc/self/exe") :
+def SortMode.supported (self : SortMode) (exe : String := Os.IO.selfExe) :
     IO (Except String Unit) := do
   let probe (what : String) : IO (Except String Unit) := do
     match ← (do let _ ← Os.IO.metadata exe : IO Unit).toBaseIO with

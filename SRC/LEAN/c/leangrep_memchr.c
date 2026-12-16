@@ -21,9 +21,9 @@
 #include <stdint.h>
 #include <string.h>
 
-/* macOS's libc has no `memrchr` (a GNU extension): a plain backwards scan with the same
- * contract, only so the port compiles there (it targets Linux, D-014). */
-#ifdef __APPLE__
+/* macOS's and Windows' libc have no `memrchr` (a GNU extension): a plain backwards scan with the
+ * same contract. */
+#if defined(__APPLE__) || defined(_WIN32)
 static void *memrchr(const void *s, int c, size_t n) {
     const unsigned char *p = (const unsigned char *)s + n;
     while (n--) {
