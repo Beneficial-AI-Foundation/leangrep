@@ -439,7 +439,7 @@ theorem iterFrom_encs : ∀ (ids : List StateID) (r : ByteArray) (prev : StateID
     simp only [hWsize, Nat.add_sub_cancel_left]
     have hne : ¬ (W.size == 0) = true := by
       intro h; have := beq_iff_eq.mp h; omega
-    simp only [hne, ite_false]
+    simp only [hne]
     rw [asInt_add_sub, toNatClampNeg_asInt x hx, StateID.newUnchecked_asUsize]
     have := ih (r ++ W) x (sids.push x) (fun y hy => hids y (by simp [hy]))
     have hr : r ++ W ++ encs x xs = writeVari32 r (x.asU32.toInt32 - prev.asU32.toInt32) ++ encs x xs := by
@@ -846,7 +846,7 @@ theorem getElem!_writeRepr_out (s : LookSet) (r : ByteArray) (off : Nat) (h : of
   have n2 : off + 2 ≠ i := by omega
   have n1 : off + 1 ≠ i := by omega
   have n0 : off ≠ i := by omega
-  simp [ByteArray.getElem!_set!, ByteArray.size_set!, h0, h1, h2, h3, n0, n1, n2, n3]
+  simp [n0, n1, n2, n3]
 
 theorem readRepr_writeRepr (s : LookSet) (r : ByteArray) (off : Nat) (h : off + 4 ≤ r.size) :
     LookSet.readRepr (s.writeRepr r off) off = s := by
@@ -856,13 +856,13 @@ theorem readRepr_writeRepr (s : LookSet) (r : ByteArray) (off : Nat) (h : off + 
   have h2 : off + 2 < r.size := by omega
   have h3 : off + 3 < r.size := by omega
   have e0 : (s.writeRepr r off)[off]! = (s.bits >>> 0).toUInt8 := by
-    rw [writeRepr_eq]; simp [ByteArray.getElem!_set!, ByteArray.size_set!, h0, h1, h2, h3]
+    rw [writeRepr_eq]; simp [ByteArray.size_set!, h0]
   have e1 : (s.writeRepr r off)[off + 1]! = (s.bits >>> 8).toUInt8 := by
-    rw [writeRepr_eq]; simp [ByteArray.getElem!_set!, ByteArray.size_set!, h0, h1, h2, h3]
+    rw [writeRepr_eq]; simp [ByteArray.size_set!, h1]
   have e2 : (s.writeRepr r off)[off + 2]! = (s.bits >>> 16).toUInt8 := by
-    rw [writeRepr_eq]; simp [ByteArray.getElem!_set!, ByteArray.size_set!, h0, h1, h2, h3]
+    rw [writeRepr_eq]; simp [ByteArray.size_set!, h2]
   have e3 : (s.writeRepr r off)[off + 3]! = (s.bits >>> 24).toUInt8 := by
-    rw [writeRepr_eq]; simp [ByteArray.getElem!_set!, ByteArray.size_set!, h0, h1, h2, h3]
+    rw [writeRepr_eq]; simp [ByteArray.size_set!, h3]
   rw [e0, e1, e2, e3]
   cases s
   exact congrArg LookSet.mk (u32_bytes _)
@@ -953,7 +953,7 @@ theorem isMatch_writeU32 (r : ByteArray) (n : UInt32) (h : 0 < r.size) :
   simp only [ReprSlice.isMatch, getElem!_writeU32 r n 0 h]
 
 theorem getElem!_set!_zero (r : ByteArray) (v : UInt8) (h : 0 < r.size) : (r.set! 0 v)[0]! = v := by
-  simp [ByteArray.getElem!_set!, h]
+  simp [h]
 
 theorem hasPid_set0 (r : ByteArray) (a : UInt8) (h : 0 < r.size)
     (ha : ∀ y : BitVec 8, ((y ||| a.toBitVec) &&& 2#8 != 0#8) = (y &&& 2#8 != 0#8)) :
@@ -1032,7 +1032,7 @@ theorem StateBuilderMatches.addMatchPatternId_wf (b : StateBuilderMatches) (pid 
   obtain ⟨h9, hf, ht⟩ := h
   have h0 : 0 < b.bytes.size := by omega
   unfold StateBuilderMatches.addMatchPatternId ReprVec.addMatchPatternId
-  simp only [Id.run, bind, pure]
+  simp only [Id.run, pure]
   by_cases hp : ReprSlice.hasPatternIds b.bytes = true
   · simp only [hp, Bool.not_true, Bool.false_eq_true, ite_false]
     obtain ⟨h17, hm⟩ := ht hp
@@ -1205,10 +1205,10 @@ theorem lookSet_contains_insert (s : LookSet) (k l : RegexSyntax.Hir.Look) :
     cases k <;> cases l <;> first | exact absurd rfl h | decide
   have self_ne : ∀ k : RegexSyntax.Hir.Look, k.asRepr ≠ 0 := by intro k; cases k <;> decide
   unfold LookSet.insert LookSet.contains
-  simp only [bne_iff_ne, ne_eq, decide_eq_true_eq, u32_or_and]
+  simp only [bne_iff_ne, ne_eq, u32_or_and]
   by_cases h : k = l
   · subst h
-    simp only [u32_or_and, or_true, iff_true]
+    simp only [or_true, iff_true]
     rw [UInt32.and_self, UInt32.or_comm]
     exact u32_or_ne_zero_left _ _ (self_ne k)
   · rw [key k l h]
@@ -1329,7 +1329,7 @@ theorem foldl_anStep (nfa : NFA) : ∀ (l : List StateID) (H : StateBuilderNFA) 
           · exact absurd hn (hnl k n)
           · exact Or.inr h
       · rw [List.foldl_cons, hstep, h6]
-        simp [List.filter_cons, hcap]
+        simp [hcap]
     cases hx : nfa.state x with
     | capture nx pid gi sl =>
       have hcap : nfa.isCaptureState x = true := by simp [NFA.isCaptureState, hx]
@@ -1338,7 +1338,7 @@ theorem foldl_anStep (nfa : NFA) : ∀ (l : List StateID) (H : StateBuilderNFA) 
       · intro k; rw [h5]; simp [hx]
       · have hstep : anStep nfa (ids0.foldl StateBuilderNFA.addNfaStateId H) x =
             ids0.foldl StateBuilderNFA.addNfaStateId H := by simp [anStep, hx]
-        rw [List.foldl_cons, hstep, h6]; simp [List.filter_cons, hcap]
+        rw [List.foldl_cons, hstep, h6]; simp [hcap]
     | look k0 nx =>
       have hcap : nfa.isCaptureState x = false := by simp [NFA.isCaptureState, hx]
       obtain ⟨c1, p1⟩ := StateBuilderNFA.setLookNeed_closed H (·.insert k0) hc
@@ -1362,7 +1362,7 @@ theorem foldl_anStep (nfa : NFA) : ∀ (l : List StateID) (H : StateBuilderNFA) 
           simp only [anStep, hx]
           rw [← setLookNeed_foldl_add _ _ _ h9, List.foldl_append]; rfl
         rw [List.foldl_cons, hstep, h6]
-        simp [List.filter_cons, hcap]
+        simp [hcap]
     | byteRange t => exact gen (by simp [NFA.isCaptureState, hx]) (by simp [hx]) (by simp [anStep, hx, List.foldl_append])
     | sparse t => exact gen (by simp [NFA.isCaptureState, hx]) (by simp [hx]) (by simp [anStep, hx, List.foldl_append])
     | union alts => exact gen (by simp [NFA.isCaptureState, hx]) (by simp [hx]) (by simp [anStep, hx, List.foldl_append])
@@ -1378,8 +1378,7 @@ theorem SparseSet.iter_toList (set : SparseSet) (cap : Nat) (h : set.Wf cap) :
   · intro i h1 h2
     simp only [Util.SparseSet.iter, Array.getElem_toList, Array.getElem_extract, SparseSet.members,
       List.getElem_map, List.getElem_range]
-    simp only [Util.SparseSet.iter, Array.toList_extract, List.length_take, List.length_drop,
-      List.length_map, List.length_range] at h1 h2
+    simp only [Util.SparseSet.iter, Array.toList_extract, List.length_take, List.length_drop] at h1 h2
     have hi : i < set.dense.size := by simp at h1; omega
     rw [getElem!_pos set.dense i hi]; simp
 
@@ -1624,7 +1623,7 @@ theorem before_k1 (hay : ByteArray) (start k : Nat) (h2 : start ≤ k) (h3 : k <
   unfold Util.Look.IsWordChar.before
   have : (k + 1 == start) = false := by simp; omega
   have e : hay[k]! = hay[k] := by simp [getElem!_pos, h3]
-  simp [this, h3, e, h4, Nat.lt_succ_of_le h2]
+  simp [this, h3, h4, Nat.lt_succ_of_le h2]
   omega
 
 theorem after_k1 (hay : ByteArray) (k : Nat) (h : k + 1 < hay.size) (h4 : hay[k + 1] < 0x80) :
@@ -1751,10 +1750,10 @@ theorem look_step (nfa : NFA) (input : Input) (k : Nat) (B : State) (hsum : nfa.
         if RegexSyntax.isWordByte input.haystack[k + 1] then 1 else 0 := fun h =>
       after_k1 _ _ hk1 ((hq h).2 hk1)
     cases l <;> simp [Alphabet.Unit.isByte, Alphabet.Unit.isWordByte, Alphabet.Unit.isEoi, Alphabet.Unit.asU8, Alphabet.Unit.asEoi,
-       LookMatcher.isStart, LookMatcher.isEnd, LookMatcher.isStartLf, LookMatcher.isEndLf, LookMatcher.isStartCrlf, LookMatcher.isEndCrlf, LookMatcher.getLineTerminator, LookMatcher.isWordAscii, LookMatcher.isWordAsciiNegate, LookMatcher.isWordStartAscii, LookMatcher.isWordEndAscii, LookMatcher.isWordStartHalfAscii, LookMatcher.isWordEndHalfAscii,
+       LookMatcher.isStart, LookMatcher.isEnd, LookMatcher.isStartLf, LookMatcher.isEndLf, LookMatcher.isStartCrlf, LookMatcher.isEndCrlf, LookMatcher.isWordAscii, LookMatcher.isWordAsciiNegate, LookMatcher.isWordStartAscii, LookMatcher.isWordEndAscii, LookMatcher.isWordStartHalfAscii, LookMatcher.isWordEndHalfAscii,
        LookMatcher.isWordUnicode, LookMatcher.isWordUnicodeNegate, LookMatcher.isWordStartUnicode, LookMatcher.isWordEndUnicode, LookMatcher.isWordStartHalfUnicode, LookMatcher.isWordEndHalfUnicode,
        Util.Look.IsWordChar.rev, Util.Look.IsWordChar.fwd, hB, hA, hk1', 
-       hlt', hhs, hst, hk, hk1, Nat.ne_of_gt, Nat.ne_of_lt, hcl, hcc, hcu, hcw] at hq ⊢
+       hlt', hst, hk, hk1, Nat.ne_of_gt, Nat.ne_of_lt, hcl, hcc, hcu, hcw] at hq ⊢
     all_goals first
       | done
       | (generalize RegexSyntax.isWordByte input.haystack[k] = w0
@@ -1774,7 +1773,7 @@ theorem look_step (nfa : NFA) (input : Input) (k : Nat) (B : State) (hsum : nfa.
        LookMatcher.isStart, LookMatcher.isEnd, LookMatcher.isStartLf, LookMatcher.isEndLf, LookMatcher.isStartCrlf, LookMatcher.isEndCrlf, LookMatcher.isWordAscii, LookMatcher.isWordAsciiNegate, LookMatcher.isWordStartAscii, LookMatcher.isWordEndAscii, LookMatcher.isWordStartHalfAscii, LookMatcher.isWordEndHalfAscii,
        LookMatcher.isWordUnicode, LookMatcher.isWordUnicodeNegate, LookMatcher.isWordStartUnicode, LookMatcher.isWordEndUnicode, LookMatcher.isWordStartHalfUnicode, LookMatcher.isWordEndHalfUnicode,
        Util.Look.IsWordChar.rev, Util.Look.IsWordChar.fwd, hB, hA, 
-       hlt', hhs, hst, hk, Nat.ne_of_gt, Nat.ne_of_lt, hcl, hcc, hcu, hcw] at hq ⊢
+       hlt', hst, Nat.ne_of_gt, hcl, hcc, hcu, hcw] at hq ⊢
     all_goals first
       | done
       | exact or_comm
@@ -7084,8 +7083,8 @@ theorem tailFinish_eq (nfa : NFA) (u : Alphabet.Unit) (s1 : SparseSet) (B : Stat
     (s2 : SparseSet) :
     tailFinish nfa u s1 B stk s2 = (addNfaStates nfa s2 (finB nfa u s2 B).intoNfa, ⟨s1, s2⟩, stk) := by
   unfold tailFinish finB
-  simp only [Id.run, pure, bind]
-  cases hE : s2.isEmpty <;> simp [hE]
+  simp only [Id.run, pure]
+  cases hE : s2.isEmpty <;> simp
   split <;> split <;> simp_all
 
 theorem finB_mfl (nfa : NFA) (u : Alphabet.Unit) (s2 : SparseSet) (B : StateBuilderMatches) (lh : LookSet)
@@ -7097,7 +7096,7 @@ theorem finB_mfl (nfa : NFA) (u : Alphabet.Unit) (s2 : SparseSet) (B : StateBuil
   cases hc1 : (!s2.isEmpty && nfa.lookSetAny.containsWord && u.isWordByte) <;>
   cases hc2 : (!s2.isEmpty && nfa.lookSetAny.containsAnchorCrlf &&
         ((nfa.isReverse && u.isByte '\n'.toUInt8) || (!nfa.isReverse && u.isByte '\r'.toUInt8))) <;>
-  simp only [hc1, hc2, Bool.false_eq_true, ite_false, ite_true]
+  simp only [Bool.false_eq_true, ite_false, ite_true]
   · exact h.mfl
   · exact h.setHC
   · exact h.setFW
@@ -7140,7 +7139,7 @@ theorem finB_pair (nfa : NFA) (a b : UInt8) (hab : nfa.ByteEquiv a b) (hrev : nf
     cases hc2 : (!s2.isEmpty && nfa.lookSetAny.containsAnchorCrlf &&
         ((nfa.isReverse && (Alphabet.Unit.u8 a).isByte '\n'.toUInt8) ||
           (!nfa.isReverse && (Alphabet.Unit.u8 a).isByte '\r'.toUInt8))) <;>
-    simp only [hc1, hc2, Bool.false_eq_true, ite_false, ite_true]
+    simp only [Bool.false_eq_true, ite_false, ite_true]
     · exact hag
     · exact agree_set0 hag a0 8
     · exact agree_set0 hag a0 4
@@ -7288,7 +7287,7 @@ theorem headOf_default (nfa : NFA) (S : State) (u : Alphabet.Unit) (stack : Stac
   · rfl
   · split
     · rfl
-    · simp [clear_default]
+    · simp
 
 theorem next_big (nfa : NFA) (kind : MatchKind) (S : State) (u : Alphabet.Unit) (E : StateBuilderEmpty)
     (hsz : ¬ nfa.states.size ≤ StateID.LIMIT) :
@@ -7330,7 +7329,7 @@ theorem nextTail_big (nfa : NFA) (kind : MatchKind) (u : Alphabet.Unit) :
     rw [hdr.2.2.2]; exact lookSet_empty_of_isEmpty _ z.1.2.2.2
   have h0 : (tailBuilder nfa u StateBuilderEmpty.new).intoNfa.repr[0]! = 0 := by rw [hdr.2.1]; exact z.2.2
   rw [addNfaStates_eq, iter_default]
-  simp only [Array.toList_empty, List.foldl_nil]
+  simp only [List.foldl_nil]
   have hE : (tailBuilder nfa u StateBuilderEmpty.new).intoNfa.lookNeed.isEmpty = true := by
     show (ReprSlice.lookNeed _).isEmpty = true
     rw [hneed]; rfl
@@ -9368,10 +9367,10 @@ theorem look_step2 (nfa : NFA) (input : Input) (k : Nat) (B : State) (hsum : nfa
         if RegexSyntax.isWordByte input.haystack[k + 1] then 1 else 0 := fun h =>
       after_k1 _ _ hk1 ((hq h).2 hk1)
     cases l <;> simp [Alphabet.Unit.isByte, Alphabet.Unit.isWordByte, Alphabet.Unit.isEoi, Alphabet.Unit.asU8, Alphabet.Unit.asEoi,
-       LookMatcher.isStart, LookMatcher.isEnd, LookMatcher.isStartLf, LookMatcher.isEndLf, LookMatcher.isStartCrlf, LookMatcher.isEndCrlf, LookMatcher.getLineTerminator, LookMatcher.isWordAscii, LookMatcher.isWordAsciiNegate, LookMatcher.isWordStartAscii, LookMatcher.isWordEndAscii, LookMatcher.isWordStartHalfAscii, LookMatcher.isWordEndHalfAscii,
+       LookMatcher.isStart, LookMatcher.isEnd, LookMatcher.isStartLf, LookMatcher.isEndLf, LookMatcher.isStartCrlf, LookMatcher.isEndCrlf, LookMatcher.isWordAscii, LookMatcher.isWordAsciiNegate, LookMatcher.isWordStartAscii, LookMatcher.isWordEndAscii, LookMatcher.isWordStartHalfAscii, LookMatcher.isWordEndHalfAscii,
        LookMatcher.isWordUnicode, LookMatcher.isWordUnicodeNegate, LookMatcher.isWordStartUnicode, LookMatcher.isWordEndUnicode, LookMatcher.isWordStartHalfUnicode, LookMatcher.isWordEndHalfUnicode,
        Util.Look.IsWordChar.rev, Util.Look.IsWordChar.fwd, hB, hA, hk1', 
-       hlt', hhs, hst, hk, hk1, Nat.ne_of_gt, Nat.ne_of_lt, hcl, hcc, hcu, hcw] at hq ⊢
+       hlt', hst, hk, hk1, Nat.ne_of_gt, Nat.ne_of_lt, hcl, hcc, hcu, hcw] at hq ⊢
     all_goals first
       | done
       | (generalize RegexSyntax.isWordByte input.haystack[k] = w0
@@ -9391,7 +9390,7 @@ theorem look_step2 (nfa : NFA) (input : Input) (k : Nat) (B : State) (hsum : nfa
        LookMatcher.isStart, LookMatcher.isEnd, LookMatcher.isStartLf, LookMatcher.isEndLf, LookMatcher.isStartCrlf, LookMatcher.isEndCrlf, LookMatcher.isWordAscii, LookMatcher.isWordAsciiNegate, LookMatcher.isWordStartAscii, LookMatcher.isWordEndAscii, LookMatcher.isWordStartHalfAscii, LookMatcher.isWordEndHalfAscii,
        LookMatcher.isWordUnicode, LookMatcher.isWordUnicodeNegate, LookMatcher.isWordStartUnicode, LookMatcher.isWordEndUnicode, LookMatcher.isWordStartHalfUnicode, LookMatcher.isWordEndHalfUnicode,
        Util.Look.IsWordChar.rev, Util.Look.IsWordChar.fwd, hB, hA, 
-       hlt', hhs, hst, hk, Nat.ne_of_gt, Nat.ne_of_lt, hcl, hcc, hcu, hcw] at hq ⊢
+       hlt', hst, Nat.ne_of_gt, hcl, hcc, hcu, hcw] at hq ⊢
     all_goals first
       | done
       | exact or_comm
@@ -9447,9 +9446,9 @@ theorem look_text (nfa : NFA) (input : Input) (B : State) (hsum : nfa.LookSummar
       simp [hk1, (hq h hk1)]
     have hne1 : ¬ input.haystackStart = input.haystack.size := by omega
     cases l <;> simp [hne1, Alphabet.Unit.isByte, Alphabet.Unit.isWordByte, Alphabet.Unit.isEoi, Alphabet.Unit.asU8, Alphabet.Unit.asEoi,
-       LookMatcher.isStart, LookMatcher.isEnd, LookMatcher.isStartLf, LookMatcher.isEndLf, LookMatcher.isStartCrlf, LookMatcher.isEndCrlf, LookMatcher.getLineTerminator, LookMatcher.isWordAscii, LookMatcher.isWordAsciiNegate, LookMatcher.isWordStartAscii, LookMatcher.isWordEndAscii, LookMatcher.isWordStartHalfAscii, LookMatcher.isWordEndHalfAscii,
+       LookMatcher.isStart, LookMatcher.isEnd, LookMatcher.isStartLf, LookMatcher.isEndLf, LookMatcher.isStartCrlf, LookMatcher.isEndCrlf, LookMatcher.isWordAscii, LookMatcher.isWordAsciiNegate, LookMatcher.isWordStartAscii, LookMatcher.isWordEndAscii, LookMatcher.isWordStartHalfAscii, LookMatcher.isWordEndHalfAscii,
        LookMatcher.isWordUnicode, LookMatcher.isWordUnicodeNegate, LookMatcher.isWordStartUnicode, LookMatcher.isWordEndUnicode, LookMatcher.isWordStartHalfUnicode, LookMatcher.isWordEndHalfUnicode,
-       Util.Look.IsWordChar.rev, Util.Look.IsWordChar.fwd, hB0, hA, hlt', hk1, hcl, hcc, hcu, hcw, hch] at hq ⊢
+       Util.Look.IsWordChar.rev, Util.Look.IsWordChar.fwd, hB0, hA, hlt', hk1, hcl, hcu, hcw, hch] at hq ⊢
     all_goals first
       | done
       | (generalize RegexSyntax.isWordByte input.haystack[input.haystackStart] = w1
@@ -9460,9 +9459,9 @@ theorem look_text (nfa : NFA) (input : Input) (B : State) (hsum : nfa.LookSummar
     have hA : cwu = true → Util.Look.IsWordChar.after input.haystack input.haystackStart = 0 := fun h =>
       after_end _ _ hk1
     cases l <;> simp [hke, Alphabet.Unit.isByte, Alphabet.Unit.isWordByte, Alphabet.Unit.isEoi, Alphabet.Unit.asU8, Alphabet.Unit.asEoi,
-       LookMatcher.isStart, LookMatcher.isEnd, LookMatcher.isStartLf, LookMatcher.isEndLf, LookMatcher.isStartCrlf, LookMatcher.isEndCrlf, LookMatcher.getLineTerminator, LookMatcher.isWordAscii, LookMatcher.isWordAsciiNegate, LookMatcher.isWordStartAscii, LookMatcher.isWordEndAscii, LookMatcher.isWordStartHalfAscii, LookMatcher.isWordEndHalfAscii,
+       LookMatcher.isStart, LookMatcher.isEnd, LookMatcher.isStartLf, LookMatcher.isEndLf, LookMatcher.isStartCrlf, LookMatcher.isEndCrlf, LookMatcher.isWordAscii, LookMatcher.isWordAsciiNegate, LookMatcher.isWordStartAscii, LookMatcher.isWordEndAscii, LookMatcher.isWordStartHalfAscii, LookMatcher.isWordEndHalfAscii,
        LookMatcher.isWordUnicode, LookMatcher.isWordUnicodeNegate, LookMatcher.isWordStartUnicode, LookMatcher.isWordEndUnicode, LookMatcher.isWordStartHalfUnicode, LookMatcher.isWordEndHalfUnicode,
-       Util.Look.IsWordChar.rev, Util.Look.IsWordChar.fwd, hB0, hA, hlt', hcl, hcc, hcu, hcw, hch] at hq ⊢
+       Util.Look.IsWordChar.rev, Util.Look.IsWordChar.fwd, hB0, hA, hlt', hcl, hcu, hcw, hch] at hq ⊢
     all_goals first
       | done
       | simp_all

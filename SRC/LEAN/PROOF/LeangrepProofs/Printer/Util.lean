@@ -88,7 +88,7 @@ theorem foldIterGo_eq (matcher : M) (hay : ByteArray) (pos : Nat) (cache : Cache
       · simp [StateT.run, bind, StateT.bind, pure, StateT.pure]; rfl
       · simp [StateT.run, bind, StateT.bind, pure, StateT.pure]; rfl
       · simp only [hf] at *
-        simp only [StateT.run, bind, StateT.bind, pure, StateT.pure, Functor.map, StateT.map, modifyGet,
+        simp only [StateT.run, bind, StateT.bind, pure, StateT.pure, Functor.map, modifyGet,
           MonadStateOf.modifyGet, beq_iff_eq] at ih ⊢
         by_cases he : m.start = m.end
         · by_cases hl : lm = some m.end

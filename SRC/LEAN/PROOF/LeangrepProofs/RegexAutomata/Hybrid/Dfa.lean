@@ -1737,7 +1737,7 @@ theorem or_pow_mod (x k : Nat) (hk : 27 ≤ k) : (x ||| 2^k) % 2^27 = x % 2^27 :
 theorem LazyStateID.untagged_toUnknown (s : LazyStateID) : s.toUnknown.asUsizeUntagged = s.asUsizeUntagged := by
   rw [untagged_eq, untagged_eq, toUnknown_val]; exact or_pow_mod _ 31 (by decide)
 @[simp] theorem LazyStateID.isUnknown_toUnknown (s : LazyStateID) : s.toUnknown.isUnknown = true := by
-  rw [isUnknown_eq, toUnknown_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isUnknown_eq]
+  rw [isUnknown_eq, toUnknown_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp
 @[simp] theorem LazyStateID.isDead_toUnknown (s : LazyStateID) : s.toUnknown.isDead = s.isDead := by
   rw [isDead_eq, toUnknown_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isDead_eq]
 @[simp] theorem LazyStateID.isQuit_toUnknown (s : LazyStateID) : s.toUnknown.isQuit = s.isQuit := by
@@ -1751,7 +1751,7 @@ theorem LazyStateID.untagged_toDead (s : LazyStateID) : s.toDead.asUsizeUntagged
 @[simp] theorem LazyStateID.isUnknown_toDead (s : LazyStateID) : s.toDead.isUnknown = s.isUnknown := by
   rw [isUnknown_eq, toDead_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isUnknown_eq]
 @[simp] theorem LazyStateID.isDead_toDead (s : LazyStateID) : s.toDead.isDead = true := by
-  rw [isDead_eq, toDead_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isDead_eq]
+  rw [isDead_eq, toDead_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp
 @[simp] theorem LazyStateID.isQuit_toDead (s : LazyStateID) : s.toDead.isQuit = s.isQuit := by
   rw [isQuit_eq, toDead_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isQuit_eq]
 @[simp] theorem LazyStateID.isStart_toDead (s : LazyStateID) : s.toDead.isStart = s.isStart := by
@@ -1765,7 +1765,7 @@ theorem LazyStateID.untagged_toQuit (s : LazyStateID) : s.toQuit.asUsizeUntagged
 @[simp] theorem LazyStateID.isDead_toQuit (s : LazyStateID) : s.toQuit.isDead = s.isDead := by
   rw [isDead_eq, toQuit_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isDead_eq]
 @[simp] theorem LazyStateID.isQuit_toQuit (s : LazyStateID) : s.toQuit.isQuit = true := by
-  rw [isQuit_eq, toQuit_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isQuit_eq]
+  rw [isQuit_eq, toQuit_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp
 @[simp] theorem LazyStateID.isStart_toQuit (s : LazyStateID) : s.toQuit.isStart = s.isStart := by
   rw [isStart_eq, toQuit_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isStart_eq]
 @[simp] theorem LazyStateID.isMatch_toQuit (s : LazyStateID) : s.toQuit.isMatch = s.isMatch := by
@@ -1779,7 +1779,7 @@ theorem LazyStateID.untagged_toStart (s : LazyStateID) : s.toStart.asUsizeUntagg
 @[simp] theorem LazyStateID.isQuit_toStart (s : LazyStateID) : s.toStart.isQuit = s.isQuit := by
   rw [isQuit_eq, toStart_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isQuit_eq]
 @[simp] theorem LazyStateID.isStart_toStart (s : LazyStateID) : s.toStart.isStart = true := by
-  rw [isStart_eq, toStart_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isStart_eq]
+  rw [isStart_eq, toStart_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp
 @[simp] theorem LazyStateID.isMatch_toStart (s : LazyStateID) : s.toStart.isMatch = s.isMatch := by
   rw [isMatch_eq, toStart_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isMatch_eq]
 theorem LazyStateID.untagged_toMatch (s : LazyStateID) : s.toMatch.asUsizeUntagged = s.asUsizeUntagged := by
@@ -1793,7 +1793,7 @@ theorem LazyStateID.untagged_toMatch (s : LazyStateID) : s.toMatch.asUsizeUntagg
 @[simp] theorem LazyStateID.isStart_toMatch (s : LazyStateID) : s.toMatch.isStart = s.isStart := by
   rw [isStart_eq, toMatch_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isStart_eq]
 @[simp] theorem LazyStateID.isMatch_toMatch (s : LazyStateID) : s.toMatch.isMatch = true := by
-  rw [isMatch_eq, toMatch_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp [isMatch_eq]
+  rw [isMatch_eq, toMatch_val, Nat.testBit_or, Nat.testBit_two_pow]; first | rfl | simp
 
 
 
@@ -2079,12 +2079,12 @@ theorem getElem!_append_l {α} [Inhabited α] (a b : Array α) (j : Nat) (h : j 
   simp only [getElem!_def, Array.getElem?_append_left h]
 theorem getElem!_replicate' {α} [Inhabited α] (n : Nat) (v : α) (j : Nat) (h : j < n) :
     (Array.replicate n v)[j]! = v := by
-  simp [getElem!_def, h]
+  simp [h]
 theorem getElem!_push_l {α} [Inhabited α] (a : Array α) (x : α) (j : Nat) (h : j < a.size) :
     (a.push x)[j]! = a[j]! := by
   simp only [getElem!_def, Array.getElem?_push]; simp [Nat.ne_of_lt h]
 theorem getElem!_push_eq {α} [Inhabited α] (a : Array α) (x : α) : (a.push x)[a.size]! = x := by
-  simp [getElem!_def]
+  simp
 
 /-- What the cache operations read of the classes, from `DFA.Wf`: every class below the end of input's holds a
 byte, no byte's class reaches it, the classes fit the stride, and four rows fit the ID space. -/
@@ -2140,7 +2140,7 @@ theorem foldl_set_get {α} [Inhabited α] (f : β → Nat) (to : α) (l : List �
 
 theorem eoi_get (cl : ByteClasses) (h : cl.alphabetLen ≤ 257) : cl.getByUnit cl.eoi = cl.alphabetLen - 1 := by
   unfold ByteClasses.getByUnit ByteClasses.eoi
-  simp only [Nat.toUInt16, UInt16.toNat_ofNat]
+  simp only [Nat.toUInt16]
   exact Nat.mod_eq_of_lt (by omega)
 
 /-- The row `from_` of a table after `setAllTransitions`: every class holds `to`, nothing else changes. -/
@@ -2247,7 +2247,7 @@ theorem initTail_run (dfa : DFA) (hdfa : dfa.Wf) (c : Cache) (h0 : c.trans = #[]
   have hu : (newUnchecked c.trans.size).toUnknown = dfa.unknownId := by rw [hsz]; rfl
   simp only [hu]
   rw [push_sentinel dfa c _ (isSentinel_unk dfa)]
-  simp only [runOn_bind]
+  simp only
   have e2 : (c.trans ++ Array.replicate dfa.stride dfa.unknownId).size ≤ LazyStateID.MAX := by
     simp only [Array.size_append, Array.size_replicate]; omega
   rw [nextStateIdFresh_run _ e2]
@@ -2258,7 +2258,7 @@ theorem initTail_run (dfa : DFA) (hdfa : dfa.Wf) (c : Cache) (h0 : c.trans = #[]
     rw [hsz1]; rfl
   simp only [hd]
   rw [push_sentinel dfa _ _ (isSentinel_dead dfa)]
-  simp only [runOn_bind]
+  simp only
   have hsz2 : ((c.trans ++ Array.replicate dfa.stride dfa.unknownId) ++ Array.replicate dfa.stride dfa.unknownId).size
       = 2 * dfa.stride := by
     simp only [Array.size_append, Array.size_replicate, hsz]; omega
@@ -2288,13 +2288,13 @@ theorem buildFromNfa_wf (cfg : Config) (nfa : NFA) (dfa : DFA)
   rw [new_configure_config] at hok
   generalize hq : cfg.quitSetFromNfa nfa = q at hok
   cases q with
-  | error e => simp [hq, bind, Except.bind] at hok
+  | error e => simp [bind, Except.bind] at hok
   | ok quitset =>
-    simp only [hq, bind, Except.bind, pure, Except.pure] at hok
+    simp only [bind, Except.bind, pure, Except.pure] at hok
     generalize hm : minimumLazyStateId (cfg.byteClassesFromNfa nfa quitset) = m at hok
     cases m with
     | error err =>
-      split at hok <;> (try split at hok) <;> simp [throw, throwThe, MonadExceptOf.throw, Functor.map, Except.map] at hok
+      split at hok <;> (try split at hok) <;> simp [throw, throwThe, MonadExceptOf.throw] at hok
     | ok mid =>
       have key : ∃ cc, dfa = { config := cfg, nfa := nfa, stride2 := (cfg.byteClassesFromNfa nfa quitset).stride2, startMap := StartByteMap.new nfa.lookMatcher, classes := cfg.byteClassesFromNfa nfa quitset, quitset := quitset, cacheCapacity := cc } := by
         split at hok <;> (try split at hok) <;>
@@ -9411,11 +9411,11 @@ theorem eoiFwd_run_lt (dfa : DFA) (input : Input) (sid : LazyStateID) (mat : Opt
   obtain ⟨r1, c1⟩ := r
   cases r1 with
   | error e1 =>
-    simp only [hr]
+    simp only
     refine ⟨trivial, fun x hx => ?_⟩
     simp at hx
   | ok j =>
-    simp only [hr]
+    simp only
     by_cases hm : j.isMatch = true
     · simp only [hm, ↓reduceIte, runOn_bind, runOn_get, runOn_pure]
       refine ⟨trivial, fun x hx => ?_⟩
@@ -9425,7 +9425,7 @@ theorem eoiFwd_run_lt (dfa : DFA) (input : Input) (sid : LazyStateID) (mat : Opt
       · simp only [hm, hq, Bool.false_eq_true, ↓reduceIte, runOn_bind, runOn_throw]
         refine ⟨trivial, fun x hx => ?_⟩
         simp at hx
-      · simp only [hm, hq, Bool.false_eq_true, ↓reduceIte, runOn_pure, runOn_bind]
+      · simp only [hm, hq, Bool.false_eq_true, ↓reduceIte, runOn_pure]
         refine ⟨trivial, fun x hx => ?_⟩
         cases hx
         exact ⟨j, rfl, rfl, Or.inr (by simpa using hq), by simp [hm]⟩
@@ -9447,11 +9447,11 @@ theorem eoiFwd_run_ge (dfa : DFA) (input : Input) (sid : LazyStateID) (mat : Opt
   obtain ⟨r1, c1⟩ := r
   cases r1 with
   | error e1 =>
-    simp only [hr]
+    simp only
     refine ⟨trivial, fun x hx => ?_⟩
     simp at hx
   | ok j =>
-    simp only [hr]
+    simp only
     by_cases hm : j.isMatch = true
     · simp only [hm, ↓reduceIte, runOn_bind, runOn_get, runOn_pure]
       refine ⟨trivial, fun x hx => ?_⟩

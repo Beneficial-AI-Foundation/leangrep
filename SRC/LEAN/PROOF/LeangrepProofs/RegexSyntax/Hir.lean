@@ -1463,7 +1463,7 @@ theorem classBytes_literal {x : ClassBytes} {bytes : ByteArray} (h : x.literal =
       refine ⟨r.start, rfl, fun c => ?_⟩
       unfold ClassBytes.Has
       rw [hr]
-      simp only [List.toList_toArray, List.mem_singleton, exists_eq_left]
+      simp only [List.mem_singleton, exists_eq_left]
       constructor
       · rintro ⟨h1, h2⟩
         rw [← hse] at h2
@@ -1566,9 +1566,9 @@ theorem class_spec (cls : Class) (hc : cls.Canon) :
         exact not_memB_of_isEmpty c.ranges he b hh
   · simp only [he, Bool.false_eq_true, ite_false]
     rcases hl : cls.literal with _ | bytes
-    · simp only [hl]
+    · simp only
       exact ⟨hwf, fun _ _ _ _ _ => trivial⟩
-    · simp only [hl]
+    · simp only
       refine ⟨(literal_aux bytes).1, fun lm hay hs s e => ?_⟩
       rw [(literal_aux bytes).2]
       cases cls with
@@ -2101,11 +2101,11 @@ theorem cFinish_spec {L : List Hir} {r : Array Hir × Option ByteArray} (hI : CI
       Matches lm hay hs (cFinish r) s e ↔ MatchesSeq lm hay hs L s e := by
   unfold cFinish
   rcases hp : r.2 with _ | prior
-  · simp only [hp]
+  · simp only
     have h2 : SeqEq r.1.toList L := by simpa [hp, pend] using hI.2
     refine ⟨(cTail_spec r.1 hI.1).1, fun lm hay hs s e => ?_⟩
     exact ((cTail_spec r.1 hI.1).2 lm hay hs s e).trans (h2 lm hay hs s e)
-  · simp only [hp]
+  · simp only
     have hw : ∀ x ∈ (r.1.push (Hir.literal prior)).toList, x.WF := by
       intro y hy
       rw [Array.toList_push, List.mem_append, List.mem_singleton] at hy
@@ -2362,7 +2362,7 @@ theorem go_sound (bs : ByteArray) (k : Nat) (ch : Char) (m : Nat)
   · rcases k1 with _ | k2
     · simp [go_zero] at h
     rw [go_step] at h
-    simp (config := {decide := true}) only [ds24, ds36, ds48, ds60, ds72, ds84, ds96, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
+    simp (config := {decide := true}) only [ds24, Fr, Nat.zero_add, Nat.reduceAdd] at h
     split at h
     · rename_i hC
       simp at h
@@ -2374,13 +2374,13 @@ theorem go_sound (bs : ByteArray) (k : Nat) (ch : Char) (m : Nat)
   · rcases k1 with _ | k2
     · simp [go_zero] at h
     rw [go_step] at h
-    simp (config := {decide := true}) only [ds24, ds36, ds48, ds60, ds72, ds84, ds96, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
+    simp (config := {decide := true}) only [ds48, Fr, Nat.zero_add, Nat.reduceAdd] at h
     split at h
     · rename_i hC
       rcases k2 with _ | k3
       · simp [go_zero] at h
       rw [go_step] at h
-      simp (config := {decide := true}) only [ds24, ds36, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
+      simp (config := {decide := true}) only [ds24, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
       split at h
       · rename_i hC2
         simp at h
@@ -2394,13 +2394,13 @@ theorem go_sound (bs : ByteArray) (k : Nat) (ch : Char) (m : Nat)
   · rcases k1 with _ | k2
     · simp [go_zero] at h
     rw [go_step] at h
-    simp (config := {decide := true}) only [ds24, ds36, ds48, ds60, ds72, ds84, ds96, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
+    simp (config := {decide := true}) only [ds60, Fr, Nat.zero_add, Nat.reduceAdd] at h
     split at h
     · rename_i hC
       rcases k2 with _ | k3
       · simp [go_zero] at h
       rw [go_step] at h
-      simp (config := {decide := true}) only [ds24, ds36, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
+      simp (config := {decide := true}) only [ds24, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
       split at h
       · rename_i hC2
         simp at h
@@ -2414,13 +2414,13 @@ theorem go_sound (bs : ByteArray) (k : Nat) (ch : Char) (m : Nat)
   · rcases k1 with _ | k2
     · simp [go_zero] at h
     rw [go_step] at h
-    simp (config := {decide := true}) only [ds24, ds36, ds48, ds60, ds72, ds84, ds96, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
+    simp (config := {decide := true}) only [ds36, Fr, Nat.zero_add, Nat.reduceAdd] at h
     split at h
     · rename_i hC
       rcases k2 with _ | k3
       · simp [go_zero] at h
       rw [go_step] at h
-      simp (config := {decide := true}) only [ds24, ds36, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
+      simp (config := {decide := true}) only [ds24, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
       split at h
       · rename_i hC2
         simp at h
@@ -2434,13 +2434,13 @@ theorem go_sound (bs : ByteArray) (k : Nat) (ch : Char) (m : Nat)
   · rcases k1 with _ | k2
     · simp [go_zero] at h
     rw [go_step] at h
-    simp (config := {decide := true}) only [ds24, ds36, ds48, ds60, ds72, ds84, ds96, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
+    simp (config := {decide := true}) only [ds72, Fr, Nat.zero_add, Nat.reduceAdd] at h
     split at h
     · rename_i hC
       rcases k2 with _ | k3
       · simp [go_zero] at h
       rw [go_step] at h
-      simp (config := {decide := true}) only [ds24, ds36, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
+      simp (config := {decide := true}) only [ds36, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
       split at h
       · rename_i hC2
         rcases k3 with _ | k4
@@ -2461,13 +2461,13 @@ theorem go_sound (bs : ByteArray) (k : Nat) (ch : Char) (m : Nat)
   · rcases k1 with _ | k2
     · simp [go_zero] at h
     rw [go_step] at h
-    simp (config := {decide := true}) only [ds24, ds36, ds48, ds60, ds72, ds84, ds96, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
+    simp (config := {decide := true}) only [ds84, Fr, Nat.zero_add, Nat.reduceAdd] at h
     split at h
     · rename_i hC
       rcases k2 with _ | k3
       · simp [go_zero] at h
       rw [go_step] at h
-      simp (config := {decide := true}) only [ds24, ds36, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
+      simp (config := {decide := true}) only [ds36, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
       split at h
       · rename_i hC2
         rcases k3 with _ | k4
@@ -2488,13 +2488,13 @@ theorem go_sound (bs : ByteArray) (k : Nat) (ch : Char) (m : Nat)
   · rcases k1 with _ | k2
     · simp [go_zero] at h
     rw [go_step] at h
-    simp (config := {decide := true}) only [ds24, ds36, ds48, ds60, ds72, ds84, ds96, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
+    simp (config := {decide := true}) only [ds96, Fr, Nat.zero_add, Nat.reduceAdd] at h
     split at h
     · rename_i hC
       rcases k2 with _ | k3
       · simp [go_zero] at h
       rw [go_step] at h
-      simp (config := {decide := true}) only [ds24, ds36, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
+      simp (config := {decide := true}) only [ds36, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
       split at h
       · rename_i hC2
         rcases k3 with _ | k4
@@ -3100,7 +3100,7 @@ theorem classChars_spec (hirs : Array Hir) (hwf : ∀ x ∈ hirs.toList, x.WF) (
               rw [matches_classUnicode_iff, matches_classUnicode_iff])
         · rename_i _ cls2
           cases hu : cls2.toUnicodeClass with
-          | none => rw [hu] at hf; simp [bind] at hf
+          | none => rw [hu] at hf; simp at hf
           | some u =>
             rw [hu] at hf
             simp only [Option.bind_some, Option.some.injEq, ForInStep.yield.injEq] at hf
@@ -3119,7 +3119,7 @@ theorem classChars_spec (hirs : Array Hir) (hwf : ∀ x ∈ hirs.toList, x.WF) (
       split at hd
       · simp at hd
       · rename_i _ cls2
-        cases hu : cls2.toUnicodeClass <;> simp_all [bind]
+        cases hu : cls2.toUnicodeClass <;> simp_all
       · simp [failure] at hd)
     hirs.toList (ClassUnicode.new #[]) c hc
   have h0 : AccU [] (ClassUnicode.new #[]) := by
@@ -3186,7 +3186,7 @@ theorem classBytes_spec (hirs : Array Hir) (hwf : ∀ x ∈ hirs.toList, x.WF) (
         split at hf
         · rename_i _ cls2
           cases hu : cls2.toByteClass with
-          | none => rw [hu] at hf; simp [bind] at hf
+          | none => rw [hu] at hf; simp at hf
           | some u =>
             rw [hu] at hf
             simp only [Option.bind_some, Option.some.injEq, ForInStep.yield.injEq] at hf
@@ -3211,7 +3211,7 @@ theorem classBytes_spec (hirs : Array Hir) (hwf : ∀ x ∈ hirs.toList, x.WF) (
       simp only at hd
       split at hd
       · rename_i _ cls2
-        cases hu : cls2.toByteClass <;> simp_all [bind]
+        cases hu : cls2.toByteClass <;> simp_all
       · simp at hd
       · simp [failure] at hd)
     hirs.toList (ClassBytes.new #[]) c hc

@@ -111,7 +111,7 @@ theorem StandardImpl.writeSearchPrelude_run (impl : StandardImpl M Cache) (w : C
     rcases hs : impl.config.separatorSearch with _ | sep <;> rcases hp : impl.path with _ | p <;>
       rcases ht : impl.config.pathTerminator with _ | t <;> by_cases hh : impl.config.heading = true <;>
       by_cases hz : w.totalCount > 0 <;>
-      simp [searchPreludeBytes, hc, hs, hp, ht, hh, hz, StateT.run_bind, StandardImpl.write_run,
+      simp [searchPreludeBytes, hc, hs, ht, hh, hz, StateT.run_bind, StandardImpl.write_run,
         StandardImpl.writeSpec_run, ByteArray.append_assoc, CounterWriter.write_write, CounterWriter.write_ansi, h,
         CounterWriter.write_empty, except_ok_bind] <;> rfl
   · simp only [hc, ite_false, CounterWriter.write_empty]
@@ -128,7 +128,7 @@ theorem StandardImpl.writeLine_run (impl : StandardImpl M Cache) (w : CounterWri
     StandardImpl.writeLineTerm
   by_cases hs : impl.searcher.lineTerminator.isSuffix line = true <;>
     simp [plainLine, htrim, hmax, hs, StateT.run_bind, StandardImpl.write_run, CounterWriter.write_write,
-      CounterWriter.write_empty, except_ok_bind] <;> rfl
+      except_ok_bind] <;> rfl
 
 /-- A plain line of a plain sink: the search's prelude if nothing is written yet in this search,
 the line's prelude, the line and a terminator if it has none. -/
@@ -452,7 +452,7 @@ theorem StandardSink.writeRun_eq (se : Searcher) (s : StandardSink M Cache) (mat
     simp only [pure, Except.pure, StandardImpl.new, StandardImpl.config, StandardImpl.path]
     all_goals
       by_cases hh : config.heading = true <;> cases ht : config.pathTerminator <;> rcases path with _ | p <;>
-      simp only [plainPathPrefix, hh, ht, ite_true, ite_false, Bool.false_eq_true, Bool.not_eq_true]
+      simp only [plainPathPrefix, hh, ht, ite_true, ite_false, Bool.false_eq_true]
     all_goals
       split
       · rename_i h
@@ -468,7 +468,7 @@ theorem StandardSink.writeRun_eq (se : Searcher) (s : StandardSink M Cache) (mat
   · simp only [hc, beq_iff_eq, ite_false, bind, Except.bind, pure, Except.pure]
     all_goals
       by_cases hh : config.heading = true <;> cases ht : config.pathTerminator <;> rcases path with _ | p <;>
-      simp only [plainPathPrefix, hh, ht, ite_true, ite_false, Bool.false_eq_true, Bool.not_eq_true]
+      simp only [plainPathPrefix, hh, ht, ite_true, ite_false, Bool.false_eq_true]
     all_goals
       split
       · rename_i h
@@ -480,7 +480,7 @@ theorem StandardSink.writeRun_eq (se : Searcher) (s : StandardSink M Cache) (mat
         simp only [copySlice_end, CounterWriter.write_eq]
         split <;> simp [ByteArray.append_assoc, Nat.add_sub_cancel' h1] <;> omega
       · rw [runLines_acc]
-        simp [CounterWriter.write_eq, ByteArray.append_assoc] <;> omega
+        simp [CounterWriter.write_eq] <;> omega
 end
 
 section
