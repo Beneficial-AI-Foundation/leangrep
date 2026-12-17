@@ -181,6 +181,7 @@ rules:
   description, Lean name), ordered Security, Privacy, Stability, Correctness. It is kept alongside the
   Challenge for now. The docstrings, the Challenge and specs.csv say the same thing:
   `SRC/scripts/gen-specs-csv.py` writes specs.csv from the docstrings, and its `--check` (in CI) checks both.
+  `SRC/TOOLS/specs_csv.py` is the Guide's name for it (`--check`, `--output FILE`), a wrapper.
 - Never weaken a statement to make it provable; never describe a guarantee as proved without a
   checked proof; no sorry/admit; only the axioms propext, Classical.choice, Quot.sound.
 - veriapps-build.toml builds offline from pinned [[source]] files only; no URLs, no downloads.
