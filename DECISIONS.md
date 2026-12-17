@@ -3330,6 +3330,8 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   - The error texts the entry describes were compared with rg 15.2.0 by hand on 2026-12-14: no pattern, a missing
     file (`… No such file or directory (os error 2)`) and an unclosed group (the pattern with `^` under it) print
     the same apart from the `leangrep: ` prefix.
+  *Amended by A-98 (2026-12-17): `CHANGELOG.md` now lists the review's fixes under 0.1.0-poc.2.1, not 0.1.0-poc.2
+  (Q-95).*
 - **A-97 (Windows x86-64; D-014, D-030, A-40; 2026-12-15, the user, session 496).** leangrep builds and runs on
   Windows 10 1903 and later, x86-64 (PR #15). What differs there is in the IO layer and the C shims; nothing in SPEC or
   PROOF changed, and every Lean change is under `System.Platform.isWindows`, so Linux and macOS do what they did.
@@ -3358,6 +3360,24 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     `os error 32`; D-015 compares no stderr); hyperlinks' Windows forms; `lake test` is not run on Windows.
   - **Release:** `veriapps-build.toml` builds `windows-x86_64` with `SRC/packaging/windows/release.ps1` (Lean's own
     clang, the MinGW-w64 headers unpacked from MSYS2 packages), and checks it with `test_windows.py`.
+- **A-98 (0.1.0-poc.2.2; A-93, A-96, A-97; 2026-12-17, the user, session 497).** PR #16 (jinxinglim, commit `ff32cd0`),
+  after the VeriApps review of 15-16 Dec 2026, accepted with this entry added:
+  - **Version.** `lakefile.lean` and `Doc/Version.lean` say 0.1.0-poc.2.2. The release VeriApps calls 0.1.0-poc.2.1
+    printed `0.1.0-poc.2`. Both places are still kept by hand (A-93), and `SRC/packaging/check_version.py` makes them
+    agree: CI runs it after the build, and it fails when the built `leangrep --version` does not start with
+    `leangrep <lakefile version> ` (STORE-10). It cannot tell whether either is the version being released.
+  - **`SRC/TOOLS/specs_csv.py`.** The VeriApps Guide's name for `SRC/scripts/gen-specs-csv.py` (`--check`,
+    `--output FILE`): a wrapper that runs the script from the repository root, from any working directory. CI's
+    specs.csv step runs `specs_csv.py --check` (VAL-3). `gen-specs-csv.py` stays the command that does the work.
+  - **`CHANGELOG.md`.** A 0.1.0-poc.2.1 entry (2026-12-15) holds the review's fixes (A-93 to A-95) and Windows (A-97);
+    the 0.1.0-poc.2 entry keeps LICENSE, the 7 Challenge claims and the Mac download. This matches the tree: the fixes
+    are not ancestors of `5a43a76`, the base of avrevic's branch, which has LICENSE and the 7 claims. It holds only if
+    VeriLib built 0.1.0-poc.2 from that branch (Q-95).
+  - **The download's README** gives the speed as about 2.2 times rg's time on average over the 54 benchmark cases
+    (session 487's geometric mean, as README.md says), up to about 7.5 times, and up to about 10 times on some
+    searches of one large file, measured on a Mac. The last two figures are the PR's: no table in this repository
+    records them (Q-96).
+  - Open questions: Q-19, Q-42, Q-43, Q-95 and Q-96; numbering continues from Q-97.
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
 P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):
@@ -4124,6 +4144,14 @@ the answer.` Numbering continues from Q-74.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
+- **Q-95 (A-96, A-98; CHANGELOG.md).** Was VeriApps' 0.1.0-poc.2 built from avrevic's `veriapps/standard-layout`
+  (`5a43a76` plus `CHANGELOG.md`), and 0.1.0-poc.2.1 from `main` after A-93 to A-97? `CHANGELOG.md` says so since
+  PR #16; A-96 said 0.1.0-poc.2 had the review's fixes. If 0.1.0-poc.2 was built from `main` at `5ab6793`, the fixes
+  go back under 0.1.0-poc.2 and the 0.1.0-poc.2.1 entry keeps Windows and the version line. Nothing else waits on it.
+- **Q-96 (A-98; SRC/packaging/README.release.md).** Where do "up to about 7.5 times" and "up to about 10 times on some
+  searches of one large file (measured on a Mac)" come from? The Linux tables of this repository have the 2.2 times
+  average only (session 487), and BENCHMARK.md's maximum, 10.6 times, is an older Linux run. The table behind the
+  figures should be recorded (PROGRESS.md "Performance notes"), or the sentence cut to what a recorded table shows.
 Q-35 was settled for this phase in A-33.
 Q-74, Q-75 and Q-78 were answered as A-59 (their text is this file at commit `92605a1`); Q-76 and Q-77 were rewritten there.
 Q-77 was answered as A-60 (its text is this file at commit `c47cc15`).

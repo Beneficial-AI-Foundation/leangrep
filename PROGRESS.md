@@ -27474,3 +27474,30 @@ Checks on Linux:
   PRIMARY specs`.
 
 PORT_MAP.md: no row changes.
+
+## Session 497: 2026-12-17: PR #16, version 0.1.0-poc.2.2, reviewed and completed (A-98)
+
+PR #16 (jinxinglim, `ff32cd0`) reviewed on its branch: the version is 0.1.0-poc.2.2 in `lakefile.lean`,
+`Doc/Version.lean` and the `flags` test; `SRC/packaging/check_version.py` (CI, after the build) fails when
+`--version` does not print the lakefile's version; `SRC/TOOLS/specs_csv.py` is the VeriApps Guide's name for
+`gen-specs-csv.py` and CI's specs.csv step; `CHANGELOG.md` gets 0.1.0-poc.2.1 and 0.1.0-poc.2.2 entries; the download's
+README gives the speed figures. The PR had no DECISIONS.md or PROGRESS.md entry. This session added A-98, an amendment
+note under A-96 and this entry, and made CI run both scripts with `python3 -I`, as the repository's other Python
+commands are run. Two questions only the user (or the PR's author) can answer are Q-95 (which tree VeriApps' 0.1.0-poc.2
+was built from: the CHANGELOG's split holds only for avrevic's branch, whose base `5a43a76` has LICENSE and the 7 claims
+but none of A-93 to A-95) and Q-96 (the table behind the README's "up to about 7.5 times" and "about 10 times").
+
+The scripts checked by hand: `check_version.py` exits 1 on a lakefile that says another version and on a missing
+binary; `specs_csv.py --check` passes from the root and from another directory; `--output` writes a file equal to
+`specs.csv`; no arguments print the usage and exit 1.
+
+Checks (on `ff32cd0`; this session's commit changes Markdown and `ci.yml` only):
+- `lake build`: `Build completed successfully (413 jobs).`
+- `lake test`: 82 summary lines, 733167 passed, 0 failed, 25968 skipped.
+- `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`.
+- `lint: ok`.
+- `python3 -I SRC/TOOLS/specs_csv.py --check`: `specs.csv: matches the PRIMARY docstrings`, `SPEC/Challenge: 7
+  claims match the PRIMARY specs`.
+- `python3 -I ../packaging/check_version.py lakefile.lean .lake/build/bin/leangrep`: `version ok: 0.1.0-poc.2.2`.
+
+PORT_MAP.md: no row changes (PR #16 updated the `flags/doc/version.rs` row).
