@@ -43,6 +43,11 @@ jobs:
       - name: Lint
         run: SRC/scripts/lint.sh
 
-      # specs.csv must say what the PRIMARY docstrings say (A-87, A-94).
+      # specs.csv must say what the PRIMARY docstrings say (A-87, A-94), through the Guide's command (VAL-3).
       - name: specs.csv matches the PRIMARY docstrings
-        run: python3 -I SRC/scripts/gen-specs-csv.py --check SRC/LEAN/SPEC specs.csv
+        run: python3 -I SRC/TOOLS/specs_csv.py --check
+
+      # --version must print the version in lakefile.lean: the two are kept by hand (STORE-10, A-93).
+      - name: --version matches lakefile.lean
+        working-directory: SRC/LEAN
+        run: python3 -I ../packaging/check_version.py lakefile.lean .lake/build/bin/leangrep

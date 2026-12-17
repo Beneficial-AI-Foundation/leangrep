@@ -21,8 +21,9 @@ The exit code is 0 when something matched, 1 when nothing did and 2 on an error.
 
 - For every supported flag, leangrep prints what `rg -j1 --no-mmap` 15.2.0 prints. Its tests
   check this on 2,903 command lines.
-- It is single-threaded and slower than rg: about 2 times rg's time on its benchmarks, more on
-  some searches.
+- It is single-threaded and slower than rg: on its 54 benchmark cases about 2.2 times rg's time on
+  average and up to about 7.5 times, and up to about 10 times on some searches of one large file (measured
+  on a Mac).
 - These flags are recognised and refused with an error (`--help` lists them too): PCRE2 (`-P`,
   `--pcre2` and the other PCRE2 flags), `-E`/`--encoding`, `-z`/`--search-zip`, `--pre`,
   `--pre-glob`, `--one-file-system`, `--hostname-bin`, `--generate`, `--hyperlink-format` (except
