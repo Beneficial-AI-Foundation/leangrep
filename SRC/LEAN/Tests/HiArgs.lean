@@ -137,7 +137,8 @@ def runSort : TestM Unit := do
       | .error e => check s!"supported {repr kind}, a missing executable" (e.startsWith "sorting by ") e
   match ← ({ reverse := false, kind := .created } : SortMode).supported with
   | .ok () => fail "supported created" "expected an error"
-  | .error e => check "supported created" (e.startsWith "sorting by creation time isn't supported: ") e
+  | .error e =>
+    checkEq "supported created" e "sorting by creation time isn't supported: leangrep does not read creation times"
   -- `from_low_args` checks it before anything else; `--sort path` and the times pass.
   errors "supported" ["--sort", "created", "a", "/"]
   errors "supported" ["--sortr", "created", "a", "/"]

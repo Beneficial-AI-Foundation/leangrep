@@ -151,8 +151,7 @@ def patterns_from_path : TestM Unit := do
     -- A directory opens but cannot be read: `"{path}:{err}"`.
     match ← patternsFromPath (p "dir") with
     | .ok _ => fail s!"{n} directory" "expected an error"
-    | .error e =>
-      check s!"{n} directory" (e.startsWith s!"{p "dir"}:" && !e.startsWith s!"{p "dir"}: ") e
+    | .error e => checkEq s!"{n} directory" e s!"{p "dir"}:Is a directory (os error 21)"
 
 /-- Run `act` with stdin replaced by `input`. -/
 def withStdin (input : ByteArray) (act : IO α) : IO α := do

@@ -27511,3 +27511,25 @@ the table under "Performance notes" and its figures in `SRC/packaging/README.rel
 Q-96 moved off the open questions. Markdown only: no build or test is affected.
 
 PORT_MAP.md: no row changes.
+
+## Session 497, continued (2): PR #17, two error messages, reviewed and completed (A-100)
+
+PR #17 (jinxinglim, `145cf00`, stacked on PR #16) reviewed with `origin/main` merged in (clean merge): `Os.IO.displayError`
+prints `Is a directory (os error 21)` for code 21 off Windows, where Lean's libuv text was "illegal operation on a
+directory"; `--sort created` is refused with leangrep's own reason. Compared with rg 15.2.0 by hand: `-f DIR` and
+`RIPGREP_CONFIG_PATH=DIR` print what rg prints; `--ignore-file DIR` lacked rg's `line 1:`, an older gap the PR's
+CHANGELOG line claimed fixed. This session fixed it (`GitignoreBuilder.addPath` tags a read error after the open with
+line 1, as Rust's `add` does; test `extras add folder`, suite `ignore-dir`), moved the `Log.debug` line number of
+`addPath` to its new line (84), corrected the TESTING.md row's wording, and recorded the PR as A-100.
+
+Checks (this session's commit, on the merge of `origin/main` and PR #17):
+- `lake build`: `Build completed successfully (413 jobs).`
+- `lake test`: 82 summary lines, 733168 passed, 0 failed, 25968 skipped (one more than before: `extras add folder`).
+- `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`.
+- `lint: ok`.
+- `python3 -I SRC/TOOLS/specs_csv.py --check`: `specs.csv: matches the PRIMARY docstrings`, `SPEC/Challenge: 7
+  claims match the PRIMARY specs`.
+- By hand against rg 15.2.0: `-f DIR`, `RIPGREP_CONFIG_PATH=DIR` and `--ignore-file DIR` print rg's messages, with
+  the `leangrep: ` prefix in place of `rg: `.
+
+PORT_MAP.md: no row changes.
