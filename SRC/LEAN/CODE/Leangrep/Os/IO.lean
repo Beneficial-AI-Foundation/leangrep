@@ -47,16 +47,19 @@ namespace Leangrep.Os.IO
 open System.Platform (isWindows)
 
 /-- Rust's `Display` of an `io::Error`: an OS error is its `strerror` text and code,
-`"{strerror} (os error {code})"`. Lean's `details` is that `strerror` text
-(`lean_decode_io_error`) with its first letter made lower case by the v4.35 runtime; every glibc
-`strerror` text starts with a capital, so `capitalize` gives it back. A Lean user error is its
-message. -/
+`"{strerror} (os error {code})"`. Lean's `details` is libuv's text (`lean_decode_io_error` calls
+`uv_strerror` in v4.35), which starts with a small letter and is otherwise the `strerror` text for the
+common errors, so `capitalize` gives that. Not for `EISDIR` (21 on Linux and macOS: `-f` with a
+folder), which libuv calls "illegal operation on a directory"; the text of `strerror` is written
+out here. A few rarer texts still differ (a link to itself: "Too many symbolic links encountered").
+A Lean user error is its message. -/
 def displayError : IO.Error → String
   | .alreadyExists _ c d | .otherError c d | .resourceBusy c d | .resourceVanished c d
   | .unsupportedOperation c d | .hardwareFault c d | .unsatisfiedConstraints c d
   | .illegalOperation c d | .protocolError c d | .timeExpired c d | .interrupted _ c d
   | .noFileOrDirectory _ c d | .invalidArgument _ c d | .permissionDenied _ c d
   | .resourceExhausted _ c d | .inappropriateType _ c d | .noSuchThing _ c d =>
+    let d := if c == 21 && !isWindows then "is a directory" else d
     s!"{d.capitalize} (os error {c})"
   | .unexpectedEof => "unexpected end of file"
   | .userError msg => msg

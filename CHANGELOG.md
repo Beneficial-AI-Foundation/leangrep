@@ -5,6 +5,10 @@
 Small fixes after the VeriApps review of 15–16 Dec 2026, and the Windows changes made after 0.1.0-poc.2.1:
 
 - `leangrep --version` prints 0.1.0-poc.2.2.
+- `--sort created` and `--sortr created`, which leangrep refuses, say that leangrep does not read creation times,
+  not that the platform has none.
+- On Linux and macOS, reading a folder as a file (`-f`, `RIPGREP_CONFIG_PATH`, `--ignore-file`) says
+  "Is a directory (os error 21)", as rg does.
 - The download's README gives the speed as measured: about 2.2 times rg's time on average over the benchmark
   cases, and up to about 10 times on some searches.
 - On Windows, results show paths as rg does: separators as they were typed, and `\` where leangrep adds a name.

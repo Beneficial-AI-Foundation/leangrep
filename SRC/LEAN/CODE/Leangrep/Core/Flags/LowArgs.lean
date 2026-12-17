@@ -21,7 +21,10 @@ Deliberate differences from the Rust:
   metadata of `/proc/self/exe` (Linux only, D-014; by bytes, through `Os.IO`, so an executable at
   a path that is not UTF-8 works: `IO.appPath` is lossy) where Rust reads `current_exe()`'s, which
   is that link's target (a deleted executable is the one case that differs). Lean's `IO.FS.Metadata` has no
-  creation time, so `created` always takes Rust's own branch for a system without one (D-027).
+  creation time, so `created` is always refused (D-027). The reason is leangrep's own: Rust's
+  ("creation time is not available on this platform currently") would blame the system, which may well
+  keep creation times (rg sorts by them on macOS, on Windows, and on Linux where it can read a birth
+  time: D-027).
 -/
 namespace Leangrep.Core.Flags
 
@@ -196,8 +199,7 @@ def SortMode.supported (self : SortMode) (exe : String := Os.IO.selfExe) :
   -- ponytail: `IO.FS.Metadata` has no creation time, so this never succeeds; `statx` through
   -- FFI would give one (D-027, a TESTING.md "Known divergences" row).
   | .created =>
-    return .error "sorting by creation time isn't supported: creation time is not available on \
-      this platform currently"
+    return .error "sorting by creation time isn't supported: leangrep does not read creation times"
 
 inductive TypeChange where
   | clear (name : String)
