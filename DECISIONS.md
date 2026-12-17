@@ -3403,6 +3403,19 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     times", in place of Rust's "creation time is not available on this platform currently": the system may well keep
     creation times, and rg reads them where it can. A deliberate difference from Rust's text (D-015 compares no
     stderr); `Core/Flags/LowArgs.lean`'s header and TESTING.md's "Known divergences" row say so.
+- **A-101 (a build without warnings; A-87, A-91; 2026-12-17, the user, session 498).** `lake build` printed 480
+  warnings and the test driver 1; all are fixed without changing behaviour, and the build is to stay at 0. The rules:
+  - **Deprecated lemmas** take the name Lean gives as the replacement (`if_pos` is `ite_eq_left`, `if_neg`
+    `ite_eq_right`, `dif_pos` `dite_eq_left`, `dif_neg` `dite_eq_right`: same signatures).
+  - **A simp argument** the linter reports unused is removed.
+  - **An unused name** in CODE, PROOF or Tests is prefixed with `_` (`_h`), as the linter suggests. The linter does not
+    see uses in `decreasing_by` or `clear`: those lines name the prefixed variable (`_hj`, `_h`, `_hsum`). An unused
+    `include`d section variable is dropped with `omit … in`, and the theorem's calls drop the argument.
+  - **In SPEC**, a named hypothesis no statement refers to is written as an anonymous premise (`… (i : Nat),
+    hay.size < USize.size → …`, the body in parentheses when it is an `↔`). The proposition is the same up to binder
+    names: a hash of every `LeangrepSpec` constant's type and value (Lean's `Expr.hash` ignores binder names) is
+    unchanged, and so are the spec graph, `specs.csv` and the Challenge, which names the defs only. The plan offered
+    `_hsz` instead. The plan came back unedited, so the default was taken: undoing it means redoing the SPEC commit.
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
 P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):

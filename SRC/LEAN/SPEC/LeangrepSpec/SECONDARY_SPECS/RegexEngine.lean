@@ -65,11 +65,11 @@ of the byte and multi-text searches (libc's memchr, leangrep's Teddy) returns wh
 definitions return (checked by tests, not proved).
 -/
 def _root_.LeangrepSpec.regex_half_search_correct : Prop :=
-  ∀ (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (re : Regex)
-      (hok : (Regex.builder.configure cfg).buildManyFromHir hirs = .ok re)
-      (hutf8 : cfg.utf8Empty = false) (hkind : cfg.matchKind = .leftmostFirst) (htw : TwoWayAgrees)
-      (input : Input) (hin : input.Valid) (hno : input.anchored = .no)
-      (hearly : input.earliest = false) (c : Cache) (hc : re.CacheOf c),
+  ∀ (cfg : Config) (hirs : Array Hir), (∀ h ∈ hirs.toList, h.WF) → ∀ (re : Regex),
+      (Regex.builder.configure cfg).buildManyFromHir hirs = .ok re →
+      cfg.utf8Empty = false → cfg.matchKind = .leftmostFirst → TwoWayAgrees →
+      ∀ (input : Input), input.Valid → input.anchored = .no →
+      input.earliest = false → ∀ (c : Cache), re.CacheOf c →
     HalfSpec (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input
       ((re.searchHalfWith input).run c).1
 
@@ -128,23 +128,23 @@ C code the compiled program runs in place of the byte and multi-text searches (l
 leangrep's Teddy) returns what their Lean definitions return (checked by tests, not proved).
 -/
 def _root_.LeangrepSpec.lazy_dfa_forward_search_correct : Prop :=
-  ∀ (comp : Compiler) (hirs : Array RegexSyntax.Hir) (cfg : Config) (nfa : NFA) (dfa : DFA)
-      (hcomp : comp.compile hirs = .ok nfa) (hwfh : ∀ h ∈ hirs.toList, h.WF)
-      (hrevc : comp.config.getReverse = false)
-      (hok : (Builder.new.configure cfg).buildFromNfa nfa = .ok dfa) (hwf : nfa.WF)
-      (hsa : nfa.StartsAnchored)
-      (hapre : nfa.startAnchored = nfa.startUnanchored → cfg.getPrefilter = none)
-      (hutf8 : nfa.utf8 = false) (hrev : nfa.reverse = false)
-      (hkind : cfg.getMatchKind = .leftmostFirst)
-      (hun : ∀ (hay : ByteArray) (hs s0 e : Nat) (pid : PatternID), hs ≤ s0 → (NFA.AcceptsFrom nfa hay hs nfa.startUnanchored pid s0 e ↔ ∃ s, s0 ≤ s ∧ (s = s0 ∨ s ≤ hay.size) ∧ NFA.AcceptsFrom nfa hay hs nfa.startAnchored pid s e)),
-    ∃ Inv : Cache → Prop, Inv (Cache.new dfa) ∧
+  ∀ (comp : Compiler) (hirs : Array RegexSyntax.Hir) (cfg : Config) (nfa : NFA) (dfa : DFA),
+      comp.compile hirs = .ok nfa → (∀ h ∈ hirs.toList, h.WF) →
+      comp.config.getReverse = false →
+      (Builder.new.configure cfg).buildFromNfa nfa = .ok dfa → nfa.WF →
+      nfa.StartsAnchored →
+      (nfa.startAnchored = nfa.startUnanchored → cfg.getPrefilter = none) →
+      nfa.utf8 = false → nfa.reverse = false →
+      cfg.getMatchKind = .leftmostFirst →
+      (∀ (hay : ByteArray) (hs s0 e : Nat) (pid : PatternID), hs ≤ s0 → (NFA.AcceptsFrom nfa hay hs nfa.startUnanchored pid s0 e ↔ ∃ s, s0 ≤ s ∧ (s = s0 ∨ s ≤ hay.size) ∧ NFA.AcceptsFrom nfa hay hs nfa.startAnchored pid s e)) →
+    (∃ Inv : Cache → Prop, Inv (Cache.new dfa) ∧
       ∀ input c, Inv c → input.anchored = .no →
         Inv ((dfa.trySearchFwd input).run c).2 ∧
         (input.Valid →
           (∀ pre, cfg.getPrefilter = some pre → PrefilterSkips pre input (nfa.Starts input)) →
           ∀ m, ((dfa.trySearchFwd input).run c).1 = .ok m →
             (input.earliest = false → nfa.HalfSpec input m) ∧
-            (m.isSome ↔ ∃ pid s e, nfa.InputMatch input pid s e))
+            (m.isSome ↔ ∃ pid s e, nfa.InputMatch input pid s e)))
 
 end Leangrep.RegexAutomata.Hybrid.DFA
 
@@ -159,9 +159,9 @@ is shorter than the shortest possible match, or the pattern must start or end wh
 window does not), then indeed no well-formed pattern matches anywhere in that valid search window.
 -/
 def _root_.LeangrepSpec.impossible_search_check_sound : Prop :=
-  ∀ (config : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (input : Input)
-      (hin : input.Valid) (himp : (RegexInfo.new config hirs).isImpossible input = true)
-      (lm : LookMatcher),
+  ∀ (config : Config) (hirs : Array Hir), (∀ h ∈ hirs.toList, h.WF) → ∀ (input : Input),
+      input.Valid → (RegexInfo.new config hirs).isImpossible input = true →
+      ∀ (lm : LookMatcher),
     ∀ pid s e, ¬ InputMatch lm hirs input pid s e
 
 end Leangrep.RegexAutomata.Meta.RegexInfo
@@ -177,8 +177,8 @@ it runs on: leangrep's combined search (the fast engine with the fallback for wh
 returns exactly what the always-available engine alone returns, and leaves its working memory valid.
 -/
 def _root_.LeangrepSpec.core_search_falls_back : Prop :=
-  ∀ (core : Core) (Valid : Cache → Prop) (hyp : Hyp core Valid) (input : Input) (c : Cache)
-      (hc : Valid c),
+  ∀ (core : Core) (Valid : Cache → Prop), Hyp core Valid → ∀ (input : Input) (c : Cache),
+      Valid c →
     ((core.search input).run c).1 = ((core.searchNofail input).run c).1 ∧
       Valid ((core.search input).run c).2
 
@@ -228,12 +228,12 @@ optional quick pre-scan never reports a position before the window and never ski
 where a match could start.
 -/
 def _root_.LeangrepSpec.pikevm_search_correct : Prop :=
-  ∀ (cfg : PikeVM.Config) (nfa : NFA) (vm : PikeVM)
-      (hok : (PikeVM.Builder.new.configure cfg).buildFromNfa nfa = .ok vm) (hwf : nfa.WF)
-      (hsa : nfa.StartsAnchored) (hutf8 : nfa.utf8 = false)
-      (hkind : cfg.getMatchKind = .leftmostFirst) (hsz : nfa.states.size ≤ StateID.LIMIT)
-      (hmono : ∀ pre, cfg.getPrefilter = some pre → ∀ hay span sp, hay.size < USize.size → pre.find hay span = some sp → span.start ≤ sp.start),
-    ∃ Inv : PikeVM.Cache → Prop, Inv vm.createCache ∧
+  ∀ (cfg : PikeVM.Config) (nfa : NFA) (vm : PikeVM),
+      (PikeVM.Builder.new.configure cfg).buildFromNfa nfa = .ok vm → nfa.WF →
+      nfa.StartsAnchored → nfa.utf8 = false →
+      cfg.getMatchKind = .leftmostFirst → nfa.states.size ≤ StateID.LIMIT →
+      (∀ pre, cfg.getPrefilter = some pre → ∀ hay span sp, hay.size < USize.size → pre.find hay span = some sp → span.start ≤ sp.start) →
+    (∃ Inv : PikeVM.Cache → Prop, Inv vm.createCache ∧
       (∀ input slots c, Inv c → input.haystack.size < USize.size → Inv ((vm.searchSlots input slots).run c).2) ∧
       (∀ input c, Inv c → input.haystack.size < USize.size → Inv ((vm.searchHalf input).run c).2) ∧
       (∀ input c, Inv c → input.Valid → input.anchored = .no → input.earliest = false →
@@ -241,7 +241,7 @@ def _root_.LeangrepSpec.pikevm_search_correct : Prop :=
         nfa.HalfSpec input ((vm.searchHalf input).run c).1) ∧
       (∀ input c, Inv c → input.Valid → input.anchored = .no →
         (∀ pre, cfg.getPrefilter = some pre → PrefilterSkips pre input (nfa.Starts input)) →
-        (((vm.isMatch input).run c).1 = true ↔ ∃ pid s e, nfa.InputMatch input pid s e))
+        (((vm.isMatch input).run c).1 = true ↔ ∃ pid s e, nfa.InputMatch input pid s e)))
 
 end Leangrep.RegexAutomata.Nfa.Thompson.PikeVM
 
@@ -256,8 +256,8 @@ working memory it runs on: leangrep's combined search for the end of a match ret
 the always-available engine alone returns, and leaves its working memory valid.
 -/
 def _root_.LeangrepSpec.core_half_search_falls_back : Prop :=
-  ∀ (core : Core) (Valid : Cache → Prop) (hyp : HypHalf core Valid) (input : Input) (c : Cache)
-      (hc : Valid c),
+  ∀ (core : Core) (Valid : Cache → Prop), HypHalf core Valid → ∀ (input : Input) (c : Cache),
+      Valid c →
     ((core.searchHalf input).run c).1 = ((core.searchHalfNofail input).run c).1 ∧
       Valid ((core.searchHalf input).run c).2
 
@@ -274,8 +274,8 @@ working memory it runs on: leangrep's combined yes/no check returns exactly what
 always-available engine alone returns, and leaves its working memory valid.
 -/
 def _root_.LeangrepSpec.core_is_match_falls_back : Prop :=
-  ∀ (core : Core) (Valid : Cache → Prop) (hyp : HypIsMatch core Valid) (input : Input) (c : Cache)
-      (hc : Valid c),
+  ∀ (core : Core) (Valid : Cache → Prop), HypIsMatch core Valid → ∀ (input : Input) (c : Cache),
+      Valid c →
     ((core.isMatch input).run c).1 = ((core.isMatchNofail input).run c).1 ∧
       Valid ((core.isMatch input).run c).2
 
@@ -293,8 +293,8 @@ the always-available engine alone returns, for a correctly sized table of positi
 working memory valid.
 -/
 def _root_.LeangrepSpec.core_search_slots_falls_back : Prop :=
-  ∀ (core : Core) (Valid : Cache → Prop) (hyp : HypSlots core Valid) (input : Input)
-      (slots : Array (Option Nat)) (hs : core.GoodSlots slots) (c : Cache) (hc : Valid c),
+  ∀ (core : Core) (Valid : Cache → Prop), HypSlots core Valid → ∀ (input : Input)
+      (slots : Array (Option Nat)), core.GoodSlots slots → ∀ (c : Cache), Valid c →
     ((core.searchSlots input slots).run c).1 = ((core.searchSlotsNofail input slots).run c).1 ∧
       Valid ((core.searchSlots input slots).run c).2
 

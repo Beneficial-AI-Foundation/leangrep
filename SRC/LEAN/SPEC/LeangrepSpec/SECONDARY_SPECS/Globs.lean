@@ -54,7 +54,7 @@ When leangrep treats a glob as a plain literal path, the glob matches a path exa
 is that literal.
 -/
 def _root_.LeangrepSpec.glob_literal_strategy : Prop :=
-  ∀ (g : Glob) (lit : String) (h : g.literal = some lit) (p : ByteArray),
+  ∀ (g : Glob) (lit : String), g.literal = some lit → ∀ (p : ByteArray),
     GlobMatches g p ↔ p = lit.toUTF8
 
 end Leangrep.Globset
@@ -66,8 +66,8 @@ When leangrep treats a glob of the form **/name as a file-name literal, the glob
 has a file name (or the empty path) exactly when the path's file name is that name.
 -/
 def _root_.LeangrepSpec.glob_basename_literal_strategy : Prop :=
-  ∀ (g : Glob) (lit : String) (h : g.basenameLiteral = some lit) (p : ByteArray) (hp : HasName p),
-    GlobMatches g p ↔ (Candidate.fromBytes p).basename = lit.toUTF8
+  ∀ (g : Glob) (lit : String), g.basenameLiteral = some lit → ∀ (p : ByteArray), HasName p →
+    (GlobMatches g p ↔ (Candidate.fromBytes p).basename = lit.toUTF8)
 
 end Leangrep.Globset
 
@@ -78,8 +78,8 @@ When leangrep treats a glob of the form *.ext as an extension check, the glob ma
 has a file name (or the empty path) exactly when the path's extension is that extension.
 -/
 def _root_.LeangrepSpec.glob_extension_strategy : Prop :=
-  ∀ (g : Glob) (ext : String) (h : g.ext = some ext) (p : ByteArray) (hp : HasName p),
-    GlobMatches g p ↔ (Candidate.fromBytes p).ext = ext.toUTF8
+  ∀ (g : Glob) (ext : String), g.ext = some ext → ∀ (p : ByteArray), HasName p →
+    (GlobMatches g p ↔ (Candidate.fromBytes p).ext = ext.toUTF8)
 
 end Leangrep.Globset
 
@@ -90,7 +90,7 @@ When leangrep files a glob under its prefix strategy, the glob matches a path ex
 starts with that prefix.
 -/
 def _root_.LeangrepSpec.glob_prefix_strategy : Prop :=
-  ∀ (g : Glob) (pre : String) (h : MatchStrategy.new g = .prefix pre) (p : ByteArray),
+  ∀ (g : Glob) (pre : String), MatchStrategy.new g = .prefix pre → ∀ (p : ByteArray),
     GlobMatches g p ↔ Strategy.startsWith pre.toUTF8 p = true
 
 end Leangrep.Globset
@@ -103,8 +103,8 @@ ends with that suffix, or, for a suffix that starts at a path component, the pat
 without its leading slash.
 -/
 def _root_.LeangrepSpec.glob_suffix_strategy : Prop :=
-  ∀ (g : Glob) (suf : String) (comp : Bool) (h : MatchStrategy.new g = .suffix suf comp)
-      (p : ByteArray),
+  ∀ (g : Glob) (suf : String) (comp : Bool), MatchStrategy.new g = .suffix suf comp →
+      ∀ (p : ByteArray),
     GlobMatches g p ↔ (Strategy.endsWith suf.toUTF8 p = true ∨ (comp = true ∧ p = (suf.drop 1).toString.toUTF8))
 
 end Leangrep.Globset
@@ -116,8 +116,8 @@ leangrep's executable description of what a glob pattern (as in *.rs) matches ag
 the mathematical definition the other proofs use, for every glob without {a,b} alternatives.
 -/
 def _root_.LeangrepSpec.runnable_glob_semantics_agrees : Prop :=
-  ∀ (o : GlobOptions) (ts : List Token) (h : ∀ t, t ∈ ts → ∀ alts, t ≠ .alternates alts)
-      (w : List UInt8),
+  ∀ (o : GlobOptions) (ts : List Token), (∀ t, t ∈ ts → ∀ alts, t ≠ .alternates alts) →
+      ∀ (w : List UInt8),
     matchesB o ts w = true ↔ Matches o ts w
 
 end Leangrep.Globset

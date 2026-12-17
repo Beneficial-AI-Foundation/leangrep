@@ -57,11 +57,11 @@ whose size fits the computer's address range.
 -/
 def _root_.LeangrepSpec.fast_line_search_same : Prop :=
   ∀ {M Caps MErr Cache S : Type} {m : Type → Type} [Monad m] [LawfulMonad m]
-      [Matcher M Caps MErr Cache] [ToString MErr] [Sink S m] (buf : ByteArray) (c : Core M Cache S)
-      (hsz : buf.size < USize.size)
-      (hscan : ∀ (pos : Nat) (cache : Cache) (r : Core.RunScan), Matcher.scanCandidateLines c.matcher buf pos cache r (Core.runStep buf c.searcher.config.lineTerm.asByte) = Matcher.scanLines (Matcher.findCandidateLineWindow c.matcher buf) buf.size (Core.runStep buf c.searcher.config.lineTerm.asByte) (buf.size + 1) pos cache r)
-      (P : S → Prop) (hsink : Sink.TakesRuns S m c.searcher P)
-      (hP : Sink.mayQuit (m := m) c.sink c.searcher = false → P c.sink),
+      [Matcher M Caps MErr Cache] [ToString MErr] [Sink S m] (buf : ByteArray) (c : Core M Cache S),
+      buf.size < USize.size →
+      (∀ (pos : Nat) (cache : Cache) (r : Core.RunScan), Matcher.scanCandidateLines c.matcher buf pos cache r (Core.runStep buf c.searcher.config.lineTerm.asByte) = Matcher.scanLines (Matcher.findCandidateLineWindow c.matcher buf) buf.size (Core.runStep buf c.searcher.config.lineTerm.asByte) (buf.size + 1) pos cache r) →
+      ∀ (P : S → Prop), Sink.TakesRuns S m c.searcher P →
+      (Sink.mayQuit (m := m) c.sink c.searcher = false → P c.sink) →
     Core.matchByLineFast (m := m) buf c = Core.matchByLineFastLoop buf c
 
 end Leangrep.Searcher.Core
@@ -73,9 +73,9 @@ The receiver of results that passes output on as it is produced keeps the rules 
 receiver whenever the receiver it wraps keeps them and has no output waiting.
 -/
 def _root_.LeangrepSpec.drain_sink_takes_runs : Prop :=
-  ∀ {S : Type} [Searcher.Sink S IO] (se : Searcher) (P : S → Prop)
-      (h : Searcher.Sink.TakesRuns S IO se P) (take : S → ByteArray × S)
-      (write : ByteArray → IO Unit) (htake : ∀ s, P s → take s = (ByteArray.empty, s)),
+  ∀ {S : Type} [Searcher.Sink S IO] (se : Searcher) (P : S → Prop),
+      Searcher.Sink.TakesRuns S IO se P → ∀ (take : S → ByteArray × S)
+      (write : ByteArray → IO Unit), (∀ s, P s → take s = (ByteArray.empty, s)) →
     Searcher.Sink.TakesRuns (DrainSink S) IO se (fun d => P d.inner ∧ d.take = take ∧ d.write = write)
 
 end Leangrep.Core.SearchWorker.DrainSink
@@ -87,8 +87,8 @@ Taking the pending output of a summary receiver that has none gives nothing and 
 unchanged.
 -/
 def _root_.LeangrepSpec.summary_take_empty : Prop :=
-  ∀ {M Cache : Type} (s : Printer.SummarySink M Cache)
-      (h : s.summary.wtr.wtr.bytes = ByteArray.empty),
+  ∀ {M Cache : Type} (s : Printer.SummarySink M Cache),
+      s.summary.wtr.wtr.bytes = ByteArray.empty →
     (let (bytes, summary) := s.summary.takeOutput
      (bytes, { s with summary })) = (ByteArray.empty, s)
 
@@ -103,7 +103,7 @@ while it is not set to stop at the first match, provided the matcher never repor
 -/
 def _root_.LeangrepSpec.summary_sink_takes_runs : Prop :=
   ∀ {M Caps MErr Cache : Type} [Matcher M Caps MErr Cache] [ToString MErr] {m : Type → Type}
-      [Monad m] [LawfulMonad m] [MonadClock m] (hne : MErr → False) (se : Searcher) (sm : Summary),
+      [Monad m] [LawfulMonad m] [MonadClock m], (MErr → False) → ∀ (se : Searcher) (sm : Summary),
     Sink.TakesRuns (SummarySink M Cache) m se
       (fun s => (s.stats.isNone && s.summary.config.kind.quitEarly) = false ∧ s.summary = sm)
 
@@ -131,10 +131,10 @@ reached the end of the range; otherwise it reports the line that starts where it
 after the next line terminator, or at the end of the range) and moves to that line's end.
 -/
 def _root_.LeangrepSpec.line_stepper_correct : Prop :=
-  ∀ (st : LineStep) (bytes : ByteArray) (h : st.end ≤ bytes.size) (hsz : bytes.size < USize.size),
-    (st.next bytes = none ↔ st.end ≤ st.pos) ∧
+  ∀ (st : LineStep) (bytes : ByteArray), st.end ≤ bytes.size → bytes.size < USize.size →
+    ((st.next bytes = none ↔ st.end ≤ st.pos) ∧
     (∀ s e st', st.next bytes = some ((s, e), st') →
-      s = st.pos ∧ IsLine st.lineTerm bytes st.end s e ∧ st' = { st with pos := e })
+      s = st.pos ∧ IsLine st.lineTerm bytes st.end s e ∧ st' = { st with pos := e }))
 
 end Leangrep.Searcher.LineStep
 
@@ -147,7 +147,7 @@ at the beginning of the text or just after a line terminator, and ends just afte
 terminator or at the end of the text.
 -/
 def _root_.LeangrepSpec.locate_line_correct : Prop :=
-  ∀ (bytes : ByteArray) (t : UInt8) (i : Nat) (hi : i < bytes.size) (hsz : bytes.size < USize.size),
+  ∀ (bytes : ByteArray) (t : UInt8) (i : Nat), i < bytes.size → bytes.size < USize.size →
     let l := Lines.locate bytes t (Match.zero i)
     l.start ≤ i ∧ i < l.end ∧ IsLine t bytes bytes.size l.start l.end ∧
       (l.start = 0 ∨ bytes[l.start - 1]! = t)
@@ -164,10 +164,10 @@ batch-taking receiver, on text whose size fits the computer's address range.
 -/
 def _root_.LeangrepSpec.fast_line_search_same_io : Prop :=
   ∀ {M Caps MErr Cache S : Type} [Matcher M Caps MErr Cache] [ToString MErr] [Sink S IO]
-      (buf : ByteArray) (c : Core M Cache S) (hsz : buf.size < USize.size)
-      (hscan : ∀ (pos : Nat) (cache : Cache) (r : Core.RunScan), Matcher.scanCandidateLines c.matcher buf pos cache r (Core.runStep buf c.searcher.config.lineTerm.asByte) = Matcher.scanLines (Matcher.findCandidateLineWindow c.matcher buf) buf.size (Core.runStep buf c.searcher.config.lineTerm.asByte) (buf.size + 1) pos cache r)
-      (P : S → Prop) (hsink : Sink.TakesRuns S IO c.searcher P)
-      (hP : Sink.mayQuit (m := IO) c.sink c.searcher = false → P c.sink),
+      (buf : ByteArray) (c : Core M Cache S), buf.size < USize.size →
+      (∀ (pos : Nat) (cache : Cache) (r : Core.RunScan), Matcher.scanCandidateLines c.matcher buf pos cache r (Core.runStep buf c.searcher.config.lineTerm.asByte) = Matcher.scanLines (Matcher.findCandidateLineWindow c.matcher buf) buf.size (Core.runStep buf c.searcher.config.lineTerm.asByte) (buf.size + 1) pos cache r) →
+      ∀ (P : S → Prop), Sink.TakesRuns S IO c.searcher P →
+      (Sink.mayQuit (m := IO) c.sink c.searcher = false → P c.sink) →
     Core.matchByLineFast (m := IO) buf c = Core.matchByLineFastLoop buf c
 
 end Leangrep.Searcher.Core
@@ -210,8 +210,8 @@ size fits the computer's address range.
 -/
 def _root_.LeangrepSpec.fast_line_search_same_summary : Prop :=
   ∀ {m : Type → Type} [Monad m] [LawfulMonad m] [Printer.MonadClock m] (buf : ByteArray)
-      (c : Searcher.Core GrepRegex.RegexMatcher GrepRegex.RegexCache (Printer.SummarySink GrepRegex.RegexMatcher GrepRegex.RegexCache))
-      (hsz : buf.size < USize.size),
+      (c : Searcher.Core GrepRegex.RegexMatcher GrepRegex.RegexCache (Printer.SummarySink GrepRegex.RegexMatcher GrepRegex.RegexCache)),
+      buf.size < USize.size →
     Searcher.Core.matchByLineFast (m := m) buf c = Searcher.Core.matchByLineFastLoop buf c
 
 end Leangrep.Core.SearchWorker
@@ -225,9 +225,9 @@ result as the plain search loop, on text whose size fits the computer's address 
 -/
 def _root_.LeangrepSpec.fast_line_search_same_drain : Prop :=
   ∀ (buf : ByteArray)
-      (c : Searcher.Core PatternMatcher PatternCache (DrainSink (Printer.SummarySink PatternMatcher PatternCache)))
-      (hsz : buf.size < USize.size) (htake : c.sink.take = summaryTake)
-      (hempty : c.sink.inner.summary.wtr.wtr.bytes = ByteArray.empty),
+      (c : Searcher.Core PatternMatcher PatternCache (DrainSink (Printer.SummarySink PatternMatcher PatternCache))),
+      buf.size < USize.size → c.sink.take = summaryTake →
+      c.sink.inner.summary.wtr.wtr.bytes = ByteArray.empty →
     Searcher.Core.matchByLineFast (m := IO) buf c = Searcher.Core.matchByLineFastLoop buf c
 
 end Leangrep.Core.SearchWorker

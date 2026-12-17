@@ -62,9 +62,9 @@ into its glob (a leading "/" anchors it, "**/" is added to a pattern without "/"
 means directories only), which is tested.
 -/
 def _root_.LeangrepSpec.gitignore_matching_rule_decides : Prop :=
-  ∀ (b : GitignoreBuilder) (gi : Gitignore) (hb : b.build = .ok gi) (hlen : b.builder.size = b.globs.size)
-      (hre : ∀ i, i < b.builder.size → UsesRegex (MatchStrategy.new b.builder[i]!) → RegexAgrees b.builder[i]!)
-      (path : String) (hp : HasName (Os.encode path)) (isDir : Bool),
+  ∀ (b : GitignoreBuilder) (gi : Gitignore), b.build = .ok gi → b.builder.size = b.globs.size →
+      (∀ i, i < b.builder.size → UsesRegex (MatchStrategy.new b.builder[i]!) → RegexAgrees b.builder[i]!) →
+      ∀ (path : String), HasName (Os.encode path) → ∀ (isDir : Bool),
     gi.matchedStripped path isDir =
       lastRule gi.globs (fun i => @decide (GlobMatches b.builder[i]! (Os.encode path)) (Classical.propDecidable _))
         isDir

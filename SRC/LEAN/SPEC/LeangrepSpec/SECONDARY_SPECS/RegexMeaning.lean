@@ -57,7 +57,7 @@ computed maximum, and the checks that every match must pass at its start and at 
 start of line or word boundary) do pass there.
 -/
 def _root_.LeangrepSpec.regex_properties_sound : Prop :=
-  ∀ (h : Hir) (hwf : h.WF),
+  ∀ (h : Hir), h.WF →
     PropsSound h
 
 end Leangrep.RegexSyntax.Hir
@@ -71,7 +71,7 @@ U+D800 to U+DFFF that no character occupies, the two characters next to that gap
 U+E000). ripgrep 15.2.0 behaves the same way.
 -/
 def _root_.LeangrepSpec.char_class_negation : Prop :=
-  ∀ (a : IntervalSet ClassUnicodeRange) (ha : CanonU a.ranges) (x : Char),
+  ∀ (a : IntervalSet ClassUnicodeRange), CanonU a.ranges → ∀ (x : Char),
     MemU a.negate.ranges x ↔
       ¬ MemU a.ranges x ∨ (GapPair a.ranges ∧ (x.toNat = 0xD7FF ∨ x.toNat = 0xE000))
 
@@ -127,7 +127,7 @@ Negating a set of bytes written in leangrep's standard form (as in [^abc] for ra
 exactly the bytes that are not in the set.
 -/
 def _root_.LeangrepSpec.byte_class_negation_exact : Prop :=
-  ∀ (a : IntervalSet ClassBytesRange) (ha : CanonB a.ranges) (x : UInt8),
+  ∀ (a : IntervalSet ClassBytesRange), CanonB a.ranges → ∀ (x : UInt8),
     MemB a.negate.ranges x ↔ ¬ MemB a.ranges x
 
 end Leangrep.RegexSyntax.Hir
@@ -140,7 +140,7 @@ are not in the set, when the set's ranges do not meet at the gap U+D800 to U+DFF
 occupies.
 -/
 def _root_.LeangrepSpec.char_class_negation_exact : Prop :=
-  ∀ (a : IntervalSet ClassUnicodeRange) (ha : CanonU a.ranges) (hg : ¬ GapPair a.ranges) (x : Char),
+  ∀ (a : IntervalSet ClassUnicodeRange), CanonU a.ranges → ¬ GapPair a.ranges → ∀ (x : Char),
     MemU a.negate.ranges x ↔ ¬ MemU a.ranges x
 
 end Leangrep.RegexSyntax.Hir
@@ -153,7 +153,7 @@ When leangrep turns a non-empty range of characters into byte patterns for the U
 first pattern accepts the encoding of the first character of the range.
 -/
 def _root_.LeangrepSpec.utf8_ranges_first : Prop :=
-  ∀ (lo hi : Char) (h : lo ≤ hi),
+  ∀ (lo hi : Char), lo ≤ hi →
     ∃ s, (Utf8Sequences.new lo hi).toArray[0]? = some s ∧ Accepts s (enc lo)
 
 end Leangrep.RegexSyntax.Utf8
@@ -166,7 +166,7 @@ When leangrep turns a non-empty range of characters into byte patterns for the U
 last pattern accepts the encoding of the last character of the range.
 -/
 def _root_.LeangrepSpec.utf8_ranges_last : Prop :=
-  ∀ (lo hi : Char) (h : lo ≤ hi),
+  ∀ (lo hi : Char), lo ≤ hi →
     ∃ s, (Utf8Sequences.new lo hi).toArray.back? = some s ∧ Accepts s (enc hi)
 
 end Leangrep.RegexSyntax.Utf8

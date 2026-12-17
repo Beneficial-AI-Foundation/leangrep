@@ -59,10 +59,10 @@ decides what its glob matches. Not proved: turning glob text (--glob, --type, a 
 into its parsed form (tested).
 -/
 def _root_.LeangrepSpec.glob_set_matches_exactly : Prop :=
-  ∀ (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs = .ok set)
-      (hre : ∀ i, i < globs.size → UsesRegex (MatchStrategy.new globs[i]!) → RegexAgrees globs[i]!)
-      (p : ByteArray) (hp : HasName p),
-    (∀ i, i ∈ (set.matchesCandidate (Candidate.fromBytes p)).toList ↔ i < globs.size ∧ GlobMatches globs[i]! p) ∧
-    (set.matchesCandidate (Candidate.fromBytes p)).toList.Pairwise (· < ·)
+  ∀ (globs : Array Glob) (set : GlobSet), GlobSet.new globs = .ok set →
+      (∀ i, i < globs.size → UsesRegex (MatchStrategy.new globs[i]!) → RegexAgrees globs[i]!) →
+      ∀ (p : ByteArray), HasName p →
+    ((∀ i, i ∈ (set.matchesCandidate (Candidate.fromBytes p)).toList ↔ i < globs.size ∧ GlobMatches globs[i]! p) ∧
+    (set.matchesCandidate (Candidate.fromBytes p)).toList.Pairwise (· < ·))
 
 end Leangrep.Globset.GlobSet

@@ -67,9 +67,9 @@ byte and multi-text searches (libc's memchr, leangrep's Teddy) returns what thei
 return.
 -/
 def _root_.LeangrepSpec.candidate_line_search_correct : Prop :=
-  (∀ (m : RegexMatcher) (hir : Hir) (hb : m.Built hir) (htw : Meta.TwoWayAgrees)
-      (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) (hsz : hay.size < USize.size)
-      (c : RegexCache) (hc : m.CacheOf c),
+  (∀ (m : RegexMatcher) (hir : Hir), m.Built hir → Meta.TwoWayAgrees →
+      ∀ (hay : ByteArray) (pos : Nat), pos ≤ hay.size → hay.size < USize.size →
+      ∀ (c : RegexCache), m.CacheOf c →
     match (Matcher.findCandidateLineWindow m hay pos c).2 with
     | .ok none => ∀ s e, ¬ WindowMatch hir hay pos s e
     | .ok (some (.confirmed i)) => ∃ s, WindowMatch hir hay pos s i ∧ ∀ s' e', WindowMatch hir hay pos s' e' → s ≤ s'
@@ -100,9 +100,9 @@ search finds; the C code the program runs for the byte and multi-text searches (
 leangrep's Teddy) returns what their Lean definitions return.
 -/
 def _root_.LeangrepSpec.line_match_check_correct : Prop :=
-  ∀ (m : RegexMatcher) (hir : Hir) (hb : m.Built hir) (htw : Meta.TwoWayAgrees) (hay : ByteArray)
-      (pos : Nat) (hpos : pos ≤ hay.size) (hsz : hay.size < USize.size) (c : RegexCache)
-      (hc : m.CacheOf c),
+  ∀ (m : RegexMatcher) (hir : Hir), m.Built hir → Meta.TwoWayAgrees → ∀ (hay : ByteArray)
+      (pos : Nat), pos ≤ hay.size → hay.size < USize.size → ∀ (c : RegexCache),
+      m.CacheOf c →
     match (Matcher.shortestMatchAt m hay pos c).2 with
     | .ok none => ∀ s e, pos ≤ s → e ≤ hay.size → ¬ Matches ({} : LookMatcher) hay 0 hir s e
     | .ok (some i) => ∃ s, pos ≤ s ∧ i ≤ hay.size ∧ Matches ({} : LookMatcher) hay 0 hir s i ∧
@@ -133,8 +133,8 @@ leangrep searches with the same matcher minus its shortcut search, which meets e
 too.
 -/
 def _root_.LeangrepSpec.matcher_built_from_patterns : Prop :=
-  ∀ (b : RegexMatcherBuilder) (patterns : Array String) (htr : TranslatesWFOn b.config patterns)
-      (m : RegexMatcher) (hok : b.buildMany patterns = .ok m),
+  ∀ (b : RegexMatcherBuilder) (patterns : Array String), TranslatesWFOn b.config patterns →
+      ∀ (m : RegexMatcher), b.buildMany patterns = .ok m →
     ∃ chir : ConfiguredHIR, b.config.buildMany patterns = .ok chir ∧
       m.Built (if chir.config.wholeLine then chir.intoWholeLine.hir
                else if chir.config.word then chir.intoWord.hir else chir.hir)

@@ -58,9 +58,9 @@ Which rules the glob set reports is the subject of glob_set_matches_exactly;
 gitignore_matching_rule_decides puts the two together.
 -/
 def _root_.LeangrepSpec.gitignore_last_rule_decides : Prop :=
-  ∀ (gi : Gitignore) (path : String) (isDir : Bool) (M : Nat → Bool) (hne : gi.isEmpty = false)
-      (hmem : ∀ i, i ∈ (gi.set.matchesCandidate (.new path)).toList ↔ i < gi.globs.size ∧ M i = true)
-      (hsorted : (gi.set.matchesCandidate (.new path)).toList.Pairwise (· < ·)),
+  ∀ (gi : Gitignore) (path : String) (isDir : Bool) (M : Nat → Bool), gi.isEmpty = false →
+      (∀ i, i ∈ (gi.set.matchesCandidate (.new path)).toList ↔ i < gi.globs.size ∧ M i = true) →
+      (gi.set.matchesCandidate (.new path)).toList.Pairwise (· < ·) →
     gi.matchedStripped path isDir = lastRule gi.globs M isDir
 
 end Leangrep.Ignore.Gitignore

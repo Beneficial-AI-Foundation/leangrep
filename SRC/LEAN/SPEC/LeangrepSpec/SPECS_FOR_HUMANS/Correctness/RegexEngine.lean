@@ -67,12 +67,12 @@ simple search finds; the C code the program runs for the byte and multi-text sea
 memchr, leangrep's Teddy) returns what their Lean definitions return.
 -/
 def _root_.LeangrepSpec.regex_is_match_correct : Prop :=
-  ∀ (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (re : Regex)
-      (hok : (Regex.builder.configure cfg).buildManyFromHir hirs = .ok re)
-      (hutf8 : cfg.utf8Empty = false) (hkind : cfg.matchKind = .leftmostFirst) (htw : TwoWayAgrees)
-      (input : Input) (hin : input.Valid) (hno : input.anchored = .no) (c : Cache)
-      (hc : re.CacheOf c),
-    ((re.isMatchWith input).run c).1 = true ↔
-      ∃ pid s e, InputMatch (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e
+  ∀ (cfg : Config) (hirs : Array Hir), (∀ h ∈ hirs.toList, h.WF) → ∀ (re : Regex),
+      (Regex.builder.configure cfg).buildManyFromHir hirs = .ok re →
+      cfg.utf8Empty = false → cfg.matchKind = .leftmostFirst → TwoWayAgrees →
+      ∀ (input : Input), input.Valid → input.anchored = .no → ∀ (c : Cache),
+      re.CacheOf c →
+    (((re.isMatchWith input).run c).1 = true ↔
+      ∃ pid s e, InputMatch (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e)
 
 end Leangrep.RegexAutomata.Meta.Regex

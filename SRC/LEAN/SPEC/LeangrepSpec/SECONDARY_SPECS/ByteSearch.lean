@@ -56,8 +56,8 @@ The compiled program runs C in its place (libc's memchr or memrchr), and the tes
 two.
 -/
 def _root_.LeangrepSpec.memchr_finds_first : Prop :=
-  ∀ (b : UInt8) (hay : ByteArray) (start stop i : Nat) (hsz : hay.size < USize.size),
-    memchr b hay start stop = some i ↔ IsFirst (· == b) hay start (min stop hay.size) i
+  ∀ (b : UInt8) (hay : ByteArray) (start stop i : Nat), hay.size < USize.size →
+    (memchr b hay start stop = some i ↔ IsFirst (· == b) hay start (min stop hay.size) i)
 
 end Leangrep.Memchr
 
@@ -70,8 +70,8 @@ The compiled program runs C in its place (libc's memchr or memrchr), and the tes
 two.
 -/
 def _root_.LeangrepSpec.memchr_none_when_absent : Prop :=
-  ∀ (b : UInt8) (hay : ByteArray) (start stop : Nat) (hsz : hay.size < USize.size),
-    memchr b hay start stop = none ↔ ∀ j, start ≤ j → j < min stop hay.size → hay[j]! ≠ b
+  ∀ (b : UInt8) (hay : ByteArray) (start stop : Nat), hay.size < USize.size →
+    (memchr b hay start stop = none ↔ ∀ j, start ≤ j → j < min stop hay.size → hay[j]! ≠ b)
 
 end Leangrep.Memchr
 
@@ -82,9 +82,9 @@ leangrep's search for either of two bytes finds exactly the first position in th
 holds one of them, on text whose size fits the computer's address range.
 -/
 def _root_.LeangrepSpec.memchr2_finds_first : Prop :=
-  ∀ (b1 b2 : UInt8) (hay : ByteArray) (start stop i : Nat) (hsz : hay.size < USize.size),
-    memchr2 b1 b2 hay start stop = some i ↔
-      IsFirst (fun x => x == b1 || x == b2) hay start (min stop hay.size) i
+  ∀ (b1 b2 : UInt8) (hay : ByteArray) (start stop i : Nat), hay.size < USize.size →
+    (memchr2 b1 b2 hay start stop = some i ↔
+      IsFirst (fun x => x == b1 || x == b2) hay start (min stop hay.size) i)
 
 end Leangrep.Memchr
 
@@ -95,9 +95,9 @@ leangrep's search for any of three bytes finds exactly the first position in the
 holds one of them, on text whose size fits the computer's address range.
 -/
 def _root_.LeangrepSpec.memchr3_finds_first : Prop :=
-  ∀ (b1 b2 b3 : UInt8) (hay : ByteArray) (start stop i : Nat) (hsz : hay.size < USize.size),
-    memchr3 b1 b2 b3 hay start stop = some i ↔
-      IsFirst (fun x => x == b1 || x == b2 || x == b3) hay start (min stop hay.size) i
+  ∀ (b1 b2 b3 : UInt8) (hay : ByteArray) (start stop i : Nat), hay.size < USize.size →
+    (memchr3 b1 b2 b3 hay start stop = some i ↔
+      IsFirst (fun x => x == b1 || x == b2 || x == b3) hay start (min stop hay.size) i)
 
 end Leangrep.Memchr
 
@@ -110,8 +110,8 @@ definition. The compiled program runs C in its place (libc's memchr or memrchr),
 compare the two.
 -/
 def _root_.LeangrepSpec.memrchr_finds_last : Prop :=
-  ∀ (b : UInt8) (hay : ByteArray) (start stop i : Nat) (hsz : hay.size < USize.size),
-    memrchr b hay start stop = some i ↔ IsLast (· == b) hay start (min stop hay.size) i
+  ∀ (b : UInt8) (hay : ByteArray) (start stop i : Nat), hay.size < USize.size →
+    (memrchr b hay start stop = some i ↔ IsLast (· == b) hay start (min stop hay.size) i)
 
 end Leangrep.Memchr
 
@@ -124,8 +124,8 @@ definition. The compiled program runs C in its place (libc's memchr or memrchr),
 compare the two.
 -/
 def _root_.LeangrepSpec.memrchr_none_when_absent : Prop :=
-  ∀ (b : UInt8) (hay : ByteArray) (start stop : Nat) (hsz : hay.size < USize.size),
-    memrchr b hay start stop = none ↔ ∀ j, start ≤ j → j < min stop hay.size → hay[j]! ≠ b
+  ∀ (b : UInt8) (hay : ByteArray) (start stop : Nat), hay.size < USize.size →
+    (memrchr b hay start stop = none ↔ ∀ j, start ≤ j → j < min stop hay.size → hay[j]! ≠ b)
 
 end Leangrep.Memchr
 
@@ -138,8 +138,8 @@ least one text and no empty text, reports a match exactly when it is the leftmos
 search range, and among occurrences at that position the one of the earliest text in the list.
 -/
 def _root_.LeangrepSpec.aho_corasick_finds_leftmost_first : Prop :=
-  ∀ (kind : AhoCorasickKind) (pats : Array ByteArray) (hpos : 0 < pats.size)
-      (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) (hay : ByteArray) (start stop : Nat)
+  ∀ (kind : AhoCorasickKind) (pats : Array ByteArray), 0 < pats.size →
+      (∀ i, i < pats.size → 0 < pats[i]!.size) → ∀ (hay : ByteArray) (start stop : Nat)
       (m : Match),
     (AhoCorasick.new kind pats).find hay start stop = some m ↔
       IsLeftmostFirst pats hay start (min stop hay.size) m
@@ -154,8 +154,8 @@ leangrep's search for many fixed texts at once (Aho-Corasick), given at least on
 text, reports nothing exactly when none of the texts occurs in the search range.
 -/
 def _root_.LeangrepSpec.aho_corasick_none_when_absent : Prop :=
-  ∀ (kind : AhoCorasickKind) (pats : Array ByteArray) (hpos : 0 < pats.size)
-      (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) (hay : ByteArray) (start stop : Nat),
+  ∀ (kind : AhoCorasickKind) (pats : Array ByteArray), 0 < pats.size →
+      (∀ i, i < pats.size → 0 < pats[i]!.size) → ∀ (hay : ByteArray) (start stop : Nat),
     (AhoCorasick.new kind pats).find hay start stop = none ↔
       NoOccurrence pats hay start (min stop hay.size)
 
@@ -169,8 +169,8 @@ leangrep's search for many fixed texts at once (Aho-Corasick) gives exactly the 
 Rabin-Karp search for the same texts, for every text and search range.
 -/
 def _root_.LeangrepSpec.aho_corasick_same_as_rabin_karp : Prop :=
-  ∀ (kind : AhoCorasickKind) (pats : Array ByteArray) (rk : RabinKarp)
-      (h : RabinKarp.new pats = some rk) (hay : ByteArray) (start stop : Nat),
+  ∀ (kind : AhoCorasickKind) (pats : Array ByteArray) (rk : RabinKarp),
+      RabinKarp.new pats = some rk → ∀ (hay : ByteArray) (start stop : Nat),
     (AhoCorasick.new kind pats).find hay start stop = rk.findAt hay start stop
 
 end Leangrep.AhoCorasick.AhoCorasick
@@ -182,9 +182,9 @@ leangrep's backward search for either of two bytes finds exactly the last positi
 range that holds one of them, on text whose size fits the computer's address range.
 -/
 def _root_.LeangrepSpec.memrchr2_finds_last : Prop :=
-  ∀ (b1 b2 : UInt8) (hay : ByteArray) (start stop i : Nat) (hsz : hay.size < USize.size),
-    memrchr2 b1 b2 hay start stop = some i ↔
-      IsLast (fun x => x == b1 || x == b2) hay start (min stop hay.size) i
+  ∀ (b1 b2 : UInt8) (hay : ByteArray) (start stop i : Nat), hay.size < USize.size →
+    (memrchr2 b1 b2 hay start stop = some i ↔
+      IsLast (fun x => x == b1 || x == b2) hay start (min stop hay.size) i)
 
 end Leangrep.Memchr
 
@@ -195,8 +195,8 @@ leangrep's backward search for any of three bytes finds exactly the last positio
 range that holds one of them, on text whose size fits the computer's address range.
 -/
 def _root_.LeangrepSpec.memrchr3_finds_last : Prop :=
-  ∀ (b1 b2 b3 : UInt8) (hay : ByteArray) (start stop i : Nat) (hsz : hay.size < USize.size),
-    memrchr3 b1 b2 b3 hay start stop = some i ↔
-      IsLast (fun x => x == b1 || x == b2 || x == b3) hay start (min stop hay.size) i
+  ∀ (b1 b2 b3 : UInt8) (hay : ByteArray) (start stop i : Nat), hay.size < USize.size →
+    (memrchr3 b1 b2 b3 hay start stop = some i ↔
+      IsLast (fun x => x == b1 || x == b2 || x == b3) hay start (min stop hay.size) i)
 
 end Leangrep.Memchr

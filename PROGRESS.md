@@ -27533,3 +27533,33 @@ Checks (this session's commit, on the merge of `origin/main` and PR #17):
   the `leangrep: ` prefix in place of `rg: `.
 
 PORT_MAP.md: no row changes.
+
+## Session 498: 2026-12-17: build warnings cleared (A-101)
+
+`lake build` printed 480 warnings (332 PROOF, 146 SPEC, 2 CODE) and building the test driver 1 (`Tests/RegexSpec.lean`).
+Both now print 0. Four commits: (1) 148 deprecated `if_pos/if_neg/dif_pos/dif_neg` renamed to `ite_eq_left/ite_eq_right/
+dite_eq_left/dite_eq_right` (same signatures); (2) 144 unused simp arguments removed; (3) 41 unused names prefixed with `_`
+(2 CODE, 38 PROOF, 1 Tests) and `omit` for two unused section variables in `Thompson/Compiler.lean` (7 calls drop the
+argument); (4) 146 unused named hypotheses in 11 SPEC files written as anonymous premises (A-101). The linter does not
+see uses in `decreasing_by` or `clear`: `Determinize.lean` and `RabinKarp.lean` name `_h`, `_hsum` and `_hj` there.
+Commits 1, 2 and the final tree were built; commit 3's tree (new CODE and PROOF, old SPEC) was not built on its own.
+It is consistent because no SPEC statement names the renamed CODE parameters.
+
+PRIMARY spec source text changed in `SPECS_FOR_HUMANS/Correctness/{Globs,IgnoreRules,LineMatching,RegexEngine}.lean`;
+the propositions did not. Checks that nothing changed:
+- A hash of every `LeangrepSpec.*` constant's type and value (`Expr.hash` ignores binder names, and a test showed it
+  catches a misplaced `↔`): identical before and after, 74 constants. All 146 SPEC sites are inside those defs.
+- `lake env lean --run ../TOOLS/SpecGraph.lean` (json and md): equal to `dependencies.json` and `DEPENDENCIES.md`.
+- `theorem`/`lemma` declarations in CODE, SPEC and PROOF: 3894 before and after.
+- The C that Lake generates for the two CODE modules: `RabinKarp.c` is byte-identical; `Hybrid/Search.c` differs only in
+  the parameter's name (`v_hat` is `v___hat`).
+
+Checks (final tree; the baseline before the changes gave the same numbers):
+- `lake build`: `Build completed successfully (413 jobs).`, no line containing "warning".
+- `lake test`: 82 summary lines, 733168 passed, 0 failed, 25968 skipped; no line containing "warning".
+- `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`.
+- `lint: ok`.
+- `python3 -I SRC/scripts/gen-specs-csv.py --check SRC/LEAN/SPEC specs.csv`: `specs.csv: matches the PRIMARY
+  docstrings`, `SPEC/Challenge: 7 claims match the PRIMARY specs`.
+
+PORT_MAP.md: no row changes.

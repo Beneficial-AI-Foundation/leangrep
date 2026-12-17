@@ -57,8 +57,8 @@ No match of a well-formed pattern contains any of the bytes leangrep lists as ne
 match of it.
 -/
 def _root_.LeangrepSpec.non_matching_bytes_sound : Prop :=
-  ∀ (h : Hir) (hwf : h.WF) (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat)
-      (hm : Matches lm hay hs h s e) (j : Nat) (hj1 : s ≤ j) (hj2 : j < e),
+  ∀ (h : Hir), h.WF → ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+      Matches lm hay hs h s e → ∀ (j : Nat), s ≤ j → j < e →
     (nonMatchingBytes h).contains hay[j]! = false
 
 end Leangrep.GrepRegex
@@ -73,9 +73,9 @@ still well formed, and it matches exactly what the original matched, minus the m
 that byte.
 -/
 def _root_.LeangrepSpec.strip_byte_correct : Prop :=
-  ∀ (h h' : Hir) (hwf : h.WF) (byte : UInt8) (hok : stripFromMatchAscii h byte = .ok h'),
-    h'.WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
-      Matches lm hay hs h' s e ↔ Matches lm hay hs h s e ∧ ∀ j, s ≤ j → j < e → hay[j]! ≠ byte
+  ∀ (h h' : Hir), h.WF → ∀ (byte : UInt8), stripFromMatchAscii h byte = .ok h' →
+    (h'.WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+      Matches lm hay hs h' s e ↔ Matches lm hay hs h s e ∧ ∀ j, s ≤ j → j < e → hay[j]! ≠ byte)
 
 end Leangrep.GrepRegex
 
@@ -105,11 +105,11 @@ exact, and the pattern has no position checks (such as start of line or word bou
 occurrence of one of those texts in the input is a match of the pattern.
 -/
 def _root_.LeangrepSpec.exact_prefix_literals_match : Prop :=
-  ∀ (h : Hir) (hwf : h.WF) (lits : Array Hir.Literal.Literal)
-      (hl : (prefixes .leftmostFirst #[h]).literals = some lits)
-      (hx : (prefixes .leftmostFirst #[h]).isExact = true) (hlook : h.props.lookSet.isEmpty = true)
-      (lit : Hir.Literal.Literal) (hlit : lit ∈ lits.toList) (lm : LookMatcher) (hay : ByteArray)
-      (hs s : Nat) (hb : BytesAt hay s lit.bytes.data.toList),
+  ∀ (h : Hir), h.WF → ∀ (lits : Array Hir.Literal.Literal),
+      (prefixes .leftmostFirst #[h]).literals = some lits →
+      (prefixes .leftmostFirst #[h]).isExact = true → h.props.lookSet.isEmpty = true →
+      ∀ (lit : Hir.Literal.Literal), lit ∈ lits.toList → ∀ (lm : LookMatcher) (hay : ByteArray)
+      (hs s : Nat), BytesAt hay s lit.bytes.data.toList →
     Matches lm hay hs h s (s + lit.bytes.size)
 
 end Leangrep.RegexAutomata.Util.Prefilter
@@ -122,8 +122,8 @@ Every match of a well-formed pattern contains one of the fixed texts leangrep ex
 find candidate lines quickly.
 -/
 def _root_.LeangrepSpec.inner_literals_sound : Prop :=
-  ∀ (h : Hir) (hwf : h.WF) (lits : Array Hir.Literal.Literal)
-      (hl : (Extractor.new.extractUntagged h).literals = some lits),
+  ∀ (h : Hir), h.WF → ∀ (lits : Array Hir.Literal.Literal),
+      (Extractor.new.extractUntagged h).literals = some lits →
     InnerSound h (lits.map (·.bytes))
 
 end Leangrep.GrepRegex.Extractor
@@ -140,15 +140,15 @@ program runs C in its place (leangrep's Teddy for the multi-text search, libc's 
 byte), and the test suites compare the two.
 -/
 def _root_.LeangrepSpec.prefilter_find_exact : Prop :=
-  ∀ (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
-      (hc : Prefilter.Choice.new kind needles = some c) (hay : ByteArray) (span sp : Span)
-      (hsz : hay.size < USize.size)
-      (hTW : ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat), h.size < USize.size → finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop),
-    c.find hay span = some sp ↔
+  ∀ (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice),
+      Prefilter.Choice.new kind needles = some c → ∀ (hay : ByteArray) (span sp : Span),
+      hay.size < USize.size →
+      (∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat), h.size < USize.size → finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop) →
+    (c.find hay span = some sp ↔
       ∃ id, id < needles.size ∧ OccursIn needles[id]! hay span sp.start ∧
         sp.end = sp.start + needles[id]!.size ∧
         (∀ p id', p < sp.start → id' < needles.size → ¬ OccursIn needles[id']! hay span p) ∧
-        (∀ id', id' < id → ¬ OccursIn needles[id']! hay span sp.start)
+        (∀ id', id' < id → ¬ OccursIn needles[id']! hay span sp.start))
 
 end Leangrep.RegexAutomata.Util.Choice
 
@@ -162,11 +162,11 @@ compiled program runs C in its place (leangrep's Teddy for the multi-text search
 one byte), and the test suites compare the two.
 -/
 def _root_.LeangrepSpec.prefilter_never_skips_occurrence : Prop :=
-  ∀ (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
-      (hc : Prefilter.Choice.new kind needles = some c) (hay : ByteArray) (span : Span) (p id : Nat)
-      (hid : id < needles.size) (hocc : OccursIn needles[id]! hay span p)
-      (hsz : hay.size < USize.size)
-      (hTW : ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat), h.size < USize.size → finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop),
+  ∀ (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice),
+      Prefilter.Choice.new kind needles = some c → ∀ (hay : ByteArray) (span : Span) (p id : Nat),
+      id < needles.size → OccursIn needles[id]! hay span p →
+      hay.size < USize.size →
+      (∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat), h.size < USize.size → finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop) →
     ∃ sp, c.find hay span = some sp ∧ sp.start ≤ p
 
 end Leangrep.RegexAutomata.Util.Choice
@@ -199,8 +199,8 @@ program runs C in its place (leangrep's Teddy for the multi-text search), and th
 compare the two.
 -/
 def _root_.LeangrepSpec.literal_alternation_prefilter_built : Prop :=
-  ∀ (info : RegexInfo) (hirs : Array Hir) (pre : Pre)
-      (h : Pre.fromAlternationLiterals info hirs = some pre),
+  ∀ (info : RegexInfo) (hirs : Array Hir) (pre : Pre),
+      Pre.fromAlternationLiterals info hirs = some pre →
     ∃ (lits : Array ByteArray) (rk : RabinKarp),
       alternationLiterals info hirs = some lits ∧ RabinKarp.new lits = some rk ∧
       pre.pre = Leangrep.RegexAutomata.Util.Prefilter.Choice.fromRabinKarp rk ∧
@@ -223,10 +223,10 @@ tests, not proved; it does not for a negated class whose ranges meet at the surr
 [^\x{D7FF}\x{E000}]).
 -/
 def _root_.LeangrepSpec.no_match_contains_line_terminator : Prop :=
-  ∀ (config : Config) (patterns : Array String) (htr : TranslatesWFOn config patterns) (chir : ConfiguredHIR)
-      (hok : ConfiguredHIR.new config patterns = .ok chir) (lt : Matcher.LineTerminator)
-      (hlt : chir.lineTerminator = some lt) (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat)
-      (hm : Matches lm hay hs chir.hir s e) (j : Nat) (hj1 : s ≤ j) (hj2 : j < e),
+  ∀ (config : Config) (patterns : Array String), TranslatesWFOn config patterns → ∀ (chir : ConfiguredHIR),
+      ConfiguredHIR.new config patterns = .ok chir → ∀ (lt : Matcher.LineTerminator),
+      chir.lineTerminator = some lt → ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+      Matches lm hay hs chir.hir s e → ∀ (j : Nat), s ≤ j → j < e →
     hay[j]! ≠ lt.asByte
 
 end Leangrep.GrepRegex.ConfiguredHIR
