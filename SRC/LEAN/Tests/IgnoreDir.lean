@@ -435,6 +435,11 @@ def parentsExtras : TestM Unit := withTmp fun td => do
   check "extras parents off .ignore" (ig.matched "zzz" false).isNone
   -- `Gitignore::new`: rooted at the file's directory; a missing file gives an empty matcher
   -- and no error (`maybe_push_ignore_io` drops I/O errors).
+  -- `add` of a folder: it opens, so the read error is tagged with line 1, as rg prints it.
+  mkdirp (j td "a/gidir")
+  let (_, err) ← (GitignoreBuilder.new td).addPath (j td "a/gidir")
+  checkEq "extras add folder" (err.map toString)
+    (some s!"{j td "a/gidir"}: line 1: Is a directory (os error 21)")
   wfile (j td "a/gi") "x\n!y"
   let (gi, err) ← Gitignore.new (j td "a/gi")
   check "extras Gitignore::new err" err.isNone

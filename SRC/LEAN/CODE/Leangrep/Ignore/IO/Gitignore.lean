@@ -11,7 +11,9 @@ git's configuration that find `core.excludesFile`. The parser of that setting
 Deliberate differences from Rust:
 - `GitignoreBuilder.addPath` is Rust's `add(path)`: it reads the file, then calls the pure
   `add` on its contents. Between opening and reading it logs `gitignore.rs:409` through the
-  facade (`Log/IO.lean`, P11.18), as Rust does.
+  facade (`Log/IO.lean`, P11.18), as Rust does. A read error is tagged with line 1, where Rust
+  tags the line its `lines()` loop failed on: the two agree for a folder, which opens but cannot be
+  read (`--ignore-file DIR`: `DIR: line 1: Is a directory (os error 21)`).
 - Paths are OS strings (D-008, A-18). `addPath` opens the file through `Os.IO.openRead`
   (P11.15c), so a path that is not UTF-8 (`--ignore-file`) works; the git configuration files
   (`readContents`), the check that `core.excludesFile` is a file (`buildGlobal`) and the
@@ -76,12 +78,17 @@ namespace GitignoreBuilder
 
 /-- `add(path)`: read the gitignore file at `path` and add its globs. -/
 def addPath (self : GitignoreBuilder) (path : String) : IO (GitignoreBuilder × Option Error) := do
-  try
-    let file ← Os.IO.openRead path
-    Log.debug "Leangrep.Ignore.IO.Gitignore" "SRC/LEAN/CODE/Leangrep/Ignore/IO/Gitignore.lean" 81
+  match ← (Os.IO.openRead path).toBaseIO with
+  | .error e => return (self, some (.withPath path (.io (toString e))))
+  | .ok file =>
+    Log.debug "Leangrep.Ignore.IO.Gitignore" "SRC/LEAN/CODE/Leangrep/Ignore/IO/Gitignore.lean" 84
       s!"opened gitignore file: {path}"
-    return self.add path (← file.readBinToEnd)
-  catch e => return (self, some (.withPath path (.io (toString e))))
+    -- A read error is tagged with its line, as Rust's `lines()` loop does (a folder: line 1).
+    -- ponytail: the file is read whole, so a read error after some lines still says line 1;
+    -- reading line by line would give Rust's number.
+    match ← file.readBinToEnd.toBaseIO with
+    | .error e => return (self, some ((Error.io (toString e)).tagged path 1))
+    | .ok contents => return self.add path contents
 
 /-- Build, keeping partial errors; on failure an empty matcher and every error. -/
 private def buildKeeping (self : GitignoreBuilder) (errs : PartialErrorBuilder) :

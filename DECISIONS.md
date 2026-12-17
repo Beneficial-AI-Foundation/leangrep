@@ -3388,6 +3388,21 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     merged, the user runs the benchmark on a Mac of their own, and a session records that table (PROGRESS.md
     "Performance notes") and puts its figures in `SRC/packaging/README.release.md` (and `CHANGELOG.md` if it quotes them).
   - Open questions: Q-19, Q-42 and Q-43; numbering continues from Q-97.
+- **A-100 (two error messages; D-015, D-027, A-94; 2026-12-17, the user, session 497).** PR #17 (jinxinglim, commit
+  `145cf00`), after the VeriApps review of 15-16 Dec 2026, accepted with the items below added:
+  - **"Is a directory".** Lean's `IO.Error` text comes from libuv (`uv_strerror`), which calls `EISDIR` "illegal
+    operation on a directory". `Os.IO.displayError` writes out the `strerror` text for code 21 off Windows, so reading a
+    folder as a file prints rg's `Is a directory (os error 21)`: with `-f`, `RIPGREP_CONFIG_PATH` and `--ignore-file`.
+    Other libuv texts that differ from `strerror` (a symlink loop: "Too many symbolic links encountered", rg's "Too many
+    levels of symbolic links") are left as they are.
+  - **`--ignore-file DIR`** also lacked rg's `line 1:`: Rust's `GitignoreBuilder::add` tags a read error with the line
+    its `lines()` loop failed on, and `addPath` tagged none. It now tags a read error after the open with line 1
+    (`Ignore/IO/Gitignore.lean`; the file is read whole, so a read error after some lines says line 1 too, a `ponytail`
+    comment). Found while checking this PR; test `extras add folder` in suite `ignore-dir`.
+  - **`--sort created`** (always refused, D-027) gives leangrep's own reason, "leangrep does not read creation
+    times", in place of Rust's "creation time is not available on this platform currently": the system may well keep
+    creation times, and rg reads them where it can. A deliberate difference from Rust's text (D-015 compares no
+    stderr); `Core/Flags/LowArgs.lean`'s header and TESTING.md's "Known divergences" row say so.
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
 P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):
