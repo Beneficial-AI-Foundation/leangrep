@@ -234,7 +234,7 @@ always holds (`scanSet` never goes back); it is there so that termination needs 
 def findSkipFrom (self : RabinKarp) (s : Skip) (hay : @& ByteArray) (stop : Nat) (lim : USize)
     (h : lim.toNat ≤ hay.size) (i : USize) : Option Match :=
   let j := scanSet s.set hay i lim s.hs h
-  if hj : i ≤ j ∧ j < lim then
+  if _hj : i ≤ j ∧ j < lim then
     match self.candidate s hay (j.toNat - s.k) stop hay[j.toNat]! with
     | some m => some m
     | none => self.findSkipFrom s hay stop lim h (j + 1)
@@ -243,9 +243,9 @@ termination_by lim.toNat - i.toNat
 decreasing_by
   -- the goal names the scan's result by its definition: restate it with `j`
   show lim.toNat - (j + 1).toNat < lim.toNat - i.toNat
-  have := toNat_succ_of_lt j lim hj.2
-  have := USize.le_iff_toNat_le.mp hj.1
-  have := USize.lt_iff_toNat_lt.mp hj.2
+  have := toNat_succ_of_lt j lim _hj.2
+  have := USize.le_iff_toNat_le.mp _hj.1
+  have := USize.lt_iff_toNat_lt.mp _hj.2
   omega
 
 /-- `findAt` by the skip. A haystack of `USize.size` bytes or more cannot exist at run time; the

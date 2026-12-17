@@ -52,12 +52,12 @@ def State.decode (s : State) : Decoded where
 
 /-! ## Varints -/
 def encV (n : UInt32) : List UInt8 :=
-  if h : n ≥ 0x80 then (n.toUInt8 ||| 0x80) :: encV (n >>> 7) else [n.toUInt8]
+  if _h : n ≥ 0x80 then (n.toUInt8 ||| 0x80) :: encV (n >>> 7) else [n.toUInt8]
 termination_by n.toNat
 decreasing_by
   have : (n >>> 7).toNat = n.toNat / 128 := by
     rw [UInt32.toNat_shiftRight]; simp [Nat.shiftRight_eq_div_pow]
-  have h2 : 0x80 ≤ n.toNat := by simpa [UInt32.le_iff_toNat_le] using h
+  have h2 : 0x80 ≤ n.toNat := by simpa [UInt32.le_iff_toNat_le] using _h
   omega
 
 def rdB : List UInt8 → UInt32 → UInt32 → Nat → Option (UInt32 × Nat)
@@ -1699,7 +1699,7 @@ theorem foldl_anStep_flags (nfa : NFA) : ∀ (l : List StateID) (H : StateBuilde
         simp only [List.mem_cons, exists_eq_or_imp, hx]
         simp
 
-theorem look_step (nfa : NFA) (input : Input) (k : Nat) (B : State) (hsum : nfa.LookSummary)
+theorem look_step (nfa : NFA) (input : Input) (k : Nat) (B : State) (_hsum : nfa.LookSummary)
     (hrev : nfa.reverse = false) (hhs : input.haystackStart ≤ k) (hk : k < input.haystack.size)
     (hq : nfa.lookSetAny.containsWordUnicode = true →
       input.haystack[k]! < 0x80 ∧ (k + 1 < input.haystack.size → input.haystack[k + 1]! < 0x80))
@@ -1730,7 +1730,7 @@ theorem look_step (nfa : NFA) (input : Input) (k : Nat) (B : State) (hsum : nfa.
     intro h
     rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
       simp [LookSet.containsWord, LookSet.containsWordAscii, LookSet.containsWordUnicode, hl]
-  clear hl hLH hFW hHC hsum hb0 hne
+  clear hl hLH hFW hHC _hsum hb0 hne
   generalize nfa.lookSetAny.containsAnchorLine = cl at *
   generalize nfa.lookSetAny.containsAnchorCrlf = cc at *
   generalize nfa.lookSetAny.containsWordUnicode = cwu at *
@@ -7387,7 +7387,7 @@ theorem next_class (nfa : NFA) (kind : MatchKind) (S : State) (a b : UInt8) (hwf
 #print axioms next_class
 
 theorem rep_equiv (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S T : State) (mat : Option HalfMatch)
-    (th : List (StateID × Nat)) (rs : Option Nat) (hsum : nfa.LookSummary) (hrev : nfa.reverse = false)
+    (th : List (StateID × Nat)) (rs : Option Nat) (hsum : nfa.LookSummary) (_hrev : nfa.reverse = false)
     (hT : T.Ok nfa) (heq : State.Equiv nfa S T) (hrep : Rep nfa input anch k S mat th rs) :
     Rep nfa input anch k T mat th rs := by
   have hr := recomp_equiv nfa S T (unitAt input.haystack k) hsum hrep.ok hT heq
@@ -8611,7 +8611,7 @@ theorem takeWhile_of_all' {α : Type} (f : α → Bool) : ∀ L : List α, (∀ 
 theorem next_prefix (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Bool) (k : Nat) (S : State)
     (mat : Option HalfMatch) (th : List (StateID × Nat)) (rs : Option Nat) (b : UInt8) (s1 s2 : SparseSet)
     (stack : Stack) (S' : State) (hS' : S' = tailState nfa kind b s1 s2 stack) (hwf : nfa.WF)
-    (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary)
+    (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (_hsum : nfa.LookSummary)
     (hkind : kind = .leftmostFirst) (hrev : nfa.reverse = false) (hv : input.ValidH)
     (hanch : anch = nfa.isAlwaysStartAnchored) (hk : k < input.end) (hb : input.haystack[k]! = b)
     (hs1 : s1.Wf nfa.states.size) (hs2 : s2.Wf nfa.states.size) (hs2e : s2.len = 0) (hstack : stack.items = #[])
@@ -8806,7 +8806,7 @@ theorem rsAfter_spec (nfa : NFA) (th : List (StateID × Nat)) (rs : Option Nat)
 
 theorem next_covers (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S : State) (mat : Option HalfMatch)
     (th th' : List (StateID × Nat)) (rs : Option Nat) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT)
-    (hpre : nfa.PrefixShape) (hanch : anch = nfa.isAlwaysStartAnchored) (hk : k < input.end)
+    (hpre : nfa.PrefixShape) (hanch : anch = nfa.isAlwaysStartAnchored) (_hk : k < input.end)
     (hrep : Rep nfa input anch k S mat th rs)
     (hstep : StepOf nfa input k (recomp nfa S (unitAt input.haystack k)) th th') :
     nfa.CoversNC input anch (k + 1) (k + 1 + 1) th' (rsAfter nfa th rs) := by
@@ -9314,7 +9314,7 @@ theorem flags_text (nfa : NFA) :
     simp only [textLook]
     simp_all
 
-theorem look_step2 (nfa : NFA) (input : Input) (k : Nat) (B : State) (hsum : nfa.LookSummary)
+theorem look_step2 (nfa : NFA) (input : Input) (k : Nat) (B : State) (_hsum : nfa.LookSummary)
     (hrev : nfa.reverse = false) (hhs : input.haystackStart ≤ k) (hk : k < input.haystack.size)
     (hq : nfa.lookSetAny.containsWordUnicode = true →
       input.haystack[k]! < 0x80 ∧ (k + 1 < input.haystack.size → input.haystack[k + 1]! < 0x80))
@@ -9347,7 +9347,7 @@ theorem look_step2 (nfa : NFA) (input : Input) (k : Nat) (B : State) (hsum : nfa
     intro h
     rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
       simp [LookSet.containsWord, LookSet.containsWordAscii, LookSet.containsWordUnicode, hl]
-  clear hl hLH hFW hHC hsum hb0 hne
+  clear hl hLH hFW hHC _hsum hb0 hne
   generalize nfa.lookSetAny.containsAnchorLine = cl at *
   generalize nfa.lookSetAny.containsAnchorCrlf = cc at *
   generalize nfa.lookSetAny.containsWordUnicode = cwu at *
@@ -9397,7 +9397,7 @@ theorem look_step2 (nfa : NFA) (input : Input) (k : Nat) (B : State) (hsum : nfa
       | (generalize RegexSyntax.isWordByte input.haystack[k] = w0
          cases w0 <;> simp)
 
-theorem look_text (nfa : NFA) (input : Input) (B : State) (hsum : nfa.LookSummary)
+theorem look_text (nfa : NFA) (input : Input) (B : State) (_hsum : nfa.LookSummary)
     (hrev : nfa.reverse = false) (hle : input.haystackStart ≤ input.haystack.size)
     (hq : nfa.lookSetAny.containsWordUnicode = true →
       input.haystackStart < input.haystack.size → input.haystack[input.haystackStart]! < 0x80)
@@ -9427,7 +9427,7 @@ theorem look_text (nfa : NFA) (input : Input) (B : State) (hsum : nfa.LookSummar
       simp [LookSet.containsWord, LookSet.containsWordAscii, LookSet.containsWordUnicode, hl]
   have hch : (l = .start ∨ l = .end) → nfa.lookSetAny.containsAnchorHaystack = true := by
     intro h; rcases h with rfl | rfl <;> simp [LookSet.containsAnchorHaystack, hl]
-  clear hl hLH hFW hHC hsum hne
+  clear hl hLH hFW hHC _hsum hne
   generalize nfa.lookSetAny.containsAnchorLine = cl at *
   generalize nfa.lookSetAny.containsAnchorCrlf = cc at *
   generalize nfa.lookSetAny.containsWordUnicode = cwu at *
@@ -9517,9 +9517,9 @@ theorem flags_byte (nfa : NFA) (hrev : nfa.reverse = false) (b : UInt8) :
           · exact (hlt b hn' hr' e rfl).elim
 
 theorem start_look (nfa : NFA) (input : Input) (nfaStartId : StateID) (stack : Stack) (set : SparseSet)
-    (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hsum : nfa.LookSummary)
-    (hrev : nfa.reverse = false) (hv : input.ValidH) (hse : input.start ≤ input.end) (hid : nfaStartId.asUsize < nfa.states.size)
-    (hset : set.Wf nfa.states.size) (hstack : stack.items = #[])
+    (_hwf : nfa.WF) (_hsz : nfa.states.size ≤ StateID.LIMIT) (hsum : nfa.LookSummary)
+    (hrev : nfa.reverse = false) (hv : input.ValidH) (hse : input.start ≤ input.end) (_hid : nfaStartId.asUsize < nfa.states.size)
+    (_hset : set.Wf nfa.states.size) (_hstack : stack.items = #[])
     (hq : nfa.lookSetAny.containsWordUnicode = true →
       (input.start < input.haystack.size → input.haystack[input.start]! < 0x80) ∧
       (input.haystackStart < input.start → input.haystack[input.start - 1]! < 0x80)) :
@@ -9773,7 +9773,7 @@ theorem startW (nfa : NFA) (input : Input) (S : State) (new : List StateID) (LH 
 
 theorem startBuilder_rep (nfa : NFA) (input : Input) (anch : Bool) (stack : Stack) (set : SparseSet)
     (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary)
-    (hrev : nfa.reverse = false) (hv : input.ValidH) (hse : input.start ≤ input.end) (hno : input.anchored = .no) (hsa : nfa.StartsAnchored)
+    (hrev : nfa.reverse = false) (hv : input.ValidH) (hse : input.start ≤ input.end) (hno : input.anchored = .no) (_hsa : nfa.StartsAnchored)
     (hanch : anch = nfa.isAlwaysStartAnchored)
     (hq : nfa.lookSetAny.containsWordUnicode = true →
       (input.start < input.haystack.size → input.haystack[input.start]! < 0x80) ∧

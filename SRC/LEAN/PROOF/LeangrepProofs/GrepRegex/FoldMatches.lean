@@ -35,7 +35,7 @@ open Leangrep.RegexAutomata
 /-- A prefilter's search of the copy `a[..e]` is its search of `a`, for a span ending at `e`, when it is
 `RegexMatcher.preLocal` on `a`. -/
 theorem find_cut (c : Util.Prefilter.Choice) (a : ByteArray) (hc : RegexMatcher.preLocal c a = true) (start e : Nat)
-    (he : e ≤ a.size) : c.find (Matcher.cutAt a e) ⟨start, e⟩ = c.find a ⟨start, e⟩ := by
+    (_he : e ≤ a.size) : c.find (Matcher.cutAt a e) ⟨start, e⟩ = c.find a ⟨start, e⟩ := by
   unfold Matcher.cutAt
   by_cases hlt : e < a.size
   · simp only [hlt, ite_true]

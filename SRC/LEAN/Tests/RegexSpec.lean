@@ -2393,7 +2393,7 @@ def tailChecks (nfa : NFA) (u : Util.Alphabet.Unit) (b0s : List Util.Determinize
 
 /-- The checks of the new tasks at one transition `S` --`hay[k]`--> `S'` (`S'` is `next`'s result): the head, the
 equation `next = nextTail ∘ headOf`, the loop, the tail and the look-around facts at `k + 1`. -/
-def transChecks (nfa : NFA) (cache : Hybrid.Cache) (S S' : Util.Determinize.State) (hay : ByteArray) (hs k : Nat) (tl : Array Tally)
+def transChecks (nfa : NFA) (cache : Hybrid.Cache) (S _S' : Util.Determinize.State) (hay : ByteArray) (hs k : Nat) (tl : Array Tally)
     (what : String) : Array Tally := Id.run do
   let mut tl := tl
   let cap := nfa.states.size

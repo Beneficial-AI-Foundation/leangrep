@@ -3362,7 +3362,7 @@ theorem extract_toList_drop (xs : Array Hir) (len : Nat) : (xs.extract len).toLi
   simp only [Array.toList_extract, List.extract_eq_take_drop]
   exact List.take_of_length_le (by simp)
 
-theorem extract_toList_take (xs : Array Hir) (len : Nat) (h : len ≤ xs.size) :
+theorem extract_toList_take (xs : Array Hir) (len : Nat) (_h : len ≤ xs.size) :
     (xs.extract 0 len).toList = xs.toList.take len := by
   simp only [Array.toList_extract, List.extract_eq_take_drop, List.drop_zero, Nat.sub_zero]
 

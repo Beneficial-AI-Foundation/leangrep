@@ -459,7 +459,7 @@ theorem Compiler.cLook_sparse (look : Look) {s s' : Builder} {r : ThompsonRef}
 
 /-- `cConcat` keeps the sparse states sorted when each member does (`it i` from any builder). -/
 theorem Compiler.cConcat_sparse (n : Nat) (it : Nat → BuilderM ThompsonRef)
-    (hit : ∀ (i : Nat) (hi : i < n) (a a' : Builder) (ra : ThompsonRef), it i a = .ok (ra, a') →
+    (hit : ∀ (i : Nat) (_hi : i < n) (a a' : Builder) (ra : ThompsonRef), it i a = .ok (ra, a') →
       Builder.SparseSorted a.states → Builder.SparseSorted a'.states)
     {s s' : Builder} {r : ThompsonRef} (h : Compiler.cConcat n it s = .ok (r, s')) :
     Builder.SparseSorted s.states → Builder.SparseSorted s'.states := by
@@ -3400,7 +3400,7 @@ end P20_13i
 states), and closes node `k`'s last transition to the state it made. The same strings are accepted;
 nodes above `k` are as they were. -/
 theorem Compiler.Utf8Compiler.compileFrom_spec {u u' : Compiler.Utf8Compiler} {s s' : Builder} (p : Array Utf8.Utf8Range)
-    (k : Nat) (hinv : Compiler.Utf8Compiler.Inv s.states u) (hopen : Compiler.Utf8Compiler.OpenOn u p)
+    (k : Nat) (hinv : Compiler.Utf8Compiler.Inv s.states u) (_hopen : Compiler.Utf8Compiler.OpenOn u p)
     (hk : k < u.uncompiled.size) (h : u.compileFrom k s = .ok (u', s')) :
     Compiler.Utf8Compiler.Inv s'.states u' ∧ u'.target = u.target ∧ u'.uncompiled.size = k + 1 ∧
       (∀ i, i < k → u'.uncompiled[i]? = u.uncompiled[i]?) ∧
@@ -3704,10 +3704,12 @@ theorem addNodes_trans_mpr (i : Nat) (hi : i ≤ k) (nd1 : Utf8Node) (h : uc1[i]
     subst hik
     exact ⟨_, addNodes_k hk hsz1 hnew _ h, rfl⟩
 
+omit hlk in
 theorem addNodes_last_lt (i : Nat) (hi : i < k) :
     uc'[i]?.bind (·.last) = some ⟨t[i].start, t[i].end⟩ := by
   rw [addNodes_lt hk hsz1 hnew i hi]; exact hpre i hi
 
+omit hpre hlk in
 theorem addNodes_last_k : uc'[k]?.bind (·.last) = some ⟨t[k].start, t[k].end⟩ := by
   have h1 : uc1[k]? = some uc1[k] := Array.getElem?_eq_getElem (by omega)
   rw [addNodes_k hk hsz1 hnew _ h1]; rfl
@@ -3723,14 +3725,14 @@ theorem addNodes_le_mp (sts : Array Builder.State) (tgt : StateID) (i : Nat) (w 
   | lastNext i l b rest hi hl hb hr ih =>
     intro hik
     rcases Nat.lt_or_ge i k with hlt | hge
-    · have hl1 := addNodes_last_lt hk hsz1 hnew hpre hlk i hlt
+    · have hl1 := addNodes_last_lt hk hsz1 hnew hpre i hlt
       rw [hl1] at hl; cases hl
       rcases ih (by omega) with h1 | h1
       · exact Or.inl (.lastNext i _ b rest (by omega) (hpre i hlt) hb h1)
       · exact Or.inr ((Utf8Compiler.SeqFrom_cons t i b rest).2 ⟨by omega, hb, h1⟩)
     · have hik' : i = k := by omega
       subst hik'
-      have hl1 := addNodes_last_k hk hsz1 hnew hpre hlk
+      have hl1 := addNodes_last_k hk hsz1 hnew
       rw [hl1] at hl; cases hl
       exact Or.inr ((Utf8Compiler.SeqFrom_cons t i b rest).2 ⟨hk, hb,
         addNodes_gt_mp sts tgt hk hsz1 hnew (i + 1) rest hr (by omega)⟩)
@@ -3738,7 +3740,7 @@ theorem addNodes_le_mp (sts : Array Builder.State) (tgt : StateID) (i : Nat) (w 
     intro hik
     have hik' : i = k := by omega
     subst hik'
-    have hl1 := addNodes_last_k hk hsz1 hnew hpre hlk
+    have hl1 := addNodes_last_k hk hsz1 hnew
     rw [hl1] at hl; cases hl
     exact Or.inr ((Utf8Compiler.SeqFrom_cons t i b []).2 ⟨hk, hb, (Utf8Compiler.SeqFrom_nil t (i + 1)).2 (by omega)⟩)
 
@@ -3771,7 +3773,7 @@ theorem addNodes_le_mpr_right (sts : Array Builder.State) (tgt : StateID) : ∀ 
     | nil => have := (Utf8Compiler.SeqFrom_nil t i).1 h; omega
     | cons b rest =>
       obtain ⟨_, hb, hr⟩ := (Utf8Compiler.SeqFrom_cons t i b rest).1 h
-      have hl1 := addNodes_last_k hk hsz1 hnew hpre hlk
+      have hl1 := addNodes_last_k hk hsz1 hnew
       by_cases hlast : i + 1 = t.size
       · have hrest : rest = [] := by
           have := hr.1; apply List.eq_nil_of_length_eq_zero; omega
@@ -3785,7 +3787,7 @@ theorem addNodes_le_mpr_right (sts : Array Builder.State) (tgt : StateID) : ∀ 
     | nil => have := (Utf8Compiler.SeqFrom_nil t i).1 h; omega
     | cons b rest =>
       obtain ⟨_, hb, hr⟩ := (Utf8Compiler.SeqFrom_cons t i b rest).1 h
-      exact .lastNext i _ b rest (by omega) (addNodes_last_lt hk hsz1 hnew hpre hlk i (by omega)) hb
+      exact .lastNext i _ b rest (by omega) (addNodes_last_lt hk hsz1 hnew hpre i (by omega)) hb
         (ih (i + 1) rest (by omega) hr)
 
 theorem addNodes_lang (sts : Array Builder.State) (tgt : StateID) (w : List UInt8) :
@@ -3945,8 +3947,8 @@ theorem Compiler.Utf8Compiler.add_spec {u u' : Compiler.Utf8Compiler} {s s' : Bu
   refine ⟨hinv', e1.trans c2, ?_, fun w => ?_, c7, c8, c9, c10⟩
   · refine ⟨by rw [hsz]; exact (Nat.max_eq_left (by omega)).symm, fun i hi => ?_, fun h0 => by omega⟩
     rcases Nat.lt_trichotomy i k with hi' | hi' | hi'
-    · exact addNodes_last_lt hkt c3 hnew hpre1 hlk i hi'
-    · subst hi'; exact addNodes_last_k hkt c3 hnew hpre1 hlk
+    · exact addNodes_last_lt hkt c3 hnew hpre1 i hi'
+    · subst hi'; exact addNodes_last_k hkt c3 hnew
     · rw [addNodes_gt hkt c3 hnew i hi' hi]; simp [Utf8Compiler.newNode]
   · exact Iff.trans (hlang w) (or_congr_left (c6 w))
 

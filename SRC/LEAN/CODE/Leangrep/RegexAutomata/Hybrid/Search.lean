@@ -420,7 +420,7 @@ decreasing_by all_goals (simp only [Prod.lex_def, true_and]; omega)
 /-- `fwdAfter` without a write. -/
 def fwdAfterRO (dfa : DFA) (cache : @& Cache) (input : Input) (pre : Option Util.Prefilter)
     (earliest universalStart : Bool) («at» : Nat) (sid : LazyStateID) (matSid : LazyStateID)
-    (matAt upd : Nat) (hat : «at» < input.end) : FwdRO :=
+    (matAt upd : Nat) (_hat : «at» < input.end) : FwdRO :=
   let hay := input.haystack
   if sid.isTagged then
     if sid.isStart then

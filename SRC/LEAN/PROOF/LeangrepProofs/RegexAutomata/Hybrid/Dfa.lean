@@ -131,7 +131,7 @@ A start-tagged ID that the search is at is always one of these (it came from the
 which `Cache.StartTagged` alone does not say; `Lazy.cacheNextState_spec`, `DFA.nextState_spec` and
 `DFA.nextEoiState_spec` take it as a hypothesis (`hheld`) and give it back for the ID they return, as does
 `DFA.startState_spec`, and `FwdInv.held` and `FwdMid.held` carry it through the loop. -/
-def Cache.Held (dfa : DFA) (c : Cache) (j : LazyStateID) : Prop :=
+def Cache.Held (_dfa : DFA) (c : Cache) (j : LazyStateID) : Prop :=
   j ∈ c.trans.toList ∨ j ∈ c.starts.toList ∨ ∃ s, c.statesToId.get? s = some j
 
 /-! ## Definitions for the loop tasks P20.17h to P20.17n (session 334) -/
@@ -2811,8 +2811,8 @@ theorem startWk (nfa : NFA) (input : Input) (k : Nat) (S : State) (new : List St
 
 theorem ustart_fresh (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S : State) (mat : Option HalfMatch)
     (th : List (StateID × Nat)) (rs : Option Nat) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT)
-    (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary) (hrev : nfa.reverse = false) (hv : input.ValidH)
-    (hno : input.anchored = .no) (hsa : nfa.StartsAnchored) (hanch : anch = nfa.isAlwaysStartAnchored)
+    (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary) (_hrev : nfa.reverse = false) (_hv : input.ValidH)
+    (_hno : input.anchored = .no) (_hsa : nfa.StartsAnchored) (_hanch : anch = nfa.isAlwaysStartAnchored)
     (hrep : Rep nfa input anch k S mat th rs) (hS : ∃ st, S = startState0 nfa nfa.startUnanchored st) :
     ∀ t ∈ th, NFA.Path nfa input.haystack input.haystackStart (nfa.startAnchored, k) (t.1, k) := by
   obtain ⟨st, rfl⟩ := hS
@@ -2888,7 +2888,7 @@ theorem jump_none (nfa : NFA) (input : Input) (anch : Bool) (pre : Util.Prefilte
 
 theorem startRep (nfa : NFA) (input : Input) (anch : Bool) (k2 : Nat) (st : Start) (hwf : nfa.WF)
     (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary)
-    (hrev : nfa.reverse = false) (hv : input.ValidH) (hno : input.anchored = .no) (hsa : nfa.StartsAnchored)
+    (_hrev : nfa.reverse = false) (_hv : input.ValidH) (_hno : input.anchored = .no) (_hsa : nfa.StartsAnchored)
     (hanch : anch = nfa.isAlwaysStartAnchored) (hk2 : input.start ≤ k2 ∧ k2 ≤ input.end)
     (hlook : LookOk nfa input k2 (startState0 nfa nfa.startUnanchored st))
     (hold : ∀ s q, input.start ≤ s → s < k2 → nfa.isCaptureState q = false →
@@ -4178,8 +4178,8 @@ theorem start_recomp (nfa : NFA) (input : Input) (k : Nat) (st : Start) (hwf : n
 are equal after the filter of `Rep.ids` (unfiltered they differ: `(?Rm:^)(a)` on `\na`, `k = 1`, the starts `lineCR`
 and `lineLF`: `.lake/p20/P20.17k2/Cex.lean`). -/
 theorem recomp_start_eq (nfa : NFA) (input : Input) (k : Nat) (st1 st2 : Start) (hwf : nfa.WF)
-    (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary)
-    (hrev : nfa.reverse = false) (hv : input.ValidH) (hk : k ≤ input.haystack.size)
+    (hsz : nfa.states.size ≤ StateID.LIMIT) (_hpre : nfa.PrefixShape) (hsum : nfa.LookSummary)
+    (_hrev : nfa.reverse = false) (_hv : input.ValidH) (_hk : k ≤ input.haystack.size)
     (h1 : LookOk nfa input k (startState0 nfa nfa.startUnanchored st1))
     (h2 : LookOk nfa input k (startState0 nfa nfa.startUnanchored st2)) :
     (recomp nfa (startState0 nfa nfa.startUnanchored st1) (unitAt input.haystack k)).filter
@@ -7747,9 +7747,9 @@ theorem next_sparses (nfa : NFA) (kind : MatchKind) (sparses : Util.SparseSets) 
 theorem Lazy.cacheNextState_tags (dfa : DFA) (current : LazyStateID) (u : Util.Alphabet.Unit) (c : Cache)
     (hdfa : dfa.Wf) (hwf : dfa.nfa.WF) (hsz : dfa.nfa.states.size ≤ StateID.LIMIT) (hc : Cache.Ok dfa c)
     (hcur : Cache.IdOk dfa c current ∧ 3 ≤ current.asUsizeUntagged / dfa.stride)
-    (hu : dfa.classes.getByUnit u < dfa.classes.alphabetLen)
-    (hq : ∀ b, u = .u8 b → dfa.quitset.contains b = false)
-    (he : ∀ s, u = .eoi s → s.toNat = dfa.classes.alphabetLen - 1) :
+    (_hu : dfa.classes.getByUnit u < dfa.classes.alphabetLen)
+    (_hq : ∀ b, u = .u8 b → dfa.quitset.contains b = false)
+    (_he : ∀ s, u = .eoi s → s.toNat = dfa.classes.alphabetLen - 1) :
     ∀ j, ((Lazy.cacheNextState dfa current u).runOn c).1 = .ok j → j.isUnknown = false ∧ j.isQuit = false := by
   intro j hj
   obtain ⟨c4, hadd⟩ := cns_ok_add dfa current u c j hj
@@ -9359,7 +9359,7 @@ theorem final_flag (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Bool) 
     (mat : Option HalfMatch) (th : List (StateID × Nat)) (rs : Option Nat) (u : Util.Alphabet.Unit)
     (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape)
     (hsum : nfa.LookSummary)
-    (hrev : nfa.reverse = false) (hkind : kind = .leftmostFirst)
+    (_hrev : nfa.reverse = false) (hkind : kind = .leftmostFirst)
     (hu : u = unitAt input.haystack k ∨
       (k < input.haystack.size ∧ ∃ b, u = .u8 b ∧ nfa.ByteEquiv b input.haystack[k]!))
     (hrep : Rep nfa input anch k S mat th rs) :
@@ -9808,7 +9808,7 @@ theorem jump_rep_univ (nfa : NFA) (input : Input) (anch : Bool) (pre : Util.Pref
 only). -/
 theorem step_match_some (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid j : LazyStateID) (k : Nat)
     (mat : Option HalfMatch) (hN : FwdNfa dfa) (hv : input.ValidH) (hno : input.anchored = .no)
-    (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (hk : k < input.end)
+    (_hanch : anch = dfa.nfa.isAlwaysStartAnchored) (hk : k < input.end)
     (hinv : FwdInv dfa input anch c sid k mat)
     (hnext : NextRes dfa c (dfa.getCachedState c sid) input.haystack[k]! j)
     (hq : dfa.quitset.contains input.haystack[k]! = false) (hj : j.isMatch = true) :
@@ -10338,7 +10338,7 @@ theorem step_start_none (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (s
     (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (hk : k < input.end)
     (hinv : FwdInv dfa input anch c sid k mat)
     (hnext : NextRes dfa c (dfa.getCachedState c sid) input.haystack[k]! j)
-    (hq : dfa.quitset.contains input.haystack[k]! = false) (hj : j.isStart = true)
+    (hq : dfa.quitset.contains input.haystack[k]! = false) (_hj : j.isStart = true)
     (hU : dfa.UStart (dfa.getCachedState c j)) (hm : mat = none)
     (hf : anch = false) (p : Util.Prefilter) (hskip : PrefilterSkipsH p input (dfa.nfa.StartsH input))
     (hnone : p.find input.haystack ⟨k, input.end⟩ = none) :
@@ -10679,7 +10679,7 @@ theorem step_start_jump (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (s
     (hanch : anch = dfa.nfa.isAlwaysStartAnchored) (hk : k < input.end)
     (hinv : FwdInv dfa input anch c sid k mat)
     (hnext : NextRes dfa c (dfa.getCachedState c sid) input.haystack[k]! j)
-    (hq : dfa.quitset.contains input.haystack[k]! = false) (hj : j.isStart = true)
+    (hq : dfa.quitset.contains input.haystack[k]! = false) (_hj : j.isStart = true)
     (hU : dfa.UStart (dfa.getCachedState c j)) (hm : mat = none)
     (hf : anch = false) (p : Util.Prefilter) (span : Span) (S2 : State)
     (hskip : PrefilterSkipsH p input (dfa.nfa.StartsH input))
