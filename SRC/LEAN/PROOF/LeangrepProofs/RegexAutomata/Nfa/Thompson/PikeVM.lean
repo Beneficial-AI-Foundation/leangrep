@@ -515,7 +515,7 @@ theorem PikeVM.epsilonClosureExplore_spec (self : PikeVM) (input : Input) (pos o
         exact ⟨P', h1, h2, h3, Or.inr h4⟩
       · have hm' : self.nfa.lookMatcher.matches l input.haystack pos input.haystackStart = false := by simpa using hm
         have hc2 : (!self.nfa.lookMatcher.matches l input.haystack pos input.haystackStart) = true := by simp [hm']
-        rw [if_pos hc2]
+        rw [ite_eq_left hc2]
         exact term { st with nextSet := st.nextSet.add s } rfl rfl ⟨rfl, rfl, rfl, rfl, rfl⟩ (fun y hy => by rw [hsucc] at hy; simp [hst, hm'] at hy)
     | union alts =>
       dsimp only
@@ -545,7 +545,7 @@ theorem PikeVM.epsilonClosureExplore_spec (self : PikeVM) (input : Input) (pos o
                   congr 1; omega
               · exact Or.inr (Or.inr hp))
         exact ⟨P', h1, h2, h3, Or.inr h4⟩
-      · rw [dif_neg h0]
+      · rw [dite_eq_right h0]
         exact term { st with nextSet := st.nextSet.add s } rfl rfl ⟨rfl, rfl, rfl, rfl, rfl⟩ (fun y hy => by
           rw [hsucc] at hy; simp [hst] at hy
           obtain ⟨i, hi, _⟩ := Array.mem_iff_getElem.mp hy
@@ -605,19 +605,19 @@ theorem PikeVM.epsilonClosure.go_spec (self : PikeVM) (input : Input) (pos off n
   intro st P ha hb hci hrep
   rw [PikeVM.epsilonClosure.go.eq_1]
   by_cases h0 : (st.stack.size == 0) = true
-  · rw [if_pos h0]
+  · rw [ite_eq_left h0]
     have h0' : st.stack.size = 0 := by simpa using h0
     have hnil : st.stack = #[] := Array.eq_empty_of_size_eq_zero h0'
     rw [hnil] at hrep
     cases hrep
     exact ⟨hci, hnil, Frame.refl _⟩
-  · rw [if_neg h0]
+  · rw [ite_eq_right h0]
     have hne : st.stack.size ≠ 0 := by simpa using h0
     have hrev := stack_rev_cons st.stack hne
     rw [hrev] at hrep
     dsimp only
     by_cases hodd : (st.stack[st.stack.size - 1]! % 2 == 1) = true
-    · rw [if_pos hodd]
+    · rw [ite_eq_left hodd]
       have hodd' : st.stack[st.stack.size - 1]! % 2 = 1 := by simpa using hodd
       generalize st.stack[st.stack.size - 1]! = frame at hodd' hrep
       generalize hr : st.stack.pop.toList.reverse = rest at hrep
@@ -645,7 +645,7 @@ theorem PikeVM.epsilonClosure.go_spec (self : PikeVM) (input : Input) (pos off n
             (by rw [hn]; exact hci) hr1
           exact ⟨h1, h2, hf.trans h3⟩
         exact step _ ⟨rfl, by simp, rfl, rfl, rfl⟩ rfl (by simp [Array.size_pop]; omega) (by simpa using hpp ▸ hl)
-    · rw [if_neg hodd]
+    · rw [ite_eq_right hodd]
       have hodd' : ¬ st.stack[st.stack.size - 1]! % 2 = 1 := by simpa using hodd
       generalize st.stack[st.stack.size - 1]! = frame at hodd' hrep
       generalize hr : st.stack.pop.toList.reverse = rest at hrep
@@ -1373,7 +1373,7 @@ theorem PikeVM.nexts.go_spec (self : PikeVM) (input : Input) (pos n sps : Nat) (
       rw [hth, hPQ] at h1
       rw [hcs]
       simpa using h1
-    rw [PikeVM.nexts.go.eq_1, if_pos (by omega)]
+    rw [PikeVM.nexts.go.eq_1, ite_eq_left (by omega)]
     refine ⟨hw, hstk, hcs, hct, hnt, ?_, th', hmem, hpw, ?_, ?_, hcl⟩
     · simpa using hpid
     · simpa using hpath
@@ -1405,7 +1405,7 @@ theorem PikeVM.nexts.go_spec (self : PikeVM) (input : Input) (pos n sps : Nat) (
       obtain ⟨t0, ht0, he, _⟩ := hpath t' ht'
       have := (List.pairwise_append.mp (hPQ ▸ hord)).2.2 t0 ht0 (m, k) (by simp)
       omega
-    rw [PikeVM.nexts.go.eq_1, if_neg (by omega)]
+    rw [PikeVM.nexts.go.eq_1, ite_eq_right (by omega)]
     dsimp only
     rw [hdense]
     rcases hr : self.next input pos n sps s m with ⟨o, s'⟩
@@ -1590,7 +1590,7 @@ theorem PikeVM.startClosure_spec (self : PikeVM) (input : Input) (anch : Bool) (
         then (self.epsilonClosure input pos absent n sps st.swap self.nfa.startAnchored).swap else st)
       hmPid hmAt th' rs := by
   by_cases hc : (hmPid == 0 && (!anch || pos == input.start)) = true
-  · rw [if_pos hc]
+  · rw [ite_eq_left hc]
     have hm0 : hmPid = 0 := by simpa using (Bool.and_eq_true_iff.mp hc).1
     have hrs : rs = none := by
       rcases (PikeVM.LoopInv.record hinv) with ⟨_, h⟩ | ⟨r, hne, _⟩
@@ -1653,7 +1653,7 @@ theorem PikeVM.startClosure_spec (self : PikeVM) (input : Input) (anch : Bool) (
         · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hq
           exact Or.inl ⟨t.2, List.mem_append_left _ ht, by have := (hthr.2 t ht).2.1; omega⟩
         · exact Or.inl ⟨pos, List.mem_append_right _ (List.mem_map.mpr ⟨q, hq, rfl⟩), by omega⟩
-  · rw [if_neg hc]
+  · rw [ite_eq_right hc]
     have hno : hmPid ≠ 0 ∨ (anch = true ∧ pos ≠ input.start) := by
       by_cases h0 : hmPid = 0
       · right

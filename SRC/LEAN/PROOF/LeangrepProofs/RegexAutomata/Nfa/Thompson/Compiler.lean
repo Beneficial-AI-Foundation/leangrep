@@ -3021,7 +3021,7 @@ theorem Utf8Compiler.NodeReads.pop_equiv {sts sts' : Array Builder.State} {tgt n
     rw [Array.getElem?_modify]
     split <;> first | omega | rfl
   have hTtop : (uc.modify (m + 1) (·.setLastTransition next))[m + 1]? = some (nd.setLastTransition next) := by
-    rw [Array.getElem?_modify, if_pos rfl, hnd]; rfl
+    rw [Array.getElem?_modify, ite_eq_left rfl, hnd]; rfl
   have hT' : ∀ i, i < m → (uc.pop.modify m (·.setLastTransition id))[i]? = uc[i]? := by
     intro i hi
     rw [Array.getElem?_modify]
@@ -3031,7 +3031,7 @@ theorem Utf8Compiler.NodeReads.pop_equiv {sts sts' : Array Builder.State} {tgt n
   have hT'top : ∀ nd1, uc[m]? = some nd1 →
       (uc.pop.modify m (·.setLastTransition id))[m]? = some (nd1.setLastTransition id) := by
     intro nd1 h1
-    rw [Array.getElem?_modify, if_pos rfl, Array.getElem?_pop, if_pos (by omega), h1]; rfl
+    rw [Array.getElem?_modify, ite_eq_left rfl, Array.getElem?_pop, ite_eq_left (by omega), h1]; rfl
   have hm' : ∀ x (rest : List UInt8), Utf8Compiler.Ok sts tgt x → Utf8Compiler.Reads sts tgt x rest →
       Utf8Compiler.Reads sts' tgt x rest := fun x rest _ h => Utf8Compiler.Reads.mono hext h
   -- reading the top node's transitions: the state `id` reads them
@@ -3091,7 +3091,7 @@ theorem Utf8Compiler.NodeReads.pop_equiv {sts sts' : Array Builder.State} {tgt n
         · subst him
           obtain ⟨nd0, hn0, hn0e⟩ : ∃ nd0, uc[i]? = some nd0 ∧ nd0.setLastTransition id = nd1 := by
             cases hh : uc[i]? with
-            | none => rw [Array.getElem?_modify, if_pos rfl, Array.getElem?_pop] at hi; simp [hh] at hi
+            | none => rw [Array.getElem?_modify, ite_eq_left rfl, Array.getElem?_pop] at hi; simp [hh] at hi
             | some nd0 =>
               rw [hT'top nd0 hh] at hi; injection hi with hi; exact ⟨nd0, rfl, hi⟩
           subst hn0e
@@ -3117,7 +3117,7 @@ theorem Utf8Compiler.NodeReads.pop_equiv {sts sts' : Array Builder.State} {tgt n
         subst him
         obtain ⟨nd0, hn0⟩ : ∃ nd0, uc[i]? = some nd0 := by
           cases hh : uc[i]? with
-          | none => rw [Array.getElem?_modify, if_pos rfl, Array.getElem?_pop] at hl; simp [hh] at hl
+          | none => rw [Array.getElem?_modify, ite_eq_left rfl, Array.getElem?_pop] at hl; simp [hh] at hl
           | some nd0 => exact ⟨nd0, rfl⟩
         rw [hT'top nd0 hn0] at hl
         simp [Utf8Node.setLast_last] at hl
@@ -3294,7 +3294,7 @@ theorem Utf8Compiler.compileFrom_loop (k : Nat) : ∀ (n : Nat) (self : Utf8Comp
       ih u2 id s1 r s' hsz2 c1 (by rw [c2]; exact c4) h2
     refine ⟨d1, d2, by rw [d3, c2], d4, fun i hi => ?_, fun w => (d6 w).trans (c5 w),
       fun i hi => by rw [d7 i (by have := c7; omega), c6 i hi], by omega, by rw [d9, c8], by rw [d10, c9]⟩
-    rw [d5 i hi, c3, Array.getElem?_pop, if_pos (by omega)]
+    rw [d5 i hi, c3, Array.getElem?_pop, ite_eq_left (by omega)]
 
 
 /-- Closing the last transition of the top node to `target` changes nothing a string reads (the
@@ -3311,7 +3311,7 @@ theorem Utf8Compiler.NodeReads.close_target {sts : Array Builder.State} {tgt : S
   have hTtop : ∀ nd0, uc[m]? = some nd0 →
       (uc.modify m (·.setLastTransition tgt))[m]? = some (nd0.setLastTransition tgt) := by
     intro nd0 h0
-    rw [Array.getElem?_modify, if_pos rfl, h0]; rfl
+    rw [Array.getElem?_modify, ite_eq_left rfl, h0]; rfl
   have hTs : (uc.modify m (·.setLastTransition tgt)).size = m + 1 := by simp [hsz]
   have hrd : ∀ rest, Utf8Compiler.Reads sts tgt tgt rest → rest = [] := by
     intro rest hr
@@ -3329,7 +3329,7 @@ theorem Utf8Compiler.NodeReads.close_target {sts : Array Builder.State} {tgt : S
         · subst him
           obtain ⟨nd0, hn0⟩ : ∃ nd0, uc[i]? = some nd0 := by
             cases hh : uc[i]? with
-            | none => rw [Array.getElem?_modify, if_pos rfl, hh] at hi; cases hi
+            | none => rw [Array.getElem?_modify, ite_eq_left rfl, hh] at hi; cases hi
             | some nd0 => exact ⟨nd0, rfl⟩
           rw [hTtop nd0 hn0] at hi; injection hi with hi; subst hi
           rcases (Utf8Node.mem_setLast_trans nd0 tgt t).1 ht with ht0 | ⟨l, hl, rfl⟩
@@ -3343,7 +3343,7 @@ theorem Utf8Compiler.NodeReads.close_target {sts : Array Builder.State} {tgt : S
           subst e
           obtain ⟨nd0, hn0⟩ : ∃ nd0, uc[i]? = some nd0 := by
             cases hh : uc[i]? with
-            | none => rw [Array.getElem?_modify, if_pos rfl, hh] at hl; simp at hl
+            | none => rw [Array.getElem?_modify, ite_eq_left rfl, hh] at hl; simp at hl
             | some nd0 => exact ⟨nd0, rfl⟩
           rw [hTtop nd0 hn0] at hl; simp [Utf8Node.setLast_last] at hl
         rw [hT i him] at hl
@@ -3353,7 +3353,7 @@ theorem Utf8Compiler.NodeReads.close_target {sts : Array Builder.State} {tgt : S
         subst him
         obtain ⟨nd0, hn0⟩ : ∃ nd0, uc[i]? = some nd0 := by
           cases hh : uc[i]? with
-          | none => rw [Array.getElem?_modify, if_pos rfl, hh] at hl; simp at hl
+          | none => rw [Array.getElem?_modify, ite_eq_left rfl, hh] at hl; simp at hl
           | some nd0 => exact ⟨nd0, rfl⟩
         rw [hTtop nd0 hn0] at hl; simp [Utf8Node.setLast_last] at hl
     exact key 0 w h
@@ -3428,7 +3428,7 @@ theorem Compiler.Utf8Compiler.compileFrom_spec {u u' : Compiler.Utf8Compiler} {s
     · omega
     · exact d5 i (by omega)
   · show (r.1.uncompiled.modify (r.1.uncompiled.size - 1) _)[k]?.bind _ = none
-    rw [Array.getElem?_modify, d4, if_pos (by omega), hnode]
+    rw [Array.getElem?_modify, d4, ite_eq_left (by omega), hnode]
     simp [Utf8Node.setLast_last]
 
 /-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.Utf8Compiler.compileFrom_spec' depends on axioms: [propext,
@@ -3542,7 +3542,7 @@ theorem Utf8Compiler.compileFrom_node {u u' : Utf8Compiler} {s s' : Builder} {k 
   have hsome : u.uncompiled[k]? = some u.uncompiled[k] := Array.getElem?_eq_getElem hk
   refine ⟨u.uncompiled[k], r.2, hsome, by rw [← d3]; exact d2, ?_⟩
   show (r.1.uncompiled.modify (r.1.uncompiled.size - 1) _)[k]? = _
-  rw [Array.getElem?_modify, d4, if_pos (by omega), hnode, hsome]
+  rw [Array.getElem?_modify, d4, ite_eq_left (by omega), hnode, hsome]
   rfl
 
 /-- `ReadsSeq` of the ranges from index `i` on. -/
@@ -3596,14 +3596,14 @@ theorem addNodes_lt (hk : k < t.size) (hsz1 : uc1.size = k + 1)
     (hnew : uc' = uc1.modify k (fun n => { n with last := some ⟨t[k].start, t[k].end⟩ }) ++
       (t.extract (k + 1) t.size).map Utf8Compiler.newNode) (i : Nat) (hi : i < k) : uc'[i]? = uc1[i]? := by
   subst hnew
-  rw [Array.getElem?_append_left (by simp [hsz1]; omega), Array.getElem?_modify, if_neg (by omega)]
+  rw [Array.getElem?_append_left (by simp [hsz1]; omega), Array.getElem?_modify, ite_eq_right (by omega)]
 
 theorem addNodes_k (hk : k < t.size) (hsz1 : uc1.size = k + 1)
     (hnew : uc' = uc1.modify k (fun n => { n with last := some ⟨t[k].start, t[k].end⟩ }) ++
       (t.extract (k + 1) t.size).map Utf8Compiler.newNode) (nd : Utf8Node) (hnd : uc1[k]? = some nd) :
     uc'[k]? = some { nd with last := some ⟨t[k].start, t[k].end⟩ } := by
   subst hnew
-  rw [Array.getElem?_append_left (by simp [hsz1]), Array.getElem?_modify, if_pos rfl, hnd]; rfl
+  rw [Array.getElem?_append_left (by simp [hsz1]), Array.getElem?_modify, ite_eq_left rfl, hnd]; rfl
 
 theorem addNodes_gt (hk : k < t.size) (hsz1 : uc1.size = k + 1)
     (hnew : uc' = uc1.modify k (fun n => { n with last := some ⟨t[k].start, t[k].end⟩ }) ++
@@ -3611,7 +3611,7 @@ theorem addNodes_gt (hk : k < t.size) (hsz1 : uc1.size = k + 1)
     uc'[i]? = some (Utf8Compiler.newNode t[i]) := by
   subst hnew
   rw [Array.getElem?_append_right (by simp [hsz1]; omega)]
-  rw [Array.size_modify, hsz1, Array.getElem?_map, Array.getElem?_extract, if_pos (by omega)]
+  rw [Array.size_modify, hsz1, Array.getElem?_map, Array.getElem?_extract, ite_eq_left (by omega)]
   rw [Array.getElem?_eq_getElem (by omega)]
   simp only [Option.map_some]
   congr 3

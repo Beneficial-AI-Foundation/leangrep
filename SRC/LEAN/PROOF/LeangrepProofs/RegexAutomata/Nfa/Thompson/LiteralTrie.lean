@@ -2346,13 +2346,13 @@ theorem GBack.push {S S1 : Array Builder.State} {st : Builder.State} (hb : GBack
   intro u st' hu hst n hn
   subst hS1
   by_cases hu' : u < S.size
-  · rw [Array.getElem?_push, if_neg (by omega)] at hst
+  · rw [Array.getElem?_push, ite_eq_right (by omega)] at hst
     exact hb u st' hu hst n hn
   · have hue : u = S.size := by
       have := (Array.getElem?_eq_some_iff.1 hst).1
       simp at this; omega
     subst hue
-    rw [Array.getElem?_push, if_pos rfl] at hst
+    rw [Array.getElem?_push, ite_eq_left rfl] at hst
     cases hst
     exact hsucc n hn
 

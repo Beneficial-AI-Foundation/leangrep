@@ -2127,16 +2127,16 @@ theorem foldl_set_get {α} [Inhabited α] (f : β → Nat) (to : α) (l : List �
     by_cases h1 : (∃ u' ∈ l, f u' = j) ∧ j < t.size
     · have : (∃ u' ∈ u :: l, f u' = j) ∧ j < t.size :=
         ⟨by obtain ⟨u', hu', e⟩ := h1.1; exact ⟨u', List.mem_cons_of_mem _ hu', e⟩, h1.2⟩
-      rw [if_pos h1, if_pos this]
+      rw [ite_eq_left h1, ite_eq_left this]
     · by_cases h2 : f u = j ∧ f u < t.size
       · have : (∃ u' ∈ u :: l, f u' = j) ∧ j < t.size := ⟨⟨u, List.mem_cons_self, h2.1⟩, h2.1 ▸ h2.2⟩
-        rw [if_neg h1, if_pos h2, if_pos this]
+        rw [ite_eq_right h1, ite_eq_left h2, ite_eq_left this]
       · have : ¬ ((∃ u' ∈ u :: l, f u' = j) ∧ j < t.size) := by
           rintro ⟨⟨u', hu', e⟩, hj⟩
           rcases List.mem_cons.mp hu' with rfl | hu'
           · exact h2 ⟨e, e ▸ hj⟩
           · exact h1 ⟨⟨u', hu', e⟩, hj⟩
-        rw [if_neg h1, if_neg h2, if_neg this]
+        rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right this]
 
 theorem eoi_get (cl : ByteClasses) (h : cl.alphabetLen ≤ 257) : cl.getByUnit cl.eoi = cl.alphabetLen - 1 := by
   unfold ByteClasses.getByUnit ByteClasses.eoi
@@ -2168,13 +2168,13 @@ theorem setAllT_get (dfa : DFA) (hdfa : dfa.Wf) (from_ to : LazyStateID) (t : Ar
       · refine ⟨dfa.classes.eoi, (hmem _).2 hr1, ?_⟩
         rw [eoi_get _ h257]; omega
     by_cases ht : j < t.size
-    · rw [if_pos ⟨hex, ht⟩, if_pos ⟨hrow.1, hrow.2, ht⟩]
-    · rw [if_neg (fun h => ht h.2), if_neg (fun h => ht h.2.2)]
+    · rw [ite_eq_left ⟨hex, ht⟩, ite_eq_left ⟨hrow.1, hrow.2, ht⟩]
+    · rw [ite_eq_right (fun h => ht h.2), ite_eq_right (fun h => ht h.2.2)]
   · have : ¬ ∃ u ∈ dfa.classes.representatives.toList, from_.asUsizeUntagged + dfa.classes.getByUnit u = j := by
       rintro ⟨u, hu, e⟩
       have := hbu u ((hmem _).1 hu)
       exact hrow ⟨by omega, by omega⟩
-    rw [if_neg (fun h => this h.1), if_neg (fun h => hrow ⟨h.1, h.2.1⟩)]
+    rw [ite_eq_right (fun h => this h.1), ite_eq_right (fun h => hrow ⟨h.1, h.2.1⟩)]
 
 
 instance : LawfulBEq LazyStateID where
@@ -2341,7 +2341,7 @@ theorem findSmall_le (self : TwoWay) (pre : Option Prefilter) (hay needle : Byte
     intro pos shift ps hm h
     rw [Leangrep.Memchr.memmem.TwoWay.findSmall] at h
     by_cases hc : pos + needle.size ≤ stop
-    · rw [if_pos hc] at h
+    · rw [ite_eq_left hc] at h
       split at h
       · cases h
       · rename_i pos1 shift1 i ps1 hstep
@@ -2358,7 +2358,7 @@ theorem findSmall_le (self : TwoWay) (pre : Option Prefilter) (hay needle : Byte
             · split at h
               · cases h; omega
               · exact ih _ _ _ (by omega) h
-    · rw [if_neg hc] at h; cases h
+    · rw [ite_eq_right hc] at h; cases h
 
 open Leangrep.Memchr.memmem in
 theorem findLarge_le (self : TwoWay) (pre : Option Prefilter) (hay needle : ByteArray) (stop shift : Nat) (r : Nat)
@@ -2377,7 +2377,7 @@ theorem findLarge_le (self : TwoWay) (pre : Option Prefilter) (hay needle : Byte
     intro pos ps hm h
     rw [Leangrep.Memchr.memmem.TwoWay.findLarge] at h
     by_cases hc : pos + needle.size ≤ stop
-    · rw [if_pos hc] at h
+    · rw [ite_eq_left hc] at h
       split at h
       · cases h
       · rename_i pos1 ps1 hstep
@@ -2394,7 +2394,7 @@ theorem findLarge_le (self : TwoWay) (pre : Option Prefilter) (hay needle : Byte
             · split at h
               · cases h; omega
               · exact ih _ _ (by omega) h
-    · rw [if_neg hc] at h; cases h
+    · rw [ite_eq_right hc] at h; cases h
 
 open Leangrep.Memchr.memmem in
 theorem twoWay_find_le (tw : TwoWay) (pre : Option Prefilter) (hay needle : ByteArray) (start stop r : Nat)
@@ -2444,16 +2444,16 @@ theorem byteSetFind_le (set hay : ByteArray) (stop : Nat) :
   | zero =>
     intro start i hm h
     unfold Leangrep.RegexAutomata.Util.Prefilter.Choice.byteSetFind at h
-    rw [if_neg (by omega)] at h; cases h
+    rw [ite_eq_right (by omega)] at h; cases h
   | succ m ih =>
     intro start i hm h
     unfold Leangrep.RegexAutomata.Util.Prefilter.Choice.byteSetFind at h
     by_cases hc : start < stop
-    · rw [if_pos hc] at h
+    · rw [ite_eq_left hc] at h
       split at h
       · cases h; exact hc
       · exact ih _ _ (by omega) h
-    · rw [if_neg hc] at h; cases h
+    · rw [ite_eq_right hc] at h; cases h
 
 open Leangrep.AhoCorasick.Packed in
 theorem checkBucket_go_start (self : RabinKarp) (hash : UInt64) (hay : ByteArray) (pos stop : Nat)
@@ -2465,17 +2465,17 @@ theorem checkBucket_go_start (self : RabinKarp) (hash : UInt64) (hay : ByteArray
   | zero =>
     intro i m hn h
     rw [RabinKarp.checkBucket.go] at h
-    rw [dif_neg (by omega)] at h; cases h
+    rw [dite_eq_right (by omega)] at h; cases h
   | succ n ih =>
     intro i m hn h
     rw [RabinKarp.checkBucket.go] at h
     by_cases hi : i < bucket.size
-    · rw [dif_pos hi] at h
+    · rw [dite_eq_left hi] at h
       dsimp only at h
       split at h
       · cases h; rfl
       · exact ih _ _ (by omega) h
-    · rw [dif_neg hi] at h; cases h
+    · rw [dite_eq_right hi] at h; cases h
 
 open Leangrep.AhoCorasick.Packed in
 theorem checkGroup_start (self : RabinKarp) (group : Array Nat) (hay : ByteArray) (pos stop : Nat) :
@@ -2486,17 +2486,17 @@ theorem checkGroup_start (self : RabinKarp) (group : Array Nat) (hay : ByteArray
   | zero =>
     intro i m hn h
     rw [RabinKarp.checkGroup] at h
-    rw [dif_neg (by omega)] at h; cases h
+    rw [dite_eq_right (by omega)] at h; cases h
   | succ n ih =>
     intro i m hn h
     rw [RabinKarp.checkGroup] at h
     by_cases hi : i < group.size
-    · rw [dif_pos hi] at h
+    · rw [dite_eq_left hi] at h
       dsimp only at h
       split at h
       · cases h; rfl
       · exact ih _ _ (by omega) h
-    · rw [dif_neg hi] at h; cases h
+    · rw [dite_eq_right hi] at h; cases h
 
 open Leangrep.AhoCorasick.Packed in
 theorem checkBucket_start (self : RabinKarp) (hash : UInt64) (hay : ByteArray) (pos stop : Nat)
@@ -2586,13 +2586,13 @@ theorem findFwdGo_le {A : Type} [Automaton A] (aut : A) (hay : ByteArray) (ancho
   | zero =>
     intro pos sid mat hn hmat m h
     rw [findFwdGo] at h
-    rw [if_neg (by omega)] at h
+    rw [ite_eq_right (by omega)] at h
     exact hmat m h
   | succ n ih =>
     intro pos sid mat hn hmat m h
     rw [findFwdGo] at h
     by_cases hp : pos < stop
-    · rw [if_pos hp] at h
+    · rw [ite_eq_left hp] at h
       dsimp only at h
       have hg : ∀ sid' : Nat, (getMatch aut sid' 0 (pos + 1)).start ≤ stop := by
         intro sid'
@@ -2608,7 +2608,7 @@ theorem findFwdGo_le {A : Type} [Automaton A] (aut : A) (hay : ByteArray) (ancho
             · cases hm0; exact hg _
           · exact ih _ _ _ (by omega) hmat m h
       · exact ih _ _ _ (by omega) hmat m h
-    · rw [if_neg hp] at h
+    · rw [ite_eq_right hp] at h
       exact hmat m h
 
 open Leangrep.AhoCorasick.Packed in
@@ -2617,8 +2617,8 @@ theorem findAt_le (self : RabinKarp) (hay : ByteArray) (pos stop : Nat)
   unfold RabinKarp.findAt at h
   dsimp only at h
   by_cases hc : pos + self.hashLen > min stop hay.size
-  · rw [if_pos hc] at h; cases h
-  · rw [if_neg hc] at h
+  · rw [ite_eq_left hc] at h; cases h
+  · rw [ite_eq_right hc] at h
     exact findFrom_le self hay _ _ pos _ m (Nat.le_refl _) (by omega) h
 
 open Leangrep.AhoCorasick.Packed in
@@ -2627,22 +2627,22 @@ theorem findAtSkip_le (self : RabinKarp) (s : RabinKarp.Skip) (hay : ByteArray) 
     m.start ≤ min stop hay.size := by
   unfold RabinKarp.findAtSkip at h
   by_cases hs : hay.size < USize.size
-  · rw [if_pos hs] at h
+  · rw [ite_eq_left hs] at h
     dsimp only at h
     by_cases hc : pos + self.hashLen > min stop hay.size
-    · rw [if_pos hc] at h; cases h
-    · rw [if_neg hc] at h
+    · rw [ite_eq_left hc] at h; cases h
+    · rw [ite_eq_right hc] at h
       by_cases hl : (min stop hay.size - self.hashLen + s.k + 1).toUSize.toNat ≤ hay.size
-      · rw [dif_pos hl] at h
+      · rw [dite_eq_left hl] at h
         obtain ⟨j, hj, hm⟩ := findSkipFrom_le self s hay _ _ hl _ _ m (Nat.le_refl _) h
         have h1 : (min stop hay.size - self.hashLen + s.k + 1).toUSize.toNat ≤
             min stop hay.size - self.hashLen + s.k + 1 := by
           simp only [Nat.toUSize]; exact Nat.mod_le _ _
         omega
-      · rw [dif_neg hl] at h
+      · rw [dite_eq_right hl] at h
         have := findAt_le self hay pos _ m h
         omega
-  · rw [if_neg hs] at h
+  · rw [ite_eq_right hs] at h
     exact findAt_le self hay pos _ m h
 
 open Leangrep.AhoCorasick in
@@ -2652,8 +2652,8 @@ theorem tryFindFwd_le {A : Type} [Automaton A] (aut : A) (hay : ByteArray) (anch
   unfold tryFindFwd at h
   dsimp only at h
   by_cases hc : start > min stop hay.size
-  · rw [if_pos hc] at h; cases h
-  · rw [if_neg hc] at h
+  · rw [ite_eq_left hc] at h; cases h
+  · rw [ite_eq_right hc] at h
     refine findFwdGo_le aut hay anchored start _ _ _ _ _ (Nat.le_refl _) ?_ m h
     intro m0 hm0
     split at hm0
@@ -6400,13 +6400,13 @@ theorem initT_get (dfa : DFA) (hdfa : dfa.Wf) (j : Nat) (hj : j < 3 * dfa.stride
   rw [setAllT_get dfa hdfa, setAllT_get dfa hdfa, setAllT_get dfa hdfa, h1, h2, hbase, quitId_untagged dfa hdfa, deadId_untagged dfa hdfa,
     unknownId_untagged dfa, initBase_get dfa j hj]
   by_cases a : 2 * dfa.stride ≤ j ∧ j < 2 * dfa.stride + dfa.classes.alphabetLen
-  · rw [if_pos ⟨a.1, a.2, hj⟩, if_pos a]
+  · rw [ite_eq_left ⟨a.1, a.2, hj⟩, ite_eq_left a]
   · by_cases b : dfa.stride ≤ j ∧ j < dfa.stride + dfa.classes.alphabetLen
-    · rw [if_neg (fun h => a ⟨h.1, h.2.1⟩), if_pos ⟨b.1, b.2, hj⟩, if_neg a, if_pos b]
+    · rw [ite_eq_right (fun h => a ⟨h.1, h.2.1⟩), ite_eq_left ⟨b.1, b.2, hj⟩, ite_eq_right a, ite_eq_left b]
     · by_cases c : j < dfa.classes.alphabetLen
-      · rw [if_neg (fun h => a ⟨h.1, h.2.1⟩), if_neg (fun h => b ⟨h.1, h.2.1⟩), if_neg a, if_neg b, if_pos ⟨by omega, by omega, hj⟩, if_pos c]
-      · rw [if_neg (fun h => a ⟨h.1, h.2.1⟩), if_neg (fun h => b ⟨h.1, h.2.1⟩),
-          if_neg (fun h => c (by have := h.2.1; omega)), if_neg a, if_neg b, if_neg c]
+      · rw [ite_eq_right (fun h => a ⟨h.1, h.2.1⟩), ite_eq_right (fun h => b ⟨h.1, h.2.1⟩), ite_eq_right a, ite_eq_right b, ite_eq_left ⟨by omega, by omega, hj⟩, ite_eq_left c]
+      · rw [ite_eq_right (fun h => a ⟨h.1, h.2.1⟩), ite_eq_right (fun h => b ⟨h.1, h.2.1⟩),
+          ite_eq_right (fun h => c (by have := h.2.1; omega)), ite_eq_right a, ite_eq_right b, ite_eq_right c]
 
 theorem state_ext' {a b : State} (h : a.bytes.data = b.bytes.data) : a = b := by
   cases a with | mk x => cases b with | mk y =>
@@ -6484,9 +6484,9 @@ theorem initOk (dfa : DFA) (hdfa : dfa.Wf) (c' : Cache) (hT : c'.trans = initT d
     have e3 := initT_get dfa hdfa (2 * dfa.stride + cls) (by omega)
     rw [hT]
     refine ⟨?_, ?_, ?_⟩
-    · rw [e1, if_neg (by omega), if_neg (by omega), if_pos hcls]
-    · rw [e2, if_neg (by omega), if_pos ⟨by omega, by omega⟩]
-    · rw [e3, if_pos ⟨by omega, by omega⟩]
+    · rw [e1, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left hcls]
+    · rw [e2, ite_eq_right (by omega), ite_eq_left ⟨by omega, by omega⟩]
+    · rw [e3, ite_eq_left ⟨by omega, by omega⟩]
   · intro i hi
     rw [hS3] at hi
     rw [hSget i hi]; exact dead_ok _
@@ -6700,11 +6700,11 @@ theorem pt_get (dfa : DFA) (id' : LazyStateID) (T : Array LazyStateID) (j : Nat)
     have : ¬ ((∃ b : UInt8, dfa.quitset.contains b = true ∧
         id'.asUsizeUntagged + (dfa.classes.get b).toNat = j) ∧ j < T.size) := by
       rintro ⟨⟨b, hb, -⟩, -⟩; rw [hc b] at hb; cases hb
-    rw [if_neg this]
+    rw [ite_eq_right this]
     simp [he]
   · have : (!dfa.quitset.isEmpty && !dfa.isSentinel id') = true := by
       simp at he; simp [he, hS]
-    rw [if_pos this, qsetT_get]
+    rw [ite_eq_left this, qsetT_get]
 
 theorem qsetT_size (dfa : DFA) (id : LazyStateID) (T : Array LazyStateID) : (qsetT dfa id T).size = T.size := by
   unfold qsetT
@@ -6756,17 +6756,17 @@ theorem get?_insert_cases (m : Std.HashMap State LazyStateID) (a s : State) (v j
     (h : (m.insert a v).get? s = some j) : (s = a ∧ j = v) ∨ (s ≠ a ∧ m.get? s = some j) := by
   rw [Std.HashMap.get?_insert] at h
   by_cases hb : (a == s) = true
-  · rw [if_pos hb] at h; left; exact ⟨(eq_of_beq hb).symm, (Option.some.inj h).symm⟩
-  · rw [if_neg hb] at h; right
+  · rw [ite_eq_left hb] at h; left; exact ⟨(eq_of_beq hb).symm, (Option.some.inj h).symm⟩
+  · rw [ite_eq_right hb] at h; right
     exact ⟨fun e => hb (by rw [e]; exact beq_self_eq_true _), h⟩
 
 theorem get?_insert_self (m : Std.HashMap State LazyStateID) (a : State) (v : LazyStateID) :
     (m.insert a v).get? a = some v := by
-  rw [Std.HashMap.get?_insert, if_pos (beq_self_eq_true _)]
+  rw [Std.HashMap.get?_insert, ite_eq_left (beq_self_eq_true _)]
 
 theorem get?_insert_ne (m : Std.HashMap State LazyStateID) (a s : State) (v : LazyStateID) (h : a ≠ s) :
     (m.insert a v).get? s = m.get? s := by
-  rw [Std.HashMap.get?_insert, if_neg (fun hb => h (eq_of_beq hb))]
+  rw [Std.HashMap.get?_insert, ite_eq_right (fun hb => h (eq_of_beq hb))]
 
 theorem pushId_facts (state : State) (id id' : LazyStateID) (hid' : id' = if state.isMatch then id.toMatch else id)
     (hid : id.isUnknown = false ∧ id.isDead = false ∧ id.isQuit = false ∧ id.isMatch = false) :
@@ -6836,18 +6836,18 @@ theorem Lazy.pushState_ok (dfa : DFA) (state : State) (id : LazyStateID) (c : Ca
     rintro j ⟨b, -, rfl⟩; have := hbd b; rw [hu]; omega
   have hold : ∀ j, j < c.trans.size → pt[j]! = c.trans[j]! := by
     intro j hj
-    rw [hpt, hptget _ hsentF, if_neg, hT, getElem!_append_l _ _ _ hj]
+    rw [hpt, hptget _ hsentF, ite_eq_right, hT, getElem!_append_l _ _ _ hj]
     rintro ⟨hw, -⟩; have := (hW j hw).1; omega
   have hnewU : ∀ cls, cls < dfa.stride → (∀ b : UInt8, dfa.quitset.contains b = true → (dfa.classes.get b).toNat ≠ cls) →
       pt[c.states.size * dfa.stride + cls]! = dfa.unknownId := by
     intro cls hcls hno
-    rw [hpt, hptget _ hsentF, if_neg, hT, getElem!_append_r _ _ _ (by omega)]
+    rw [hpt, hptget _ hsentF, ite_eq_right, hT, getElem!_append_r _ _ _ (by omega)]
     · have : c.states.size * dfa.stride + cls - c.trans.size = cls := by omega
       rw [this]; exact getElem!_replicate' _ _ _ hcls
     · rintro ⟨⟨b, hb, he⟩, -⟩; rw [hu] at he; exact hno b hb (by omega)
   have hnewQ : ∀ b : UInt8, dfa.quitset.contains b = true → pt[c.states.size * dfa.stride + (dfa.classes.get b).toNat]! = dfa.quitId := by
     intro b hb
-    rw [hpt, hptget _ hsentF, if_pos]
+    rw [hpt, hptget _ hsentF, ite_eq_left]
     refine ⟨⟨b, hb, by rw [hu]⟩, ?_⟩
     have := hbd b; rw [hTsz]; omega
   have hnew : ∀ cls, cls < dfa.classes.alphabetLen → pt[c.states.size * dfa.stride + cls]! = dfa.unknownId ∨
@@ -7971,7 +7971,7 @@ theorem Cache.Ok.write (dfa : DFA) (hdfa : dfa.Wf) (u : Util.Alphabet.Unit)
     obtain ⟨a1, a2, a3⟩ := h cls hcls
     show (c4.trans.set! _ j)[cls]! = _ ∧ (c4.trans.set! _ j)[dfa.stride + cls]! = _ ∧
       (c4.trans.set! _ j)[2 * dfa.stride + cls]! = _
-    rw [hT, hT, hT, if_neg (by omega), if_neg (by omega), if_neg (by omega)]
+    rw [hT, hT, hT, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
     exact ⟨a1, a2, a3⟩
   · intro s j' h
     obtain ⟨h1, h2⟩ := hc4.map_sound s j' h
@@ -7981,12 +7981,12 @@ theorem Cache.Ok.write (dfa : DFA) (hdfa : dfa.Wf) (u : Util.Alphabet.Unit)
     by_cases hk : i * dfa.stride + cls = row * dfa.stride + cls0
     · obtain ⟨rfl, rfl⟩ := idx_inj dfa.stride i row cls cls0 hpos (by omega) (by omega) hk
       right; right
-      rw [hT, if_pos rfl]
+      rw [hT, ite_eq_left rfl]
       refine ⟨hjq, hmono _ hj, u, hcls0, hq, he, ?_⟩
       show dfa.getCachedState c4 j = _
       rw [hjs, getCachedState_eq, ← hrowdef]
     · have := hc4.trans_ok i hi3 hilt cls hcls
-      rw [hT, if_neg hk]
+      rw [hT, ite_eq_right hk]
       rcases this with h | h | ⟨h1, h2, h3⟩
       · exact Or.inl h
       · exact Or.inr (Or.inl h)
@@ -8010,12 +8010,12 @@ theorem Cache.Ok.write (dfa : DFA) (hdfa : dfa.Wf) (u : Util.Alphabet.Unit)
         have h2 : s'.toNat = cls0 := hcls0
         have := hbd b
         omega
-    · rw [if_neg hk]; exact hc4.quit_ok i hi3 hilt b hb
+    · rw [ite_eq_right hk]; exact hc4.quit_ok i hi3 hilt b hb
   · obtain ⟨s1, s2, s3⟩ := hc4.starts_ok
     exact ⟨fun j' hj' => (s1 j' hj').imp_right (hmono _), s2, s3⟩
   · intro i hi cls hc1 hc2
     show (c4.trans.set! _ j)[i * dfa.stride + cls]! = _
-    rw [hT, if_neg]
+    rw [hT, ite_eq_right]
     · exact hc4.pad i hi cls hc1 hc2
     · intro hk
       obtain ⟨-, h⟩ := idx_inj dfa.stride i row cls cls0 hpos hc2 (by omega) hk
@@ -8078,11 +8078,11 @@ theorem cns_cur (dfa : DFA) (hdfa : dfa.Wf) (current : LazyStateID) (u : Util.Al
     ⟨Cache.IdOk_mono dfa _ c4 current hid3 hsz hst,
       (getCachedState_mono dfa _ c4 current hid3.2.1 hst).trans hg3⟩
   by_cases hs : cnsSaving dfa current u c = true
-  · have hcn : cnsCur dfa current u c c4 = svId c4.stateSaver := by unfold cnsCur; rw [if_pos hs]
+  · have hcn : cnsCur dfa current u c c4 = svId c4.stateSaver := by unfold cnsCur; rw [ite_eq_left hs]
     rw [hcn]
     have hsave : (cnsC3 dfa current u c).stateSaver =
         .toSave current (dfa.getCachedState (cnsC2 dfa current u c) current) := by
-      unfold cnsC3; rw [if_pos hs]
+      unfold cnsC3; rw [ite_eq_left hs]
     have hg2 : dfa.getCachedState (cnsC2 dfa current u c) current = dfa.getCachedState c current := rfl
     rcases hF' with ⟨-, hsz, hst, -, hsvv⟩ | ⟨-, -, hsvv⟩
     · rw [hsvv _ _ hsave]
@@ -8104,7 +8104,7 @@ theorem cns_cur (dfa : DFA) (hdfa : dfa.Wf) (current : LazyStateID) (u : Util.Al
         · exact hc4.sentinels.2.2.1
       rw [hd, hg2] at hgn
       exact hSne hgn.symm
-  · have hcn : cnsCur dfa current u c c4 = current := by unfold cnsCur; rw [if_neg hs]
+  · have hcn : cnsCur dfa current u c c4 = current := by unfold cnsCur; rw [ite_eq_right hs]
     rw [hcn]
     have hs' : ¬ (!dfa.stateFitsInCache (cnsC2 dfa current u c) (cnsB dfa current u c).1.asBytes.size ||
         decide ((cnsC2 dfa current u c).trans.size ≥ LazyStateID.MAX)) = true := hs
@@ -8115,7 +8115,7 @@ theorem cns_cur (dfa : DFA) (hdfa : dfa.Wf) (current : LazyStateID) (u : Util.Al
       simp only [Bool.or_eq_true, Bool.not_eq_true', decide_eq_true_eq]
       exact Or.inr (by omega)
     have hc32 : cnsC3 dfa current u c = cnsC2 dfa current u c := by
-      unfold cnsC3; rw [if_neg hs]
+      unfold cnsC3; rw [ite_eq_right hs]
     have hcc := hnc (by rw [hc32, ← asBytes_size]; exact hfit) (by rw [hc32]; exact hmax)
     rw [hR] at hcc
     rcases hF' with ⟨-, hsz, hst, -, -⟩ | ⟨hcc2, -, -⟩
@@ -8158,13 +8158,13 @@ theorem cns_keeps_c3 (dfa : DFA) (current : LazyStateID) (u : Util.Alphabet.Unit
     by_cases hs : cnsSaving dfa current u c = true
     · have hsave : (cnsC3 dfa current u c).stateSaver =
           .toSave current (dfa.getCachedState (cnsC2 dfa current u c) current) := by
-        unfold cnsC3; rw [if_pos hs]
+        unfold cnsC3; rw [ite_eq_left hs]
       rw [hsave] at hsv
       obtain ⟨h1, h2⟩ := StateSaver.toSave.inj hsv
       rw [← h1] at hid
       rw [← h2]; exact held_P dfa c hc P hK current (hheld hid) hid
     · have hsave : (cnsC3 dfa current u c).stateSaver = c.stateSaver := by
-        unfold cnsC3; rw [if_neg hs]; rfl
+        unfold cnsC3; rw [ite_eq_right hs]; rfl
       rw [hsave] at hsv
       exact hK.2.2.2 id st hsv hid
 
@@ -8174,8 +8174,8 @@ theorem set!_mem {α : Type} [Inhabited α] (t : Array α) (i : Nat) (v x : α) 
   rw [Array.size_set!] at hk
   rw [getElem!_set!']
   by_cases hik : i = k ∧ i < t.size
-  · rw [if_pos hik]; exact Or.inl rfl
-  · rw [if_neg hik]; right
+  · rw [ite_eq_left hik]; exact Or.inl rfl
+  · rw [ite_eq_right hik]; right
     rw [getElem!_pos t k hk]; simp
 
 theorem set!_self_mem {α : Type} [Inhabited α] (t : Array α) (i : Nat) (v : α) (hi : i < t.size) :
@@ -8268,13 +8268,13 @@ theorem Lazy.cacheNextState_spec (dfa : DFA) (current : LazyStateID) (u : Util.A
         st.Ok dfa.nfa ∧ st ≠ State.dead := by
       intro id st h
       by_cases hs : cnsSaving dfa current u c = true
-      · rw [if_pos hs] at h; cases h
-      · rw [if_neg hs] at h; exact hc4.saver_ok id st h
+      · rw [ite_eq_left hs] at h; cases h
+      · rw [ite_eq_right hs] at h; exact hc4.saver_ok id st h
     have hsv' : (if cnsSaving dfa current u c then StateSaver.none else c4.stateSaver) = StateSaver.none ∨
         (if cnsSaving dfa current u c then StateSaver.none else c4.stateSaver) = c4.stateSaver := by
       by_cases hs : cnsSaving dfa current u c = true
-      · rw [if_pos hs]; exact Or.inl rfl
-      · rw [if_neg hs]; exact Or.inr rfl
+      · rw [ite_eq_left hs]; exact Or.inl rfl
+      · rw [ite_eq_right hs]; exact Or.inr rfl
     have hOk := Cache.Ok.write dfa hdfa u hu hq he c4 hc4 _ j hcI hcrow hI hjtags.2 hjs _ hsv
     obtain ⟨-, -, hstr, -⟩ := hdfa.facts
     have hidx : (cnsCur dfa current u c c4).asUsizeUntagged + dfa.classes.getByUnit u < c4.trans.size := by
@@ -8418,7 +8418,7 @@ theorem DFA.nextState_spec (dfa : DFA) (sid : LazyStateID) (b : UInt8) (c : Cach
   rw [nextState_run]
   by_cases hk : (c.trans[sid.asUsizeUntagged + (dfa.classes.get b).toNat]!).isUnknown = false
   · have hk' : (!(c.trans[sid.asUsizeUntagged + (dfa.classes.get b).toNat]!).isUnknown) = true := by simp [hk]
-    rw [if_pos hk']
+    rw [ite_eq_left hk']
     obtain ⟨hI, hH, hcase⟩ := ns_entry dfa sid c _ hdfa hc hsid hcls hk
     refine ⟨⟨hc, rfl⟩, fun P h => h, ?_⟩
     intro j hj
@@ -8449,7 +8449,7 @@ theorem DFA.nextState_spec (dfa : DFA) (sid : LazyStateID) (b : UInt8) (c : Cach
             omega
   · have hk0 : (c.trans[sid.asUsizeUntagged + (dfa.classes.get b).toNat]!).isUnknown = true := by simpa using hk
     have hk' : ¬ (!(c.trans[sid.asUsizeUntagged + (dfa.classes.get b).toNat]!).isUnknown) = true := by simp [hk0]
-    rw [if_neg hk']
+    rw [ite_eq_right hk']
     have hqb : dfa.quitset.contains b = false := by
       cases hq : dfa.quitset.contains b
       · rfl
@@ -8487,7 +8487,7 @@ theorem DFA.nextEoiState_spec (dfa : DFA) (sid : LazyStateID) (c : Cache) (hdfa 
   rw [nextEoiState_run, hasz]
   by_cases hk : (c.trans[sid.asUsizeUntagged + (dfa.classes.alphabetLen - 1)]!).isUnknown = false
   · have hk' : (!(c.trans[sid.asUsizeUntagged + (dfa.classes.alphabetLen - 1)]!).isUnknown) = true := by simp [hk]
-    rw [if_pos hk']
+    rw [ite_eq_left hk']
     obtain ⟨hI, hH, hcase⟩ := ns_entry dfa sid c _ hdfa hc hsid hcls hk
     refine ⟨⟨hc, rfl⟩, fun P h => h, ?_⟩
     intro j hj
@@ -8503,7 +8503,7 @@ theorem DFA.nextEoiState_spec (dfa : DFA) (sid : LazyStateID) (c : Cache) (hdfa 
       | eoi s => rw [hs]; exact next_eoi _ _ _ _
   · have hk0 : (c.trans[sid.asUsizeUntagged + (dfa.classes.alphabetLen - 1)]!).isUnknown = true := by simpa using hk
     have hk' : ¬ (!(c.trans[sid.asUsizeUntagged + (dfa.classes.alphabetLen - 1)]!).isUnknown) = true := by simp [hk0]
-    rw [if_neg hk']
+    rw [ite_eq_right hk']
     have hu : dfa.classes.getByUnit dfa.classes.eoi < dfa.classes.alphabetLen := by rw [eoi_get _ h257]; exact hcls
     have hq : ∀ b', dfa.classes.eoi = Util.Alphabet.Unit.u8 b' → dfa.quitset.contains b' = false := by
       intro b' h; cases h
@@ -8636,7 +8636,7 @@ theorem Cache.Ok.setStart (dfa : DFA) (c3 : Cache) (hc3 : Cache.Ok dfa c3) (anch
       rw [getElem!_set!']
       rcases hanch with rfl | rfl
       · by_cases hh : startIdx .no start = i ∧ startIdx .no start < c3.starts.size
-        · rw [if_pos hh]
+        · rw [ite_eq_left hh]
           right
           change dfa.getCachedState c3 j = _
           rw [hjs]
@@ -8645,13 +8645,13 @@ theorem Cache.Ok.setStart (dfa : DFA) (c3 : Cache) (hc3 : Cache.Ok dfa c3) (anch
           rw [hfu] at hst
           cases hst
           rfl
-        · rw [if_neg hh]
+        · rw [ite_eq_right hh]
           rcases s2 i st hi hst with h | h
           · exact Or.inl h
           · exact Or.inr h
       · have hne : ¬ (startIdx .yes start = i ∧ startIdx .yes start < c3.starts.size) := by
           intro hh; have := hh.1; simp only [startIdx] at this; omega
-        rw [if_neg hne]
+        rw [ite_eq_right hne]
         rcases s2 i st hi hst with h | h
         · exact Or.inl h
         · exact Or.inr h
@@ -8661,12 +8661,12 @@ theorem Cache.Ok.setStart (dfa : DFA) (c3 : Cache) (hc3 : Cache.Ok dfa c3) (anch
       rcases hanch with rfl | rfl
       · have hne : ¬ (startIdx .no start = Start.len + i ∧ startIdx .no start < c3.starts.size) := by
           intro hh; have := hh.1; simp only [startIdx] at this; omega
-        rw [if_neg hne]
+        rw [ite_eq_right hne]
         rcases s3 i st hi hst with h | h
         · exact Or.inl h
         · exact Or.inr h
       · by_cases hh : startIdx .yes start = Start.len + i ∧ startIdx .yes start < c3.starts.size
-        · rw [if_pos hh]
+        · rw [ite_eq_left hh]
           right
           change dfa.getCachedState c3 j = _
           rw [hjs]
@@ -8675,7 +8675,7 @@ theorem Cache.Ok.setStart (dfa : DFA) (c3 : Cache) (hc3 : Cache.Ok dfa c3) (anch
           rw [hfu] at hst
           cases hst
           rfl
-        · rw [if_neg hh]
+        · rw [ite_eq_right hh]
           rcases s3 i st hi hst with h | h
           · exact Or.inl h
           · exact Or.inr h
@@ -8776,7 +8776,7 @@ theorem ssCore_spec (dfa : DFA) (anch : Anchored) (hanch : anch = .no ∨ anch =
         dfa.getCachedState (ssCore dfa anch start c).2 j = startState0 dfa.nfa (dfa.startIdOf anch) start := by
   unfold ssCore
   by_cases hk : (!(ssEntry anch start c).isUnknown) = true
-  · rw [if_pos hk]
+  · rw [ite_eq_left hk]
     refine ⟨⟨hc, rfl⟩, fun P _ h => h, ?_⟩
     intro j hj
     obtain rfl := Except.ok.inj hj
@@ -8799,7 +8799,7 @@ theorem ssCore_spec (dfa : DFA) (anch : Anchored) (hanch : anch = .no ∨ anch =
       · rcases s3 start.asUsize start (asUsize_lt start) (fromUsize_asUsize start) with h | h
         · exact absurd h hnu
         · exact h
-  · rw [if_neg hk]
+  · rw [ite_eq_right hk]
     exact csg_spec dfa anch hanch start c hdfa hwf hsz hc
 
 theorem DFA.startState_spec (dfa : DFA) (config : Util.Start.Config) (c : Cache) (hdfa : dfa.Wf)
@@ -8820,9 +8820,9 @@ theorem DFA.startState_spec (dfa : DFA) (config : Util.Start.Config) (c : Cache)
   | some byte =>
     dsimp only
     by_cases hq : (!dfa.quitset.isEmpty && dfa.quitset.contains byte) = true
-    · rw [if_pos hq]
+    · rw [ite_eq_left hq]
       exact ⟨⟨hc, rfl⟩, fun P _ h => h, fun j hj => nomatch hj⟩
-    · rw [if_neg hq]
+    · rw [ite_eq_right hq]
       rw [hdfa.2.1]
       exact ssCore_spec dfa config.anchored hanch _ c hdfa hwf hsz hc
 
@@ -9658,7 +9658,7 @@ theorem eoiFwd_spec (dfa : DFA) (input : Input) (anch : Bool) (c : Cache) (sid :
     obtain ⟨th, rs, hrep⟩ := hinv.rep ⟨hv, hno⟩ (fun h => absurd h hlt)
     rw [hend] at hx2
     exact eoi_answer dfa input anch c _ sid j (.eoi 0) mat th rs hN hv hno hanch hrep
-      (Or.inl (by unfold unitAt; rw [dif_neg hlt])) hI.2.2.1 hT x.2 (by rw [hx2])
+      (Or.inl (by unfold unitAt; rw [dite_eq_right hlt])) hI.2.2.1 hT x.2 (by rw [hx2])
 
 /-- info: 'Leangrep.RegexAutomata.Hybrid.eoiFwd_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -9927,7 +9927,7 @@ theorem eoiFwd_spec_tagged (dfa : DFA) (input : Input) (anch : Bool) (c : Cache)
     obtain ⟨th, rs, hrep⟩ := hinv.rep ⟨hv, hno⟩ (fun h => absurd h hlt)
     rw [hend] at hx2
     exact eoi_answer dfa input anch c _ sid j (.eoi 0) mat th rs hN hv hno hanch hrep
-      (Or.inl (by unfold unitAt; rw [dif_neg hlt])) hI.2.2.1 hT x.2 (by rw [hx2])
+      (Or.inl (by unfold unitAt; rw [dite_eq_right hlt])) hI.2.2.1 hT x.2 (by rw [hx2])
 
 /-- info: 'Leangrep.RegexAutomata.Hybrid.eoiFwd_spec_tagged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

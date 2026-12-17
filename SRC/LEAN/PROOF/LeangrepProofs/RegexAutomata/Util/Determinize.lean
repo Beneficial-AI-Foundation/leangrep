@@ -9473,13 +9473,13 @@ theorem flags_byte (nfa : NFA) (hrev : nfa.reverse = false) (b : UInt8) :
   rw [sbm_get]
   by_cases h1 : (nfa.lookMatcher.getLineTerminator != '\r'.toUInt8 && nfa.lookMatcher.getLineTerminator != '\n'.toUInt8 &&
       b == nfa.lookMatcher.getLineTerminator) = true
-  · rw [if_pos h1]
+  · rw [ite_eq_left h1]
     simp only [Bool.and_eq_true, bne_iff_ne, ne_eq, beq_iff_eq] at h1
     obtain ⟨⟨h2, h3⟩, h4⟩ := h1
     refine flags_custom nfa hrev b h4 ?_ ?_
     · rw [h4]; simpa using h3
     · rw [h4]; simpa using h2
-  · rw [if_neg h1]
+  · rw [ite_eq_right h1]
     have hlt : ∀ x : UInt8, (x == '\n'.toUInt8) = false → (x == '\r'.toUInt8) = false →
         (b == nfa.lookMatcher.getLineTerminator) = true → b = x → False := by
       intro x hx1 hx2 hb hbx
@@ -9490,7 +9490,7 @@ theorem flags_byte (nfa : NFA) (hrev : nfa.reverse = false) (b : UInt8) :
       · intro h; rw [← hb] at h; rw [h] at hbx; subst hbx; simp at hx1
     unfold F0
     by_cases hw : RegexSyntax.isWordByte b = true
-    · rw [if_pos hw]
+    · rw [ite_eq_left hw]
       have hn : (b == '\n'.toUInt8) = false := by
         cases e : (b == '\n'.toUInt8)
         · rfl
@@ -9503,13 +9503,13 @@ theorem flags_byte (nfa : NFA) (hrev : nfa.reverse = false) (b : UInt8) :
       cases e : (b == nfa.lookMatcher.getLineTerminator)
       · rfl
       · exact (hlt b hn hr e rfl).elim
-    · rw [if_neg hw]
+    · rw [ite_eq_right hw]
       by_cases hn : (b == '\n'.toUInt8) = true
-      · rw [if_pos hn]; simp at hn; subst hn; exact flags_lineLF nfa hrev
-      · rw [if_neg hn]
+      · rw [ite_eq_left hn]; simp at hn; subst hn; exact flags_lineLF nfa hrev
+      · rw [ite_eq_right hn]
         by_cases hr : (b == '\r'.toUInt8) = true
-        · rw [if_pos hr]; simp at hr; subst hr; exact flags_lineCR nfa hrev
-        · rw [if_neg hr]
+        · rw [ite_eq_left hr]; simp at hr; subst hr; exact flags_lineCR nfa hrev
+        · rw [ite_eq_right hr]
           have hn' : (b == '\n'.toUInt8) = false := by simpa using hn
           have hr' : (b == '\r'.toUInt8) = false := by simpa using hr
           refine flags_nonWordByte nfa hrev b (by simpa using hw) hn' hr' ?_

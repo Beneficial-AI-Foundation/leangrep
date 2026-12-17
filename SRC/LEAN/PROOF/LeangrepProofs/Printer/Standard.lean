@@ -496,11 +496,11 @@ theorem StandardSink.matchedRun_eq {m : Type → Type} [inst : Monad m] [LawfulM
         (mat.bytesRangeInBuffer.len + 1) mat.bytesRangeInBuffer.start mat.lineNumber s := by
   show (if s.plainRun se && decide (mat.lineTerm = se.lineTerminator) then _ else _) = _
   by_cases hlt : mat.lineTerm = se.lineTerminator
-  case neg => rw [if_neg (by simp [hlt])]; rfl
-  rw [if_pos (by simp [hP, hlt])]
+  case neg => rw [ite_eq_right (by simp [hlt])]; rfl
+  rw [ite_eq_left (by simp [hP, hlt])]
   by_cases hemp : mat.bytesRangeInBuffer.end ≤ mat.bytesRangeInBuffer.start
-  · rw [if_pos hemp, Sink.matchedRunLines, if_pos hemp]
-  rw [if_neg hemp, StandardSink.writeRun_eq se s mat hP h1 h2 h3]
+  · rw [ite_eq_left hemp, Sink.matchedRunLines, ite_eq_left hemp]
+  rw [ite_eq_right hemp, StandardSink.writeRun_eq se s mat hP h1 h2 h3]
   have hpos : mat.bytesRangeInBuffer.start < mat.bytesRangeInBuffer.end := by omega
   have hspec := lineEnd_spec se.lineTerminator.asByte mat.buffer _ _ hpos h2 h3
   generalize hle : (match Memchr.memchr se.lineTerminator.asByte mat.buffer mat.bytesRangeInBuffer.start
