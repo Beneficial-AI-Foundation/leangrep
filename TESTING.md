@@ -902,7 +902,7 @@ case file and line. The output files of one case are deleted before the next run
 case can never be compared with an earlier case's output (P10R.1).
 
 `RG` and `LEANGREP` are resolved to absolute paths once, from the directory the script was
-started in, before any case changes directory; so `RG=reference/target/release/rg` works
+started in, before any case changes directory; so `RG=SRC/reference/target/release/rg` works
 for `t_in` and every other mode. If `env` cannot start either binary (exit 126 or 127: not
 found, not executable, or a missing interpreter or loader), the script stops with exit code 2,
 even when both sides failed alike. A binary that starts and exits 2 (rg's error status) is a
@@ -948,10 +948,12 @@ Two run modes change what stdout is:
 
 ### How the runs are made repeatable
 
-- **Oracle version.** The script refuses to run unless the oracle is ripgrep 15.2.0. If the
-  system rg is upgraded, build the pinned one and point `RG` at it:
-  `cargo build --release --locked --manifest-path reference/ripgrep/Cargo.toml --target-dir reference/target`,
-  then `RG=reference/target/release/rg scripts/difftest.sh`.
+- **Oracle version.** The script refuses to run unless the oracle is ripgrep 15.2.0. When `RG`
+  is not set it uses the pinned build, `SRC/reference/target/release/rg`, if it exists, and
+  otherwise the rg on `PATH`. If that one is another version, build the pinned one (from the
+  repository root; `SRC/scripts/fetch-reference.sh` first if `SRC/reference` is missing):
+  `cargo build --release --locked --manifest-path SRC/reference/ripgrep/Cargo.toml --target-dir SRC/reference/target`,
+  and run the script again. The refusal prints these steps with absolute paths.
 - **Injected flags.** `-j1 --no-mmap` is put in front of every argument list, for both
   binaries (DECISIONS.md D-009). With `-j1` rg lists files in the order the OS returns
   directory entries, which the port must reproduce; both run on the same directory, so the
@@ -964,19 +966,21 @@ Two run modes change what stdout is:
   must the port (D-014).
 - **Fresh directories.** Each `fixture` or `scratch` call makes a new directory under a
   temporary root, which is deleted at exit.
-- **Access times** (session 102, D-027). Both binaries run in the same directory, one after
-  the other. On a `relatime` mount a read moves a file's atime unless the atime is later than
-  its mtime and ctime and less than a day old, so the first binary's reads could change what
-  `--sort accessed` sees for the second. A case that sorts by access time sets each atime to
-  a distinct future date (`touch -a -d 2099-01-0N FILE`), which no read moves. (`/tmp` on the
-  planning machine is `noatime`, where the problem cannot show.)
+- **Access times** (session 102, D-027; session 499). Both binaries run in the same directory,
+  one after the other, so the first binary's reads could change what `--sort accessed` sees for
+  the second. A case that sorts by access time sets each atime to a distinct future date
+  (`touch -a -d 2099-01-0N FILE`), and sets it again right before each binary runs
+  (`before_each=FUNC`). The future date alone holds on a `relatime` mount, where a read moves an
+  atime only if it is not later than the mtime and ctime or is a day old. It does not hold on a
+  `strictatime` mount, where every read moves the atime to now: there rg's reads reordered the
+  files for leangrep (4 failures, `later-walk.sh` and `rgtest-misc.sh`). Both pass on `noatime`,
+  `relatime`, `strictatime` and either with `lazytime` (checked on tmpfs in a user namespace).
 
 ### What the harness cannot see
 
-- **Terminal behaviour.** stdout is never a terminal here, so rg's terminal defaults (heading,
-  line numbers, colour) are not exercised. Task P9.4 covers those rules with unit checks. A
-  pseudo-terminal mode (for example through util-linux `script`) can be added if that proves
-  too weak.
+- **Terminal behaviour.** stdout is a terminal only in `t_pty` cases (A-102), a few in
+  `core-edge.sh`; otherwise rg's terminal defaults (heading, line numbers, colour) are covered
+  by the unit checks of task P9.4.
 - **Directory order.** Exact comparison relies on the port listing a directory in the same
   order as rg does with `-j1`, which is the order the OS returns entries. Checked during
   planning: `System.FilePath.readDir` on Lean v4.35.0 returned the 18 regular files of the
@@ -1001,6 +1005,7 @@ A case file is a bash script in `testdata/diff/`, sourced by `scripts/difftest.s
 | `t_head N ARGS...` | Like `t`, with stdout piped to `head -n N`. Compares head's output, the binary's exit code and stderr. |
 | `t_closed ARGS...` | Like `t`, with stdin closed instead of `/dev/null`. |
 | `t_pty ARGS...` | Like `t`, with stdin, stdout and stderr one terminal made as GNOME Terminal (VTE) makes it: `TIOCGPTPEER` with `O_CLOEXEC`, so `/proc/self/fdinfo` shows that flag on inherited descriptors (A-102). What the terminal received (stdout and stderr, with its `\r\n`) is the stdout compared. Needs `python3`. |
+| `before_each=FUNC` | A variable, not a command: the case file's function `FUNC` runs right before each binary, in every following case of that file until `before_each=` (each case file starts with it unset). For state the first binary's run may change, such as access times (section 4, "Access times"). |
 | `t_timed ARGS...` | Like `t`, but both stdouts go through one normaliser (`normalise` in the script, a `sed`) before they are compared. It replaces only the numbers of the two `--stats` lines `… seconds spent searching` and `… seconds total`, and the `secs`, `nanos` and `human` values of JSON duration objects, in both key orders (DECISIONS.md D-025); every other byte, such as `bytes printed` and the shape of each line, is still compared exactly. For every case with `--stats` or `--json`. Checked as P10R.1 checked the harness: with `LEANGREP` set to rg, `later-stats.sh` and the rgtest files pass three runs in a row, and a wrapper that appends a character to the `bytes searched` line fails 106 of its 112 cases. |
 | `t_stdin_timed FILE ARGS...` | `t_timed` with stdin read from `FILE`, as `t_stdin`. |
 | `t_live MODE CHUNK... -- ARGS...` | Like `t`, with stdin an anonymous pipe whose write end only the script holds (P12R.2a). It writes each `CHUNK` (`printf %b`) with a 50 ms pause between them. `close` then closes the pipe; `open` keeps it open and requires each binary to exit first: rg not doing so is a harness error (exit 2), leangrep not doing so a failure. Each run is bounded by `timeout 10`; stdout is a file. Mode `early` (P12R.2c) writes the chunks, then waits up to 5 s for the first line of output while the pipe is still open, keeps that line, closes the pipe, and requires it to be the same for both binaries (rg printing none is exit 2); `--line-buffered` makes rg print it at once. For `--json` and `--stats` set `timed=1` before the case, as `core-stdin-live.sh` does. The pause only makes a split likelier: choose cases whose output does not depend on how the kernel joins the writes (or say why it is safe, as `core-stdin-live.sh` does). P12R.2d reuses it. |

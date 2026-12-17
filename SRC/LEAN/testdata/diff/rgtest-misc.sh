@@ -507,9 +507,10 @@ sort_setup() {
 }
 
 # A deviation from the Rust setup, for the harness only (TESTING.md section 4, "Access times"):
-# both binaries run in this directory one after the other, and on a `relatime` mount the first
-# one's reads can move the atimes the second sorts by. So each atime is set, in the order the
-# files were made, to a distinct date in the future, which no read moves.
+# both binaries run in this directory one after the other, and the first one's reads can move
+# the atimes the second sorts by. So each atime is set, in the order the files were made, to a
+# distinct date in the future, which no read moves on a `relatime` mount, and again before each
+# binary runs (`before_each`), since on a `strictatime` mount every read moves it to now.
 sort_atimes() {
   touch -a -d 2099-01-01 "$dir/a"
   touch -a -d 2099-01-02 "$dir/dir/c"
@@ -523,10 +524,10 @@ t --sort path test
 
 # rgtest!(sort_accessed)
 sort_setup
-sort_atimes
+before_each=sort_atimes
 t --sort accessed test
 
 # rgtest!(sortr_accessed)
 sort_setup
-sort_atimes
 t --sortr accessed test
+before_each=

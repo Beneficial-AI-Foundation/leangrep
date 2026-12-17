@@ -5,7 +5,8 @@
 #
 # usage: scripts/difftest.sh [-v] [CASEFILE...]     default: testdata/diff/*.sh
 #   -v   for each failing case, also show a diff of the two stdouts
-# env:  RG        oracle binary       (default: rg on PATH; must be $RG_VERSION)
+# env:  RG        oracle binary       (default: the pinned build, reference/target/release/rg,
+#                                      if it exists, else rg on PATH; must be $RG_VERSION)
 #       LEANGREP  binary under test   (default: .lake/build/bin/leangrep)
 #       Both are resolved once, before any case runs: a name without a slash on PATH, a
 #       relative path from the directory this script was started in.
@@ -36,6 +37,10 @@
 #   t_head N ARGS...    same as t, with stdout piped to `head -n N`, which closes the
 #                       pipe after N lines. head's output is the stdout compared.
 #   t_closed ARGS...    same as t, with stdin closed instead of /dev/null
+#   before_each=FUNC    (a variable, not a command) call the case file's FUNC right before
+#                       each binary runs, in every following case until it is unset; for
+#                       state the first binary's run may change, such as access times
+#                       (TESTING.md section 4, "Access times")
 #   t_pty ARGS...       same as t, with stdin, stdout and stderr one terminal, made as GNOME
 #                       Terminal (VTE) makes it: TIOCGPTPEER with O_CLOEXEC (A-102). What the
 #                       terminal shows (stdout and stderr, with its \r\n) is the stdout compared.
@@ -81,13 +86,21 @@ resolve() {
   [[ $p == /* ]] || p=$PWD/$p
   printf '%s\n' "$p"
 }
+ref=$root/reference
+pinned=$ref/target/release/rg
+[ -n "${RG:-}" ] || [ ! -x "$pinned" ] || RG=$pinned
 RG=$(resolve "${RG:-rg}") || { echo "difftest: oracle ${RG:-rg} not found or not executable (set RG)" >&2; exit 2; }
 LEANGREP=$(resolve "${LEANGREP:-$root/LEAN/.lake/build/bin/leangrep}") ||
   { echo "difftest: ${LEANGREP:-leangrep} not found or not executable; run 'lake build'" >&2; exit 2; }
 if [ "$("$RG" --version | head -n1 | cut -d' ' -f1-2)" != "ripgrep $RG_VERSION" ]; then
   echo "difftest: $RG is not ripgrep $RG_VERSION, the version this port follows." >&2
-  echo "  Build the pinned oracle and point RG at it (see TESTING.md):" >&2
-  echo "  cargo build --release --locked --manifest-path reference/ripgrep/Cargo.toml --target-dir reference/target" >&2
+  if [ -x "$pinned" ]; then
+    echo "  The pinned one is built; unset RG, or: RG=$pinned $0" >&2
+  else
+    echo "  Build the pinned one (see TESTING.md); this script uses it by itself when RG is not set:" >&2
+    [ -d "$ref/ripgrep" ] || echo "  $root/scripts/fetch-reference.sh" >&2
+    echo "  cargo build --release --locked --manifest-path $ref/ripgrep/Cargo.toml --target-dir $ref/target" >&2
+  fi
   exit 2
 fi
 
@@ -147,6 +160,7 @@ filef() {
 run_one() {
   local bin=$1 out=$2 stdin=$3
   shift 3
+  if [ -n "${before_each:-}" ]; then "$before_each" || setup_failed "before_each $before_each failed"; fi
   rm -f "$out.stdout" "$out.stderr" "$out.code" "$out.open" "$out.early"
   (
     cd "$dir/${cwd:-}" || exit
@@ -406,7 +420,7 @@ if [ $# -eq 0 ]; then
 fi
 for casefile in "$@"; do
   [ -f "$casefile" ] || { echo "difftest: no such case file: $casefile" >&2; exit 2; }
-  dir=''
+  dir='' before_each=''
   # shellcheck disable=SC1090
   source "$casefile"
 done

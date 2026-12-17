@@ -27585,3 +27585,28 @@ Checks:
 - Windows 11 VM: `lake build leangrep` ok, `test_windows: 56 passed, 0 failed, 0 skipped`.
 
 PORT_MAP.md: no row changes.
+
+## Session 499, continued: difftest's oracle message, and access times on a `strictatime` mount
+
+Two harness problems a colleague hit on Ubuntu; no leangrep code changed.
+- The oracle check told her to build the pinned rg, and after she had, said the same again: the script only ever
+  looked at `RG` or the rg on `PATH`, and the message's relative paths (`reference/...`) were not where the script
+  looks (`SRC/reference`, as `fetch-reference.sh` makes it). `difftest.sh` now uses `SRC/reference/target/release/rg`
+  when `RG` is not set and that build exists, and its refusal prints the steps with absolute paths (the fetch step
+  only when `SRC/reference` is missing; with a pinned build present and `RG` set to another rg, how to use it).
+  Checked by hand: a 14.1.0 rg first on `PATH` with and without the pinned build, and `RG` set to it.
+- With the pinned oracle she had 4 failures: `later-walk.sh:308`, `:326`, `rgtest-misc.sh:527`, `:532`, all
+  `--sort accessed`. Her `/tmp` updates atimes on every read (`strictatime`), so rg's reads moved the 2099 atimes the
+  cases set, and leangrep sorted by rg's reading order. Reproduced exactly on a `strictatime` tmpfs in a user
+  namespace (`unshare -r -m`); `noatime`, `relatime` and `relatime,lazytime` pass. New case-file variable
+  `before_each=FUNC`, called by `run_one` before each binary (unset at the start of each case file); the two atime
+  groups set their atimes through it. TESTING.md: the oracle steps, "Access times", `before_each`, and "Terminal
+  behaviour" (now `t_pty`).
+
+Checks:
+- `difftest-selftest: 26 passed, 0 failed`; `difftest: 2907 passed, 0 failed`, and the same on a `strictatime` tmpfs.
+- `later-walk.sh` and `rgtest-misc.sh`: `265 passed, 0 failed` on each of `noatime`, `relatime`, `strictatime`,
+  `strictatime,lazytime` and `relatime,lazytime`.
+- `lint: ok`. No Lean file changed: `lake build` and `lake test` are those of the previous entry.
+
+PORT_MAP.md: no row changes.
