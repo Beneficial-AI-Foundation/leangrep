@@ -3378,6 +3378,16 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     searches of one large file, measured on a Mac. The last two figures are the PR's: no table in this repository
     records them (Q-96).
   - Open questions: Q-19, Q-42, Q-43, Q-95 and Q-96; numbering continues from Q-97.
+- **A-99 (Q-95, Q-96; A-96, A-98; 2026-12-17, the user, session 497).** The user's answers:
+  - **To Q-95:** VeriApps' 0.1.0-poc.2 was built from avrevic's `veriapps/standard-layout` (`5a43a76` plus
+    `CHANGELOG.md`); the user cannot check it and takes it as so. `CHANGELOG.md` stays as PR #16 wrote it: the
+    review's fixes (A-93 to A-95) under 0.1.0-poc.2.1, LICENSE, the 7 claims and the Mac download under 0.1.0-poc.2.
+    A-96's sentence that the 0.1.0-poc.2 entry lists the fixes is superseded.
+  - **To Q-96:** the 7.5 and 10 times figures were measured on Jin's (jinxinglim's) MacBook; no table of them is in
+    this repository. The README keeps them for now. Once PR #16 and the `veriapps-review/error-messages` PR are both
+    merged, the user runs the benchmark on a Mac of their own, and a session records that table (PROGRESS.md
+    "Performance notes") and puts its figures in `SRC/packaging/README.release.md` (and `CHANGELOG.md` if it quotes them).
+  - Open questions: Q-19, Q-42 and Q-43; numbering continues from Q-97.
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
 P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):
@@ -4144,14 +4154,6 @@ the answer.` Numbering continues from Q-74.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
-- **Q-95 (A-96, A-98; CHANGELOG.md).** Was VeriApps' 0.1.0-poc.2 built from avrevic's `veriapps/standard-layout`
-  (`5a43a76` plus `CHANGELOG.md`), and 0.1.0-poc.2.1 from `main` after A-93 to A-97? `CHANGELOG.md` says so since
-  PR #16; A-96 said 0.1.0-poc.2 had the review's fixes. If 0.1.0-poc.2 was built from `main` at `5ab6793`, the fixes
-  go back under 0.1.0-poc.2 and the 0.1.0-poc.2.1 entry keeps Windows and the version line. Nothing else waits on it.
-- **Q-96 (A-98; SRC/packaging/README.release.md).** Where do "up to about 7.5 times" and "up to about 10 times on some
-  searches of one large file (measured on a Mac)" come from? The Linux tables of this repository have the 2.2 times
-  average only (session 487), and BENCHMARK.md's maximum, 10.6 times, is an older Linux run. The table behind the
-  figures should be recorded (PROGRESS.md "Performance notes"), or the sentence cut to what a recorded table shows.
 Q-35 was settled for this phase in A-33.
 Q-74, Q-75 and Q-78 were answered as A-59 (their text is this file at commit `92605a1`); Q-76 and Q-77 were rewritten there.
 Q-77 was answered as A-60 (its text is this file at commit `c47cc15`).
@@ -4165,6 +4167,7 @@ Q-82 was answered as A-70 (its text is this file at commit `65afcdc`).
 Q-83 and Q-84 were answered as A-73 (their text is this file at commit `66d6ef5`; A-73 corrects Q-84's).
 Q-81 and Q-85 were answered as A-75 (their text is this file at commit `ad7b8ff`).
 Q-87 was answered as A-78 (its text is this file at commit `7d75c08`).
+Q-95 and Q-96 were answered as A-99 (their text is this file at commit `0d6e68c`).
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
 Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-45 and Q-46 as A-46 (their text is this file at commit `e780601`); Q-47 to Q-53 as A-47 (their text is this file at commit `c837517`); Q-54 to Q-61 as A-48 (their text is this file at commit `aeb44c4`); Q-62 as A-49 (its text is PR-47's); Q-63 to Q-68 as A-50 (their text is this file at commit `faa7396`); Q-69 as A-51 (its text is PR-54's); Q-70 as A-52 (its text is PR-55's); Q-71 as A-56 (its text is PR-58's); Q-72 and Q-73 as A-58 (their text is PR-60's and PR-61's); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:

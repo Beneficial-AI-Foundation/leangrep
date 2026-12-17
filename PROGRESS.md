@@ -27501,3 +27501,13 @@ Checks (on `ff32cd0`; this session's commit changes Markdown and `ci.yml` only):
 - `python3 -I ../packaging/check_version.py lakefile.lean .lake/build/bin/leangrep`: `version ok: 0.1.0-poc.2.2`.
 
 PORT_MAP.md: no row changes (PR #16 updated the `flags/doc/version.rs` row).
+
+## Session 497, continued: Q-95 and Q-96 answered (A-99)
+
+The user answered Q-95: 0.1.0-poc.2 was built from avrevic's branch (taken as so, not checked), so `CHANGELOG.md` stays
+as PR #16 wrote it. Q-96: the README's 7.5 and 10 times figures are from Jin's MacBook. They stay until both open PRs
+(#16 and `veriapps-review/error-messages`) are merged; then the user benchmarks on their own Mac and a session records
+the table under "Performance notes" and its figures in `SRC/packaging/README.release.md`. DECISIONS.md A-99; Q-95 and
+Q-96 moved off the open questions. Markdown only: no build or test is affected.
+
+PORT_MAP.md: no row changes.
