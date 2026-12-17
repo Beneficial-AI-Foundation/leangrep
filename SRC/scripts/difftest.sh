@@ -36,6 +36,9 @@
 #   t_head N ARGS...    same as t, with stdout piped to `head -n N`, which closes the
 #                       pipe after N lines. head's output is the stdout compared.
 #   t_closed ARGS...    same as t, with stdin closed instead of /dev/null
+#   t_pty ARGS...       same as t, with stdin, stdout and stderr one terminal, made as GNOME
+#                       Terminal (VTE) makes it: TIOCGPTPEER with O_CLOEXEC (A-102). What the
+#                       terminal shows (stdout and stderr, with its \r\n) is the stdout compared.
 #   t_timed ARGS...     same as t, except that both stdouts go through one normaliser before
 #                       they are compared: it replaces the number of the two time lines of
 #                       --stats and the values of every JSON duration object (see `normalise`).
@@ -185,6 +188,33 @@ os.execvp(sys.argv[3], sys.argv[3:])' "$stdin" "$fifo_data" "${cmd[@]}") ;;
       head:*)
         "${cmd[@]}" 2>"$out.stderr" | head -n "${sink#head:}" >"$out.stdout"
         echo "${PIPESTATUS[0]}" >"$out.code" ;;
+      pty)
+        # The wrapper puts the terminal on descriptors 0 to 2, runs the command, and copies
+        # what the terminal received to its own stdout; its exit code is the command's.
+        python3 -I -c 'import fcntl, os, sys
+m = os.open("/dev/ptmx", os.O_RDWR | os.O_NOCTTY)
+fcntl.ioctl(m, 0x40045431, b"\0\0\0\0")  # TIOCSPTLCK 0: unlock the pty
+p = fcntl.ioctl(m, 0x5441, os.O_RDWR | os.O_NOCTTY | os.O_CLOEXEC)  # TIOCGPTPEER, as VTE
+pid = os.fork()
+if pid == 0:
+    os.setsid()
+    for fd in (0, 1, 2):
+        os.dup2(p, fd)
+    os.execvp(sys.argv[1], sys.argv[1:])
+os.close(p)
+out = bytearray()
+while True:
+    try:
+        chunk = os.read(m, 65536)
+    except OSError:  # EIO: the command and its terminal are gone
+        break
+    if not chunk:
+        break
+    out += chunk
+_, status = os.waitpid(pid, 0)
+sys.stdout.buffer.write(out)
+sys.exit(os.waitstatus_to_exitcode(status))' "${cmd[@]}" >"$out.stdout" 2>"$out.stderr"
+        echo $? >"$out.code" ;;
     esac
   )
   [ -e "$out.code" ]
@@ -345,6 +375,7 @@ t_head() { # N ARGS...: stdout is a pipe to `head -n N`
   compare /dev/null "$@"
 }
 t_closed() { compare closed "$@"; } # ARGS...: stdin is closed
+t_pty() { local sink=pty; compare /dev/null "$@"; } # ARGS...: all three on a VTE-made terminal
 t_fifo() { local fifo_data=$1; shift; compare fifo "$@"; } # DATA ARGS...: stdin is a named FIFO
 t_socket() { local fifo_data=$1; shift; compare socket "$@"; } # DATA ARGS...: stdin is a socket
 t_tty() { local fifo_data=''; compare tty "$@"; } # ARGS...: stdin is a terminal (a pty)

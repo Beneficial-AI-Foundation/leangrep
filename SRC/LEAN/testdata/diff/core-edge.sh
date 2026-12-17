@@ -65,6 +65,14 @@ t_closed needle - README.md
 t_closed -c needle - -
 t_closed --files
 
+# A terminal whose descriptor was made by TIOCGPTPEER with O_CLOEXEC, as GNOME Terminal makes it
+# (A-102): /proc/self/fdinfo shows that flag on the inherited descriptors, and leangrep used to take
+# them as closed at startup and write everything to /dev/null.
+t_pty -n needle README.md
+t_pty needle
+t_pty --files
+t_pty nomatch-zzz README.md
+
 # Write errors on stdout (P10R.4). Stdout is buffered by 8 KiB blocks, so output that
 # fits is written only at exit, where errors are ignored (exit 0); output that does not
 # fit fails at the first write past the buffer: a broken pipe ends the run quietly, any

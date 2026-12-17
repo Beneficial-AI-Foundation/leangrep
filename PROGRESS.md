@@ -27562,4 +27562,26 @@ Checks (final tree; the baseline before the changes gave the same numbers):
 - `python3 -I SRC/scripts/gen-specs-csv.py --check SRC/LEAN/SPEC specs.csv`: `specs.csv: matches the PRIMARY
   docstrings`, `SPEC/Challenge: 7 claims match the PRIMARY specs`.
 
+## Session 499: 2026-12-17: leangrep printed nothing in GNOME Terminal (A-102)
+
+A colleague's `leangrep -h` printed nothing and exited 0 in her terminal; through a pipe it worked. Reproduced with a
+terminal made as VTE makes it (`TIOCGPTPEER` with `O_CLOEXEC`): `/proc/self/fdinfo/1` shows `flags: 02000002` on the
+inherited stdout, `fcntl(1, F_GETFD)` is 0, and `Cli.closedAtStart`, which read the `O_CLOEXEC` bit of that `flags:`
+line, took all three standard descriptors as closed at startup and put them on `/dev/null`. Fixed by asking
+`fcntl(F_GETFD)` instead (shim `leangrep_os_fd_cloexec`, `Os.IO.isClosedFd`; an ENOSYS stub in the Windows shim, whose
+check is unchanged); `Cli.closeOnExec` is gone. With a closed stdout, libuv's `epoll_create1(EPOLL_CLOEXEC)` holds
+descriptor 1, which has `FD_CLOEXEC`, so `rg x 1>&-` and `2>&-` still match (by hand: exit 0 and 2 for both). New
+difftest mode `t_pty` (TESTING.md) and four cases in `testdata/diff/core-edge.sh`; three of them failed on the binary
+before the fix (leangrep printed nothing), all pass after.
+
+Checks:
+- `lake build`: `Build completed successfully (413 jobs).`, no warnings (on top of session 498).
+- `lake test`: 82 summary lines, 733163 passed, 0 failed, 25968 skipped (6 `closeOnExec` checks removed,
+  `closedAtStart 999` added).
+- `difftest-selftest: 26 passed, 0 failed`; `difftest: 2907 passed, 0 failed` (4 `t_pty` cases added).
+- `lint: ok`.
+- `python3 -I SRC/TOOLS/specs_csv.py --check`: `specs.csv: matches the PRIMARY docstrings`, `SPEC/Challenge: 7
+  claims match the PRIMARY specs`.
+- Windows 11 VM: `lake build leangrep` ok, `test_windows: 56 passed, 0 failed, 0 skipped`.
+
 PORT_MAP.md: no row changes.
