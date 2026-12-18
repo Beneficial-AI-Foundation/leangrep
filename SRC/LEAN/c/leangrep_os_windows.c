@@ -435,3 +435,10 @@ LEAN_EXPORT lean_obj_res leangrep_os_enable_ansi(void) {
         SetConsoleMode(h, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
     return lean_io_result_mk_ok(lean_box(0));
 }
+
+/* leangrep_os.c's `fcntl(F_GETFD)`, which Windows has not; `Os.IO.isClosedFd` asks
+ * `leangrep_os_fd_kind` there instead. */
+LEAN_EXPORT lean_obj_res leangrep_os_fd_cloexec(uint32_t fd) {
+    (void)fd;
+    return fd_error(ENOSYS);
+}

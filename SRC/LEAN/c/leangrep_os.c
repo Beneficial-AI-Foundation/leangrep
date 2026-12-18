@@ -232,6 +232,15 @@ LEAN_EXPORT lean_obj_res leangrep_os_fd_kind(uint32_t fd) {
     return lean_io_result_mk_ok(lean_box_uint32(k));
 }
 
+/* Whether `fd` is close-on-exec (`fcntl(F_GETFD)`), or EBADF when nothing is open there. An
+ * inherited descriptor never is (exec would have closed it); what the runtime opens on a standard
+ * descriptor that was closed at start always is (`Cli.closedAtStart`). */
+LEAN_EXPORT lean_obj_res leangrep_os_fd_cloexec(uint32_t fd) {
+    int flags = fcntl((int)fd, F_GETFD);
+    if (flags < 0) return lean_io_result_mk_error(lean_decode_io_error(errno, NULL));
+    return lean_io_result_mk_ok(lean_box((flags & FD_CLOEXEC) != 0));
+}
+
 /* One `read(2)` of at most `n` bytes from `fd`, retried when interrupted: what the descriptor
  * has now, or no bytes at the end of the input (Rust's `Read::read` on a `File`). */
 LEAN_EXPORT lean_obj_res leangrep_os_read(uint32_t fd, size_t n) {

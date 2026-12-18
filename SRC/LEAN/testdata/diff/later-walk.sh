@@ -258,6 +258,13 @@ timetree() {
   touch -m -d 2020-01-05 "$dir/d/m5"
   touch -m -d 2019-12-31 "$dir/Z"
   touch -m -d 2020-02-01 "$dir/in.txt"
+  timetree_atimes
+}
+
+# The access times, distinct dates in the future, set again before each binary runs
+# (`before_each`): on a `strictatime` mount every read moves an atime to now, so rg's reads
+# would reorder what leangrep sorts by.
+timetree_atimes() {
   touch -a -d 2099-01-03 "$dir/m1"
   touch -a -d 2099-01-01 "$dir/m2"
   touch -a -d 2099-01-02 "$dir/m3"
@@ -305,6 +312,7 @@ t --sortr modified hit nowhere Z m1
 # ---------------------------------------------------------------------------------------
 
 timetree
+before_each=timetree_atimes
 t --sort accessed hit
 t --sortr accessed hit
 t --sort accessed --files
@@ -327,3 +335,4 @@ t --sort modified --sortr accessed hit
 t --sortr accessed --sort modified hit
 t --sort accessed --sort-files hit
 t --sort-files --sortr accessed hit
+before_each=

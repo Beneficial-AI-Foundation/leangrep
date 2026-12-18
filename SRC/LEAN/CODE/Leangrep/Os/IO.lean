@@ -146,6 +146,7 @@ file's header says. -/
 @[extern "leangrep_os_read_dir"] private opaque sysReadDir (path : @& ByteArray) : IO ByteArray
 @[extern "leangrep_os_read"] private opaque sysRead (fd : UInt32) (n : USize) : IO ByteArray
 @[extern "leangrep_os_fd_kind"] private opaque sysFdKind (fd : UInt32) : IO UInt32
+@[extern "leangrep_os_fd_cloexec"] private opaque sysFdCloexec (fd : UInt32) : IO Bool
 
 /-- What `fstat` says a descriptor is (Rust's `FileType::is_file`, `is_fifo`, `is_socket`). -/
 inductive FdKind where
@@ -161,11 +162,17 @@ def stdinKind : IO FdKind := do
   | 6 => return .socket
   | _ => return .other
 
-/-- Whether nothing is open at descriptor `fd`, as far as Windows can tell (there is no `/proc`
-to ask, and the runtime puts nothing there); `false` elsewhere. -/
+/-- Whether standard descriptor `fd` was closed when the program started (`Cli.closedAtStart`).
+On Unix: nothing is open there, or what is there is close-on-exec (`fcntl(F_GETFD)`), which an
+inherited descriptor never is and what the runtime (libuv) opens in its place always is. The
+`flags:` line of `/proc/self/fdinfo` cannot tell: it shows the flags the file was opened with, and
+a terminal's descriptor made by `TIOCGPTPEER` with `O_CLOEXEC` (GNOME Terminal, VTE) keeps that bit
+there when inherited (A-102). On Windows the runtime puts nothing there, so nothing open is all. -/
 def isClosedFd (fd : Nat) : IO Bool := do
-  if !isWindows then return false
-  return (← (sysFdKind fd.toUInt32).toBaseIO) matches .error _
+  if isWindows then return (← (sysFdKind fd.toUInt32).toBaseIO) matches .error _
+  match ← (sysFdCloexec fd.toUInt32).toBaseIO with
+  | .ok cloexec => return cloexec
+  | .error _ => return true
 
 def nullDevice : System.FilePath := if isWindows then "NUL" else "/dev/null"
 

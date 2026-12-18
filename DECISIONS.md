@@ -464,7 +464,9 @@ A fourth, found in session 71 (P10R.6):
   flag or cannot be read. `Cli.sanitizeStandardFds`, first in `main`, then replaces the
   stream (`IO.setStdin`, `setStdout`, `setStderr`) with one on `/dev/null`, and
   `isReadableStdin` is false. This rests on the runtime taking the descriptor before `main`;
-  check it again when the toolchain changes.
+  check it again when the toolchain changes. *Amended by A-102 (2026-12-17): the flag is read with
+  `fcntl(F_GETFD)`, not from `fdinfo`, whose `flags:` line some terminals' inherited descriptors
+  also show.*
 
 All four are Linux-specific. Windows-only code paths in ripgrep are skipped. macOS is not a
 target. An exact port would need `fstat` through FFI, which the FFI policy rules out for now.
@@ -3416,6 +3418,24 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     names: a hash of every `LeangrepSpec` constant's type and value (Lean's `Expr.hash` ignores binder names) is
     unchanged, and so are the spec graph, `specs.csv` and the Challenge, which names the defs only. The plan offered
     `_hsz` instead. The plan came back unedited, so the default was taken: undoing it means redoing the SPEC commit.
+- **A-102 (closed standard descriptors: `F_GETFD`, not `fdinfo`; D-014's P10R.6, D-030; 2026-12-17, the user,
+  session 499).** A colleague's `leangrep -h` printed nothing in her terminal and exited 0; `leangrep -h | head` worked.
+  Cause: `Cli.closedAtStart` took the `O_CLOEXEC` bit of the `flags:` line of `/proc/self/fdinfo/<fd>` as "closed at
+  startup". That line shows the open file's flags, not the descriptor's close-on-exec bit. A pty peer made by
+  `ioctl(TIOCGPTPEER, O_RDWR|O_NOCTTY|O_CLOEXEC)`, as GNOME Terminal and other VTE terminals make it, keeps `O_CLOEXEC`
+  in those flags when the shell inherits it through `dup2` (`open(2)` strips it, so a pty from `openpty` or a file does
+  not show it). Every descriptor of such a terminal read `flags: 02000002`, so leangrep replaced stdin, stdout and
+  stderr with `/dev/null`. Reproduced here with a VTE-made terminal: `fdinfo` says `02000002`, `fcntl(1, F_GETFD)` says
+  0, leangrep wrote 0 bytes to the terminal.
+  - **Rule now:** a standard descriptor was closed at startup if `fcntl(fd, F_GETFD)` fails or has `FD_CLOEXEC`
+    (`Os.IO.isClosedFd`, shim `leangrep_os_fd_cloexec`). An inherited descriptor never has the bit, since exec would
+    have closed it. What the runtime puts on a closed one has it: measured with v4.35.0-rc3, a closed stdout is
+    libuv's `epoll_create1(EPOLL_CLOEXEC)`. `Cli.closeOnExec`, the `fdinfo` parser, is gone. This also works on macOS,
+    which had no `/proc` and took every descriptor as inherited; Windows keeps its check (nothing open there).
+  - **Tests:** `difftest.sh` has `t_pty`: stdin, stdout and stderr one terminal made with `TIOCGPTPEER` and
+    `O_CLOEXEC`, its screen compared with rg's. Four cases in `testdata/diff/core-edge.sh` (three failed before the
+    fix: leangrep printed nothing). `Tests/HiArgs.lean` checks `closedAtStart 999` (nothing open) and keeps
+    `closedAtStart 0`.
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
 P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):
