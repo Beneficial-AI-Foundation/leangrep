@@ -15,6 +15,16 @@ The program is `bin/leangrep`. Put it on your `PATH`, or run it from this folder
     bin/leangrep -i todo                    search the current directory, ignoring case
     bin/leangrep --help                     list the supported flags
 
+On a Mac: leangrep is a Terminal program, not an app. Double-clicking it in Finder does not work:
+macOS says it cannot be opened or is "not an app", even though it is signed with an Apple Developer
+ID and notarized by Apple. Open Terminal and run it by its path, for example
+
+    /Volumes/leangrep/leangrep/bin/leangrep -n 'word' folder/
+
+from the opened disk image, or copy the folder to your home folder first
+(`ditto /Volumes/leangrep/leangrep ~/leangrep`). The disk image has a `READ ME FIRST.txt` with
+these steps.
+
 The exit code is 0 when something matched, 1 when nothing did and 2 on an error.
 
 ## What to expect
