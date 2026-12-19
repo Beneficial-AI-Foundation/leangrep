@@ -1,6 +1,14 @@
 # Changelog
 
-## 0.1.0-poc.2.2 (not released yet)
+## 0.1.0-poc.2.3 (not released yet)
+
+- In GNOME Terminal and other terminals built on VTE, leangrep printed nothing and exited 0 (A-102, PR #18).
+  It took the terminal's descriptors for ones closed at start, because it read the open flags in
+  `/proc/self/fdinfo` instead of the descriptor's close-on-exec bit. It now asks `fcntl(fd, F_GETFD)`.
+  macOS gets the same check; before, it assumed every descriptor was inherited.
+- `leangrep --version` prints 0.1.0-poc.2.3.
+
+## 0.1.0-poc.2.2 (2026-12-18)
 
 Small fixes after the VeriApps review of 15–16 Dec 2026, and the Windows changes made after 0.1.0-poc.2.1:
 

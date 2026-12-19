@@ -14,7 +14,7 @@ namespace Leangrep.Core.Flags.Doc.Version
 /-- `generate_digits`: the version. Keep in step with `lakefile.lean` and the VeriApps release tag
 (A-93): the offline release build does not see the tag. `SRC/packaging/check_version.py`, which CI
 runs, fails if the two differ. -/
-def generateDigits : String := "0.1.0-poc.2.2"
+def generateDigits : String := "0.1.0-poc.2.3"
 
 /-- `generate_short`. -/
 def generateShort : String := s!"leangrep {generateDigits} (port of ripgrep 15.2.0)"
